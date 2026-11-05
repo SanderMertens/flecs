@@ -13117,7 +13117,7 @@ static void flecs_emit_w_evtx(
     int16_t columns_cache = -1;
 
     ecs_iter_t it = {
-        .stage = (ecs_world_t*)world->stages[0],
+        .stage = (ecs_world_t*)flecs_stage_from_readonly_world(stage),
         .world = world,
         .event = event,
         .event_cur = evtx,
@@ -13449,6 +13449,8 @@ void ecs_emit(
 {
     ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(stage));
     ecs_stage_t *main_stage = world->stages[0];
+    /* Observers write through a stage; flushing them here would mutate a readonly world. */
+    bool deferred = ecs_is_stage(stage) || ecs_stage_is_readonly(world);
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!(desc->param && desc->const_param), ECS_INVALID_PARAMETER, 
         "cannot set param and const_param at the same time");
@@ -13481,9 +13483,13 @@ void ecs_emit(
         desc->const_param = NULL;
     }
 
-    flecs_commands_begin(world, main_stage);
+    if (!deferred) {
+        flecs_commands_begin(world, main_stage);
+    }
     flecs_emit(world, stage, desc);
-    flecs_commands_end(world, main_stage);
+    if (!deferred) {
+        flecs_commands_end(world, main_stage);
+    }
 
     if (desc->ids == &default_ids) {
         desc->ids = NULL;
@@ -13937,8 +13943,8 @@ static void flecs_uni_observer_invoke(
 
     ecs_entity_t event = it->event;
     int32_t event_cur = it->event_cur;
-    ecs_entity_t old_system = flecs_stage_set_system(
-        world->stages[0], o->entity);
+    ecs_stage_t *stage = flecs_stage_from_readonly_world(it->stage);
+    ecs_entity_t old_system = flecs_stage_set_system(stage, o->entity);
     ecs_termset_t set_fields_cur = it->set_fields;
     it->set_fields = 1;
 
@@ -13970,7 +13976,7 @@ static void flecs_uni_observer_invoke(
         }
     }
 
-    flecs_stage_set_system(world->stages[0], old_system);
+    flecs_stage_set_system(stage, old_system);
 
     it->event = event;
     it->event_cur = event_cur;
@@ -14094,7 +14100,6 @@ static void flecs_multi_observer_invoke_user_it(
     ecs_iter_t *user_it,
     ecs_table_t *lock_table)
 {
-    ecs_world_t *world = it->world;
     int8_t pivot_term = it->term_index;
     int8_t pivot_field = o->query->terms[pivot_term].field_index;
     ecs_termset_t pivot_field_bit = ((ecs_termset_t)1 << pivot_field);
@@ -14127,8 +14132,8 @@ static void flecs_multi_observer_invoke_user_it(
     user_it->event_id = it->event_id;
     user_it->other_table = it->other_table;
 
-    ecs_entity_t old_system = flecs_stage_set_system(
-        world->stages[0], o->entity);
+    ecs_stage_t *stage = flecs_stage_from_readonly_world(it->stage);
+    ecs_entity_t old_system = flecs_stage_set_system(stage, o->entity);
     ECS_TABLE_LOCK(it->world, lock_table);
 
     if (o->run) {
@@ -14142,7 +14147,7 @@ static void flecs_multi_observer_invoke_user_it(
     }
 
     ECS_TABLE_UNLOCK(it->world, lock_table);
-    flecs_stage_set_system(world->stages[0], old_system);
+    flecs_stage_set_system(stage, old_system);
 
     /* Iterator resources are freed with the allocator of the query stage */
     user_it->stage = query_stage;
@@ -14289,9 +14294,8 @@ static void flecs_multi_observer_invoke_no_query(
     ecs_observer_t *o = it->ctx;
     flecs_poly_assert(o, ecs_observer_t);
 
-    ecs_world_t *world = it->world;
-    ecs_entity_t old_system = flecs_stage_set_system(
-        world->stages[0], o->entity);
+    ecs_stage_t *stage = flecs_stage_from_readonly_world(it->stage);
+    ecs_entity_t old_system = flecs_stage_set_system(stage, o->entity);
     ecs_table_t *lock_table = flecs_observer_lock_table(it, it->table);
     (void)lock_table;
     ECS_TABLE_LOCK(it->world, lock_table);
@@ -14300,7 +14304,7 @@ static void flecs_multi_observer_invoke_no_query(
     it->ctx = o;
 
     ECS_TABLE_UNLOCK(it->world, lock_table);
-    flecs_stage_set_system(world->stages[0], old_system);
+    flecs_stage_set_system(stage, old_system);
 }
 
 /* For convenience, so applications can use a single run callback that uses 
