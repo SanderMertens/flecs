@@ -2199,3 +2199,18 @@ void World_each_w_std_bind_entity(void) {
 
     test_int(obj.count, 1);
 }
+
+void World_each_w_std_bind_front_entity(void) {
+#ifdef __cpp_lib_bind_front
+    flecs::world ecs;
+
+    WorldBindEntityClass obj;
+    obj.expect = ecs.entity();
+
+    ecs.each(std::bind_front(&WorldBindEntityClass::my_func, &obj));
+
+    test_int(obj.count, 1);
+#else
+    test_assert(true); // std::bind_front is not available
+#endif
+}

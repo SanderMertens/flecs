@@ -685,6 +685,8 @@ void System_set_group(void);
 void System_run_w_0_src_query(void);
 void System_multithread_system_frame_offset(void);
 void System_each_w_std_bind_entity(void);
+void System_each_w_std_bind_front_entity(void);
+void System_each_w_std_bind_back_entity(void);
 
 // Testsuite 'Event'
 void Event_evt_1_id_entity(void);
@@ -1224,6 +1226,7 @@ void Observer_set_w_on_add_adding_other_w_stage(void);
 void Observer_no_terms_custom_event(void);
 void Observer_no_terms_on_add(void);
 void Observer_each_w_std_bind_entity(void);
+void Observer_each_w_std_bind_front_entity(void);
 
 // Testsuite 'ComponentLifecycle'
 void ComponentLifecycle_ctor_on_add(void);
@@ -1579,6 +1582,7 @@ void World_get_type_info_R_T_tag(void);
 void World_fini_w_scoped_component_added_to_builtin(void);
 void World_fini_w_scoped_tag_added_to_builtin(void);
 void World_each_w_std_bind_entity(void);
+void World_each_w_std_bind_front_entity(void);
 
 // Testsuite 'Singleton'
 void Singleton_set_get_singleton(void);
@@ -4459,6 +4463,14 @@ bake_test_case System_testcases[] = {
     {
         "each_w_std_bind_entity",
         System_each_w_std_bind_entity
+    },
+    {
+        "each_w_std_bind_front_entity",
+        System_each_w_std_bind_front_entity
+    },
+    {
+        "each_w_std_bind_back_entity",
+        System_each_w_std_bind_back_entity
     }
 };
 
@@ -6581,6 +6593,10 @@ bake_test_case Observer_testcases[] = {
     {
         "each_w_std_bind_entity",
         Observer_each_w_std_bind_entity
+    },
+    {
+        "each_w_std_bind_front_entity",
+        Observer_each_w_std_bind_front_entity
     }
 };
 
@@ -7971,6 +7987,10 @@ bake_test_case World_testcases[] = {
     {
         "each_w_std_bind_entity",
         World_each_w_std_bind_entity
+    },
+    {
+        "each_w_std_bind_front_entity",
+        World_each_w_std_bind_front_entity
     }
 };
 
@@ -8880,7 +8900,7 @@ static bake_test_suite suites[] = {
         "System",
         NULL,
         NULL,
-        79,
+        81,
         System_testcases
     },
     {
@@ -8924,7 +8944,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        91,
+        92,
         Observer_testcases
     },
     {
@@ -8966,7 +8986,7 @@ static bake_test_suite suites[] = {
         "World",
         NULL,
         NULL,
-        130,
+        131,
         World_testcases
     },
     {

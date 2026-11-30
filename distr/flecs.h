@@ -23927,9 +23927,12 @@ template <typename T, typename V = void>
 struct function_traits_call_op
     : function_traits_impl<T> {};
 
-/** @private Specialization for callable objects with operator(). */
+/** @private Specialization for callable objects with operator(). The
+ * std::void_t form is required for MSVC, which otherwise selects this
+ * specialization for callables with an overloaded template operator() (such as
+ * the result of std::bind_front/std::bind_back) and fails on the base class. */
 template <typename T>
-struct function_traits_call_op<T, decltype((void)&T::operator())>
+struct function_traits_call_op<T, std::void_t<decltype(&T::operator())>>
     : function_traits_impl<decltype(&T::operator())> {};
 
 /** @private Primary template for function_traits_no_cv. */
