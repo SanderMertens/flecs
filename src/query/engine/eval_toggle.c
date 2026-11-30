@@ -118,7 +118,7 @@ static bool flecs_query_toggle_cmp(
         return false;
     }
 
-    ecs_flags32_t up_fields = it->up_fields;
+    ecs_termset_t up_fields = it->up_fields;
     if (!redo) {
         if (up_fields & (and_fields|not_fields)) {
             /* If there are toggle fields that were matched with query 

@@ -835,7 +835,7 @@ static bool flecs_query_idsright(
             it->ids[op->field_index] = id;
             it->sources[op->field_index] = EcsWildcard;
             ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-            ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+            ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
             return flecs_query_ids_in_use(cur);
         }
 
@@ -870,7 +870,7 @@ next:
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -920,7 +920,7 @@ static bool flecs_query_idsleft(
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -1001,7 +1001,7 @@ static bool flecs_query_idsall(
         it->ids[op->field_index] = cur->id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -1101,14 +1101,14 @@ static bool flecs_query_setvars(
     }
 
     int32_t i;
-    ecs_flags32_t up_fields = it->up_fields;
+    ecs_termset_t up_fields = it->up_fields;
     for (i = 0; i < q->field_count; i ++) {
         ecs_var_id_t var_id = src_vars[i];
         if (!var_id) {
             continue;
         }
 
-        if (up_fields & (1u << i)) {
+        if (up_fields & (1llu << i)) {
             continue;
         }
 
@@ -1260,14 +1260,14 @@ static void flecs_query_reset_after_block(
     /* Set/unset field */
     ecs_iter_t *it = ctx->it;
     if (result) {
-        ECS_TERMSET_SET(it->set_fields, 1u << field);
+        ECS_TERMSET_SET(it->set_fields, 1llu << field);
         return;
     }
 
     /* Reset state after a field was not matched */
     ctx->written[op_index] = ctx->written[ctx->op_index];
     ctx->op_index = op_index;
-    ECS_TERMSET_CLEAR(it->set_fields, 1u << field);
+    ECS_TERMSET_CLEAR(it->set_fields, 1llu << field);
 
     /* Ignore variables written by Not operation */
     uint64_t *written = ctx->written;

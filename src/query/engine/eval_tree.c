@@ -427,7 +427,7 @@ bool flecs_query_tree_with(
     if (!(table->flags & EcsTableHasParent)) {
         if (!tgt) {
             int8_t field_index = op->field_index;
-            it->set_fields &= ~(1u << field_index);
+            it->set_fields &= (ecs_termset_t)~(1llu << field_index);
             flecs_query_iter_set_id(it, op->field_index, ecs_childof(EcsWildcard));
             return true;
         }

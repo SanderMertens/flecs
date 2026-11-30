@@ -16281,7 +16281,7 @@ static void flecs_uni_observer_invoke(
     int32_t event_cur = it->event_cur;
     ecs_entity_t old_system = flecs_stage_set_system(
         world->stages[0], o->entity);
-    ecs_flags32_t set_fields_cur = it->set_fields;
+    ecs_termset_t set_fields_cur = it->set_fields;
     it->set_fields = 1;
 
     ecs_query_t *query = o->query;
@@ -37766,7 +37766,7 @@ int flecs_term_finalize(
             if ((ECS_TERM_REF_FLAGS(first) & EcsTraverseFlags) != EcsSelf) {
                 ecs_query_impl_t *q = flecs_query_impl(ctx->query);
                 if (q) {
-                    ECS_TERMSET_SET(q->final_terms, 1u << ctx->term_index);
+                    ECS_TERMSET_SET(q->final_terms, 1llu << ctx->term_index);
                 }
             }
 #endif
@@ -38105,7 +38105,7 @@ static int flecs_query_finalize_terms(
                 q->flags |= EcsQueryMatchWildcards;
             }
         } else if (!(term->flags_ & EcsTermIsOr)) {
-            ECS_TERMSET_SET(q->static_id_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->static_id_fields, 1llu << term->field_index);
         }
 
 #ifdef FLECS_PREFAB
@@ -38169,19 +38169,19 @@ static int flecs_query_finalize_terms(
         }
 
         if (!nodata_term && term->oper != EcsNot) {
-            ECS_TERMSET_SET(q->data_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->data_fields, 1llu << term->field_index);
 
             if (term->inout != EcsIn) {
-                ECS_TERMSET_SET(q->write_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->write_fields, 1llu << term->field_index);
             }
 
             if (term->inout != EcsOut) {
-                ECS_TERMSET_SET(q->read_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->read_fields, 1llu << term->field_index);
             }
 
             if (term->inout == EcsInOutDefault) {
                 ECS_TERMSET_SET(q->shared_readonly_fields, 
-                    1u << term->field_index);
+                    1llu << term->field_index);
             }
         }
 
@@ -38207,14 +38207,14 @@ static int flecs_query_finalize_terms(
         }
 
         if (ECS_TERM_REF_ID(&term->src) && (term->src.id & EcsIsEntity)) {
-            ECS_TERMSET_SET(q->fixed_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->fixed_fields, 1llu << term->field_index);
         }
 
 #ifdef FLECS_QUERY_PLANS
         if ((term->src.id & EcsIsVariable) && 
             (ECS_TERM_REF_ID(&term->src) != EcsThis)) 
         {
-            ECS_TERMSET_SET(q->var_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->var_fields, 1llu << term->field_index);
         }
 #endif
 
@@ -38240,7 +38240,7 @@ static int flecs_query_finalize_terms(
 
             /* Sparse component fields must be accessed with ecs_field_at */
             if (!nodata_term) {
-                q->row_fields |= flecs_uto(uint32_t,
+                q->row_fields |= (ecs_termset_t)(
                     1llu << term->field_index);
             }
         }
@@ -38260,7 +38260,7 @@ static int flecs_query_finalize_terms(
             if (!ecs_term_match_0(term) && term->oper != EcsNot && 
                 term->oper != EcsNotFrom) 
             {
-                ECS_TERMSET_SET(q->set_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->set_fields, 1llu << term->field_index);
             }
         }
 
@@ -38633,7 +38633,7 @@ bool flecs_query_finalize_simple(
         if (cr_flags & EcsIdSparse) {
             term->flags_ |= EcsTermIsSparse;
             cacheable = false; trivial = false;
-            q->row_fields |= flecs_uto(uint32_t, 1llu << i);
+            q->row_fields |= (ecs_termset_t)(1llu << i);
         }
 
 #ifdef FLECS_CONSTRAINT_TRAITS
@@ -38894,7 +38894,7 @@ done:
         int8_t i;
         for (i = 0; i < q->term_count; i ++) {
             ecs_term_t *term = &q->terms[i];
-            ecs_termset_t bit = (ecs_termset_t)(1u << term->field_index);
+            ecs_termset_t bit = (ecs_termset_t)(1llu << term->field_index);
             if (term->flags_ & EcsTermDontFragment) {
                 df_fields |= bit;
             } else {
@@ -81192,8 +81192,8 @@ static void flecs_query_cache_init_mapped_fields(
         it->ids[field_index] = node->_ids[i];
         it->sources[field_index] = node->_sources[i];
 
-        ecs_termset_t bit = (ecs_termset_t)(1u << i);
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << field_index);
+        ecs_termset_t bit = (ecs_termset_t)(1llu << i);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
 
         ECS_TERMSET_COND(it->set_fields, field_bit, node->base.set_fields & bit);
         ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
@@ -81499,7 +81499,7 @@ static bool flecs_query_get_fixed_monitor(
         ecs_term_t *term = &terms[i];
         int16_t field_index = term->field_index;
 
-        if (!(q->read_fields & flecs_ito(uint32_t, 1 << field_index))) {
+        if (!(q->read_fields & (1llu << field_index))) {
             continue; /* If term doesn't read data there's nothing to track */
         }
 
@@ -81822,7 +81822,7 @@ void flecs_query_mark_fields_dirty(
 
     int16_t i, field_count = q->field_count;
     for (i = 0; i < field_count; i ++) {
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << i);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << i);
         if (!(write_fields & field_bit)) {
             continue; /* If term doesn't write data there's nothing to track */
         }
@@ -81837,7 +81837,7 @@ void flecs_query_mark_fields_dirty(
                 continue;
             }
 
-            if (q->shared_readonly_fields & flecs_ito(uint32_t, 1 << i)) {
+            if (q->shared_readonly_fields & (1llu << i)) {
                 /* Shared fields that aren't marked explicitly as out/inout
                  * default to readonly */
                 continue;
@@ -81889,7 +81889,7 @@ void flecs_query_mark_fixed_fields_dirty(
 
     int32_t i, field_count = q->field_count;
     for (i = 0; i < field_count; i ++) {
-        if (!(fixed_write_fields & flecs_ito(uint32_t, 1 << i))) {
+        if (!(fixed_write_fields & (1llu << i))) {
             continue; /* If term doesn't write data there's nothing to track */
         }
 
@@ -86817,7 +86817,7 @@ static bool flecs_query_idsright(
             it->ids[op->field_index] = id;
             it->sources[op->field_index] = EcsWildcard;
             ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-            ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+            ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
             return flecs_query_ids_in_use(cur);
         }
 
@@ -86852,7 +86852,7 @@ next:
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -86902,7 +86902,7 @@ static bool flecs_query_idsleft(
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -86983,7 +86983,7 @@ static bool flecs_query_idsall(
         it->ids[op->field_index] = cur->id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -87083,14 +87083,14 @@ static bool flecs_query_setvars(
     }
 
     int32_t i;
-    ecs_flags32_t up_fields = it->up_fields;
+    ecs_termset_t up_fields = it->up_fields;
     for (i = 0; i < q->field_count; i ++) {
         ecs_var_id_t var_id = src_vars[i];
         if (!var_id) {
             continue;
         }
 
-        if (up_fields & (1u << i)) {
+        if (up_fields & (1llu << i)) {
             continue;
         }
 
@@ -87242,14 +87242,14 @@ static void flecs_query_reset_after_block(
     /* Set/unset field */
     ecs_iter_t *it = ctx->it;
     if (result) {
-        ECS_TERMSET_SET(it->set_fields, 1u << field);
+        ECS_TERMSET_SET(it->set_fields, 1llu << field);
         return;
     }
 
     /* Reset state after a field was not matched */
     ctx->written[op_index] = ctx->written[ctx->op_index];
     ctx->op_index = op_index;
-    ECS_TERMSET_CLEAR(it->set_fields, 1u << field);
+    ECS_TERMSET_CLEAR(it->set_fields, 1llu << field);
 
     /* Ignore variables written by Not operation */
     uint64_t *written = ctx->written;
@@ -87851,7 +87851,7 @@ void flecs_query_iter_constrain(
                         EcsIterTrivialChangeDetection;
                     it->ids = cache->query->ids;
                     it->sources = cache->sources;
-                    it->set_fields = flecs_uto(uint32_t, (1llu << it->field_count) - 1);
+                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
                 } else {
                     it->flags |= EcsIterTrivialTest|EcsIterCached;
                 }
@@ -87893,7 +87893,7 @@ void flecs_query_iter_constrain(
                         EcsIterTrivialChangeDetection;
                     it->ids = cache->query->ids;
                     it->sources = cache->sources;
-                    it->set_fields = flecs_uto(uint32_t, (1llu << it->field_count) - 1);
+                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
                 } else {
                     it->flags |= EcsIterTrivialSearch|EcsIterCached;
                 }
@@ -87941,7 +87941,7 @@ void flecs_query_iter_constrain(
                 EcsIterTrivialChangeDetection;
             it->ids = cache->query->ids;
             it->sources = cache->sources;
-            it->set_fields = flecs_uto(uint32_t,
+            it->set_fields = (ecs_termset_t)(
                 (1llu << it->field_count) - 1);
         } else {
             it->flags |= constrained ? EcsIterTrivialTest :
@@ -89965,7 +89965,7 @@ static bool flecs_query_toggle_cmp(
         return false;
     }
 
-    ecs_flags32_t up_fields = it->up_fields;
+    ecs_termset_t up_fields = it->up_fields;
     if (!redo) {
         if (up_fields & (and_fields|not_fields)) {
             /* If there are toggle fields that were matched with query 
@@ -90883,7 +90883,7 @@ bool flecs_query_tree_with(
     if (!(table->flags & EcsTableHasParent)) {
         if (!tgt) {
             int8_t field_index = op->field_index;
-            it->set_fields &= ~(1u << field_index);
+            it->set_fields &= (ecs_termset_t)~(1llu << field_index);
             flecs_query_iter_set_id(it, op->field_index, ecs_childof(EcsWildcard));
             return true;
         }
@@ -92118,7 +92118,7 @@ void flecs_reset_source_set_flag(
     int32_t field_index)
 {
     ecs_assert(field_index != -1, ECS_INTERNAL_ERROR, NULL);
-    ECS_TERMSET_CLEAR(it->up_fields, 1u << field_index);
+    ECS_TERMSET_CLEAR(it->up_fields, 1llu << field_index);
 }
 
 void flecs_set_source_set_flag(
@@ -92126,7 +92126,7 @@ void flecs_set_source_set_flag(
     int32_t field_index)
 {
     ecs_assert(field_index != -1, ECS_INTERNAL_ERROR, NULL);
-    ECS_TERMSET_SET(it->up_fields, 1u << field_index);
+    ECS_TERMSET_SET(it->up_fields, 1llu << field_index);
     ECS_CONST_CAST(int16_t*, it->columns)[field_index] = -1;
 }
 

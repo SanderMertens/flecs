@@ -158,7 +158,7 @@ static bool flecs_query_get_fixed_monitor(
         ecs_term_t *term = &terms[i];
         int16_t field_index = term->field_index;
 
-        if (!(q->read_fields & flecs_ito(uint32_t, 1 << field_index))) {
+        if (!(q->read_fields & (1llu << field_index))) {
             continue; /* If term doesn't read data there's nothing to track */
         }
 
@@ -481,7 +481,7 @@ void flecs_query_mark_fields_dirty(
 
     int16_t i, field_count = q->field_count;
     for (i = 0; i < field_count; i ++) {
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << i);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << i);
         if (!(write_fields & field_bit)) {
             continue; /* If term doesn't write data there's nothing to track */
         }
@@ -496,7 +496,7 @@ void flecs_query_mark_fields_dirty(
                 continue;
             }
 
-            if (q->shared_readonly_fields & flecs_ito(uint32_t, 1 << i)) {
+            if (q->shared_readonly_fields & (1llu << i)) {
                 /* Shared fields that aren't marked explicitly as out/inout
                  * default to readonly */
                 continue;
@@ -548,7 +548,7 @@ void flecs_query_mark_fixed_fields_dirty(
 
     int32_t i, field_count = q->field_count;
     for (i = 0; i < field_count; i ++) {
-        if (!(fixed_write_fields & flecs_ito(uint32_t, 1 << i))) {
+        if (!(fixed_write_fields & (1llu << i))) {
             continue; /* If term doesn't write data there's nothing to track */
         }
 
