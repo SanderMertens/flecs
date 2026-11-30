@@ -100,7 +100,7 @@ void flecs_query_iter_constrain(
                         EcsIterTrivialChangeDetection;
                     it->ids = cache->query->ids;
                     it->sources = cache->sources;
-                    it->set_fields = flecs_uto(uint32_t, (1llu << it->field_count) - 1);
+                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
                 } else {
                     it->flags |= EcsIterTrivialTest|EcsIterCached;
                 }
@@ -142,7 +142,7 @@ void flecs_query_iter_constrain(
                         EcsIterTrivialChangeDetection;
                     it->ids = cache->query->ids;
                     it->sources = cache->sources;
-                    it->set_fields = flecs_uto(uint32_t, (1llu << it->field_count) - 1);
+                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
                 } else {
                     it->flags |= EcsIterTrivialSearch|EcsIterCached;
                 }
@@ -190,7 +190,7 @@ void flecs_query_iter_constrain(
                 EcsIterTrivialChangeDetection;
             it->ids = cache->query->ids;
             it->sources = cache->sources;
-            it->set_fields = flecs_uto(uint32_t,
+            it->set_fields = (ecs_termset_t)(
                 (1llu << it->field_count) - 1);
         } else {
             it->flags |= constrained ? EcsIterTrivialTest :

@@ -344,8 +344,8 @@ static void flecs_query_cache_init_mapped_fields(
         it->ids[field_index] = node->_ids[i];
         it->sources[field_index] = node->_sources[i];
 
-        ecs_termset_t bit = (ecs_termset_t)(1u << i);
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << field_index);
+        ecs_termset_t bit = (ecs_termset_t)(1llu << i);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
 
         ECS_TERMSET_COND(it->set_fields, field_bit, node->base.set_fields & bit);
         ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
