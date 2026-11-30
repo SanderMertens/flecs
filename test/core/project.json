@@ -92,7 +92,9 @@
                 "value_pair_match_pair",
                 "value_wildcard_pair_match_pair",
                 "pair_match_value_pair",
-                "wildcard_pair_match_value_pair"
+                "wildcard_pair_match_value_pair",
+                "toggle_id_is_valid",
+                "toggle_id_w_not_alive_entity_is_valid"
             ]
         }, {
             "id": "Entity",

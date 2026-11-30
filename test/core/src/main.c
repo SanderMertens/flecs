@@ -88,6 +88,8 @@ void Id_value_pair_match_pair(void);
 void Id_value_wildcard_pair_match_pair(void);
 void Id_pair_match_value_pair(void);
 void Id_wildcard_pair_match_value_pair(void);
+void Id_toggle_id_is_valid(void);
+void Id_toggle_id_w_not_alive_entity_is_valid(void);
 
 // Testsuite 'Entity'
 void Entity_init_id(void);
@@ -4126,6 +4128,14 @@ bake_test_case Id_testcases[] = {
     {
         "wildcard_pair_match_value_pair",
         Id_wildcard_pair_match_value_pair
+    },
+    {
+        "toggle_id_is_valid",
+        Id_toggle_id_is_valid
+    },
+    {
+        "toggle_id_w_not_alive_entity_is_valid",
+        Id_toggle_id_w_not_alive_entity_is_valid
     }
 };
 
@@ -18724,7 +18734,7 @@ static bake_test_suite suites[] = {
         "Id",
         NULL,
         NULL,
-        79,
+        81,
         Id_testcases
     },
     {
