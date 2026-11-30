@@ -643,3 +643,23 @@ void Id_long_entity_from_str(void) {
 
     ecs_fini(world);
 }
+
+void Id_toggle_id_is_valid(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    test_assert(ecs_id_is_valid(world, ECS_TOGGLE | e));
+
+    ecs_fini(world);
+}
+
+void Id_toggle_id_w_not_alive_entity_is_valid(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_delete(world, e);
+    test_assert(!ecs_is_alive(world, e));
+    test_assert(!ecs_id_is_valid(world, ECS_TOGGLE | e));
+
+    ecs_fini(world);
+}
