@@ -2546,3 +2546,53 @@ void System_each_w_std_bind_entity(void) {
 
     test_int(obj.count, 2);
 }
+
+#ifdef __cpp_lib_bind_back
+namespace {
+void system_bind_back_entity(flecs::entity e, SystemBindEntityClass *obj) {
+    obj->my_func(e);
+}
+}
+#endif
+
+void System_each_w_std_bind_front_entity(void) {
+#ifdef __cpp_lib_bind_front
+    flecs::world world;
+
+    world.entity().add<Tag>();
+    world.entity().add<Tag>();
+
+    SystemBindEntityClass obj;
+
+    world.system("my_system")
+        .with<Tag>()
+        .each(std::bind_front(&SystemBindEntityClass::my_func, &obj));
+
+    world.progress();
+
+    test_int(obj.count, 2);
+#else
+    test_assert(true); // std::bind_front is not available
+#endif
+}
+
+void System_each_w_std_bind_back_entity(void) {
+#ifdef __cpp_lib_bind_back
+    flecs::world world;
+
+    world.entity().add<Tag>();
+    world.entity().add<Tag>();
+
+    SystemBindEntityClass obj;
+
+    world.system("my_system")
+        .with<Tag>()
+        .each(std::bind_back(&system_bind_back_entity, &obj));
+
+    world.progress();
+
+    test_int(obj.count, 2);
+#else
+    test_assert(true); // std::bind_back is not available
+#endif
+}

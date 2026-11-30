@@ -2246,3 +2246,24 @@ void Observer_each_w_std_bind_entity(void) {
     test_int(obj.count, 1);
     test_assert(obj.last == e);
 }
+
+void Observer_each_w_std_bind_front_entity(void) {
+#ifdef __cpp_lib_bind_front
+    flecs::world ecs;
+
+    ObserverBindEntityClass obj;
+
+    ecs.observer()
+        .with<Position>()
+        .event(flecs::OnAdd)
+        .each(std::bind_front(&ObserverBindEntityClass::my_func, &obj));
+
+    flecs::entity e = ecs.entity();
+    e.add<Position>();
+
+    test_int(obj.count, 1);
+    test_assert(obj.last == e);
+#else
+    test_assert(true); // std::bind_front is not available
+#endif
+}
