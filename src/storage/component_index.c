@@ -815,6 +815,24 @@ ecs_sparse_t* flecs_component_get_sparse(
     return cr->sparse;
 }
 
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity)
+{
+    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cr->flags & EcsIdDontFragment, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(ecs_id_is_wildcard(cr->id), ECS_INTERNAL_ERROR, NULL);
+
+    if (cr->flags & EcsIdExclusive) {
+        ecs_entity_t *tgt = flecs_sparse_get_t(
+            cr->sparse, ecs_entity_t, entity);
+        return (ecs_type_t){ .array = tgt, .count = tgt && *tgt };
+    }
+
+    ecs_type_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_type_t, entity);
+    return tgts ? *tgts : (ecs_type_t){0};
+}
+
 ecs_component_record_t* flecs_component_dont_fragment_first(
     const ecs_world_t *world)
 {

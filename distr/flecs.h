@@ -5886,6 +5886,11 @@ FLECS_API
 ecs_sparse_t* flecs_component_get_sparse(
     const ecs_component_record_t *cr);
 
+FLECS_API
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity);
+
 /** Get the first component record with the DontFragment trait.
  * Together with flecs_component_dont_fragment_next() this operation can be
  * used to iterate all component records for components with the DontFragment
@@ -34286,6 +34291,33 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
     }
     const ecs_record_t *r = flecs_entities_get(real_world, entity);
     if (r && (r->row & EcsEntityHasDontFragment)) {
+        if constexpr (Match) {
+            if (!ecs_id_is_wildcard(pattern)) {
+                if (ecs_owns_id(world, entity, pattern) &&
+                    (flecs_component_get_flags(real_world, pattern) &
+                        EcsIdDontFragment))
+                {
+                    func(flecs::id(world, pattern));
+                }
+                return;
+            }
+
+            auto cr = flecs_components_get(real_world, pattern);
+            if (ECS_PAIR_SECOND(pattern) == EcsWildcard &&
+                cr && flecs_component_get_sparse(cr))
+            {
+                int32_t i = flecs_component_get_targets(cr, entity).count;
+                while (i --) {
+                    auto tgts = flecs_component_get_targets(cr, entity);
+                    if (i < tgts.count) {
+                        func(flecs::id(world,
+                            ecs_pair(ECS_PAIR_FIRST(pattern), tgts.array[i])));
+                    }
+                }
+                return;
+            }
+        }
+
         for (auto cr = flecs_component_dont_fragment_first(real_world); cr;
             cr = flecs_component_dont_fragment_next(cr))
         {

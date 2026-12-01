@@ -83,24 +83,12 @@ void* flecs_component_sparse_get(
         cr = ttr->hdr.cr;
     } else {
         /* Find the target entity to replace the wildcard with */
-        ecs_entity_t tgt = 0;
-        if (cr->flags & EcsIdExclusive) {
-            ecs_entity_t *tgt_ptr = 
-                flecs_sparse_get_t(cr->sparse, ecs_entity_t, entity);
-            if (!tgt_ptr) {
-                return NULL;
-            }
-
-            tgt = *tgt_ptr;
-        } else {
-            ecs_type_t *type = flecs_sparse_get_t(
-                cr->sparse, ecs_type_t, entity);
-            if (!type) {
-                return NULL;
-            }
-
-            tgt = type->array[0];
+        ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+        if (!tgts.count) {
+            return NULL;
         }
+
+        ecs_entity_t tgt = tgts.array[0];
 
         /* Find component record for the non-wildcard component */
         if (ECS_PAIR_FIRST(cr->id) == EcsWildcard) {

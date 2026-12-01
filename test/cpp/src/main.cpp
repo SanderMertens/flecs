@@ -296,6 +296,11 @@ void Entity_each_pair_w_dont_fragment_mixed(void);
 void Entity_each_rel_w_dont_fragment_mixed(void);
 void Entity_each_pair_w_dont_fragment(void);
 void Entity_each_rel_w_dont_fragment(void);
+void Entity_each_rel_w_dont_fragment_exclusive(void);
+void Entity_each_rel_w_dont_fragment_many_records(void);
+void Entity_each_pair_w_dont_fragment_concrete(void);
+void Entity_each_rel_w_dont_fragment_target(void);
+void Entity_each_rel_w_dont_fragment_after_remove(void);
 void Entity_iter_recycled_parent(void);
 void Entity_get_lambda_from_stage(void);
 void Entity_default_ctor(void);
@@ -2933,6 +2938,26 @@ bake_test_case Entity_testcases[] = {
     {
         "each_rel_w_dont_fragment",
         Entity_each_rel_w_dont_fragment
+    },
+    {
+        "each_rel_w_dont_fragment_exclusive",
+        Entity_each_rel_w_dont_fragment_exclusive
+    },
+    {
+        "each_rel_w_dont_fragment_many_records",
+        Entity_each_rel_w_dont_fragment_many_records
+    },
+    {
+        "each_pair_w_dont_fragment_concrete",
+        Entity_each_pair_w_dont_fragment_concrete
+    },
+    {
+        "each_rel_w_dont_fragment_target",
+        Entity_each_rel_w_dont_fragment_target
+    },
+    {
+        "each_rel_w_dont_fragment_after_remove",
+        Entity_each_rel_w_dont_fragment_after_remove
     },
     {
         "iter_recycled_parent",
@@ -8838,7 +8863,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        406,
+        411,
         Entity_testcases
     },
     {

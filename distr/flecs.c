@@ -10768,22 +10768,9 @@ ecs_entity_t ecs_get_target(
     const ecs_table_record_t *tr = flecs_component_get_table(cr, table);;
     if (!tr) {
         if (cr->flags & EcsIdDontFragment) {
-            if (cr->flags & EcsIdExclusive) {
-                if (index > 0) {
-                    return 0;
-                }
-
-                ecs_entity_t *tgt = flecs_sparse_get_t(
-                    cr->sparse, ecs_entity_t, entity);
-                if (tgt) {
-                    return *tgt;
-                }
-            } else {
-                ecs_type_t *type = flecs_sparse_get_t(
-                    cr->sparse, ecs_type_t, entity);
-                if (type && (index < type->count)) {
-                    return type->array[index];
-                }
+            ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+            if (index < tgts.count) {
+                return tgts.array[index];
             }
         }
 
@@ -39735,6 +39722,24 @@ ecs_sparse_t* flecs_component_get_sparse(
     return cr->sparse;
 }
 
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity)
+{
+    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cr->flags & EcsIdDontFragment, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(ecs_id_is_wildcard(cr->id), ECS_INTERNAL_ERROR, NULL);
+
+    if (cr->flags & EcsIdExclusive) {
+        ecs_entity_t *tgt = flecs_sparse_get_t(
+            cr->sparse, ecs_entity_t, entity);
+        return (ecs_type_t){ .array = tgt, .count = tgt && *tgt };
+    }
+
+    ecs_type_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_type_t, entity);
+    return tgts ? *tgts : (ecs_type_t){0};
+}
+
 ecs_component_record_t* flecs_component_dont_fragment_first(
     const ecs_world_t *world)
 {
@@ -41214,24 +41219,12 @@ void* flecs_component_sparse_get(
         cr = ttr->hdr.cr;
     } else {
         /* Find the target entity to replace the wildcard with */
-        ecs_entity_t tgt = 0;
-        if (cr->flags & EcsIdExclusive) {
-            ecs_entity_t *tgt_ptr = 
-                flecs_sparse_get_t(cr->sparse, ecs_entity_t, entity);
-            if (!tgt_ptr) {
-                return NULL;
-            }
-
-            tgt = *tgt_ptr;
-        } else {
-            ecs_type_t *type = flecs_sparse_get_t(
-                cr->sparse, ecs_type_t, entity);
-            if (!type) {
-                return NULL;
-            }
-
-            tgt = type->array[0];
+        ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+        if (!tgts.count) {
+            return NULL;
         }
+
+        ecs_entity_t tgt = tgts.array[0];
 
         /* Find component record for the non-wildcard component */
         if (ECS_PAIR_FIRST(cr->id) == EcsWildcard) {

@@ -2375,22 +2375,9 @@ ecs_entity_t ecs_get_target(
     const ecs_table_record_t *tr = flecs_component_get_table(cr, table);;
     if (!tr) {
         if (cr->flags & EcsIdDontFragment) {
-            if (cr->flags & EcsIdExclusive) {
-                if (index > 0) {
-                    return 0;
-                }
-
-                ecs_entity_t *tgt = flecs_sparse_get_t(
-                    cr->sparse, ecs_entity_t, entity);
-                if (tgt) {
-                    return *tgt;
-                }
-            } else {
-                ecs_type_t *type = flecs_sparse_get_t(
-                    cr->sparse, ecs_type_t, entity);
-                if (type && (index < type->count)) {
-                    return type->array[index];
-                }
+            ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+            if (index < tgts.count) {
+                return tgts.array[index];
             }
         }
 
