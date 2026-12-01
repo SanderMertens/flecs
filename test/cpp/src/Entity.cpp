@@ -4970,6 +4970,31 @@ void Entity_each_rel_w_dont_fragment_target(void) {
     test_bool(pos_found, true);
 }
 
+void Entity_each_rel_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+    auto tgt = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20})
+        .add(rel, tgt);
+
+    int32_t count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 2);
+
+    count = 0;
+    e.each(rel, world.id<Position>(), [&](flecs::id) {
+        count ++;
+    });
+    test_int(count, 1);
+}
+
 void Entity_each_rel_w_dont_fragment_after_remove(void) {
     flecs::world world;
 

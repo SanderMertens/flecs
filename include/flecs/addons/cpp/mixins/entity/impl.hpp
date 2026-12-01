@@ -141,6 +141,16 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
     const ecs_record_t *r = flecs_entities_get(real_world, entity);
     if (r && (r->row & EcsEntityHasDontFragment)) {
         if constexpr (Match) {
+            if (ECS_IS_PAIR(pattern) &&
+                ECS_PAIR_FIRST(pattern) != EcsWildcard &&
+                ECS_PAIR_FIRST(pattern) != EcsAny &&
+                !(flecs_component_get_flags(real_world,
+                    ecs_pair(ECS_PAIR_FIRST(pattern), EcsWildcard)) &
+                        EcsIdDontFragment))
+            {
+                return;
+            }
+
             if (!ecs_id_is_wildcard(pattern)) {
                 if (ecs_owns_id(world, entity, pattern) &&
                     (flecs_component_get_flags(real_world, pattern) &
