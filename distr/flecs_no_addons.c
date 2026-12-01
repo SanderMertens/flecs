@@ -14252,7 +14252,7 @@ static void flecs_uni_observer_invoke(
     int32_t event_cur = it->event_cur;
     ecs_entity_t old_system = flecs_stage_set_system(
         world->stages[0], o->entity);
-    ecs_flags32_t set_fields_cur = it->set_fields;
+    ecs_termset_t set_fields_cur = it->set_fields;
     it->set_fields = 1;
 
     ecs_query_t *query = o->query;
@@ -25675,7 +25675,7 @@ int flecs_term_finalize(
             if ((ECS_TERM_REF_FLAGS(first) & EcsTraverseFlags) != EcsSelf) {
                 ecs_query_impl_t *q = flecs_query_impl(ctx->query);
                 if (q) {
-                    ECS_TERMSET_SET(q->final_terms, 1u << ctx->term_index);
+                    ECS_TERMSET_SET(q->final_terms, 1llu << ctx->term_index);
                 }
             }
 #endif
@@ -25950,7 +25950,7 @@ static int flecs_query_finalize_terms(
                 q->flags |= EcsQueryMatchWildcards;
             }
         } else if (!(term->flags_ & EcsTermIsOr)) {
-            ECS_TERMSET_SET(q->static_id_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->static_id_fields, 1llu << term->field_index);
         }
 
         if (ECS_TERM_REF_ID(term) == EcsDisabled && (term->src.id & EcsSelf)) {
@@ -26003,19 +26003,19 @@ static int flecs_query_finalize_terms(
         }
 
         if (!nodata_term && term->oper != EcsNot) {
-            ECS_TERMSET_SET(q->data_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->data_fields, 1llu << term->field_index);
 
             if (term->inout != EcsIn) {
-                ECS_TERMSET_SET(q->write_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->write_fields, 1llu << term->field_index);
             }
 
             if (term->inout != EcsOut) {
-                ECS_TERMSET_SET(q->read_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->read_fields, 1llu << term->field_index);
             }
 
             if (term->inout == EcsInOutDefault) {
                 ECS_TERMSET_SET(q->shared_readonly_fields, 
-                    1u << term->field_index);
+                    1llu << term->field_index);
             }
         }
 
@@ -26034,7 +26034,7 @@ static int flecs_query_finalize_terms(
         }
 
         if (ECS_TERM_REF_ID(&term->src) && (term->src.id & EcsIsEntity)) {
-            ECS_TERMSET_SET(q->fixed_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->fixed_fields, 1llu << term->field_index);
         }
 
         if (prev_is_or) {
@@ -26059,7 +26059,7 @@ static int flecs_query_finalize_terms(
 
             /* Sparse component fields must be accessed with ecs_field_at */
             if (!nodata_term) {
-                q->row_fields |= flecs_uto(uint32_t,
+                q->row_fields |= (ecs_termset_t)(
                     1llu << term->field_index);
             }
         }
@@ -26079,7 +26079,7 @@ static int flecs_query_finalize_terms(
             if (!ecs_term_match_0(term) && term->oper != EcsNot && 
                 term->oper != EcsNotFrom) 
             {
-                ECS_TERMSET_SET(q->set_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->set_fields, 1llu << term->field_index);
             }
         }
 
@@ -26397,7 +26397,7 @@ bool flecs_query_finalize_simple(
         if (cr_flags & EcsIdSparse) {
             term->flags_ |= EcsTermIsSparse;
             cacheable = false; trivial = false;
-            q->row_fields |= flecs_uto(uint32_t, 1llu << i);
+            q->row_fields |= (ecs_termset_t)(1llu << i);
         }
 
         has_this = true;
@@ -26642,7 +26642,7 @@ done:
         int8_t i;
         for (i = 0; i < q->term_count; i ++) {
             ecs_term_t *term = &q->terms[i];
-            ecs_termset_t bit = (ecs_termset_t)(1u << term->field_index);
+            ecs_termset_t bit = (ecs_termset_t)(1llu << term->field_index);
             if (term->flags_ & EcsTermDontFragment) {
                 df_fields |= bit;
             } else {
