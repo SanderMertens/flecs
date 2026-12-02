@@ -1796,6 +1796,9 @@ void Template_template_in_if_scope_in_entity_scope(void);
 void Template_template_prop_runtime_enum(void);
 void Template_template_prop_runtime_bitmask(void);
 void Template_read_component_of_nested_instance(void);
+void Template_define_template_used_by_other_script(void);
+void Template_define_template_w_run_used_by_other_script(void);
+void Template_define_template_w_type_error_used_by_other_script(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -12023,6 +12026,18 @@ bake_test_case Template_testcases[] = {
     {
         "read_component_of_nested_instance",
         Template_read_component_of_nested_instance
+    },
+    {
+        "define_template_used_by_other_script",
+        Template_define_template_used_by_other_script
+    },
+    {
+        "define_template_w_run_used_by_other_script",
+        Template_define_template_w_run_used_by_other_script
+    },
+    {
+        "define_template_w_type_error_used_by_other_script",
+        Template_define_template_w_type_error_used_by_other_script
     }
 };
 
@@ -24574,7 +24589,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        222,
+        225,
         Template_testcases,
         1,
         Template_params
