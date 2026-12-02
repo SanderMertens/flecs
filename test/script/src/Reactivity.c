@@ -11842,3 +11842,29 @@ void Reactivity_for_range_from_var(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_reactive_cycle_terminates(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, position, sizeof(Position), &(Position){0, 0});
+    ecs_set_id(world, b, position, sizeof(Position), &(Position){0, 0});
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .code = "a { Position: {x: b[Position].x + 1, y: 0} }" }) != 0);
+    ecs_log_set_level(-4);
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .code = "b { Position: {x: a[Position].x + 1, y: 0} }" }) != 0);
+    ecs_set_id(world, a, position, sizeof(Position), &(Position){100, 0});
+
+    ecs_fini(world);
+}
