@@ -1020,6 +1020,16 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
         return node;
     }
 
+    if (remove ? ((node->flags & EcsTableHasBuiltins) &&
+        !(world->flags & EcsWorldQuit)) : !ecs_id_is_valid(world, id_ptr[0]))
+    {
+        ecs_throw(ECS_INVALID_OPERATION, "cannot %s '%s'", remove ?
+            "remove components from builtin entities" : "add invalid id",
+                flecs_errstr(ecs_id_str(world, id_ptr[0])));
+error:
+        return node;
+    }
+
     ecs_graph_edge_t *edge = flecs_table_create_edge(
         world, node, id_ptr[0], remove);
     ecs_assert(edge->to != NULL, ECS_INTERNAL_ERROR, NULL);
