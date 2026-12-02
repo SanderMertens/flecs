@@ -514,6 +514,8 @@ void Http_request_body_in_chunks(void);
 void Http_request_not_handled(void);
 void Http_cached_reply_content_type(void);
 void Http_cached_reply_status(void);
+void Http_invalid_send_queue_wait(void);
+void Http_send_queue_wait_over_1s(void);
 void Http_fini_in_request(void);
 
 // Testsuite 'Rest'
@@ -2586,6 +2588,14 @@ bake_test_case Http_testcases[] = {
         Http_cached_reply_status
     },
     {
+        "invalid_send_queue_wait",
+        Http_invalid_send_queue_wait
+    },
+    {
+        "send_queue_wait_over_1s",
+        Http_send_queue_wait_over_1s
+    },
+    {
         "fini_in_request",
         Http_fini_in_request
     }
@@ -3392,7 +3402,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        16,
+        18,
         Http_testcases
     },
     {
