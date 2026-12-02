@@ -850,6 +850,8 @@ void Eval_annotate_entity_owned_by_other_script(void);
 void Eval_with_tag_on_entity_owned_by_other_script(void);
 void Eval_add_tag_to_child_owned_by_other_script(void);
 void Eval_add_tag_in_if_to_entity_owned_by_other_script(void);
+void Eval_retype_member_of_struct_owned_by_other_script(void);
+void Eval_retype_member_of_builtin_struct(void);
 void Eval_set_component_size_in_use(void);
 
 // Testsuite 'Collection'
@@ -8265,6 +8267,14 @@ bake_test_case Eval_testcases[] = {
     {
         "add_tag_in_if_to_entity_owned_by_other_script",
         Eval_add_tag_in_if_to_entity_owned_by_other_script
+    },
+    {
+        "retype_member_of_struct_owned_by_other_script",
+        Eval_retype_member_of_struct_owned_by_other_script
+    },
+    {
+        "retype_member_of_builtin_struct",
+        Eval_retype_member_of_builtin_struct
     },
     {
         "set_component_size_in_use",
@@ -24326,7 +24336,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        841,
+        843,
         Eval_testcases,
         1,
         Eval_params
