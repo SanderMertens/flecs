@@ -2177,7 +2177,8 @@
                 "pair_scope_unresolved_first",
                 "pair_scope_unresolved_second",
                 "compare_vector_types",
-                "divide_strings"
+                "divide_strings",
+                "invalid_char_escape"
             ]
         }, {
             "id": "Format",
