@@ -14486,3 +14486,15 @@ void Expr_index_vector_of_interpolated_strings(void) {
 
     ecs_fini(world);
 }
+
+void Expr_string_w_escaped_single_quote(void) {
+    ecs_world_t *world = ecs_init();
+
+    char *str = NULL;
+    ecs_value_t v = { .type = ecs_id(ecs_string_t), .ptr = &str };
+    test_assert(ecs_expr_run(world, "\"it\\'s\"", &v, NULL) != NULL);
+    test_str(str, "it's");
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}
