@@ -142,10 +142,56 @@ static void flecs_ordered_entities_remove_range(
     int32_t count)
 {
     ecs_component_record_t *cr = flecs_table_get_childof_cr(world, table);
-    int32_t i;
-    for (i = 0; i < count; i ++) {
-        flecs_ordered_entities_remove(world, cr, entities[i]);
+    bool prefab_children = cr->flags & EcsIdPrefabChildren;
+    ecs_vec_t *vec = &cr->pair->ordered_children;
+    ecs_entity_t *children = ecs_vec_first_t(vec, ecs_entity_t);
+    int32_t i, child_count = ecs_vec_count(vec);
+
+    for (i = 0; i < child_count; i ++) {
+        if (children[i] == entities[0]) {
+            break;
+        }
     }
+
+    ecs_assert(i != child_count, ECS_INTERNAL_ERROR, NULL);
+
+    if (((child_count - i) >= count) && !ecs_os_memcmp(
+        &children[i], entities, count * ECS_SIZEOF(ecs_entity_t)))
+    {
+        ecs_os_memmove_n(&children[i], &children[i + count],
+            ecs_entity_t, child_count - i - count);
+
+        if (prefab_children) {
+            for (i = 0; i < count; i ++) {
+                ecs_map_remove(&world->prefab_child_indices, entities[i]);
+            }
+        }
+    } else {
+        ecs_map_t removed;
+        ecs_map_init(&removed, &world->allocator);
+
+        for (i = 0; i < count; i ++) {
+            ecs_map_insert(&removed, entities[i], 0);
+        }
+
+        int32_t kept = 0;
+        for (i = 0; i < child_count; i ++) {
+            ecs_entity_t e = children[i];
+            if (ecs_map_get(&removed, e)) {
+                if (prefab_children) {
+                    ecs_map_remove(&world->prefab_child_indices, e);
+                }
+            } else {
+                children[kept ++] = e;
+            }
+        }
+
+        ecs_assert(child_count - kept == count, ECS_INTERNAL_ERROR, NULL);
+        ecs_map_fini(&removed);
+    }
+
+    ecs_vec_set_count_t(&world->allocator, vec, ecs_entity_t,
+        child_count - count);
 }
 
 void flecs_ordered_children_reparent(
