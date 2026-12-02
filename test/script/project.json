@@ -1097,7 +1097,8 @@
                 "call_sync_w_async_function",
                 "call_async_invalid_arg_count",
                 "call_async_invalid_arg_type",
-                "await_future_status_resolved"
+                "await_future_status_resolved",
+                "serialize_task_after_state_type_renamed"
             ]
         }, {
             "id": "AsyncBlock",
