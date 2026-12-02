@@ -14405,3 +14405,48 @@ void Expr_bitwise_not_uptr(void) {
 
     ecs_fini(world);
 }
+
+void Expr_long_binary_chain(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "foo", ecs_i64_t);
+    *(int64_t*)var->value.ptr = 1;
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 1000; i ++) {
+        if (i) {
+            ecs_strbuf_appendstr(&buf, " + ");
+        }
+        ecs_strbuf_appendstr(&buf, "foo");
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    ecs_value_t v = {0};
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, expr, &v, &desc) == NULL);
+    ecs_log_set_level(-1);
+    ecs_os_free(expr);
+
+    for (int i = 0; i < 32; i ++) {
+        if (i) {
+            ecs_strbuf_appendstr(&buf, " + ");
+        }
+        ecs_strbuf_appendstr(&buf, "foo");
+    }
+    expr = ecs_strbuf_get(&buf);
+
+    test_assert(ecs_expr_run(world, expr, &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_i64_t));
+    test_assert(v.ptr != NULL);
+    test_int(*(int64_t*)v.ptr, 32);
+    ecs_ptr_free(world, v.type, v.ptr);
+    ecs_os_free(expr);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}

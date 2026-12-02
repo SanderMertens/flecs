@@ -71,9 +71,14 @@ ecs_expr_value_t* flecs_expr_stack_result(
     ecs_assert(node->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_assert(stack->frame > 0, ECS_INTERNAL_ERROR, NULL);
+    if (stack->frame > FLECS_EXPR_STACK_MAX || 
+        stack->frames[stack->frame - 1].sp >= FLECS_EXPR_STACK_MAX)
+    {
+        ecs_err("expression is too large to evaluate");
+        return NULL;
+    }
+
     int32_t sp = stack->frames[stack->frame - 1].sp ++;
-    ecs_assert(sp < FLECS_EXPR_STACK_MAX, ECS_OUT_OF_RANGE,
-        "expression nesting is too deep");
     ecs_expr_value_t *v = &stack->values[sp];
     *v = (ecs_expr_value_t){
         .type_info = node->type_info,
@@ -105,8 +110,9 @@ void flecs_expr_stack_push(
     ecs_expr_stack_t *stack)
 {
     int32_t frame = stack->frame ++;
-    ecs_assert(frame < FLECS_EXPR_STACK_MAX, ECS_OUT_OF_RANGE, 
-        "expression nesting is too deep");
+    if (frame >= FLECS_EXPR_STACK_MAX) {
+        return;
+    }
     ecs_stack_page_t *page = stack->stack.tail_page;
     stack->frames[frame].page = page;
     stack->frames[frame].page_sp = page ? page->sp : 0;
@@ -122,6 +128,9 @@ void flecs_expr_stack_pop(
 {
     int32_t frame = -- stack->frame;
     ecs_assert(frame >= 0, ECS_INTERNAL_ERROR, NULL);
+    if (frame >= FLECS_EXPR_STACK_MAX) {
+        return;
+    }
     int32_t sp, start = 0, end = stack->frames[frame].sp;
     if (frame) {
         start = stack->frames[frame - 1].sp;
