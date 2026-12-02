@@ -3819,7 +3819,8 @@
                 "template_for_query_anonymous_kept",
                 "template_query_batch_single_update",
                 "remove_sibling_template_w_for",
-                "for_range_from_var"
+                "for_range_from_var",
+                "reactive_cycle_terminates"
             ]
         }, {
             "id": "ConstVar",

@@ -3718,6 +3718,7 @@ void Reactivity_template_for_query_anonymous_kept(void);
 void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
+void Reactivity_reactive_cycle_terminates(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19580,6 +19581,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_range_from_var",
         Reactivity_for_range_from_var
+    },
+    {
+        "reactive_cycle_terminates",
+        Reactivity_reactive_cycle_terminates
     }
 };
 
@@ -24577,7 +24582,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        227,
+        228,
         Reactivity_testcases,
         1,
         Reactivity_params

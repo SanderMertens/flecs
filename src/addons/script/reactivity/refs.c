@@ -375,10 +375,17 @@ void flecs_script_ref_enqueue(
     };
     uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
     ecs_map_val_t *index = ecs_map_get(&rt->pending_index, key);
+    uint64_t rounds = 0;
     if (index) {
-        int32_t i = (int32_t)index[0];
+        int32_t i = (int32_t)(uint32_t)index[0];
         ecs_script_pending_t *cur = ecs_vec_get_t(
             &rt->pending, ecs_script_pending_t, i);
+        if (!cur->script && (rounds = (index[0] >> 32) + 1) > 256) {
+            ecs_err("reactive cycle: '%s' was reevaluated too many times",
+                flecs_errstr(ecs_get_path(world, instance ? instance : script)));
+            return;
+        }
+
         if (i >= rt->pending_next && cur->script == script &&
             cur->instance == instance && cur->depth == entry.depth &&
             (cur->input != 0) == (input != 0))
@@ -390,7 +397,7 @@ void flecs_script_ref_enqueue(
     }
 
     ecs_map_ensure(&rt->pending_index, key)[0] =
-        (ecs_map_val_t)ecs_vec_count(&rt->pending);
+        (rounds << 32) | (ecs_map_val_t)ecs_vec_count(&rt->pending);
     ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
 
     if (rt->pending_marker || world->flush_depth) {
