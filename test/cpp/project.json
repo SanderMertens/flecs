@@ -1845,7 +1845,8 @@
                 "get_T_missing",
                 "get_id_missing",
                 "try_get_T_missing",
-                "range_count_through_table_ref"
+                "range_count_through_table_ref",
+                "range_get_entities"
             ]
         }, {
             "id": "ComponentTraits",

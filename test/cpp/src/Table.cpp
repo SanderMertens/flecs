@@ -837,3 +837,19 @@ void Table_range_count_through_table_ref(void) {
     test_int(p[0].x, 20);
     test_int(p[0].y, 30);
 }
+
+void Table_range_get_entities(void) {
+    flecs::world ecs;
+
+    ecs.entity().set<Position>({10, 20});
+    flecs::entity e2 = ecs.entity().set<Position>({20, 30});
+    ecs.entity().set<Position>({30, 40});
+
+    flecs::table_range range = e2.range();
+    const flecs::entity_t *entities = range.entities();
+    test_assert(entities != NULL);
+    test_uint(entities[0], e2);
+
+    const flecs::table& table = range;
+    test_uint(table.entities()[0], e2);
+}
