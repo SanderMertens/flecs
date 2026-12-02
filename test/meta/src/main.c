@@ -271,6 +271,8 @@ void ArrayTypes_array_of_standaline_array_bool_3(void);
 void ArrayTypes_array_w_short_notation(void);
 void ArrayTypes_direct_cycle(void);
 void ArrayTypes_indirect_cycle(void);
+void ArrayTypes_array_count_overflow(void);
+void ArrayTypes_array_negative_count(void);
 
 // Testsuite 'VectorTypes'
 void VectorTypes_vector_bool(void);
@@ -2723,6 +2725,14 @@ bake_test_case ArrayTypes_testcases[] = {
     {
         "indirect_cycle",
         ArrayTypes_indirect_cycle
+    },
+    {
+        "array_count_overflow",
+        ArrayTypes_array_count_overflow
+    },
+    {
+        "array_negative_count",
+        ArrayTypes_array_negative_count
     }
 };
 
@@ -8405,7 +8415,7 @@ static bake_test_suite suites[] = {
         "ArrayTypes",
         NULL,
         NULL,
-        24,
+        26,
         ArrayTypes_testcases
     },
     {

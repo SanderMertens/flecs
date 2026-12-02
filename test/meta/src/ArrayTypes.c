@@ -671,3 +671,37 @@ void ArrayTypes_indirect_cycle(void) {
         .count = 1
     });
 }
+
+void ArrayTypes_array_count_overflow(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t t = ecs_array(world, {
+        .type = ecs_id(ecs_i64_t),
+        .count = 536870913
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(t != 0);
+    test_assert(!ecs_has(world, t, EcsComponent));
+    test_assert(!ecs_has(world, t, EcsType));
+
+    ecs_fini(world);
+}
+
+void ArrayTypes_array_negative_count(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t t = ecs_array(world, {
+        .type = ecs_id(ecs_i64_t),
+        .count = -1
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(t != 0);
+    test_assert(!ecs_has(world, t, EcsComponent));
+    test_assert(!ecs_has(world, t, EcsType));
+
+    ecs_fini(world);
+}
