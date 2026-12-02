@@ -2850,6 +2850,9 @@ const char* flecs_query_op_str(
 bool flecs_term_is_builtin_pred(
     ecs_term_t *term);
 
+bool flecs_query_is_builtin_pred(
+    ecs_entity_t e);
+
 /* Convert term to string */
 void flecs_term_to_buf(
     const ecs_world_t *world,
@@ -5465,7 +5468,6 @@ void flecs_bootstrap(
     /* Builtin predicates */
     flecs_bootstrap_tag(world, EcsPredEq);
     flecs_bootstrap_tag(world, EcsPredMatch);
-    flecs_bootstrap_tag(world, EcsPredLookup);
     flecs_bootstrap_tag(world, EcsScopeOpen);
     flecs_bootstrap_tag(world, EcsScopeClose);
 
@@ -21593,7 +21595,6 @@ const ecs_entity_t EcsOrderedChildren =               FLECS_HI_COMPONENT_ID + 60
 /* Builtin predicate ids (used by query engine) */
 const ecs_entity_t EcsPredEq =                      FLECS_HI_COMPONENT_ID + 61;
 const ecs_entity_t EcsPredMatch =                   FLECS_HI_COMPONENT_ID + 62;
-const ecs_entity_t EcsPredLookup =                  FLECS_HI_COMPONENT_ID + 63;
 const ecs_entity_t EcsScopeOpen =                   FLECS_HI_COMPONENT_ID + 64;
 const ecs_entity_t EcsScopeClose =                  FLECS_HI_COMPONENT_ID + 65;
 
@@ -36588,14 +36589,17 @@ char* ecs_query_plans(
 
 #endif // FLECS_QUERY_PLANS
 
+bool flecs_query_is_builtin_pred(
+    ecs_entity_t e)
+{
+    return e == EcsPredEq || e == EcsPredMatch;
+}
+
 bool flecs_term_is_builtin_pred(
     ecs_term_t *term)
 {
     if (term->first.id & EcsIsEntity) {
-        ecs_entity_t id = ECS_TERM_REF_ID(&term->first);
-        if (id == EcsPredEq || id == EcsPredMatch || id == EcsPredLookup) {
-            return true;
-        }
+        return flecs_query_is_builtin_pred(ECS_TERM_REF_ID(&term->first));
     }
 
     return false;
@@ -37206,8 +37210,7 @@ static int flecs_term_encode_id(
     ecs_entity_t second = flecs_term_ref_get_entity(&term->second);
     ecs_id_t flags = term->id & ECS_ID_FLAGS_MASK;
     bool pair = (flags & ECS_PAIR) || second || (term->second.id & EcsIsEntity);
-    bool predicate = first == EcsPredEq || first == EcsPredMatch ||
-        first == EcsPredLookup;
+    bool predicate = flecs_query_is_builtin_pred(first);
     if (!first || (first & ECS_ID_FLAGS_MASK) ||
         (second & ECS_ID_FLAGS_MASK) || (!predicate &&
         ((pair && !second && first != EcsChildOf && !ECS_IS_VALUE_PAIR(term->id)) ||
@@ -37351,7 +37354,7 @@ static int flecs_term_verify(
         second_id = ECS_TERM_REF_ID(second);
     }
 
-    if (first_id == EcsPredEq || first_id == EcsPredMatch || first_id == EcsPredLookup) {
+    if (flecs_query_is_builtin_pred(first_id)) {
         return flecs_term_verify_eq_pred(term, ctx);
     }
 
@@ -37700,8 +37703,7 @@ int flecs_term_finalize(
 
     bool table_match = !(term->flags_ & (EcsTermTransitive|
         EcsTermReflexive|EcsTermIsMember|EcsTermDontFragment)) &&
-        !(first_entity == EcsPredEq || first_entity == EcsPredMatch ||
-            first_entity == EcsPredLookup);
+        !flecs_query_is_builtin_pred(first_entity);
     bool cacheable_term = table_match && ECS_TERM_REF_ID(src) == EcsThis &&
         term->id != ecs_childof(0);
     bool trivial_term = table_match && !(term->flags_ & EcsTermIdInherited) &&
@@ -38107,9 +38109,7 @@ static int flecs_query_finalize_terms(
         }
 
         ecs_entity_t first_id = ECS_TERM_REF_ID(&term->first);
-        if (first_id == EcsPredEq || first_id == EcsPredMatch ||
-            first_id == EcsPredLookup)
-        {
+        if (flecs_query_is_builtin_pred(first_id)) {
             q->flags |= EcsQueryHasPred;
             term->src.id = (term->src.id & ~EcsTraverseFlags) | EcsSelf;
             term->inout = EcsInOutNone;
