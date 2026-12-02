@@ -247,10 +247,11 @@ void ecs_script_clear(
     ecs_entity_t script,
     ecs_entity_t instance)
 {
+    ecs_check(!instance || ecs_is_alive(world, instance),
+        ECS_INVALID_PARAMETER, "script instance is not alive");
     if (!instance) {
         flecs_delete_with(world, ecs_pair_t(EcsScript, script), true);
     } else {
-        ecs_assert(ecs_is_alive(world, instance), ECS_INTERNAL_ERROR, NULL);
         ecs_vec_t to_delete = {0};
         ecs_vec_init_t(&world->allocator, &to_delete, ecs_entity_t, 0);
 
@@ -285,6 +286,8 @@ void ecs_script_clear(
 
         ecs_vec_fini_t(&world->allocator, &to_delete, ecs_entity_t);
     }
+error:
+    return;
 }
 
 int ecs_script_run_w_desc(
@@ -649,7 +652,11 @@ int ecs_script_update(
     ecs_entity_t instance,
     const char *code)
 {
+    ecs_check(!instance || ecs_is_alive(world, instance),
+        ECS_INVALID_PARAMETER, "script instance is not alive");
     return flecs_script_update(world, e, instance, code, NULL);
+error:
+    return -1;
 }
 
 int ecs_script_reload(
