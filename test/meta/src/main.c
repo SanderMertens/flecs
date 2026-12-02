@@ -294,6 +294,7 @@ void MapTypes_map_invalid_key_type_f64(void);
 void MapTypes_map_invalid_key_type_struct(void);
 void MapTypes_map_enum_i32(void);
 void MapTypes_map_bitmask_i32(void);
+void MapTypes_push_without_key(void);
 
 // Testsuite 'Units'
 void Units_member_w_unit(void);
@@ -2823,6 +2824,10 @@ bake_test_case MapTypes_testcases[] = {
     {
         "map_bitmask_i32",
         MapTypes_map_bitmask_i32
+    },
+    {
+        "push_without_key",
+        MapTypes_push_without_key
     }
 };
 
@@ -8509,7 +8514,7 @@ static bake_test_suite suites[] = {
         "MapTypes",
         NULL,
         NULL,
-        12,
+        13,
         MapTypes_testcases
     },
     {
