@@ -12,7 +12,6 @@ typedef struct ecs_expr_str_visitor_t {
     const ecs_script_t *script;
     const ecs_world_t *world;
     ecs_strbuf_t *buf;
-    int32_t depth;
     bool failed;
     bool colors;
 } ecs_expr_str_visitor_t;
@@ -263,7 +262,7 @@ static void flecs_expr_new_to_str(
     ecs_assert(node->entity != NULL, ECS_INTERNAL_ERROR, NULL);
 
     v->failed |= ecs_script_ast_node_to_buf(v->script,
-        (ecs_script_node_t*)node->entity, v->buf, v->colors, v->depth + 1) != 0;
+        (ecs_script_node_t*)node->entity, v->buf, v->colors, 1) != 0;
 }
 
 static void flecs_expr_script_to_str(

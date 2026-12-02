@@ -63,7 +63,6 @@ const char* flecs_expr_format_parse(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_os_zeromem(format);
-    format->pos = pos;
     format->fill = ' ';
     format->alignment = '>';
     format->is_present = true;
