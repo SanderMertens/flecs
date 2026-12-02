@@ -125,6 +125,18 @@ error:
     return 0;
 }
 
+EcsCommandSession* flecs_command_session(
+    const ecs_function_ctx_t *ctx)
+{
+    ecs_entity_t session = ecs_shell_get_session(ctx->world);
+    if (!session) {
+        flecs_command_err(ctx, "command can only run in a shell session");
+        return NULL;
+    }
+
+    return ecs_get_mut(ctx->world, session, EcsCommandSession);
+}
+
 ecs_entity_t flecs_command_scope(
     const ecs_world_t *world)
 {
