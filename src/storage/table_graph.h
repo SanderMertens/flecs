@@ -51,6 +51,10 @@ void flecs_type_remove_ignoring_generation(
     ecs_type_t *type,
     ecs_id_t remove);
 
+ecs_type_t flecs_type_copy(
+    ecs_world_t *world,
+    const ecs_type_t *src);
+
 /** Free type. */
 void flecs_type_free(
     ecs_world_t *world,

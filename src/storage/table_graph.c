@@ -11,10 +11,6 @@
 #include "../private_api.h"
 #include <inttypes.h>
 
-ecs_type_t flecs_type_copy(
-    ecs_world_t *world,
-    const ecs_type_t *src);
-
 /* Id sequence (type) utilities */
 
 static uint64_t flecs_type_hash(const void *ptr) {
