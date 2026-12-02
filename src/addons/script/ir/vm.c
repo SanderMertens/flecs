@@ -788,6 +788,30 @@ static int flecs_ir_value_to(
     return 0;
 }
 
+static int flecs_ir_value_to_u64(
+    ecs_script_ir_vm_t *vm,
+    ecs_script_ir_reg_t *src,
+    ecs_entity_t dst_type,
+    void *dst_ptr)
+{
+    if (src->value.ptr == dst_ptr) {
+        return 0;
+    }
+
+    if (src->value.type == dst_type) {
+        ecs_os_memcpy(dst_ptr, src->value.ptr, ECS_SIZEOF(uint64_t));
+        src->owned = false;
+        return 0;
+    }
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(vm->v.world, dst_type, dst_ptr);
+    if (ecs_meta_set_value(&cur, &src->value)) {
+        return -1;
+    }
+
+    return 0;
+}
+
 static int flecs_ir_component_end(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_op_t *op)
@@ -1126,13 +1150,12 @@ static int flecs_ir_assign(
     ecs_script_assign_t *node = ECS_CONST_CAST(
         ecs_script_assign_t*, (const void*)op->node);
     ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
-    const ecs_type_info_t *ti = ecs_get_type_info(v->world, node->eval_type);
+    const ecs_type_info_t *ti = node->eval_ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_entity_t entity = 0;
-    if (node->entity && flecs_ir_value_to(vm,
-        flecs_ir_reg(vm, node->entity_reg), ecs_id(ecs_entity_t), &entity,
-        ecs_get_type_info(v->world, ecs_id(ecs_entity_t))))
+    if (node->entity && flecs_ir_value_to_u64(vm,
+        flecs_ir_reg(vm, node->entity_reg), ecs_id(ecs_entity_t), &entity))
     {
         flecs_ir_expr_error(vm, node->entity,
             "failed to evaluate entity for assignment to '%s'", node->name);
@@ -1155,9 +1178,8 @@ static int flecs_ir_assign(
                 continue;
             }
 
-            if (flecs_ir_value_to(vm, flecs_ir_reg(vm, regs[b]),
-                ecs_id(ecs_i64_t), &indices[index_count ++],
-                ecs_get_type_info(v->world, ecs_id(ecs_i64_t))))
+            if (flecs_ir_value_to_u64(vm, flecs_ir_reg(vm, regs[b]),
+                ecs_id(ecs_i64_t), &indices[index_count ++]))
             {
                 flecs_ir_expr_error(vm, steps[i].index,
                     "failed to evaluate index for assignment to '%s'",
