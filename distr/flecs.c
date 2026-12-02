@@ -73346,6 +73346,8 @@ ecs_script_t* flecs_script_parse_nested(
     ecs_script_t *script = flecs_script_parse_init(
         outer->script->pub.world, outer->name, nested_code, &parser);
     ecs_os_free(nested_code);
+    parser.scope_depth = outer->scope_depth;
+    parser.expr_depth = outer->expr_depth;
     ecs_script_impl_t *impl = flecs_script_impl(script);
 
     const char *open = &script->code[open_offset];
