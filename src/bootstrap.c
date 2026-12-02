@@ -349,6 +349,26 @@ error:
     return;
 }
 
+static bool flecs_component_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const ecs_type_info_t *ti)
+{
+    return ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+        ecs_id_in_use(world, component) ||
+        ecs_id_in_use(world, ecs_pair(component, EcsWildcard)));
+}
+
+bool flecs_component_layout_locked(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const EcsComponent *c)
+{
+    const ecs_type_info_t *ti = ecs_get_type_info(world, component);
+    return ti && (ti->size != c->size || ti->alignment != c->alignment) &&
+        flecs_component_in_use(world, component, ti);
+}
+
 static void flecs_on_component(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     EcsComponent *c = ecs_field(it, EcsComponent, 0);
@@ -363,6 +383,16 @@ static void flecs_on_component(ecs_iter_t *it) {
         (void)component_id;
 
         if (it->event == EcsOnSet) {
+            const ecs_type_info_t *ti = ecs_get_type_info(world, e);
+            bool locked = flecs_component_layout_locked(world, e, &c[i]);
+            ecs_assert(!locked, ECS_ALREADY_IN_USE,
+                "cannot change size of component '%s' while in use",
+                flecs_errstr(ecs_get_path(world, e)));
+            if (locked) {
+                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                continue;
+            }
+
             if (flecs_type_info_init_id(
                 world, e, c[i].size, c[i].alignment, NULL))
             {

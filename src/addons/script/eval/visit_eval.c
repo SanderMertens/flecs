@@ -1569,6 +1569,16 @@ static int flecs_script_eval_component(
             return -1;
         }
 
+        if (node->id.eval == ecs_id(EcsComponent) &&
+            flecs_component_layout_locked(v->world, src, value.ptr))
+        {
+            flecs_script_eval_error(v, node,
+                "cannot change size of component '%s' while in use",
+                flecs_errstr(ecs_get_path(v->world, src)));
+            flecs_type_info_dtor(value.ptr, 1, ti);
+            return -1;
+        }
+
         if (needs_set) {
             ecs_set_id(v->world, src, node->id.eval,
                 flecs_itosize(ti->size), value.ptr);

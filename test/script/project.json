@@ -842,7 +842,8 @@
                 "fini_w_prefab_hierarchy_w_inherited_child",
                 "typed_var_w_multiline_binary_expr",
                 "typed_var_w_multiline_conditional",
-                "typed_var_w_newline_after_assign"
+                "typed_var_w_newline_after_assign",
+                "set_component_size_in_use"
             ]
         }, {
             "id": "Collection",

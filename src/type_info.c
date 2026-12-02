@@ -5,16 +5,12 @@
 
 #include "private_api.h"
 
-#ifdef FLECS_DEBUG
 static void flecs_type_info_mark_in_use(
     const ecs_type_info_t *ti)
 {
     ecs_type_info_t *ti_mut = ECS_CONST_CAST(ecs_type_info_t*, ti);
     ti_mut->hooks.flags |= ECS_TYPE_HOOK_IN_USE;
 }
-#else
-#define flecs_type_info_mark_in_use(ti) ((void)ti)
-#endif
 
 void flecs_default_ctor(
     void *ptr, 
