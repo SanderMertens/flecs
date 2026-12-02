@@ -22,7 +22,10 @@ struct builder : IBuilder<Base, Components...> {
     }
 
     builder(const builder& other)
-        : IBase(&desc_, other.term_index_), desc_(other.desc_), world_(other.world_) { }
+        : IBase(&desc_, other.term_index_), desc_(other.desc_), world_(other.world_)
+    {
+        this->copy_term(other);
+    }
 
     builder(builder&& other) noexcept : builder(other) { }
 

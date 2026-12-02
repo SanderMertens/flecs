@@ -1156,7 +1156,10 @@
                 "term_copy_no_alias",
                 "term_copy_assign_no_alias",
                 "term_move_assign",
-                "term_copy_preserves_current_ref"
+                "term_copy_preserves_current_ref",
+                "copy_builder_preserves_current_term",
+                "copy_builder_expr_twice",
+                "copy_alert_builder_w_severity_filter"
             ]
         }, {
             "id": "SystemBuilder",
@@ -1286,7 +1289,8 @@
                 "no_terms_custom_event",
                 "no_terms_on_add",
                 "each_w_std_bind_entity",
-                "each_w_std_bind_front_entity"
+                "each_w_std_bind_front_entity",
+                "copy_builder_w_events"
             ]
         }, {
             "id": "ComponentLifecycle",
