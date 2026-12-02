@@ -3253,9 +3253,13 @@ static int flecs_expr_mutate_visit_type(
             return -1;
         }
 
-        if (!is_index && value_type != arg_type &&
-            !(flecs_expr_is_type_number(value_type) &&
-                flecs_expr_is_type_number(arg_type)) &&
+        bool value_is_number = flecs_expr_is_type_number(value_type);
+        bool arg_is_number = flecs_expr_is_type_number(arg_type);
+        bool number_compatible = (value_is_number &&
+                flecs_expr_is_type_index(world, arg_type)) ||
+            (arg_is_number && flecs_expr_is_type_index(world, value_type));
+
+        if (!is_index && value_type != arg_type && !number_compatible &&
             !(flecs_expr_is_type_collection(world, value_type) &&
                 flecs_expr_is_type_collection(world, arg_type)) &&
             !flecs_type_is_value(world, arg_type))

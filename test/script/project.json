@@ -5101,7 +5101,9 @@
                 "push_index_eval_error",
                 "to_str",
                 "single_elem_initializer_invalid",
-                "copy_collection_elem_error"
+                "copy_collection_elem_error",
+                "push_number_to_enum_vector",
+                "push_enum_to_number_vector"
             ]
         }]
     }

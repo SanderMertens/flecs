@@ -2221,3 +2221,66 @@ void CollectionOps_copy_collection_elem_error(void) {
 
     ecs_fini(world);
 }
+
+void CollectionOps_push_number_to_enum_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "enum Color(Red, Green, Blue)"
+            LINE "export mut v: Color[] = []"
+            LINE "fn fill() {"
+            LINE "  for i in 0..3 {"
+            LINE "    v.push(i)"
+            LINE "  }"
+            LINE "  const k: i32 = 2"
+            LINE "  v.insert(0, k)"
+            LINE "}"
+            LINE "async {"
+            LINE "  fill()"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "v"));
+    char *str = ecs_ptr_to_expr(world, v.type, v.ptr);
+    test_str(str, "[Blue, Red, Green, Blue]");
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}
+
+void CollectionOps_push_enum_to_number_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "enum Color(Red, Green, Blue)"
+            LINE "export mut v: i32[] = []"
+            LINE "fn fill(c: Color) {"
+            LINE "  v.push(c)"
+            LINE "  v.insert(0, Color.Blue)"
+            LINE "}"
+            LINE "async {"
+            LINE "  fill(Color.Green)"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "v"));
+    char *str = ecs_ptr_to_expr(world, v.type, v.ptr);
+    test_str(str, "[2, 1]");
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}

@@ -4924,6 +4924,8 @@ void CollectionOps_push_index_eval_error(void);
 void CollectionOps_to_str(void);
 void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
+void CollectionOps_push_number_to_enum_vector(void);
+void CollectionOps_push_enum_to_number_vector(void);
 
 bake_test_case Eval_testcases[] = {
     {
@@ -24251,6 +24253,14 @@ bake_test_case CollectionOps_testcases[] = {
     {
         "copy_collection_elem_error",
         CollectionOps_copy_collection_elem_error
+    },
+    {
+        "push_number_to_enum_vector",
+        CollectionOps_push_number_to_enum_vector
+    },
+    {
+        "push_enum_to_number_vector",
+        CollectionOps_push_enum_to_number_vector
     }
 };
 
@@ -24756,7 +24766,7 @@ static bake_test_suite suites[] = {
         "CollectionOps",
         CollectionOps_setup,
         NULL,
-        106,
+        108,
         CollectionOps_testcases,
         1,
         CollectionOps_params
