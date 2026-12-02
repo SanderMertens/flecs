@@ -32,6 +32,7 @@ typedef struct ecs_script_for_slot_t {
     ecs_entity_t cache_entity;
     ecs_script_for_entry_t *cache_entry;
     int32_t scope_slot;
+    int32_t skipped_visit;
 } ecs_script_for_slot_t;
 
 #ifndef FLECS_SCRIPT_QUERY_BIND_MAX

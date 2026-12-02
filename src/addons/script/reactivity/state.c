@@ -7,6 +7,7 @@ static void flecs_script_for_slot_init(
     ecs_script_for_slot_t *slot)
 {
     slot->scope_slot = -1;
+    slot->skipped_visit = 0;
     ecs_map_init(&slot->entries, NULL);
     ecs_map_init(&slot->keys, NULL);
 }
@@ -78,23 +79,6 @@ static void flecs_script_query_slots_init(
     if (count) {
         ecs_os_memset_n(ecs_vec_first(query_slots), 0,
             ecs_script_query_slot_t, count);
-    }
-}
-
-static void flecs_script_for_slot_mark(
-    ecs_script_for_slot_t *slot,
-    int32_t visit)
-{
-    ecs_map_iter_t it = ecs_map_iter(&slot->entries);
-    while (ecs_map_next(&it)) {
-        ecs_script_for_entry_t *entry = ecs_map_ptr(&it);
-        entry->visit = visit;
-        ecs_script_for_component_t *components =
-            ecs_vec_first(&entry->components);
-        int32_t c, component_count = ecs_vec_count(&entry->components);
-        for (c = 0; c < component_count; c ++) {
-            components[c].visit = visit;
-        }
     }
 }
 
@@ -191,6 +175,12 @@ int32_t flecs_script_state_next(
     if (state->visit == INT32_MAX) {
         flecs_script_slots_reset_t(&state->scope_slots, int32_t,
             ecs_vec_count(&state->scope_slots));
+        ecs_script_for_slot_t *for_slots = ecs_vec_first(&state->for_slots);
+        int32_t i, for_count = ecs_vec_count(&state->for_slots);
+        for (i = 0; i < for_count; i ++) {
+            for_slots[i].skipped_visit = 0;
+        }
+
         state->visit = 0;
     }
 
@@ -215,8 +205,8 @@ void flecs_script_state_mark(
     for (int32_t i = 0; i < region->for_count; i ++) {
         int32_t slot = region->for_first + i;
         if (slot >= 0 && slot < for_count) {
-            flecs_script_for_slot_mark(ecs_vec_get_t(
-                &state->for_slots, ecs_script_for_slot_t, slot), visit);
+            ecs_vec_get_t(&state->for_slots, ecs_script_for_slot_t,
+                slot)->skipped_visit = visit;
         }
     }
 }
@@ -241,6 +231,10 @@ void flecs_script_for_slot_purge(
     ecs_script_for_slot_t *slot,
     int32_t visit)
 {
+    if (slot->skipped_visit == visit) {
+        return;
+    }
+
     ecs_map_iter_t it = ecs_map_iter(&slot->entries);
     while (ecs_map_next(&it)) {
         ecs_entity_t entity = ecs_map_key(&it);
