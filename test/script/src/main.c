@@ -4937,6 +4937,7 @@ void CollectionOps_push_index_eval_error(void);
 void CollectionOps_to_str(void);
 void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
+void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
 bake_test_case Eval_testcases[] = {
     {
@@ -24316,6 +24317,10 @@ bake_test_case CollectionOps_testcases[] = {
     {
         "copy_collection_elem_error",
         CollectionOps_copy_collection_elem_error
+    },
+    {
+        "contains_and_sort_type_wo_hooks",
+        CollectionOps_contains_and_sort_type_wo_hooks
     }
 };
 
@@ -24821,7 +24826,7 @@ static bake_test_suite suites[] = {
         "CollectionOps",
         CollectionOps_setup,
         NULL,
-        106,
+        107,
         CollectionOps_testcases,
         1,
         CollectionOps_params

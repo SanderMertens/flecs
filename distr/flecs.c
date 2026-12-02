@@ -20764,7 +20764,8 @@ int flecs_type_info_cmp(
         ECS_INVALID_OPERATION, "%s", ti->name);
     flecs_type_info_mark_in_use(ti);
     ecs_cmp_t cmp = ti->hooks.cmp;
-    ecs_assert(cmp != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cmp != NULL, ECS_INVALID_OPERATION, "%s has no compare hook",
+        ti->name);
     return cmp(a_ptr, b_ptr, ti);
 }
 
@@ -20777,7 +20778,8 @@ bool flecs_type_info_equals(
         ECS_INVALID_OPERATION, "%s", ti->name);
     flecs_type_info_mark_in_use(ti);
     ecs_equals_t equals = ti->hooks.equals;
-    ecs_assert(equals != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(equals != NULL, ECS_INVALID_OPERATION, "%s has no equals hook",
+        ti->name);
     return equals(a_ptr, b_ptr, ti);
 }
 
@@ -116275,7 +116277,7 @@ static int flecs_expr_iterate_visit_type(
         }
 
         const ecs_type_info_t *ti = ecs_get_type_info(world, value_type);
-        if (!is_key && (!ti ||
+        if (!is_key && (!ti || !ti->hooks.equals ||
             (ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL)))
         {
             flecs_expr_visit_error(script, node,
@@ -116334,7 +116336,9 @@ static int flecs_expr_iterate_visit_type(
 
     if (kind == EcsExprIterateSort) {
         const ecs_type_info_t *ti = ecs_get_type_info(world, value_type);
-        if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL)) {
+        if (!ti || !ti->hooks.cmp ||
+            (ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL))
+        {
             flecs_expr_visit_error(script, node,
                 "cannot sort by values of type '%s': values cannot be "
                 "compared", flecs_errstr(ecs_get_path(world, value_type)));
