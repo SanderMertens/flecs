@@ -9306,3 +9306,38 @@ void DeserializeFromJson_error_position_in_desc_expr(void) {
 
     ecs_fini(world);
 }
+
+#ifndef _WIN32
+#include <unistd.h>
+
+void DeserializeFromJson_unexpected_token_no_stdout(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    fflush(stdout);
+    int saved = dup(STDOUT_FILENO);
+    FILE *out = tmpfile();
+    test_assert(out != NULL);
+    dup2(fileno(out), STDOUT_FILENO);
+
+    ecs_log_set_level(-4);
+    const char *r = ecs_entity_from_json(world, e, "{\"tags\": 5}", NULL);
+    ecs_log_set_level(-1);
+
+    fflush(stdout);
+    dup2(saved, STDOUT_FILENO);
+    close(saved);
+
+    fseek(out, 0, SEEK_END);
+    long written = ftell(out);
+    fclose(out);
+
+    test_assert(r == NULL);
+    test_int(written, 0);
+
+    ecs_fini(world);
+}
+#else
+void DeserializeFromJson_unexpected_token_no_stdout(void) { }
+#endif
