@@ -2098,14 +2098,8 @@ static bool flecs_script_type_function_exists(
 {
     ecs_world_t *world = t->v->world;
     ecs_entity_t scope = parent ? parent : ecs_get_scope(world);
-    ecs_entity_t existing = ecs_lookup_path_w_sep(
-        world, scope, node->name, ".", NULL, false);
-    if (!existing) {
-        return false;
-    }
-
-    return ecs_has(world, existing, EcsScriptFunction) ||
-        ecs_has(world, existing, EcsScriptMethod);
+    return ecs_lookup_path_w_sep(
+        world, scope, node->name, ".", NULL, false) != 0;
 }
 
 static int flecs_script_type_function(
@@ -2240,9 +2234,7 @@ static int flecs_script_type_function(
         goto done;
     }
 
-    if (t->v->script_tag && flecs_script_can_own_entity(
-        t->v->world, t->v->script_entity, fn_entity))
-    {
+    if (t->v->script_tag) {
         ecs_add_id(t->v->world, fn_entity, t->v->script_tag);
     }
 

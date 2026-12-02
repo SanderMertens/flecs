@@ -269,15 +269,6 @@ void flecs_script_eval_warn_(
 #define flecs_script_eval_warn(v, node, ...)\
     flecs_script_eval_warn_(v, (const ecs_script_node_t*)node, __VA_ARGS__)
 
-bool flecs_script_is_builtin(
-    const ecs_world_t *world,
-    ecs_entity_t e);
-
-bool flecs_script_can_own_entity(
-    const ecs_world_t *world,
-    ecs_entity_t script,
-    ecs_entity_t e);
-
 ecs_entity_t flecs_script_new_entity(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t parent,
