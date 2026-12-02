@@ -689,13 +689,21 @@ bool flecs_json_should_serialize(
     return true;
 }
 
-void flecs_json_mark_serialized(
+bool flecs_json_mark_serialized(
     ecs_entity_t entity,
     ecs_json_ser_ctx_t *ser_ctx)
 {
-    if (ecs_map_is_init(&ser_ctx->serialized)) {
-        ecs_map_ensure(&ser_ctx->serialized, entity);
+    if (!ecs_map_is_init(&ser_ctx->serialized)) {
+        return true;
     }
+
+    ecs_map_val_t *serialized = ecs_map_ensure(&ser_ctx->serialized, entity);
+    if (*serialized) {
+        return false;
+    }
+
+    *serialized = 1;
+    return true;
 }
 
 void flecs_json_accum_type_info(

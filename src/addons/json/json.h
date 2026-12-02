@@ -280,7 +280,7 @@ bool flecs_json_should_serialize(
     const ecs_iter_t *it,
     const ecs_json_ser_ctx_t *ser_ctx);
 
-void flecs_json_mark_serialized(
+bool flecs_json_mark_serialized(
     ecs_entity_t entity,
     ecs_json_ser_ctx_t *ser_ctx);
 

@@ -28254,7 +28254,7 @@ bool flecs_json_should_serialize(
     const ecs_iter_t *it,
     const ecs_json_ser_ctx_t *ser_ctx);
 
-void flecs_json_mark_serialized(
+bool flecs_json_mark_serialized(
     ecs_entity_t entity,
     ecs_json_ser_ctx_t *ser_ctx);
 
@@ -53240,13 +53240,21 @@ bool flecs_json_should_serialize(
     return true;
 }
 
-void flecs_json_mark_serialized(
+bool flecs_json_mark_serialized(
     ecs_entity_t entity,
     ecs_json_ser_ctx_t *ser_ctx)
 {
-    if (ecs_map_is_init(&ser_ctx->serialized)) {
-        ecs_map_ensure(&ser_ctx->serialized, entity);
+    if (!ecs_map_is_init(&ser_ctx->serialized)) {
+        return true;
     }
+
+    ecs_map_val_t *serialized = ecs_map_ensure(&ser_ctx->serialized, entity);
+    if (*serialized) {
+        return false;
+    }
+
+    *serialized = 1;
+    return true;
 }
 
 void flecs_json_accum_type_info(
@@ -54311,11 +54319,9 @@ bool flecs_json_serialize_iter_this(
     ecs_assert(e != 0, ECS_INTERNAL_ERROR, NULL);
 
     /* Skip entity if it already has been serialized */
-    if (!flecs_json_should_serialize(e, it, ser_ctx)) {
+    if (!flecs_json_mark_serialized(e, ser_ctx)) {
         return false;
     }
-
-    flecs_json_mark_serialized(e, ser_ctx);
 
     /* Serialize parent first. Only necessary if this is a table with Parent
      * component, as this will have been done at the table level for fragmenting
