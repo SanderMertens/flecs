@@ -6,6 +6,14 @@
 #ifndef FLECS_SCRIPT_STATE_H
 #define FLECS_SCRIPT_STATE_H
 
+typedef struct ecs_script_slot_counts_t {
+    int32_t scope_count;
+    int32_t component_count;
+    int32_t for_count;
+    int32_t query_count;
+    int32_t computed_count;
+} ecs_script_slot_counts_t;
+
 /* Storage for slots inside of for loops */
 typedef struct ecs_script_for_component_t {
     ecs_id_t component;
@@ -91,11 +99,7 @@ void flecs_script_state_clear_computed(
 
 void flecs_script_state_resize(
     ecs_script_state_t *state,
-    int32_t scope_count,
-    int32_t component_count,
-    int32_t for_count,
-    int32_t query_count,
-    int32_t computed_count);
+    const ecs_script_slot_counts_t *counts);
 
 ecs_entity_t flecs_script_state_component_src(
     const ecs_world_t *world,

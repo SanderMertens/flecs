@@ -555,7 +555,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_index_elem(
     const ecs_value_t *ref = ecs_vec_get_t(vec, ecs_value_t, index);
     ecs_entity_t elem = ref->type;
     if (!elem || !ecs_is_alive(v->world, elem) || (id->interface &&
-        !flecs_script_template_interface_accepts(v->world, elem, id->interface)))
+        !ecs_value_type_accepts(v->world, id->interface, elem)))
     {
         flecs_script_eval_error(v, node,
             "'%s' at index %d of vector prop '%s' is not %s",

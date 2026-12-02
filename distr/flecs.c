@@ -49001,6 +49001,14 @@ typedef struct ecs_script_region_t {
 #ifndef FLECS_SCRIPT_STATE_H
 #define FLECS_SCRIPT_STATE_H
 
+typedef struct ecs_script_slot_counts_t {
+    int32_t scope_count;
+    int32_t component_count;
+    int32_t for_count;
+    int32_t query_count;
+    int32_t computed_count;
+} ecs_script_slot_counts_t;
+
 /* Storage for slots inside of for loops */
 typedef struct ecs_script_for_component_t {
     ecs_id_t component;
@@ -49086,11 +49094,7 @@ void flecs_script_state_clear_computed(
 
 void flecs_script_state_resize(
     ecs_script_state_t *state,
-    int32_t scope_count,
-    int32_t component_count,
-    int32_t for_count,
-    int32_t query_count,
-    int32_t computed_count);
+    const ecs_script_slot_counts_t *counts);
 
 ecs_entity_t flecs_script_state_component_src(
     const ecs_world_t *world,
@@ -51813,11 +51817,7 @@ struct ecs_script_template_t {
     int32_t symbol_count;
     int32_t root_symbol;
     int32_t input_count;
-    int32_t computed_count;
-    int32_t scope_count;
-    int32_t component_count;
-    int32_t for_count;
-    int32_t query_count;
+    ecs_script_slot_counts_t slots;
     int32_t inherited_count;
     int32_t inherited_mut_count;
     ecs_entity_t base;
@@ -51882,10 +51882,9 @@ bool flecs_script_template_member_is_vector(
     const ecs_script_template_t *template,
     int32_t sp);
 
-bool flecs_script_template_interface_accepts(
+ecs_script_template_t* flecs_script_template_get(
     const ecs_world_t *world,
-    ecs_entity_t value,
-    ecs_entity_t interface);
+    ecs_entity_t template_entity);
 
 bool flecs_script_template_base_declares(
     const ecs_world_t *world,
@@ -97533,12 +97532,13 @@ static void flecs_script_task_state_init(
 {
     ecs_script_state_t *state = &task->state;
     flecs_script_state_init(state);
-    flecs_script_state_resize(state,
-        ecs_vec_count(&src->scope_slots),
-        ecs_vec_count(&src->component_slots),
-        ecs_vec_count(&src->for_slots),
-        ecs_vec_count(&src->query_slots),
-        ecs_vec_count(&src->computed));
+    flecs_script_state_resize(state, &(ecs_script_slot_counts_t){
+        .scope_count = ecs_vec_count(&src->scope_slots),
+        .component_count = ecs_vec_count(&src->component_slots),
+        .for_count = ecs_vec_count(&src->for_slots),
+        .query_count = ecs_vec_count(&src->query_slots),
+        .computed_count = ecs_vec_count(&src->computed)
+    });
     ecs_vec_fini_t(NULL, &state->symbol_slots, ecs_script_symbol_slot_t);
     state->symbol_slots = ecs_vec_copy_t(
         NULL, &src->symbol_slots, ecs_script_symbol_slot_t);
@@ -99635,7 +99635,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_index_elem(
     const ecs_value_t *ref = ecs_vec_get_t(vec, ecs_value_t, index);
     ecs_entity_t elem = ref->type;
     if (!elem || !ecs_is_alive(v->world, elem) || (id->interface &&
-        !flecs_script_template_interface_accepts(v->world, elem, id->interface)))
+        !ecs_value_type_accepts(v->world, id->interface, elem)))
     {
         flecs_script_eval_error(v, node,
             "'%s' at index %d of vector prop '%s' is not %s",
@@ -130083,11 +130083,7 @@ typedef struct flecs_script_dep_ctx_t {
     int32_t owner_fuzzy_first;
     int32_t owner_fuzzy_last;
     int32_t *input_count;
-    int32_t scope_count;
-    int32_t component_count;
-    int32_t for_count;
-    int32_t query_count;
-    int32_t computed_count;
+    ecs_script_slot_counts_t slots;
     int32_t member;
     int32_t entity_symbol;
     ecs_entity_t parent_muts;
@@ -130610,16 +130606,33 @@ static int32_t flecs_script_dep_owner_next(
     return result;
 }
 
+static bool flecs_script_dep_owner_iter_init(
+    const flecs_script_dep_ctx_t *ctx,
+    uint64_t *key,
+    int32_t cur[2])
+{
+    bool scan_all = !flecs_script_dep_owner_key(
+        ctx->entity, ctx->entity_symbol, key);
+    cur[0] = 0;
+    cur[1] = -1;
+    if (!scan_all) {
+        ecs_map_val_t *val = ecs_map_get(&ctx->owner_index, *key);
+        cur[0] = val ? (int32_t)(*val >> 32) - 1 : -1;
+        cur[1] = ctx->entity ? ctx->owner_fuzzy_first : -1;
+    }
+
+    return scan_all;
+}
+
 static ecs_script_template_t* flecs_script_dep_template_of(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    if (!entity || ECS_IS_PAIR(entity) || !ecs_is_alive(world, entity)) {
+    if (ECS_IS_PAIR(entity)) {
         return NULL;
     }
 
-    const EcsScript *script = ecs_get(world, entity, EcsScript);
-    return script ? script->template_ : NULL;
+    return flecs_script_template_get(world, entity);
 }
 
 static ecs_entity_t flecs_script_dep_elem_resolve(
@@ -130817,14 +130830,8 @@ static int flecs_script_dep_component_owner(
         &ctx->component_owners);
     int32_t count = ecs_vec_count(&ctx->component_owners);
     uint64_t key = 0;
-    bool scan_all = !flecs_script_dep_owner_key(
-        ctx->entity, ctx->entity_symbol, &key);
-    int32_t cur[2] = {0, -1};
-    if (!scan_all) {
-        ecs_map_val_t *val = ecs_map_get(&ctx->owner_index, key);
-        cur[0] = val ? (int32_t)(*val >> 32) - 1 : -1;
-        cur[1] = ctx->entity ? ctx->owner_fuzzy_first : -1;
-    }
+    int32_t cur[2];
+    bool scan_all = flecs_script_dep_owner_iter_init(ctx, &key, cur);
 
     int32_t i;
     while ((i = flecs_script_dep_owner_next(
@@ -130894,14 +130901,8 @@ static void flecs_script_dep_component_partial(
         &ctx->component_owners);
     int32_t count = ecs_vec_count(&ctx->component_owners);
     uint64_t key = 0;
-    bool scan_all = !flecs_script_dep_owner_key(
-        ctx->entity, ctx->entity_symbol, &key);
-    int32_t cur[2] = {0, -1};
-    if (!scan_all) {
-        ecs_map_val_t *val = ecs_map_get(&ctx->owner_index, key);
-        cur[0] = val ? (int32_t)(*val >> 32) - 1 : -1;
-        cur[1] = ctx->entity ? ctx->owner_fuzzy_first : -1;
-    }
+    int32_t cur[2];
+    bool scan_all = flecs_script_dep_owner_iter_init(ctx, &key, cur);
 
     int32_t i;
     while ((i = flecs_script_dep_owner_next(
@@ -130975,7 +130976,7 @@ static uint64_t flecs_script_dep_computed_input(
 {
     uint64_t result = 0;
     int32_t i;
-    for (i = 0; i < ctx->computed_count; i ++) {
+    for (i = 0; i < ctx->slots.computed_count; i ++) {
         if (internal & ((uint64_t)1 << i)) {
             result |= ctx->computed_input[i];
         }
@@ -131135,8 +131136,8 @@ static void flecs_script_dep_region(
 {
     node->region = 0;
     ecs_script_region_t region = {
-        scope_first, ctx->scope_count - scope_first,
-        for_first, ctx->for_count - for_first
+        scope_first, ctx->slots.scope_count - scope_first,
+        for_first, ctx->slots.for_count - for_first
     };
     if (!region.scope_count && !region.for_count) {
         return;
@@ -131213,7 +131214,7 @@ static int flecs_script_dep_node_impl(
 
             n->component_slot = already_owned
                 ? -1
-                : ctx->component_count ++;
+                : ctx->slots.component_count ++;
         }
         break;
     }
@@ -131242,7 +131243,7 @@ static int flecs_script_dep_node_impl(
 
             n->component_slot = already_owned
                 ? -1
-                : ctx->component_count ++;
+                : ctx->slots.component_count ++;
         }
         break;
     }
@@ -131334,12 +131335,12 @@ static int flecs_script_dep_node_impl(
 
         if (node->kind == EcsAstConst) {
             bool computed = ctx->reactive && !ctx->conditional &&
-                !n->is_await && !n->is_local_mut && ctx->computed_count < 64;
+                !n->is_await && !n->is_local_mut && ctx->slots.computed_count < 64;
             if (computed) {
-                int32_t slot = ctx->computed_count;
+                int32_t slot = ctx->slots.computed_count;
                 ctx->computed_input[slot] = node->direct_input |
                     flecs_script_dep_computed_input(ctx, node->direct_internal);
-                ctx->computed_count ++;
+                ctx->slots.computed_count ++;
                 n->computed = slot + 1;
                 flecs_script_dep_var_set(ctx, n->sp, 0, (uint64_t)1 << slot);
             } else {
@@ -131418,7 +131419,7 @@ static int flecs_script_dep_node_impl(
             return -1;
         }
 
-        n->for_slot = ctx->for_count ++;
+        n->for_slot = ctx->slots.for_count ++;
         int32_t i;
         for (i = 0; i < n->loop_var_count; i ++) {
             flecs_script_dep_var_set(ctx, n->loop_var_sp[i],
@@ -131535,7 +131536,7 @@ static int flecs_script_dep_node_impl(
         ecs_script_query_node_t *n = (ecs_script_query_node_t*)node;
         n->computed = 0;
         n->input = 0;
-        n->query_slot = ctx->query_count ++;
+        n->query_slot = ctx->slots.query_count ++;
 
         if (ctx->reactive) {
             if (flecs_script_dep_input_new(ctx, &n->input)) {
@@ -131551,11 +131552,11 @@ static int flecs_script_dep_node_impl(
                 &node->direct_input, &node->direct_internal);
         }
 
-        if (ctx->reactive && !ctx->conditional && ctx->computed_count < 64) {
-            int32_t slot = ctx->computed_count;
+        if (ctx->reactive && !ctx->conditional && ctx->slots.computed_count < 64) {
+            int32_t slot = ctx->slots.computed_count;
             ctx->computed_input[slot] = node->direct_input |
                 flecs_script_dep_computed_input(ctx, node->direct_internal);
-            ctx->computed_count ++;
+            ctx->slots.computed_count ++;
             n->computed = slot + 1;
             flecs_script_dep_var_set(ctx, n->sp, 0, (uint64_t)1 << slot);
         } else {
@@ -131590,7 +131591,7 @@ static int flecs_script_dep_node(
     flecs_script_dep_ctx_t *ctx,
     ecs_script_node_t *node)
 {
-    int32_t scope_first = ctx->scope_count, for_first = ctx->for_count;
+    int32_t scope_first = ctx->slots.scope_count, for_first = ctx->slots.for_count;
     int result = flecs_script_dep_node_impl(ctx, node);
     if (!result) {
         flecs_script_dep_region(ctx, node, scope_first, for_first);
@@ -131603,10 +131604,10 @@ static int flecs_script_dep_scope(
     flecs_script_dep_ctx_t *ctx,
     ecs_script_scope_t *scope)
 {
-    int32_t for_first = ctx->for_count;
+    int32_t for_first = ctx->slots.for_count;
     ecs_script_scope_t *prev_scope = ctx->scope;
     ctx->scope = scope;
-    scope->scope_slot = ctx->scope_count ++;
+    scope->scope_slot = ctx->slots.scope_count ++;
     scope->node.input = 0;
     scope->node.direct_input = 0;
     scope->node.internal = 0;
@@ -131788,11 +131789,7 @@ static int flecs_script_dep_template(
         return -1;
     }
 
-    template->scope_count = ctx.scope_count;
-    template->component_count = ctx.component_count;
-    template->for_count = ctx.for_count;
-    template->query_count = ctx.query_count;
-    template->computed_count = ctx.computed_count;
+    template->slots = ctx.slots;
     flecs_script_dep_symbol_scope(&ctx, template->root_symbol,
         template->node->scope->scope_slot);
     return 0;
@@ -131817,9 +131814,7 @@ int flecs_script_analyze_dependencies(
         return -1;
     }
 
-    flecs_script_state_resize(&impl->state, ctx.scope_count,
-        ctx.component_count, ctx.for_count, ctx.query_count,
-        ctx.computed_count);
+    flecs_script_state_resize(&impl->state, &ctx.slots);
     return 0;
 }
 
@@ -133268,20 +133263,17 @@ void flecs_script_state_fini(
 
 void flecs_script_state_resize(
     ecs_script_state_t *state,
-    int32_t scope_count,
-    int32_t component_count,
-    int32_t for_count,
-    int32_t query_count,
-    int32_t computed_count)
+    const ecs_script_slot_counts_t *counts)
 {
     flecs_script_state_clear_computed(state);
     flecs_script_slots_reset_t(&state->computed, ecs_script_computed_t,
-        computed_count);
-    flecs_script_slots_reset_t(&state->scope_slots, int32_t, scope_count);
+        counts->computed_count);
+    flecs_script_slots_reset_t(&state->scope_slots, int32_t,
+        counts->scope_count);
     flecs_script_slots_reset_t(&state->component_slots,
-        ecs_script_component_slot_t, component_count);
-    flecs_script_for_slots_init(&state->for_slots, for_count);
-    flecs_script_query_slots_init(&state->query_slots, query_count);
+        ecs_script_component_slot_t, counts->component_count);
+    flecs_script_for_slots_init(&state->for_slots, counts->for_count);
+    flecs_script_query_slots_init(&state->query_slots, counts->query_count);
 }
 
 ecs_entity_t flecs_script_state_component_src(
@@ -133567,7 +133559,7 @@ ecs_entity_t flecs_script_template_type_interface(
     return 0;
 }
 
-static ecs_script_template_t* flecs_script_template_get(
+ecs_script_template_t* flecs_script_template_get(
     const ecs_world_t *world,
     ecs_entity_t template_entity)
 {
@@ -133684,9 +133676,7 @@ static void flecs_script_template_root_init(
         dst[i].scope_slot = src[template->symbol_offset + i].scope_slot;
     }
 
-    flecs_script_state_resize(&root->state, template->scope_count,
-        template->component_count, template->for_count,
-        template->query_count, template->computed_count);
+    flecs_script_state_resize(&root->state, &template->slots);
 }
 
 static bool flecs_script_template_chain_has(
@@ -135411,14 +135401,6 @@ bool flecs_script_template_is_mut_type(
     return template && template->muts.type == component;
 }
 
-bool flecs_script_template_interface_accepts(
-    const ecs_world_t *world,
-    ecs_entity_t value,
-    ecs_entity_t interface)
-{
-    return ecs_value_type_accepts(world, interface, value);
-}
-
 char* flecs_script_template_expected_str(
     const ecs_world_t *world,
     ecs_entity_t interface)
@@ -135447,7 +135429,7 @@ const char* flecs_script_template_interface_error(
     ecs_entity_t interface)
 {
     if (value && ecs_is_alive(world, value) &&
-        flecs_script_template_interface_accepts(world, value, interface))
+        ecs_value_type_accepts(world, interface, value))
     {
         return NULL;
     }

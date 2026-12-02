@@ -154,20 +154,17 @@ void flecs_script_state_fini(
 
 void flecs_script_state_resize(
     ecs_script_state_t *state,
-    int32_t scope_count,
-    int32_t component_count,
-    int32_t for_count,
-    int32_t query_count,
-    int32_t computed_count)
+    const ecs_script_slot_counts_t *counts)
 {
     flecs_script_state_clear_computed(state);
     flecs_script_slots_reset_t(&state->computed, ecs_script_computed_t,
-        computed_count);
-    flecs_script_slots_reset_t(&state->scope_slots, int32_t, scope_count);
+        counts->computed_count);
+    flecs_script_slots_reset_t(&state->scope_slots, int32_t,
+        counts->scope_count);
     flecs_script_slots_reset_t(&state->component_slots,
-        ecs_script_component_slot_t, component_count);
-    flecs_script_for_slots_init(&state->for_slots, for_count);
-    flecs_script_query_slots_init(&state->query_slots, query_count);
+        ecs_script_component_slot_t, counts->component_count);
+    flecs_script_for_slots_init(&state->for_slots, counts->for_count);
+    flecs_script_query_slots_init(&state->query_slots, counts->query_count);
 }
 
 ecs_entity_t flecs_script_state_component_src(
