@@ -853,6 +853,8 @@ void Eval_add_tag_in_if_to_entity_owned_by_other_script(void);
 void Eval_retype_member_of_struct_owned_by_other_script(void);
 void Eval_retype_member_of_builtin_struct(void);
 void Eval_match_on_struct_value(void);
+void Eval_script_clear_not_alive_instance(void);
+void Eval_script_update_not_alive_instance(void);
 void Eval_set_component_size_in_use(void);
 
 // Testsuite 'Collection'
@@ -8296,6 +8298,14 @@ bake_test_case Eval_testcases[] = {
     {
         "match_on_struct_value",
         Eval_match_on_struct_value
+    },
+    {
+        "script_clear_not_alive_instance",
+        Eval_script_clear_not_alive_instance
+    },
+    {
+        "script_update_not_alive_instance",
+        Eval_script_update_not_alive_instance
     },
     {
         "set_component_size_in_use",
@@ -24421,7 +24431,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        844,
+        846,
         Eval_testcases,
         1,
         Eval_params
