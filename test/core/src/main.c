@@ -3624,6 +3624,10 @@ void Commands_defer_remove_wildcard_set_pair(void);
 void Commands_defer_set_interleaved_entities(void);
 void Commands_defer_ensure_remove_wildcard_ensure_pair(void);
 void Commands_defer_remove_two_set_other_get_before_merge(void);
+void Commands_discard_set_name_cmd_during_fini(void);
+void Commands_merge_cmds_for_deleted_component(void);
+void Commands_merge_event_cmd_for_deleted_event_type(void);
+void Commands_discard_event_cmd_for_deleted_event_type(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18063,6 +18067,22 @@ bake_test_case Commands_testcases[] = {
     {
         "defer_remove_two_set_other_get_before_merge",
         Commands_defer_remove_two_set_other_get_before_merge
+    },
+    {
+        "discard_set_name_cmd_during_fini",
+        Commands_discard_set_name_cmd_during_fini
+    },
+    {
+        "merge_cmds_for_deleted_component",
+        Commands_merge_cmds_for_deleted_component
+    },
+    {
+        "merge_event_cmd_for_deleted_event_type",
+        Commands_merge_event_cmd_for_deleted_event_type
+    },
+    {
+        "discard_event_cmd_for_deleted_event_type",
+        Commands_discard_event_cmd_for_deleted_event_type
     }
 };
 
@@ -19211,7 +19231,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        200,
+        204,
         Commands_testcases
     },
     {

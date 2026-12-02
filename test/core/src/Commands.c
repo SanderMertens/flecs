@@ -6163,3 +6163,96 @@ void Commands_defer_remove_two_set_other_get_before_merge(void) {
 
     ecs_fini(world);
 }
+
+static void Commands_set_name_on_stage(ecs_iter_t *it) {
+    ecs_world_t *stage = ecs_get_stage(it->world, 0);
+    for (int i = 0; i < it->count; i ++) {
+        ecs_set_name(stage, it->entities[i], "foo");
+    }
+}
+
+void Commands_discard_set_name_cmd_during_fini(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_set_hooks(world, Position, { .on_remove = Commands_set_name_on_stage });
+    ecs_set(world, ecs_id(Position), Position, {1, 2});
+
+    ecs_fini(world);
+    test_assert(true);
+}
+
+void Commands_merge_cmds_for_deleted_component(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add_id(stage, e, EcsPrefab);
+    ecs_set(stage, e, Position, {1, 2});
+    Velocity ev = {3, 4};
+    ecs_enqueue(stage, &(ecs_event_desc_t){
+        .event = ecs_id(Velocity), .entity = e, .param = &ev });
+    ecs_delete(world, ecs_id(Position));
+    ecs_delete(world, ecs_id(Velocity));
+    ecs_merge(stage);
+
+    test_assert(ecs_has_id(world, e, EcsPrefab));
+
+    ecs_fini(world);
+}
+
+void Commands_merge_event_cmd_for_deleted_event_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_add_pair(world, ecs_id(Velocity), EcsChildOf, parent);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    Velocity ev = {3, 4};
+    ecs_enqueue(stage, &(ecs_event_desc_t){
+        .event = ecs_id(Velocity), .entity = e, .param = &ev });
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, ecs_id(Velocity)));
+    ecs_merge(stage);
+
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void Commands_discard_event_cmd_for_deleted_event_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_add_pair(world, ecs_id(Velocity), EcsChildOf, parent);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    Velocity ev = {3, 4};
+    ecs_enqueue(stage, &(ecs_event_desc_t){
+        .event = ecs_id(Velocity), .entity = e, .param = &ev });
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, ecs_id(Velocity)));
+    ecs_delete(world, e);
+    ecs_merge(stage);
+
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
