@@ -26374,3 +26374,18 @@ void Eval_retype_member_of_struct_owned_by_other_script(void) {
 
     ecs_fini(world);
 }
+
+void Eval_match_on_struct_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Point(x: f32, y: f32)"
+    LINE "const p: Point = {1, 2}"
+    LINE "const t = match p { {1, 2}: 1; _: 2 }"
+    LINE "";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

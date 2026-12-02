@@ -4287,11 +4287,16 @@ static int flecs_expr_match_visit_type(
      * implemented for enums. Bitmasks are always cast to u32. */
     ecs_entity_t expr_type = node->expr->type;
     const EcsEnum *enum_type = ecs_get(script->world, expr_type, EcsEnum);
-    ecs_entity_t compare_type = expr_type;
+    const EcsPrimitive *prim = ecs_get(script->world, expr_type, EcsPrimitive);
+    ecs_entity_t compare_type = prim ? flecs_meta_primitive_type(prim->kind) : 0;
     if (enum_type) {
         compare_type = enum_type->underlying_type;
     } else if (ecs_has(script->world, expr_type, EcsBitmask)) {
         compare_type = ecs_id(ecs_u32_t);
+    } else if (!compare_type) {
+        flecs_expr_visit_error(script, node, "cannot match value of type '%s'",
+            flecs_errstr(ecs_get_path(script->world, expr_type)));
+        goto error;
     }
 
     if (flecs_expr_cast_to(script, &node->expr, compare_type)) {
