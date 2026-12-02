@@ -833,6 +833,10 @@ static int flecs_ir_component_end(
         return -1;
     }
 
+    if (flecs_script_eval_owner_check(v, node)) {
+        return -1;
+    }
+
     ecs_script_ir_reg_t *tmp = flecs_ir_reg(vm, op->c);
     const ecs_type_info_t *ti = tmp->ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);

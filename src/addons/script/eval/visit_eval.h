@@ -69,6 +69,7 @@ struct flecs_script_entity_state_t {
     int32_t symbol;
     int32_t for_slot;
     bool created;
+    bool owned_by_other;
 };
 
 void flecs_script_scope_add_ids(
@@ -349,6 +350,10 @@ int flecs_script_eval_interface_id(
     const void *node,
     const ecs_script_id_t *id,
     ecs_id_t *out);
+
+int flecs_script_eval_owner_check(
+    ecs_script_eval_visitor_t *v,
+    const void *node);
 
 int flecs_script_eval_tag_id(
     ecs_script_eval_visitor_t *v,
