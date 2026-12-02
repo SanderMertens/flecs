@@ -2055,7 +2055,6 @@ ecs_table_range_t flecs_range_from_entity(
 
 ecs_entity_t flecs_set_identifier(
     ecs_world_t *world,
-    ecs_stage_t *stage,
     ecs_entity_t entity,
     ecs_entity_t tag,
     const char *name);
@@ -9310,7 +9309,7 @@ ecs_entity_t ecs_new_w_parent(
     flecs_actions_new(world, table, row, 1, &table_diff, 0, true, EcsWildcard);
 
     if (name) {
-        flecs_set_identifier(world, NULL, entity, EcsName, name);
+        flecs_set_identifier(world, entity, EcsName, name);
     }
 
     flecs_add_non_fragmenting_child_w_records(world, parent, entity, cr, r);
@@ -10888,7 +10887,6 @@ const char* ecs_get_symbol(
 
 ecs_entity_t flecs_set_identifier(
     ecs_world_t *world,
-    ecs_stage_t *stage,
     ecs_entity_t entity,
     ecs_entity_t tag,
     const char *name)
@@ -10907,14 +10905,6 @@ ecs_entity_t flecs_set_identifier(
 
     EcsIdentifier *ptr = ecs_ensure_pair(world, entity, EcsIdentifier, tag);
     ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    if (tag == EcsName && stage) {
-        /* Insert command after ensure, but before the name is potentially 
-         * freed. Even though the name is a const char*, it is possible that the
-         * application passed in the existing name of the entity which could 
-         * still cause it to be freed. */
-        flecs_defer_path(stage, 0, entity, name);
-    }
 
     char *old = ptr->value;
     ptr->value = ecs_os_strdup(name);
@@ -10946,7 +10936,7 @@ ecs_entity_t ecs_set_name(
         flecs_defer_path(stage, 0, entity, name);
     } else {
         flecs_set_identifier(deferred ? (ecs_world_t*)stage : world,
-            NULL, entity, EcsName, name);
+            entity, EcsName, name);
     }
 
     return entity;
@@ -10957,7 +10947,7 @@ ecs_entity_t ecs_set_symbol(
     ecs_entity_t entity,
     const char *name)
 {
-    return flecs_set_identifier(world, NULL, entity, EcsSymbol, name);
+    return flecs_set_identifier(world, entity, EcsSymbol, name);
 }
 
 void ecs_set_alias(
@@ -10965,7 +10955,7 @@ void ecs_set_alias(
     ecs_entity_t entity,
     const char *name)
 {
-    flecs_set_identifier(world, NULL, entity, EcsAlias, name);
+    flecs_set_identifier(world, entity, EcsAlias, name);
 }
 
 bool ecs_id_match(
