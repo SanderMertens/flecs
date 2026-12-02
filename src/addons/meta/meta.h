@@ -115,6 +115,9 @@ void flecs_meta_map_clear(
 void flecs_rtt_init_default_hooks(
     ecs_iter_t *it);
 
+void flecs_meta_lifecycle_ctx_free_nop(
+    void *ctx);
+
 int flecs_value_ensure_type(
     const ecs_world_t *world,
     ecs_value_t *v,
