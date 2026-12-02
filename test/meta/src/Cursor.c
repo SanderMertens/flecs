@@ -6196,6 +6196,95 @@ void Cursor_set_value_enum_u8_underlying(void) {
     ecs_fini(world);
 }
 
+void Cursor_get_enum_u8_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_u8_t),
+        .constants = {
+            {"Red", .value_unsigned = 1},
+            {"Green", .value_unsigned = 2}
+        }
+    });
+    test_assert(e != 0);
+
+    struct { uint8_t v; uint8_t pad[7]; } value = { 2, {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF} };
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_int(ecs_meta_get_int(&cur), 2);
+    test_uint(ecs_meta_get_uint(&cur), 2);
+    test_flt(ecs_meta_get_float(&cur), 2);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_enum_i8_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_i8_t),
+        .constants = {
+            {"Red", .value = -2},
+            {"Green", .value = 2}
+        }
+    });
+    test_assert(e != 0);
+
+    struct { int8_t v; uint8_t pad[7]; } value = { -2, {0} };
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_int(ecs_meta_get_int(&cur), -2);
+    test_flt(ecs_meta_get_float(&cur), -2);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_enum_i64_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_i64_t),
+        .constants = {
+            {"Red", .value = 1},
+            {"Green", .value = 4294967298}
+        }
+    });
+    test_assert(e != 0);
+
+    int64_t value = 4294967298;
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_int(ecs_meta_get_int(&cur), 4294967298);
+    test_uint(ecs_meta_get_uint(&cur), 4294967298);
+    test_flt(ecs_meta_get_float(&cur), 4294967298.0);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_enum_u64_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_u64_t),
+        .constants = {
+            {"Red", .value_unsigned = 1},
+            {"Green", .value_unsigned = 18446744073709551614u}
+        }
+    });
+    test_assert(e != 0);
+
+    uint64_t value = 18446744073709551614u;
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_uint(ecs_meta_get_uint(&cur), 18446744073709551614u);
+
+    ecs_fini(world);
+}
+
 void Cursor_map_i64_i32_1(void) {
     ecs_world_t *world = ecs_init();
 
