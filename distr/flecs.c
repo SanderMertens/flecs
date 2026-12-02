@@ -29667,29 +29667,11 @@ static void flecs_rest_gauge_append(
     ecs_strbuf_list_pop(reply, "}");
 }
 
-static void flecs_rest_counter_append(
-    ecs_strbuf_t *reply,
-    const ecs_metric_t *m,
-    const char *field,
-    int32_t field_len,
-    int32_t t,
-    const char *brief,
-    int32_t brief_len)
-{
-    flecs_rest_gauge_append(reply, m, field, field_len, t, brief, brief_len);
-}
-
 #define ECS_GAUGE_APPEND_T(reply, s, field, t, brief)\
     flecs_rest_gauge_append(reply, &(s)->field, #field, sizeof(#field) - 1, t, brief, sizeof(brief) - 1)
 
-#define ECS_COUNTER_APPEND_T(reply, s, field, t, brief)\
-    flecs_rest_counter_append(reply, &(s)->field, #field, sizeof(#field) - 1, t, brief, sizeof(brief) - 1)
-
 #define ECS_GAUGE_APPEND(reply, s, field, brief)\
     ECS_GAUGE_APPEND_T(reply, s, field, (s)->t, brief)
-
-#define ECS_COUNTER_APPEND(reply, s, field, brief)\
-    ECS_COUNTER_APPEND_T(reply, s, field, (s)->t, brief)
 
 static void flecs_world_stats_to_json(
     ecs_strbuf_t *reply,
@@ -29702,67 +29684,67 @@ static void flecs_world_stats_to_json(
     ECS_GAUGE_APPEND(reply, stats, entities.not_alive_count, "Not alive entity ids in the world");
 
     ECS_GAUGE_APPEND(reply, stats, performance.fps, "Frames per second");
-    ECS_COUNTER_APPEND(reply, stats, performance.frame_time, "Time spent in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.system_time, "Time spent on running systems in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.emit_time, "Time spent on notifying observers in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.merge_time, "Time spent on merging commands in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.rematch_time, "Time spent on revalidating query caches in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.frame_time, "Time spent in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.system_time, "Time spent on running systems in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.emit_time, "Time spent on notifying observers in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.merge_time, "Time spent on merging commands in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.rematch_time, "Time spent on revalidating query caches in frame");
 
-    ECS_COUNTER_APPEND(reply, stats, commands.add_count, "Add commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.remove_count, "Remove commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.delete_count, "Delete commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.clear_count, "Clear commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.set_count, "Set commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.ensure_count, "Ensure commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.modified_count, "Modified commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.other_count, "Misc commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.discard_count, "Commands for already deleted entities");
-    ECS_COUNTER_APPEND(reply, stats, commands.batched_entity_count, "Entities with batched commands");
-    ECS_COUNTER_APPEND(reply, stats, commands.batched_count, "Number of commands batched");
+    ECS_GAUGE_APPEND(reply, stats, commands.add_count, "Add commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.remove_count, "Remove commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.delete_count, "Delete commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.clear_count, "Clear commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.set_count, "Set commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.ensure_count, "Ensure commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.modified_count, "Modified commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.other_count, "Misc commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.discard_count, "Commands for already deleted entities");
+    ECS_GAUGE_APPEND(reply, stats, commands.batched_entity_count, "Entities with batched commands");
+    ECS_GAUGE_APPEND(reply, stats, commands.batched_count, "Number of commands batched");
 
-    ECS_COUNTER_APPEND(reply, stats, frame.merge_count, "Number of merges (sync points)");
-    ECS_COUNTER_APPEND(reply, stats, frame.pipeline_build_count, "Pipeline rebuilds (happen when systems become active/enabled)");
-    ECS_COUNTER_APPEND(reply, stats, frame.systems_ran, "Systems ran in frame");
-    ECS_COUNTER_APPEND(reply, stats, frame.observers_ran, "Number of times an observer was invoked in frame");
-    ECS_COUNTER_APPEND(reply, stats, frame.event_emit_count, "Events emitted in frame");
-    ECS_COUNTER_APPEND(reply, stats, frame.rematch_count, "Number of query cache revalidations");
+    ECS_GAUGE_APPEND(reply, stats, frame.merge_count, "Number of merges (sync points)");
+    ECS_GAUGE_APPEND(reply, stats, frame.pipeline_build_count, "Pipeline rebuilds (happen when systems become active/enabled)");
+    ECS_GAUGE_APPEND(reply, stats, frame.systems_ran, "Systems ran in frame");
+    ECS_GAUGE_APPEND(reply, stats, frame.observers_ran, "Number of times an observer was invoked in frame");
+    ECS_GAUGE_APPEND(reply, stats, frame.event_emit_count, "Events emitted in frame");
+    ECS_GAUGE_APPEND(reply, stats, frame.rematch_count, "Number of query cache revalidations");
 
     ECS_GAUGE_APPEND(reply, stats, tables.count, "Tables in the world (including empty)");
     ECS_GAUGE_APPEND(reply, stats, tables.empty_count, "Empty tables in the world");
-    ECS_COUNTER_APPEND(reply, stats, tables.create_count, "Number of new tables created");
-    ECS_COUNTER_APPEND(reply, stats, tables.delete_count, "Number of tables deleted");
+    ECS_GAUGE_APPEND(reply, stats, tables.create_count, "Number of new tables created");
+    ECS_GAUGE_APPEND(reply, stats, tables.delete_count, "Number of tables deleted");
 
     ECS_GAUGE_APPEND(reply, stats, components.tag_count, "Tag ids in use");
     ECS_GAUGE_APPEND(reply, stats, components.component_count, "Component ids in use");
     ECS_GAUGE_APPEND(reply, stats, components.pair_count, "Pair ids in use");
     ECS_GAUGE_APPEND(reply, stats, components.type_count, "Registered component types");
-    ECS_COUNTER_APPEND(reply, stats, components.create_count, "Number of new component, tag and pair ids created");
-    ECS_COUNTER_APPEND(reply, stats, components.delete_count, "Number of component, pair and tag ids deleted");
+    ECS_GAUGE_APPEND(reply, stats, components.create_count, "Number of new component, tag and pair ids created");
+    ECS_GAUGE_APPEND(reply, stats, components.delete_count, "Number of component, pair and tag ids deleted");
 
     ECS_GAUGE_APPEND(reply, stats, queries.query_count, "Queries in the world");
     ECS_GAUGE_APPEND(reply, stats, queries.observer_count, "Observers in the world");
     ECS_GAUGE_APPEND(reply, stats, queries.system_count, "Systems in the world");
 
-    ECS_COUNTER_APPEND(reply, stats, memory.alloc_count, "Allocations by OS API");
-    ECS_COUNTER_APPEND(reply, stats, memory.realloc_count, "Reallocs by OS API");
-    ECS_COUNTER_APPEND(reply, stats, memory.free_count, "Frees by OS API");
+    ECS_GAUGE_APPEND(reply, stats, memory.alloc_count, "Allocations by OS API");
+    ECS_GAUGE_APPEND(reply, stats, memory.realloc_count, "Reallocs by OS API");
+    ECS_GAUGE_APPEND(reply, stats, memory.free_count, "Frees by OS API");
     ECS_GAUGE_APPEND(reply, stats, memory.outstanding_alloc_count, "Outstanding allocations by OS API");
-    ECS_COUNTER_APPEND(reply, stats, memory.block_alloc_count, "Blocks allocated by block allocators");
-    ECS_COUNTER_APPEND(reply, stats, memory.block_free_count, "Blocks freed by block allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.block_alloc_count, "Blocks allocated by block allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.block_free_count, "Blocks freed by block allocators");
     ECS_GAUGE_APPEND(reply, stats, memory.block_outstanding_alloc_count, "Outstanding block allocations");
-    ECS_COUNTER_APPEND(reply, stats, memory.stack_alloc_count, "Pages allocated by stack allocators");
-    ECS_COUNTER_APPEND(reply, stats, memory.stack_free_count, "Pages freed by stack allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.stack_alloc_count, "Pages allocated by stack allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.stack_free_count, "Pages freed by stack allocators");
     ECS_GAUGE_APPEND(reply, stats, memory.stack_outstanding_alloc_count, "Outstanding page allocations");
 
-    ECS_COUNTER_APPEND(reply, stats, http.request_received_count, "Received requests");
-    ECS_COUNTER_APPEND(reply, stats, http.request_invalid_count, "Received invalid requests");
-    ECS_COUNTER_APPEND(reply, stats, http.request_handled_ok_count, "Requests handled successfully");
-    ECS_COUNTER_APPEND(reply, stats, http.request_handled_error_count, "Requests handled with error code");
-    ECS_COUNTER_APPEND(reply, stats, http.request_not_handled_count, "Requests not handled (unknown endpoint)");
-    ECS_COUNTER_APPEND(reply, stats, http.request_preflight_count, "Preflight requests received");
-    ECS_COUNTER_APPEND(reply, stats, http.send_ok_count, "Successful replies");
-    ECS_COUNTER_APPEND(reply, stats, http.send_error_count, "Unsuccessful replies");
-    ECS_COUNTER_APPEND(reply, stats, http.busy_count, "Dropped requests due to full send queue (503)");
+    ECS_GAUGE_APPEND(reply, stats, http.request_received_count, "Received requests");
+    ECS_GAUGE_APPEND(reply, stats, http.request_invalid_count, "Received invalid requests");
+    ECS_GAUGE_APPEND(reply, stats, http.request_handled_ok_count, "Requests handled successfully");
+    ECS_GAUGE_APPEND(reply, stats, http.request_handled_error_count, "Requests handled with error code");
+    ECS_GAUGE_APPEND(reply, stats, http.request_not_handled_count, "Requests not handled (unknown endpoint)");
+    ECS_GAUGE_APPEND(reply, stats, http.request_preflight_count, "Preflight requests received");
+    ECS_GAUGE_APPEND(reply, stats, http.send_ok_count, "Successful replies");
+    ECS_GAUGE_APPEND(reply, stats, http.send_error_count, "Unsuccessful replies");
+    ECS_GAUGE_APPEND(reply, stats, http.busy_count, "Dropped requests due to full send queue (503)");
 
     ecs_strbuf_list_pop(reply, "}");
 }
@@ -29787,7 +29769,7 @@ static void flecs_system_stats_to_json(
         ECS_GAUGE_APPEND(reply, &stats->query, matched_entity_count, "");
     }
 
-    ECS_COUNTER_APPEND_T(reply, stats, time_spent, stats->query.t, "");
+    ECS_GAUGE_APPEND_T(reply, stats, time_spent, stats->query.t, "");
     ecs_strbuf_list_pop(reply, "}");
 }
 
@@ -30551,22 +30533,26 @@ static bool flecs_rest_cmd_has_id(
     }
 }
 
+static void flecs_rest_cmd_capture_free(
+    ecs_rest_cmd_capture_t *capture)
+{
+    int32_t i, count = ecs_vec_count(&capture->syncs);
+    ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
+    for (i = 0; i < count; i ++) {
+        ecs_os_free(syncs[i].cmds);
+    }
+
+    ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
+    ecs_os_free(capture);
+}
+
 static void flecs_rest_server_garbage_collect_all(
     ecs_rest_ctx_t *impl)
 {
     ecs_map_iter_t it = ecs_map_iter(&impl->cmd_captures);
 
     while (ecs_map_next(&it)) {
-        ecs_rest_cmd_capture_t *capture = ecs_map_ptr(&it);
-        int32_t i, count = ecs_vec_count(&capture->syncs);
-        ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
-        for (i = 0; i < count; i ++) {
-            ecs_rest_cmd_sync_capture_t *sync = &syncs[i];
-            ecs_os_free(sync->cmds);
-        }
-
-        ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
-        ecs_os_free(capture);
+        flecs_rest_cmd_capture_free(ecs_map_ptr(&it));
     }
 
     ecs_map_fini(&impl->cmd_captures);
@@ -30583,17 +30569,7 @@ static void flecs_rest_server_garbage_collect(
     while (ecs_map_next(&it)) {
         int64_t frame = flecs_uto(int64_t, ecs_map_key(&it));
         if ((wi->frame_count_total - frame) > FLECS_REST_COMMAND_RETAIN_COUNT) {
-            ecs_rest_cmd_capture_t *capture = ecs_map_ptr(&it);
-            int32_t i, count = ecs_vec_count(&capture->syncs);
-            ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
-            for (i = 0; i < count; i ++) {
-                ecs_rest_cmd_sync_capture_t *sync = &syncs[i];
-                ecs_os_free(sync->cmds);
-            }
-
-            ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
-            ecs_os_free(capture);
-
+            flecs_rest_cmd_capture_free(ecs_map_ptr(&it));
             ecs_vec_init_if_t(&removed_frames, int64_t);
             ecs_vec_append_t(NULL, &removed_frames, int64_t)[0] = frame;
         }
