@@ -9871,3 +9871,31 @@ void Cursor_map_bitmask_i32_invalid_constant(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_set_bitmask_long_token(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_bitmask(world, {
+        .constants = {
+            { "Bacon" },
+            { "Lettuce" }
+        }
+    });
+    test_assert(t != 0);
+
+    char str[2048 + 16];
+    ecs_os_memset(str, 'X', 2048);
+    ecs_os_strcpy(&str[2048], "|Lettuce");
+
+    uint32_t value = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &value);
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_meta_set_string(&cur, str));
+    ecs_log_set_level(-1);
+
+    cur = ecs_meta_cursor(world, t, &value);
+    test_int(0, ecs_meta_set_string(&cur, "Bacon|Lettuce"));
+    test_uint(value, 3);
+
+    ecs_fini(world);
+}
