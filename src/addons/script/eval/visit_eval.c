@@ -2132,106 +2132,93 @@ static int flecs_script_function_ref(
     return 0;
 }
 
+typedef struct flecs_script_function_refs_t {
+    const ecs_script_t *script;
+    ecs_vec_t refs;
+} flecs_script_function_refs_t;
+
 static int flecs_script_function_scope_refs(
-    const ecs_script_t *script,
-    const ecs_script_scope_t *scope,
-    ecs_vec_t *refs);
-
-static int flecs_script_function_expr_refs(
-    const ecs_script_t *script,
-    ecs_expr_node_t *expr,
-    ecs_vec_t *refs)
-{
-    if (!expr) {
-        return 0;
-    }
-
-    return flecs_expr_visit_refs(script, expr, flecs_script_function_ref, refs);
-}
+    ecs_script_scope_t *scope,
+    void *ctx);
 
 static int flecs_script_function_node_refs(
-    const ecs_script_t *script,
     ecs_script_node_t *node,
-    ecs_vec_t *refs)
+    flecs_script_function_refs_t *ctx)
 {
+    ecs_expr_node_t *exprs[3] = {0};
     switch(node->kind) {
     case EcsAstScope:
-        return flecs_script_function_scope_refs(
-            script, (ecs_script_scope_t*)node, refs);
+        return flecs_script_function_scope_refs((ecs_script_scope_t*)node, ctx);
     case EcsAstConst:
-        return flecs_script_function_expr_refs(
-            script, ((ecs_script_var_node_t*)node)->expr, refs);
+        exprs[0] = ((ecs_script_var_node_t*)node)->expr;
+        break;
+    case EcsAstComponent:
+        exprs[0] = ((ecs_script_component_t*)node)->expr;
+        break;
     case EcsAstReturn:
-        return flecs_script_function_expr_refs(
-            script, ((ecs_script_return_t*)node)->expr, refs);
+        exprs[0] = ((ecs_script_return_t*)node)->expr;
+        break;
     case EcsAstCall:
-        return flecs_script_function_expr_refs(
-            script, ((ecs_script_call_t*)node)->expr, refs);
+        exprs[0] = ((ecs_script_call_t*)node)->expr;
+        break;
     case EcsAstEmit:
-        return flecs_script_function_expr_refs(
-            script, ((ecs_script_emit_t*)node)->expr, refs);
+        exprs[0] = ((ecs_script_emit_t*)node)->expr;
+        break;
     case EcsAstAssign: {
         ecs_script_assign_t *n = (ecs_script_assign_t*)node;
         ecs_script_assign_step_t *steps = ecs_vec_first(&n->steps);
         int32_t i, count = ecs_vec_count(&n->steps);
         for (i = 0; i < count; i ++) {
-            if (flecs_script_function_expr_refs(script, steps[i].index, refs) ||
-                flecs_script_function_expr_refs(
-                    script, steps[i].index_to, refs))
+            exprs[0] = steps[i].index;
+            exprs[1] = steps[i].index_to;
+            if ((exprs[0] && flecs_expr_visit_refs(ctx->script, exprs[0],
+                    flecs_script_function_ref, &ctx->refs)) ||
+                (exprs[1] && flecs_expr_visit_refs(ctx->script, exprs[1],
+                    flecs_script_function_ref, &ctx->refs)))
             {
                 return -1;
             }
         }
 
-        return flecs_script_function_expr_refs(script, n->expr, refs);
+        exprs[0] = n->expr;
+        exprs[1] = NULL;
+        break;
     }
-    case EcsAstIf: {
-        ecs_script_if_t *n = (ecs_script_if_t*)node;
-        if (flecs_script_function_expr_refs(script, n->expr, refs) ||
-            flecs_script_function_scope_refs(script, n->if_true, refs))
-        {
-            return -1;
-        }
-
-        return flecs_script_function_scope_refs(script, n->if_false, refs);
-    }
-    case EcsAstFor: {
-        ecs_script_for_t *n = (ecs_script_for_t*)node;
-        if (flecs_script_function_expr_refs(script, n->from, refs) ||
-            flecs_script_function_expr_refs(script, n->to, refs) ||
-            flecs_script_function_expr_refs(script, n->expr, refs))
-        {
-            return -1;
-        }
-
-        return flecs_script_function_scope_refs(script, n->scope, refs);
-    }
-    case EcsAstWhile: {
-        ecs_script_while_t *n = (ecs_script_while_t*)node;
-        if (flecs_script_function_expr_refs(script, n->expr, refs)) {
-            return -1;
-        }
-
-        return flecs_script_function_scope_refs(script, n->scope, refs);
-    }
+    case EcsAstIf:
+        exprs[0] = ((ecs_script_if_t*)node)->expr;
+        break;
+    case EcsAstFor:
+        exprs[0] = ((ecs_script_for_t*)node)->from;
+        exprs[1] = ((ecs_script_for_t*)node)->to;
+        exprs[2] = ((ecs_script_for_t*)node)->expr;
+        break;
+    case EcsAstWhile:
+        exprs[0] = ((ecs_script_while_t*)node)->expr;
+        break;
     default:
-        return 0;
+        break;
     }
+
+    for (int32_t i = 0; i < 3; i ++) {
+        if (exprs[i] && flecs_expr_visit_refs(ctx->script, exprs[i],
+            flecs_script_function_ref, &ctx->refs))
+        {
+            return -1;
+        }
+    }
+
+    return flecs_script_visit_scopes(
+        node, flecs_script_function_scope_refs, ctx);
 }
 
 static int flecs_script_function_scope_refs(
-    const ecs_script_t *script,
-    const ecs_script_scope_t *scope,
-    ecs_vec_t *refs)
+    ecs_script_scope_t *scope,
+    void *ctx)
 {
-    if (!scope) {
-        return 0;
-    }
-
     int32_t i, count = ecs_vec_count(&scope->stmts);
     ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
     for (i = 0; i < count; i ++) {
-        if (flecs_script_function_node_refs(script, stmts[i], refs)) {
+        if (flecs_script_function_node_refs(stmts[i], ctx)) {
             return -1;
         }
     }
@@ -2246,13 +2233,11 @@ int flecs_script_eval_function(
 {
     ecs_world_t *world = v->world;
 
-    ecs_vec_t fn_refs;
-    ecs_vec_init_t(NULL, &fn_refs, ecs_script_ref_t, 0);
+    flecs_script_function_refs_t fn = { .script = &v->base.script->pub };
+    ecs_vec_init_t(NULL, &fn.refs, ecs_script_ref_t, 0);
 
-    if (flecs_script_function_scope_refs(
-        &v->base.script->pub, node->body, &fn_refs))
-    {
-        ecs_vec_fini_t(NULL, &fn_refs, ecs_script_ref_t);
+    if (flecs_script_function_scope_refs(node->body, &fn)) {
+        ecs_vec_fini_t(NULL, &fn.refs, ecs_script_ref_t);
         return -1;
     }
 
@@ -2261,7 +2246,7 @@ int flecs_script_eval_function(
     uf->script = &v->base.script->pub;
     v->base.script->refcount ++;
     uf->node = node;
-    uf->refs = fn_refs;
+    uf->refs = fn.refs;
     uf->using = ecs_vec_copy_t(NULL, &v->r->using, ecs_entity_t);
 
     EcsScriptFunction *fcomp = ecs_ensure(world, fn_entity, EcsScriptFunction);
