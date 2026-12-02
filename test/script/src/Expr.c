@@ -14507,3 +14507,17 @@ void Expr_conditional_w_comment_in_vector(void) {
 
     ecs_fini(world);
 }
+
+void Expr_entity_has_func_w_0(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    test_assert(e != 0);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, "e.has(0)", &v, &desc) == NULL);
+
+    ecs_fini(world);
+}
