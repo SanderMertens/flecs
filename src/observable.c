@@ -195,13 +195,6 @@ void flecs_event_id_record_remove(
         if (!ecs_map_count(&er->event_ids)) {
             ecs_map_fini(&er->event_ids);
             er->event_ids_filter = 0;
-        } else {
-            uint64_t filter = 0;
-            ecs_map_iter_t it = ecs_map_iter(&er->event_ids);
-            while (ecs_map_next(&it)) {
-                filter |= 1llu << (ecs_map_key(&it) % 64);
-            }
-            er->event_ids_filter = filter;
         }
     }
 }
