@@ -16773,3 +16773,39 @@ void Observer_emit_parent_component_whole_table(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_delete_other_observer(ecs_iter_t *it) {
+    ecs_entity_t *other = it->ctx;
+    if (*other) {
+        ecs_delete(it->world, *other);
+        *other = 0;
+    }
+}
+
+void Observer_yield_existing_deletes_other_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Evt);
+
+    ecs_entity_t other = ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { Evt },
+        .callback = Observer_dummy
+    });
+
+    ecs_insert(world, ecs_value(Position, {1, 2}));
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = Observer_delete_other_observer,
+        .ctx = &other,
+        .yield_existing = true
+    });
+
+    test_uint(other, 0);
+    test_assert(ecs_observer_get(world, o) != NULL);
+
+    ecs_fini(world);
+}

@@ -2778,7 +2778,8 @@
                 "not_term_on_remove_other_entity_matches_dont_fragment",
                 "on_add_dont_fragment_rel_w_var_target",
                 "up_observer_propagated_other_rel_restores_state",
-                "emit_parent_component_whole_table"
+                "emit_parent_component_whole_table",
+                "yield_existing_deletes_other_observer"
             ]
         }, {
             "id": "ObserverOnSet",
