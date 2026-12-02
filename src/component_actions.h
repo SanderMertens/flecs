@@ -24,7 +24,7 @@ void flecs_invoke_hook(
     void *ptr);
 
 /* Invoke replace hook. */
-void flecs_invoke_replace_hook(
+bool flecs_invoke_replace_hook(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_entity_t entity,

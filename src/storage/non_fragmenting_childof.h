@@ -9,6 +9,11 @@
 void flecs_bootstrap_parent_component(
     ecs_world_t *world);
 
+ecs_component_record_t* flecs_childof_ensure(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t parent);
+
 void flecs_non_fragmenting_childof_count(
     ecs_world_t *world,
     ecs_component_record_t *cr,

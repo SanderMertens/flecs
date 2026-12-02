@@ -689,12 +689,9 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
     } else {
         cmd->kind = EcsCmdAddModified;
 
-        if (ti->hooks.on_replace) {
-            flecs_invoke_replace_hook(
-                world, r->table, entity, id, ptr.ptr, value, ti);
-        }
-
-        if (copy) {
+        if ((!ti->hooks.on_replace || flecs_invoke_replace_hook(
+            world, r->table, entity, id, ptr.ptr, value, ti)) && copy)
+        {
             ECS_TABLE_LOCK(world, r->table);
             flecs_type_info_copy(ptr.ptr, value, 1, ti);
             ECS_TABLE_UNLOCK(world, r->table);
@@ -1224,8 +1221,8 @@ static void flecs_cmd_batch_for_entity(
                     if (ti->hooks.on_replace) {
                         ecs_table_t *prev_table = r->table;
                         flecs_commands_begin(world, world->stages[0]);
-                        flecs_invoke_replace_hook(world, prev_table, entity,
-                            cmd->id, dst.ptr, ptr, ti);
+                        bool set = flecs_invoke_replace_hook(world,
+                            prev_table, entity, cmd->id, dst.ptr, ptr, ti);
                         flecs_commands_end(world, world->stages[0]);
                         if (!r->table) {
                             /* Entity was deleted */
@@ -1236,7 +1233,7 @@ static void flecs_cmd_batch_for_entity(
                          * table or moved the entity to a different table. */
                         dst = flecs_get_mut(
                             world, cmd->id, r, cmd->is._1.size);
-                        if (!dst.ptr) {
+                        if (!set || !dst.ptr) {
                             cmd->kind = EcsCmdSkip;
                             break;
                         }

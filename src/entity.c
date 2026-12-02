@@ -242,6 +242,20 @@ void flecs_commit(
         return;
     }
 
+    if (((diff->added_flags & EcsTableEdgeReparent) && is_trav &&
+        (dst_table->flags & EcsTableHasChildOf) &&
+        !flecs_childof_ensure(world, entity, flecs_entities_get_alive(world,
+            ECS_PAIR_SECOND(flecs_table_get_childof_cr(world, dst_table)->id)))) ||
+        ((record->row & EcsEntityIsBase) &&
+            flecs_table_inherits_from(world, dst_table, entity, 0)))
+    {
+        ecs_throw(ECS_INVALID_OPERATION, "cannot add cycle or hierarchy "
+            "deeper than %d", FLECS_DAG_DEPTH_MAX);
+error:
+        flecs_journal_end();
+        return;
+    }
+
     ecs_os_perf_trace_push("flecs.commit");
 
     ecs_assert(dst_table != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -864,9 +878,10 @@ static void flecs_copy_id(
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (ti->hooks.on_replace) {
-        flecs_invoke_replace_hook(
-            world, r->table, entity, component, dst_ptr, src_ptr, ti);
+    if (ti->hooks.on_replace && !flecs_invoke_replace_hook(
+        world, r->table, entity, component, dst_ptr, src_ptr, ti))
+    {
+        return;
     }
 
     ECS_TABLE_LOCK(world, r->table);
@@ -1995,9 +2010,11 @@ void flecs_set_id_move(
     const ecs_type_info_t *ti = dst.ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (ti->hooks.on_replace) {
-        flecs_invoke_replace_hook(
-            world, r->table, entity, component, dst.ptr, ptr, ti);
+    if (ti->hooks.on_replace && !flecs_invoke_replace_hook(
+        world, r->table, entity, component, dst.ptr, ptr, ti))
+    {
+        flecs_type_info_dtor(ptr, 1, ti);
+        return;
     }
 
     ECS_TABLE_LOCK(world, r->table);
@@ -2516,14 +2533,10 @@ ecs_entity_t ecs_new_w_parent(
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION,
         "cannot create new entity while world is multithreaded");
-    ecs_check(parent != 0, ECS_INVALID_OPERATION,
-        "cannot set Parent component with 0 entity");
-    ecs_check(ecs_is_alive(world, parent), ECS_INVALID_OPERATION,
-        "cannot set Parent component to entity that is not alive");
-
-    ecs_component_record_t *cr = flecs_components_ensure(
-        world, ecs_childof(parent));
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_component_record_t *cr = flecs_childof_ensure(world, 0, parent);
+    if (!cr) {
+        return 0;
+    }
 
     ecs_pair_record_t *pr = cr->pair;
     ecs_assert(pr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -2621,8 +2634,6 @@ ecs_entity_t ecs_new_w_parent(
 
     flecs_commands_end(world, stage);
     return entity;
-error:
-    return 0;
 }
 
 ecs_entity_t ecs_get_target_for_id(

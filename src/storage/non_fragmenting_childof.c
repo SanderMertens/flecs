@@ -56,6 +56,39 @@ void flecs_add_non_fragmenting_child_w_records(
 #endif
 }
 
+ecs_component_record_t* flecs_childof_ensure(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t parent)
+{
+    ecs_component_record_t *cr_parent = NULL, *cr = NULL;
+    if (ecs_id_is_valid(world, ecs_childof(parent)) &&
+        flecs_entities_is_alive(world, parent))
+    {
+        cr_parent = flecs_components_ensure(world, ecs_childof(parent));
+        cr = entity ? flecs_components_get(world, ecs_childof(entity)) : NULL;
+    }
+
+    int32_t depth = cr_parent ? cr_parent->pair->depth : INT32_MAX;
+    int32_t prev = cr ? cr->pair->depth : 0;
+    if (depth <= FLECS_DAG_DEPTH_MAX && (!cr ||
+        (!flecs_component_update_childof_w_depth(world, cr, depth + 1) &&
+            cr_parent->pair->depth == depth)))
+    {
+        return cr_parent;
+    }
+
+    if (cr) {
+        flecs_component_update_childof_w_depth(world, cr, prev);
+    }
+
+    ecs_throw(ECS_INVALID_OPERATION,
+        "invalid parent '%s' (not alive, wildcard, cycle or too deep)",
+            flecs_errstr(ecs_id_str(world, parent)));
+error:
+    return NULL;
+}
+
 static ecs_component_record_t* flecs_remove_non_fragmenting_child(
     ecs_world_t *world,
     ecs_entity_t parent,
@@ -129,12 +162,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
         ecs_entity_t new_parent = new[i].value;
         ecs_record_t *r = flecs_entities_get(world, e);
 
-        ecs_check(new_parent != 0, ECS_INVALID_OPERATION,
-            "cannot set Parent component with 0 entity");
-        ecs_check(flecs_entities_is_alive(world, new_parent),
-            ECS_INVALID_OPERATION,
-            "cannot set Parent component to entity that is not alive");
-
         /* Setting the parent a child already has is a no-op. Without this
          * check the child would be removed from and appended to the ordered
          * children vector, which would move it to the back. */
@@ -142,14 +169,12 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
             continue;
         }
 
-    #ifdef FLECS_DEBUG
-        ecs_entity_t cur = new_parent;
-        while (cur) {
-            ecs_assert(cur != e, ECS_CYCLE_DETECTED,
-                "cycle detected in Parent hierarchy");
-            cur = ecs_get_parent(world, cur);
+        ecs_component_record_t *cr_parent = flecs_childof_ensure(
+            world, e, new_parent);
+        if (!cr_parent) {
+            it->ptrs[1] = NULL;
+            continue;
         }
-    #endif
 
         flecs_journal_begin(world, EcsJournalSetParent, e, &(ecs_type_t){
             .count = 1, .array = &new_parent
@@ -172,8 +197,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
         ecs_component_record_t *cr_old =
             flecs_remove_non_fragmenting_child(world, old_parent, r, e);
 
-        ecs_component_record_t *cr_parent = flecs_components_ensure(
-            world, ecs_childof(new_parent));
         flecs_add_non_fragmenting_child_w_records(
             world, new_parent, e, cr_parent, r);
 
@@ -209,8 +232,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
 
         flecs_journal_end();
     }
-error:
-    return;
 }
 
 void flecs_non_fragmenting_childof_move(

@@ -98,6 +98,12 @@ int32_t flecs_relation_depth(
     ecs_entity_t r,
     const ecs_table_t *table);
 
+bool flecs_table_inherits_from(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    ecs_entity_t base,
+    int32_t depth);
+
 /* Get component from base entity (follows IsA relationship). */
 void* flecs_get_base_component(
     const ecs_world_t *world,

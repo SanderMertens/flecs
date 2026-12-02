@@ -9207,3 +9207,14 @@ void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void) 
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_set_wildcard_parent(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_expect_abort();
+    ecs_set(world, e, EcsParent, {EcsWildcard});
+}
