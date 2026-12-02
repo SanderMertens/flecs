@@ -43,49 +43,6 @@ static void ecs_script_params_copy(
     }
 }
 
-static void ecs_script_const_var_fini(
-    EcsScriptConstVar *ptr)
-{
-    if (!ptr->value.ptr) {
-        return;
-    }
-
-    ecs_assert(ptr->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_type_info_dtor(ptr->value.ptr, 1, ptr->type_info);
-
-    ecs_os_free(ptr->value.ptr);
-    ptr->value.ptr = NULL;
-    ptr->value.type = 0;
-    ptr->type_info = NULL;
-}
-
-static ECS_COPY(EcsScriptConstVar, dst, src, {
-    ecs_script_const_var_fini(dst);
-    dst->value.type = src->value.type;
-    dst->type_info = src->type_info;
-
-    if (src->value.ptr) {
-        ecs_assert(src->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-        dst->value.ptr = ecs_os_malloc(src->type_info->size);
-        flecs_type_info_copy(
-            dst->value.ptr, src->value.ptr, 1, src->type_info);
-    }
-})
-
-static ECS_MOVE(EcsScriptConstVar, dst, src, {
-    ecs_script_const_var_fini(dst);
-    
-    *dst = *src;
-
-    src->value.ptr = NULL;
-    src->value.type = 0;
-    src->type_info = NULL;
-})
-
-static ECS_DTOR(EcsScriptConstVar, ptr, {
-    ecs_script_const_var_fini(ptr);
-})
-
 static void flecs_script_function_fini(
     EcsScriptFunction *ptr)
 {
@@ -136,8 +93,7 @@ static ecs_entity_t flecs_script_var_init(
         return 0;
     }
 
-    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
-    ecs_check(ti != NULL, ECS_INVALID_PARAMETER,
+    ecs_check(ecs_get_type_info(world, type) != NULL, ECS_INVALID_PARAMETER,
         "ecs_%s_var_desc_t::type is not a valid type", kind);
 
     ecs_entity_t result = ecs_entity(world, {
@@ -151,11 +107,7 @@ static ecs_entity_t flecs_script_var_init(
 
     EcsScriptConstVar *v = ecs_ensure_id(world, result, component,
         ECS_SIZEOF(EcsScriptConstVar));
-    v->value.ptr = ecs_os_malloc(ti->size);
-    v->value.type = type;
-    v->type_info = ti;
-    ecs_ptr_init(world, type, v->value.ptr);
-    ecs_ptr_copy(world, type, v->value.ptr, value);
+    ecs_value_set(world, &v->value, type, value);
     ecs_modified_id(world, result, component);
 
     return result;
@@ -825,19 +777,10 @@ void flecs_function_import(
         }
     });
 
-    ecs_set_hooks(world, EcsScriptConstVar, {
-        .ctor = flecs_default_ctor,
-        .dtor = ecs_dtor(EcsScriptConstVar),
-        .copy = ecs_copy(EcsScriptConstVar),
-        .move = ecs_move(EcsScriptConstVar),
-    });
-
-    ecs_set_hooks(world, EcsScriptMutVar, {
-        .ctor = flecs_default_ctor,
-        .dtor = ecs_dtor(EcsScriptConstVar),
-        .copy = ecs_copy(EcsScriptConstVar),
-        .move = ecs_move(EcsScriptConstVar),
-    });
+    ecs_type_hooks_t var_hooks = *ecs_get_hooks_id(world, ecs_id(ecs_value_t));
+    var_hooks.flags &= ECS_TYPE_HOOKS_ILLEGAL;
+    ecs_set_hooks_id(world, ecs_id(EcsScriptConstVar), &var_hooks);
+    ecs_set_hooks_id(world, ecs_id(EcsScriptMutVar), &var_hooks);
 
     ecs_set_hooks(world, EcsScriptFunction, {
         .ctor = flecs_default_ctor,

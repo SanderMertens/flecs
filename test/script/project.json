@@ -3855,7 +3855,8 @@
                 "get_struct_as_other_struct",
                 "nested_const_shadows_export_const",
                 "get_from_stage",
-                "get_struct_from_stage"
+                "get_struct_from_stage",
+                "copy_string_and_set_from_json"
             ]
         }, {
             "id": "SkipUnknown",

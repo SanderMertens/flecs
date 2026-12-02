@@ -533,8 +533,12 @@ static int flecs_expr_global_variable_visit_eval(
         "variables available at parse time are not provided");
     ecs_value_t value = flecs_script_global_var_get(
         ctx->world, node->global, NULL);
-    ecs_assert(value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (value.type != node->node.type || !value.ptr) {
+        flecs_expr_visit_error(ctx->script, node,
+            "type of global variable '%s' changed", node->name);
+        return -1;
+    }
+
     out->value = value;
     out->owned = false;
 
