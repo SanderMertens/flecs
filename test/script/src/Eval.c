@@ -26390,6 +26390,19 @@ void Eval_match_on_struct_value(void) {
     ecs_fini(world);
 }
 
+void Eval_update_instance_of_script_w_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .code = "e {}", .ir = ir_enabled });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_new(world);
+    test_int(0, ecs_script_update(world, s, inst, "f {}"));
+    test_assert(ecs_lookup(world, "e") != 0);
+
+    ecs_fini(world);
+}
+
 static void eval_abort_invalid_parameter(void) {
     test_str(ecs_strerror(ecs_log_last_error()),
         ecs_strerror(ECS_INVALID_PARAMETER));
