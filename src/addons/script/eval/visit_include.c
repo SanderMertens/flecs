@@ -248,13 +248,7 @@ int flecs_script_visit_include(
             (ecs_script_include_t*)nodes[i];
     }
 
-    count = ecs_vec_count(&pending);
-    if (!count) {
-        ecs_vec_fini_t(NULL, &pending, ecs_script_include_t*);
-        return 0;
-    }
-
-    if (count == 1) {
+    if (ecs_vec_count(&pending) == 1) {
         int result = flecs_script_include_node(
             v, ecs_vec_first_t(&pending, ecs_script_include_t*)[0]);
         ecs_vec_fini_t(NULL, &pending, ecs_script_include_t*);
