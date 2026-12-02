@@ -832,7 +832,9 @@
                 "dont_fragment_tag_w_with_fragmenting_tag",
                 "dont_fragment_added_to_tag_w_with_fragmenting_tag",
                 "dont_fragment_tag_w_cyclic_with",
-                "dont_fragment_pair_w_cyclic_with"
+                "dont_fragment_pair_w_cyclic_with",
+                "dont_fragment_emplace_pair_get_target",
+                "dont_fragment_emplace_exclusive_pair"
             ]
         }, {
             "id": "NonFragmentingChildOf",

@@ -8252,3 +8252,58 @@ void Sparse_dont_fragment_pair_w_cyclic_with(void) {
 
     ecs_fini(world);
 }
+
+void Sparse_dont_fragment_emplace_pair_get_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tgt);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+
+    bool is_new = false;
+    Position *p = ecs_emplace_pair(world, e, Position, Tgt, &is_new);
+    test_assert(p != NULL);
+    test_bool(is_new, true);
+    p->x = 10;
+    p->y = 20;
+
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), Tgt));
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), EcsWildcard));
+    test_uint(Tgt, ecs_get_target(world, e, ecs_id(Position), 0));
+
+    ecs_fini(world);
+}
+
+void Sparse_dont_fragment_emplace_exclusive_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_id(world, ecs_id(Position), EcsExclusive);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_set_pair(world, e, Position, TgtA, {10, 20});
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), TgtA));
+    test_uint(TgtA, ecs_get_target(world, e, ecs_id(Position), 0));
+
+    bool is_new = false;
+    Position *p = ecs_emplace_pair(world, e, Position, TgtB, &is_new);
+    test_assert(p != NULL);
+    test_bool(is_new, true);
+    p->x = 30;
+    p->y = 40;
+
+    test_assert(!ecs_has_pair(world, e, ecs_id(Position), TgtA));
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), TgtB));
+    test_uint(TgtB, ecs_get_target(world, e, ecs_id(Position), 0));
+    test_uint(0, ecs_get_target(world, e, ecs_id(Position), 1));
+
+    ecs_fini(world);
+}
