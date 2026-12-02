@@ -10753,3 +10753,80 @@ void AsyncBlock_remove_w_enum_index(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_enum_to_int_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut index: i32 = -1"
+            LINE "async {"
+            LINE "  const r: Room = Cargo"
+            LINE "  index = r"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "index"));
+    test_int(*(int32_t*)v.ptr, 2);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_int_to_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut room: Room = Bridge"
+            LINE "async {"
+            LINE "  for i in 0..3 {"
+            LINE "    if i == 1 {"
+            LINE "      room = i"
+            LINE "    }"
+            LINE "  }"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "room"));
+    test_int(*(int32_t*)v.ptr, 1);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_enum_to_other_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "enum Bus(Power, Oxygen)"
+            LINE "export mut bus: Bus = Power"
+            LINE "async {"
+            LINE "  bus = Room.Reactor"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}

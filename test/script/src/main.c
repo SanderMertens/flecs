@@ -1298,6 +1298,9 @@ void AsyncBlock_delete_disabled_script_cancels_block(void);
 void AsyncBlock_disabled_script_keeps_app_tasks(void);
 void AsyncBlock_assign_element_w_enum_index(void);
 void AsyncBlock_remove_w_enum_index(void);
+void AsyncBlock_assign_enum_to_int_var(void);
+void AsyncBlock_assign_int_to_enum_var(void);
+void AsyncBlock_assign_enum_to_other_enum_var(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -10043,6 +10046,18 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "remove_w_enum_index",
         AsyncBlock_remove_w_enum_index
+    },
+    {
+        "assign_enum_to_int_var",
+        AsyncBlock_assign_enum_to_int_var
+    },
+    {
+        "assign_int_to_enum_var",
+        AsyncBlock_assign_int_to_enum_var
+    },
+    {
+        "assign_enum_to_other_enum_var",
+        AsyncBlock_assign_enum_to_other_enum_var
     }
 };
 
@@ -24418,7 +24433,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        213,
+        216,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params

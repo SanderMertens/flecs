@@ -1319,7 +1319,10 @@
                 "delete_disabled_script_cancels_block",
                 "disabled_script_keeps_app_tasks",
                 "assign_element_w_enum_index",
-                "remove_w_enum_index"
+                "remove_w_enum_index",
+                "assign_enum_to_int_var",
+                "assign_int_to_enum_var",
+                "assign_enum_to_other_enum_var"
             ]
         }, {
             "id": "Input",

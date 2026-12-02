@@ -106449,6 +106449,30 @@ static bool flecs_script_type_is_number(
         p->kind != EcsId;
 }
 
+/* An enum or bitmask value converts to and from a number, like it does when it
+ * initializes a typed variable or is passed to a function. */
+static bool flecs_script_type_is_number_compatible(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_entity_t target_type)
+{
+    bool is_number = flecs_script_type_is_number(world, type);
+    bool target_is_number = flecs_script_type_is_number(world, target_type);
+    if (is_number && target_is_number) {
+        return true;
+    }
+
+    if (is_number) {
+        return flecs_expr_is_type_index(world, target_type);
+    }
+
+    if (target_is_number) {
+        return flecs_expr_is_type_index(world, type);
+    }
+
+    return false;
+}
+
 /* Blocks subscribe to the events they await when they are started, so that they
  * don't miss events before they reach the await statement. */
 static void flecs_script_type_await_event(
@@ -106968,9 +106992,8 @@ static int flecs_script_type_assign(
         type = target_type;
     }
 
-    if (type != target_type &&
-        (!flecs_script_type_is_number(v->world, target_type) ||
-         !flecs_script_type_is_number(v->world, type)))
+    if (type != target_type && !flecs_script_type_is_number_compatible(
+        v->world, type, target_type))
     {
         flecs_script_eval_error(v, node,
             "expression of type %s is incompatible with type %s of "
