@@ -952,10 +952,13 @@ static const char* flecs_script_parse_lhs(
         case '[': {
             char until = tokenizer->tokens[0].kind == '{' ? '}' : ']';
             ecs_expr_node_t *node = NULL;
+            parser->significant_newline = false;
             pos = flecs_script_parse_initializer(parser, pos, until, &node);
             if (!pos) {
                 goto error;
             }
+
+            parser->significant_newline = significant_newline;
 
             if (until == ']' && (node->kind == EcsExprInitializer ||
                 node->kind == EcsExprEmptyInitializer))

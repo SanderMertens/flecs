@@ -26571,3 +26571,37 @@ void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void) {
 
     ecs_fini(world);
 }
+
+void Eval_multiline_collection_literal_as_right_operand(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const a: i32[] = [1]"
+    LINE "const b: i32[] = a + [2,"
+    LINE "  3]"
+    LINE "const c: i32[] = a + ["
+    LINE "  4"
+    LINE "  5"
+    LINE "]"
+    LINE "Foo { Position: {b.sum() + c.sum() * 100, b.count() + c.count() * 10} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "Foo");
+    test_assert(foo != 0);
+
+    const Position *ptr = ecs_get(world, foo, Position);
+    test_assert(ptr != NULL);
+    test_int(ptr->x, 1006);
+    test_int(ptr->y, 33);
+
+    ecs_fini(world);
+}

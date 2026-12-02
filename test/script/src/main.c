@@ -847,6 +847,7 @@ void Eval_const_w_conditional_initializers(void);
 void Eval_const_w_conditional_value_and_initializer(void);
 void Eval_member_initializer_for_enum_component(void);
 void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void);
+void Eval_multiline_collection_literal_as_right_operand(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8275,6 +8276,10 @@ bake_test_case Eval_testcases[] = {
     {
         "typed_var_w_newline_in_parens_of_conditional_branch",
         Eval_typed_var_w_newline_in_parens_of_conditional_branch
+    },
+    {
+        "multiline_collection_literal_as_right_operand",
+        Eval_multiline_collection_literal_as_right_operand
     }
 };
 
@@ -24436,7 +24441,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        837,
+        838,
         Eval_testcases,
         1,
         Eval_params
