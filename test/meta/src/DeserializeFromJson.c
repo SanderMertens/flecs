@@ -9223,6 +9223,38 @@ void DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_skip_component_wo_reflection(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    const char *r = ecs_entity_from_json(world, e,
+        "{\"components\":{\"Position\":5, \"Velocity\":[1, {\"a\":\"b\"}]}}",
+        NULL);
+    test_assert(r != NULL);
+    test_str(r, "");
+    test_assert(ecs_has(world, e, Position));
+    test_assert(ecs_has(world, e, Velocity));
+
+    int32_t i, depth = 200000;
+    char *json = ecs_os_malloc(depth * 2 + 64);
+    char *p = json + sprintf(json, "{\"components\":{\"Position\":");
+    for (i = 0; i < depth; i ++) *(p ++) = '[';
+    for (i = 0; i < depth; i ++) *(p ++) = ']';
+    sprintf(p, "}}");
+
+    test_assert(ecs_entity_from_json(world, e, json, NULL) == NULL);
+    ecs_os_free(json);
+
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"Position\":[[1]}}}", NULL) == NULL);
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(

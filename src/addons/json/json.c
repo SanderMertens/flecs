@@ -7,12 +7,6 @@
 
 #ifdef FLECS_JSON
 
-static const char* flecs_json_skip_scope(
-    const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc,
-    ecs_json_token_t close_kind);
-
 static const char* flecs_json_token_str(
     ecs_json_token_t token_kind)
 {
@@ -349,49 +343,36 @@ static const char* flecs_json_skip_string(
     return ch ? json : NULL;
 }
 
-static const char* flecs_json_skip_scope(
+const char* flecs_json_skip_value(
     const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc,
-    ecs_json_token_t close_kind)
+    char *token)
 {
-    ecs_assert(json != NULL, ECS_INTERNAL_ERROR, NULL);
-    const char *expect = (close_kind == JsonObjectClose) ? "}" : "]";
-    ecs_json_token_t token_kind = 0;
-
-    while ((json = flecs_json_parse(json, &token_kind, token))) {
-        if (token_kind == JsonObjectOpen) {
-            json = flecs_json_skip_scope(json, token, desc, JsonObjectClose);
-        } else if (token_kind == JsonArrayOpen) {
-            json = flecs_json_skip_scope(json, token, desc, JsonArrayClose);
-        } else if (token_kind == JsonLargeString) {
+    ecs_json_token_t kind;
+    uint64_t objects = 0;
+    int32_t depth = 0;
+    do {
+        json = flecs_json_parse(json, &kind, token);
+        uint64_t object = kind == JsonObjectOpen || kind == JsonObjectClose;
+        if (kind == JsonLargeString) {
             json = flecs_json_skip_string(json);
-        } else if (token_kind == close_kind) {
-            return json;
-        } else if (token_kind == JsonObjectClose ||
-                   token_kind == JsonArrayClose)
-        {
-            ecs_parser_error(desc->name, desc->expr, json - desc->expr,
-                "expected %s", expect);
+        } else if (kind == JsonObjectOpen || kind == JsonArrayOpen) {
+            if (depth == 64) {
+                return NULL;
+            }
+            objects = (objects << 1) | object;
+            depth ++;
+        } else if (kind == JsonObjectClose || kind == JsonArrayClose) {
+            if (!depth || (objects & 1) != object) {
+                return NULL;
+            }
+            objects >>= 1;
+            depth --;
+        } else if (!depth && (kind == JsonColon || kind == JsonComma)) {
             return NULL;
         }
+    } while (json && depth);
 
-        if (!json) {
-            break;
-        }
-    }
-
-    ecs_parser_error(desc->name, desc->expr, json ? json - desc->expr : 0,
-        "expected %s, got end of string", expect);
-    return NULL;
-}
-
-const char* flecs_json_skip_object(
-    const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc)
-{
-    return flecs_json_skip_scope(json, token, desc, JsonObjectClose);
+    return json;
 }
 
 void flecs_json_next(
