@@ -121,8 +121,7 @@ void flecs_commit(
 void flecs_modified_id_if(
     ecs_world_t *world,
     ecs_entity_t entity,
-    ecs_id_t id,
-    bool invoke_hook);
+    ecs_id_t id);
 
 /* Like regular set, but uses move instead of copy. */
 void flecs_set_id_move(
