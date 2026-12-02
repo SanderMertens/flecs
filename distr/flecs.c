@@ -5041,6 +5041,18 @@ static void flecs_on_component(ecs_iter_t *it) {
         (void)component_id;
 
         if (it->event == EcsOnSet) {
+            const ecs_type_info_t *ti = ecs_get_type_info(world, e);
+            if (ti && (ti->size != c[i].size || ti->alignment != c[i].alignment)
+                && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+                    ecs_id_in_use(world, e) ||
+                    ecs_id_in_use(world, ecs_pair(e, EcsWildcard))))
+            {
+                ecs_err("cannot change size of component '%s' while in use",
+                    flecs_errstr(ecs_get_path(world, e)));
+                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                continue;
+            }
+
             if (flecs_type_info_init_id(
                 world, e, c[i].size, c[i].alignment, NULL))
             {
@@ -28590,8 +28602,11 @@ static bool flecs_rest_put_component(
 
     ecs_entity_t type = ti->component;
     bool valid = ecs_ptr_from_json(world, type, ptr, data, NULL) != NULL;
+    char *err = NULL;
     if (valid) {
+        ecs_log_start_capture(false);
         ecs_set_id(world, e, id, flecs_ito(size_t, ti->size), ptr);
+        err = ecs_log_stop_capture();
     }
 
     flecs_type_info_dtor(ptr, 1, ti);
@@ -28600,7 +28615,12 @@ static bool flecs_rest_put_component(
     if (!valid) {
         flecs_reply_error(reply, "invalid value for component '%s'", component);
         reply->code = 400;
+    } else if (err) {
+        flecs_reply_error(reply, "%s", err);
+        reply->code = 400;
     }
+
+    ecs_os_free(err);
 
     return true;
 }

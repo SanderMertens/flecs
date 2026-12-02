@@ -363,6 +363,18 @@ static void flecs_on_component(ecs_iter_t *it) {
         (void)component_id;
 
         if (it->event == EcsOnSet) {
+            const ecs_type_info_t *ti = ecs_get_type_info(world, e);
+            if (ti && (ti->size != c[i].size || ti->alignment != c[i].alignment)
+                && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+                    ecs_id_in_use(world, e) ||
+                    ecs_id_in_use(world, ecs_pair(e, EcsWildcard))))
+            {
+                ecs_err("cannot change size of component '%s' while in use",
+                    flecs_errstr(ecs_get_path(world, e)));
+                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                continue;
+            }
+
             if (flecs_type_info_init_id(
                 world, e, c[i].size, c[i].alignment, NULL))
             {
