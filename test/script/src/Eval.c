@@ -26865,6 +26865,56 @@ void Eval_update_script_w_existing_entity(void) {
     ecs_fini(world);
 }
 
+void Eval_ir_template_mut_fn_call(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_script_eval_desc_t desc = { .ir = true };
+    test_assert(ecs_script_run_w_desc(world, "test",
+        "fn strf(x: string) -> string { x }\n"
+        "template T {\n"
+        "  mut y: bool = strf(\"a\") == \"x\"\n"
+        "}\n"
+        "t { T: {} }\n"
+        "e { Position: {--0.5, 2} }\n", &desc, NULL) == 0);
+
+    ecs_entity_t tmpl = ecs_lookup(world, "T");
+    test_assert(tmpl != 0);
+    ecs_entity_t mut = ecs_lookup_child(world, tmpl, "mut");
+    test_assert(mut != 0);
+    const EcsStruct *st = ecs_get(world, mut, EcsStruct);
+    test_assert(st != NULL);
+    test_int(st->members.count, 1);
+    test_str(ecs_vec_get_t(&st->members, ecs_member_t, 0)->name, "y");
+    test_uint(ecs_vec_get_t(&st->members, ecs_member_t, 0)->type,
+        ecs_id(ecs_bool_t));
+    test_int(ecs_vec_get_t(&st->members, ecs_member_t, 0)->offset, 0);
+
+    ecs_entity_t t = ecs_lookup(world, "t");
+    test_assert(t != 0);
+    const bool *y = ecs_get_id(world, t, mut);
+    test_assert(y != NULL);
+    test_bool(*y, false);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_flt(p->x, 0.5);
+    test_flt(p->y, 2);
+
+    ecs_fini(world);
+}
+
 static void eval_abort_invalid_parameter(void) {
     test_str(ecs_strerror(ecs_log_last_error()),
         ecs_strerror(ECS_INVALID_PARAMETER));
