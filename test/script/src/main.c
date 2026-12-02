@@ -852,6 +852,7 @@ void Eval_add_tag_to_child_owned_by_other_script(void);
 void Eval_add_tag_in_if_to_entity_owned_by_other_script(void);
 void Eval_retype_member_of_struct_owned_by_other_script(void);
 void Eval_retype_member_of_builtin_struct(void);
+void Eval_match_on_struct_value(void);
 void Eval_set_component_size_in_use(void);
 
 // Testsuite 'Collection'
@@ -8288,6 +8289,10 @@ bake_test_case Eval_testcases[] = {
     {
         "retype_member_of_builtin_struct",
         Eval_retype_member_of_builtin_struct
+    },
+    {
+        "match_on_struct_value",
+        Eval_match_on_struct_value
     },
     {
         "set_component_size_in_use",
@@ -24401,7 +24406,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        843,
+        844,
         Eval_testcases,
         1,
         Eval_params

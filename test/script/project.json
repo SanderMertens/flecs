@@ -859,6 +859,7 @@
                 "add_tag_in_if_to_entity_owned_by_other_script",
                 "retype_member_of_struct_owned_by_other_script",
                 "retype_member_of_builtin_struct",
+                "match_on_struct_value",
                 "set_component_size_in_use"
             ]
         }, {
