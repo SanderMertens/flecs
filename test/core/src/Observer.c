@@ -16774,6 +16774,40 @@ void Observer_emit_parent_component_whole_table(void) {
     ecs_fini(world);
 }
 
+static void Observer_add_tag_to_base(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_id(it->world, ents[0], ents[1]);
+}
+
+void Observer_on_add_up_isa_adds_to_base(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t ents[2] = { ecs_new(world), Tag };
+    ecs_set(world, ents[0], Position, {1, 2});
+    ecs_set(world, ents[0], Velocity, {3, 4});
+    ecs_entity_t inst = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer_add_tag_to_base,
+        .ctx = ents
+    });
+
+    ecs_add_pair(world, inst, EcsIsA, ents[0]);
+    test_assert(ecs_has(world, ents[0], Tag));
+    test_assert(ecs_get(world, inst, Position) != NULL);
+    test_assert(ecs_get(world, inst, Velocity) != NULL);
+
+    ecs_fini(world);
+}
+
 static void Observer_delete_other_observer(ecs_iter_t *it) {
     ecs_entity_t *other = it->ctx;
     if (*other) {
