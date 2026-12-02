@@ -48159,14 +48159,16 @@ static const char* flecs_json_deser_components(
         } else {
             char token_buffer[ECS_MAX_TOKEN_SIZE * 2];
             ecs_term_t term = {0};
-            if (!flecs_term_parse(world, NULL, token, token_buffer,
-                ECS_SIZEOF(token_buffer), &term))
+            const char *end = flecs_term_parse(world, NULL, token,
+                token_buffer, ECS_SIZEOF(token_buffer), &term);
+            if (!end || end[0] || term.id || !term.first.name ||
+                !term.second.name ||
+                ((term.first.id | term.second.id) & EcsTermRefFlags))
             {
+                ecs_parser_error(desc->name, expr, json - expr,
+                    "invalid pair '%s'", token);
                 goto error;
             }
-
-            ecs_assert(term.first.name != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(term.second.name != NULL, ECS_INTERNAL_ERROR, NULL);
 
             ecs_entity_t rel = flecs_json_lookup(
                 world, 0, term.first.name, desc);
