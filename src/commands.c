@@ -820,14 +820,50 @@ static void flecs_flush_bulk_new(
     ecs_entity_t *entities = cmd->is._n.entities;
 
     if (cmd->id) {
-        int i, count = cmd->is._n.count;
-        for (i = 0; i < count; i ++) {
+        int32_t i, count = cmd->is._n.count, batch_count = 0;
+        ecs_table_t *root = &world->store.root;
+        ecs_id_t id = cmd->id;
+        ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
+        ecs_table_t *table = flecs_table_traverse_add(world, root, &id, &diff);
+
+        if (table != root) {
+            for (i = 0; i < count; i ++) {
+                ecs_entity_t e = entities[i];
+                ecs_record_t *r = flecs_entities_get(world, e);
+                if (r && r->table == root &&
+                    !(r->row & ECS_ROW_FLAGS_MASK))
+                {
+                    entities[i] = entities[batch_count];
+                    entities[batch_count ++] = e;
+                }
+            }
+        }
+
+        if (batch_count) {
+            ecs_stage_t *stage = world->stages[0];
+            flecs_commands_begin(world, stage);
+
+            for (i = batch_count - 1; i >= 0; i --) {
+                ecs_record_t *r = flecs_entities_get(world, entities[i]);
+                flecs_table_delete(
+                    world, root, ECS_RECORD_TO_ROW(r->row), false);
+            }
+
+            int32_t row = flecs_table_appendn(
+                world, table, batch_count, entities);
+            flecs_actions_move_add(
+                world, table, root, row, batch_count, &diff, 0, true, 0);
+
+            flecs_commands_end(world, stage);
+        }
+
+        for (i = batch_count; i < count; i ++) {
             ecs_record_t *r = flecs_entities_ensure(world, entities[i]);
             if (!r->table) {
                 flecs_add_to_root_table(world, entities[i]);
             }
 
-            flecs_add_id(world, entities[i], cmd->id);
+            flecs_add_id(world, entities[i], id);
         }
     }
 
