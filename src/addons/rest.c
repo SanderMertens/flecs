@@ -2138,7 +2138,6 @@ static const char* flecs_rest_cmd_kind_to_str(
     case EcsCmdEnsureDontFragment:
     case EcsCmdEnsure: return "Ensure";
     case EcsCmdModified: return "Modified";
-    case EcsCmdModifiedNoHook: return "ModifiedNoHook";
     case EcsCmdAddModified: return "AddModified";
     case EcsCmdPath: return "Path";
     case EcsCmdDelete: return "Delete";

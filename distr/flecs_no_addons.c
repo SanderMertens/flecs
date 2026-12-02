@@ -1677,7 +1677,6 @@ typedef enum ecs_cmd_kind_t {
     EcsCmdEnsure,
     EcsCmdEnsureDontFragment,
     EcsCmdModified,
-    EcsCmdModifiedNoHook,
     EcsCmdAddModified,
     EcsCmdPath,
     EcsCmdDelete,
@@ -1992,8 +1991,7 @@ void flecs_commit(
 void flecs_modified_id_if(
     ecs_world_t *world,
     ecs_entity_t entity,
-    ecs_id_t id,
-    bool invoke_hook);
+    ecs_id_t id);
 
 /* Like regular set, but uses move instead of copy. */
 void flecs_set_id_move(
@@ -4574,7 +4572,6 @@ void* flecs_defer_find_cmd_value(
         case EcsCmdBulkNew:
         case EcsCmdAdd:
         case EcsCmdModified:
-        case EcsCmdModifiedNoHook:
         case EcsCmdAddModified:
         case EcsCmdPath:
         case EcsCmdOnDeleteAction:
@@ -5176,7 +5173,6 @@ static void flecs_cmd_batch_for_entity(
         case EcsCmdDisable:
         case EcsCmdEvent:
         case EcsCmdSkip:
-        case EcsCmdModifiedNoHook:
         case EcsCmdModified:
         case EcsCmdSetDontFragment:
         case EcsCmdEnsureDontFragment:
@@ -5309,7 +5305,6 @@ static void flecs_cmd_batch_for_entity(
             case EcsCmdAdd:
             case EcsCmdEmplace:
             case EcsCmdModified:
-            case EcsCmdModifiedNoHook:
             case EcsCmdAddModified:
             case EcsCmdSetDontFragment:
             case EcsCmdEnsureDontFragment:
@@ -5506,16 +5501,12 @@ resume:
             world->info.cmd.ensure_count ++;
             break;
         case EcsCmdModified:
-            flecs_modified_id_if(world, e, id, true);
-            world->info.cmd.modified_count ++;
-            break;
-        case EcsCmdModifiedNoHook:
-            flecs_modified_id_if(world, e, id, false);
+            flecs_modified_id_if(world, e, id);
             world->info.cmd.modified_count ++;
             break;
         case EcsCmdAddModified:
             flecs_add_id(world, e, id);
-            flecs_modified_id_if(world, e, id, true);
+            flecs_modified_id_if(world, e, id);
             world->info.cmd.set_count ++;
             break;
         case EcsCmdDelete: {
@@ -8620,8 +8611,7 @@ const void* flecs_entity_get(
 void flecs_modified_id_if(
     ecs_world_t *world,
     ecs_entity_t entity,
-    ecs_id_t component,
-    bool invoke_hook)
+    ecs_id_t component)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     flecs_assert_entity_valid(world, entity, "modified");
@@ -8645,7 +8635,7 @@ void flecs_modified_id_if(
         return;
     }
 
-    flecs_notify_on_set(world, table, row, component, invoke_hook, ptr);
+    flecs_notify_on_set(world, table, row, component, true, ptr);
 
     flecs_table_mark_dirty(world, table, component);
 error:

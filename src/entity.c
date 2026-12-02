@@ -1903,8 +1903,7 @@ const void* flecs_entity_get(
 void flecs_modified_id_if(
     ecs_world_t *world,
     ecs_entity_t entity,
-    ecs_id_t component,
-    bool invoke_hook)
+    ecs_id_t component)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     flecs_assert_entity_valid(world, entity, "modified");
@@ -1928,7 +1927,7 @@ void flecs_modified_id_if(
         return;
     }
 
-    flecs_notify_on_set(world, table, row, component, invoke_hook, ptr);
+    flecs_notify_on_set(world, table, row, component, true, ptr);
 
     flecs_table_mark_dirty(world, table, component);
 error:

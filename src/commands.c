@@ -526,7 +526,6 @@ void* flecs_defer_find_cmd_value(
         case EcsCmdBulkNew:
         case EcsCmdAdd:
         case EcsCmdModified:
-        case EcsCmdModifiedNoHook:
         case EcsCmdAddModified:
         case EcsCmdPath:
         case EcsCmdOnDeleteAction:
@@ -1129,7 +1128,6 @@ static void flecs_cmd_batch_for_entity(
         case EcsCmdDisable:
         case EcsCmdEvent:
         case EcsCmdSkip:
-        case EcsCmdModifiedNoHook:
         case EcsCmdModified:
         case EcsCmdSetDontFragment:
         case EcsCmdEnsureDontFragment:
@@ -1262,7 +1260,6 @@ static void flecs_cmd_batch_for_entity(
             case EcsCmdAdd:
             case EcsCmdEmplace:
             case EcsCmdModified:
-            case EcsCmdModifiedNoHook:
             case EcsCmdAddModified:
             case EcsCmdSetDontFragment:
             case EcsCmdEnsureDontFragment:
@@ -1459,16 +1456,12 @@ resume:
             world->info.cmd.ensure_count ++;
             break;
         case EcsCmdModified:
-            flecs_modified_id_if(world, e, id, true);
-            world->info.cmd.modified_count ++;
-            break;
-        case EcsCmdModifiedNoHook:
-            flecs_modified_id_if(world, e, id, false);
+            flecs_modified_id_if(world, e, id);
             world->info.cmd.modified_count ++;
             break;
         case EcsCmdAddModified:
             flecs_add_id(world, e, id);
-            flecs_modified_id_if(world, e, id, true);
+            flecs_modified_id_if(world, e, id);
             world->info.cmd.set_count ++;
             break;
         case EcsCmdDelete: {

@@ -18,7 +18,6 @@ typedef enum ecs_cmd_kind_t {
     EcsCmdEnsure,
     EcsCmdEnsureDontFragment,
     EcsCmdModified,
-    EcsCmdModifiedNoHook,
     EcsCmdAddModified,
     EcsCmdPath,
     EcsCmdDelete,
