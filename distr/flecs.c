@@ -46251,8 +46251,6 @@ typedef struct ecs_http_request_entry_t {
     char *content;
     int32_t content_length;
     int code;
-    char *status;
-    char *content_type;
     double time;
 } ecs_http_request_entry_t;
 
@@ -46641,8 +46639,6 @@ static void http_request_entry_fini(
     ecs_http_request_entry_t *entry)
 {
     ecs_os_free(entry->content);
-    ecs_os_free(entry->status);
-    ecs_os_free(entry->content_type);
 }
 
 static void http_reply_from_entry(
@@ -46651,8 +46647,8 @@ static void http_reply_from_entry(
 {
     reply->body = ECS_STRBUF_INIT;
     reply->code = entry->code;
-    reply->status = entry->status;
-    reply->content_type = entry->content_type;
+    reply->status = "OK";
+    reply->content_type = "application/json";
     reply->headers = ECS_STRBUF_INIT;
     ecs_strbuf_appendstrn(&reply->body,
         entry->content, entry->content_length);
@@ -46688,9 +46684,6 @@ static void http_insert_request_entry(
     entry->content_length = ecs_strbuf_written(&reply->body);
     entry->content = ecs_strbuf_get(&reply->body);
     entry->code = reply->code;
-    entry->status = reply->status ? ecs_os_strdup(reply->status) : NULL;
-    entry->content_type = reply->content_type ?
-        ecs_os_strdup(reply->content_type) : NULL;
     ecs_strbuf_appendstrn(&reply->body, 
             entry->content, entry->content_length);
 }
@@ -47388,7 +47381,11 @@ static void http_dispatch(
         }
     }
 
-    if (req->pub.method == EcsHttpGet && !ECS_EQZERO(srv->cache_timeout)) {
+    if (req->pub.method == EcsHttpGet && !ECS_EQZERO(srv->cache_timeout) &&
+        reply->status && !ecs_os_strcmp(reply->status, "OK") && 
+        reply->content_type && 
+        !ecs_os_strcmp(reply->content_type, "application/json"))
+    {
         http_insert_request_entry(srv, req, reply);
     }
 
@@ -47725,6 +47722,8 @@ int ecs_http_server_http_request(
         return -1;
     }
 
+    http_purge_request_cache(srv, false);
+
     ecs_http_request_entry_t *entry = 
         http_find_request_entry(srv, request.res, request.req_len);
     if (entry) {
@@ -47734,8 +47733,6 @@ int ecs_http_server_http_request(
     }
 
     ecs_os_free(res);
-
-    http_purge_request_cache(srv, false);
 
     if (srv->pending) {
         srv->pending(srv);
