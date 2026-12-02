@@ -839,6 +839,7 @@ void Eval_typed_var_w_newline_after_assign(void);
 void Eval_redefine_struct_owned_by_other_script(void);
 void Eval_retype_member_of_struct_owned_by_other_script(void);
 void Eval_retype_member_of_builtin_struct(void);
+void Eval_match_on_struct_value(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8224,6 +8225,10 @@ bake_test_case Eval_testcases[] = {
     {
         "retype_member_of_builtin_struct",
         Eval_retype_member_of_builtin_struct
+    },
+    {
+        "match_on_struct_value",
+        Eval_match_on_struct_value
     }
 };
 
@@ -24341,7 +24346,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        829,
+        830,
         Eval_testcases,
         1,
         Eval_params
