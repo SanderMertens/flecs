@@ -10868,8 +10868,8 @@ ecs_entity_t ecs_get_parent(
         ecs_assert(column > 0, ECS_INTERNAL_ERROR, NULL);
         EcsParent *p = ecs_table_get_column(
             table, column - 1, ECS_RECORD_TO_ROW(r->row));
-        ecs_assert(ecs_is_valid(world, p->value), ECS_INVALID_OPERATION, 
-            "Parent component of '%s' points to invalid parent %" PRIu64,
+        ecs_assert(!p->value || ecs_is_valid(world, p->value),
+            ECS_INVALID_OPERATION, "Parent component of '%s' points to invalid parent %" PRIu64,
                 flecs_errstr(ecs_id_str(world, entity)), p->value);
         return p->value;
     }
@@ -54279,13 +54279,9 @@ bool flecs_json_serialize_iter_this(
     /* Serialize parent first. Only necessary if this is a table with Parent
      * component, as this will have been done at the table level for fragmenting
      * relationships. */
-    ecs_entity_t parent = 0;
-    if (this_data->parents) {
-        parent = this_data->parents[row].value;
-        ecs_assert(parent != 0, ECS_INTERNAL_ERROR, NULL);
-        if (ecs_map_is_init(&ser_ctx->serialized)) {
-            flecs_entity_to_json_buf(world, parent, buf, desc, ser_ctx);
-        }
+    ecs_entity_t parent = this_data->parents ? this_data->parents[row].value : 0;
+    if (parent && ecs_map_is_init(&ser_ctx->serialized)) {
+        flecs_entity_to_json_buf(world, parent, buf, desc, ser_ctx);
     }
 
     flecs_json_next(buf);
