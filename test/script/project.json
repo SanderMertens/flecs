@@ -4812,7 +4812,11 @@
                 "primitive",
                 "not_a_type",
                 "opaque_dep",
-                "typecache_struct_dep"
+                "typecache_struct_dep",
+                "unnamed_parent",
+                "unnamed_type",
+                "unnamed_type_w_parent",
+                "unnamed_dep"
             ]
         }, {
             "id": "ValueType",
