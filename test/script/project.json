@@ -2165,7 +2165,8 @@
                 "divide_strings",
                 "invalid_char_escape",
                 "call_literal",
-                "nested_fn_too_deep"
+                "nested_fn_too_deep",
+                "nested_script_too_deep"
             ]
         }, {
             "id": "Format",
