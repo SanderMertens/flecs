@@ -100463,7 +100463,8 @@ void flecs_script_user_function_callback(
 
     runtime->fn_depth ++;
 
-    if (flecs_script_impl(uf->script)->ir_enabled) {
+    ecs_script_impl_t *impl = flecs_script_impl(uf->script);
+    if (impl->ir_enabled && impl->compiled) {
         flecs_script_ir_call_function(ctx, uf, argc, argv, result);
     } else if (node->is_simple) {
         flecs_script_function_eval(world, uf, argc, argv, result);
