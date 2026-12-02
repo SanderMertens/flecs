@@ -26429,6 +26429,21 @@ void Eval_update_instance_of_script_w_entities(void) {
     ecs_fini(world);
 }
 
+void Eval_update_script_w_existing_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ecs_entity_t e = ecs_entity(world, { .name = "Player" });
+    ecs_entity_t s = ecs_entity(world, { .name = "s" });
+
+    test_assert(ecs_script_update(world, s, 0, "Player { Foo }") == 0);
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
 static void eval_abort_invalid_parameter(void) {
     test_str(ecs_strerror(ecs_log_last_error()),
         ecs_strerror(ECS_INVALID_PARAMETER));

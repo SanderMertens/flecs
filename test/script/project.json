@@ -848,6 +848,7 @@
                 "retype_member_of_builtin_struct",
                 "match_on_struct_value",
                 "update_instance_of_script_w_entities",
+                "update_script_w_existing_entity",
                 "script_clear_not_alive_instance",
                 "script_update_not_alive_instance",
                 "script_init_wo_code"
