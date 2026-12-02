@@ -602,6 +602,7 @@ void Rest_request_commands_nested_sync(void);
 void Rest_script_save_file(void);
 void Rest_script_save_file_open_fails(void);
 void Rest_get_world_stats_missing_period(void);
+void Rest_query_invalid_offset_limit(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2925,6 +2926,10 @@ bake_test_case Rest_testcases[] = {
     {
         "get_world_stats_missing_period",
         Rest_get_world_stats_missing_period
+    },
+    {
+        "query_invalid_offset_limit",
+        Rest_query_invalid_offset_limit
     }
 };
 
@@ -3389,7 +3394,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        84,
+        85,
         Rest_testcases
     },
     {

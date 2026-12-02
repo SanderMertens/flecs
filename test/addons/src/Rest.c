@@ -2916,3 +2916,42 @@ void Rest_get_world_stats_missing_period(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_invalid_offset_limit(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .entity = ecs_entity(world, { .name = "foo_q" }),
+        .expr = "Foo"
+    });
+    test_assert(q != NULL);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET",
+            "/query?expr=Foo&limit=-1", NULL, &reply));
+        test_int(reply.code, 400);
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_str(reply_str, "{\"error\":\"invalid offset/limit parameter\"}");
+        ecs_os_free(reply_str);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET",
+            "/query?name=foo_q&offset=-1", NULL, &reply));
+        test_int(reply.code, 400);
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_str(reply_str, "{\"error\":\"invalid offset/limit parameter\"}");
+        ecs_os_free(reply_str);
+    }
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
