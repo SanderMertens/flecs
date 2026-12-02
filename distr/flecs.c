@@ -60143,6 +60143,11 @@ int flecs_meta_parse_bitmask(
     *(ecs_u32_t*)out = 0;
 
     while ((ptr = strchr(ptr, '|'))) {
+        if (ptr - prev >= ECS_MAX_TOKEN_SIZE) {
+            ecs_err("bitmask constant is too long");
+            goto error;
+        }
+
         ecs_os_memcpy(token, prev, ptr - prev);
         token[ptr - prev] = '\0';
         if (flecs_meta_add_bitmask_constant(world, type, constants, out, token)) {
