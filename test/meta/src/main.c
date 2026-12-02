@@ -941,6 +941,7 @@ void DeserializeFromJson_entity_skip_identifier_name_component(void);
 void DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity(void);
 void DeserializeFromJson_entity_skip_component_wo_reflection(void);
 void DeserializeFromJson_entity_tag_w_invalid_id_bits(void);
+void DeserializeFromJson_struct_malformed_json(void);
 void DeserializeFromJson_error_position_in_desc_expr(void);
 
 // Testsuite 'SerializeToJson'
@@ -5393,6 +5394,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
         DeserializeFromJson_entity_tag_w_invalid_id_bits
     },
     {
+        "struct_malformed_json",
+        DeserializeFromJson_struct_malformed_json
+    },
+    {
         "error_position_in_desc_expr",
         DeserializeFromJson_error_position_in_desc_expr
     }
@@ -8537,7 +8542,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        242,
+        243,
         DeserializeFromJson_testcases
     },
     {
