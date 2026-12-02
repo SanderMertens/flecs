@@ -82048,8 +82048,6 @@ ecs_query_cache_match_t* flecs_query_cache_add_table(
     ecs_allocator_t *a = &cache->query->world->allocator;
 
     ecs_query_cache_table_t *qt = flecs_alloc_t(a, ecs_query_cache_table_t);
-    qt->group = group;
-    qt->index = ecs_vec_count(&group->tables);
     ecs_map_insert_ptr(&cache->tables, table->id, qt);
 
     ecs_query_cache_match_t *result = flecs_query_cache_add_table_to_group(
@@ -82270,18 +82268,16 @@ static void flecs_query_cache_match_set(
         }
     }
 
-    if (!trivial_cache) {
-        if (i != field_count) {
-            if (qm->_ids == ids || !qm->_ids) {
-                qm->_ids = flecs_balloc(&cache->allocators.ids);
-            }
+    if (i != field_count) {
+        if (qm->_ids == ids || !qm->_ids) {
+            qm->_ids = flecs_balloc(&cache->allocators.ids);
+        }
 
-            ecs_os_memcpy_n(qm->_ids, it->ids, ecs_id_t, field_count);
-        } else {
-            if (qm->_ids != ids) {
-                flecs_bfree(&cache->allocators.ids, qm->_ids);
-                qm->_ids = ids;
-            }
+        ecs_os_memcpy_n(qm->_ids, it->ids, ecs_id_t, field_count);
+    } else {
+        if (qm->_ids != ids) {
+            flecs_bfree(&cache->allocators.ids, qm->_ids);
+            qm->_ids = ids;
         }
     }
 
@@ -82292,39 +82288,33 @@ static void flecs_query_cache_match_set(
         }
     }
 
-    if (!trivial_cache) {
-        if (i != field_count) {
-            if (qm->_sources == cache->sources || !qm->_sources) {
-                qm->_sources = flecs_balloc(&cache->allocators.ids);
-            }
-
-            ecs_os_memcpy_n(qm->_sources, it->sources, ecs_entity_t, field_count);
-        } else {
-            if (qm->_sources != cache->sources) {
-                flecs_bfree(&cache->allocators.ids, qm->_sources);
-                qm->_sources = cache->sources;
-            }
+    if (i != field_count) {
+        if (qm->_sources == cache->sources || !qm->_sources) {
+            qm->_sources = flecs_balloc(&cache->allocators.ids);
         }
 
-        qm->_up_fields = it->up_fields;
-
-        if (!qm->_trs) {
-            qm->_trs = flecs_balloc(&cache->allocators.pointers);
-        }
-
-        for (i = 0; i < field_count; i ++) {
-            if (it->trs[i] && !it->sources[i] &&
-                !(it->up_fields & (1llu << i)))
-            {
-                qm->_trs[i] = it->trs[i];
-            } else {
-                qm->_trs[i] = NULL;
-            }
-        }
+        ecs_os_memcpy_n(qm->_sources, it->sources, ecs_entity_t, field_count);
     } else {
-        /* If this is a trivial cache, we shouldn't have any fields with
-         * non-$this sources */
-        ecs_assert(i == field_count, ECS_INTERNAL_ERROR, NULL);
+        if (qm->_sources != cache->sources) {
+            flecs_bfree(&cache->allocators.ids, qm->_sources);
+            qm->_sources = cache->sources;
+        }
+    }
+
+    qm->_up_fields = it->up_fields;
+
+    if (!qm->_trs) {
+        qm->_trs = flecs_balloc(&cache->allocators.pointers);
+    }
+
+    for (i = 0; i < field_count; i ++) {
+        if (it->trs[i] && !it->sources[i] &&
+            !(it->up_fields & (1llu << i)))
+        {
+            qm->_trs[i] = it->trs[i];
+        } else {
+            qm->_trs[i] = NULL;
+        }
     }
 }
 
@@ -82542,11 +82532,6 @@ static void flecs_query_cache_sort_table(
     ecs_sort_table_action_t sort)
 {
     int32_t count = ecs_table_count(table);
-    if (!count) {
-        /* Nothing to sort */
-        return;
-    }
-    
     if (count < 2) {
         return;
     }
@@ -87264,30 +87249,25 @@ static bool flecs_query_select_or(
             const ecs_table_record_t *prev_tr = it->trs[field_index];
             int16_t prev_column = it->columns[field_index];
 
-            do {
-                ctx->written[prev] = ctx->written[last];
+            ctx->written[prev] = ctx->written[last];
 
-                ecs_query_op_ctx_t *op_ctx_ptr = &ctx->op_ctx[first];
-                ecs_query_op_ctx_t tmp_op_ctx = *op_ctx_ptr;
+            ecs_query_op_ctx_t *op_ctx_ptr = &ctx->op_ctx[first];
+            ecs_query_op_ctx_t tmp_op_ctx = *op_ctx_ptr;
 
-                ecs_os_zeromem(op_ctx_ptr);
+            ecs_os_zeromem(op_ctx_ptr);
 
-                flecs_query_run_until(false, ctx, ops, flecs_itolbl(first - 1), 
-                    prev, cur);
+            flecs_query_run_until(false, ctx, ops, flecs_itolbl(first - 1), 
+                prev, cur);
 
-                flecs_query_op_ctx_fini(ctx->it, &ops[first], op_ctx_ptr);
+            flecs_query_op_ctx_fini(ctx->it, &ops[first], op_ctx_ptr);
 
-                ecs_os_memcpy_t(op_ctx_ptr, &tmp_op_ctx, ecs_query_op_ctx_t);
+            ecs_os_memcpy_t(op_ctx_ptr, &tmp_op_ctx, ecs_query_op_ctx_t);
 
-                if (ctx->op_index == last) {
-                    /* Duplicate match was found, find next result */
-                    redo = true;
-                    dup_found = true;
-                    break;
-                }
-
-                break;
-            } while (true);
+            if (ctx->op_index == last) {
+                /* Duplicate match was found, find next result */
+                redo = true;
+                dup_found = true;
+            }
 
             /* Restore table variable to full range for next result */
             if (restore_table_var) {
@@ -88681,8 +88661,6 @@ static bool flecs_query_member_cmp(
     int32_t row, end = range.count;
     if (end) {
         end += range.offset;
-    } else {
-        end = ecs_table_count(range.table);
     }
 
     void *data;
@@ -91991,8 +91969,6 @@ ecs_query_op_ctx_t* flecs_op_ctx_(
 {
     return &ctx->op_ctx[ctx->op_index];
 }
-
-#define flecs_op_ctx(ctx, op_kind) (&flecs_op_ctx_(ctx)->is.op_kind)
 
 void flecs_reset_source_set_flag(
     ecs_iter_t *it,
