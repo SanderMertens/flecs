@@ -10705,3 +10705,14 @@ void Template_define_template_used_by_other_script(void) {
 
     ecs_fini(world);
 }
+
+void Template_template_in_dynamic_scope_in_for(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "for i in 0..2 { \"e_{i}\" { template T {} } }",
+        &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
