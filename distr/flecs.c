@@ -6524,16 +6524,6 @@ static void flecs_flush_bulk_new(
     ecs_os_free(entities);
 }
 
-static void flecs_dtor_value(
-    ecs_world_t *world,
-    ecs_id_t id,
-    void *value)
-{
-    const ecs_type_info_t *ti = ecs_get_type_info(world, id);
-    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_type_info_dtor(value, 1, ti);
-}
-
 static void flecs_free_cmd_event(
     ecs_world_t *world,
     ecs_event_desc_t *desc)
@@ -6546,10 +6536,8 @@ static void flecs_free_cmd_event(
     flecs_stack_free_t(ECS_CONST_CAST(ecs_type_t*, desc->ids), 
         ecs_type_t);
 
-    if (desc->param) {
-        const ecs_type_info_t *ti = ecs_get_type_info(world, desc->event);
-        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-
+    const ecs_type_info_t *ti = ecs_get_type_info(world, desc->event);
+    if (desc->param && ti) {
         /* Safe const cast, command makes copy of value */
         void *param = ECS_CONST_CAST(void*, desc->param);
         flecs_type_info_dtor(param, 1, ti);
@@ -6561,17 +6549,19 @@ static void flecs_discard_cmd(
     ecs_world_t *world,
     ecs_cmd_t *cmd)
 {
+    void *value = cmd->is._1.value;
     if (cmd->kind == EcsCmdBulkNew) {
         ecs_os_free(cmd->is._n.entities);
     } else if (cmd->kind == EcsCmdEvent) {
-        flecs_free_cmd_event(world, cmd->is._1.value);
-    } else {
-        ecs_assert(cmd->kind != EcsCmdEvent, ECS_INTERNAL_ERROR, NULL);
-        void *value = cmd->is._1.value;
-        if (value) {
-            flecs_dtor_value(world, cmd->id, value);
-            flecs_stack_free(value, cmd->is._1.size);
+        flecs_free_cmd_event(world, value);
+    } else if (cmd->kind == EcsCmdPath) {
+        ecs_os_free(value);
+    } else if (value) {
+        const ecs_type_info_t *ti = ecs_get_type_info(world, cmd->id);
+        if (ti) {
+            flecs_type_info_dtor(value, 1, ti);
         }
+        flecs_stack_free(value, cmd->is._1.size);
     }
 }
 
