@@ -373,18 +373,20 @@ inline void world::each(Func&& func) const {
 template <typename T, typename Func>
 inline void world::each(Func&& func) const {
     ecs_iter_t it = ecs_each_id(world_, _::type<T>::id(world_));
+    _::each_delegate<Func&, T> delegate(func);
 
     while (ecs_each_next(&it)) {
-        _::each_delegate<Func, T>(func).invoke(&it);
+        delegate.invoke(&it);
     }
 }
 
 template <typename Func>
 inline void world::each(flecs::id_t each_id, Func&& func) const {
     ecs_iter_t it = ecs_each_id(world_, each_id);
+    _::each_delegate<Func&> delegate(func);
 
     while (ecs_each_next(&it)) {
-        _::each_delegate<Func>(func).invoke(&it);
+        delegate.invoke(&it);
     }
 }
 

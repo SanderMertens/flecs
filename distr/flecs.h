@@ -29951,11 +29951,10 @@ struct entity_view : public id {
             return;
         }
 
-        flecs::world world(world_);
-
         ecs_iter_t it = ecs_children_w_rel(world_, rel, id_);
+        _::each_delegate<Func&> delegate(func);
         while (ecs_children_next(&it)) {
-            _::each_delegate<Func>(FLECS_MOV(func)).invoke(&it);
+            delegate.invoke(&it);
         }
     }
 
@@ -29971,7 +29970,7 @@ struct entity_view : public id {
      */
     template <typename Rel, typename Func>
     void children(Func&& func) const {
-        children(_::type<Rel>::id(world_), FLECS_MOV(func));
+        children(_::type<Rel>::id(world_), FLECS_FWD(func));
     }
 
     /** Iterate children for an entity.
@@ -29987,7 +29986,7 @@ struct entity_view : public id {
      */
     template <typename Func>
     void children(Func&& func) const {
-        children(flecs::ChildOf, FLECS_MOV(func));
+        children(flecs::ChildOf, FLECS_FWD(func));
     }
 
     template <typename... T, typename... Args>
@@ -33704,8 +33703,9 @@ struct iterable {
     void each(Func&& func) const {
         ecs_iter_t it = this->get_iter(nullptr);
         ecs_iter_next_action_t next = this->next_action();
+        _::each_delegate<Func&, Components...> delegate(func);
         while (next(&it)) {
-            _::each_delegate<Func, Components...>(func).invoke(&it);
+            delegate.invoke(&it);
         }
     }
 
@@ -33733,9 +33733,10 @@ struct iterable {
         ecs_iter_t it = this->get_iter(nullptr);
         ecs_iter_next_action_t next = this->next_action();
 
+        _::find_delegate<Func&, Components...> delegate(func);
         flecs::entity result;
         while (!result && next(&it)) {
-            result = _::find_delegate<Func, Components...>(func).invoke(&it);
+            result = delegate.invoke(&it);
         }
 
         if (result) {
@@ -35776,18 +35777,20 @@ inline void world::each(Func&& func) const {
 template <typename T, typename Func>
 inline void world::each(Func&& func) const {
     ecs_iter_t it = ecs_each_id(world_, _::type<T>::id(world_));
+    _::each_delegate<Func&, T> delegate(func);
 
     while (ecs_each_next(&it)) {
-        _::each_delegate<Func, T>(func).invoke(&it);
+        delegate.invoke(&it);
     }
 }
 
 template <typename Func>
 inline void world::each(flecs::id_t each_id, Func&& func) const {
     ecs_iter_t it = ecs_each_id(world_, each_id);
+    _::each_delegate<Func&> delegate(func);
 
     while (ecs_each_next(&it)) {
-        _::each_delegate<Func>(func).invoke(&it);
+        delegate.invoke(&it);
     }
 }
 
