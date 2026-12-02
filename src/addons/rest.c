@@ -1120,10 +1120,6 @@ static bool flecs_rest_iter_to_reply(
     ecs_poly_t *query,
     ecs_iter_t *it)
 {
-    ecs_iter_to_json_desc_t desc = ECS_ITER_TO_JSON_INIT;
-    flecs_rest_parse_json_ser_iter_params(&desc, req);
-    desc.query = query;
-
     int32_t offset = 0;
     int32_t limit = 1000;
 
@@ -1131,9 +1127,15 @@ static bool flecs_rest_iter_to_reply(
     flecs_rest_int_param(req, "limit", &limit);
 
     if (offset < 0 || limit < 0) {
+        ecs_iter_fini(it);
         flecs_reply_error(reply, "invalid offset/limit parameter");
+        reply->code = 400;
         return true;
     }
+
+    ecs_iter_to_json_desc_t desc = ECS_ITER_TO_JSON_INIT;
+    flecs_rest_parse_json_ser_iter_params(&desc, req);
+    desc.query = query;
 
     ecs_iter_t pit = ecs_page_iter(it, offset, limit);
     return ecs_iter_to_json_buf(&pit, &reply->body, &desc) == 0;
