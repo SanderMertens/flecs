@@ -434,7 +434,8 @@ void* flecs_component_sparse_insert(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
-    int32_t row)
+    int32_t row,
+    bool construct)
 {
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
@@ -467,7 +468,9 @@ void* flecs_component_sparse_insert(
         return ptr;
     }
 
-    flecs_component_sparse_override(world, table, component_id, ptr, ti);
+    if (construct) {
+        flecs_component_sparse_override(world, table, component_id, ptr, ti);
+    }
 
     ecs_iter_action_t on_add = ti->hooks.on_add;
     if (!on_add) {
@@ -476,37 +479,6 @@ void* flecs_component_sparse_insert(
 
     flecs_invoke_hook(world, table, cr, -1, 1, row,
         &entity, component_id, ti, EcsOnAdd, on_add, ptr);
-
-    return ptr;
-}
-
-void* flecs_component_sparse_emplace(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_table_t *table,
-    int32_t row)
-{
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_entity_t entity = ecs_table_entities(table)[row];
-    void *ptr = flecs_sparse_ensure(cr->sparse, 0, entity, NULL);
-    if (!ptr) {
-        return NULL;
-    }
-
-    const ecs_type_info_t *ti = cr->type_info;
-    if (!ti) {
-        return ptr;
-    }
-
-    ecs_iter_action_t on_add = ti->hooks.on_add;
-    if (!on_add) {
-        return ptr;
-    }
-
-    flecs_invoke_hook(world, table, cr, -1, 1, row,
-        &entity, cr->id, ti, EcsOnAdd, on_add, ptr);
 
     return ptr;
 }
