@@ -590,3 +590,35 @@ void PrimitiveTypes_redefine_existing_primitive_kind(void) {
     test_expect_abort();
     ecs_set(world, t, EcsPrimitive, { .kind = EcsString });
 }
+
+void PrimitiveTypes_remove_primitive_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_primitive(world, { .kind = EcsI32 });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsPrimitive);
+    test_assert(!ecs_has(world, t, EcsPrimitive));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void PrimitiveTypes_remove_primitive_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_primitive(world, { .kind = EcsI32 });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"x", t}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsPrimitive);
+}

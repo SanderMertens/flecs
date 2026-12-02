@@ -1221,3 +1221,87 @@ void OpaqueTypes_opaque_wo_serialize_or_reflection(void) {
 
     ecs_fini(world);
 }
+
+void OpaqueTypes_remove_opaque_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Int32);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Int32),
+        .type.as_type = ecs_id(ecs_i32_t),
+        .type.serialize = Int32_serialize
+    });
+    test_assert(ecs_has(world, ecs_id(Int32), EcsType));
+    test_assert(ecs_has(world, ecs_id(Int32), EcsTypeSerializer));
+
+    ecs_remove(world, ecs_id(Int32), EcsOpaque);
+    test_assert(!ecs_has(world, ecs_id(Int32), EcsOpaque));
+    test_assert(!ecs_has(world, ecs_id(Int32), EcsType));
+    test_assert(!ecs_has(world, ecs_id(Int32), EcsTypeSerializer));
+
+    Int32 v = {10};
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, ecs_id(Int32), &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void OpaqueTypes_remove_struct_used_as_opaque_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueStruct);
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"x", .type = ecs_id(ecs_i32_t)},
+            {"y", .type = ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueStruct),
+        .type.as_type = t,
+        .type.ensure_member = OpaqueStruct_member
+    });
+    test_assert(ecs_has(world, ecs_id(OpaqueStruct), EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsStruct);
+}
+
+void OpaqueTypes_delete_struct_used_as_opaque_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueStruct);
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"x", .type = ecs_id(ecs_i32_t)},
+            {"y", .type = ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueStruct),
+        .type.as_type = t,
+        .type.ensure_member = OpaqueStruct_member
+    });
+    test_assert(ecs_has(world, ecs_id(OpaqueStruct), EcsTypeSerializer));
+
+    ecs_delete(world, t);
+    test_assert(!ecs_is_alive(world, t));
+    test_assert(ecs_has(world, ecs_id(OpaqueStruct), EcsOpaque));
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsType));
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsTypeSerializer));
+
+    ecs_fini(world);
+}

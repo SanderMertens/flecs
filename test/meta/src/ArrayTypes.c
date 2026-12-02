@@ -722,3 +722,50 @@ void ArrayTypes_array_of_type_wo_reflection(void) {
 
     ecs_fini(world);
 }
+
+void ArrayTypes_remove_array_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 2 });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsArray);
+    test_assert(!ecs_has(world, t, EcsArray));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void ArrayTypes_remove_struct_used_in_array(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t a = ecs_array(world, { .type = t, .count = 2 });
+    test_assert(ecs_has(world, a, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsStruct);
+}
+
+void ArrayTypes_remove_array_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 2 });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"a", a}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, a, EcsArray);
+}

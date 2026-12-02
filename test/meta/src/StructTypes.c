@@ -1520,3 +1520,81 @@ void StructTypes_retype_existing_struct_member(void) {
     test_expect_abort();
     ecs_set(world, x, EcsMember, { .type = ecs_id(ecs_string_t) });
 }
+
+void StructTypes_remove_struct_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsStruct);
+    test_assert(!ecs_has(world, t, EcsStruct));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void StructTypes_remove_type_unregisters_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsType);
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void StructTypes_remove_struct_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"t", t}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsStruct);
+}
+
+void StructTypes_remove_type_from_struct_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"t", t}} });
+    ecs_entity_t u = ecs_struct(world, { .members = {{"s", s}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+    test_assert(ecs_has(world, u, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsType);
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+    test_assert(!ecs_has(world, s, EcsType));
+    test_assert(!ecs_has(world, s, EcsTypeSerializer));
+    test_assert(!ecs_has(world, u, EcsType));
+    test_assert(!ecs_has(world, u, EcsTypeSerializer));
+
+    ecs_fini(world);
+}

@@ -71,7 +71,9 @@
                 "primitive_init",
                 "primitive_w_short_notation",
                 "bulk_init_different_kinds",
-                "redefine_existing_primitive_kind"
+                "redefine_existing_primitive_kind",
+                "remove_primitive_unregisters_type",
+                "remove_primitive_used_in_struct"
             ]
         }, {
             "id": "EnumTypes",
@@ -111,7 +113,12 @@
                 "constant_out_of_range_for_underlying_type",
                 "serialize_invalid_negative_constant",
                 "set_enum_w_non_integer_underlying_type",
-                "set_value_from_uptr_enum"
+                "set_value_from_uptr_enum",
+                "remove_constants_from_enum_used_in_struct",
+                "remove_constants_unregisters_enum",
+                "remove_constants_from_enum_after_struct_deleted",
+                "delete_enum_used_in_struct",
+                "delete_scope_w_enum_used_in_struct"
             ]
         }, {
             "id": "BitmaskTypes",
@@ -123,7 +130,9 @@
                 "bitmask_4_constants",
                 "bitmask_4_constants_manual_values",
                 "struct_w_bitmask",
-                "bitmask_w_short_notation"
+                "bitmask_w_short_notation",
+                "remove_constants_unregisters_bitmask",
+                "remove_constants_from_bitmask_used_in_struct"
             ]
         }, {
             "id": "RuntimeTypes",
@@ -237,7 +246,11 @@
                 "struct_w_negative_member_count",
                 "struct_w_negative_member_offset",
                 "struct_w_out_of_bounds_offset_written_directly",
-                "retype_existing_struct_member"
+                "retype_existing_struct_member",
+                "remove_struct_unregisters_type",
+                "remove_type_unregisters_struct",
+                "remove_struct_used_in_struct",
+                "remove_type_from_struct_used_in_struct"
             ]
         }, {
             "id": "NestedStructTypes",
@@ -294,7 +307,10 @@
                 "indirect_cycle",
                 "array_count_overflow",
                 "array_negative_count",
-                "array_of_type_wo_reflection"
+                "array_of_type_wo_reflection",
+                "remove_array_unregisters_type",
+                "remove_struct_used_in_array",
+                "remove_array_used_in_struct"
             ]
         }, {
             "id": "VectorTypes",
@@ -302,7 +318,9 @@
                 "vector_bool",
                 "vector_i32",
                 "vector_struct",
-                "vector_w_short_notation"
+                "vector_w_short_notation",
+                "remove_vector_unregisters_type",
+                "remove_struct_used_in_vector"
             ]
         }, {
             "id": "MapTypes",
@@ -319,7 +337,11 @@
                 "map_invalid_key_type_struct",
                 "map_enum_i32",
                 "map_bitmask_i32",
-                "push_without_key"
+                "push_without_key",
+                "remove_map_unregisters_type",
+                "remove_constants_from_enum_used_as_map_key",
+                "remove_struct_used_as_map_value",
+                "delete_enum_used_as_map_key"
             ]
         },  {
             "id": "Units",
@@ -1515,7 +1537,10 @@
                 "anonymous_opaque_as_type_parent",
                 "named_opaque_as_type_parent",
                 "parented_opaque_as_type_parent",
-                "opaque_wo_serialize_or_reflection"
+                "opaque_wo_serialize_or_reflection",
+                "remove_opaque_unregisters_type",
+                "remove_struct_used_as_opaque_type",
+                "delete_struct_used_as_opaque_type"
             ]
         }, {
             "id": "StructInheritance",

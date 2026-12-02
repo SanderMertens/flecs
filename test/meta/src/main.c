@@ -67,6 +67,8 @@ void PrimitiveTypes_primitive_init(void);
 void PrimitiveTypes_primitive_w_short_notation(void);
 void PrimitiveTypes_bulk_init_different_kinds(void);
 void PrimitiveTypes_redefine_existing_primitive_kind(void);
+void PrimitiveTypes_remove_primitive_unregisters_type(void);
+void PrimitiveTypes_remove_primitive_used_in_struct(void);
 
 // Testsuite 'EnumTypes'
 void EnumTypes_enum_1_constant(void);
@@ -105,6 +107,11 @@ void EnumTypes_constant_out_of_range_for_underlying_type(void);
 void EnumTypes_serialize_invalid_negative_constant(void);
 void EnumTypes_set_enum_w_non_integer_underlying_type(void);
 void EnumTypes_set_value_from_uptr_enum(void);
+void EnumTypes_remove_constants_from_enum_used_in_struct(void);
+void EnumTypes_remove_constants_unregisters_enum(void);
+void EnumTypes_remove_constants_from_enum_after_struct_deleted(void);
+void EnumTypes_delete_enum_used_in_struct(void);
+void EnumTypes_delete_scope_w_enum_used_in_struct(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -115,6 +122,8 @@ void BitmaskTypes_bitmask_4_constants(void);
 void BitmaskTypes_bitmask_4_constants_manual_values(void);
 void BitmaskTypes_struct_w_bitmask(void);
 void BitmaskTypes_bitmask_w_short_notation(void);
+void BitmaskTypes_remove_constants_unregisters_bitmask(void);
+void BitmaskTypes_remove_constants_from_bitmask_used_in_struct(void);
 
 // Testsuite 'RuntimeTypes'
 void RuntimeTypes_trivial_struct(void);
@@ -225,6 +234,10 @@ void StructTypes_struct_w_negative_member_count(void);
 void StructTypes_struct_w_negative_member_offset(void);
 void StructTypes_struct_w_out_of_bounds_offset_written_directly(void);
 void StructTypes_retype_existing_struct_member(void);
+void StructTypes_remove_struct_unregisters_type(void);
+void StructTypes_remove_type_unregisters_struct(void);
+void StructTypes_remove_struct_used_in_struct(void);
+void StructTypes_remove_type_from_struct_used_in_struct(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -278,12 +291,17 @@ void ArrayTypes_indirect_cycle(void);
 void ArrayTypes_array_count_overflow(void);
 void ArrayTypes_array_negative_count(void);
 void ArrayTypes_array_of_type_wo_reflection(void);
+void ArrayTypes_remove_array_unregisters_type(void);
+void ArrayTypes_remove_struct_used_in_array(void);
+void ArrayTypes_remove_array_used_in_struct(void);
 
 // Testsuite 'VectorTypes'
 void VectorTypes_vector_bool(void);
 void VectorTypes_vector_i32(void);
 void VectorTypes_vector_struct(void);
 void VectorTypes_vector_w_short_notation(void);
+void VectorTypes_remove_vector_unregisters_type(void);
+void VectorTypes_remove_struct_used_in_vector(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -299,6 +317,10 @@ void MapTypes_map_invalid_key_type_struct(void);
 void MapTypes_map_enum_i32(void);
 void MapTypes_map_bitmask_i32(void);
 void MapTypes_push_without_key(void);
+void MapTypes_remove_map_unregisters_type(void);
+void MapTypes_remove_constants_from_enum_used_as_map_key(void);
+void MapTypes_remove_struct_used_as_map_value(void);
+void MapTypes_delete_enum_used_as_map_key(void);
 
 // Testsuite 'Units'
 void Units_member_w_unit(void);
@@ -1471,6 +1493,9 @@ void OpaqueTypes_anonymous_opaque_as_type_parent(void);
 void OpaqueTypes_named_opaque_as_type_parent(void);
 void OpaqueTypes_parented_opaque_as_type_parent(void);
 void OpaqueTypes_opaque_wo_serialize_or_reflection(void);
+void OpaqueTypes_remove_opaque_unregisters_type(void);
+void OpaqueTypes_remove_struct_used_as_opaque_type(void);
+void OpaqueTypes_delete_struct_used_as_opaque_type(void);
 
 // Testsuite 'StructInheritance'
 void StructInheritance_base_1_derived_1(void);
@@ -1967,6 +1992,14 @@ bake_test_case PrimitiveTypes_testcases[] = {
     {
         "redefine_existing_primitive_kind",
         PrimitiveTypes_redefine_existing_primitive_kind
+    },
+    {
+        "remove_primitive_unregisters_type",
+        PrimitiveTypes_remove_primitive_unregisters_type
+    },
+    {
+        "remove_primitive_used_in_struct",
+        PrimitiveTypes_remove_primitive_used_in_struct
     }
 };
 
@@ -2114,6 +2147,26 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "set_value_from_uptr_enum",
         EnumTypes_set_value_from_uptr_enum
+    },
+    {
+        "remove_constants_from_enum_used_in_struct",
+        EnumTypes_remove_constants_from_enum_used_in_struct
+    },
+    {
+        "remove_constants_unregisters_enum",
+        EnumTypes_remove_constants_unregisters_enum
+    },
+    {
+        "remove_constants_from_enum_after_struct_deleted",
+        EnumTypes_remove_constants_from_enum_after_struct_deleted
+    },
+    {
+        "delete_enum_used_in_struct",
+        EnumTypes_delete_enum_used_in_struct
+    },
+    {
+        "delete_scope_w_enum_used_in_struct",
+        EnumTypes_delete_scope_w_enum_used_in_struct
     }
 };
 
@@ -2149,6 +2202,14 @@ bake_test_case BitmaskTypes_testcases[] = {
     {
         "bitmask_w_short_notation",
         BitmaskTypes_bitmask_w_short_notation
+    },
+    {
+        "remove_constants_unregisters_bitmask",
+        BitmaskTypes_remove_constants_unregisters_bitmask
+    },
+    {
+        "remove_constants_from_bitmask_used_in_struct",
+        BitmaskTypes_remove_constants_from_bitmask_used_in_struct
     }
 };
 
@@ -2579,6 +2640,22 @@ bake_test_case StructTypes_testcases[] = {
     {
         "retype_existing_struct_member",
         StructTypes_retype_existing_struct_member
+    },
+    {
+        "remove_struct_unregisters_type",
+        StructTypes_remove_struct_unregisters_type
+    },
+    {
+        "remove_type_unregisters_struct",
+        StructTypes_remove_type_unregisters_struct
+    },
+    {
+        "remove_struct_used_in_struct",
+        StructTypes_remove_struct_used_in_struct
+    },
+    {
+        "remove_type_from_struct_used_in_struct",
+        StructTypes_remove_type_from_struct_used_in_struct
     }
 };
 
@@ -2781,6 +2858,18 @@ bake_test_case ArrayTypes_testcases[] = {
     {
         "array_of_type_wo_reflection",
         ArrayTypes_array_of_type_wo_reflection
+    },
+    {
+        "remove_array_unregisters_type",
+        ArrayTypes_remove_array_unregisters_type
+    },
+    {
+        "remove_struct_used_in_array",
+        ArrayTypes_remove_struct_used_in_array
+    },
+    {
+        "remove_array_used_in_struct",
+        ArrayTypes_remove_array_used_in_struct
     }
 };
 
@@ -2800,6 +2889,14 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "vector_w_short_notation",
         VectorTypes_vector_w_short_notation
+    },
+    {
+        "remove_vector_unregisters_type",
+        VectorTypes_remove_vector_unregisters_type
+    },
+    {
+        "remove_struct_used_in_vector",
+        VectorTypes_remove_struct_used_in_vector
     }
 };
 
@@ -2855,6 +2952,22 @@ bake_test_case MapTypes_testcases[] = {
     {
         "push_without_key",
         MapTypes_push_without_key
+    },
+    {
+        "remove_map_unregisters_type",
+        MapTypes_remove_map_unregisters_type
+    },
+    {
+        "remove_constants_from_enum_used_as_map_key",
+        MapTypes_remove_constants_from_enum_used_as_map_key
+    },
+    {
+        "remove_struct_used_as_map_value",
+        MapTypes_remove_struct_used_as_map_value
+    },
+    {
+        "delete_enum_used_as_map_key",
+        MapTypes_delete_enum_used_as_map_key
     }
 };
 
@@ -7483,6 +7596,18 @@ bake_test_case OpaqueTypes_testcases[] = {
     {
         "opaque_wo_serialize_or_reflection",
         OpaqueTypes_opaque_wo_serialize_or_reflection
+    },
+    {
+        "remove_opaque_unregisters_type",
+        OpaqueTypes_remove_opaque_unregisters_type
+    },
+    {
+        "remove_struct_used_as_opaque_type",
+        OpaqueTypes_remove_struct_used_as_opaque_type
+    },
+    {
+        "delete_struct_used_as_opaque_type",
+        OpaqueTypes_delete_struct_used_as_opaque_type
     }
 };
 
@@ -8513,21 +8638,21 @@ static bake_test_suite suites[] = {
         "PrimitiveTypes",
         NULL,
         NULL,
-        58,
+        60,
         PrimitiveTypes_testcases
     },
     {
         "EnumTypes",
         NULL,
         NULL,
-        36,
+        41,
         EnumTypes_testcases
     },
     {
         "BitmaskTypes",
         NULL,
         NULL,
-        8,
+        10,
         BitmaskTypes_testcases
     },
     {
@@ -8541,7 +8666,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        48,
+        52,
         StructTypes_testcases
     },
     {
@@ -8555,21 +8680,21 @@ static bake_test_suite suites[] = {
         "ArrayTypes",
         NULL,
         NULL,
-        27,
+        30,
         ArrayTypes_testcases
     },
     {
         "VectorTypes",
         NULL,
         NULL,
-        4,
+        6,
         VectorTypes_testcases
     },
     {
         "MapTypes",
         NULL,
         NULL,
-        13,
+        17,
         MapTypes_testcases
     },
     {
@@ -8653,7 +8778,7 @@ static bake_test_suite suites[] = {
         "OpaqueTypes",
         NULL,
         NULL,
-        32,
+        35,
         OpaqueTypes_testcases
     },
     {
