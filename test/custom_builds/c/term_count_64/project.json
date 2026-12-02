@@ -1,0 +1,14 @@
+{
+    "id": "term_count_64",
+    "type": "application",
+    "value": {
+        "public": false,
+        "use": [
+            "flecs"
+        ],
+        "standalone": true
+    },
+    "lang.c": {
+        "defines": ["FLECS_TERM_COUNT_MAX=64"]
+    }
+}

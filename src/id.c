@@ -162,7 +162,7 @@ const char* flecs_id_invalid_reason(
         }
     } else if (id & ECS_ID_FLAGS_MASK) {
         if (!ecs_is_valid(world, id & ECS_COMPONENT_MASK)) {
-            ecs_abort(ECS_INTERNAL_ERROR, NULL);
+            return "id contains an entity that is not valid";
         }
     }
 

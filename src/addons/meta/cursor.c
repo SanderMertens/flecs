@@ -5,6 +5,7 @@
 
 #include "meta.h"
 #include <ctype.h>
+#include <errno.h>
 #include <inttypes.h>
 
 #ifdef FLECS_META
@@ -360,6 +361,177 @@ static int flecs_meta_cursor_lookup(
     return 0;
 }
 
+/* Utilities for type conversions and bounds checking */
+static struct {
+    int64_t min, max;
+} ecs_meta_bounds_signed[EcsMetaTypeOpKindLast + 1] = {
+    [EcsOpBool]    = {false,      true},
+    [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
+    [EcsOpByte]    = {0,          UINT8_MAX},
+    [EcsOpU8]      = {0,          UINT8_MAX},
+    [EcsOpU16]     = {0,          UINT16_MAX},
+    [EcsOpU32]     = {0,          UINT32_MAX},
+    [EcsOpU64]     = {0,          INT64_MAX},
+    [EcsOpI8]      = {INT8_MIN,   INT8_MAX},
+    [EcsOpI16]     = {INT16_MIN,  INT16_MAX},
+    [EcsOpI32]     = {INT32_MIN,  INT32_MAX},
+    [EcsOpI64]     = {INT64_MIN,  INT64_MAX},
+    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : INT64_MAX)},
+    [EcsOpIPtr]    = {
+        ((sizeof(void*) == 4) ? INT32_MIN : INT64_MIN), 
+        ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)
+    },
+    [EcsOpEntity]  = {0,          INT64_MAX},
+    [EcsOpId]      = {0,          INT64_MAX},
+    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
+    [EcsOpBitmask] = {0,          INT32_MAX}
+};
+
+static struct {
+    uint64_t min, max;
+} ecs_meta_bounds_unsigned[EcsMetaTypeOpKindLast + 1] = {
+    [EcsOpBool]    = {false,      true},
+    [EcsOpChar]    = {0,          INT8_MAX},
+    [EcsOpByte]    = {0,          UINT8_MAX},
+    [EcsOpU8]      = {0,          UINT8_MAX},
+    [EcsOpU16]     = {0,          UINT16_MAX},
+    [EcsOpU32]     = {0,          UINT32_MAX},
+    [EcsOpU64]     = {0,          UINT64_MAX},
+    [EcsOpI8]      = {0,          INT8_MAX},
+    [EcsOpI16]     = {0,          INT16_MAX},
+    [EcsOpI32]     = {0,          INT32_MAX},
+    [EcsOpI64]     = {0,          INT64_MAX},
+    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : UINT64_MAX)},
+    [EcsOpIPtr]    = {0, ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)},
+    [EcsOpEntity]  = {0,          UINT64_MAX},
+    [EcsOpId]      = {0,          UINT64_MAX},
+    [EcsOpEnum]    = {0,          INT32_MAX},
+    [EcsOpBitmask] = {0,          UINT32_MAX}
+};
+
+static struct {
+    double min, max;
+} ecs_meta_bounds_float[EcsMetaTypeOpKindLast + 1] = {
+    [EcsOpBool]    = {false,      true},
+    [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
+    [EcsOpByte]    = {0,          UINT8_MAX},
+    [EcsOpU8]      = {0,          UINT8_MAX},
+    [EcsOpU16]     = {0,          UINT16_MAX},
+    [EcsOpU32]     = {0,          UINT32_MAX},
+    [EcsOpU64]     = {0,          (double)UINT64_MAX},
+    [EcsOpI8]      = {INT8_MIN,   INT8_MAX},
+    [EcsOpI16]     = {INT16_MIN,  INT16_MAX},
+    [EcsOpI32]     = {INT32_MIN,  INT32_MAX},
+    [EcsOpI64]     = {INT64_MIN,  (double)INT64_MAX},
+    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : (double)UINT64_MAX)},
+    [EcsOpIPtr]    = {
+        ((sizeof(void*) == 4) ? INT32_MIN : (double)INT64_MIN), 
+        ((sizeof(void*) == 4) ? INT32_MAX : (double)INT64_MAX)
+    },
+    [EcsOpEntity]  = {0,          (double)UINT64_MAX},
+    [EcsOpId]      = {0,          (double)UINT64_MAX},
+    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
+    [EcsOpBitmask] = {0,          UINT32_MAX}
+};
+
+#define case_T(kind, T, dst, src)\
+case kind:\
+    flecs_meta_set_t(T, dst, src);\
+    break
+
+#define case_T_checked(kind, T, dst, src, bounds)\
+case kind:\
+    if ((src < bounds[kind].min) || (src > bounds[kind].max)){\
+        ecs_err("value %.0f is out of bounds for type %s", (double)src,\
+            flecs_meta_op_kind_str(kind));\
+        return -1;\
+    }\
+    flecs_meta_set_t(T, dst, src);\
+    break
+
+#define cases_T_float(dst, src)\
+    case_T(EcsOpF32,  ecs_f32_t,  dst, src);\
+    case_T(EcsOpF64,  ecs_f64_t,  dst, src)
+
+#define cases_T_signed(dst, src, bounds)\
+    case_T_checked(EcsOpChar, ecs_char_t, dst, src, bounds);\
+    case_T_checked(EcsOpI8,   ecs_i8_t,   dst, src, bounds);\
+    case_T_checked(EcsOpI16,  ecs_i16_t,  dst, src, bounds);\
+    case_T_checked(EcsOpI32,  ecs_i32_t,  dst, src, bounds);\
+    case_T_checked(EcsOpI64,  ecs_i64_t,  dst, src, bounds);\
+    case_T_checked(EcsOpIPtr, ecs_iptr_t, dst, src, bounds);
+
+#define cases_T_unsigned(dst, src, bounds)\
+    case_T_checked(EcsOpByte, ecs_byte_t, dst, src, bounds);\
+    case_T_checked(EcsOpU8,   ecs_u8_t,   dst, src, bounds);\
+    case_T_checked(EcsOpU16,  ecs_u16_t,  dst, src, bounds);\
+    case_T_checked(EcsOpU32,  ecs_u32_t,  dst, src, bounds);\
+    case_T_checked(EcsOpU64,  ecs_u64_t,  dst, src, bounds);\
+    case_T_checked(EcsOpUPtr, ecs_uptr_t, dst, src, bounds);\
+    case_T_checked(EcsOpEntity, ecs_u64_t, dst, src, bounds);\
+    case_T_checked(EcsOpId, ecs_u64_t, dst, src, bounds);\
+    case_T_checked(EcsOpBitmask, ecs_u32_t, dst, src, bounds)
+
+#define cases_T_bool(dst, src)\
+case EcsOpBool:\
+    flecs_meta_set_t(ecs_bool_t, dst, value != 0);\
+    break
+
+typedef union flecs_meta_number_t {
+    int64_t i;
+    uint64_t u;
+    double f;
+} flecs_meta_number_t;
+
+static FLECS_ALWAYS_INLINE int flecs_meta_assign_number(
+    ecs_meta_op_kind_t kind,
+    void *ptr,
+    ecs_primitive_kind_t from,
+    flecs_meta_number_t number)
+{
+    switch (from) {
+    case EcsBool:
+    case EcsChar:
+    case EcsI64: {
+        int64_t value = number.i;
+        switch (kind) {
+        cases_T_bool(ptr, value);
+        cases_T_signed(ptr, value, ecs_meta_bounds_signed);
+        cases_T_unsigned(ptr, value, ecs_meta_bounds_signed);
+        cases_T_float(ptr, value);
+        default: return 1;
+        }
+        return 0;
+    }
+    case EcsU64:
+    case EcsEntity:
+    case EcsId: {
+        uint64_t value = number.u;
+        switch (kind) {
+        cases_T_bool(ptr, value);
+        cases_T_signed(ptr, value, ecs_meta_bounds_unsigned);
+        cases_T_unsigned(ptr, value, ecs_meta_bounds_unsigned);
+        cases_T_float(ptr, value);
+        default: return 1;
+        }
+        return 0;
+    }
+    case EcsF64: {
+        double value = number.f;
+        switch (kind) {
+        case EcsOpBool: *(bool*)ptr = !ECS_EQZERO(value); break;
+        cases_T_signed(ptr, value, ecs_meta_bounds_float);
+        cases_T_unsigned(ptr, value, ecs_meta_bounds_float);
+        cases_T_float(ptr, value);
+        default: return 1;
+        }
+        return 0;
+    }
+    default:
+        return 1;
+    }
+}
+
 static int flecs_meta_cursor_from_str(
     ecs_meta_cursor_t *cursor,
     ecs_map_t *constants,
@@ -383,22 +555,49 @@ static int flecs_meta_cursor_from_str(
     case EcsOpI64:
     case EcsOpU64:
     case EcsOpIPtr:
-    case EcsOpUPtr:
+    case EcsOpUPtr: {
         if (!flecs_meta_valid_digit(value)) {
             ecs_err("expected number, got '%s'", value);
             goto error;
         }
-        break;
+
+        ecs_primitive_kind_t from;
+        flecs_meta_number_t number;
+        errno = 0;
+        if (value[0] == '-') {
+            from = EcsI64;
+            number.i = strtoll(value, NULL, 10);
+        } else {
+            from = EcsU64;
+            number.u = strtoull(value, NULL, 10);
+        }
+
+        if (errno == ERANGE) {
+            ecs_err("value '%s' is out of bounds for type %s",
+                value, flecs_meta_op_kind_str(op_kind));
+            goto error;
+        }
+
+        if (flecs_meta_assign_number(op_kind, ptr, from, number)) {
+            goto error;
+        }
+
+        return 0;
+    }
     case EcsOpF32:
     case EcsOpF64: {
         char *endptr;
-        strtod(value, &endptr);
+        flecs_meta_number_t number = { .f = strtod(value, &endptr) };
         if (endptr == value) {
             ecs_err("expected number, got '%s'", value);
             goto error;
         }
 
-        break;
+        if (flecs_meta_assign_number(op_kind, ptr, EcsF64, number)) {
+            goto error;
+        }
+
+        return 0;
     }
     case EcsOpEnum:
     case EcsOpBitmask:
@@ -441,41 +640,8 @@ static int flecs_meta_cursor_from_str(
         }
 
         break;
-    case EcsOpI8:
-    case EcsOpU8:
-    case EcsOpByte:
-        flecs_meta_set_t(ecs_i8_t, ptr, atol(value));
-        break;
     case EcsOpChar:
         flecs_meta_set_t(char, ptr, value[0]);
-        break;
-    case EcsOpI16:
-    case EcsOpU16:
-        flecs_meta_set_t(ecs_i16_t, ptr, atol(value));
-        break;
-    case EcsOpI32:
-        flecs_meta_set_t(ecs_i32_t, ptr, atoll(value));
-        break;
-    case EcsOpU32:
-        flecs_meta_set_t(ecs_u32_t, ptr, strtoull(value, NULL, 10));
-        break;
-    case EcsOpI64:
-        flecs_meta_set_t(ecs_i64_t, ptr, atoll(value));
-        break;
-    case EcsOpU64:
-        flecs_meta_set_t(ecs_u64_t, ptr, strtoull(value, NULL, 10));
-        break;
-    case EcsOpIPtr:
-        flecs_meta_set_t(ecs_iptr_t, ptr, atoll(value));
-        break;
-    case EcsOpUPtr:
-        flecs_meta_set_t(ecs_uptr_t, ptr, strtoull(value, NULL, 10));
-        break;
-    case EcsOpF32:
-        flecs_meta_set_t(ecs_f32_t, ptr, strtod(value, NULL));
-        break;
-    case EcsOpF64:
-        flecs_meta_set_t(ecs_f64_t, ptr, strtod(value, NULL));
         break;
     case EcsOpString: {
         if (*(ecs_string_t*)ptr == value) {
@@ -1421,122 +1587,6 @@ ecs_entity_t ecs_meta_get_member_id(
     return m->member;
 }
 
-/* Utilities for type conversions and bounds checking */
-static struct {
-    int64_t min, max;
-} ecs_meta_bounds_signed[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
-    [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
-    [EcsOpByte]    = {0,          UINT8_MAX},
-    [EcsOpU8]      = {0,          UINT8_MAX},
-    [EcsOpU16]     = {0,          UINT16_MAX},
-    [EcsOpU32]     = {0,          UINT32_MAX},
-    [EcsOpU64]     = {0,          INT64_MAX},
-    [EcsOpI8]      = {INT8_MIN,   INT8_MAX},
-    [EcsOpI16]     = {INT16_MIN,  INT16_MAX},
-    [EcsOpI32]     = {INT32_MIN,  INT32_MAX},
-    [EcsOpI64]     = {INT64_MIN,  INT64_MAX},
-    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : INT64_MAX)},
-    [EcsOpIPtr]    = {
-        ((sizeof(void*) == 4) ? INT32_MIN : INT64_MIN), 
-        ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)
-    },
-    [EcsOpEntity]  = {0,          INT64_MAX},
-    [EcsOpId]      = {0,          INT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
-    [EcsOpBitmask] = {0,          INT32_MAX}
-};
-
-static struct {
-    uint64_t min, max;
-} ecs_meta_bounds_unsigned[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
-    [EcsOpChar]    = {0,          INT8_MAX},
-    [EcsOpByte]    = {0,          UINT8_MAX},
-    [EcsOpU8]      = {0,          UINT8_MAX},
-    [EcsOpU16]     = {0,          UINT16_MAX},
-    [EcsOpU32]     = {0,          UINT32_MAX},
-    [EcsOpU64]     = {0,          UINT64_MAX},
-    [EcsOpI8]      = {0,          INT8_MAX},
-    [EcsOpI16]     = {0,          INT16_MAX},
-    [EcsOpI32]     = {0,          INT32_MAX},
-    [EcsOpI64]     = {0,          INT64_MAX},
-    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : UINT64_MAX)},
-    [EcsOpIPtr]    = {0, ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)},
-    [EcsOpEntity]  = {0,          UINT64_MAX},
-    [EcsOpId]      = {0,          UINT64_MAX},
-    [EcsOpEnum]    = {0,          INT32_MAX},
-    [EcsOpBitmask] = {0,          UINT32_MAX}
-};
-
-static struct {
-    double min, max;
-} ecs_meta_bounds_float[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
-    [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
-    [EcsOpByte]    = {0,          UINT8_MAX},
-    [EcsOpU8]      = {0,          UINT8_MAX},
-    [EcsOpU16]     = {0,          UINT16_MAX},
-    [EcsOpU32]     = {0,          UINT32_MAX},
-    [EcsOpU64]     = {0,          (double)UINT64_MAX},
-    [EcsOpI8]      = {INT8_MIN,   INT8_MAX},
-    [EcsOpI16]     = {INT16_MIN,  INT16_MAX},
-    [EcsOpI32]     = {INT32_MIN,  INT32_MAX},
-    [EcsOpI64]     = {INT64_MIN,  (double)INT64_MAX},
-    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : (double)UINT64_MAX)},
-    [EcsOpIPtr]    = {
-        ((sizeof(void*) == 4) ? INT32_MIN : (double)INT64_MIN), 
-        ((sizeof(void*) == 4) ? INT32_MAX : (double)INT64_MAX)
-    },
-    [EcsOpEntity]  = {0,          (double)UINT64_MAX},
-    [EcsOpId]      = {0,          (double)UINT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
-    [EcsOpBitmask] = {0,          UINT32_MAX}
-};
-
-#define case_T(kind, T, dst, src)\
-case kind:\
-    flecs_meta_set_t(T, dst, src);\
-    break
-
-#define case_T_checked(kind, T, dst, src, bounds)\
-case kind:\
-    if ((src < bounds[kind].min) || (src > bounds[kind].max)){\
-        ecs_err("value %.0f is out of bounds for type %s", (double)src,\
-            flecs_meta_op_kind_str(kind));\
-        return -1;\
-    }\
-    flecs_meta_set_t(T, dst, src);\
-    break
-
-#define cases_T_float(dst, src)\
-    case_T(EcsOpF32,  ecs_f32_t,  dst, src);\
-    case_T(EcsOpF64,  ecs_f64_t,  dst, src)
-
-#define cases_T_signed(dst, src, bounds)\
-    case_T_checked(EcsOpChar, ecs_char_t, dst, src, bounds);\
-    case_T_checked(EcsOpI8,   ecs_i8_t,   dst, src, bounds);\
-    case_T_checked(EcsOpI16,  ecs_i16_t,  dst, src, bounds);\
-    case_T_checked(EcsOpI32,  ecs_i32_t,  dst, src, bounds);\
-    case_T_checked(EcsOpI64,  ecs_i64_t,  dst, src, bounds);\
-    case_T_checked(EcsOpIPtr, ecs_iptr_t, dst, src, bounds);
-
-#define cases_T_unsigned(dst, src, bounds)\
-    case_T_checked(EcsOpByte, ecs_byte_t, dst, src, bounds);\
-    case_T_checked(EcsOpU8,   ecs_u8_t,   dst, src, bounds);\
-    case_T_checked(EcsOpU16,  ecs_u16_t,  dst, src, bounds);\
-    case_T_checked(EcsOpU32,  ecs_u32_t,  dst, src, bounds);\
-    case_T_checked(EcsOpU64,  ecs_u64_t,  dst, src, bounds);\
-    case_T_checked(EcsOpUPtr, ecs_uptr_t, dst, src, bounds);\
-    case_T_checked(EcsOpEntity, ecs_u64_t, dst, src, bounds);\
-    case_T_checked(EcsOpId, ecs_u64_t, dst, src, bounds);\
-    case_T_checked(EcsOpBitmask, ecs_u32_t, dst, src, bounds)
-
-#define cases_T_bool(dst, src)\
-case EcsOpBool:\
-    flecs_meta_set_t(ecs_bool_t, dst, value != 0);\
-    break
-
 static void flecs_meta_conversion_error(
     ecs_meta_cursor_t *cursor,
     ecs_meta_op_t *op,
@@ -1551,12 +1601,6 @@ static void flecs_meta_conversion_error(
         ecs_os_free(path);
     }
 }
-
-typedef union flecs_meta_number_t {
-    int64_t i;
-    uint64_t u;
-    double f;
-} flecs_meta_number_t;
 
 static int flecs_meta_assign_opaque_number(
     ecs_meta_cursor_t *cursor,
@@ -1780,47 +1824,11 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
         goto error;
     }
 
-    switch (from) {
-    case EcsBool:
-    case EcsChar:
-    case EcsI64: {
-        int64_t value = number.i;
-        switch (kind) {
-        cases_T_bool(ptr, value);
-        cases_T_signed(ptr, value, ecs_meta_bounds_signed);
-        cases_T_unsigned(ptr, value, ecs_meta_bounds_signed);
-        cases_T_float(ptr, value);
-        default: goto error;
-        }
-        return 0;
+    int result = flecs_meta_assign_number(kind, ptr, from, number);
+    if (result <= 0) {
+        return result;
     }
-    case EcsU64:
-    case EcsEntity:
-    case EcsId: {
-        uint64_t value = number.u;
-        switch (kind) {
-        cases_T_bool(ptr, value);
-        cases_T_signed(ptr, value, ecs_meta_bounds_unsigned);
-        cases_T_unsigned(ptr, value, ecs_meta_bounds_unsigned);
-        cases_T_float(ptr, value);
-        default: goto error;
-        }
-        return 0;
-    }
-    case EcsF64: {
-        double value = number.f;
-        switch (kind) {
-        case EcsOpBool: *(bool*)ptr = !ECS_EQZERO(value); break;
-        cases_T_signed(ptr, value, ecs_meta_bounds_float);
-        cases_T_unsigned(ptr, value, ecs_meta_bounds_float);
-        cases_T_float(ptr, value);
-        default: goto error;
-        }
-        return 0;
-    }
-    default:
-        break;
-    }
+
 error:
     if ((from == EcsI64 || from == EcsU64) && !number.u) {
         return ecs_meta_set_null(cursor);
@@ -2253,7 +2261,6 @@ static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_to_number(
     case EcsOpU8: value.i = *(const ecs_u8_t*)ptr; break;
     case EcsOpI16: value.i = *(const ecs_i16_t*)ptr; break;
     case EcsOpU16: value.i = *(const ecs_u16_t*)ptr; break;
-    case EcsOpEnum:
     case EcsOpI32: value.i = *(const ecs_i32_t*)ptr; break;
     case EcsOpBitmask:
     case EcsOpU32: value.i = *(const ecs_u32_t*)ptr; break;
@@ -2325,7 +2332,12 @@ static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_get_number(
     ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
     ecs_meta_op_t *op = flecs_cursor_get_op(scope);
     const void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
-    return flecs_meta_to_number(op->kind, ptr, to);
+    ecs_meta_op_kind_t kind = op->kind;
+    if (kind == EcsOpEnum) {
+        kind = op->underlying_kind;
+    }
+
+    return flecs_meta_to_number(kind, ptr, to);
 }
 
 bool ecs_meta_get_bool(

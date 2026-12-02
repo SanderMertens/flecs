@@ -234,11 +234,10 @@ struct entity_view : public id {
             return;
         }
 
-        flecs::world world(world_);
-
         ecs_iter_t it = ecs_children_w_rel(world_, rel, id_);
+        _::each_delegate<Func&> delegate(func);
         while (ecs_children_next(&it)) {
-            _::each_delegate<Func>(FLECS_MOV(func)).invoke(&it);
+            delegate.invoke(&it);
         }
     }
 
@@ -254,7 +253,7 @@ struct entity_view : public id {
      */
     template <typename Rel, typename Func>
     void children(Func&& func) const {
-        children(_::type<Rel>::id(world_), FLECS_MOV(func));
+        children(_::type<Rel>::id(world_), FLECS_FWD(func));
     }
 
     /** Iterate children for an entity.
@@ -270,7 +269,7 @@ struct entity_view : public id {
      */
     template <typename Func>
     void children(Func&& func) const {
-        children(flecs::ChildOf, FLECS_MOV(func));
+        children(flecs::ChildOf, FLECS_FWD(func));
     }
 
 

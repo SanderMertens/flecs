@@ -2795,3 +2795,110 @@ void SerializeEntityToJson_serialize_w_pretty_type_info(void) {
 
     ecs_fini(world);
 }
+
+void SerializeEntityToJson_serialize_w_non_fragmenting_child_alerts(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsAlerts);
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t alert = ecs_alert(world, {
+        .entity = ecs_entity(world, { .name = "position_without_velocity" }),
+        .query.expr = "Position, !Velocity",
+        .message = "$this has Position but not Velocity"
+    });
+
+    ecs_entity_t e1 = ecs_entity(world, { .name = "e1" });
+
+    ecs_entity_t child_1 = ecs_new_w_parent(world, e1, "child1");
+    ecs_set(world, child_1, Position, {10, 20});
+
+    ecs_entity_t grandchild_1 = ecs_new_w_parent(world, child_1, "grandchild1");
+    ecs_set(world, grandchild_1, Position, {10, 20});
+
+    ecs_progress(world, 1.0);
+
+    ecs_entity_t child1_ai = ecs_get_alert(world, child_1, alert);
+    test_assert(child1_ai != 0);
+    ecs_set_name(world, child1_ai, "child1_alert");
+
+    ecs_entity_t grandchild1_ai = ecs_get_alert(world, grandchild_1, alert);
+    test_assert(grandchild1_ai != 0);
+    ecs_set_name(world, grandchild1_ai, "grandchild1_alert");
+
+    ecs_entity_to_json_desc_t desc = ECS_ENTITY_TO_JSON_INIT;
+    desc.serialize_alerts = true;
+    char *json = ecs_entity_to_json(world, e1, &desc);
+    test_assert(json != NULL);
+
+    test_json(json, "{\"name\":\"e1\", \"alerts\":[{\"alert\":\"position_without_velocity.child1_alert\", \"message\":\"e1.child1 has Position but not Velocity\", \"severity\":\"Error\", \"path\":\"e1.child1\"}, {\"alert\":\"position_without_velocity.grandchild1_alert\", \"message\":\"e1.child1.grandchild1 has Position but not Velocity\", \"severity\":\"Error\", \"path\":\"e1.child1.grandchild1\"}]}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Foo\a\v\x01\x1b" "Bar");
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\\u0007\\u000b\\u0001\\u001bBar\"}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_set_name(world, p, "Par\a\v\x01" "ent");
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Child");
+    ecs_add_pair(world, e, EcsChildOf, p);
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+    test_str(json, "{\"parent\":\"Par\\u0007\\u000b\\u0001ent\", \"name\":\"Child\"}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_new(world);
+    ecs_set_name(world, tag, "Ta\a\v\x01" "g");
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Foo");
+    ecs_add_id(world, e, tag);
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\", \"tags\":[\"Ta\\u0007\\u000b\\u0001g\"]}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_doc(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "Foo" });
+    ecs_doc_set_brief(world, e, "Br\a\v\x01" "ief");
+
+    ecs_entity_to_json_desc_t desc = ECS_ENTITY_TO_JSON_INIT;
+    desc.serialize_doc = true;
+    char *json = ecs_entity_to_json(world, e, &desc);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\", \"doc\":{\"label\":\"Foo\", \"brief\":\"Br\\u0007\\u000b\\u0001ief\"}, \"components\":{\"(flecs.doc.Description,flecs.doc.Brief)\":{\"value\":\"Br\\u0007\\u000b\\u0001ief\"}}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

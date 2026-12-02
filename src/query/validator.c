@@ -758,7 +758,7 @@ int flecs_term_finalize(
             if ((ECS_TERM_REF_FLAGS(first) & EcsTraverseFlags) != EcsSelf) {
                 ecs_query_impl_t *q = flecs_query_impl(ctx->query);
                 if (q) {
-                    ECS_TERMSET_SET(q->final_terms, 1u << ctx->term_index);
+                    ECS_TERMSET_SET(q->final_terms, 1llu << ctx->term_index);
                 }
             }
 #endif
@@ -784,7 +784,15 @@ int flecs_term_finalize(
                 }
             }
 
-            if (ecs_table_has_id(world, first_table, EcsDontFragment)) {
+            if ((term->oper == EcsAnd) &&
+                ECS_IS_PAIR(term->id) &&
+                (ECS_PAIR_SECOND(term->id) == EcsWildcard) &&
+                !(src->id & EcsUp) &&
+                !(cr_flags & EcsIdPairIsTag) &&
+                !ecs_get_type_info(world, first_entity))
+            {
+                term->flags_ |= EcsTermMatchDontFragment;
+            } else if (cr_flags & EcsIdDontFragment) {
                 term->flags_ |= EcsTermDontFragment;
             }
         }
@@ -842,7 +850,8 @@ int flecs_term_finalize(
         term->id != ecs_childof(0);
     bool trivial_term = table_match && !(term->flags_ & EcsTermIdInherited) &&
         term->oper == EcsAnd &&
-        !(term->flags_ & (EcsTermIsOr|EcsTermIsToggle)) &&
+        !(term->flags_ & (EcsTermIsOr|EcsTermIsToggle|
+            EcsTermMatchDontFragment)) &&
         ecs_term_match_this(term) && (src->id & EcsSelf) &&
         (!term->trav || term->trav == EcsIsA) &&
         !(childof && ECS_PAIR_SECOND(term->id));
@@ -1097,7 +1106,7 @@ static int flecs_query_finalize_terms(
                 q->flags |= EcsQueryMatchWildcards;
             }
         } else if (!(term->flags_ & EcsTermIsOr)) {
-            ECS_TERMSET_SET(q->static_id_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->static_id_fields, 1llu << term->field_index);
         }
 
 #ifdef FLECS_PREFAB
@@ -1161,19 +1170,19 @@ static int flecs_query_finalize_terms(
         }
 
         if (!nodata_term && term->oper != EcsNot) {
-            ECS_TERMSET_SET(q->data_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->data_fields, 1llu << term->field_index);
 
             if (term->inout != EcsIn) {
-                ECS_TERMSET_SET(q->write_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->write_fields, 1llu << term->field_index);
             }
 
             if (term->inout != EcsOut) {
-                ECS_TERMSET_SET(q->read_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->read_fields, 1llu << term->field_index);
             }
 
             if (term->inout == EcsInOutDefault) {
                 ECS_TERMSET_SET(q->shared_readonly_fields, 
-                    1u << term->field_index);
+                    1llu << term->field_index);
             }
         }
 
@@ -1199,14 +1208,14 @@ static int flecs_query_finalize_terms(
         }
 
         if (ECS_TERM_REF_ID(&term->src) && (term->src.id & EcsIsEntity)) {
-            ECS_TERMSET_SET(q->fixed_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->fixed_fields, 1llu << term->field_index);
         }
 
 #ifdef FLECS_QUERY_PLANS
         if ((term->src.id & EcsIsVariable) && 
             (ECS_TERM_REF_ID(&term->src) != EcsThis)) 
         {
-            ECS_TERMSET_SET(q->var_fields, 1u << term->field_index);
+            ECS_TERMSET_SET(q->var_fields, 1llu << term->field_index);
         }
 #endif
 
@@ -1232,7 +1241,7 @@ static int flecs_query_finalize_terms(
 
             /* Sparse component fields must be accessed with ecs_field_at */
             if (!nodata_term) {
-                q->row_fields |= flecs_uto(uint32_t,
+                q->row_fields |= (ecs_termset_t)(
                     1llu << term->field_index);
             }
         }
@@ -1252,7 +1261,7 @@ static int flecs_query_finalize_terms(
             if (!ecs_term_match_0(term) && term->oper != EcsNot && 
                 term->oper != EcsNotFrom) 
             {
-                ECS_TERMSET_SET(q->set_fields, 1u << term->field_index);
+                ECS_TERMSET_SET(q->set_fields, 1llu << term->field_index);
             }
         }
 
@@ -1329,9 +1338,20 @@ static int flecs_query_finalize_terms(
     q->field_count = flecs_ito(int8_t, field_count);
 
     bool is_trivial = term_count != 0, match_only_self = true;
+    bool has_cached_dont_fragment = false;
     if (field_count) {
         for (i = 0; i < term_count; i ++) {
             ecs_term_t *term = &terms[i];
+            if ((term->flags_ & EcsTermMatchDontFragment) &&
+                (term->flags_ & EcsTermIsCacheable))
+            {
+                if (has_cached_dont_fragment) {
+                    ECS_BIT_CLEAR16(term->flags_, EcsTermIsCacheable);
+                } else {
+                    has_cached_dont_fragment = true;
+                }
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;
@@ -1380,7 +1400,8 @@ static int flecs_query_finalize_terms(
             !desc->order_by_callback &&
             !has_childof);
 
-    ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter, has_childof);
+    ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter,
+        has_childof || has_cached_dont_fragment);
 
     /* If none of the terms match a source, the query matches nothing */
     ECS_BIT_COND(q->flags, EcsQueryMatchNothing, match_nothing);
@@ -1625,7 +1646,7 @@ bool flecs_query_finalize_simple(
         if (cr_flags & EcsIdSparse) {
             term->flags_ |= EcsTermIsSparse;
             cacheable = false; trivial = false;
-            q->row_fields |= flecs_uto(uint32_t, 1llu << i);
+            q->row_fields |= (ecs_termset_t)(1llu << i);
         }
 
 #ifdef FLECS_CONSTRAINT_TRAITS
@@ -1886,7 +1907,7 @@ done:
         int8_t i;
         for (i = 0; i < q->term_count; i ++) {
             ecs_term_t *term = &q->terms[i];
-            ecs_termset_t bit = (ecs_termset_t)(1u << term->field_index);
+            ecs_termset_t bit = (ecs_termset_t)(1llu << term->field_index);
             if (term->flags_ & EcsTermDontFragment) {
                 df_fields |= bit;
             } else {

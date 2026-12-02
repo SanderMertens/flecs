@@ -1053,3 +1053,61 @@ void New_w_Count_bulk_init_tag_w_data(void) {
         .data = data
     });
 }
+
+static int bulk_init_on_add_invoked = 0;
+
+static void bulk_init_on_add(ecs_iter_t *it) {
+    bulk_init_on_add_invoked += it->count;
+}
+
+void New_w_Count_bulk_init_w_table_on_add_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(Position) }},
+        .callback = bulk_init_on_add,
+        .events = { EcsOnAdd }
+    });
+
+    ecs_table_t *table = ecs_table_add_id(world, NULL, ecs_id(Position));
+
+    bulk_init_on_add_invoked = 0;
+
+    const ecs_entity_t *entities = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 3,
+        .table = table
+    });
+
+    test_assert(entities != NULL);
+    test_assert(ecs_has(world, entities[0], Position));
+    test_assert(ecs_has(world, entities[1], Position));
+    test_assert(ecs_has(world, entities[2], Position));
+    test_int(bulk_init_on_add_invoked, 3);
+
+    ecs_fini(world);
+}
+
+void New_w_Count_bulk_init_w_table_sparse(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_table_t *table = ecs_table_add_id(world, NULL, ecs_id(Position));
+
+    const ecs_entity_t *entities = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 3,
+        .table = table
+    });
+
+    test_assert(entities != NULL);
+
+    for (int i = 0; i < 3; i ++) {
+        test_assert(ecs_has(world, entities[i], Position));
+        test_assert(ecs_get(world, entities[i], Position) != NULL);
+    }
+
+    ecs_fini(world);
+}

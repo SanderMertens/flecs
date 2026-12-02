@@ -48,7 +48,7 @@ static void flecs_json_serialize_term_entity(
         const char *symbol = ecs_get_symbol(world, e);
         if (symbol) {
             flecs_json_memberl(buf, "symbol");
-            flecs_json_string(buf, symbol);
+            flecs_json_string_escape_ctrl(buf, symbol);
         }
 
         if (ecs_has(world, e, EcsComponent)) {
@@ -69,17 +69,17 @@ static void flecs_json_serialize_term_ref(
     } else if (ref->id & EcsIsVariable) {
         flecs_json_memberl(buf, "var");
         if (ref->name) {
-            flecs_json_string(buf, ref->name);
+            flecs_json_string_escape_ctrl(buf, ref->name);
         } else if (ref->id) {
             if (ECS_TERM_REF_ID(ref) == EcsThis) {
-                flecs_json_string(buf, "this");
+                flecs_json_string_escape_ctrl(buf, "this");
             } else {
                 flecs_json_path(buf, world, ECS_TERM_REF_ID(ref));
             }
         }
     } else if (ref->id & EcsIsName) {
         flecs_json_memberl(buf, "name");
-        flecs_json_string(buf, ref->name);
+        flecs_json_string_escape_ctrl(buf, ref->name);
     }
 
     flecs_json_object_pop(buf);
@@ -101,16 +101,16 @@ static void flecs_json_serialize_term_trav(
     flecs_json_array_push(buf);
     if (term->src.id & EcsSelf) {
         flecs_json_next(buf);
-        flecs_json_string(buf, "self");
+        flecs_json_string_escape_ctrl(buf, "self");
     }
 
     if (term->src.id & EcsCascade) {
         flecs_json_next(buf);
-        flecs_json_string(buf, "cascade");
+        flecs_json_string_escape_ctrl(buf, "cascade");
     } else
     if (term->src.id & EcsUp) {
         flecs_json_next(buf);
-        flecs_json_string(buf, "up");
+        flecs_json_string_escape_ctrl(buf, "up");
     }
 
     flecs_json_array_pop(buf);
@@ -126,7 +126,7 @@ static void flecs_json_serialize_term(
 
     flecs_json_object_push(buf);
     flecs_json_memberl(buf, "inout");
-    flecs_json_string(buf, flecs_json_inout_str(term->inout));
+    flecs_json_string_escape_ctrl(buf, flecs_json_inout_str(term->inout));
 
     flecs_json_memberl(buf, "has_value");
     flecs_json_bool(buf, !!((1llu << term->field_index) & q->data_fields));
@@ -142,7 +142,7 @@ static void flecs_json_serialize_term(
 #endif
 
     flecs_json_memberl(buf, "oper");
-    flecs_json_string(buf, flecs_json_oper_str(term->oper));
+    flecs_json_string_escape_ctrl(buf, flecs_json_oper_str(term->oper));
 
     flecs_json_memberl(buf, "src");
     flecs_json_serialize_term_ref(world, &term->src, buf);
@@ -179,9 +179,9 @@ void flecs_json_serialize_query(
         for (v = first; v < q->var_count; v ++) {
             flecs_json_next(buf);
             if (q->vars[v]) {
-                flecs_json_string_escape(buf, q->vars[v]);
+                flecs_json_string_escape_ctrl(buf, q->vars[v]);
             } else {
-                flecs_json_string(buf, "this");
+                flecs_json_string_escape_ctrl(buf, "this");
             }
         }
 

@@ -20,9 +20,9 @@ void Plan_reordered_plan_1(void) {
     const char *expect = 
     HEAD " 0. [-1,  1]  setids       "
     LINE " 1. [ 0,  2]  selfup       $[this]          (Foo)"
-    LINE " 2. [ 1,  3]  and          $[this]          (Rel, $p)"
-    LINE " 3. [ 2,  4]  and          $p               (Rel, $gp)"
-    LINE " 4. [ 3,  5]  and          $gp              (Rel, $ggp)"
+    LINE " 2. [ 1,  3]  and_wct      $[this]          (Rel, $p)"
+    LINE " 3. [ 2,  4]  and_wct      $p               (Rel, $gp)"
+    LINE " 4. [ 3,  5]  and_wct      $gp              (Rel, $ggp)"
     LINE " 5. [ 4,  6]  selfup       $ggp             (Bar)"
     LINE " 6. [ 5,  7]  setvars      "
     LINE " 7. [ 6,  8]  yield        "
@@ -58,11 +58,11 @@ void Plan_reordered_plan_2(void) {
     HEAD " 0. [-1,  1]  setids       "
     LINE " 1. [ 0,  2]  selfup       $[ggp]           (Foo)"
     LINE " 2. [ 1,  3]  each         $ggp             ($[ggp])"
-    LINE " 3. [ 2,  4]  and          $[gp]            (Rel, $ggp)"
+    LINE " 3. [ 2,  4]  and_wct      $[gp]            (Rel, $ggp)"
     LINE " 4. [ 3,  5]  each         $gp              ($[gp])"
-    LINE " 5. [ 4,  6]  and          $[p]             (Rel, $gp)"
+    LINE " 5. [ 4,  6]  and_wct      $[p]             (Rel, $gp)"
     LINE " 6. [ 5,  7]  each         $p               ($[p])"
-    LINE " 7. [ 6,  8]  and          $[this]          (Rel, $p)"
+    LINE " 7. [ 6,  8]  and_wct      $[this]          (Rel, $p)"
     LINE " 8. [ 7,  9]  selfup       $[this]          (Bar)"
     LINE " 9. [ 8, 10]  setvars      "
     LINE "10. [ 9, 11]  yield        "
@@ -483,7 +483,7 @@ void Plan_3_trivial_plan_w_wildcard(void) {
     const char *expect = 
     HEAD " 0. [-1,  1]  setids       "
     LINE " 1. [ 0,  2]  triv         {0,1}"
-    LINE " 2. [ 1,  3]  and          $[this]          (Rel, $*'1)"
+    LINE " 2. [ 1,  3]  and_wct      $[this]          (Rel, $*'1)"
     LINE " 3. [ 2,  4]  yield        "
     LINE "";
     char *plan = ecs_query_plan(r);
@@ -687,7 +687,7 @@ void Plan_3_trivial_plan_w_wildcard_component(void) {
     const char *expect = 
     HEAD " 0. [-1,  1]  setids       "
     LINE " 1. [ 0,  2]  triv         {0,1}"
-    LINE " 2. [ 1,  3]  and          $[this]          (Rel, $*'1)"
+    LINE " 2. [ 1,  3]  and_wct      $[this]          (Rel, $*'1)"
     LINE " 3. [ 2,  4]  yield        "
     LINE "";
     char *plan = ecs_query_plan(r);
@@ -997,7 +997,7 @@ void Plan_2_trivial_plan_w_wildcard(void) {
     const char *expect = 
     HEAD " 0. [-1,  1]  setids       "
     LINE " 1. [ 0,  2]  and          $[this]          (Foo)"
-    LINE " 2. [ 1,  3]  and          $[this]          (Rel, $*'1)"
+    LINE " 2. [ 1,  3]  and_wct      $[this]          (Rel, $*'1)"
     LINE " 3. [ 2,  4]  yield        "
     LINE "";
     char *plan = ecs_query_plan(r);
@@ -2854,7 +2854,7 @@ void Plan_pair_second_wildcard(void) {
     ecs_log_enable_colors(false);
 
     const char *expect = 
-    HEAD " 0. [-1,  1]  and          $[this]          (Rel, $*'1)"
+    HEAD " 0. [-1,  1]  and_wct      $[this]          (Rel, $*'1)"
     LINE " 1. [ 0,  2]  yield        "
     LINE "";
     char *plan = ecs_query_plan(r);
@@ -2880,7 +2880,10 @@ void Plan_pair_second_wildcard_cached(void) {
 
     ecs_log_enable_colors(false);
 
-    const char *expect = NULL;
+    const char *expect =
+    HEAD " 0. [-1,  1]  cache_df     $[this]          (Rel, $*'1)"
+    LINE " 1. [ 0,  2]  yield        "
+    LINE "";
     char *plan = ecs_query_plan(r);
 
     test_str(expect, plan);

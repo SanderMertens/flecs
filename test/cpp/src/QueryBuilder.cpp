@@ -5620,3 +5620,115 @@ void QueryBuilder_term_ref_flags_preserve_id(void) {
     e.add<Tag>();
     test_true(q.is_true());
 }
+
+void QueryBuilder_term_copy_no_alias(void) {
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity();
+
+    flecs::term a = ecs.term<Position>();
+    flecs::term b = a;
+    b.src(e);
+
+    test_assert(a.get_src() == 0);
+    test_assert(b.get_src() == e);
+    test_assert(b.get_first() == ecs.id<Position>());
+}
+
+void QueryBuilder_term_copy_assign_no_alias(void) {
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity();
+
+    flecs::term a = ecs.term<Position>();
+    flecs::term b = ecs.term<Velocity>();
+    b = a;
+    b.src(e);
+
+    test_assert(a.get_src() == 0);
+    test_assert(b.get_src() == e);
+    test_assert(b.get_first() == ecs.id<Position>());
+}
+
+void QueryBuilder_term_move_assign(void) {
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity();
+
+    flecs::term t;
+    t = ecs.term<Position>();
+    t.src(e);
+
+    test_assert(t.get_src() == e);
+    test_assert(t.get_first() == ecs.id<Position>());
+}
+
+void QueryBuilder_term_copy_preserves_current_ref(void) {
+    flecs::world ecs;
+
+    flecs::entity rel = ecs.entity();
+    flecs::entity tgt = ecs.entity();
+
+    flecs::term a(ecs);
+    a.first(rel);
+    flecs::term b = a;
+    b.entity(tgt);
+
+    test_assert(a.get_first() == rel);
+    test_assert(b.get_first() == tgt);
+}
+
+void QueryBuilder_copy_builder_preserves_current_term(void) {
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity().set<Position>({10, 20});
+    ecs.entity().set<Position>({30, 40});
+
+    auto qb = ecs.query_builder()
+        .with<Position>()
+        .cache_kind(cache_kind);
+    auto qb2 = qb;
+    auto q = qb2.src(e).build();
+
+    int32_t count = 0;
+    q.run([&](flecs::iter& it) {
+        while (it.next()) {
+            test_assert(it.src(0) == e);
+            count ++;
+        }
+    });
+
+    test_int(count, 1);
+}
+
+void QueryBuilder_copy_builder_expr_twice(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    auto qb = ecs.query_builder().expr("Position");
+    auto qb2 = qb;
+
+    test_expect_abort();
+    qb2.expr("Velocity");
+}
+
+void QueryBuilder_copy_alert_builder_w_severity_filter(void) {
+    flecs::world ecs;
+
+    ecs.import<flecs::alerts>();
+
+    flecs::entity a = ecs.entity();
+    flecs::entity b = ecs.entity();
+
+    auto ab = ecs.alert<Position>()
+        .severity_filter<flecs::alerts::Warning>(a);
+    auto ab2 = ab;
+    ab2.severity_filter<flecs::alerts::Info>(b);
+
+    ecs_alert_desc_t *desc = ab2;
+    test_assert(desc->severity_filters[0].severity == ecs.id<flecs::alerts::Warning>());
+    test_assert(desc->severity_filters[0].with == a);
+    test_assert(desc->severity_filters[1].severity == ecs.id<flecs::alerts::Info>());
+    test_assert(desc->severity_filters[1].with == b);
+}

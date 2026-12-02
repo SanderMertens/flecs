@@ -749,7 +749,7 @@ extern "C" {
 #define EcsIdHasOnTableDelete          (1u << 20)
 #define EcsIdSparse                    (1u << 21)
 #define EcsIdDontFragment              (1u << 22)
-#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) wildcards. */
+#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) and (R, *) wildcards. */
 #define EcsIdOrderedChildren           (1u << 24)
 #define EcsIdSingleton                 (1u << 25)
 #define EcsIdHasUpNotify               (1u << 31)
@@ -872,6 +872,7 @@ extern "C" {
 #define EcsTermIsOr                   (1u << 11)
 #define EcsTermDontFragment           (1u << 12)
 #define EcsTermNonFragmentingChildOf  (1u << 13)
+#define EcsTermMatchDontFragment      (1u << 14)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Observer flags (used by ecs_observer_t::flags)
@@ -5031,6 +5032,7 @@ typedef struct ecs_query_iter_t {
     int32_t cur, all_cur;                     /* Indices into tables and all_tables. */
     bool iter_single_group;
 #endif
+    ecs_component_record_t **cr_cache;        /* Component records, indexed by field. */
     ecs_query_trivial_ctx_t trivial;           /* Uncached trivial iterator state. */
 } ecs_query_iter_t;
 
@@ -5897,6 +5899,11 @@ const ecs_type_info_t* flecs_component_get_type_info(
 FLECS_API
 ecs_sparse_t* flecs_component_get_sparse(
     const ecs_component_record_t *cr);
+
+FLECS_API
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity);
 
 /** Get the first component record with the DontFragment trait.
  * Together with flecs_component_dont_fragment_next() this operation can be
@@ -11698,8 +11705,8 @@ void ecs_table_clear_entities(
 
 /** Test if an entity shares a component. */
 #define ecs_shares_id(world, entity, id)\
-    (ecs_search_relation(world, ecs_get_table(world, entity), 0, ecs_id(id), \
-        EcsIsA, 1, 0, 0, 0, 0) != -1)
+    (ecs_search_relation(world, ecs_get_table(world, entity), 0, id, \
+        EcsIsA, EcsUp, NULL, NULL, NULL) != -1)
 
 /** Test if an entity shares a pair. */
 #define ecs_shares_pair(world, entity, first, second)\
@@ -23929,7 +23936,7 @@ struct function_traits_call_op
 
 /** @private Specialization for callable objects with operator(). */
 template <typename T>
-struct function_traits_call_op<T, decltype((void)&T::operator())>
+struct function_traits_call_op<T, std::void_t<decltype(&T::operator())>>
     : function_traits_impl<decltype(&T::operator())> {};
 
 /** @private Primary template for function_traits_no_cv. */
@@ -29945,11 +29952,10 @@ struct entity_view : public id {
             return;
         }
 
-        flecs::world world(world_);
-
         ecs_iter_t it = ecs_children_w_rel(world_, rel, id_);
+        _::each_delegate<Func&> delegate(func);
         while (ecs_children_next(&it)) {
-            _::each_delegate<Func>(FLECS_MOV(func)).invoke(&it);
+            delegate.invoke(&it);
         }
     }
 
@@ -29965,7 +29971,7 @@ struct entity_view : public id {
      */
     template <typename Rel, typename Func>
     void children(Func&& func) const {
-        children(_::type<Rel>::id(world_), FLECS_MOV(func));
+        children(_::type<Rel>::id(world_), FLECS_FWD(func));
     }
 
     /** Iterate children for an entity.
@@ -29981,7 +29987,7 @@ struct entity_view : public id {
      */
     template <typename Func>
     void children(Func&& func) const {
-        children(flecs::ChildOf, FLECS_MOV(func));
+        children(flecs::ChildOf, FLECS_FWD(func));
     }
 
     template <typename... T, typename... Args>
@@ -33463,7 +33469,7 @@ struct table {
     }
 
     /** Get the table count. */
-    int32_t count() const {
+    virtual int32_t count() const {
         return ecs_table_count(table_);
     }
 
@@ -33473,7 +33479,7 @@ struct table {
     }
 
     /** Get the array of entity IDs. */
-    const flecs::entity_t* entities() const {
+    virtual const flecs::entity_t* entities() const {
         return ecs_table_entities(table_);
     }
 
@@ -33596,6 +33602,10 @@ private:
     template <bool Required, typename Id>
     typename Id::type* get_ptr(Id id) const {
         int32_t index = column_index(id.id);
+        if constexpr (Required) {
+            ecs_assert(index != -1, ECS_INVALID_OPERATION,
+                "invalid get: table does not have component (use try_get())");
+        }
         if (index == -1) {
             return nullptr;
         }
@@ -33642,8 +33652,13 @@ struct table_range : table {
     }
 
     /** Get the number of entities in the range. */
-    int32_t count() const {
+    int32_t count() const override {
         return count_;
+    }
+
+    const flecs::entity_t* entities() const override {
+        const flecs::entity_t *result = ecs_table_entities(table_);
+        return result ? &result[offset_] : nullptr;
     }
 
     /** Get a pointer to the component array by column index.
@@ -33698,8 +33713,9 @@ struct iterable {
     void each(Func&& func) const {
         ecs_iter_t it = this->get_iter(nullptr);
         ecs_iter_next_action_t next = this->next_action();
+        _::each_delegate<Func&, Components...> delegate(func);
         while (next(&it)) {
-            _::each_delegate<Func, Components...>(func).invoke(&it);
+            delegate.invoke(&it);
         }
     }
 
@@ -33727,9 +33743,10 @@ struct iterable {
         ecs_iter_t it = this->get_iter(nullptr);
         ecs_iter_next_action_t next = this->next_action();
 
+        _::find_delegate<Func&, Components...> delegate(func);
         flecs::entity result;
         while (!result && next(&it)) {
-            result = _::find_delegate<Func, Components...>(func).invoke(&it);
+            result = delegate.invoke(&it);
         }
 
         if (result) {
@@ -34304,6 +34321,46 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
     }
     const ecs_record_t *r = flecs_entities_get(real_world, entity);
     if (r && (r->row & EcsEntityHasDontFragment)) {
+        if constexpr (Match) {
+            if (ECS_IS_PAIR(pattern) &&
+                ECS_PAIR_FIRST(pattern) != EcsWildcard &&
+                ECS_PAIR_FIRST(pattern) != EcsAny)
+            {
+                auto rel_wc = ecs_pair(ECS_PAIR_FIRST(pattern), EcsWildcard);
+                if (!flecs_components_get(real_world, rel_wc) ||
+                    !(flecs_component_get_flags(real_world, rel_wc) &
+                        (EcsIdDontFragment|EcsIdMatchDontFragment)))
+                {
+                    return;
+                }
+            }
+
+            if (!ecs_id_is_wildcard(pattern)) {
+                if (ecs_owns_id(world, entity, pattern) &&
+                    (flecs_component_get_flags(real_world, pattern) &
+                        EcsIdDontFragment))
+                {
+                    func(flecs::id(world, pattern));
+                }
+                return;
+            }
+
+            auto cr = flecs_components_get(real_world, pattern);
+            if (ECS_PAIR_SECOND(pattern) == EcsWildcard &&
+                cr && flecs_component_get_sparse(cr))
+            {
+                int32_t i = flecs_component_get_targets(cr, entity).count;
+                while (i --) {
+                    auto tgts = flecs_component_get_targets(cr, entity);
+                    if (i < tgts.count) {
+                        func(flecs::id(world,
+                            ecs_pair(ECS_PAIR_FIRST(pattern), tgts.array[i])));
+                    }
+                }
+                return;
+            }
+        }
+
         for (auto cr = flecs_component_dont_fragment_first(real_world); cr;
             cr = flecs_component_dont_fragment_next(cr))
         {
@@ -34778,6 +34835,17 @@ protected:
         }
     }
 
+    void set_term(ecs_term_t *term, const term_builder_i& src) {
+        set_term(src.term_ ? term : nullptr);
+        if (!term_ || !src.term_ref_) {
+            this->term_ref_ = nullptr;
+        } else if (src.term_ref_ == &src.term_->first) {
+            this->term_ref_ = &term_->first;
+        } else if (src.term_ref_ == &src.term_->second) {
+            this->term_ref_ = &term_->second;
+        }
+    }
+
 private:
     Base& set_ref() {
         return *this;
@@ -34847,6 +34915,27 @@ struct term final : term_builder_i<term> {
     term(id_t first, id_t second) : term() {
         value.first.id = first;
         value.second.id = second;
+    }
+
+    term(const term& t)
+        : term_builder_i<term>(&value)
+        , value(t.value)
+        , world_(t.world_)
+    {
+        this->set_term(&value, t);
+    }
+
+    term(term&& t) noexcept : term(t) { }
+
+    term& operator=(const term& t) {
+        value = t.value;
+        world_ = t.world_;
+        this->set_term(&value, t);
+        return *this;
+    }
+
+    term& operator=(term&& t) noexcept {
+        return *this = t;
     }
 
     /** Reset the term to its default state. */
@@ -34946,7 +35035,10 @@ struct builder : IBuilder<Base, Components...> {
     }
 
     builder(const builder& other)
-        : IBase(&desc_, other.term_index_), desc_(other.desc_), world_(other.world_) { }
+        : IBase(&desc_, other.term_index_), desc_(other.desc_), world_(other.world_)
+    {
+        this->copy_term(other);
+    }
 
     builder(builder&& other) noexcept : builder(other) { }
 
@@ -35022,7 +35114,6 @@ struct query_builder_i : term_builder_i<Base> {
     /** Construct from a query descriptor. */
     query_builder_i(ecs_query_desc_t *desc, int32_t term_index = 0)
         : term_index_(term_index)
-        , expr_count_(0)
         , desc_(desc) { }
 
     /** Set the query flags. */
@@ -35050,10 +35141,9 @@ struct query_builder_i : term_builder_i<Base> {
 
     /** Set the query expression string. */
     Base& expr(const char *expr) {
-        ecs_check(expr_count_ == 0, ECS_INVALID_OPERATION,
+        ecs_check(desc_->expr == nullptr, ECS_INVALID_OPERATION,
             "query_builder::expr() called more than once");
         desc_->expr = expr;
-        expr_count_ ++;
 
     error:
         return *this;
@@ -35319,7 +35409,13 @@ struct query_builder_i : term_builder_i<Base> {
 protected:
     virtual flecs::world_t* world_v() override = 0;
     int32_t term_index_;
-    int32_t expr_count_;
+
+    void copy_term(const query_builder_i& src) {
+        if (src.term_) {
+            this->set_term(
+                &desc_->terms[src.term_ - src.desc_->terms], src);
+        }
+    }
 
 private:
     operator Base&() {
@@ -35743,18 +35839,20 @@ inline void world::each(Func&& func) const {
 template <typename T, typename Func>
 inline void world::each(Func&& func) const {
     ecs_iter_t it = ecs_each_id(world_, _::type<T>::id(world_));
+    _::each_delegate<Func&, T> delegate(func);
 
     while (ecs_each_next(&it)) {
-        _::each_delegate<Func, T>(func).invoke(&it);
+        delegate.invoke(&it);
     }
 }
 
 template <typename Func>
 inline void world::each(flecs::id_t each_id, Func&& func) const {
     ecs_iter_t it = ecs_each_id(world_, each_id);
+    _::each_delegate<Func&> delegate(func);
 
     while (ecs_each_next(&it)) {
-        _::each_delegate<Func>(func).invoke(&it);
+        delegate.invoke(&it);
     }
 }
 
@@ -35783,20 +35881,24 @@ struct observer_builder_i : query_builder_i<Base, Components ...> {
     /** Default constructor. */
     observer_builder_i()
         : BaseClass(nullptr)
-        , desc_(nullptr)
-        , event_count_(0) { }
+        , desc_(nullptr) { }
 
     /** Construct from an observer descriptor. */
     observer_builder_i(ecs_observer_desc_t *desc, int32_t term_index = 0)
         : BaseClass(&desc->query, term_index)
-        , desc_(desc)
-        , event_count_(0) { }
+        , desc_(desc) { }
 
     /** Specify the event(s) for when the observer should run.
      * @param evt The event.
      */
     Base& event(entity_t evt) {
-        desc_->events[event_count_ ++] = evt;
+        int32_t i = 0;
+        while (i < FLECS_EVENT_DESC_MAX && desc_->events[i]) {
+            i ++;
+        }
+        ecs_assert(i < FLECS_EVENT_DESC_MAX, ECS_INVALID_PARAMETER,
+            "maximum number of events exceeded");
+        desc_->events[i] = evt;
         return *this;
     }
 
@@ -35805,8 +35907,7 @@ struct observer_builder_i : query_builder_i<Base, Components ...> {
      */
     template <typename E>
     Base& event() {
-        desc_->events[event_count_ ++] = _::type<E>().id(world_v());
-        return *this;
+        return event(_::type<E>().id(world_v()));
     }
 
     /** Invoke the observer for anything that matches its query on creation. */
@@ -35842,7 +35943,6 @@ private:
     }
 
     ecs_observer_desc_t *desc_;
-    int32_t event_count_;
 };
 
 }
@@ -37763,11 +37863,17 @@ public:
      * @param var The variable to use for the ID (optional).
      */
     Base& severity_filter(flecs::entity_t kind, flecs::id_t with, const char *var = nullptr) {
-        ecs_assert(severity_filter_count < ECS_ALERT_MAX_SEVERITY_FILTERS, 
+        int32_t i = 0;
+        while (i < ECS_ALERT_MAX_SEVERITY_FILTERS &&
+            desc_->severity_filters[i].severity)
+        {
+            i ++;
+        }
+
+        ecs_assert(i < ECS_ALERT_MAX_SEVERITY_FILTERS,
             ECS_INVALID_PARAMETER, "Maximum number of severity filters reached");
 
-        ecs_alert_severity_filter_t *filter = 
-            &desc_->severity_filters[severity_filter_count ++];
+        ecs_alert_severity_filter_t *filter = &desc_->severity_filters[i];
 
         filter->severity = kind;
         filter->with = with;
@@ -37852,7 +37958,6 @@ private:
     }
 
     ecs_alert_desc_t *desc_;
-    int32_t severity_filter_count = 0;
 };
 
 }

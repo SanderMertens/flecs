@@ -391,3 +391,115 @@ void Http_request_headers_then_body(void) { }
 
 void Http_request_body_in_chunks(void) { }
 #endif
+
+static bool OnRequestNotHandled(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    return false;
+}
+
+static bool OnRequestTextPlain(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    ecs_strbuf_appendstr(&reply->body, "hello");
+    reply->content_type = "text/plain";
+    return true;
+}
+
+static bool OnRequestBadRequest(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    ecs_strbuf_appendstr(&reply->body, "{\"error\":\"bad\"}");
+    reply->code = 400;
+    reply->status = "Bad Request";
+    return true;
+}
+
+void Http_request_not_handled(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27754,
+        .callback = OnRequestNotHandled
+    });
+
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+    test_int(reply.code, 404);
+    test_str(reply.status, "Resource not found");
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_cached_reply_content_type(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27754,
+        .callback = OnRequestTextPlain,
+        .cache_timeout = 1000
+    });
+
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+        test_int(reply.code, 200);
+        test_str(reply.content_type, "text/plain");
+        char *str = ecs_strbuf_get(&reply.body);
+        test_str(str, "hello");
+        ecs_os_free(str);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+        test_int(reply.code, 200);
+        test_str(reply.content_type, "text/plain");
+        char *str = ecs_strbuf_get(&reply.body);
+        test_str(str, "hello");
+        ecs_os_free(str);
+    }
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_cached_reply_status(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27754,
+        .callback = OnRequestBadRequest,
+        .cache_timeout = 1000
+    });
+
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+        test_int(reply.code, 400);
+        test_str(reply.status, "Bad Request");
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+        test_int(reply.code, 400);
+        test_str(reply.status, "Bad Request");
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    ecs_http_server_fini(srv);
+}

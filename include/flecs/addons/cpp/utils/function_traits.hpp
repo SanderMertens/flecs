@@ -97,7 +97,7 @@ struct function_traits_call_op
 
 /** @private Specialization for callable objects with operator(). */
 template <typename T>
-struct function_traits_call_op<T, decltype((void)&T::operator())>
+struct function_traits_call_op<T, std::void_t<decltype(&T::operator())>>
     : function_traits_impl<decltype(&T::operator())> {};
 
 /** @private Primary template for function_traits_no_cv. */

@@ -20,13 +20,8 @@ void* flecs_component_sparse_insert(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
-    int32_t row);
-
-void* flecs_component_sparse_emplace(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_table_t *table,
-    int32_t row);
+    int32_t row,
+    bool construct);
 
 void flecs_component_sparse_remove(
     ecs_world_t *world,

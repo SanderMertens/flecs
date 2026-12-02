@@ -3663,3 +3663,21 @@ void OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage(void) 
 
     ecs_fini(world);
 }
+
+void OnDelete_delete_rel_w_dont_fragment_component_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair_second(world, e, Rel, Position, {10, 20});
+
+    ecs_delete(world, Rel);
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_is_alive(world, Rel));
+    test_int(ecs_count_id(world, ecs_pair(EcsWildcard, ecs_id(Position))), 0);
+
+    ecs_fini(world);
+}

@@ -374,6 +374,18 @@ static int flecs_meta_write_primitive(
         case EcsOpString:
             flecs_json_string_escape_ctrl(str, *(char* const*)ptr);
             return 0;
+        case EcsOpChar: {
+            char ch = *(const char*)ptr;
+            if (ch) {
+                ecs_strbuf_appendch(str, '"');
+                flecs_json_append_escaped_ch(str, ch);
+                ecs_strbuf_appendch(str, '"');
+            } else {
+                ecs_strbuf_appendch(str, '0');
+            }
+
+            return 0;
+        }
         case EcsOpF32:
         case EcsOpF64:
             ecs_strbuf_appendflt(str, kind == EcsOpF32

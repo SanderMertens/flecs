@@ -327,6 +327,17 @@ protected:
         }
     }
 
+    void set_term(ecs_term_t *term, const term_builder_i& src) {
+        set_term(src.term_ ? term : nullptr);
+        if (!term_ || !src.term_ref_) {
+            this->term_ref_ = nullptr;
+        } else if (src.term_ref_ == &src.term_->first) {
+            this->term_ref_ = &term_->first;
+        } else if (src.term_ref_ == &src.term_->second) {
+            this->term_ref_ = &term_->second;
+        }
+    }
+
 private:
     Base& set_ref() {
         return *this;

@@ -53,6 +53,7 @@ typedef enum {
     EcsQueryTriv,           /* Trivial search (batches multiple terms) */
     EcsQueryCache,          /* Cached search */
     EcsQueryIsCache,        /* Cached search for queries that are entirely cached */
+    EcsQueryCacheDontFragment, /* Cached search, then DontFragment pairs for (R, *) term */
     EcsQueryUp,             /* Up traversal */
     EcsQuerySelfUp,         /* Self|up traversal */
     EcsQueryWith,           /* Match id against fixed or variable source */
@@ -71,6 +72,7 @@ typedef enum {
     EcsQueryOptional,       /* Optional operator */
     EcsQueryIfVar,          /* Conditional execution on whether variable is set */
     EcsQueryIfSet,          /* Conditional execution on whether term is set */
+    EcsQueryIfDontFragment, /* Conditional execution on whether cache yields DontFragment pairs */
     EcsQueryNot,            /* Sets iterator state after term was not matched */
     EcsQueryEnd,            /* End of control flow block */
     EcsQueryPredEq,         /* Test if variable is equal to, or assign if not set */
@@ -191,6 +193,11 @@ typedef struct {
     ecs_table_range_t prev_range;
     int32_t prev_cur;
 } ecs_query_sparse_ctx_t;
+
+typedef struct {
+    ecs_query_sparse_ctx_t sparse;
+    bool dont_fragment;
+} ecs_query_cache_df_ctx_t;
 
 typedef enum ecs_query_tree_iter_state_t {
     EcsQueryTreeIterNext = 1,
@@ -427,6 +434,7 @@ typedef struct ecs_query_op_ctx_t {
         ecs_query_membereq_ctx_t membereq;
         ecs_query_toggle_ctx_t toggle;
         ecs_query_sparse_ctx_t sparse;
+        ecs_query_cache_df_ctx_t cache_df;
         ecs_query_tree_ctx_t tree;
         ecs_query_tree_pre_ctx_t tree_pre;
         ecs_query_tree_up_ctx_t tree_up;
@@ -516,9 +524,6 @@ struct ecs_query_impl_t {
 
     /* Query cache */
     struct ecs_query_cache_t *cache; /* Cache, if query contains cached terms */
-
-    /* Component record cache */
-    ecs_component_record_t **cr_cache;
 
     /* User context */
     ecs_ctx_free_t ctx_free;         /* Callback to free ctx */

@@ -1546,6 +1546,7 @@ void Function_type_args_param_w_dims(void);
 void Function_type_args_return(void);
 void Function_type_args_invalid_param_type(void);
 void Function_type_args_to_str(void);
+void Function_copy_preserves_is_mut_is_event(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -10979,6 +10980,10 @@ bake_test_case Function_testcases[] = {
     {
         "type_args_to_str",
         Function_type_args_to_str
+    },
+    {
+        "copy_preserves_is_mut_is_event",
+        Function_copy_preserves_is_mut_is_event
     }
 };
 
@@ -24300,7 +24305,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        133,
+        134,
         Function_testcases,
         1,
         Function_params

@@ -123,3 +123,19 @@ void Count_count_dont_fragment_pair_rel_wildcard(void) {
 
     ecs_fini(world);
 }
+
+void Count_count_rel_wildcard_w_dont_fragment_component_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair_second(world, e, Rel, Position, {10, 20});
+
+    test_int(ecs_count_id(world, ecs_pair(Rel, EcsWildcard)), 1);
+
+    ecs_fini(world);
+}

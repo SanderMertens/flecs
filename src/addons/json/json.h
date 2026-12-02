@@ -40,7 +40,7 @@ typedef struct ecs_json_value_ser_ctx_t {
 typedef struct ecs_json_ser_ctx_t {
     ecs_component_record_t *cr_doc_name;
     ecs_component_record_t *cr_doc_color;
-    ecs_json_value_ser_ctx_t value_ctx[64];
+    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
     ecs_map_t type_info_seen;
@@ -138,14 +138,6 @@ void flecs_json_object_push(
 
 void flecs_json_object_pop(
     ecs_strbuf_t *buf);
-
-void flecs_json_string(
-    ecs_strbuf_t *buf,
-    const char *value);
-
-void flecs_json_string_escape(
-    ecs_strbuf_t *buf,
-    const char *value);
 
 void flecs_json_string_escape_ctrl(
     ecs_strbuf_t *buf,

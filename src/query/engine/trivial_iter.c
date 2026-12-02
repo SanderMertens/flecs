@@ -73,8 +73,8 @@ static bool flecs_query_trivial_search_init(
                 continue;
             }
 
-            cr = flecs_query_impl(query)->cr_cache[t] = flecs_components_get(
-                ctx->world, query->terms[t].id);
+            cr = ctx->qit->cr_cache[query->terms[t].field_index] =
+                flecs_components_get(ctx->world, query->terms[t].id);
             if (!cr) {
                 return false;
             }
@@ -99,7 +99,7 @@ bool flecs_query_is_trivial_search(
     }
 
     uint64_t q_filter = q->bloom_filter;
-    ecs_component_record_t **cr_cache = query->cr_cache;
+    ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
 
 next:
     {
@@ -255,7 +255,8 @@ bool flecs_query_trivial_search(
                 continue;
             }
 
-            ecs_component_record_t *cr = query->cr_cache[t];
+            const ecs_term_t *term = &terms[t];
+            ecs_component_record_t *cr = ctx->qit->cr_cache[term->field_index];
             ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
             const ecs_table_cache_elem_t *elem_with = flecs_table_cache_get_elem(
@@ -264,7 +265,6 @@ bool flecs_query_trivial_search(
                 break;
             }
 
-            const ecs_term_t *term = &terms[t];
             it->trs[term->field_index] = elem_with->tr;
             columns[term->field_index] = elem_with->column;
         }
