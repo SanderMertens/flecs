@@ -95,10 +95,9 @@ const char* flecs_json_expect_member_name(
     const char *member_name,
     const ecs_from_json_desc_t *desc);
 
-const char* flecs_json_skip_object(
+const char* flecs_json_skip_value(
     const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc);
+    char *token);
 
 /* Serialize to JSON */
 void flecs_json_next(
