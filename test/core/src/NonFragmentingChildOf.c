@@ -9191,3 +9191,19 @@ void NonFragmentingChildOf_instantiate_children_dont_inherit_nested(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t a = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_remove_all(world, ecs_pair(EcsWildcard, p));
+    test_assert(!ecs_has_pair(world, a, EcsChildOf, p));
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, EcsParent, {p});
+    ecs_delete(world, p);
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
