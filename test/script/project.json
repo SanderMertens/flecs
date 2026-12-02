@@ -848,7 +848,8 @@
                 "match_on_struct_value",
                 "update_instance_of_script_w_entities",
                 "script_clear_not_alive_instance",
-                "script_update_not_alive_instance"
+                "script_update_not_alive_instance",
+                "script_init_wo_code"
             ]
         }, {
             "id": "Collection",
