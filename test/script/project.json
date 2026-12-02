@@ -2826,7 +2826,10 @@
                 "vector_add_struct_overlapping_members",
                 "entity_has_func_w_0",
                 "parse_eval_var_type_changed",
-                "math_vector_type_arg"
+                "math_vector_type_arg",
+                "math_perlin2_large_coordinate",
+                "math_clamp_out_of_range_bounds",
+                "math_rng_self_copy"
             ]
         }, {
             "id": "ExprAst",

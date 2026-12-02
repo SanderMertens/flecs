@@ -14592,3 +14592,82 @@ void Expr_math_vector_type_arg(void) {
 
     ecs_fini(world);
 }
+
+void Expr_math_perlin2_large_coordinate(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+
+    double near = 0, far = 0;
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.perlin2(0.5, 0.5)",
+        &ecs_value_ptr(ecs_f64_t, &near), &desc) != NULL);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.perlin2(2147483648.5, 0.5)",
+        &ecs_value_ptr(ecs_f64_t, &far), &desc) != NULL);
+    test_flt(far, near);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_clamp_out_of_range_bounds(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(vars, "v", ecs_i8_t);
+    *(int8_t*)var->value.ptr = 5;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    int8_t r = 0;
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.clamp(v, 300.0, 400.0)",
+        &ecs_value_ptr(ecs_i8_t, &r), &desc) != NULL);
+    test_int(r, INT8_MAX);
+
+    *(int8_t*)var->value.ptr = 5;
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.clamp(v, -400.0, -300.0)",
+        &ecs_value_ptr(ecs_i8_t, &r), &desc) != NULL);
+    test_int(r, INT8_MIN);
+
+    ecs_script_vars_fini(vars);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_rng_self_copy(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    int64_t balance_before = (ecs_os_api_malloc_count +
+        ecs_os_api_calloc_count) - ecs_os_api_free_count;
+
+    ecs_value_t v = ecs_value_new(world, ecs_id(EcsScriptRng));
+    ecs_ptr_copy(world, ecs_id(EcsScriptRng), v.ptr, v.ptr);
+    ecs_value_fini(world, &v);
+
+    int64_t balance_after = (ecs_os_api_malloc_count +
+        ecs_os_api_calloc_count) - ecs_os_api_free_count;
+    test_int(0, balance_after - balance_before);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
