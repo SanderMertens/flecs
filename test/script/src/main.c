@@ -855,6 +855,7 @@ void Eval_retype_member_of_builtin_struct(void);
 void Eval_match_on_struct_value(void);
 void Eval_script_clear_not_alive_instance(void);
 void Eval_script_update_not_alive_instance(void);
+void Eval_script_init_wo_code(void);
 void Eval_set_component_size_in_use(void);
 
 // Testsuite 'Collection'
@@ -8306,6 +8307,10 @@ bake_test_case Eval_testcases[] = {
     {
         "script_update_not_alive_instance",
         Eval_script_update_not_alive_instance
+    },
+    {
+        "script_init_wo_code",
+        Eval_script_init_wo_code
     },
     {
         "set_component_size_in_use",
@@ -24431,7 +24436,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        846,
+        847,
         Eval_testcases,
         1,
         Eval_params

@@ -862,6 +862,7 @@
                 "match_on_struct_value",
                 "script_clear_not_alive_instance",
                 "script_update_not_alive_instance",
+                "script_init_wo_code",
                 "set_component_size_in_use"
             ]
         }, {

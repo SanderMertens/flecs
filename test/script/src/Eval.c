@@ -26900,6 +26900,21 @@ void Eval_script_update_not_alive_instance(void) {
     ecs_script_update(world, s, inst, "e {}");
 }
 
+void Eval_script_init_wo_code(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = eval_abort_invalid_parameter;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    test_expect_abort();
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" })
+    });
+}
+
 void Eval_set_component_size_in_use(void) {
     ecs_world_t *world = ecs_init();
 

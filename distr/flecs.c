@@ -74041,6 +74041,7 @@ int ecs_script_update(
 {
     ecs_check(!instance || ecs_is_alive(world, instance),
         ECS_INVALID_PARAMETER, "script instance is not alive");
+    ecs_check(code != NULL, ECS_INVALID_PARAMETER, "script has no code");
     return flecs_script_update(world, e, instance, code, NULL);
 error:
     return -1;
@@ -74124,6 +74125,8 @@ ecs_entity_t ecs_script_init(
 {
     ecs_check(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_check(desc != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_check(desc->code || desc->filename, ECS_INVALID_PARAMETER,
+        "script has no code or filename");
 
     ecs_entity_t e = desc->entity;
     if (!e) {
