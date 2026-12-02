@@ -28005,8 +28005,6 @@ typedef struct ecs_json_value_ser_ctx_t {
 
 /* Cached data for serializer */
 typedef struct ecs_json_ser_ctx_t {
-    ecs_component_record_t *cr_doc_name;
-    ecs_component_record_t *cr_doc_color;
     ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
@@ -53455,15 +53453,8 @@ int ecs_entity_to_json_buf(
         return -1;
     }
 
-    /* Cache component record for flecs.doc ids */
     ecs_json_ser_ctx_t ser_ctx;
     ecs_os_zeromem(&ser_ctx);
-#ifdef FLECS_DOC
-    ser_ctx.cr_doc_name = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsName));
-    ser_ctx.cr_doc_color = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsDocColor));
-#endif
 
     /* Initialize iterator parameters */
     ecs_iter_to_json_desc_t iter_desc = {
@@ -53853,15 +53844,8 @@ int ecs_iter_to_json_buf(
 {
     ecs_world_t *world = it->world;
 
-    /* Cache component record for flecs.doc ids */
     ecs_json_ser_ctx_t ser_ctx;
     ecs_os_zeromem(&ser_ctx);
-#ifdef FLECS_DOC
-    ser_ctx.cr_doc_name = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsName));
-    ser_ctx.cr_doc_color = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsDocColor));
-#endif
 
     ecs_strbuf_t type_info_buf = ECS_STRBUF_INIT;
     if (desc && desc->serialize_type_info) {
@@ -55909,10 +55893,6 @@ int flecs_meta_ser_map_key(
 void flecs_meta_map_clear(
     ecs_map_t *map,
     const ecs_type_info_t *value_ti);
-
-int flecs_meta_map_set_key(
-    ecs_meta_cursor_t *cursor,
-    const ecs_value_t *key_value);
 
 void flecs_rtt_init_default_hooks(
     ecs_iter_t *it);
