@@ -599,6 +599,8 @@ void Rest_put_component_ctor_illegal(void);
 void Rest_set_twice_releases_server(void);
 void Rest_put_component_size_in_use(void);
 void Rest_request_commands_nested_sync(void);
+void Rest_script_save_file(void);
+void Rest_script_save_file_open_fails(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2910,6 +2912,14 @@ bake_test_case Rest_testcases[] = {
     {
         "request_commands_nested_sync",
         Rest_request_commands_nested_sync
+    },
+    {
+        "script_save_file",
+        Rest_script_save_file
+    },
+    {
+        "script_save_file_open_fails",
+        Rest_script_save_file_open_fails
     }
 };
 
@@ -3374,7 +3384,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        81,
+        83,
         Rest_testcases
     },
     {
