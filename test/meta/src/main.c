@@ -1241,6 +1241,7 @@ void SerializeIterToJson_serialize_childof_wildcard_w_parent(void);
 void SerializeIterToJson_serialize_table_dont_fragment_no_leak(void);
 void SerializeIterToJson_serialize_sparse_each(void);
 void SerializeIterToJson_serialize_w_pretty(void);
+void SerializeIterToJson_serialize_parent_error_no_leak(void);
 
 // Testsuite 'SerializeIterToRowJson'
 void SerializeIterToRowJson_serialize_this_w_1_tag(void);
@@ -6567,6 +6568,10 @@ bake_test_case SerializeIterToJson_testcases[] = {
     {
         "serialize_w_pretty",
         SerializeIterToJson_serialize_w_pretty
+    },
+    {
+        "serialize_parent_error_no_leak",
+        SerializeIterToJson_serialize_parent_error_no_leak
     }
 };
 
@@ -8513,7 +8518,7 @@ static bake_test_suite suites[] = {
         "SerializeIterToJson",
         NULL,
         NULL,
-        91,
+        92,
         SerializeIterToJson_testcases
     },
     {

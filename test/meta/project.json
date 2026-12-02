@@ -1275,7 +1275,8 @@
                 "serialize_childof_wildcard_w_parent",
                 "serialize_table_dont_fragment_no_leak",
                 "serialize_sparse_each",
-                "serialize_w_pretty"
+                "serialize_w_pretty",
+                "serialize_parent_error_no_leak"
             ]
         }, {
             "id": "SerializeIterToRowJson",
