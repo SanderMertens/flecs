@@ -4612,6 +4612,7 @@ void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
 void Command_script_reload_parse_error(void);
+void Command_keyboard_event_var_arg(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23088,6 +23089,10 @@ bake_test_case Command_testcases[] = {
     {
         "script_reload_parse_error",
         Command_script_reload_parse_error
+    },
+    {
+        "keyboard_event_var_arg",
+        Command_keyboard_event_var_arg
     }
 };
 
@@ -24883,7 +24888,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        149,
+        150,
         Command_testcases
     },
     {
