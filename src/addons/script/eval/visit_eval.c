@@ -2476,10 +2476,8 @@ static int flecs_script_assign_copy_action(
 {
     const flecs_script_assign_ctx_t *c = ctx;
     if (dst != c->src) {
-        const ecs_type_info_t *ti = ecs_get_type_info(
-            v->world, node->eval_type);
-        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_ptr_copy_w_type_info(v->world, ti, dst, c->src);
+        ecs_assert(node->eval_ti != NULL, ECS_INTERNAL_ERROR, NULL);
+        ecs_ptr_copy_w_type_info(v->world, node->eval_ti, dst, c->src);
     }
 
     return 0;
@@ -2577,7 +2575,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_assign(
 {
     ecs_entity_t type = node->eval_type;
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
-    const ecs_type_info_t *ti = ecs_get_type_info(v->world, type);
+    const ecs_type_info_t *ti = node->eval_ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_entity_t entity = 0;

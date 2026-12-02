@@ -3144,6 +3144,7 @@ static int flecs_expr_mutate_visit_type(
 
     node->assign->root_type = var_type;
     node->assign->eval_type = target_type;
+    node->assign->eval_ti = ecs_get_type_info(world, target_type);
 
     const EcsType *type = ecs_get(world, target_type, EcsType);
     ecs_type_kind_t kind = type ? type->kind : EcsPrimitiveType;

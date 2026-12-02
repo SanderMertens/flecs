@@ -3290,6 +3290,7 @@ static int flecs_script_type_assign(
     }
 
     node->eval_type = target_type;
+    node->eval_ti = ecs_get_type_info(v->world, target_type);
     node->root_type = var_type;
     return 0;
 }
