@@ -339,12 +339,12 @@ static const char* flecs_script_if_stmt(
 
     // if expr
     Expr(
+        ecs_script_if_t *stmt = flecs_script_insert_if(parser);
+        stmt->expr = EXPR;
         pos = flecs_parser_skip_newlines(parser, pos);
 
         // if expr {
         Parse_1('{', {
-            ecs_script_if_t *stmt = flecs_script_insert_if(parser);
-            stmt->expr = EXPR;
             pos = flecs_script_scope(parser, stmt->if_true, pos);
             if (!pos) {
                 goto error;
@@ -726,6 +726,7 @@ static const char* flecs_script_parse_type_dims(
         const char *next = flecs_script_parse_type_count(
             parser, pos, &dim.count, &dim.count_expr);
         if (!next) {
+            flecs_expr_visit_free(&parser->script->pub, dim.count_expr);
             return NULL;
         }
 
@@ -1050,6 +1051,7 @@ static const char* flecs_script_fn_body(
             )
 
             if (!terminated) {
+                flecs_expr_visit_free(&parser->script->pub, EXPR);
                 Error("missing ; or newline");
             }
 
@@ -1948,7 +1950,10 @@ component_expr: {
     })
 }
 
-    ParserEnd;
+    Error("unexpected end of rule (parser error)");
+error:
+    flecs_expr_visit_free(&parser->script->pub, component_index);
+    return NULL;
 }
 
 const char* flecs_script_stmt(
