@@ -435,6 +435,15 @@ bool flecs_script_can_own_entity(
     return true;
 }
 
+static bool flecs_script_owns_type(
+    const ecs_script_eval_visitor_t *v,
+    ecs_entity_t type)
+{
+    const EcsType *t = type ? ecs_get(v->world, type, EcsType) : NULL;
+    return !t || t->existing || type == v->script_entity || v->script_entity ==
+        ecs_get_target(v->world, type, ecs_id(EcsScript), 0);
+}
+
 static void flecs_script_apply_with(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t entity)
@@ -1049,6 +1058,13 @@ int flecs_script_eval_entity_enter_w_name(
             state->eval = flecs_script_create_entity(v, node->name);
             state->created = true;
         }
+    }
+
+    ecs_entity_t e = state->eval;
+    if (e && ecs_is_alive(v->world, e) && !flecs_script_owns_type(v, e)) {
+        flecs_script_eval_error(v, node, "'%s' is part of a type defined "
+            "by another script", flecs_errstr(ecs_get_path(v->world, e)));
+        return -1;
     }
 
     if (apply_with && !node->name_expr && v->force) {

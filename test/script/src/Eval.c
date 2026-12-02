@@ -26322,3 +26322,32 @@ void Eval_typed_var_w_newline_after_assign(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redefine_struct_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+
+    test_assert(ecs_script_update(world, a, 0, "struct S(x: f32)") == 0);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, b, 0,
+        "struct S(x: f32, y: f64[4096])") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "S.y") == 0);
+
+    const EcsStruct *st = ecs_get(world, s, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 1);
+
+    const EcsComponent *c = ecs_get(world, s, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(float));
+
+    ecs_fini(world);
+}
