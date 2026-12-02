@@ -9218,3 +9218,32 @@ void NonFragmentingChildOf_set_wildcard_parent(void) {
     test_expect_abort();
     ecs_set(world, e, EcsParent, {EcsWildcard});
 }
+
+static void NonFragmentingChildOf_add_isa_to_parent(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_pair(it->world, ents[0], EcsIsA, ents[1]);
+}
+
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t ents[2];
+    ents[1] = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, ents[1], "child");
+    ecs_set(world, child, Position, {1, 2});
+    ents[0] = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnRemove },
+        .callback = NonFragmentingChildOf_add_isa_to_parent,
+        .ctx = ents
+    });
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_delete(world, ents[1]);
+}

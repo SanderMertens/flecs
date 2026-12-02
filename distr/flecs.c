@@ -45635,12 +45635,21 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
         return node;
     }
 
+    ecs_entity_t tgt = ((id_ptr[0] & ECS_ID_FLAGS_MASK) == ECS_PAIR) ?
+        ECS_PAIR_SECOND(id_ptr[0]) : 0;
+    ecs_record_t *tgt_r = tgt ? flecs_entities_get_any(world, tgt) : NULL;
+    ecs_component_record_t *tgt_cr = tgt ? flecs_components_get(
+        world, ecs_pair(EcsWildcard, tgt)) : NULL;
     if (remove ? ((node->flags & EcsTableHasBuiltins) &&
-        !(world->flags & EcsWorldQuit)) : !ecs_id_is_valid(world, id_ptr[0]))
+        !(world->flags & EcsWorldQuit)) : (!ecs_id_is_valid(world, id_ptr[0]) ||
+            (tgt_cr && (tgt_cr->flags & EcsIdMarkedForDelete)) ||
+            (tgt_r && tgt_r->table &&
+                (tgt_r->table->flags & EcsTableMarkedForDelete))))
     {
         ecs_throw(ECS_INVALID_OPERATION, "cannot %s '%s'", remove ?
-            "remove components from builtin entities" : "add invalid id",
-                flecs_errstr(ecs_id_str(world, id_ptr[0])));
+            "remove components from builtin entities" :
+                "add invalid id or pair with target that is being deleted",
+                    flecs_errstr(ecs_id_str(world, id_ptr[0])));
 error:
         return node;
     }
