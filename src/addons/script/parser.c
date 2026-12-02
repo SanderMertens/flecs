@@ -438,54 +438,15 @@ static const char* flecs_script_query_stmt(
     const char *name,
     const char *pos)
 {
-    const char *start = pos, *ptr = pos;
-    int32_t depth = 1;
-    while (ptr[0]) {
-        char ch = ptr[0];
-        if (ch == '/' && ptr[1] == '/') {
-            while (ptr[0] && ptr[0] != '\n') {
-                ptr ++;
-            }
-            continue;
-        }
-
-        if (ch == '/' && ptr[1] == '*') {
-            ptr += 2;
-            while (ptr[0] && !(ptr[0] == '*' && ptr[1] == '/')) {
-                ptr ++;
-            }
-            ptr += ptr[0] ? 2 : 0;
-            continue;
-        }
-
-        if (ch == '"' || ch == '\'' || ch == '`') {
-            ptr ++;
-            while (ptr[0] && ptr[0] != ch) {
-                ptr += (ptr[0] == '\\' && ptr[1]) ? 2 : 1;
-            }
-            ptr += ptr[0] ? 1 : 0;
-            continue;
-        }
-
-        if (ch == '{') {
-            depth ++;
-        } else if (ch == '}') {
-            if (!(-- depth)) {
-                break;
-            }
-        }
-
-        ptr ++;
-    }
-
-    if (!ptr[0]) {
+    const char *start = pos, *end = flecs_token_skip_group(parser, pos, '{');
+    if (!end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, start - 1),
             "missing '}' after query expression");
         return NULL;
     }
 
-    const char *end = ptr;
+    end --;
     while (start < end && isspace(start[0])) {
         start ++;
     }
@@ -585,68 +546,32 @@ static const char* flecs_script_parse_compound_assign(
 }
 
 static bool flecs_script_is_index_call(
+    const ecs_parser_t *parser,
     const char *pos)
 {
-    int32_t depth = 1;
-    char quote = 0;
+    ecs_token_t t;
+    while ((pos = flecs_token_skip_group(parser, pos, '[')) &&
+        (pos = flecs_token_peek(parser, pos, &t)))
+    {
+        if (t.kind == EcsTokMember) {
+            if (!(pos = flecs_token_peek(parser, pos, &t)) ||
+                t.kind != EcsTokIdentifier ||
+                !(pos = flecs_token_peek(parser, pos, &t)))
+            {
+                return false;
+            }
 
-    do {
-        for (; pos[0] && depth; pos ++) {
-            if (quote) {
-                if (pos[0] == '\\' && pos[1]) {
-                    pos ++;
-                } else if (pos[0] == quote) {
-                    quote = 0;
-                }
-            } else if (pos[0] == '"' || pos[0] == '\'' || pos[0] == '`') {
-                quote = pos[0];
-            } else if (pos[0] == '[' || pos[0] == '(' || pos[0] == '{') {
-                depth ++;
-            } else if (pos[0] == ']' || pos[0] == ')' || pos[0] == '}') {
-                depth --;
+            if (t.kind == '(') {
+                return true;
             }
         }
 
-        if (depth) {
+        if (t.kind != '[') {
             return false;
         }
+    }
 
-        while (pos[0] == ' ' || pos[0] == '\t') {
-            pos ++;
-        }
-
-        if (pos[0] == '[') {
-            pos ++;
-            depth = 1;
-            continue;
-        }
-
-        if (pos[0] != '.') {
-            return false;
-        }
-
-        pos ++;
-        while (isalnum((unsigned char)pos[0]) || pos[0] == '_' ||
-            pos[0] == '.')
-        {
-            pos ++;
-        }
-
-        while (pos[0] == ' ' || pos[0] == '\t') {
-            pos ++;
-        }
-
-        if (pos[0] == '(') {
-            return true;
-        }
-
-        if (pos[0] != '[') {
-            return false;
-        }
-
-        pos ++;
-        depth = 1;
-    } while (true);
+    return false;
 }
 
 /* Parse assignment target after the first '[': value[expr].member[expr] */
@@ -1021,15 +946,13 @@ static bool flecs_script_fn_stmt_is_expr(
     ecs_parser_t scan = *parser;
     scan.significant_newline = true;
     ecs_token_t token;
-    int32_t depth = 0, index = 0;
+    int32_t index = 0;
     bool emit = false;
 
     do {
-        if (!(pos = flecs_token(&scan, pos, &token, true))) {
+        if (!(pos = flecs_token_peek(&scan, pos, &token))) {
             return true;
         }
-
-        scan.token_cur = parser->token_cur;
 
         if (!index) {
             if (token.kind == EcsTokIdentifier) {
@@ -1051,32 +974,19 @@ static bool flecs_script_fn_stmt_is_expr(
         case EcsTokParenOpen:
         case EcsTokBracketOpen:
         case EcsTokHasBracketOpen:
-            depth ++;
-            break;
-        case EcsTokParenClose:
-        case EcsTokBracketClose:
-            depth --;
-            break;
-        case EcsTokScopeClose:
-            if (!depth) {
+            if (!(pos = flecs_token_skip_group(&scan, pos, token.kind))) {
                 return true;
             }
-            depth --;
             break;
         case EcsTokAssign:
         case EcsTokAddAssign:
         case EcsTokSubAssign:
         case EcsTokMulAssign:
         case EcsTokDivAssign:
-            if (!depth) {
-                return false;
-            }
-            break;
+            return false;
+        case EcsTokScopeClose:
         EcsTokEndOfStatement:
-            if (!depth || token.kind == EcsTokEnd) {
-                return true;
-            }
-            break;
+            return true;
         default:
             break;
         }
@@ -1875,7 +1785,7 @@ flagged_id: {
 // facade[0]
 identifier_index: {
     if (parser->async_scope) {
-        if (flecs_script_is_index_call(pos)) {
+        if (flecs_script_is_index_call(parser, pos)) {
             goto identifier_call;
         }
 
@@ -2165,17 +2075,9 @@ ecs_script_t* flecs_script_parse_nested(
     const char *code,
     const char **next)
 {
-    ecs_parser_t scan = *outer;
-    scan.significant_newline = false;
-    ecs_token_t token = { .kind = EcsTokUnknown };
-    const char *end = code;
-    for (int32_t depth = 1; depth && token.kind != EcsTokEnd;) {
-        if (!(end = flecs_token(&scan, end, &token, true))) {
-            return NULL;
-        }
-
-        depth += (token.kind == '{') - (token.kind == '}');
-        scan.token_cur = outer->token_cur;
+    const char *end = flecs_token_skip_group(outer, code, '{');
+    if (!end) {
+        end = &code[ecs_os_strlen(code)];
     }
 
     ecs_strbuf_t buf = ECS_STRBUF_INIT;

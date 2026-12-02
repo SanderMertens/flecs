@@ -379,83 +379,35 @@ static ecs_expr_node_t* flecs_script_parse_number(
 /* A '?' followed by a '[' is only a conditional expression if the closing ']'
  * is followed by a ':'. If it isn't the expression ends before the '?'. */
 static bool flecs_script_is_conditional(
+    const ecs_parser_t *parser,
     const char *pos)
 {
-    while (isspace((unsigned char)pos[0])) {
-        pos ++;
-    }
-
-    if (pos[0] != '[') {
+    ecs_token_t t;
+    pos = flecs_token_peek(parser, pos, &t);
+    if (!pos || t.kind != '[') {
         return true;
     }
 
-    int32_t depth = 0;
-    char quote = 0;
-    for (; pos[0]; pos ++) {
-        if (quote) {
-            if (pos[0] == '\\' && pos[1]) {
-                pos ++;
-            } else if (pos[0] == quote) {
-                quote = 0;
-            }
-        } else if (pos[0] == '"' || pos[0] == '\'' || pos[0] == '`') {
-            quote = pos[0];
-        } else if (pos[0] == '[' || pos[0] == '(' || pos[0] == '{') {
-            depth ++;
-        } else if (pos[0] == ']' || pos[0] == ')' || pos[0] == '}') {
-            depth --;
-            if (!depth) {
-                pos ++;
-                break;
-            }
-        }
-    }
-
-    while (isspace((unsigned char)pos[0])) {
-        pos ++;
-    }
-
-    return pos[0] == ':';
+    pos = flecs_token_skip_group(parser, pos, '[');
+    return pos && flecs_token_peek(parser, pos, &t) && t.kind == ':';
 }
 
 static bool flecs_script_is_lambda(
+    const ecs_parser_t *parser,
     const char *pos)
 {
+    ecs_token_t t;
     do {
-        while (isspace((unsigned char)pos[0])) {
-            pos ++;
-        }
-
-        if (!isalpha((unsigned char)pos[0]) && pos[0] != '_') {
+        if (!(pos = flecs_token_peek(parser, pos, &t)) ||
+            t.kind != EcsTokIdentifier ||
+            !(pos = flecs_token_peek(parser, pos, &t)))
+        {
             return false;
         }
+    } while (t.kind == ',');
 
-        while (isalnum((unsigned char)pos[0]) || pos[0] == '_') {
-            pos ++;
-        }
-
-        while (isspace((unsigned char)pos[0])) {
-            pos ++;
-        }
-
-        if (pos[0] != ',') {
-            break;
-        }
-
-        pos ++;
-    } while (true);
-
-    if (pos[0] != ')') {
-        return false;
-    }
-
-    pos ++;
-
-    while (isspace((unsigned char)pos[0])) {
-        pos ++;
-    }
-
-    return pos[0] == '-' && pos[1] == '>';
+    return t.kind == ')' && flecs_token_peek(parser, pos, &t) &&
+        t.kind == EcsTokArrow;
 }
 
 static const char* flecs_script_parse_lambda(
@@ -552,7 +504,7 @@ static const char* flecs_script_parse_rhs(
             is_oper = false;
         }
 
-        if (oper == EcsTokOptional && !flecs_script_is_conditional(lookahead)) {
+        if (oper == EcsTokOptional && !flecs_script_is_conditional(parser, lookahead)) {
             is_oper = false;
         }
 
@@ -938,7 +890,7 @@ static const char* flecs_script_parse_lhs(
         }
 
         case '(': {
-            if (flecs_script_is_lambda(pos)) {
+            if (flecs_script_is_lambda(parser, pos)) {
                 pos = flecs_script_parse_lambda(parser, pos, out);
                 if (!pos) {
                     goto error;
