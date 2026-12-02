@@ -565,14 +565,9 @@ static bool flecs_rest_script(
     ecs_strbuf_appendlit(&reply->body, "{");
 
     const EcsScript *s = ecs_get(world, script, EcsScript);
+    check_file = check_file && s;
 
-    if (s && s->filename && save_file) {
-        FILE *f = ecs_os_fopen(s->filename, "w");
-        ecs_os_fwrite(code, strlen(code), 1, f);
-        ecs_os_fclose(f);
-    }
-
-    if (s && check_file) {
+    if (check_file) {
         ecs_strbuf_appendlit(&reply->body, "\"changed\": ");
         if (s->filename) {
             bool file_is_same;
@@ -599,20 +594,27 @@ static bool flecs_rest_script(
     /* Refetch in case it moved around */
     s = ecs_get(world, script, EcsScript);
 
-    if (!s || s->error) {
+    char *error = NULL;
+    if (s && save_file && ecs_script_save(world, script)) {
+        error = flecs_asprintf("failed to save script '%s'", s->filename);
+        reply->code = 500;
+    } else if (!s || s->error) {
+        error = ecs_os_strdup(s ? s->error : "failed to update script");
+        if (!try) {
+            reply->code = 400;
+        }
+    }
+
+    if (error) {
         if (check_file) {
             ecs_strbuf_appendlit(&reply->body, ", ");
         }
 
-        char *escaped_err = flecs_astresc('"',
-            s && s->error ? s->error : "failed to update script");
+        char *escaped_err = flecs_astresc('"', error);
         ecs_strbuf_append(&reply->body, 
             "\"error\": \"%s\"", escaped_err);
         ecs_os_free(escaped_err);
-
-        if (!try) {
-            reply->code = 400;
-        }
+        ecs_os_free(error);
     }
 
     ecs_strbuf_appendlit(&reply->body, "}");

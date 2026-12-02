@@ -650,7 +650,9 @@
                 "delete_rest_component_in_request",
                 "delete_rest_entity_in_request",
                 "delete_rest_component_over_socket",
-                "request_commands_nested_sync"
+                "request_commands_nested_sync",
+                "script_save_file",
+                "script_save_file_open_fails"
             ]
         }, {
             "id": "Metrics",
