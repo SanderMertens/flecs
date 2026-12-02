@@ -333,3 +333,20 @@ void SerializeType_typecache_struct_dep(void) {
 
     ecs_fini(world);
 }
+
+void SerializeType_unnamed_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position",
+            .parent = ecs_new(world) }),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_type_to_script(world, t) == NULL);
+
+    ecs_fini(world);
+}
