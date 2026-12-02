@@ -12,6 +12,7 @@ typedef struct ecs_event_id_record_t {
     ecs_map_t self;                  /* map<observer_id, observer_t> */
     ecs_map_t self_up;               /* map<observer_id, observer_t> */
     ecs_map_t up;                    /* map<observer_id, observer_t> */
+    ecs_map_t up_notify;             /* map<observer_id, observer_t> */
 
     /* Number of active observers for (component) id */
     int32_t observer_count;
@@ -120,20 +121,6 @@ bool flecs_default_next_callback(
 
 /* Invoke observers. */
 void flecs_observers_invoke(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav);
-
-void flecs_observers_invoke_up_notify(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav);
-
-void flecs_observers_invoke_skip_up_notify(
     ecs_world_t *world,
     ecs_map_t *observers,
     ecs_iter_t *it,
