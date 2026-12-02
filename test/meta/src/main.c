@@ -217,6 +217,10 @@ void StructTypes_redefine_same_members_in_use(void);
 void StructTypes_redefine_member_after_nested_type_changed(void);
 void StructTypes_struct_wo_members(void);
 void StructTypes_struct_wo_members_add_member(void);
+void StructTypes_struct_w_explicit_offsets_out_of_order(void);
+void StructTypes_struct_w_negative_member_count(void);
+void StructTypes_struct_w_negative_member_offset(void);
+void StructTypes_struct_w_out_of_bounds_offset_written_directly(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -2513,6 +2517,22 @@ bake_test_case StructTypes_testcases[] = {
     {
         "struct_wo_members_add_member",
         StructTypes_struct_wo_members_add_member
+    },
+    {
+        "struct_w_explicit_offsets_out_of_order",
+        StructTypes_struct_w_explicit_offsets_out_of_order
+    },
+    {
+        "struct_w_negative_member_count",
+        StructTypes_struct_w_negative_member_count
+    },
+    {
+        "struct_w_negative_member_offset",
+        StructTypes_struct_w_negative_member_offset
+    },
+    {
+        "struct_w_out_of_bounds_offset_written_directly",
+        StructTypes_struct_w_out_of_bounds_offset_written_directly
     }
 };
 
@@ -8371,7 +8391,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        43,
+        47,
         StructTypes_testcases
     },
     {

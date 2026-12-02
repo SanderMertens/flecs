@@ -34,6 +34,13 @@ static int flecs_meta_serialize_scope(
             ecs_member_t *m = &members[i];
             int32_t cur = ecs_vec_count(ops);
             int ret;
+            if (m->offset < 0 || (int64_t)m->offset + (int64_t)ECS_MAX(m->count,
+                1) * flecs_type_size(world, m->type) > op.type_info->size)
+            {
+                ecs_err("member '%s' is out of bounds", m->name);
+                continue;
+            }
+
             if (m->count >= 1) {
                 ecs_meta_op_t array = {
                     .kind = EcsOpPushArray,
