@@ -2413,3 +2413,24 @@ void SystemMisc_locked_storage_mixed_immediate_w_stage_other(void) {
 
     ecs_fini(world);
 }
+
+void SystemMisc_init_error_keeps_existing_entity(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "my_system" });
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_system(world, {
+        .entity = e,
+        .query.expr = "Foo",
+        .callback = Dummy
+    });
+    test_assert(s == 0);
+
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has_pair(world, e, ecs_id(EcsPoly), EcsSystem));
+
+    ecs_fini(world);
+}
