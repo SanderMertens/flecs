@@ -8,14 +8,6 @@
 #ifdef FLECS_SCRIPT
 #include "script.h"
 
-#ifdef FLECS_SCRIPT_ASYNC
-#define flecs_script_copy_async_callbacks(dst, src)\
-    dst->async_callback = src->async_callback;\
-    dst->async_cancel = src->async_cancel;
-#else
-#define flecs_script_copy_async_callbacks(dst, src)
-#endif
-
 static void ecs_script_params_free(ecs_vec_t *params) {
     int32_t i, count = ecs_vec_count(params);
     ecs_script_parameter_t *array = ecs_vec_first(params);
@@ -108,12 +100,9 @@ static void flecs_script_function_fini(
 
 static ECS_COPY(EcsScriptFunction, dst, src, {
     flecs_script_function_fini(dst);
-    dst->return_type = src->return_type;
-    dst->callback = src->callback;
-    flecs_script_copy_async_callbacks(dst, src)
-    ecs_os_memcpy_n(dst->vector_callbacks, src->vector_callbacks,
-        ecs_vector_function_callback_t, FLECS_SCRIPT_VECTOR_FUNCTION_COUNT);
-    dst->ctx = src->ctx;
+    *dst = *src;
+    dst->binding_ctx = NULL;
+    dst->binding_ctx_free = NULL;
     ecs_script_params_copy(&dst->params, &src->params);
 })
 
