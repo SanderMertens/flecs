@@ -2165,7 +2165,8 @@
                 "compare_vector_types",
                 "divide_strings",
                 "invalid_char_escape",
-                "call_literal"
+                "call_literal",
+                "nested_fn_too_deep"
             ]
         }, {
             "id": "Format",
