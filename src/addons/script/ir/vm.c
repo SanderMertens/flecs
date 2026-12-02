@@ -524,13 +524,6 @@ static void flecs_ir_mark(
     flecs_script_state_mark(v->state, region, v->visit);
 }
 
-static ecs_entity_t flecs_ir_lookup_name(
-    ecs_script_ir_vm_t *vm,
-    const char *name)
-{
-    return flecs_script_lookup_name(&vm->v, name);
-}
-
 static const char* flecs_ir_name(
     ecs_script_ir_vm_t *vm,
     int32_t reg)
@@ -2356,7 +2349,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrLookup:
             res = flecs_ir_load_symbol(vm, op,
-                flecs_ir_lookup_name(vm, op->imm.str));
+                flecs_script_lookup_name(&vm->v, op->imm.str));
             break;
         case EcsIrMember: {
             const ecs_expr_node_t *node = op->node;
@@ -2680,10 +2673,24 @@ static void flecs_ir_vm_setup(
     flecs_ir_vm_reset(vm, ir);
 }
 
+static void flecs_ir_vm_abandon(
+    ecs_script_ir_vm_t *vm)
+{
+    while (vm->frame_count) {
+        ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
+        if (frame->kind == EcsIrFrameExpr) {
+            frame->state = 0;
+        }
+
+        flecs_ir_frame_leave(vm, frame);
+        vm->frame_count --;
+    }
+}
+
 static void flecs_ir_vm_clear(
     ecs_script_ir_vm_t *vm)
 {
-    flecs_script_ir_vm_abandon(vm);
+    flecs_ir_vm_abandon(vm);
     int32_t i, count = vm->strbufs.count;
     for (i = 0; i < count; i ++) {
         ecs_strbuf_reset(ecs_vec_get_t(&vm->strbufs, ecs_strbuf_t, i));
@@ -2768,20 +2775,6 @@ void flecs_script_ir_vm_init(
     flecs_ir_vm_setup(vm, flecs_script_ir_ensure(vm->v.base.script));
 }
 
-void flecs_script_ir_vm_abandon(
-    ecs_script_ir_vm_t *vm)
-{
-    while (vm->frame_count) {
-        ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-        if (frame->kind == EcsIrFrameExpr) {
-            frame->state = 0;
-        }
-
-        flecs_ir_frame_leave(vm, frame);
-        vm->frame_count --;
-    }
-}
-
 void flecs_script_ir_vm_fini(
     ecs_script_ir_vm_t *vm,
     const ecs_script_eval_desc_t *desc)
@@ -2816,13 +2809,6 @@ flecs_script_run_status_t flecs_script_ir_vm_run(
         flecs_ir_regs_ensure(vm, entry->reg_count);
     }
 
-    return flecs_ir_exec(vm, 0);
-}
-
-flecs_script_run_status_t flecs_script_ir_vm_resume(
-    ecs_script_ir_vm_t *vm)
-{
-    ecs_assert(vm->frame_count > 0, ECS_INTERNAL_ERROR, NULL);
     return flecs_ir_exec(vm, 0);
 }
 

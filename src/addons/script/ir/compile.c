@@ -1435,7 +1435,6 @@ static void flecs_irc_init(
     ecs_vec_init_t(NULL, &ir->catches, int32_t, 0);
     ecs_vec_init_t(NULL, &ir->entries, ecs_script_ir_entry_t, 0);
     ecs_map_init(&ir->entry_index, NULL);
-    ir->root_entry = -1;
 }
 
 void flecs_script_ir_free(
@@ -1465,7 +1464,7 @@ ecs_script_ir_t* flecs_script_ir_compile(
         .ir = ir
     };
 
-    ir->root_entry = flecs_irc_entry_add(&c, script->root, EcsIrEntryRoot);
+    flecs_irc_entry_add(&c, script->root, EcsIrEntryRoot);
 
     int32_t i;
     for (i = 0; i < ecs_vec_count(&ir->entries); i ++) {
