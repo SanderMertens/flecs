@@ -3748,6 +3748,11 @@ void Reactivity_template_for_query_anonymous_kept(void);
 void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
+void Reactivity_delete_component_used_by_script(void);
+void Reactivity_delete_tag_used_by_script(void);
+void Reactivity_delete_pair_target_used_by_script(void);
+void Reactivity_delete_relationship_of_entity_pair_used_by_script(void);
+void Reactivity_delete_target_of_entity_pair_used_by_script(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19731,6 +19736,26 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_range_from_var",
         Reactivity_for_range_from_var
+    },
+    {
+        "delete_component_used_by_script",
+        Reactivity_delete_component_used_by_script
+    },
+    {
+        "delete_tag_used_by_script",
+        Reactivity_delete_tag_used_by_script
+    },
+    {
+        "delete_pair_target_used_by_script",
+        Reactivity_delete_pair_target_used_by_script
+    },
+    {
+        "delete_relationship_of_entity_pair_used_by_script",
+        Reactivity_delete_relationship_of_entity_pair_used_by_script
+    },
+    {
+        "delete_target_of_entity_pair_used_by_script",
+        Reactivity_delete_target_of_entity_pair_used_by_script
     }
 };
 
@@ -24732,7 +24757,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        227,
+        232,
         Reactivity_testcases,
         1,
         Reactivity_params
