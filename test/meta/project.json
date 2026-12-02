@@ -730,7 +730,8 @@
                 "set_enum_bitmask_invalid_value",
                 "push_exceeds_max_depth",
                 "pop_after_failed_push",
-                "vector_elem_out_of_range"
+                "vector_elem_out_of_range",
+                "set_float_out_of_range_64bit"
             ]
         }, {
             "id": "DeserializeFromJson",

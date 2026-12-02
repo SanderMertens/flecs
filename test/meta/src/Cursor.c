@@ -9990,3 +9990,23 @@ void Cursor_vector_elem_out_of_range(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_set_float_out_of_range_64bit(void) {
+    ecs_world_t *world = ecs_init();
+
+    int64_t i = 0;
+    uint64_t u = 0;
+    ecs_meta_cursor_t ci = ecs_meta_cursor(world, ecs_id(ecs_i64_t), &i);
+    ecs_meta_cursor_t cu = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &u);
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_set_float(&ci, 9223372036854775808.0));
+    test_fail(ecs_meta_set_float(&cu, 18446744073709551616.0));
+    test_fail(ecs_meta_set_float(&ci, 0.0 / 0.0));
+    test_ok(ecs_meta_set_float(&ci, -9223372036854775808.0));
+    test_assert(i == INT64_MIN);
+    test_ok(ecs_meta_set_float(&cu, 18446744073709549568.0));
+    test_assert(u == 18446744073709549568u);
+
+    ecs_fini(world);
+}
