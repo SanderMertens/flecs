@@ -845,6 +845,7 @@ void Eval_entity_as_index(void);
 void Eval_entity_as_index_in_export_const(void);
 void Eval_const_w_conditional_initializers(void);
 void Eval_const_w_conditional_value_and_initializer(void);
+void Eval_member_initializer_for_enum_component(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8261,6 +8262,10 @@ bake_test_case Eval_testcases[] = {
     {
         "const_w_conditional_value_and_initializer",
         Eval_const_w_conditional_value_and_initializer
+    },
+    {
+        "member_initializer_for_enum_component",
+        Eval_member_initializer_for_enum_component
     }
 };
 
@@ -24406,7 +24411,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        835,
+        836,
         Eval_testcases,
         1,
         Eval_params
