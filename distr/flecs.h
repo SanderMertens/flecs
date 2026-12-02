@@ -33468,7 +33468,7 @@ struct table {
     }
 
     /** Get the table count. */
-    int32_t count() const {
+    virtual int32_t count() const {
         return ecs_table_count(table_);
     }
 
@@ -33651,7 +33651,7 @@ struct table_range : table {
     }
 
     /** Get the number of entities in the range. */
-    int32_t count() const {
+    int32_t count() const override {
         return count_;
     }
 
