@@ -147,7 +147,7 @@ void ecs_value_fini(
     ecs_assert(v->type != 0, ECS_INVALID_PARAMETER,
         "value has a value but no type");
 
-    const ecs_type_info_t *ti = flecs_value_type_info(world, v->type);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, v->type);
     if (ti) {
         flecs_type_info_dtor(v->ptr, 1, ti);
     }

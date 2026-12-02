@@ -48887,8 +48887,8 @@ typedef struct ecs_script_component_slot_t {
 
 /* Stores value of const variable so it can be diffed in reactive update */
 typedef struct ecs_script_computed_t {
-    void *ptr;
-    const ecs_type_info_t *ti;
+    ecs_value_t value;
+    const ecs_world_t *world;
     bool valid;
 } ecs_script_computed_t;
 
@@ -62360,7 +62360,7 @@ void ecs_value_fini(
     ecs_assert(v->type != 0, ECS_INVALID_PARAMETER,
         "value has a value but no type");
 
-    const ecs_type_info_t *ti = flecs_value_type_info(world, v->type);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, v->type);
     if (ti) {
         flecs_type_info_dtor(v->ptr, 1, ti);
     }
@@ -100099,32 +100099,11 @@ bool flecs_script_computed_store(
     const ecs_type_info_t *ti,
     const void *value)
 {
-    bool changed = true;
-    if (!slot->ptr) {
-        slot->ptr = ecs_os_malloc(ti->size);
-        flecs_type_info_ctor(slot->ptr, 1, ti);
-        slot->ti = ti;
-    } else if (slot->ti != ti) {
-        if (slot->ti && slot->ti->hooks.dtor) {
-            flecs_type_info_dtor(slot->ptr, 1, slot->ti);
-        }
-
-        ecs_os_free(slot->ptr);
-        slot->ptr = ecs_os_malloc(ti->size);
-        flecs_type_info_ctor(slot->ptr, 1, ti);
-        slot->ti = ti;
-        slot->valid = false;
-    } else if (slot->valid) {
-        changed = !flecs_script_computed_equals(ti, slot->ptr, value);
-    }
-
+    bool changed = !slot->valid || slot->value.type != ti->component ||
+        !flecs_script_computed_equals(ti, slot->value.ptr, value);
     if (changed) {
-        if (ti->hooks.copy) {
-            ti->hooks.copy(slot->ptr, value, 1, ti);
-        } else {
-            ecs_os_memcpy(slot->ptr, value, ti->size);
-        }
-
+        slot->world = v->world;
+        ecs_value_set(v->world, &slot->value, ti->component, value);
         v->internal |= (uint64_t)1 << index;
     }
 
@@ -100157,8 +100136,8 @@ int flecs_script_eval_const_cached(
         return -1;
     }
 
-    flecs_script_const_var_init(
-        var, slot->ti, node->eval_type, slot->ptr, false);
+    flecs_script_const_var_init(var, ecs_get_type_info(v->world,
+        slot->value.type), node->eval_type, slot->value.ptr, false);
     return 0;
 }
 
@@ -100214,7 +100193,7 @@ int flecs_script_eval_const(
 
         flecs_script_computed_store(v, slot, node->computed - 1, ti,
             result.ptr);
-        flecs_script_const_var_init(var, ti, type, slot->ptr, false);
+        flecs_script_const_var_init(var, ti, type, slot->value.ptr, false);
         ret = 0;
         goto done;
     }
@@ -120871,7 +120850,7 @@ static int flecs_ir_const_end(
 
         frame->state = 0;
         flecs_script_const_var_init(
-            flecs_ir_var_declare(vm), ti, type, slot->ptr, false);
+            flecs_ir_var_declare(vm), ti, type, slot->value.ptr, false);
         return 0;
     }
 
@@ -122083,9 +122062,10 @@ static flecs_script_run_status_t flecs_ir_exec(
                 break;
             }
 
-            flecs_script_const_var_init(flecs_ir_var_declare(vm), slot->ti,
+            flecs_script_const_var_init(flecs_ir_var_declare(vm),
+                ecs_get_type_info(v->world, slot->value.type),
                 ((const ecs_script_var_node_t*)op->node)->eval_type,
-                slot->ptr, false);
+                slot->value.ptr, false);
             break;
         }
         case EcsIrExprBegin:
@@ -132269,14 +132249,7 @@ void flecs_script_state_clear_computed(
 {
     ecs_script_computed_t *slots = ecs_vec_first(&state->computed);
     for (int32_t i = 0; i < ecs_vec_count(&state->computed); i ++) {
-        if (slots[i].ptr) {
-            if (slots[i].ti && slots[i].ti->hooks.dtor) {
-                flecs_type_info_dtor(slots[i].ptr, 1, slots[i].ti);
-            }
-
-            ecs_os_free(slots[i].ptr);
-        }
-
+        ecs_value_fini(slots[i].world, &slots[i].value);
         slots[i] = (ecs_script_computed_t){0};
     }
 }

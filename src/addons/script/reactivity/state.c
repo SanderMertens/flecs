@@ -111,14 +111,7 @@ void flecs_script_state_clear_computed(
 {
     ecs_script_computed_t *slots = ecs_vec_first(&state->computed);
     for (int32_t i = 0; i < ecs_vec_count(&state->computed); i ++) {
-        if (slots[i].ptr) {
-            if (slots[i].ti && slots[i].ti->hooks.dtor) {
-                flecs_type_info_dtor(slots[i].ptr, 1, slots[i].ti);
-            }
-
-            ecs_os_free(slots[i].ptr);
-        }
-
+        ecs_value_fini(slots[i].world, &slots[i].value);
         slots[i] = (ecs_script_computed_t){0};
     }
 }
