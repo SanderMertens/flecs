@@ -23046,12 +23046,11 @@ void flecs_sparse_shrink(
 int64_t ecs_stack_allocator_alloc_count = 0;
 int64_t ecs_stack_allocator_free_count = 0;
 
-static ecs_stack_page_t* flecs_stack_page_new(uint32_t page_id) {
+static ecs_stack_page_t* flecs_stack_page_new(void) {
     ecs_stack_page_t *result = ecs_os_malloc(
         FLECS_STACK_PAGE_OFFSET + FLECS_STACK_PAGE_SIZE);
     result->data = ECS_OFFSET(result, FLECS_STACK_PAGE_OFFSET);
     result->next = NULL;
-    result->id = page_id + 1;
     result->sp = 0;
     ecs_os_linc(&ecs_stack_allocator_alloc_count);
     return result;
@@ -23097,7 +23096,7 @@ void* flecs_stack_alloc(
 
     ecs_stack_page_t *page = stack->tail_page;
     if (!page) {
-        page = stack->first = flecs_stack_page_new(0);
+        page = stack->first = flecs_stack_page_new();
         stack->tail_page = page;
     }
 
@@ -23111,7 +23110,7 @@ void* flecs_stack_alloc(
         if (page->next) {
             page = page->next;
         } else {
-            page = page->next = flecs_stack_page_new(page->id);
+            page = page->next = flecs_stack_page_new();
         }
 
         sp = 0;
@@ -23162,7 +23161,7 @@ ecs_stack_cursor_t* flecs_stack_get_cursor(
 
     ecs_stack_page_t *page = stack->tail_page;
     if (!page) {
-        page = stack->first = flecs_stack_page_new(0);
+        page = stack->first = flecs_stack_page_new();
         stack->tail_page = page;
     }
 
@@ -23198,7 +23197,7 @@ ecs_stack_cursor_t* flecs_stack_get_cursor_w_alloc(
 
     ecs_stack_page_t *page = stack->tail_page;
     if (!page) {
-        page = stack->first = flecs_stack_page_new(0);
+        page = stack->first = flecs_stack_page_new();
         stack->tail_page = page;
     }
 

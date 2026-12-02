@@ -11,7 +11,6 @@ typedef struct ecs_stack_page_t {
     void *data; /**< Pointer to the page data. */
     struct ecs_stack_page_t *next; /**< Next page in the list. */
     int16_t sp; /**< Current stack pointer within the page. */
-    uint32_t id; /**< Page identifier. */
 } ecs_stack_page_t;
 
 /** Cursor that marks a position in the stack allocator for later restoration. */
