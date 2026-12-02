@@ -257,14 +257,15 @@ static int flecs_meta_array_bounds_check(
     ecs_assert(cursor->scope != scope, ECS_INTERNAL_ERROR, NULL);
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_meta_op_kind_t kind = flecs_cursor_get_collection_kind(scope);
-    if (parent->ptr && kind != EcsOpPushVector) {
-        if (parent->elem >= parent->elem_count || parent->elem < 0) {
-            char *str = ecs_get_path(cursor->world, parent->type);
-            ecs_err("out of collection bounds for type '%s' (%d elements vs. size %d)", 
-                str, parent->elem + 1, parent->elem_count);
-            ecs_os_free(str);
-            return -1;
-        }
+    if (parent->elem < 0 || (parent->ptr && !scope->opaque &&
+        parent->elem >= (kind == EcsOpPushVector ? INT32_MAX /
+            flecs_cursor_get_elem_size(scope) : parent->elem_count)))
+    {
+        char *str = ecs_get_path(cursor->world, parent->type);
+        ecs_err("out of collection bounds for type '%s' (%d elements vs. size %d)", 
+            str, parent->elem + 1, parent->elem_count);
+        ecs_os_free(str);
+        return -1;
     }
 
     return 0;
@@ -1115,17 +1116,16 @@ static const char* flecs_meta_parse_elem(
         return NULL;
     }
 
-    int32_t elem = 0;
+    int64_t elem = 0;
     const char *ptr = start;
     char ch;
     while ((ch = ptr[0]) && ch != ']') {
-        if (!isdigit((unsigned char)ch)) {
+        elem = elem * 10 + ch - '0';
+        if (!isdigit((unsigned char)ch) || elem > INT32_MAX) {
             ecs_err("invalid array index in member expression");
             return NULL;
         }
 
-        elem *= 10;
-        elem += ch - '0';
         ptr ++;
     }
 
@@ -1134,7 +1134,7 @@ static const char* flecs_meta_parse_elem(
         return NULL;
     }
 
-    elem_out[0] = elem;
+    elem_out[0] = flecs_ito(int32_t, elem);
     return ptr + 1;
 }
 

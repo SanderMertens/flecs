@@ -727,7 +727,8 @@
                 "set_bitmask_long_token",
                 "set_enum_bitmask_invalid_value",
                 "push_exceeds_max_depth",
-                "pop_after_failed_push"
+                "pop_after_failed_push",
+                "vector_elem_out_of_range"
             ]
         }, {
             "id": "DeserializeFromJson",
