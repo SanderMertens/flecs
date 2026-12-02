@@ -724,7 +724,8 @@
                 "value_component_lifecycle",
                 "set_bitmask_long_token",
                 "push_exceeds_max_depth",
-                "pop_after_failed_push"
+                "pop_after_failed_push",
+                "vector_elem_out_of_range"
             ]
         }, {
             "id": "DeserializeFromJson",
