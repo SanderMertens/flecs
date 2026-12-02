@@ -836,6 +836,7 @@ void Eval_fini_w_prefab_hierarchy_w_inherited_child(void);
 void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
+void Eval_redefine_struct_owned_by_other_script(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8194,6 +8195,10 @@ bake_test_case Eval_testcases[] = {
     {
         "typed_var_w_newline_after_assign",
         Eval_typed_var_w_newline_after_assign
+    },
+    {
+        "redefine_struct_owned_by_other_script",
+        Eval_redefine_struct_owned_by_other_script
     }
 };
 
@@ -24251,7 +24256,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        826,
+        827,
         Eval_testcases,
         1,
         Eval_params
