@@ -416,7 +416,8 @@
                 "ops_struct_w_enum",
                 "ops_missing_metatype",
                 "ops_map",
-                "ops_struct_w_map"
+                "ops_struct_w_map",
+                "ops_exponential_nested_struct"
             ]
         }, {
             "id": "Cursor",
