@@ -3136,6 +3136,37 @@ void Rest_put_component_name_wo_value(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_parent_wo_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.core.Parent", NULL, &reply));
+    ecs_strbuf_reset(&reply.body);
+
+    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/entity/e", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=flecs.core.Parent", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    test_assert(ecs_get_parent(world, e) == 0);
+    test_str(ecs_get_name(world, e), "e");
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
 void Rest_command_history_offset_overflow(void) {
     ecs_world_t *world = ecs_init();
 
