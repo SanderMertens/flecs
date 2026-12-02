@@ -57679,7 +57679,9 @@ int ecs_meta_push(
     }
 
     void *ptr = flecs_meta_cursor_get_ptr(world, cursor, scope);
-    if (++ cursor->depth >= ECS_META_MAX_SCOPE_DEPTH) {
+    if (++ cursor->depth >= ECS_META_MAX_SCOPE_DEPTH ||
+        (scope->is_map && !scope->ptr && cursor->scope[0].ptr))
+    {
         goto error;
     }
 
