@@ -30,7 +30,7 @@ static int flecs_meta_serialize_scope(
         int32_t count = ecs_vec_count(&st->members);
         ecs_hashmap_t *index = flecs_name_index_new(&world->allocator);
         ecs_vec_get_t(ops, ecs_meta_op_t, first)->is.members = index;
-        for (int32_t i = 0; i < count; i ++) {
+        for (int32_t i = 0; i < count && ecs_vec_count(ops) <= INT16_MAX; i ++) {
             ecs_member_t *m = &members[i];
             int32_t cur = ecs_vec_count(ops);
             int ret;
@@ -84,6 +84,12 @@ static int flecs_meta_serialize_scope(
         .type_info = op.kind == EcsOpPushStruct ? NULL : op.type_info,
         .elem_size = array_count
     };
+    if (ecs_vec_count(ops) > INT16_MAX) {
+        ecs_err("type '%s' is too large", flecs_errstr(
+            ecs_get_path(world, op.type)));
+        return -1;
+    }
+
     ecs_vec_get_t(ops, ecs_meta_op_t, first)->op_count =
         flecs_ito(int16_t, ecs_vec_count(ops) - first);
     return 0;
@@ -315,7 +321,7 @@ void flecs_meta_type_serializer_init(
         int ret = flecs_meta_serialize_type(world, type, 0, &ops, true);
 
         if (ret != 0) {
-            ecs_vec_fini_t(NULL, &ops, ecs_meta_op_t);
+            flecs_type_serializer_dtor(&(EcsTypeSerializer){ .ops = ops });
             continue;
         }
 
