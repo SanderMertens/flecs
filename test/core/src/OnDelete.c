@@ -3681,3 +3681,25 @@ void OnDelete_delete_rel_w_dont_fragment_component_tgt(void) {
 
     ecs_fini(world);
 }
+
+void OnDelete_delete_builtin_childof(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    test_expect_abort_code(ECS_CONSTRAINT_VIOLATED);
+    ecs_delete(world, EcsChildOf);
+}
+
+void OnDelete_delete_builtin_any(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    test_expect_abort_code(ECS_CONSTRAINT_VIOLATED);
+    ecs_delete(world, EcsAny);
+}

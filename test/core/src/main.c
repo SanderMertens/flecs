@@ -1603,6 +1603,8 @@ void OnDelete_remove_all_w_on_remove_removing_other_w_stage(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage(void);
 void OnDelete_delete_rel_w_dont_fragment_component_tgt(void);
+void OnDelete_delete_builtin_childof(void);
+void OnDelete_delete_builtin_any(void);
 
 // Testsuite 'Set'
 void Set_set_empty(void);
@@ -10096,6 +10098,14 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_rel_w_dont_fragment_component_tgt",
         OnDelete_delete_rel_w_dont_fragment_component_tgt
+    },
+    {
+        "delete_builtin_childof",
+        OnDelete_delete_builtin_childof
+    },
+    {
+        "delete_builtin_any",
+        OnDelete_delete_builtin_any
     }
 };
 
@@ -19068,7 +19078,7 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        135,
+        137,
         OnDelete_testcases
     },
     {
