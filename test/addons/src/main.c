@@ -3359,11 +3359,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-<<<<<<< HEAD
-        80,
-=======
-        79,
->>>>>>> 13aa464339f591424d25099a47723ebb859b29c2
+        81,
         Rest_testcases
     },
     {
