@@ -2142,6 +2142,7 @@ void Pairs_get_target_w_dont_fragment_component_tgt_mixed(void);
 void Pairs_dont_fragment_rel_w_component_tgt(void);
 void Pairs_dont_fragment_rel_w_component_tgt_mixed(void);
 void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void);
+void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -12194,6 +12195,10 @@ bake_test_case Pairs_testcases[] = {
     {
         "exclusive_rel_w_dont_fragment_component_tgt",
         Pairs_exclusive_rel_w_dont_fragment_component_tgt
+    },
+    {
+        "exclusive_dont_fragment_rel_w_component_tgt",
+        Pairs_exclusive_dont_fragment_rel_w_component_tgt
     }
 };
 
@@ -19010,7 +19015,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        166,
+        167,
         Pairs_testcases
     },
     {
