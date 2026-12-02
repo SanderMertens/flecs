@@ -19,6 +19,14 @@ bool flecs_expr_is_type_collection(
     const ecs_world_t *world,
     ecs_entity_t type);
 
+bool flecs_value_collection_get(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    const void *ptr,
+    ecs_entity_t *elem_type,
+    const void **elems,
+    int32_t *count);
+
 bool flecs_value_array_count_mismatch(
     const ecs_world_t *world,
     ecs_entity_t dst_type,

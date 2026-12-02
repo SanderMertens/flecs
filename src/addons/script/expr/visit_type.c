@@ -1523,17 +1523,16 @@ static ecs_entity_t flecs_expr_collection_elem_type(
     const ecs_world_t *world,
     ecs_entity_t type)
 {
-    const EcsArray *array = ecs_get(world, type, EcsArray);
-    if (array) {
-        return array->type;
+    ecs_entity_t elem_type = 0;
+    const void *elems;
+    int32_t count;
+    if (!flecs_value_collection_get(
+        world, type, NULL, &elem_type, &elems, &count))
+    {
+        return 0;
     }
 
-    const EcsVector *vector = ecs_get(world, type, EcsVector);
-    if (vector) {
-        return vector->type;
-    }
-
-    return 0;
+    return elem_type;
 }
 
 static bool flecs_expr_is_concat_type(
