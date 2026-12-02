@@ -81,17 +81,6 @@ void flecs_value_vec_splice(
     const void *src,
     int32_t src_count);
 
-void flecs_value_map_insert(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const void *value);
-
-bool flecs_value_map_remove(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key);
-
 const char* flecs_script_parse_expr(
     ecs_parser_t *parser,
     const char *pos,
