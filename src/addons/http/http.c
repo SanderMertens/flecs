@@ -1431,6 +1431,11 @@ int ecs_http_server_http_request(
         return -1;
     }
 
+    bool lock = srv->lock && !srv->dispatch_depth;
+    if (lock) {
+        ecs_os_mutex_lock(srv->lock);
+    }
+
     http_purge_request_cache(srv, false);
 
     ecs_http_request_entry_t *entry = 
@@ -1442,6 +1447,10 @@ int ecs_http_server_http_request(
     }
 
     ecs_os_free(res);
+
+    if (lock) {
+        ecs_os_mutex_unlock(srv->lock);
+    }
 
     return (reply_out->code >= 400) ? -1 : 0;
 }

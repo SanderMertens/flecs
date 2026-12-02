@@ -565,6 +565,7 @@
                 "invalid_send_queue_wait",
                 "send_queue_wait_over_1s",
                 "cached_reply_status_after_purge",
+                "in_process_request_locks_cache",
                 "fini_in_request"
             ]
         }, {
