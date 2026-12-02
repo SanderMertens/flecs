@@ -594,6 +594,7 @@ void Rest_put_component_copy_illegal(void);
 void Rest_put_component_copy_ctor_illegal(void);
 void Rest_put_component_script(void);
 void Rest_put_component_ctor_illegal(void);
+void Rest_set_twice_releases_server(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2884,6 +2885,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_ctor_illegal",
         Rest_put_component_ctor_illegal
+    },
+    {
+        "set_twice_releases_server",
+        Rest_set_twice_releases_server
     }
 };
 
@@ -3344,7 +3349,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        78,
+        79,
         Rest_testcases
     },
     {
