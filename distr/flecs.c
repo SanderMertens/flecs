@@ -28137,7 +28137,6 @@ int flecs_json_serialize_iter_result(
 
 void flecs_json_serialize_field(
     const ecs_world_t *world,
-    const ecs_iter_t *it,
     const ecs_query_t *q,
     int field,
     ecs_strbuf_t *buf,
@@ -47801,7 +47800,6 @@ typedef struct {
     ecs_vec_t ids;
     ecs_map_t anonymous_ids;
     ecs_map_t missing_reflection;
-    const char *expr;
 } ecs_from_json_ctx_t;
 
 static void flecs_from_json_ctx_init(
@@ -48109,7 +48107,7 @@ static const char* flecs_json_deser_components(
     ecs_json_token_t token_kind;
     char token[ECS_MAX_TOKEN_SIZE];
 
-    const char *expr = ctx->expr, *lah;
+    const char *expr = desc->expr, *lah;
 
     json = flecs_json_expect(json, JsonObjectOpen, token, desc);
     if (!json) {
@@ -48227,7 +48225,7 @@ static const char* flecs_entity_from_json(
 {
     ecs_json_token_t token_kind;
     char token[ECS_MAX_TOKEN_SIZE];
-    const char *expr = ctx->expr;
+    const char *expr = desc->expr;
     static const char *fields[] = {
         "parent", "name", "id", "version", "has_alerts", "tags", "pairs", "components"
     };
@@ -48406,12 +48404,13 @@ const char* ecs_entity_from_json(
         desc = *desc_arg;
     }
 
-    desc.expr = json;
+    if (!desc.expr) {
+        desc.expr = json;
+    }
 
     ecs_allocator_t *a = &world->allocator;
     ecs_from_json_ctx_t ctx;
     flecs_from_json_ctx_init(a, &ctx);
-    ctx.expr = json;
 
     if (!desc.lookup_action) {
         desc.lookup_action = flecs_json_ensure_entity;
@@ -48437,14 +48436,15 @@ const char* ecs_world_from_json(
         desc = *desc_arg;
     }
 
-    desc.expr = json;
+    if (!desc.expr) {
+        desc.expr = json;
+    }
 
     ecs_allocator_t *a = &world->allocator;
     ecs_from_json_ctx_t ctx;
     flecs_from_json_ctx_init(a, &ctx);
 
-    const char *expr = json, *lah;
-    ctx.expr = expr;
+    const char *expr = desc.expr, *lah;
 
     if (!desc.lookup_action) {
         desc.lookup_action = flecs_json_ensure_entity;
@@ -52488,10 +52488,6 @@ const char* ecs_ptr_from_json(
             if (ecs_meta_set_int(&cur, number) != 0) {
                 goto error;
             }
-        } else if (token_kind == JsonNull) {
-            if (ecs_meta_set_null(&cur) != 0) {
-                goto error;
-            }
         } else if (token_kind == JsonTrue) {
             if (ecs_meta_set_bool(&cur, true) != 0) {
                 goto error;
@@ -53523,28 +53519,8 @@ char* ecs_entity_to_json(
 
 #ifdef FLECS_JSON
 
-static bool flecs_json_serialize_get_field_ctx(
-    const ecs_world_t *world,
-    const ecs_iter_t *it,
-    int32_t f,
-    ecs_json_ser_ctx_t *ser_ctx,
-    const ecs_iter_to_json_desc_t *desc)
-{
-    ecs_json_value_ser_ctx_t *value_ctx = &ser_ctx->value_ctx[f];
-    if (it->query) {
-        return flecs_json_serialize_get_value_ctx(
-            world, it->query->ids[f], value_ctx, desc);
-    } else if (it->ids[f]) {
-        return flecs_json_serialize_get_value_ctx(
-            world, it->ids[f], value_ctx, desc);
-    } else {
-        return false;
-    }
-}
-
 void flecs_json_serialize_field(
     const ecs_world_t *world,
-    const ecs_iter_t *it,
     const ecs_query_t *q,
     int field,
     ecs_strbuf_t *buf,
@@ -53553,8 +53529,8 @@ void flecs_json_serialize_field(
     flecs_json_object_push(buf);
     flecs_json_memberl(buf, "id");
 
-    flecs_json_serialize_get_field_ctx(world, it, field, ctx, NULL);
     ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
+    flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx, NULL);
 
     if (value_ctx->id_label) {
         flecs_json_string_escape_ctrl(buf, value_ctx->id_label);
@@ -53636,7 +53612,7 @@ static void flecs_json_serialize_field_info(
     int f;
     for (f = 0; f < field_count; f ++) {
         flecs_json_next(buf);
-        flecs_json_serialize_field(world, it, q, f, buf, ctx);
+        flecs_json_serialize_field(world, q, f, buf, ctx);
     }
 
     flecs_json_array_pop(buf);
@@ -54020,7 +53996,7 @@ int flecs_json_serialize_matches(
 
     if (cr) {
         ecs_table_cache_iter_t it;
-        if (cr && flecs_table_cache_iter((ecs_table_cache_t*)cr, &it, EcsTableNotEmpty)) {
+        if (flecs_table_cache_iter((ecs_table_cache_t*)cr, &it, EcsTableNotEmpty)) {
             const ecs_table_cache_elem_t *elem;
             while ((elem = flecs_table_cache_next(&it))) {
                 ecs_table_t *table = elem->table;
@@ -55227,9 +55203,8 @@ int flecs_json_serialize_iter_result_table(
         ecs_entity_t e = entities[i];
 
         if (has_this) {
-            ecs_json_this_data_t this_data_cpy = *this_data;
             if (!flecs_json_serialize_iter_this(it, parent_path,
-                &this_data_cpy, i - it->offset, buf, desc, ser_ctx))
+                this_data, i - it->offset, buf, desc, ser_ctx))
             {
                 continue;
             }

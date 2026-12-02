@@ -14,7 +14,6 @@ typedef struct {
     ecs_vec_t ids;
     ecs_map_t anonymous_ids;
     ecs_map_t missing_reflection;
-    const char *expr;
 } ecs_from_json_ctx_t;
 
 static void flecs_from_json_ctx_init(
@@ -322,7 +321,7 @@ static const char* flecs_json_deser_components(
     ecs_json_token_t token_kind;
     char token[ECS_MAX_TOKEN_SIZE];
 
-    const char *expr = ctx->expr, *lah;
+    const char *expr = desc->expr, *lah;
 
     json = flecs_json_expect(json, JsonObjectOpen, token, desc);
     if (!json) {
@@ -440,7 +439,7 @@ static const char* flecs_entity_from_json(
 {
     ecs_json_token_t token_kind;
     char token[ECS_MAX_TOKEN_SIZE];
-    const char *expr = ctx->expr;
+    const char *expr = desc->expr;
     static const char *fields[] = {
         "parent", "name", "id", "version", "has_alerts", "tags", "pairs", "components"
     };
@@ -619,12 +618,13 @@ const char* ecs_entity_from_json(
         desc = *desc_arg;
     }
 
-    desc.expr = json;
+    if (!desc.expr) {
+        desc.expr = json;
+    }
 
     ecs_allocator_t *a = &world->allocator;
     ecs_from_json_ctx_t ctx;
     flecs_from_json_ctx_init(a, &ctx);
-    ctx.expr = json;
 
     if (!desc.lookup_action) {
         desc.lookup_action = flecs_json_ensure_entity;
@@ -650,14 +650,15 @@ const char* ecs_world_from_json(
         desc = *desc_arg;
     }
 
-    desc.expr = json;
+    if (!desc.expr) {
+        desc.expr = json;
+    }
 
     ecs_allocator_t *a = &world->allocator;
     ecs_from_json_ctx_t ctx;
     flecs_from_json_ctx_init(a, &ctx);
 
-    const char *expr = json, *lah;
-    ctx.expr = expr;
+    const char *expr = desc.expr, *lah;
 
     if (!desc.lookup_action) {
         desc.lookup_action = flecs_json_ensure_entity;

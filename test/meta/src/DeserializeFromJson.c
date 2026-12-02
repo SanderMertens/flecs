@@ -9144,3 +9144,39 @@ void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void) {
 
     ecs_fini(world);
 }
+
+static char *deser_last_error;
+
+static void deser_log_capture(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg)
+{
+    (void)file;
+    (void)line;
+    if (level == -3 && !deser_last_error) {
+        deser_last_error = ecs_os_strdup(msg);
+    }
+}
+
+void DeserializeFromJson_error_position_in_desc_expr(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    const char *doc = "{}\n{\"tags\": 5}";
+    ecs_from_json_desc_t desc = { .name = "doc", .expr = doc };
+
+    ecs_os_api_log_t prev_log = ecs_os_api.log_;
+    ecs_os_api.log_ = deser_log_capture;
+    const char *r = ecs_entity_from_json(world, e, &doc[3], &desc);
+    ecs_os_api.log_ = prev_log;
+
+    test_assert(r == NULL);
+    test_assert(deser_last_error != NULL);
+    test_assert(!ecs_os_strncmp(deser_last_error, "2: ", 3));
+    ecs_os_free(deser_last_error);
+
+    ecs_fini(world);
+}
