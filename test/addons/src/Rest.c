@@ -2986,3 +2986,25 @@ void Rest_script_save_file_open_fails(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_get_world_stats_missing_period(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t period = ecs_entity(world, {
+        .parent = ecs_id(FlecsStats), .name = "PeriodFoo" });
+    test_assert(!ecs_has_pair(world, EcsWorld, ecs_id(EcsWorldStats), period));
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/stats/world?period=Foo", NULL, &reply));
+    test_int(reply.code, 404);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
