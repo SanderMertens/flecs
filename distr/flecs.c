@@ -73884,12 +73884,14 @@ static int flecs_script_update_parse(
     ecs_os_free(s->error);
     s->error = NULL;
 
-    if (s->script) {
+    ecs_script_t *old = s->script;
+    s->script = NULL;
+    if (old) {
 #ifdef FLECS_SCRIPT_ASYNC
-        flecs_script_async_tasks_free(
-            &flecs_script_impl(s->script)->async_tasks);
+        flecs_script_async_tasks_free(&flecs_script_impl(old)->async_tasks);
 #endif
-        ecs_script_free(s->script);
+        ecs_script_free(old);
+        s = ecs_ensure(world, e, EcsScript);
     }
 
     flecs_script_runtime_error_reset(flecs_script_runtime_get(world));

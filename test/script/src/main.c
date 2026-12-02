@@ -3488,6 +3488,7 @@ void Query_reactive_bind_src(void);
 void Query_reactive_bind_first(void);
 void Query_comments_and_strings(void);
 void Query_nested_braces(void);
+void Query_update_script_w_query(void);
 void Query_many_queries_after_large_prefix(void);
 
 // Testsuite 'Reactivity'
@@ -18671,6 +18672,10 @@ bake_test_case Query_testcases[] = {
         Query_nested_braces
     },
     {
+        "update_script_w_query",
+        Query_update_script_w_query
+    },
+    {
         "many_queries_after_large_prefix",
         Query_many_queries_after_large_prefix
     }
@@ -24568,7 +24573,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        53,
+        54,
         Query_testcases,
         1,
         Query_params
