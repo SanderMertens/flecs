@@ -11868,3 +11868,26 @@ void Reactivity_reactive_cycle_terminates(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_delete_component_used_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){1});
+    test_assert(ecs_script(world, { .code = "struct Label(s: string, n: f32)" }));
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .code = "a { Label: {s: \"hello\", n: b[Mass].value} }" }));
+
+    ecs_delete(world, ecs_lookup(world, "Label"));
+    ecs_log_set_level(-4);
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){5});
+
+    ecs_fini(world);
+}

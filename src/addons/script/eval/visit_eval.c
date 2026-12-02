@@ -492,6 +492,11 @@ int flecs_script_eval_id_elem(
         return -1;
     }
 
+    if (result && !ecs_is_alive(v->world, result)) {
+        flecs_script_eval_error(v, node, "id element is no longer alive");
+        return -1;
+    }
+
     elem[0] = result;
     return 0;
 }

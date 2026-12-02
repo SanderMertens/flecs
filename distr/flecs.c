@@ -98830,6 +98830,11 @@ int flecs_script_eval_id_elem(
         return -1;
     }
 
+    if (result && !ecs_is_alive(v->world, result)) {
+        flecs_script_eval_error(v, node, "id element is no longer alive");
+        return -1;
+    }
+
     elem[0] = result;
     return 0;
 }
@@ -120294,8 +120299,17 @@ static inline int flecs_ir_id_get(
     const void *node,
     ecs_id_t *out)
 {
+    ecs_world_t *world = vm->v.world;
     if (!desc->dynamic) {
         *out = desc->eval;
+        if ((desc->first_eval && !ecs_is_alive(world, desc->first_eval)) ||
+            (desc->second_eval && !ecs_is_alive(world, desc->second_eval)))
+        {
+            flecs_script_eval_error(&vm->v, node,
+                "id element is no longer alive");
+            return -1;
+        }
+
         return 0;
     }
 
@@ -120305,7 +120319,9 @@ static inline int flecs_ir_id_get(
         ecs_entity_t first = desc->first_symbol != -1
             ? flecs_script_symbol_entity(&vm->v, desc->first_symbol)
             : desc->first_eval;
-        if (first && first != EcsWildcard && first != EcsAny) {
+        if (first && first != EcsWildcard && first != EcsAny &&
+            ecs_is_alive(world, first))
+        {
             if (!desc->has_second) {
                 *out = desc->flag | first;
                 return 0;
@@ -120315,7 +120331,9 @@ static inline int flecs_ir_id_get(
                 ecs_entity_t second = desc->second_symbol != -1
                     ? flecs_script_symbol_entity(&vm->v, desc->second_symbol)
                     : desc->second_eval;
-                if (second && second != EcsWildcard && second != EcsAny) {
+                if (second && second != EcsWildcard && second != EcsAny &&
+                    ecs_is_alive(world, second))
+                {
                     *out = desc->flag | ecs_pair(first, second);
                     return 0;
                 }
