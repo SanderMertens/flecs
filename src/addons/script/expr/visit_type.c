@@ -137,7 +137,7 @@ static void flecs_expr_unresolved_component_ref(
         ref->entity = src;
         ref->component = component;
         ref->is_has = is_has;
-        flecs_script_pos_to_line_col(impl->pub.code, node->pos,
+        flecs_script_pos_to_line_col(impl, node->pos,
             &ref->line, &ref->column);
     }
 }
