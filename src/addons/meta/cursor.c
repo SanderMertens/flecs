@@ -758,32 +758,9 @@ static int flecs_meta_map_ensure_key(
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_map_t *map = flecs_meta_cursor_get_ptr(cursor->world, cursor, parent);
     ecs_assert(map != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_map_init_if(map, NULL);
-
     const ecs_type_info_t *vti = scope->ops[0].type_info;
     ecs_assert(vti != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    void *ptr;
-    if (vti->size <= ECS_SIZEOF(ecs_map_val_t)) {
-        ptr = val;
-    } else {
-        if (!*val) {
-            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(vti->size);
-        }
-
-        ptr = (void*)(uintptr_t)*val;
-    }
-
-    if (count != ecs_map_count(map)) {
-        if (vti->hooks.ctor) {
-            vti->hooks.ctor(ptr, 1, vti);
-        }
-    }
-
-    scope->ptr = ptr;
-
+    scope->ptr = flecs_meta_map_ensure(map, key, vti);
     return 0;
 }
 
@@ -1234,26 +1211,70 @@ void flecs_meta_map_clear(
         return;
     }
 
-    bool is_alloc = value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     ecs_map_iter_t it = ecs_map_iter(map);
     while (ecs_map_next(&it)) {
-        void *ptr;
-        if (is_alloc) {
-            ptr = ecs_map_ptr(&it);
-        } else {
-            ptr = &it.res[1];
-        }
-
+        void *ptr = flecs_meta_map_elem_ptr(value_ti->size, &it.res[1]);
         if (value_ti->hooks.dtor) {
             value_ti->hooks.dtor(ptr, 1, value_ti);
         }
 
-        if (is_alloc) {
+        if (ptr != &it.res[1]) {
             ecs_os_free(ptr);
         }
     }
 
     ecs_map_clear(map);
+}
+
+void* flecs_meta_map_elem_ptr(
+    ecs_size_t size,
+    ecs_map_val_t *val)
+{
+    return size > ECS_SIZEOF(ecs_map_val_t) ? (void*)(uintptr_t)*val : val;
+}
+
+void* flecs_meta_map_ensure(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti)
+{
+    ecs_map_init_if(map, NULL);
+    int32_t count = ecs_map_count(map);
+    ecs_map_val_t *val = ecs_map_ensure(map, key);
+    if (count != ecs_map_count(map)) {
+        if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
+            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(value_ti->size);
+        }
+
+        if (value_ti->hooks.ctor) {
+            value_ti->hooks.ctor(
+                flecs_meta_map_elem_ptr(value_ti->size, val), 1, value_ti);
+        }
+    }
+
+    return flecs_meta_map_elem_ptr(value_ti->size, val);
+}
+
+void flecs_meta_map_remove(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti)
+{
+    ecs_map_val_t *val = ecs_map_is_init(map) ? ecs_map_get(map, key) : NULL;
+    if (!val) {
+        return;
+    }
+
+    void *ptr = flecs_meta_map_elem_ptr(value_ti->size, val);
+    if (value_ti->hooks.dtor) {
+        value_ti->hooks.dtor(ptr, 1, value_ti);
+    }
+
+    if (ptr != val) {
+        ecs_os_free(ptr);
+    }
+
+    ecs_map_remove(map, key);
 }
 
 int ecs_meta_push(
