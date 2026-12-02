@@ -2754,6 +2754,7 @@ void Expr_string_w_escaped_single_quote(void);
 void Expr_conditional_w_comment_in_vector(void);
 void Expr_vector_add_struct_overlapping_members(void);
 void Expr_entity_has_func_w_0(void);
+void Expr_parse_eval_var_type_changed(void);
 void Expr_int_overflow_shift_and_division(void);
 
 // Testsuite 'ExprAst'
@@ -15790,6 +15791,10 @@ bake_test_case Expr_testcases[] = {
         Expr_entity_has_func_w_0
     },
     {
+        "parse_eval_var_type_changed",
+        Expr_parse_eval_var_type_changed
+    },
+    {
         "int_overflow_shift_and_division",
         Expr_int_overflow_shift_and_division
     }
@@ -24455,7 +24460,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        482,
+        483,
         Expr_testcases,
         2,
         Expr_params
