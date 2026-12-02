@@ -1103,6 +1103,7 @@
                 "serialize_w_1_alert",
                 "serialize_w_2_alerts",
                 "serialize_w_child_alerts",
+                "serialize_w_non_fragmenting_child_alerts",
                 "serialize_w_severity_filter_alert",
                 "serialize_w_alerts_not_imported",
                 "serialize_w_alerts_no_message",

@@ -224,42 +224,33 @@ static int flecs_json_serialize_children_alerts(
     ecs_strbuf_t *buf,
     ecs_entity_t entity)
 {
-    ecs_query_t *q = ecs_query(ECS_CONST_CAST(ecs_world_t*, world), {
-        .terms = {{ .id = ecs_pair(EcsChildOf, entity) }}
-    });
-
-    ecs_iter_t it = ecs_query_iter(world, q);
-    while (ecs_query_next(&it)) {
-        EcsAlertsActive *alerts = ecs_table_get_id(
-            world, it.table, ecs_id(EcsAlertsActive), it.offset);
-
+    ecs_iter_t it = ecs_children(world, entity);
+    while (ecs_children_next(&it)) {
         int32_t i;
         for (i = 0; i < it.count; i ++) {
             ecs_entity_t child = it.entities[i];
+            const EcsAlertsActive *alerts = ecs_get(
+                world, child, EcsAlertsActive);
             if (alerts) {
                 if (flecs_json_serialize_entity_alerts(
-                    world, buf, child, &alerts[i], false))
+                    world, buf, child, alerts, false))
                 {
-                    goto error;
+                    return -1;
                 }
             }
 
-            ecs_record_t *r = flecs_entities_get(world, it.entities[i]);
+            ecs_record_t *r = flecs_entities_get(world, child);
             if (r->row & EcsEntityIsTraversable) {
                 if (flecs_json_serialize_children_alerts(
                     world, buf, child))
                 {
-                    goto error;
+                    return -1;
                 }
             }
         }
     }
 
-    ecs_query_fini(q);
-
     return 0;
-error:
-    return -1;
 }
 #endif
 
