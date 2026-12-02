@@ -959,6 +959,10 @@
                 "large_string_to_int_no_leak",
                 "large_member_name_strict_no_leak",
                 "entity_large_name_w_unknown_escape_no_leak",
+                "entity_pair_key_w_value_target",
+                "entity_value_pair_component",
+                "entity_value_pair_tag",
+                "ser_deser_value_pair_component",
                 "error_position_in_desc_expr"
             ]
         }, {
@@ -1165,6 +1169,7 @@
                 "serialize_w_allow_blacklist",
                 "serialize_w_partial_blacklist",
                 "serialize_value_pair",
+                "serialize_value_pair_component",
                 "serialize_parent_component",
                 "serialize_w_quote_in_name",
                 "serialize_w_backslash_in_name",

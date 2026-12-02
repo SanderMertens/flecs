@@ -930,6 +930,10 @@ void DeserializeFromJson_large_string_unterminated_no_leak(void);
 void DeserializeFromJson_large_string_to_int_no_leak(void);
 void DeserializeFromJson_large_member_name_strict_no_leak(void);
 void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void);
+void DeserializeFromJson_entity_pair_key_w_value_target(void);
+void DeserializeFromJson_entity_value_pair_component(void);
+void DeserializeFromJson_entity_value_pair_tag(void);
+void DeserializeFromJson_ser_deser_value_pair_component(void);
 void DeserializeFromJson_error_position_in_desc_expr(void);
 
 // Testsuite 'SerializeToJson'
@@ -1132,6 +1136,7 @@ void SerializeEntityToJson_serialize_w_blacklist(void);
 void SerializeEntityToJson_serialize_w_allow_blacklist(void);
 void SerializeEntityToJson_serialize_w_partial_blacklist(void);
 void SerializeEntityToJson_serialize_value_pair(void);
+void SerializeEntityToJson_serialize_value_pair_component(void);
 void SerializeEntityToJson_serialize_parent_component(void);
 void SerializeEntityToJson_serialize_w_quote_in_name(void);
 void SerializeEntityToJson_serialize_w_backslash_in_name(void);
@@ -5335,6 +5340,22 @@ bake_test_case DeserializeFromJson_testcases[] = {
         DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak
     },
     {
+        "entity_pair_key_w_value_target",
+        DeserializeFromJson_entity_pair_key_w_value_target
+    },
+    {
+        "entity_value_pair_component",
+        DeserializeFromJson_entity_value_pair_component
+    },
+    {
+        "entity_value_pair_tag",
+        DeserializeFromJson_entity_value_pair_tag
+    },
+    {
+        "ser_deser_value_pair_component",
+        DeserializeFromJson_ser_deser_value_pair_component
+    },
+    {
         "error_position_in_desc_expr",
         DeserializeFromJson_error_position_in_desc_expr
     }
@@ -6131,6 +6152,10 @@ bake_test_case SerializeEntityToJson_testcases[] = {
     {
         "serialize_value_pair",
         SerializeEntityToJson_serialize_value_pair
+    },
+    {
+        "serialize_value_pair_component",
+        SerializeEntityToJson_serialize_value_pair_component
     },
     {
         "serialize_parent_component",
@@ -8467,7 +8492,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        232,
+        236,
         DeserializeFromJson_testcases
     },
     {
@@ -8481,7 +8506,7 @@ static bake_test_suite suites[] = {
         "SerializeEntityToJson",
         NULL,
         NULL,
-        105,
+        106,
         SerializeEntityToJson_testcases
     },
     {
