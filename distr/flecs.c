@@ -46327,7 +46327,6 @@ typedef int ecs_http_socket_t;
 #endif
 
 /* Max length of request method */
-#define ECS_HTTP_METHOD_LEN_MAX (8) 
 
 /* Timeout (s) before connection purge */
 #define ECS_HTTP_CONNECTION_PURGE_TIMEOUT (1.0)
@@ -46387,7 +46386,6 @@ typedef struct ecs_http_request_entry_t {
 /* HTTP server struct */
 struct ecs_http_server_t {
     bool should_run;
-    bool running;
 
     ecs_http_socket_t sock;
     ecs_os_mutex_t lock;
@@ -46401,8 +46399,6 @@ struct ecs_http_server_t {
 
     ecs_sparse_t connections; /* sparse<http_connection_t> */
 
-    bool initialized;
-
     uint16_t port;
     const char *ipaddr;
 
@@ -46410,9 +46406,7 @@ struct ecs_http_server_t {
     double stats_timeout; /* used for periodic reporting of statistics */
 
     double request_time; /* time spent on requests in last stats interval */
-    double request_time_total; /* total time spent on requests */
     int32_t requests_processed; /* requests processed in last stats interval */
-    int32_t requests_processed_total; /* total requests processed */
     int32_t dequeue_count; /* number of dequeues in last stats interval */ 
     ecs_http_send_queue_t send_queue;
 
@@ -47651,7 +47645,6 @@ ecs_http_server_t* ecs_http_server_init(
     srv->sock = HTTP_SOCKET_INVALID;
 
     srv->should_run = false;
-    srv->initialized = true;
 
     srv->cache_timeout = desc->cache_timeout;
     srv->cache_purge_timeout = desc->cache_purge_timeout;
@@ -47710,7 +47703,6 @@ int ecs_http_server_start(
     ecs_http_server_t *srv)
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(srv->initialized, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!srv->should_run, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!srv->thread, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
@@ -47739,8 +47731,6 @@ void ecs_http_server_stop(
     ecs_http_server_t* srv) 
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(srv->initialized, ECS_INVALID_OPERATION, 
-        "cannot stop HTTP server: not initialized");
     ecs_check(srv->should_run, ECS_INVALID_PARAMETER, 
         "cannot stop HTTP server: already stopped/stopping");
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
@@ -47780,7 +47770,6 @@ void ecs_http_server_dequeue(
     ecs_ftime_t delta_time)
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(srv->initialized, ECS_INVALID_PARAMETER, NULL);
     ecs_check(srv->should_run, ECS_INVALID_PARAMETER, NULL);
     
     srv->dequeue_timeout += (double)delta_time;
@@ -47794,10 +47783,8 @@ void ecs_http_server_dequeue(
         ecs_time_measure(&t);
         int32_t request_count = http_dequeue_requests(srv, elapsed);
         srv->requests_processed += request_count;
-        srv->requests_processed_total += request_count;
         double time_spent = ecs_time_measure(&t);
         srv->request_time += time_spent;
-        srv->request_time_total += time_spent;
         srv->dequeue_count ++;
     }
 

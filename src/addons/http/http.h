@@ -34,7 +34,6 @@ typedef int ecs_http_socket_t;
 #endif
 
 /* Max length of request method */
-#define ECS_HTTP_METHOD_LEN_MAX (8) 
 
 /* Timeout (s) before connection purge */
 #define ECS_HTTP_CONNECTION_PURGE_TIMEOUT (1.0)
@@ -94,7 +93,6 @@ typedef struct ecs_http_request_entry_t {
 /* HTTP server struct */
 struct ecs_http_server_t {
     bool should_run;
-    bool running;
 
     ecs_http_socket_t sock;
     ecs_os_mutex_t lock;
@@ -108,8 +106,6 @@ struct ecs_http_server_t {
 
     ecs_sparse_t connections; /* sparse<http_connection_t> */
 
-    bool initialized;
-
     uint16_t port;
     const char *ipaddr;
 
@@ -117,9 +113,7 @@ struct ecs_http_server_t {
     double stats_timeout; /* used for periodic reporting of statistics */
 
     double request_time; /* time spent on requests in last stats interval */
-    double request_time_total; /* total time spent on requests */
     int32_t requests_processed; /* requests processed in last stats interval */
-    int32_t requests_processed_total; /* total requests processed */
     int32_t dequeue_count; /* number of dequeues in last stats interval */ 
     ecs_http_send_queue_t send_queue;
 
