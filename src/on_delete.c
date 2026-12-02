@@ -388,7 +388,7 @@ static void flecs_component_mark_for_delete(
     }
 
     /* Flag component records for deletion */
-    if (ecs_id_is_wildcard(id)) {
+    if (delete_id && ecs_id_is_wildcard(id)) {
         ecs_assert(ECS_HAS_ID_FLAG(id, PAIR), ECS_INTERNAL_ERROR, NULL);
         ecs_component_record_t *cur = cr;
         if (ECS_PAIR_SECOND(id) == EcsWildcard) {

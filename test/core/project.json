@@ -1172,7 +1172,8 @@
                 "instantiate_children_copy_prefab_variant",
                 "instantiate_children_inherit",
                 "instantiate_children_dont_inherit",
-                "instantiate_children_dont_inherit_nested"
+                "instantiate_children_dont_inherit_nested",
+                "delete_parent_after_remove_all_wildcard_target"
             ]
         }, {
             "id": "Hierarchies",
