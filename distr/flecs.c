@@ -4076,7 +4076,6 @@ struct ecs_world_t {
     ecs_component_record_t *cr_isa_wildcard;
     ecs_component_record_t *cr_childof_0;
     ecs_component_record_t *cr_childof_wildcard;
-    ecs_component_record_t *cr_identifier_name;
 
     /* Head of list that points to all non-fragmenting component ids */
     ecs_component_record_t *cr_non_fragmenting_head;
@@ -4153,9 +4152,7 @@ struct ecs_world_t {
     const char *exclusive_thread_name;   /* Name of thread with exclusive access (used for debugging) */
 
     /* -- Time management -- */
-    ecs_time_t world_start_time;     /* Timestamp of simulation start */
     ecs_time_t frame_start_time;     /* Timestamp of frame start */
-    ecs_ftime_t fps_sleep;           /* Sleep time to prevent fps overshoot */
 
     /* -- Metrics -- */
     ecs_world_info_t info;
@@ -5218,8 +5215,7 @@ static ecs_table_t* flecs_bootstrap_component_table(
     ecs_component_record_t *cr = flecs_components_ensure(
         world, ecs_pair_t(EcsIdentifier, EcsWildcard));
     cr->flags |= EcsIdOnInstantiateDontInherit;
-    world->cr_identifier_name = 
-        flecs_components_ensure(world, ecs_pair_t(EcsIdentifier, EcsName));
+    flecs_components_ensure(world, ecs_pair_t(EcsIdentifier, EcsName));
     world->cr_childof_0 = flecs_components_ensure(world, 
         ecs_pair(EcsChildOf, 0));
 
@@ -22482,9 +22478,6 @@ ecs_world_t *ecs_mini(void) {
     flecs_multi_world_init(world);
 
     world->info.time_scale = (ecs_ftime_t)1;
-    if (ecs_os_has_time()) {
-        ecs_os_get_time(&world->world_start_time);
-    }
 
     ecs_map_init(&world->prefab_child_indices, a);
 
