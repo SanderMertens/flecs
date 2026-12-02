@@ -9201,6 +9201,28 @@ void DeserializeFromJson_entity_skip_identifier_name_component(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t dst = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    ecs_delete(world, e);
+
+    char json[128];
+    ecs_os_snprintf(json, 128, "{\"tags\":[\"#%llu\"]}",
+        (unsigned long long)(e + (1ull << 32)));
+
+    const char *r = ecs_entity_from_json(world, dst, json, NULL);
+    test_assert(r != NULL);
+    test_str(r, "");
+
+    ecs_entity_t tag = e + (1ull << 32);
+    test_assert(ecs_is_alive(world, tag));
+    test_assert(ecs_has_id(world, dst, tag));
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(
