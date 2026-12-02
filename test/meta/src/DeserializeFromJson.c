@@ -9308,6 +9308,18 @@ void DeserializeFromJson_struct_malformed_json(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_ser_deser_type_kind_not_writable(void) {
+    ecs_world_t *world = ecs_init();
+
+    EcsType t = {0};
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_from_json(world, ecs_id(EcsType), &t,
+        "{\"kind\": \"StructType\"}", NULL) == NULL);
+    test_int(t.kind, 0);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(

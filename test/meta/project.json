@@ -972,6 +972,7 @@
                 "entity_skip_component_wo_reflection",
                 "entity_tag_w_invalid_id_bits",
                 "struct_malformed_json",
+                "ser_deser_type_kind_not_writable",
                 "error_position_in_desc_expr",
                 "unexpected_token_no_stdout"
             ]

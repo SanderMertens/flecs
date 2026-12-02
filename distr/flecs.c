@@ -58380,9 +58380,8 @@ int ecs_meta_set_value(
         return ecs_meta_set_value(cursor, inner);
     }
 
-    if (mt->kind == EcsPrimitiveType) {
-        const EcsPrimitive *prim = ecs_get(cursor->world, type, EcsPrimitive);
-        ecs_check(prim != NULL, ECS_INTERNAL_ERROR, NULL);
+    const EcsPrimitive *prim = ecs_get(cursor->world, type, EcsPrimitive);
+    if (mt->kind == EcsPrimitiveType && prim) {
         switch(prim->kind) {
         case EcsBool: return ecs_meta_set_bool(cursor, *(bool*)value->ptr);
         case EcsChar: return ecs_meta_set_char(cursor, *(char*)value->ptr);
@@ -58416,9 +58415,7 @@ int ecs_meta_set_value(
     } else if (mt->kind == EcsEnumType) {
         const EcsEnum *et = ecs_get(cursor->world, type, EcsEnum);
         ecs_entity_t ut = et ? et->underlying_type : 0;
-        const EcsPrimitive *prim = ut
-            ? ecs_get(cursor->world, ut, EcsPrimitive)
-            : NULL;
+        prim = ut ? ecs_get(cursor->world, ut, EcsPrimitive) : NULL;
         ecs_primitive_kind_t kind = prim ? prim->kind : EcsI32;
         switch(kind) {
         case EcsU8:  return ecs_meta_set_uint(cursor, *(uint8_t*)value->ptr);
@@ -59032,28 +59029,6 @@ static void flecs_meta_import_core_definitions(
 static void flecs_meta_import_meta_definitions(
     ecs_world_t *world)
 {
-    ecs_entity_t type_kind = ecs_enum_init(world, &(ecs_enum_desc_t){
-        .entity = ecs_entity(world, { .name = "TypeKind" }),
-        .constants = {
-            { .name = "PrimitiveType" },
-            { .name = "BitmaskType" },
-            { .name = "EnumType" },
-            { .name = "StructType" },
-            { .name = "ArrayType" },
-            { .name = "VectorType" },
-            { .name = "OpaqueType" },
-            { .name = "MapType" },
-            { .name = "ValueType" }
-        }
-    });
-
-    ecs_struct_init(world, &(ecs_struct_desc_t){
-        .entity = ecs_id(EcsType),
-        .members = {
-            { .name = "kind", .type = type_kind }
-        }
-    });
-
     ecs_entity_t primitive_kind = ecs_enum_init(world, &(ecs_enum_desc_t){
         .entity = ecs_entity(world, { .name = "PrimitiveKind" }),
         .constants = {
