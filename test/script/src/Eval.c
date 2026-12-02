@@ -26415,3 +26415,53 @@ void Eval_match_on_struct_value(void) {
 
     ecs_fini(world);
 }
+
+static void eval_abort_invalid_parameter(void) {
+    test_str(ecs_strerror(ecs_log_last_error()),
+        ecs_strerror(ECS_INVALID_PARAMETER));
+    test_abort();
+}
+
+void Eval_script_clear_not_alive_instance(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = eval_abort_invalid_parameter;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "e {}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_new(world);
+    ecs_delete(world, inst);
+
+    test_expect_abort();
+    ecs_script_clear(world, s, inst);
+}
+
+void Eval_script_update_not_alive_instance(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = eval_abort_invalid_parameter;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "e {}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_new(world);
+    ecs_delete(world, inst);
+
+    test_expect_abort();
+    ecs_script_update(world, s, inst, "e {}");
+}
