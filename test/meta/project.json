@@ -293,7 +293,8 @@
                 "direct_cycle",
                 "indirect_cycle",
                 "array_count_overflow",
-                "array_negative_count"
+                "array_negative_count",
+                "array_of_type_wo_reflection"
             ]
         }, {
             "id": "VectorTypes",
