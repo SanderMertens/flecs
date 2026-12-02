@@ -567,3 +567,66 @@ void Http_cached_reply_status_after_purge(void) {
 
     ecs_http_server_fini(srv);
 }
+
+static ecs_os_api_mutex_lock_t http_prev_lock;
+static ecs_os_api_mutex_unlock_t http_prev_unlock;
+static int32_t http_lock_depth;
+static int32_t http_lock_count;
+static int32_t http_dispatch_lock_depth;
+
+static void http_count_lock(ecs_os_mutex_t m) {
+    http_prev_lock(m);
+    http_lock_depth ++;
+    http_lock_count ++;
+}
+
+static void http_count_unlock(ecs_os_mutex_t m) {
+    http_lock_depth --;
+    http_prev_unlock(m);
+}
+
+static bool OnRequestLockDepth(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    http_dispatch_lock_depth = http_lock_depth;
+    ecs_strbuf_appendlit(&reply->body, "{}");
+    return true;
+}
+
+void Http_in_process_request_locks_cache(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27795,
+        .callback = OnRequestLockDepth,
+        .cache_timeout = 1000
+    });
+    test_assert(srv != NULL);
+
+    http_prev_lock = ecs_os_api.mutex_lock_;
+    http_prev_unlock = ecs_os_api.mutex_unlock_;
+    ecs_os_api.mutex_lock_ = http_count_lock;
+    ecs_os_api.mutex_unlock_ = http_count_unlock;
+
+    for (int i = 0; i < 2; i ++) {
+        http_lock_depth = 0;
+        http_lock_count = 0;
+        http_dispatch_lock_depth = 0;
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+        test_int(http_lock_depth, 0);
+        test_assert(http_lock_count > 0);
+        if (!i) {
+            test_int(http_dispatch_lock_depth, 1);
+        }
+    }
+
+    ecs_os_api.mutex_lock_ = http_prev_lock;
+    ecs_os_api.mutex_unlock_ = http_prev_unlock;
+
+    ecs_http_server_fini(srv);
+}
