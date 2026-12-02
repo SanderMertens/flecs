@@ -184,28 +184,21 @@ int flecs_init_type(
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
-#ifdef FLECS_DEBUG
+    const EcsComponent *c = ecs_get(world, type, EcsComponent);
+    bool existing = c && c->size;
+    if ((!c || c->size != size || c->alignment != alignment) &&
+        flecs_meta_type_locked(world, type, false))
     {
-        const ecs_type_info_t *ti = ecs_get_type_info(world, type);
-        if (ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)) {
-            const EcsType *t = ecs_get(world, type, EcsType);
-            ecs_assert(!t || t->existing,                
-                ECS_INVALID_OPERATION,
-                "cannot modify runtime type '%s' after it is in use",
-                flecs_errstr_1(ecs_get_path(world, type)));
-        }
+        return -1;
     }
-#endif
 
     EcsType *meta_type = ecs_ensure(stage, type, EcsType);
     if (meta_type->kind == 0) {
         meta_type->kind = kind;
 
-        const EcsComponent *cptr = ecs_get(world, type, EcsComponent);
-
         /* Determine if this is an existing type or a reflection-defined type 
          * (runtime type) */
-        meta_type->existing = (cptr != NULL) && (cptr->size != 0);
+        meta_type->existing = existing;
 
         /* For existing types, ensure that component has a default constructor, 
          * to prevent crashing serializers on uninitialized values. For runtime 
@@ -269,14 +262,6 @@ int flecs_init_type(
                 return -1;
             }
 
-            if (comp->size == size && comp->alignment != alignment) {
-                if (comp->alignment < alignment) {
-                    ecs_err("computed size for '%s' matches with actual type but "
-                        "alignment is different (%d vs. %d)", 
-                            ecs_get_name(world, type), alignment, comp->alignment);
-                }
-            }
-        
             meta_type->partial = comp->size != size;
         }
     }
@@ -325,7 +310,7 @@ void FlecsMetaImport(
     });
 
     ecs_observer(world, {
-        .query.terms[0] = { .id = ecs_id(EcsType) },
+        .query.terms[0] = { .id = ecs_id(EcsTypeSerializer) },
         .events = {EcsOnSet},
         .callback = flecs_rtt_init_default_hooks,
         .global_observer = true

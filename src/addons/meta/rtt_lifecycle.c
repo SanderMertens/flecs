@@ -846,11 +846,10 @@ void flecs_rtt_init_default_hooks(
     ecs_iter_t *it)
 {
     ecs_world_t *world = it->world;
-    EcsType *type_field = ecs_field(it, EcsType, 0);
 
     int i;
     for (i = 0; i < it->count; i++) {
-        EcsType *type = &type_field[i];
+        const EcsType *type = ecs_get(world, it->entities[i], EcsType);
         if (type->existing) {
             continue; /* non-rtt type. Ignore. */
         }

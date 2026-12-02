@@ -20566,16 +20566,12 @@ bool flecs_stage_is_ensure_add(
     return false;
 }
 
-#ifdef FLECS_DEBUG
 static void flecs_type_info_mark_in_use(
     const ecs_type_info_t *ti)
 {
     ecs_type_info_t *ti_mut = ECS_CONST_CAST(ecs_type_info_t*, ti);
     ti_mut->hooks.flags |= ECS_TYPE_HOOK_IN_USE;
 }
-#else
-#define flecs_type_info_mark_in_use(ti) ((void)ti)
-#endif
 
 void flecs_default_ctor(
     void *ptr, 
@@ -55856,6 +55852,11 @@ int32_t flecs_struct_inherited_count(
     ecs_entity_t struct_type,
     const EcsStruct *s);
 
+bool flecs_meta_type_locked(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    bool lock_existing);
+
 bool flecs_struct_is_derived_from(
     const ecs_world_t *world,
     ecs_entity_t derived,
@@ -59429,28 +59430,21 @@ int flecs_init_type(
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
-#ifdef FLECS_DEBUG
+    const EcsComponent *c = ecs_get(world, type, EcsComponent);
+    bool existing = c && c->size;
+    if ((!c || c->size != size || c->alignment != alignment) &&
+        flecs_meta_type_locked(world, type, false))
     {
-        const ecs_type_info_t *ti = ecs_get_type_info(world, type);
-        if (ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)) {
-            const EcsType *t = ecs_get(world, type, EcsType);
-            ecs_assert(!t || t->existing,                
-                ECS_INVALID_OPERATION,
-                "cannot modify runtime type '%s' after it is in use",
-                flecs_errstr_1(ecs_get_path(world, type)));
-        }
+        return -1;
     }
-#endif
 
     EcsType *meta_type = ecs_ensure(stage, type, EcsType);
     if (meta_type->kind == 0) {
         meta_type->kind = kind;
 
-        const EcsComponent *cptr = ecs_get(world, type, EcsComponent);
-
         /* Determine if this is an existing type or a reflection-defined type 
          * (runtime type) */
-        meta_type->existing = (cptr != NULL) && (cptr->size != 0);
+        meta_type->existing = existing;
 
         /* For existing types, ensure that component has a default constructor, 
          * to prevent crashing serializers on uninitialized values. For runtime 
@@ -59514,14 +59508,6 @@ int flecs_init_type(
                 return -1;
             }
 
-            if (comp->size == size && comp->alignment != alignment) {
-                if (comp->alignment < alignment) {
-                    ecs_err("computed size for '%s' matches with actual type but "
-                        "alignment is different (%d vs. %d)", 
-                            ecs_get_name(world, type), alignment, comp->alignment);
-                }
-            }
-        
             meta_type->partial = comp->size != size;
         }
     }
@@ -59570,7 +59556,7 @@ void FlecsMetaImport(
     });
 
     ecs_observer(world, {
-        .query.terms[0] = { .id = ecs_id(EcsType) },
+        .query.terms[0] = { .id = ecs_id(EcsTypeSerializer) },
         .events = {EcsOnSet},
         .callback = flecs_rtt_init_default_hooks,
         .global_observer = true
@@ -61303,11 +61289,10 @@ void flecs_rtt_init_default_hooks(
     ecs_iter_t *it)
 {
     ecs_world_t *world = it->world;
-    EcsType *type_field = ecs_field(it, EcsType, 0);
 
     int i;
     for (i = 0; i < it->count; i++) {
-        EcsType *type = &type_field[i];
+        const EcsType *type = ecs_get(world, it->entities[i], EcsType);
         if (type->existing) {
             continue; /* non-rtt type. Ignore. */
         }
@@ -62167,25 +62152,85 @@ static int flecs_meta_serialize_type(
     return 0;
 }
 
+static bool flecs_meta_type_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    int32_t depth)
+{
+    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
+    if (depth > ECS_META_MAX_SCOPE_DEPTH ||
+        (ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)))
+    {
+        return true;
+    }
+
+    ecs_iter_t it = ecs_each(world, EcsTypeSerializer);
+    while (ecs_each_next(&it)) {
+        const EcsTypeSerializer *s = ecs_field(&it, EcsTypeSerializer, 0);
+        for (int32_t i = 0; i < it.count; i ++) {
+            const ecs_meta_op_t *ops = ecs_vec_first(&s[i].ops);
+            int32_t j = 0, count = ecs_vec_count(&s[i].ops);
+            while (j < count && ops[j].type != type) {
+                j ++;
+            }
+
+            if (j < count && it.entities[i] != type &&
+                flecs_meta_type_in_use(world, it.entities[i], depth + 1))
+            {
+                ecs_iter_fini(&it);
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool flecs_meta_type_locked(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    bool lock_existing)
+{
+    const EcsType *t = ecs_get(world, type, EcsType);
+    if (!t || (t->existing ? !lock_existing :
+        !flecs_meta_type_in_use(world, type, 0)))
+    {
+        return false;
+    }
+
+    ecs_assert(t->existing, ECS_INVALID_OPERATION,
+        "cannot modify runtime type '%s' after it is in use",
+        flecs_errstr(ecs_get_path(world, type)));
+    ecs_err("cannot change the layout of type '%s'",
+        flecs_errstr(ecs_get_path(world, type)));
+    return true;
+}
+
 void flecs_meta_type_serializer_init(
     ecs_iter_t *it)
 {
     ecs_world_t *world = it->world;
+    const EcsType *type_ptr = ecs_field(it, EcsType, 0);
 
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t type = it->entities[i];
-        ecs_vec_t ops;
-        ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
+        const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
+        ecs_type_kind_t kind = type_ptr[i].kind;
+        if (prev && (type_ptr[i].existing ? (kind != EcsStructType &&
+            kind != EcsOpaqueType) : flecs_meta_type_in_use(world, type, 0)))
+        {
+            EcsPrimitive *p = ecs_get_mut(world, type, EcsPrimitive);
+            if (p && ecs_vec_count(&prev->ops)) {
+                p->kind = (ecs_primitive_kind_t)(ecs_vec_first_t(&prev->ops,
+                    ecs_meta_op_t)->kind - EcsOpPrimitive);
+            }
 
-        const EcsType *type_ptr = ecs_get(world, type, EcsType);
-        if (!type_ptr) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("missing reflection data for type '%s'", path);
-            ecs_os_free(path);
             continue;
         }
 
+        ecs_vec_t ops;
+        ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
         int ret = flecs_meta_serialize_type(world, type, 0, &ops, true);
 
         if (ret != 0) {
@@ -62198,7 +62243,7 @@ void flecs_meta_type_serializer_init(
             flecs_type_serializer_dtor(ptr);
         }
 
-        ptr->kind = type_ptr->kind;
+        ptr->kind = type_ptr[i].kind;
         ptr->ops = ops;
 
         ecs_modified(it->stage, type, EcsTypeSerializer);
@@ -94450,44 +94495,27 @@ static bool flecs_struct_range_equals(
     return ECS_EQ(a->min, b->min) && ECS_EQ(a->max, b->max);
 }
 
+static bool flecs_struct_member_layout_changed(
+    const ecs_member_t *existing,
+    const ecs_member_t *m)
+{
+    return existing->type != m->type || existing->count != m->count ||
+        existing->use_offset != m->use_offset ||
+        ((m->offset || m->use_offset) && existing->offset != m->offset);
+}
+
 static bool flecs_struct_member_unchanged(
     const ecs_member_t *existing,
     ecs_entity_t member_entity,
     const ecs_member_t *m,
     ecs_entity_t unit)
 {
-    if (existing->member != member_entity) {
-        return false;
-    }
-
-    if (ecs_os_strcmp(existing->name, m->name)) {
-        return false;
-    }
-
-    if (existing->type != m->type || existing->count != m->count) {
-        return false;
-    }
-
-    if (existing->unit != unit) {
-        return false;
-    }
-
-    if (existing->use_offset != m->use_offset) {
-        return false;
-    }
-
-    if ((m->offset || m->use_offset) && existing->offset != m->offset) {
-        return false;
-    }
-
-    if (!flecs_struct_range_equals(&existing->range, &m->range) ||
-        !flecs_struct_range_equals(&existing->error_range, &m->error_range) ||
-        !flecs_struct_range_equals(&existing->warning_range, &m->warning_range))
-    {
-        return false;
-    }
-
-    return true;
+    return existing->member == member_entity &&
+        !ecs_os_strcmp(existing->name, m->name) && existing->unit == unit &&
+        !flecs_struct_member_layout_changed(existing, m) &&
+        flecs_struct_range_equals(&existing->range, &m->range) &&
+        flecs_struct_range_equals(&existing->error_range, &m->error_range) &&
+        flecs_struct_range_equals(&existing->warning_range, &m->warning_range);
 }
 
 static ecs_entity_t flecs_struct_base(
@@ -94634,28 +94662,23 @@ static int flecs_add_member_to_struct(
     const char *name = m.name;
 
     if (!name) {
-        char *path = ecs_get_path(world, struct_type);
-        ecs_err("member for struct '%s' does not have a name", path);
-        ecs_os_free(path);
+        ecs_err("member for struct '%s' does not have a name",
+            flecs_errstr(ecs_get_path(world, struct_type)));
         return -1;
     }
 
     if (!m.type) {
-        char *path = ecs_get_path(world, struct_type);
-        ecs_err("member '%s.%s' does not have a type", path, name);
-        ecs_os_free(path);
+        ecs_err("member '%s.%s' does not have a type",
+            flecs_errstr(ecs_get_path(world, struct_type)), name);
         return -1;
     }
 
     flecs_meta_detect_cycles(world, m.type, struct_type);
 
     if (ecs_get_typeid(world, m.type) == 0) {
-        char *path = ecs_get_path(world, struct_type);
-        char *ent_path = ecs_get_path(world, m.type);
-        ecs_err("member '%s.%s.type' is '%s' which is not a type", 
-            path, name, ent_path);
-        ecs_os_free(path);
-        ecs_os_free(ent_path);
+        ecs_err("member '%s.%s.type' is '%s' which is not a type",
+            flecs_errstr(ecs_get_path(world, struct_type)), name,
+            flecs_errstr_1(ecs_get_path(world, m.type)));
         return -1;
     }
 
@@ -94701,15 +94724,11 @@ static int flecs_add_member_to_struct(
     int32_t i, count = ecs_vec_count(&s->members);
     int32_t inherited = flecs_struct_inherited_count(world, struct_type, s);
 
-    bool has_member = false;
-    bool unchanged = false;
     for (i = 0; i < count; i ++) {
         if (i < inherited) {
             if (!ecs_os_strcmp(name, members[i].name)) {
-                char *path = ecs_get_path(world, struct_type);
                 ecs_err("member '%s.%s' is already defined by base type",
-                    path, name);
-                ecs_os_free(path);
+                    flecs_errstr(ecs_get_path(world, struct_type)), name);
                 return -1;
             }
 
@@ -94718,47 +94737,44 @@ static int flecs_add_member_to_struct(
 
         if (member_entity && members[i].member) {
             if (members[i].member == member_entity) {
-                unchanged = flecs_struct_member_unchanged(
-                    &members[i], member_entity, &m, unit);
-                if (!unchanged) {
-                    flecs_set_struct_member(
-                        &members[i], member_entity, &m, unit);
-                }
-
                 break;
             }
-        } else {
-            if (!ecs_os_strcmp(name, members[i].name)) {
-                unchanged = flecs_struct_member_unchanged(
-                    &members[i], member_entity, &m, unit);
-                if (!unchanged) {
-                    flecs_set_struct_member(
-                        &members[i], member_entity, &m, unit);
-                }
-
-                break;
-            }
+        } else if (!ecs_os_strcmp(name, members[i].name)) {
+            break;
         }
     }
 
-    has_member = i != count;
+    bool has_member = i != count;
+    bool unchanged = has_member && flecs_struct_member_unchanged(
+        &members[i], member_entity, &m, unit);
+    if (!unchanged && (!has_member ||
+        flecs_struct_member_layout_changed(&members[i], &m)) &&
+        flecs_meta_type_locked(world, struct_type, has_member))
+    {
+        if (has_member && member_entity) {
+            const ecs_member_t *p = &members[i];
+            *ecs_get_mut(world, member_entity, EcsMember) = (EcsMember){
+                p->type, p->count, p->unit, p->offset, p->use_offset };
+        }
 
-    /* If member wasn't added yet, add a new element to vector */
+        return -1;
+    }
+
     if (!has_member) {
         ecs_assert(!flecs_struct_has_derived(world, struct_type),
             ECS_ALREADY_IN_USE, "cannot add member '%s' to struct that is "
             "the base of other structs", name);
         ecs_vec_init_if_t(&s->members, ecs_member_t);
-        ecs_member_t *elem = ecs_vec_append_t(NULL, &s->members, ecs_member_t);
-        ecs_os_zeromem(elem);
-        flecs_set_struct_member(elem, member_entity, &m, unit);
-        count ++;
+        ecs_os_zeromem(ecs_vec_append_t(NULL, &s->members, ecs_member_t));
     }
 
-    bool explicit_offset = m.offset || m.use_offset;
+    if (!unchanged) {
+        flecs_set_struct_member(ecs_vec_get_t(&s->members, ecs_member_t, i),
+            member_entity, &m, unit);
+    }
 
-    return flecs_struct_layout(
-        world, struct_type, s, explicit_offset, unchanged, deferred);
+    return flecs_struct_layout(world, struct_type, s,
+        m.offset || m.use_offset, unchanged, deferred);
 }
 
 static int flecs_struct_layout(

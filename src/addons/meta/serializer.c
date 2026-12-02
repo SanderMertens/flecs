@@ -233,25 +233,85 @@ static int flecs_meta_serialize_type(
     return 0;
 }
 
+static bool flecs_meta_type_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    int32_t depth)
+{
+    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
+    if (depth > ECS_META_MAX_SCOPE_DEPTH ||
+        (ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)))
+    {
+        return true;
+    }
+
+    ecs_iter_t it = ecs_each(world, EcsTypeSerializer);
+    while (ecs_each_next(&it)) {
+        const EcsTypeSerializer *s = ecs_field(&it, EcsTypeSerializer, 0);
+        for (int32_t i = 0; i < it.count; i ++) {
+            const ecs_meta_op_t *ops = ecs_vec_first(&s[i].ops);
+            int32_t j = 0, count = ecs_vec_count(&s[i].ops);
+            while (j < count && ops[j].type != type) {
+                j ++;
+            }
+
+            if (j < count && it.entities[i] != type &&
+                flecs_meta_type_in_use(world, it.entities[i], depth + 1))
+            {
+                ecs_iter_fini(&it);
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool flecs_meta_type_locked(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    bool lock_existing)
+{
+    const EcsType *t = ecs_get(world, type, EcsType);
+    if (!t || (t->existing ? !lock_existing :
+        !flecs_meta_type_in_use(world, type, 0)))
+    {
+        return false;
+    }
+
+    ecs_assert(t->existing, ECS_INVALID_OPERATION,
+        "cannot modify runtime type '%s' after it is in use",
+        flecs_errstr(ecs_get_path(world, type)));
+    ecs_err("cannot change the layout of type '%s'",
+        flecs_errstr(ecs_get_path(world, type)));
+    return true;
+}
+
 void flecs_meta_type_serializer_init(
     ecs_iter_t *it)
 {
     ecs_world_t *world = it->world;
+    const EcsType *type_ptr = ecs_field(it, EcsType, 0);
 
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t type = it->entities[i];
-        ecs_vec_t ops;
-        ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
+        const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
+        ecs_type_kind_t kind = type_ptr[i].kind;
+        if (prev && (type_ptr[i].existing ? (kind != EcsStructType &&
+            kind != EcsOpaqueType) : flecs_meta_type_in_use(world, type, 0)))
+        {
+            EcsPrimitive *p = ecs_get_mut(world, type, EcsPrimitive);
+            if (p && ecs_vec_count(&prev->ops)) {
+                p->kind = (ecs_primitive_kind_t)(ecs_vec_first_t(&prev->ops,
+                    ecs_meta_op_t)->kind - EcsOpPrimitive);
+            }
 
-        const EcsType *type_ptr = ecs_get(world, type, EcsType);
-        if (!type_ptr) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("missing reflection data for type '%s'", path);
-            ecs_os_free(path);
             continue;
         }
 
+        ecs_vec_t ops;
+        ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
         int ret = flecs_meta_serialize_type(world, type, 0, &ops, true);
 
         if (ret != 0) {
@@ -264,7 +324,7 @@ void flecs_meta_type_serializer_init(
             flecs_type_serializer_dtor(ptr);
         }
 
-        ptr->kind = type_ptr->kind;
+        ptr->kind = type_ptr[i].kind;
         ptr->ops = ops;
 
         ecs_modified(it->stage, type, EcsTypeSerializer);

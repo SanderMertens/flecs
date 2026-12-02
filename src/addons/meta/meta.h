@@ -151,6 +151,11 @@ int32_t flecs_struct_inherited_count(
     ecs_entity_t struct_type,
     const EcsStruct *s);
 
+bool flecs_meta_type_locked(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    bool lock_existing);
+
 bool flecs_struct_is_derived_from(
     const ecs_world_t *world,
     ecs_entity_t derived,

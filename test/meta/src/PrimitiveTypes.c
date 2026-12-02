@@ -564,3 +564,36 @@ void PrimitiveTypes_bulk_init_different_kinds(void) {
 
     ecs_fini(world);
 }
+
+void PrimitiveTypes_redefine_existing_primitive_kind(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type.size = ECS_SIZEOF(uint64_t),
+        .type.alignment = ECS_ALIGNOF(uint64_t)
+    });
+
+    test_assert(t == ecs_primitive_init(world, &(ecs_primitive_desc_t){
+        .entity = t,
+        .kind = EcsU64
+    }));
+
+    ecs_entity_t e = ecs_new(world);
+    uint64_t v = 10;
+    ecs_set_id(world, e, t, sizeof(uint64_t), &v);
+
+    ecs_log_set_level(-4);
+    ecs_set(world, t, EcsPrimitive, { .kind = EcsString });
+    ecs_log_set_level(-1);
+
+    const EcsPrimitive *p = ecs_get(world, t, EcsPrimitive);
+    test_assert(p != NULL);
+    test_int(p->kind, EcsU64);
+
+    char *json = ecs_ptr_to_json(world, t, ecs_get_id(world, e, t));
+    test_str(json, "10");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

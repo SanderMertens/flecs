@@ -1488,3 +1488,49 @@ void StructTypes_struct_w_out_of_bounds_offset_written_directly(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_retype_existing_struct_member(void) {
+    typedef struct {
+        uint64_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type.size = ECS_SIZEOF(T),
+        .type.alignment = ECS_ALIGNOF(T)
+    });
+
+    test_assert(t == ecs_struct(world, {
+        .entity = t,
+        .members = {
+            { .name = "x", .type = ecs_id(ecs_u64_t) }
+        },
+        .create_member_entities = true
+    }));
+
+    ecs_entity_t x = ecs_lookup_child(world, t, "x");
+    test_assert(x != 0);
+
+    ecs_log_set_level(-4);
+    ecs_set(world, x, EcsMember, { .type = ecs_id(ecs_string_t) });
+    ecs_log_set_level(-1);
+
+    const EcsMember *m = ecs_get(world, x, EcsMember);
+    test_assert(m != NULL);
+    test_uint(m->type, ecs_id(ecs_u64_t));
+
+    const EcsStruct *st = ecs_get(world, t, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 1);
+    test_uint(ecs_vec_first_t(&st->members, ecs_member_t)->type,
+        ecs_id(ecs_u64_t));
+
+    T value = { 10 };
+    char *json = ecs_ptr_to_json(world, t, &value);
+    test_str(json, "{\"x\":10}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
