@@ -9553,48 +9553,40 @@ const ecs_entity_t* ecs_bulk_init(
         }
     }
 
-    ecs_type_t ids;
-    ecs_table_t *table = desc->table;
-    if (!table) {
-        table = &world->store.root;
+    ecs_table_t *table = &world->store.root;
+    bool use_table = desc->table && desc->table->type.count;
+
+    ecs_table_diff_builder_t diff = ECS_TABLE_DIFF_INIT;
+    flecs_table_diff_builder_init(world, &diff);
+
+    int32_t i;
+    if (use_table) {
+        const ecs_type_t *type = &desc->table->type;
+        for (i = 0; i < type->count; i ++) {
+            table = flecs_find_table_add(world, table, type->array[i], &diff);
+        }
+        ecs_assert(table == desc->table, ECS_INTERNAL_ERROR, NULL);
     }
 
-    if (!table->type.count) {
-        ecs_table_diff_builder_t diff = ECS_TABLE_DIFF_INIT;
-        flecs_table_diff_builder_init(world, &diff);
-
-        int32_t i = 0;
-        ecs_id_t component;
-        while ((component = desc->ids[i])) {
+    i = 0;
+    ecs_id_t component;
+    while ((component = desc->ids[i])) {
+        if (!use_table) {
             table = flecs_find_table_add(world, table, component, &diff);
-            i ++;
         }
-
-        ids.array = ECS_CONST_CAST(ecs_id_t*, desc->ids);
-        ids.count = i;
-
-        ecs_table_diff_t table_diff;
-        flecs_table_diff_build_noalloc(&diff, &table_diff);
-        flecs_bulk_new(world, table, entities, &ids, count, desc->data, true, NULL, 
-            &table_diff);
-        flecs_table_diff_builder_fini(world, &diff);
-    } else {
-        ecs_table_diff_t diff = {
-            .added.array = table->type.array,
-            .added.count = table->type.count
-        };
-
-        int32_t i = 0;
-        while ((desc->ids[i])) {
-            i ++;
-        }
-
-        ids.array = ECS_CONST_CAST(ecs_id_t*, desc->ids);
-        ids.count = i;
-
-        flecs_bulk_new(world, table, entities, &ids, count, desc->data, true, NULL, 
-            &diff);
+        i ++;
     }
+
+    ecs_type_t ids = {
+        .array = ECS_CONST_CAST(ecs_id_t*, desc->ids),
+        .count = i
+    };
+
+    ecs_table_diff_t table_diff;
+    flecs_table_diff_build_noalloc(&diff, &table_diff);
+    flecs_bulk_new(world, table, entities, &ids, count, desc->data, true, NULL, 
+        &table_diff);
+    flecs_table_diff_builder_fini(world, &diff);
 
     if (!sparse_count) {
         return entities;
