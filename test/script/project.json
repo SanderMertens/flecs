@@ -4731,6 +4731,7 @@
                 "query_sparse",
                 "script_reload_parse_error",
                 "cd_from_script",
+                "session_not_writable_from_script",
                 "keyboard_event_var_arg"
             ]
         }, {
