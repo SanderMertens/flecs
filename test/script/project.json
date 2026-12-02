@@ -2181,7 +2181,8 @@
                 "invalid_char_escape",
                 "call_literal",
                 "fn_body_scope_too_deep",
-                "nested_script_too_deep"
+                "nested_script_too_deep",
+                "expr_freed_on_parse_error"
             ]
         }, {
             "id": "Format",
