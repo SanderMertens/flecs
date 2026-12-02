@@ -3172,12 +3172,7 @@ int flecs_script_type_assign_target(
     if (flecs_script_type_assign_is_component(t, node)) {
         int result = flecs_script_type_assign_component(t, node, &var_type);
         if (result) {
-            if (result == 1) {
-                node->node.skip = true;
-                return 0;
-            }
-
-            return -1;
+            return result;
         }
 
         if (t->fn_node) {

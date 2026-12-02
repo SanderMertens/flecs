@@ -1219,6 +1219,7 @@ void AsyncBlock_assign_component_inherited(void);
 void AsyncBlock_assign_component_notifies(void);
 void AsyncBlock_assign_component_missing(void);
 void AsyncBlock_error_assign_component_unresolved(void);
+void AsyncBlock_error_assign_component_unresolved_entity(void);
 void AsyncBlock_next_frame(void);
 void AsyncBlock_delay(void);
 void AsyncBlock_delay_large_step(void);
@@ -9713,6 +9714,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "error_assign_component_unresolved",
         AsyncBlock_error_assign_component_unresolved
+    },
+    {
+        "error_assign_component_unresolved_entity",
+        AsyncBlock_error_assign_component_unresolved_entity
     },
     {
         "next_frame",
@@ -24348,7 +24353,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        209,
+        210,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params

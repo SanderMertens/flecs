@@ -1241,6 +1241,7 @@
                 "assign_component_notifies",
                 "assign_component_missing",
                 "error_assign_component_unresolved",
+                "error_assign_component_unresolved_entity",
                 "next_frame",
                 "delay",
                 "delay_large_step",

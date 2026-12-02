@@ -9921,6 +9921,25 @@ void AsyncBlock_error_assign_component_unresolved(void) {
     ecs_fini(world);
 }
 
+void AsyncBlock_error_assign_component_unresolved_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+
+    const char *scripts[] = {
+        HEAD "struct Pos(x: f32)\nasync { missing[Pos].x = 1 }",
+        HEAD "struct Pos(x: f32)\np {}\nasync { p.missing[Pos].x = 1 }",
+        HEAD "struct Pos(x: f32)\np {}\nasync { p.missing[Pos] = {1} }",
+    };
+
+    for (int32_t i = 0; i < 3; i ++) {
+        test_assert(ecs_script_run_w_desc(
+            world, NULL, scripts[i], &ir_desc, NULL) != 0);
+    }
+
+    ecs_fini(world);
+}
+
 void AsyncBlock_to_str_emit_call_break(void) {
     ecs_world_t *world = ecs_init();
 
