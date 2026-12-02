@@ -37,8 +37,6 @@ static bool flecs_query_member_cmp(
     int32_t row, end = range.count;
     if (end) {
         end += range.offset;
-    } else {
-        end = ecs_table_count(range.table);
     }
 
     void *data;

@@ -4742,7 +4742,6 @@ typedef struct ecs_query_op_profile_t {
 /* Trivial query iterator context. */
 typedef struct ecs_query_trivial_ctx_t {
     ecs_table_cache_iter_t it;
-    const ecs_table_record_t *tr;
     int32_t start_from;
     int32_t first_to_eval;
 } ecs_query_trivial_ctx_t;
