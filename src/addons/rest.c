@@ -574,7 +574,7 @@ static bool flecs_rest_script(
         ecs_strbuf_appendlit(&reply->body, "\"changed\": ");
         if (s->filename) {
             bool file_is_same;
-            char *file_code = flecs_load_from_file(s->filename);
+            char *file_code = flecs_load_from_file(s->filename, NULL);
             if (!file_code) {
                 file_is_same = code[0] == '\0';
             } else {

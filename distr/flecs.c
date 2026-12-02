@@ -4602,7 +4602,13 @@ int flecs_id_qsort_cmp(
 
 /* Load file contents into string */
 char* flecs_load_from_file(
-    const char *filename);
+    const char *filename,
+    ecs_size_t *size);
+
+int flecs_save_to_file(
+    const char *filename,
+    const void *data,
+    ecs_size_t size);
 
 bool flecs_strstr_i(
     const char *str,
@@ -14359,9 +14365,10 @@ char* flecs_to_snake_case(const char *str) {
 }
 
 char* flecs_load_from_file(
-    const char *filename)
+    const char *filename,
+    ecs_size_t *size_out)
 {
-    FILE* file = ecs_os_fopen(filename, "r");
+    FILE* file = ecs_os_fopen(filename, "rb");
     if (!file) {
         ecs_err("%s (%s)", ecs_os_strerror(errno), filename);
         return NULL;
@@ -14384,8 +14391,32 @@ char* flecs_load_from_file(
 
     content[size] = '\0';
     ecs_os_fclose(file);
+    if (size_out) {
+        *size_out = size;
+    }
 
     return content;
+}
+
+int flecs_save_to_file(
+    const char *filename,
+    const void *data,
+    ecs_size_t size)
+{
+    FILE *file = ecs_os_fopen(filename, "wb");
+    if (!file) {
+        ecs_err("cannot open file '%s' for writing", filename);
+        return -1;
+    }
+
+    bool written = !size || ecs_os_fwrite(data, (size_t)size, 1, file) == 1;
+    ecs_os_fclose(file);
+    if (!written) {
+        ecs_err("failed to write file '%s'", filename);
+        return -1;
+    }
+
+    return 0;
 }
 
 #define FLECS_ERRSTR_MAX (256)
@@ -28770,7 +28801,7 @@ static bool flecs_rest_script(
         ecs_strbuf_appendlit(&reply->body, "\"changed\": ");
         if (s->filename) {
             bool file_is_same;
-            char *file_code = flecs_load_from_file(s->filename);
+            char *file_code = flecs_load_from_file(s->filename, NULL);
             if (!file_code) {
                 file_is_same = code[0] == '\0';
             } else {
@@ -48509,7 +48540,7 @@ const char* ecs_world_from_json_file(
     const char *filename,
     const ecs_from_json_desc_t *desc)
 {
-    char *json = flecs_load_from_file(filename);
+    char *json = flecs_load_from_file(filename, NULL);
     if (!json) {
         ecs_err("file not found: %s", filename);
         return NULL;
@@ -70158,28 +70189,14 @@ int ecs_script_save(
         return 0;
     }
 
-    FILE *file = ecs_os_fopen(s->filename, "w");
-    if (!file) {
-        ecs_err("cannot open file '%s' for writing", s->filename);
+    const char *code = s->code ? s->code : "";
+    if (flecs_save_to_file(s->filename, code, ecs_os_strlen(code))) {
         return -1;
     }
 
-    const char *code = s->code ? s->code : "";
-    size_t len = (size_t)ecs_os_strlen(code);
-    int result = 0;
-    if (len && ecs_os_fwrite(code, len, 1, file) != 1) {
-        ecs_err("failed to write file '%s'", s->filename);
-        result = -1;
-    }
-
-    ecs_os_fclose(file);
-
-    if (!result) {
-        EcsScript *ms = ecs_get_mut(world, script, EcsScript);
-        ecs_os_strset(&ms->saved_code, code);
-    }
-
-    return result;
+    EcsScript *ms = ecs_get_mut(world, script, EcsScript);
+    ecs_os_strset(&ms->saved_code, code);
+    return 0;
 error:
     return -1;
 }
@@ -73727,7 +73744,7 @@ int ecs_script_run_file_w_desc(
     const char *filename,
     const ecs_script_eval_desc_t *desc)
 {
-    char *script = flecs_load_from_file(filename);
+    char *script = flecs_load_from_file(filename, NULL);
     if (!script) {
         return -1;
     }
@@ -74108,7 +74125,7 @@ int ecs_script_reload(
             goto error;
         }
 
-        file_code = flecs_load_from_file(s->filename);
+        file_code = flecs_load_from_file(s->filename, NULL);
         if (!file_code) {
             goto error;
         }
@@ -74188,7 +74205,7 @@ ecs_entity_t ecs_script_init(
 
     const char *script = desc->code;
     if (!script && desc->filename) {
-        script = flecs_load_from_file(desc->filename);
+        script = flecs_load_from_file(desc->filename, NULL);
         if (!script) {
             if (!desc->entity) {
                 ecs_delete(world, e);
@@ -102814,7 +102831,7 @@ static int flecs_script_include_node(
             result = -1;
         }
     } else {
-        char *code = flecs_load_from_file(resolved);
+        char *code = flecs_load_from_file(resolved, NULL);
         if (!code) {
             flecs_script_eval_error(v, node,
                 "failed to load include '%s'", resolved);
@@ -123910,18 +123927,7 @@ int ecs_shell_resource_create(
 
     char *name = flecs_asprintf("%d", ecs_vec_count(&s->resources) + 1);
     char *file = flecs_asprintf("%s/%s", s->resource_path, name);
-    FILE *f = ecs_os_fopen(file, "wb");
-    if (!f) {
-        ecs_err("failed to open resource file '%s'", file);
-        ecs_os_free(file);
-        ecs_os_free(name);
-        return -1;
-    }
-
-    bool written = !size || ecs_os_fwrite(data, (size_t)size, 1, f) == 1;
-    ecs_os_fclose(f);
-    if (!written) {
-        ecs_err("failed to write resource file '%s'", file);
+    if (flecs_save_to_file(file, data, size)) {
         ecs_os_remove(file);
         ecs_os_free(file);
         ecs_os_free(name);
@@ -123984,29 +123990,9 @@ void* ecs_shell_resource_read(
     }
 
     char *file = flecs_asprintf("%s/%s", s->resource_path, array[i].name);
-    FILE *f = ecs_os_fopen(file, "rb");
+    char *result = flecs_load_from_file(file, size);
     ecs_os_free(file);
-    if (!f) {
-        return NULL;
-    }
-
-    char *result = NULL;
-    ecs_size_t len = 0, cap = 0;
-    size_t read;
-    do {
-        if (len == cap) {
-            cap = cap ? cap * 2 : 4096;
-            result = ecs_os_realloc(result, cap);
-        }
-
-        read = ecs_os_fread(&result[len], 1, (size_t)(cap - len), f);
-        len += flecs_uto(ecs_size_t, read);
-    } while (read);
-
-    ecs_os_fclose(f);
-
-    *size = len;
-    if (content_type) {
+    if (result && content_type) {
         *content_type = array[i].content_type;
     }
 
@@ -127014,7 +127000,7 @@ static void flecs_command_script_save(
         FILE *f = ecs_os_fopen(filename, "r");
         if (f) {
             ecs_os_fclose(f);
-            char *disk = flecs_load_from_file(filename);
+            char *disk = flecs_load_from_file(filename, NULL);
             bool changed = disk && ecs_os_strcmp(disk,
                 s->saved_code ? s->saved_code : "");
             ecs_os_free(disk);

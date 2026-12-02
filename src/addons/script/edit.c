@@ -1698,28 +1698,14 @@ int ecs_script_save(
         return 0;
     }
 
-    FILE *file = ecs_os_fopen(s->filename, "w");
-    if (!file) {
-        ecs_err("cannot open file '%s' for writing", s->filename);
+    const char *code = s->code ? s->code : "";
+    if (flecs_save_to_file(s->filename, code, ecs_os_strlen(code))) {
         return -1;
     }
 
-    const char *code = s->code ? s->code : "";
-    size_t len = (size_t)ecs_os_strlen(code);
-    int result = 0;
-    if (len && ecs_os_fwrite(code, len, 1, file) != 1) {
-        ecs_err("failed to write file '%s'", s->filename);
-        result = -1;
-    }
-
-    ecs_os_fclose(file);
-
-    if (!result) {
-        EcsScript *ms = ecs_get_mut(world, script, EcsScript);
-        ecs_os_strset(&ms->saved_code, code);
-    }
-
-    return result;
+    EcsScript *ms = ecs_get_mut(world, script, EcsScript);
+    ecs_os_strset(&ms->saved_code, code);
+    return 0;
 error:
     return -1;
 }
