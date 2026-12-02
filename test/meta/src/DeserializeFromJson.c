@@ -9159,6 +9159,32 @@ void DeserializeFromJson_entity_pair_key_w_value_target(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_replace_components_of_component_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_log_set_level(-4);
+    ecs_entity_from_json(world, ecs_id(Position),
+        "{\"name\":\"Position\",\"components\":{}}", NULL);
+    ecs_log_set_level(-1);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_add_id(world, e, ecs_new(world));
+    p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(

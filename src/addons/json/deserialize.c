@@ -581,8 +581,12 @@ end:
             for (int32_t i = 0; i < type->count; i ++) {
                 ecs_id_t id = type->array[i];
                 if (!flecs_json_has_id(ctx, id)) {
-                    ecs_assert(ecs_get_target(world, e, EcsChildOf, 0)
-                        != EcsFlecsCore, ECS_INVALID_OPERATION, NULL);
+                    if (ecs_has_pair(world, e, EcsChildOf, EcsFlecsCore)) {
+                        ecs_parser_error(desc->name, expr, 0,
+                            "cannot remove components from builtin entity");
+                        json = NULL;
+                        break;
+                    }
                     ecs_remove_id(stage, e, id);
                 }
             }
