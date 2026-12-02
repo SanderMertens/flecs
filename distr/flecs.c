@@ -648,11 +648,6 @@ void ecs_table_cache_insert(
     const ecs_table_t *table,
     ecs_table_cache_hdr_t *result);
 
-void flecs_table_cache_set_column(
-    ecs_table_cache_t *cache,
-    const ecs_table_t *table,
-    int16_t column);
-
 void* ecs_table_cache_remove(
     ecs_table_cache_t *cache,
     uint64_t table_id,
@@ -41790,10 +41785,9 @@ static void flecs_table_init_columns(
             continue;
         }
 
+        ecs_assert(tr->column == cur, ECS_INTERNAL_ERROR, NULL);
         t2s[i] = cur;
         s2t[cur] = i;
-        tr->column = flecs_ito(int16_t, cur);
-        flecs_table_cache_set_column(&cr->cache, table, tr->column);
 
         columns[cur].ti = ECS_CONST_CAST(ecs_type_info_t*, ti);
         
@@ -41803,19 +41797,6 @@ static void flecs_table_init_columns(
 
         table->flags |= flecs_type_info_flags(ti);
         cur ++;
-    }
-
-    int32_t record_count = table->_->record_count;
-    for (; i < record_count; i ++) {
-        ecs_table_record_t *tr = &records[i];
-        ecs_component_record_t *cr = tr->hdr.cr;
-        ecs_id_t id = cr->id;
-        
-        if (ecs_id_is_wildcard(id)) {
-            ecs_table_record_t *first_tr = &records[tr->index];
-            tr->column = first_tr->column;
-            flecs_table_cache_set_column(&cr->cache, table, tr->column);
-        }
     }
 
     /* For debug visualization */
@@ -42437,6 +42418,19 @@ void flecs_table_init(
         cr = dst_tr[i].hdr.cr;
         ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
+        if (i < dst_count) {
+            if (cr->type_info && !(cr->flags & EcsIdSparse)) {
+                tr->column = flecs_ito(int16_t, column_count);
+                column_count ++;
+            } else {
+                tr->column = -1;
+            }
+        } else if ((i >= inherited_start) || ecs_id_is_wildcard(cr->id)) {
+            tr->column = dst_tr[tr->index].column;
+        } else {
+            tr->column = -1;
+        }
+
         ecs_table_cache_insert(&cr->cache, table, &tr->hdr);
 
         /* Claim component record so it stays alive as long as the table exists */
@@ -42456,15 +42450,6 @@ void flecs_table_init(
                 table->flags |= EcsTableHasOverrides;
             }
 #endif
-        }
-
-        /* Initialize column index (will be overwritten by init_data) */
-        tr->column = -1;
-
-        if ((i < table->type.count) && (cr->type_info != NULL)) {
-            if (!(cr->flags & EcsIdSparse)) {
-                column_count ++;
-            }
         }
 
         if (cr->id == ecs_pair(EcsIsA, EcsWildcard)) {
@@ -42491,11 +42476,7 @@ void flecs_table_init(
     flecs_table_init_data(world, table);
 
     for (i = inherited_start; i < dst_record_count; i ++) {
-        /* Base ids share the storage of the derived id they were added for */
         tr = &dst_tr[i];
-        tr->column = dst_tr[tr->index].column;
-        flecs_table_cache_set_column(&tr->hdr.cr->cache, table, tr->column);
-
         if (!ecs_id_is_wildcard(tr->hdr.cr->id)) {
             table->bloom_filter = flecs_table_bloom_filter_add(
                 table->bloom_filter, tr->hdr.cr->id);
@@ -44441,7 +44422,7 @@ void ecs_table_cache_insert(
         cache->index.allocator, &cache->records, ecs_table_cache_elem_t);
     slot->table = ECS_CONST_CAST(ecs_table_t*, table);
     slot->tr = (ecs_table_record_t*)result;
-    slot->column = -1;
+    slot->column = ((ecs_table_record_t*)result)->column;
     slot->index = ((ecs_table_record_t*)result)->index;
     slot->count = ((ecs_table_record_t*)result)->count;
 
@@ -44464,20 +44445,6 @@ void ecs_table_cache_insert(
         flecs_table_cache_swap(cache, records, cache->queryable_count, index);
         cache->queryable_count ++;
     }
-}
-
-void flecs_table_cache_set_column(
-    ecs_table_cache_t *cache,
-    const ecs_table_t *table,
-    int16_t column)
-{
-    int32_t index = flecs_table_cache_find(cache, table);
-    ecs_assert(index != -1, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_table_cache_elem_t *slot = ecs_vec_get_t(
-        &cache->records, ecs_table_cache_elem_t, index);
-    ecs_assert(slot != NULL, ECS_INTERNAL_ERROR, NULL);
-    slot->column = column;
 }
 
 static FLECS_ALWAYS_INLINE ecs_table_cache_elem_t* flecs_table_cache_get_slot(
