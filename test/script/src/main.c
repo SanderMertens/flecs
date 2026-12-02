@@ -2772,6 +2772,18 @@ void Expr_conditional_w_comment_in_vector(void);
 void Expr_entity_has_func_w_0(void);
 void Expr_parse_eval_var_type_changed(void);
 void Expr_int_overflow_shift_and_division(void);
+void Expr_cast_int_literal_to_narrower_int(void);
+void Expr_cast_out_of_range_float_to_int(void);
+void Expr_cast_float_literal_to_int_saturate_max(void);
+void Expr_cast_float_literal_to_int_saturate_min(void);
+void Expr_cast_float_literal_to_int_in_range(void);
+void Expr_cast_f32_var_to_int_saturate(void);
+void Expr_cast_f64_var_to_int_saturate(void);
+void Expr_cast_nan_to_int(void);
+void Expr_cast_float_const_to_int_saturate(void);
+void Expr_cast_int_literal_to_int_limits(void);
+void Expr_cast_int_literal_out_of_range_signed(void);
+void Expr_cast_int_literal_out_of_range_unsigned(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15876,6 +15888,54 @@ bake_test_case Expr_testcases[] = {
     {
         "int_overflow_shift_and_division",
         Expr_int_overflow_shift_and_division
+    },
+    {
+        "cast_int_literal_to_narrower_int",
+        Expr_cast_int_literal_to_narrower_int
+    },
+    {
+        "cast_out_of_range_float_to_int",
+        Expr_cast_out_of_range_float_to_int
+    },
+    {
+        "cast_float_literal_to_int_saturate_max",
+        Expr_cast_float_literal_to_int_saturate_max
+    },
+    {
+        "cast_float_literal_to_int_saturate_min",
+        Expr_cast_float_literal_to_int_saturate_min
+    },
+    {
+        "cast_float_literal_to_int_in_range",
+        Expr_cast_float_literal_to_int_in_range
+    },
+    {
+        "cast_f32_var_to_int_saturate",
+        Expr_cast_f32_var_to_int_saturate
+    },
+    {
+        "cast_f64_var_to_int_saturate",
+        Expr_cast_f64_var_to_int_saturate
+    },
+    {
+        "cast_nan_to_int",
+        Expr_cast_nan_to_int
+    },
+    {
+        "cast_float_const_to_int_saturate",
+        Expr_cast_float_const_to_int_saturate
+    },
+    {
+        "cast_int_literal_to_int_limits",
+        Expr_cast_int_literal_to_int_limits
+    },
+    {
+        "cast_int_literal_out_of_range_signed",
+        Expr_cast_int_literal_out_of_range_signed
+    },
+    {
+        "cast_int_literal_out_of_range_unsigned",
+        Expr_cast_int_literal_out_of_range_unsigned
     }
 };
 
@@ -24535,7 +24595,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        482,
+        494,
         Expr_testcases,
         2,
         Expr_params
