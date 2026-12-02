@@ -1325,7 +1325,6 @@ static void flecs_irc_compile_scope(
     flecs_irc_op(c, enter)->flags = flags;
     flecs_irc_op(c, enter)->imm.ptr = ecs_vec_first(&scope->components);
 
-    scope->parent = c->scope;
     ecs_script_scope_t *prev = c->scope;
     c->scope = scope;
 
@@ -1376,7 +1375,6 @@ static void flecs_irc_compile_function(
     ecs_script_function_node_t *node)
 {
     ecs_script_scope_t *body = node->body;
-    body->parent = NULL;
     c->force_depth ++;
     flecs_irc_compile_scope(c, body, 0);
     c->force_depth --;
