@@ -2763,6 +2763,7 @@ void Expr_conditional_w_comment_in_vector(void);
 void Expr_vector_add_struct_overlapping_members(void);
 void Expr_entity_has_func_w_0(void);
 void Expr_parse_eval_var_type_changed(void);
+void Expr_math_vector_type_arg(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15841,6 +15842,10 @@ bake_test_case Expr_testcases[] = {
     {
         "parse_eval_var_type_changed",
         Expr_parse_eval_var_type_changed
+    },
+    {
+        "math_vector_type_arg",
+        Expr_math_vector_type_arg
     }
 };
 
@@ -24540,7 +24545,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        482,
+        483,
         Expr_testcases,
         2,
         Expr_params

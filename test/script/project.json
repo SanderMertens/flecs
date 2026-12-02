@@ -2825,7 +2825,8 @@
                 "conditional_w_comment_in_vector",
                 "vector_add_struct_overlapping_members",
                 "entity_has_func_w_0",
-                "parse_eval_var_type_changed"
+                "parse_eval_var_type_changed",
+                "math_vector_type_arg"
             ]
         }, {
             "id": "ExprAst",
