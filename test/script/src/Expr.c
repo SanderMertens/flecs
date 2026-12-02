@@ -14450,3 +14450,39 @@ void Expr_long_binary_chain(void) {
 
     ecs_fini(world);
 }
+
+void Expr_interpolated_string_w_script_and_query(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    const char *expr =
+    HEAD "const x = \"{script { }}\""
+    LINE "const y = \"{new Foo { query q { Bar } }}\"";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
+
+    ecs_fini(world);
+}
+
+void Expr_index_vector_of_interpolated_strings(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *i = ecs_script_vars_define(vars, "i", ecs_i32_t);
+    *(int32_t*)i->value.ptr = 10;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    char *str = NULL;
+    ecs_value_t v = { .type = ecs_id(ecs_string_t), .ptr = &str };
+    test_assert(ecs_expr_run(world, "[\"a{$i}\", \"b\"][0]", &v, &desc) != NULL);
+    test_str(str, "a10");
+    ecs_os_free(str);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
