@@ -6190,3 +6190,22 @@ void Error_fn_body_scope_too_deep(void) {
 
     ecs_fini(world);
 }
+
+void Error_nested_script_too_deep(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 1000; i ++) {
+        ecs_strbuf_appendstr(&buf, "const s = script {\n");
+    }
+    for (int i = 0; i < 1000; i ++) {
+        ecs_strbuf_appendstr(&buf, "}\n");
+    }
+    char *code = ecs_strbuf_get(&buf);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, code, &ir_desc, NULL) != 0);
+    ecs_os_free(code);
+
+    ecs_fini(world);
+}
