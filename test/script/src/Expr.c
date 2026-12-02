@@ -14547,3 +14547,28 @@ void Expr_entity_has_func_w_0(void) {
 
     ecs_fini(world);
 }
+
+void Expr_parse_eval_var_type_changed(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_vars_define(vars, "foo", ecs_i32_t);
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = true };
+    ecs_script_t *s = ecs_expr_parse(world, "$foo", &desc);
+    test_assert(s != NULL);
+
+    ecs_script_vars_t *vars2 = ecs_script_vars_init(world);
+    ecs_script_vars_define(vars2, "foo", ecs_i64_t);
+    desc.vars = vars2;
+
+    int64_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_expr_eval(s, &ecs_value_ptr(ecs_i64_t, &v), &desc));
+
+    ecs_script_vars_fini(vars);
+    ecs_script_vars_fini(vars2);
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}
