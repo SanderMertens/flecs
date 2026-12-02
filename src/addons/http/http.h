@@ -118,6 +118,8 @@ struct ecs_http_server_t {
     ecs_http_send_queue_t send_queue;
 
     ecs_hashmap_t request_cache;
+    int32_t dispatch_depth;
+    void (*pending)(ecs_http_server_t *srv);
 };
 
 typedef struct {

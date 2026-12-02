@@ -646,7 +646,10 @@
                 "put_component_script",
                 "put_component_ctor_illegal",
                 "set_twice_releases_server",
-                "put_component_size_in_use"
+                "put_component_size_in_use",
+                "delete_rest_component_in_request",
+                "delete_rest_entity_in_request",
+                "delete_rest_component_over_socket"
             ]
         }, {
             "id": "Metrics",
