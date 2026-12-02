@@ -134002,7 +134002,12 @@ static int flecs_script_template_override_var(
         }
     }
 
-    ecs_assert(index < count, ECS_INTERNAL_ERROR, NULL);
+    if (index == count) {
+        flecs_script_eval_error(v, node,
+            "prop '%s' of template '%s' is already defined by base type",
+            node->name, ecs_get_name(v->world, template->props.type));
+        return -1;
+    }
 
     if (!node->expr) {
         flecs_script_eval_error(v, node,

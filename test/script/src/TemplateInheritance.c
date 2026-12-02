@@ -3733,3 +3733,16 @@ void TemplateInheritance_derived_refers_to_base_child(void) {
 
     ecs_fini(world);
 }
+
+void TemplateInheritance_redeclare_without_base_w_base_prop(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "template B { prop x: i32 }\n"
+        "template T : B { }\n"
+        "template T { prop x = 0 }\n",
+        &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

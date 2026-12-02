@@ -4016,6 +4016,7 @@ void TemplateInheritance_template_in_entity_scope_w_base_body(void);
 void TemplateInheritance_template_in_kind_entity_scope_w_base(void);
 void TemplateInheritance_template_in_entity_scope_w_two_bases(void);
 void TemplateInheritance_derived_refers_to_base_child(void);
+void TemplateInheritance_redeclare_without_base_w_base_prop(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -20730,6 +20731,10 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "derived_refers_to_base_child",
         TemplateInheritance_derived_refers_to_base_child
+    },
+    {
+        "redeclare_without_base_w_base_prop",
+        TemplateInheritance_redeclare_without_base_w_base_prop
     }
 };
 
@@ -24637,7 +24642,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        89,
+        90,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params
