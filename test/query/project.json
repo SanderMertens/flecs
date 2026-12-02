@@ -486,7 +486,11 @@
                 "expr_longer_than_16kb",
                 "neq_w_or",
                 "invalid_id_literal",
-                "escaped_gt_in_entity_name"
+                "escaped_gt_in_entity_name",
+                "unknown_trav_flag",
+                "unknown_trav_flag_after_flag",
+                "unknown_inout_kind",
+                "extra_trav_relationship"
             ]
         }, {
             "id": "Fuzzing",

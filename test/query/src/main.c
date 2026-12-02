@@ -480,6 +480,10 @@ void Parser_expr_longer_than_16kb(void);
 void Parser_neq_w_or(void);
 void Parser_invalid_id_literal(void);
 void Parser_escaped_gt_in_entity_name(void);
+void Parser_unknown_trav_flag(void);
+void Parser_unknown_trav_flag_after_flag(void);
+void Parser_unknown_inout_kind(void);
+void Parser_extra_trav_relationship(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -4910,6 +4914,22 @@ bake_test_case Parser_testcases[] = {
     {
         "escaped_gt_in_entity_name",
         Parser_escaped_gt_in_entity_name
+    },
+    {
+        "unknown_trav_flag",
+        Parser_unknown_trav_flag
+    },
+    {
+        "unknown_trav_flag_after_flag",
+        Parser_unknown_trav_flag_after_flag
+    },
+    {
+        "unknown_inout_kind",
+        Parser_unknown_inout_kind
+    },
+    {
+        "extra_trav_relationship",
+        Parser_extra_trav_relationship
     }
 };
 
@@ -15023,7 +15043,7 @@ static bake_test_suite suites[] = {
         "Parser",
         NULL,
         NULL,
-        304,
+        308,
         Parser_testcases
     },
     {
