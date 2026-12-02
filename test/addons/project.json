@@ -561,7 +561,8 @@
                 "request_body_in_chunks",
                 "request_not_handled",
                 "cached_reply_content_type",
-                "cached_reply_status"
+                "cached_reply_status",
+                "fini_in_request"
             ]
         }, {
             "id": "Rest",
