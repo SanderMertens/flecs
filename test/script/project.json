@@ -3590,6 +3590,7 @@
                 "comments_and_strings",
                 "nested_braces",
                 "update_script_w_query",
+                "update_script_w_query_template_and_child",
                 "many_queries_after_large_prefix"
             ]
         }, {
