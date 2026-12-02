@@ -15397,3 +15397,58 @@ void Expr_cast_int_literal_out_of_range_unsigned(void) {
 
     ecs_fini(world);
 }
+
+void Expr_math_vector_var_arg(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_entity_t type = ecs_vector(world, { .type = ecs_id(ecs_f64_t) });
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define_id(vars, "values", type);
+    ecs_vec_set_count_t(NULL, var->value.ptr, double, 2);
+    ecs_vec_get_t(var->value.ptr, double, 0)[0] = 3.0;
+    ecs_vec_get_t(var->value.ptr, double, 1)[0] = 4.0;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding
+    };
+
+    double r = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.length($values)",
+        &ecs_value_ptr(ecs_f64_t, &r), &desc) == NULL);
+
+    ecs_script_vars_fini(vars);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_vector_type_arg(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+
+    double r = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.dot([1.0, 2.0], [3.0, 4.0])",
+        &ecs_value_ptr(ecs_f64_t, &r), &desc) == NULL);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}

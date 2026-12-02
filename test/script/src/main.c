@@ -2796,6 +2796,8 @@ void Expr_cast_float_const_to_int_saturate(void);
 void Expr_cast_int_literal_to_int_limits(void);
 void Expr_cast_int_literal_out_of_range_signed(void);
 void Expr_cast_int_literal_out_of_range_unsigned(void);
+void Expr_math_vector_var_arg(void);
+void Expr_math_vector_type_arg(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16011,6 +16013,14 @@ bake_test_case Expr_testcases[] = {
     {
         "cast_int_literal_out_of_range_unsigned",
         Expr_cast_int_literal_out_of_range_unsigned
+    },
+    {
+        "math_vector_var_arg",
+        Expr_math_vector_var_arg
+    },
+    {
+        "math_vector_type_arg",
+        Expr_math_vector_type_arg
     }
 };
 
@@ -24730,7 +24740,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        494,
+        496,
         Expr_testcases,
         2,
         Expr_params
