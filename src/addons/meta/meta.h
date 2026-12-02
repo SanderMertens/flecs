@@ -112,6 +112,20 @@ void flecs_meta_map_clear(
     ecs_map_t *map,
     const ecs_type_info_t *value_ti);
 
+void* flecs_meta_map_elem_ptr(
+    ecs_size_t size,
+    ecs_map_val_t *val);
+
+void* flecs_meta_map_ensure(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti);
+
+void flecs_meta_map_remove(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti);
+
 void flecs_rtt_init_default_hooks(
     ecs_iter_t *it);
 
