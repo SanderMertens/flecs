@@ -14498,3 +14498,12 @@ void Expr_string_w_escaped_single_quote(void) {
 
     ecs_fini(world);
 }
+
+void Expr_conditional_w_comment_in_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run(world, NULL,
+        "const c = true ? [1, 2 /* ] */] : [3, 4]", NULL) == 0);
+
+    ecs_fini(world);
+}
