@@ -3721,6 +3721,7 @@ void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
 void Reactivity_reactive_cycle_terminates(void);
+void Reactivity_delete_component_used_by_script(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19595,6 +19596,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "reactive_cycle_terminates",
         Reactivity_reactive_cycle_terminates
+    },
+    {
+        "delete_component_used_by_script",
+        Reactivity_delete_component_used_by_script
     }
 };
 
@@ -24592,7 +24597,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        228,
+        229,
         Reactivity_testcases,
         1,
         Reactivity_params
