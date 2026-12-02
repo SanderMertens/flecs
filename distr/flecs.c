@@ -2269,10 +2269,6 @@ bool flecs_query_trivial_test(
 
 #ifdef FLECS_QUERY_PLANS
 
-void flecs_query_trivial_set_iter_this(
-    ecs_iter_t *it,
-    const ecs_query_run_ctx_t *ctx);
-
 /* Iterator for query plan operations with trivial terms. */
 bool flecs_query_trivial_search(
     const ecs_query_run_ctx_t *ctx,
@@ -87644,7 +87640,7 @@ void flecs_query_iter_constrain(
         /* When we're testing against an entity or table, set the $this
          * variable in advance since it won't change later on. This
          * initializes it.count, it.entities and it.table. */
-        flecs_query_trivial_set_iter_this(it, &ctx);
+        flecs_query_set_iter_this(it, &ctx);
 
         if (!query->cache) {
             if ((flags & (trivial_flags)) == trivial_flags) {
@@ -93421,32 +93417,6 @@ bool flecs_query_trivial_test(
 }
 
 #ifdef FLECS_QUERY_PLANS
-
-void flecs_query_trivial_set_iter_this(
-    ecs_iter_t *it,
-    const ecs_query_run_ctx_t *ctx)
-{
-    const ecs_var_t *var = &ctx->vars[0];
-    const ecs_table_range_t *range = &var->range;
-    ecs_table_t *table = range->table;
-    int32_t count = range->count;
-    if (table) {
-        if (!count) {
-            count = ecs_table_count(table);
-        }
-
-        it->table = table;
-        it->offset = range->offset;
-        it->count = count;
-        it->entities = ecs_table_entities(table);
-        if (it->entities) {
-            it->entities += it->offset;
-        }
-    } else if (count == 1) {
-        it->count = 1;
-        it->entities = &ctx->vars[0].entity;
-    }
-}
 
 bool flecs_query_trivial_search(
     const ecs_query_run_ctx_t *ctx,
