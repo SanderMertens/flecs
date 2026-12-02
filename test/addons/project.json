@@ -650,7 +650,8 @@
                 "put_component_size_in_use",
                 "request_commands_nested_sync",
                 "script_save_file",
-                "script_save_file_open_fails"
+                "script_save_file_open_fails",
+                "get_world_stats_missing_period"
             ]
         }, {
             "id": "Metrics",
