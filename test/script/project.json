@@ -2808,7 +2808,8 @@
                 "bitwise_not_uptr",
                 "long_binary_chain",
                 "interpolated_string_w_script_and_query",
-                "index_vector_of_interpolated_strings"
+                "index_vector_of_interpolated_strings",
+                "string_w_escaped_single_quote"
             ]
         }, {
             "id": "ExprAst",

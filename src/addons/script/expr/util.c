@@ -588,9 +588,6 @@ char* flecs_string_escape(
             if (ptr[1] == '{') { /* Escape string interpolation delimiter */
                 ch = '{';
                 ptr += 2;
-            } else if (ptr[1] == '$') { /* Escape string interpolation var */
-                ch = '$';
-                ptr += 2;
             } else {
                 int32_t len;
                 ptr = flecs_chrparse(ptr, out, &len);
