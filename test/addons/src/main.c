@@ -517,6 +517,7 @@ void Http_cached_reply_status(void);
 void Http_invalid_send_queue_wait(void);
 void Http_send_queue_wait_over_1s(void);
 void Http_cached_reply_status_after_purge(void);
+void Http_in_process_request_locks_cache(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2601,6 +2602,10 @@ bake_test_case Http_testcases[] = {
     {
         "cached_reply_status_after_purge",
         Http_cached_reply_status_after_purge
+    },
+    {
+        "in_process_request_locks_cache",
+        Http_in_process_request_locks_cache
     }
 };
 
@@ -3417,7 +3422,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        18,
+        19,
         Http_testcases
     },
     {
