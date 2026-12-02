@@ -127324,9 +127324,7 @@ static ECS_CTOR(EcsScriptRng, ptr, {
 
 static ECS_COPY(EcsScriptRng, dst, src, {
     flecs_script_rng_keep(src->impl);
-    if (dst->impl != src->impl) {
-        flecs_script_rng_free(dst->impl);
-    }
+    flecs_script_rng_free(dst->impl);
 
     dst->seed = src->seed;
     dst->impl = src->impl;
@@ -127485,7 +127483,7 @@ FLECS_SCRIPT_LERP(double)
 FLECS_SCRIPT_SMOOTHSTEP(float)
 FLECS_SCRIPT_SMOOTHSTEP(double)
 
-#define FLECS_SCRIPT_CLAMP(type)\
+#define FLECS_SCRIPT_CLAMP(type, lo, hi)\
     static void flecs_script_clamp_##type(\
         const ecs_function_ctx_t *ctx,\
         int32_t argc,\
@@ -127495,17 +127493,27 @@ FLECS_SCRIPT_SMOOTHSTEP(double)
     {\
         (void)ctx; (void)argc;\
         type *v = argv[0].ptr;\
-        type min = (type)*(double*)argv[1].ptr;\
-        type max = (type)*(double*)argv[2].ptr;\
+        double min = *(double*)argv[1].ptr;\
+        double max = *(double*)argv[2].ptr;\
         type *r = result->ptr;\
         for (int i = 0; i < elem_count; i ++) {\
-            r[i] = (v[i] < min) ? min\
-                 : (v[i] > max) ? max\
+            double x = (double)v[i];\
+            r[i] = (x < min) ? (min >= (double)(hi) ? (type)(hi) : (type)min)\
+                 : (x > max) ? (max <= (double)(lo) ? (type)(lo) : (type)max)\
                  : v[i];\
         }\
     }
 
-FLECS_SCRIPT_FOR_EACH_NUMERIC(FLECS_SCRIPT_CLAMP)
+FLECS_SCRIPT_CLAMP(int8_t, INT8_MIN, INT8_MAX)
+FLECS_SCRIPT_CLAMP(int16_t, INT16_MIN, INT16_MAX)
+FLECS_SCRIPT_CLAMP(int32_t, INT32_MIN, INT32_MAX)
+FLECS_SCRIPT_CLAMP(int64_t, INT64_MIN, INT64_MAX)
+FLECS_SCRIPT_CLAMP(uint8_t, 0, UINT8_MAX)
+FLECS_SCRIPT_CLAMP(uint16_t, 0, UINT16_MAX)
+FLECS_SCRIPT_CLAMP(uint32_t, 0, UINT32_MAX)
+FLECS_SCRIPT_CLAMP(uint64_t, 0, UINT64_MAX)
+FLECS_SCRIPT_CLAMP(float, -HUGE_VAL, HUGE_VAL)
+FLECS_SCRIPT_CLAMP(double, -HUGE_VAL, HUGE_VAL)
 
 typedef struct flecs_math_function_t {
     const char *name;
@@ -127882,11 +127890,15 @@ static double flecs_perlin2(
     double x, 
     double y) 
 {
-    int X = (int)floor(x) & 255;
-    int Y = (int)floor(y) & 255;
+    double fx = floor(x), fy = floor(y);
+    if (!isfinite(fx + fy)) {
+        return NAN;
+    }
 
-    double xf = x - floor(x);
-    double yf = y - floor(y);
+    int X = (int)fmod(fx, 256) & 255;
+    int Y = (int)fmod(fy, 256) & 255;
+    double xf = x - fx;
+    double yf = y - fy;
 
     double u = flecs_perlin_fade(xf);
     double v = flecs_perlin_fade(yf);
