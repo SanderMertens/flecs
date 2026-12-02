@@ -102020,15 +102020,21 @@ int flecs_script_compile(
         return 0;
     }
 
-    if (flecs_script_visit_include(v, impl->root) ||
-        flecs_script_visit_type(v, impl->root) ||
-        flecs_script_analyze_dependencies(v, impl->root))
-    {
+    if (flecs_script_visit_include(v, impl->root)) {
         return -1;
     }
 
-    impl->compiled = true;
-    return 0;
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(v->world);
+    bool active = rt->pending_active;
+    rt->pending_active = true;
+    impl->compiled = !flecs_script_visit_type(v, impl->root) &&
+        !flecs_script_analyze_dependencies(v, impl->root);
+    rt->pending_active = active;
+    if (!active) {
+        flecs_script_flush_pending(v->world);
+    }
+
+    return impl->compiled ? 0 : -1;
 }
 
 int flecs_script_eval(
