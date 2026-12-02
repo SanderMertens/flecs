@@ -24303,17 +24303,21 @@ void ecs_doc_set_source_location(
     }
 }
 
+static const char* flecs_doc_get(
+    const ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t kind)
+{
+    const EcsDocDescription *ptr = ecs_get_pair(
+        world, entity, EcsDocDescription, kind);
+    return ptr ? ptr->value : NULL;
+}
+
 const char* ecs_doc_get_uuid(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocUuid);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocUuid);
 }
 
 const char* ecs_doc_get_name(
@@ -24333,52 +24337,28 @@ const char* ecs_doc_get_brief(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocBrief);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocBrief);
 }
 
 const char* ecs_doc_get_detail(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocDetail);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocDetail);
 }
 
 const char* ecs_doc_get_link(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocLink);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocLink);
 }
 
 const char* ecs_doc_get_color(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocColor);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocColor);
 }
 
 const EcsDocSourceLocation* ecs_doc_get_source_location(
@@ -76563,42 +76543,32 @@ static ecs_size_t flecs_stack_memory_get(
     return result;
 }
 
-static ecs_size_t flecs_identifier_memory_get(
+static ecs_size_t flecs_string_memory_get(
     const ecs_world_t *world,
-    ecs_entity_t tag)
+    ecs_id_t id,
+    ecs_size_t size)
 {
     ecs_size_t result = 0;
-    ecs_iter_t it = ecs_each_id(world, ecs_pair_t(EcsIdentifier, tag));
+    ecs_iter_t it = ecs_each_id(world, id);
     while (ecs_each_next(&it)) {
-        EcsIdentifier *ptr = ecs_field(&it, EcsIdentifier, 0);
+        void *ptr = ecs_field_w_size(&it, flecs_itosize(size), 0);
         int32_t i, count = it.count;
         for (i = 0; i < count; i ++) {
-            if (ptr[i].value) {
-                result += ecs_os_strlen(ptr[i].value) + 1;
+            const char *value = *(char**)ECS_ELEM(ptr, size, i);
+            if (value) {
+                result += ecs_os_strlen(value) + 1;
             }
         }
     }
     return result;
 }
 
+#define flecs_identifier_memory_get(world, tag)\
+    flecs_string_memory_get(world, ecs_pair_t(EcsIdentifier, tag), ECS_SIZEOF(EcsIdentifier))
+
 #ifdef FLECS_DOC
-static ecs_size_t flecs_doc_string_memory_get(
-    const ecs_world_t *world,
-    ecs_entity_t tag)
-{
-    ecs_size_t result = 0;
-    ecs_iter_t it = ecs_each_id(world, ecs_pair_t(EcsDocDescription, tag));
-    while (ecs_each_next(&it)) {
-        EcsDocDescription *ptr = ecs_field(&it, EcsDocDescription, 0);
-        int32_t i, count = it.count;
-        for (i = 0; i < count; i ++) {
-            if (ptr[i].value) {
-                result += ecs_os_strlen(ptr[i].value) + 1;
-            }
-        }
-    }
-    return result;
-}
+#define flecs_doc_string_memory_get(world, tag)\
+    flecs_string_memory_get(world, ecs_pair_t(EcsDocDescription, tag), ECS_SIZEOF(EcsDocDescription))
 
 static ecs_size_t flecs_doc_source_location_memory_get(
     const ecs_world_t *world)
@@ -79714,19 +79684,7 @@ ecs_entity_t ecs_run(
     ecs_ftime_t delta_time,
     void *param)
 {
-    bool deferred = ecs_is_stage(world);
-    ecs_stage_t *stage = flecs_stage_from_world(&world);
-    ecs_system_t *system_data = flecs_poly_get(world, system, ecs_system_t);
-    ecs_assert(system_data != NULL, ECS_INVALID_PARAMETER, NULL);
-    if (!deferred) {
-        flecs_commands_begin(world, stage);
-    }
-    ecs_entity_t result = flecs_run_system(
-        world, stage, system, system_data, 0, 0, delta_time, param);
-    if (!deferred) {
-        flecs_commands_end(world, stage);
-    }
-    return result;
+    return ecs_run_worker(world, system, 0, 0, delta_time, param);
 }
 
 /* System deinitialization */

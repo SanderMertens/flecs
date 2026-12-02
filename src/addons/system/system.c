@@ -222,19 +222,7 @@ ecs_entity_t ecs_run(
     ecs_ftime_t delta_time,
     void *param)
 {
-    bool deferred = ecs_is_stage(world);
-    ecs_stage_t *stage = flecs_stage_from_world(&world);
-    ecs_system_t *system_data = flecs_poly_get(world, system, ecs_system_t);
-    ecs_assert(system_data != NULL, ECS_INVALID_PARAMETER, NULL);
-    if (!deferred) {
-        flecs_commands_begin(world, stage);
-    }
-    ecs_entity_t result = flecs_run_system(
-        world, stage, system, system_data, 0, 0, delta_time, param);
-    if (!deferred) {
-        flecs_commands_end(world, stage);
-    }
-    return result;
+    return ecs_run_worker(world, system, 0, 0, delta_time, param);
 }
 
 /* System deinitialization */
