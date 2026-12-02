@@ -949,7 +949,8 @@
                 "component_inheritance_each_entity",
                 "component_inheritance_base_field",
                 "component_inheritance_field_asserts",
-                "component_inheritance_virtual"
+                "component_inheritance_virtual",
+                "each_cached_up_w_this_table_constrained"
             ]
         }, {
             "id": "QueryBuilder",

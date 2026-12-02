@@ -81039,6 +81039,22 @@ static void flecs_query_cache_iter_restart(
     }
 }
 
+static void flecs_query_cache_iter_set_node(
+    ecs_iter_t *it,
+    ecs_query_cache_match_t *node)
+{
+    it->trs = node->_trs;
+    it->columns = node->base.columns;
+    it->ids = node->_ids;
+    it->sources = node->_sources;
+    it->set_fields = node->base.set_fields;
+    it->up_fields = node->_up_fields;
+
+#ifdef FLECS_DEBUG
+    it->flags |= EcsIterImmutableCacheData;
+#endif
+}
+
 /* Iterate cache for query that's entirely cached */
 bool flecs_query_is_cache_search(
     const ecs_query_run_ctx_t *ctx,
@@ -81056,20 +81072,10 @@ bool flecs_query_is_cache_search(
         return false;
     }
 
-    ecs_iter_t *it = ctx->it;
-    it->trs = node->_trs;
-    it->columns = node->base.columns;
-    it->ids = node->_ids;
-    it->sources = node->_sources;
-    it->set_fields = node->base.set_fields;
+    flecs_query_cache_iter_set_node(ctx->it, node);
 #ifdef FLECS_QUERY_PLANS
     ctx->vars[0].range.count = node->_count;
     ctx->vars[0].range.offset = node->_offset;
-#endif
-    it->up_fields = node->_up_fields;
-
-#ifdef FLECS_DEBUG
-    it->flags |= EcsIterImmutableCacheData;
 #endif
 
     return true;
@@ -81122,16 +81128,7 @@ bool flecs_query_is_cache_test(
         return false;
     }
 
-    ecs_iter_t *it = ctx->it;
-    it->trs = node->_trs;
-    it->columns = node->base.columns;
-    it->ids = node->_ids;
-    it->sources = node->_sources;
-    it->set_fields = node->base.set_fields;
-
-#ifdef FLECS_DEBUG
-    it->flags |= EcsIterImmutableCacheData;
-#endif
+    flecs_query_cache_iter_set_node(ctx->it, node);
 
     return true;
 }
@@ -81289,15 +81286,7 @@ bool flecs_query_tree_cache_search(
             qit->cur = qt->index + 1;
             qit->elem = node;
             if (node->_trs) {
-                it->trs = node->_trs;
-                it->columns = node->base.columns;
-                it->ids = node->_ids;
-                it->sources = node->_sources;
-                it->set_fields = node->base.set_fields;
-                it->up_fields = node->_up_fields;
-#ifdef FLECS_DEBUG
-                it->flags |= EcsIterImmutableCacheData;
-#endif
+                flecs_query_cache_iter_set_node(it, node);
             } else {
                 flecs_query_cache_init_mapped_fields(ctx, node);
             }

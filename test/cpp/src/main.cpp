@@ -919,6 +919,7 @@ void Query_component_inheritance_each_entity(void);
 void Query_component_inheritance_base_field(void);
 void Query_component_inheritance_field_asserts(void);
 void Query_component_inheritance_virtual(void);
+void Query_each_cached_up_w_this_table_constrained(void);
 
 // Testsuite 'QueryBuilder'
 void QueryBuilder_setup(void);
@@ -5395,6 +5396,10 @@ bake_test_case Query_testcases[] = {
     {
         "component_inheritance_virtual",
         Query_component_inheritance_virtual
+    },
+    {
+        "each_cached_up_w_this_table_constrained",
+        Query_each_cached_up_w_this_table_constrained
     }
 };
 
@@ -8976,7 +8981,7 @@ static bake_test_suite suites[] = {
         "Query",
         NULL,
         NULL,
-        179,
+        180,
         Query_testcases
     },
     {
