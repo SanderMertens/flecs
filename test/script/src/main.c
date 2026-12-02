@@ -843,6 +843,7 @@ void Eval_match_on_struct_value(void);
 void Eval_update_instance_of_script_w_entities(void);
 void Eval_script_clear_not_alive_instance(void);
 void Eval_script_update_not_alive_instance(void);
+void Eval_script_init_wo_code(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8247,6 +8248,10 @@ bake_test_case Eval_testcases[] = {
     {
         "script_update_not_alive_instance",
         Eval_script_update_not_alive_instance
+    },
+    {
+        "script_init_wo_code",
+        Eval_script_init_wo_code
     }
 };
 
@@ -24376,7 +24381,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        833,
+        834,
         Eval_testcases,
         1,
         Eval_params
