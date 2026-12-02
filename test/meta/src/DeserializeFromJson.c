@@ -9374,6 +9374,22 @@ void DeserializeFromJson_entity_skip_component_wo_reflection(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_tag_w_invalid_id_bits(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"tags\":[\"#1125899906847624\"]}", NULL) == NULL);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"tags\":[\"#99999999999999999999999\"]}", NULL) == NULL);
+    test_assert(ecs_entity_from_json(world, 0,
+        "{\"id\":1000, \"version\":70000, \"tags\":[]}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(
