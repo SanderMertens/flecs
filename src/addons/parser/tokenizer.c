@@ -127,8 +127,9 @@ static char* flecs_tokenizer_write(
     char ch)
 {
     ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (parser->token_end && dst >= parser->token_end) {
+    if (dst >= parser->token_end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, parser->pos),
             "token too long for parser storage");
@@ -361,9 +362,8 @@ static char* flecs_tokenizer_copy(
     const char *end)
 {
     ecs_size_t length = flecs_ito(ecs_size_t, end - start);
-    if (parser->token_end &&
-        (parser->token_cur + length >= parser->token_end))
-    {
+    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (parser->token_cur + length >= parser->token_end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, parser->pos),
             "token too long for parser storage");
@@ -608,6 +608,7 @@ static const char* flecs_token_scan(
                 parser->token_cur = ECS_CONST_CAST(char*, out->value);
                 out->kind = k;
                 out->value = flecs_tokens[k].spelling;
+                break;
             }
         }
 
