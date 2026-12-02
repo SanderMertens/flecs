@@ -1081,15 +1081,13 @@ typedef struct flecs_script_task_state_t {
     int32_t iteration;
 } flecs_script_task_state_t;
 
+static ECS_COMPONENT_DECLARE(flecs_script_task_state_t);
+
 static int flecs_script_task_component_serialize(
     const ecs_serializer_t *ser,
     const void *ptr)
 {
     const EcsScriptTask *data = ptr;
-    ecs_entity_t state_type = ecs_lookup(
-        ser->world, "flecs.script.task_state_t");
-    ecs_assert(state_type != 0, ECS_INTERNAL_ERROR, NULL);
-
     int32_t i, count = ecs_vec_count(&data->tasks);
     ecs_script_task_t **tasks = ecs_vec_first(&data->tasks);
     for (i = 0; i < count; i ++) {
@@ -1110,7 +1108,7 @@ static int flecs_script_task_component_serialize(
         flecs_script_pos_to_line_col(flecs_script_impl(task->script), pos,
             &state.line, &state.column);
 
-        ser->value(ser, state_type, &state);
+        ser->value(ser, ecs_id(flecs_script_task_state_t), &state);
     }
 
     return 0;
@@ -2163,7 +2161,7 @@ void flecs_script_async_import(
         }
     });
 
-    ecs_entity_t state_type = ecs_struct(world, {
+    ecs_id(flecs_script_task_state_t) = ecs_struct(world, {
         .entity = ecs_entity(world, { .name = "task_state_t" }),
         .members = {
             { .name = "script", .type = ecs_id(ecs_entity_t) },
@@ -2177,7 +2175,7 @@ void flecs_script_async_import(
 
     ecs_entity_t state_vec = ecs_vector(world, {
         .entity = ecs_entity(world, { .name = "task_state_vec_t" }),
-        .type = state_type
+        .type = ecs_id(flecs_script_task_state_t)
     });
 
     ecs_opaque(world, {
