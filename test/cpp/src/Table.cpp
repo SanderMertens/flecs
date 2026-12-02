@@ -819,3 +819,21 @@ void Table_try_get_T_missing(void) {
     test_assert(table.try_get<Velocity>() == nullptr);
     test_assert(table.try_get<Position>() != nullptr);
 }
+
+void Table_range_count_through_table_ref(void) {
+    flecs::world ecs;
+
+    ecs.entity().set<Position>({10, 20});
+    flecs::entity e = ecs.entity().set<Position>({20, 30});
+    ecs.entity().set<Position>({30, 40});
+
+    flecs::table_range range = e.range();
+    const flecs::table& table = range;
+
+    test_int(range.count(), 1);
+    test_int(table.count(), 1);
+
+    const Position *p = table.get<Position>();
+    test_int(p[0].x, 20);
+    test_int(p[0].y, 30);
+}
