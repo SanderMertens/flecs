@@ -1092,9 +1092,9 @@ static void flecs_table_dtor_all(
     for (i = 0; i < count; i ++) {
         ecs_entity_t e = entities[i];
         ecs_assert(!e || ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
-        flecs_entity_remove_non_fragmenting(
-            world, e, flecs_entities_get(world, e));
-        flecs_entities_remove(world, e);
+        ecs_record_t *r = flecs_entities_get(world, e);
+        flecs_entity_remove_non_fragmenting(world, e, r);
+        flecs_entities_remove_w_record(world, e, r);
         ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
     }
 }

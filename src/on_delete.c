@@ -186,7 +186,7 @@ static void flecs_simple_delete(
     flecs_entity_remove_non_fragmenting(world, entity, r);
     flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
 
-    flecs_entities_remove(world, entity);
+    flecs_entities_remove_w_record(world, entity, r);
 
     flecs_journal_end();
 error:
