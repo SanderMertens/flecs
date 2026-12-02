@@ -2601,3 +2601,31 @@ void Alerts_alert_counts(void) {
 
     ecs_fini(world);
 }
+
+void Alerts_init_error_keeps_existing_entity(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsAlerts);
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Mass);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "my_alert" });
+
+    ecs_log_set_level(-4);
+    ecs_entity_t alert = ecs_alert(world, {
+        .entity = e,
+        .query.expr = "Position",
+        .severity_filters[0] = {
+            .with = ecs_id(Mass)
+        }
+    });
+    test_assert(alert == 0);
+
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has(world, e, EcsAlert));
+
+    ecs_fini(world);
+}
