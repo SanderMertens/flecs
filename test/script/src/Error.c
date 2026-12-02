@@ -6147,3 +6147,13 @@ void Error_divide_strings(void) {
 
     ecs_fini(world);
 }
+
+void Error_invalid_char_escape(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "if '\\q' { }", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
