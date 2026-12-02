@@ -2817,7 +2817,9 @@
                 "match_multiple_patterns_to_str",
                 "conditional_vector_w_strings",
                 "bitwise_not_uptr",
-                "long_binary_chain"
+                "long_binary_chain",
+                "interpolated_string_w_script_and_query",
+                "index_vector_of_interpolated_strings"
             ]
         }, {
             "id": "ExprAst",

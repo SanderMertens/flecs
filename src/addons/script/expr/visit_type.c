@@ -707,9 +707,33 @@ static int flecs_expr_interpolated_string_visit_type(
     ecs_expr_interpolated_string_t *node,
     const ecs_expr_eval_desc_t *desc)
 {
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_script_impl_t *impl = flecs_script_impl(script);
+    ecs_allocator_t *a = &impl->allocator;
     char *ptr, *frag = NULL;
     char ch;
+
+    if (ecs_vec_count(&node->fragments)) {
+        return 0;
+    }
+
+    const char *code = script->code, *src = node->node.pos;
+    ecs_size_t len = ecs_os_strlen(node->value);
+    if (!code || !src || src < code || src >= &code[ecs_os_strlen(code)] ||
+        ecs_os_strncmp(src + 1, node->value, len))
+    {
+        code = node->value;
+        src = code - 1;
+    }
+
+    ecs_parser_t parser = {
+        .name = script->name,
+        .code = code,
+        .pos = src + 1,
+        .fixed_pos = code == script->code ? node->node.pos : NULL,
+        .script = impl,
+        .scope = impl->root,
+        .token_end = &impl->token_buffer[impl->token_buffer_size]
+    };
 
     for (ptr = node->value; (ch = ptr[0]); ) {
         if (ch == '\\') {
@@ -760,37 +784,21 @@ static int flecs_expr_interpolated_string_visit_type(
 
                 *result = (ecs_expr_node_t*)var;
             } else {
-                ecs_script_impl_t *impl = flecs_script_impl(script);
+                parser.token_cur = impl->token_remaining;
+                const char *end = flecs_script_parse_expr(
+                    &parser, &src[ptr - node->value + 2], 0, result);
+                if (end && end[0] == ':') {
+                    end = flecs_expr_format_parse(
+                        &parser, end + 1, format, desc);
+                }
 
-                ecs_parser_t parser = {
-                    .name = script->name,
-                    .code = script->code,
-                    .pos = node->node.pos,
-                    .fixed_pos = node->node.pos,
-                    .script = impl,
-                    .scope = impl->root,
-                    .significant_newline = false,
-                    .token_cur = impl->token_remaining,
-                    .token_end = &impl->token_buffer[impl->token_buffer_size]
-                };
-
-                ptr = ECS_CONST_CAST(char*, flecs_script_parse_expr(
-                    &parser, ptr + 1, 0, result));
-                if (!ptr) {
+                if (!end) {
                     goto error;
                 }
 
                 impl->token_remaining = parser.token_cur;
-
-                if (ptr[0] == ':') {
-                    ptr = ECS_CONST_CAST(char*, flecs_expr_format_parse(
-                        &parser, ptr + 1, format, desc));
-                    if (!ptr) {
-                        goto error;
-                    }
-                }
-
-                if (ptr[0] != '}') {
+                ptr = &node->value[end - src - 1];
+                if (ptr > &node->value[len] || ptr[0] != '}') {
                     flecs_expr_visit_error(script, node,
                         "expected '}' at end of interpolated expression");
 
@@ -3936,14 +3944,6 @@ static int flecs_expr_element_visit_type(
 
     /* Check if this is a component expression */
     if (node->index->kind == EcsExprIdentifier) {
-        /* Fetch type of left side of expression to check if it's of an entity
-         * type. Pass in an empty cursor object so we don't fail type checks in
-         * case it's a regular element expression. */
-        ecs_meta_cursor_t tmp_cur = {0};
-        if (flecs_expr_visit_type_priv(script, &node->left, &tmp_cur, desc)) {
-            goto error;
-        }
-
         ecs_entity_t left_type = node->left->type;
         if (!ecs_has(world, left_type, EcsType)) {
             flecs_expr_visit_error(script, node,
@@ -4004,15 +4004,8 @@ static int flecs_expr_element_visit_type(
         }
     }
 
-    if (flecs_expr_visit_type_priv(script, &node->left, cur, desc)) {
-        goto error;
-    }
-
-    if (!cur->valid) {
-        goto not_a_collection;
-    }
-
-    if (ecs_meta_push(cur)) {
+    flecs_expr_visit_type_cursor(world, cur, node->left->type);
+    if (!cur->valid || ecs_meta_push(cur)) {
         goto not_a_collection;
     }
 
