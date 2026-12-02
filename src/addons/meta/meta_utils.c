@@ -439,32 +439,8 @@ int flecs_meta_ser_map_key(
         }
     } else if (op->underlying_kind == EcsOpBitmask) {
         uint32_t value = (uint32_t)key;
-        if (!value) {
-            ecs_strbuf_appendch(str, '0');
-            return 0;
-        }
-
-        ecs_strbuf_list_push(str, "", "|");
-        ecs_map_iter_t it = ecs_map_iter(op->is.constants);
-        while (ecs_map_next(&it)) {
-            ecs_bitmask_constant_t *constant = ecs_map_ptr(&it);
-            ecs_map_key_t constant_key = ecs_map_key(&it);
-            if (constant_key && (value & constant_key) == constant_key) {
-                ecs_strbuf_list_appendstr(str,
-                    ecs_get_name(world, constant->constant));
-                value -= (uint32_t)constant_key;
-            }
-        }
-
-        ecs_strbuf_list_pop(str, "");
-
-        if (value != 0) {
-            char *name = ecs_get_path(world, op->type);
-            ecs_err("map key '%llu' of type '%s' contains invalid/unknown "
-                "bits", (unsigned long long)key, name);
-            ecs_os_free(name);
-            return -1;
-        }
+        return flecs_meta_ser_bitmask(
+            world, op->type, op->is.constants, &value, "", str);
     } else {
         return flecs_meta_ser_scalar(
             world, op->underlying_kind, &key, str, false);
