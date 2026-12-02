@@ -509,6 +509,12 @@ void flecs_entity_index_remove(
     ecs_entity_index_t *index,
     uint64_t entity);
 
+/* Remove entity with its record */
+void flecs_entity_index_remove_w_record(
+    ecs_entity_index_t *index,
+    uint64_t entity,
+    ecs_record_t *r);
+
 /* Make entity alive */
 void flecs_entity_index_make_alive(
     ecs_entity_index_t *index,
@@ -584,6 +590,7 @@ const uint64_t* flecs_entity_index_ids(
 #define flecs_entities_get_any(world, entity) flecs_entity_index_get_any(ecs_eis(world), entity)
 #define flecs_entities_ensure(world, entity) flecs_entity_index_ensure(ecs_eis(world), entity)
 #define flecs_entities_remove(world, entity) flecs_entity_index_remove(ecs_eis(world), entity)
+#define flecs_entities_remove_w_record(world, entity, r) flecs_entity_index_remove_w_record(ecs_eis(world), entity, r)
 #define flecs_entities_make_alive(world, entity) flecs_entity_index_make_alive(ecs_eis(world), entity)
 #define flecs_entities_get_alive(world, entity) flecs_entity_index_get_alive(ecs_eis(world), entity)
 #define flecs_entities_is_alive(world, entity) flecs_entity_index_is_alive(ecs_eis(world), entity)
@@ -15801,7 +15808,7 @@ static void flecs_simple_delete(
     flecs_entity_remove_non_fragmenting(world, entity, r);
     flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
 
-    flecs_entities_remove(world, entity);
+    flecs_entities_remove_w_record(world, entity, r);
 
     flecs_journal_end();
 error:
@@ -28117,17 +28124,19 @@ ecs_record_t* flecs_entity_index_ensure(
     return r;
 }
 
-void flecs_entity_index_remove(
+void flecs_entity_index_remove_w_record(
     ecs_entity_index_t *index,
-    uint64_t entity)
+    uint64_t entity,
+    ecs_record_t *r)
 {
-    ecs_record_t *r = flecs_entity_index_try_get(index, entity);
-    if (!r) {
+    int32_t dense = r->dense;
+    if (!dense || dense >= index->alive_count ||
+        ecs_vec_get_t(&index->dense, uint64_t, dense)[0] != entity)
+    {
         /* Entity was not alive, nothing else to be done. */
         return;
     }
 
-    int32_t dense = r->dense;
     int32_t i_swap = -- index->alive_count;
     uint64_t *e_swap_ptr = ecs_vec_get_t(&index->dense, uint64_t, i_swap);
     uint64_t e_swap = e_swap_ptr[0];
@@ -28144,6 +28153,16 @@ void flecs_entity_index_remove(
     ecs_assert(!flecs_entity_index_is_alive(index, entity),
         ECS_INTERNAL_ERROR, NULL);
 
+}
+
+void flecs_entity_index_remove(
+    ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    ecs_record_t *r = flecs_entity_index_try_get_any(index, entity);
+    if (r) {
+        flecs_entity_index_remove_w_record(index, entity, r);
+    }
 }
 
 void flecs_entity_index_make_alive(
@@ -30416,9 +30435,9 @@ static void flecs_table_dtor_all(
     for (i = 0; i < count; i ++) {
         ecs_entity_t e = entities[i];
         ecs_assert(!e || ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
-        flecs_entity_remove_non_fragmenting(
-            world, e, flecs_entities_get(world, e));
-        flecs_entities_remove(world, e);
+        ecs_record_t *r = flecs_entities_get(world, e);
+        flecs_entity_remove_non_fragmenting(world, e, r);
+        flecs_entities_remove_w_record(world, e, r);
         ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
     }
 }
