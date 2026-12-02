@@ -533,3 +533,34 @@ void PrimitiveTypes_primitive_w_short_notation(void) {
 
     ecs_fini(world);
 }
+
+void PrimitiveTypes_bulk_init_different_kinds(void) {
+    ecs_world_t *world = ecs_init();
+
+    EcsPrimitive data[] = {{ EcsU8 }, { EcsU64 }};
+    void *data_ptrs[] = { data };
+
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 2,
+        .ids = { ecs_id(EcsPrimitive) },
+        .data = data_ptrs
+    });
+    test_assert(ids != NULL);
+
+    ecs_entity_t t1 = ids[0];
+    ecs_entity_t t2 = ids[1];
+
+    test_assert(ecs_get_table(world, t1) == ecs_get_table(world, t2));
+
+    const EcsComponent *c1 = ecs_get(world, t1, EcsComponent);
+    test_assert(c1 != NULL);
+    test_int(c1->size, ECS_SIZEOF(ecs_u8_t));
+    test_int(c1->alignment, ECS_ALIGNOF(ecs_u8_t));
+
+    const EcsComponent *c2 = ecs_get(world, t2, EcsComponent);
+    test_assert(c2 != NULL);
+    test_int(c2->size, ECS_SIZEOF(ecs_u64_t));
+    test_int(c2->alignment, ECS_ALIGNOF(ecs_u64_t));
+
+    ecs_fini(world);
+}

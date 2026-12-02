@@ -69,7 +69,8 @@
                 "struct_w_entity",
                 "struct_w_id",
                 "primitive_init",
-                "primitive_w_short_notation"
+                "primitive_w_short_notation",
+                "bulk_init_different_kinds"
             ]
         }, {
             "id": "EnumTypes",
