@@ -4409,6 +4409,48 @@ void ComponentLifecycle_equals_flags(void) {
     ecs_fini(world);
 }
 
+void ComponentLifecycle_cmp_wo_cmp_hook(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_new(world);
+    ecs_set(world, c, EcsComponent, {
+        .size = ECS_SIZEOF(Position), .alignment = ECS_ALIGNOF(Position) });
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, c);
+    test_assert(ti != NULL);
+    test_assert(ti->hooks.cmp == NULL);
+    test_assert(!(ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL));
+
+    Position a = {10, 20};
+    Position b = {30, 40};
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    flecs_type_info_cmp(&a, &b, ti);
+}
+
+void ComponentLifecycle_equals_wo_equals_hook(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_new(world);
+    ecs_set(world, c, EcsComponent, {
+        .size = ECS_SIZEOF(Position), .alignment = ECS_ALIGNOF(Position) });
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, c);
+    test_assert(ti != NULL);
+    test_assert(ti->hooks.equals == NULL);
+    test_assert(!(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL));
+
+    Position a = {10, 20};
+    Position b = {30, 40};
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    flecs_type_info_equals(&a, &b, ti);
+}
+
 static int replace_Position_invoked = 0;
 
 static void replace_Position(ecs_iter_t *it) {

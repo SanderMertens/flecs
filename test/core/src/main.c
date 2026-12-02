@@ -1925,6 +1925,8 @@ void ComponentLifecycle_ctor_move_dtor_flags(void);
 void ComponentLifecycle_move_dtor_flags(void);
 void ComponentLifecycle_cmp_flags(void);
 void ComponentLifecycle_equals_flags(void);
+void ComponentLifecycle_cmp_wo_cmp_hook(void);
+void ComponentLifecycle_equals_wo_equals_hook(void);
 void ComponentLifecycle_on_replace_w_get_mut(void);
 void ComponentLifecycle_on_replace_w_ensure(void);
 void ComponentLifecycle_on_replace_w_emplace(void);
@@ -11359,6 +11361,14 @@ bake_test_case ComponentLifecycle_testcases[] = {
         ComponentLifecycle_equals_flags
     },
     {
+        "cmp_wo_cmp_hook",
+        ComponentLifecycle_cmp_wo_cmp_hook
+    },
+    {
+        "equals_wo_equals_hook",
+        ComponentLifecycle_equals_wo_equals_hook
+    },
+    {
         "on_replace_w_get_mut",
         ComponentLifecycle_on_replace_w_get_mut
     },
@@ -19133,7 +19143,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        201,
+        203,
         ComponentLifecycle_testcases
     },
     {

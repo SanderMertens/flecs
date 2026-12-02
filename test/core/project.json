@@ -1986,6 +1986,8 @@
                 "move_dtor_flags",
                 "cmp_flags",
                 "equals_flags",
+                "cmp_wo_cmp_hook",
+                "equals_wo_equals_hook",
                 "on_replace_w_get_mut",
                 "on_replace_w_ensure",
                 "on_replace_w_emplace",
