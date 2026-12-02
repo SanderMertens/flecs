@@ -9899,3 +9899,33 @@ void Cursor_set_bitmask_long_token(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_set_enum_bitmask_invalid_value(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum(world, {
+        .constants = {{ "Red" }, { "Green" }, { "Blue" }}
+    });
+
+    ecs_entity_t b = ecs_bitmask(world, {
+        .constants = {{ "Bacon" }, { "Lettuce" }}
+    });
+
+    int32_t enum_value = 1;
+    uint32_t bitmask_value = 1;
+
+    ecs_log_set_level(-4);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &enum_value);
+    test_fail( ecs_meta_set_int(&cur, 7) );
+    test_int(enum_value, 1);
+
+    cur = ecs_meta_cursor(world, b, &bitmask_value);
+    test_fail( ecs_meta_set_uint(&cur, 7) );
+    test_uint(bitmask_value, 1);
+    test_ok( ecs_meta_set_uint(&cur, 3) );
+    test_uint(bitmask_value, 3);
+
+    ecs_fini(world);
+}
