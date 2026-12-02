@@ -314,8 +314,7 @@ static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
         }
 
         ecs_id_metric_ctx_t *ctx = mi[i].ctx;
-        ecs_component_record_t *cr = ctx->cr;
-        if (ecs_search(it->world, table, cr->id, NULL) != -1) {
+        if (flecs_component_get_table(ctx->cr, table)) {
             if (!counter) {
                 m[i].value = 1.0;
             } else {
@@ -362,13 +361,14 @@ static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
             continue;
         }
 
-        ecs_component_record_t *cr = ctx->cr;
-        ecs_id_t id;
-        if (ecs_search(it->world, mtable, cr->id, &id) == -1) {
+        const ecs_table_record_t *tr = flecs_component_get_table(
+            ctx->cr, mtable);
+        if (!tr) {
             ecs_delete(it->stage, it->entities[i]);
             continue;
         }
 
+        ecs_id_t id = mtable->type.array[tr->index];
         ecs_entity_t tgt = ECS_PAIR_SECOND(id);
         uint64_t *offset = ecs_map_get(&ctx->target_offset, tgt);
         if (!offset) {
