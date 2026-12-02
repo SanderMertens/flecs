@@ -1197,3 +1197,27 @@ void OpaqueTypes_parented_opaque_as_type_parent(void) {
 
     ecs_fini(world);
 }
+
+void OpaqueTypes_opaque_wo_serialize_or_reflection(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Int32);
+
+    ecs_log_set_level(-4);
+    ecs_opaque(world, {
+        .entity = ecs_id(Int32),
+        .type.as_type = ecs_new(world)
+    });
+    test_assert(!ecs_has(world, ecs_id(Int32), EcsType));
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Int32),
+        .type.as_type = ecs_id(ecs_i32_t)
+    });
+    test_assert(ecs_has(world, ecs_id(Int32), EcsType));
+
+    Int32 v = {10};
+    test_assert(ecs_ptr_to_json(world, ecs_id(Int32), &v) == NULL);
+
+    ecs_fini(world);
+}

@@ -339,8 +339,7 @@ static int flecs_meta_write_opaque(
         .ctx = &writer
     };
 
-    ecs_assert(op->is.opaque != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (op->is.opaque(&ser, base)) {
+    if (!op->is.opaque || op->is.opaque(&ser, base)) {
         return -1;
     }
 
