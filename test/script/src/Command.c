@@ -4422,3 +4422,28 @@ void Command_script_reload_parse_error(void) {
 
     ecs_fini(world);
 }
+
+void Command_keyboard_event_var_arg(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "ev", EcsScriptKeyboardEvent);
+    EcsScriptKeyboardEvent *ev = var->value.ptr;
+    ev->key = ecs_os_strdup("x");
+    ev->down = true;
+
+    ecs_expr_eval_desc_t desc = { .vars = vars };
+    for (int i = 0; i < 2; i ++) {
+        ecs_value_t r = {0};
+        test_assert(ecs_expr_run(world,
+            "flecs.script.shell.commands.input.keyboard_event($ev)",
+            &r, &desc) != NULL);
+        test_str(ev->key, "x");
+        ecs_ptr_free(world, r.type, r.ptr);
+    }
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}

@@ -126269,11 +126269,8 @@ static void flecs_command_keyboard_event(
     ecs_value_t *result)
 {
     (void)argc;
-    EcsScriptKeyboardEvent *evt = argv[0].ptr;
     ecs_script_event_result_t *r = result->ptr;
-    *r = ecs_script_keyboard_event(ctx->world, evt);
-    ecs_os_free(evt->key);
-    evt->key = NULL;
+    *r = ecs_script_keyboard_event(ctx->world, argv[0].ptr);
 }
 
 static void flecs_command_listeners(
