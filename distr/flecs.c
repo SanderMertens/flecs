@@ -4374,7 +4374,7 @@ typedef struct ecs_pipeline_op_t {
 struct ecs_pipeline_state_t {
     ecs_query_t *query;         /* Pipeline query */
     ecs_vec_t ops;              /* Pipeline schedule */
-    ecs_vec_t systems;          /* Vector with system ids */
+    ecs_vec_t systems;          /* Vector with systems */
 
     int32_t match_count;        /* Used to track if rebuild is necessary */
     int32_t system_count;       /* Number of systems matched by pipeline query */
@@ -26932,7 +26932,7 @@ static void ClearMetricInstance(ecs_iter_t *it) {
 }
 
 /** Update member metric */
-static void UpdateMemberInstance(ecs_iter_t *it, bool counter) {
+static void UpdateMemberInstance(ecs_iter_t *it) {
     EcsMetricValue *m = ecs_field(it, EcsMetricValue, 0);
     EcsMetricMemberInstance *mi = ecs_field(it, EcsMetricMemberInstance, 1);
     ecs_ftime_t dt = it->delta_time;
@@ -26948,7 +26948,7 @@ static void UpdateMemberInstance(ecs_iter_t *it, bool counter) {
         const void *ptr = ecs_ref_get_id(it->world, ref, mi[i].id);
         if (ptr) {
             ptr = ECS_OFFSET(ptr, ctx->offset);
-            if (!counter) {
+            if (ctx->metric.kind != EcsCounterIncrement) {
                 m[i].value = ecs_meta_ptr_to_float(ctx->type_kind, ptr);
             } else {
                 m[i].value += 
@@ -26960,20 +26960,8 @@ static void UpdateMemberInstance(ecs_iter_t *it, bool counter) {
     }
 }
 
-static void UpdateGaugeMemberInstance(ecs_iter_t *it) {
-    UpdateMemberInstance(it, false);
-}
-
-static void UpdateCounterMemberInstance(ecs_iter_t *it) {
-    UpdateMemberInstance(it, false);
-}
-
-static void UpdateCounterIncrementMemberInstance(ecs_iter_t *it) {
-    UpdateMemberInstance(it, true);
-}
-
 /** Update id metric */
-static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
+static void UpdateIdInstance(ecs_iter_t *it) {
     EcsMetricValue *m = ecs_field(it, EcsMetricValue, 0);
     EcsMetricIdInstance *mi = ecs_field(it, EcsMetricIdInstance, 1);
     ecs_ftime_t dt = it->delta_time;
@@ -26993,7 +26981,7 @@ static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
 
         ecs_id_metric_ctx_t *ctx = mi[i].ctx;
         if (flecs_component_get_table(ctx->cr, table)) {
-            if (!counter) {
+            if (ctx->metric.kind != EcsCounter) {
                 m[i].value = 1.0;
             } else {
                 m[i].value += 1.0 * (double)dt;
@@ -27004,16 +26992,8 @@ static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
     }
 }
 
-static void UpdateGaugeIdInstance(ecs_iter_t *it) {
-    UpdateIdInstance(it, false);
-}
-
-static void UpdateCounterIdInstance(ecs_iter_t *it) {
-    UpdateIdInstance(it, true);
-}
-
 /** Update oneof metric */
-static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
+static void UpdateOneOfInstance(ecs_iter_t *it) {
     ecs_table_t *table = it->table;
     void *m = ecs_table_get_column(table, it->trs[0]->column, it->offset);
     EcsMetricOneOfInstance *mi = ecs_field(it, EcsMetricOneOfInstance, 1);
@@ -27028,6 +27008,7 @@ static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
         }
 
         ecs_table_t *mtable = r->table;
+        bool counter = ctx->metric.kind == EcsCounter;
 
         double *value = ECS_ELEM(m, ctx->size, i);
         if (!counter) {
@@ -27062,14 +27043,6 @@ static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
             *value += 1.0 * (double)dt;
         }
     }
-}
-
-static void UpdateGaugeOneOfInstance(ecs_iter_t *it) {
-    UpdateOneOfInstance(it, false);
-}
-
-static void UpdateCounterOneOfInstance(ecs_iter_t *it) {
-    UpdateOneOfInstance(it, true);
 }
 
 static void UpdateCountTargets(ecs_iter_t *it) {
@@ -27589,40 +27562,17 @@ void FlecsMetricsImport(ecs_world_t *world) {
     ECS_SYSTEM(world, ClearMetricInstance, EcsPreStore,
         [in] Source);
 
-    ECS_SYSTEM(world, UpdateGaugeMemberInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   MemberInstance,
-        [none] (Metric, Metric.Gauge));
-
-    ECS_SYSTEM(world, UpdateCounterMemberInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   MemberInstance,
-        [none] (Metric, Metric.Counter));
-
-    ECS_SYSTEM(world, UpdateCounterIncrementMemberInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   MemberInstance,
-        [none] (Metric, Metric.CounterIncrement));
-
-    ECS_SYSTEM(world, UpdateGaugeIdInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   IdInstance,
-        [none] (Metric, Metric.Gauge));
-
-    ECS_SYSTEM(world, UpdateCounterIdInstance, EcsPreStore, 
+    ECS_SYSTEM(world, UpdateMemberInstance, EcsPreStore, 
         [inout] Value, 
-        [in]    IdInstance,
-        [none]  (Metric, Metric.Counter));
+        [in]    MemberInstance);
 
-    ECS_SYSTEM(world, UpdateGaugeOneOfInstance, EcsPreStore, 
-        [none] (_, Value), 
-        [in]   OneOfInstance,
-        [none] (Metric, Metric.Gauge));
+    ECS_SYSTEM(world, UpdateIdInstance, EcsPreStore, 
+        [inout] Value, 
+        [in]    IdInstance);
 
-    ECS_SYSTEM(world, UpdateCounterOneOfInstance, EcsPreStore, 
+    ECS_SYSTEM(world, UpdateOneOfInstance, EcsPreStore, 
         [none] (_, Value), 
-        [in]   OneOfInstance,
-        [none] (Metric, Metric.Counter));
+        [in]   OneOfInstance);
 
     ECS_SYSTEM(world, UpdateCountIds, EcsPreStore, 
         [inout] CountIds, Value);
@@ -76197,11 +76147,13 @@ typedef struct {
     void (*reduce)(void *stats, void *src);
     void (*reduce_last)(void *stats, void *last, int32_t reduce_count);
     void (*repeat_last)(void* stats);
-    void (*set_t)(void *stats, int32_t t);
     void (*fini)(void *stats);
 
     /* Size of statistics type */
     ecs_size_t stats_size;
+
+    /* Offset of ring buffer position in statistics type */
+    ecs_size_t t_offset;
 
     /* Id of component that contains the statistics */
     ecs_entity_t monitor_component_id;
@@ -76212,6 +76164,26 @@ typedef struct {
     /* Is the stats object inlined or a pointer */
     bool is_pointer;
 } ecs_stats_api_t;
+
+#define FLECS_STATS_API_FORWARD(name)\
+    static void flecs_##name##_stats_copy_last(void *stats, void *src) {\
+        ecs_##name##_stats_copy_last(stats, src);\
+    }\
+    static void flecs_##name##_stats_reduce(void *stats, void *src) {\
+        ecs_##name##_stats_reduce(stats, src);\
+    }\
+    static void flecs_##name##_stats_reduce_last(\
+        void *stats, void *last, int32_t reduce_count)\
+    {\
+        ecs_##name##_stats_reduce_last(stats, last, reduce_count);\
+    }\
+    static void flecs_##name##_stats_repeat_last(void *stats) {\
+        ecs_##name##_stats_repeat_last(stats);\
+    }
+
+void flecs_stats_map_fini(
+    ecs_map_t *stats,
+    void (*fini)(void *stats));
 
 void flecs_stats_api_import(
     ecs_world_t *world,
@@ -77129,7 +77101,7 @@ static void flecs_pipeline_memory_get(
             result->bytes_pipelines += ecs_vec_size(&ps->ops) *
                 ECS_SIZEOF(ecs_pipeline_op_t);
             result->bytes_pipelines += ecs_vec_size(&ps->systems) *
-                ECS_SIZEOF(ecs_entity_t);
+                ECS_SIZEOF(ecs_system_t*);
         }
     }
 }
@@ -77475,14 +77447,9 @@ error:
     return result;
 }
 
-#ifdef FLECS_META
-static int flecs_world_memory_serialize(
-    const ecs_serializer_t *s, 
-    const void *ptr)
+static EcsWorldMemory flecs_world_memory_get(
+    const ecs_world_t *world)
 {
-    (void)ptr; /* Unused, we compute values from world */
-    const ecs_world_t *world = s->world;
-
     flecs_poly_assert(world, ecs_world_t);
 
     EcsWorldMemory value;
@@ -77500,6 +77467,17 @@ static int flecs_world_memory_serialize(
     value.misc = ecs_misc_memory_get(world);
     value.allocators = ecs_allocator_memory_get(world);
     value.collection_time = ecs_time_measure(&t);
+
+    return value;
+}
+
+#ifdef FLECS_META
+static int flecs_world_memory_serialize(
+    const ecs_serializer_t *s, 
+    const void *ptr)
+{
+    (void)ptr; /* Unused, we compute values from world */
+    EcsWorldMemory value = flecs_world_memory_get(s->world);
     
     /* Use component IDs directly */
     s->member(s, "entities");
@@ -77710,38 +77688,22 @@ static ecs_size_t flecs_get_memory_total(
 ecs_size_t ecs_memory_get(
     const ecs_world_t *world)
 {
-    flecs_poly_assert(world, ecs_world_t);
-    
-    ecs_entities_memory_t entities = {0};
-    ecs_component_memory_t component = {0};
-    ecs_component_index_memory_t component_index = {0};
-    ecs_query_memory_t query = {0};
-    ecs_table_memory_t table = {0};
-    ecs_misc_memory_t misc = {0};
-    ecs_allocator_memory_t allocator = {0};
-
-    entities = ecs_entity_memory_get(world);
-    component = ecs_component_memory_get(world);
-    component_index = ecs_component_index_memory_get(world);
-    query = ecs_queries_memory_get(world);
-    table = ecs_tables_memory_get(world);
-    misc = ecs_misc_memory_get(world);
-    allocator = ecs_allocator_memory_get(world);
+    EcsWorldMemory value = flecs_world_memory_get(world);
 
     ecs_size_t result = 0;
-    result += flecs_get_memory_total(world, &entities, 
+    result += flecs_get_memory_total(world, &value.entities, 
         ecs_id(ecs_entities_memory_t));
-    result += flecs_get_memory_total(world, &component, 
+    result += flecs_get_memory_total(world, &value.components, 
         ecs_id(ecs_component_memory_t));
-    result += flecs_get_memory_total(world, &component_index, 
+    result += flecs_get_memory_total(world, &value.component_index, 
         ecs_id(ecs_component_index_memory_t));
-    result += flecs_get_memory_total(world, &query, 
+    result += flecs_get_memory_total(world, &value.queries, 
         ecs_id(ecs_query_memory_t));
-    result += flecs_get_memory_total(world, &table, 
+    result += flecs_get_memory_total(world, &value.tables, 
         ecs_id(ecs_table_memory_t));
-    result += flecs_get_memory_total(world, &misc, 
+    result += flecs_get_memory_total(world, &value.misc, 
         ecs_id(ecs_misc_memory_t));
-    result += flecs_get_memory_total(world, &allocator, 
+    result += flecs_get_memory_total(world, &value.allocators, 
         ecs_id(ecs_allocator_memory_t));
     return result;
 }
@@ -77821,7 +77783,8 @@ static void MonitorStats(ecs_iter_t *it) {
 
             res = qit.entities[cur];
             stats = ecs_map_ensure_alloc(stats_map, ctx->api.stats_size, res);
-            ctx->api.set_t(stats, t_last % ECS_STAT_WINDOW);
+            *(int32_t*)ECS_OFFSET(stats, ctx->api.t_offset) = 
+                t_last % ECS_STAT_WINDOW;
         }
 
         if (!dif) {
@@ -77927,6 +77890,21 @@ static void ReduceStats(ecs_iter_t *it) {
     if (dst_hdr->reduce_count >= interval) {
         dst_hdr->reduce_count = 0;
     }
+}
+
+void flecs_stats_map_fini(
+    ecs_map_t *stats,
+    void (*fini)(void *stats))
+{
+    ecs_map_iter_t it = ecs_map_iter(stats);
+    while (ecs_map_next(&it)) {
+        void *elem = ecs_map_ptr(&it);
+        if (fini) {
+            fini(elem);
+        }
+        ecs_os_free(elem);
+    }
+    ecs_map_fini(stats);
 }
 
 static void flecs_monitor_ctx_free(
@@ -78041,14 +78019,10 @@ void FlecsStatsImport(
 
 ECS_COMPONENT_DECLARE(EcsPipelineStats);
 
-static void flecs_pipeline_monitor_dtor(EcsPipelineStats *ptr) {
-    ecs_map_iter_t it = ecs_map_iter(&ptr->stats);
-    while (ecs_map_next(&it)) {
-        ecs_pipeline_stats_t *stats = ecs_map_ptr(&it);
-        ecs_pipeline_stats_fini(stats);
-        ecs_os_free(stats);
-    }
-    ecs_map_fini(&ptr->stats);
+static void flecs_pipeline_stats_fini(
+    void *stats) 
+{
+    ecs_pipeline_stats_fini(stats);
 }
 
 static ECS_CTOR(EcsPipelineStats, ptr, {
@@ -78063,29 +78037,16 @@ static ECS_COPY(EcsPipelineStats, dst, src, {
 })
 
 static ECS_MOVE(EcsPipelineStats, dst, src, {
-    flecs_pipeline_monitor_dtor(dst);
+    flecs_stats_map_fini(&dst->stats, flecs_pipeline_stats_fini);
     ecs_os_memcpy_t(dst, src, EcsPipelineStats);
     ecs_os_zeromem(src);
 })
 
 static ECS_DTOR(EcsPipelineStats, ptr, {
-    flecs_pipeline_monitor_dtor(ptr);
+    flecs_stats_map_fini(&ptr->stats, flecs_pipeline_stats_fini);
 })
 
-static void flecs_pipeline_stats_set_t(
-    void *stats, int32_t t)
-{
-    ecs_assert(t >= 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(t < ECS_STAT_WINDOW, ECS_INTERNAL_ERROR, NULL);
-    ((ecs_pipeline_stats_t*)stats)->t = t;
-}
-
-static void flecs_pipeline_stats_copy_last(
-    void *stats, 
-    void *src) 
-{
-    ecs_pipeline_stats_copy_last(stats, src);
-}
+FLECS_STATS_API_FORWARD(pipeline)
 
 static void flecs_pipeline_stats_get(
     ecs_world_t *world, 
@@ -78093,33 +78054,6 @@ static void flecs_pipeline_stats_get(
     void *stats) 
 {
     ecs_pipeline_stats_get(world, res, stats);
-}
-
-static void flecs_pipeline_stats_reduce(
-    void *stats, 
-    void *src) 
-{
-    ecs_pipeline_stats_reduce(stats, src);
-}
-
-static void flecs_pipeline_stats_reduce_last(
-    void *stats, 
-    void *last, 
-    int32_t reduce_count) 
-{
-    ecs_pipeline_stats_reduce_last(stats, last, reduce_count);
-}
-
-static void flecs_pipeline_stats_repeat_last(
-    void* stats) 
-{
-    ecs_pipeline_stats_repeat_last(stats);
-}
-
-static void flecs_pipeline_stats_fini(
-    void *stats) 
-{
-    ecs_pipeline_stats_fini(stats);
 }
 
 void FlecsPipelineMonitorImport(
@@ -78140,9 +78074,9 @@ void FlecsPipelineMonitorImport(
         .reduce = flecs_pipeline_stats_reduce,
         .reduce_last = flecs_pipeline_stats_reduce_last,
         .repeat_last = flecs_pipeline_stats_repeat_last,
-        .set_t = flecs_pipeline_stats_set_t,
         .fini = flecs_pipeline_stats_fini,
         .stats_size = ECS_SIZEOF(ecs_pipeline_stats_t),
+        .t_offset = ECS_CAST(ecs_size_t, offsetof(ecs_pipeline_stats_t, t)),
         .monitor_component_id = ecs_id(EcsPipelineStats),
         .query_component_id = ecs_id(EcsPipeline)
     };
@@ -78889,15 +78823,6 @@ error:
 
 ECS_COMPONENT_DECLARE(EcsSystemStats);
 
-static void flecs_system_monitor_dtor(EcsSystemStats *ptr) {
-    ecs_map_iter_t it = ecs_map_iter(&ptr->stats);
-    while (ecs_map_next(&it)) {
-        ecs_system_stats_t *stats = ecs_map_ptr(&it);
-        ecs_os_free(stats);
-    }
-    ecs_map_fini(&ptr->stats);
-}
-
 static ECS_CTOR(EcsSystemStats, ptr, {
     ecs_os_zeromem(ptr);
     ecs_map_init(&ptr->stats, NULL);
@@ -78910,29 +78835,16 @@ static ECS_COPY(EcsSystemStats, dst, src, {
 })
 
 static ECS_MOVE(EcsSystemStats, dst, src, {
-    flecs_system_monitor_dtor(dst);
+    flecs_stats_map_fini(&dst->stats, NULL);
     ecs_os_memcpy_t(dst, src, EcsSystemStats);
     ecs_os_zeromem(src);
 })
 
 static ECS_DTOR(EcsSystemStats, ptr, {
-    flecs_system_monitor_dtor(ptr);
+    flecs_stats_map_fini(&ptr->stats, NULL);
 })
 
-static void flecs_system_stats_set_t(
-    void *stats, int32_t t)
-{
-    ecs_assert(t >= 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(t < ECS_STAT_WINDOW, ECS_INTERNAL_ERROR, NULL);
-    ((ecs_system_stats_t*)stats)->query.t = t;
-}
-
-static void flecs_system_stats_copy_last(
-    void *stats, 
-    void *src) 
-{
-    ecs_system_stats_copy_last(stats, src);
-}
+FLECS_STATS_API_FORWARD(system)
 
 static void flecs_system_stats_get(
     ecs_world_t *world, 
@@ -78940,27 +78852,6 @@ static void flecs_system_stats_get(
     void *stats) 
 {
     ecs_system_stats_get(world, res, stats);
-}
-
-static void flecs_system_stats_reduce(
-    void *stats, 
-    void *src) 
-{
-    ecs_system_stats_reduce(stats, src);
-}
-
-static void flecs_system_stats_reduce_last(
-    void *stats, 
-    void *last, 
-    int32_t reduce_count) 
-{
-    ecs_system_stats_reduce_last(stats, last, reduce_count);
-}
-
-static void flecs_system_stats_repeat_last(
-    void* stats) 
-{
-    ecs_system_stats_repeat_last(stats);
 }
 
 void FlecsSystemMonitorImport(
@@ -78981,8 +78872,8 @@ void FlecsSystemMonitorImport(
         .reduce = flecs_system_stats_reduce,
         .reduce_last = flecs_system_stats_reduce_last,
         .repeat_last = flecs_system_stats_repeat_last,
-        .set_t = flecs_system_stats_set_t,
         .stats_size = ECS_SIZEOF(ecs_system_stats_t),
+        .t_offset = ECS_CAST(ecs_size_t, offsetof(ecs_system_stats_t, query.t)),
         .monitor_component_id = ecs_id(EcsSystemStats),
         .query_component_id = EcsSystem
     };
@@ -79019,47 +78910,15 @@ static ECS_DTOR(EcsWorldStats, ptr, {
     ptr->stats = NULL;
 })
 
+FLECS_STATS_API_FORWARD(world)
+
 static void flecs_world_stats_get(
-    ecs_world_t *world, ecs_entity_t res, void *stats)
+    ecs_world_t *world, 
+    ecs_entity_t res, 
+    void *stats)
 {
     (void)res;
     ecs_world_stats_get(world, stats);
-}
-
-static void flecs_world_stats_set_t(
-    void *stats, int32_t t)
-{
-    ecs_assert(t >= 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(t < ECS_STAT_WINDOW, ECS_INTERNAL_ERROR, NULL);
-    ((ecs_world_stats_t*)stats)->t = t;
-}
-
-static void flecs_world_stats_copy_last(
-    void *stats, 
-    void *src) 
-{
-    ecs_world_stats_copy_last(stats, src);
-}
-
-static void flecs_world_stats_reduce(
-    void *stats, 
-    void *src) 
-{
-    ecs_world_stats_reduce(stats, src);
-}
-
-static void flecs_world_stats_reduce_last(
-    void *stats, 
-    void *last, 
-    int32_t reduce_count) 
-{
-    ecs_world_stats_reduce_last(stats, last, reduce_count);
-}
-
-static void flecs_world_stats_repeat_last(
-    void* stats) 
-{
-    ecs_world_stats_repeat_last(stats);
 }
 
 void FlecsWorldMonitorImport(
@@ -79080,8 +78939,6 @@ void FlecsWorldMonitorImport(
         .reduce = flecs_world_stats_reduce,
         .reduce_last = flecs_world_stats_reduce_last,
         .repeat_last = flecs_world_stats_repeat_last,
-        .set_t = flecs_world_stats_set_t,
-        .fini = NULL,
         .stats_size = ECS_SIZEOF(ecs_world_stats_t),
         .monitor_component_id = ecs_id(EcsWorldStats),
         .is_pointer = true

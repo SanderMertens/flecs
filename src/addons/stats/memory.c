@@ -906,7 +906,7 @@ static void flecs_pipeline_memory_get(
             result->bytes_pipelines += ecs_vec_size(&ps->ops) *
                 ECS_SIZEOF(ecs_pipeline_op_t);
             result->bytes_pipelines += ecs_vec_size(&ps->systems) *
-                ECS_SIZEOF(ecs_entity_t);
+                ECS_SIZEOF(ecs_system_t*);
         }
     }
 }
@@ -1252,14 +1252,9 @@ error:
     return result;
 }
 
-#ifdef FLECS_META
-static int flecs_world_memory_serialize(
-    const ecs_serializer_t *s, 
-    const void *ptr)
+static EcsWorldMemory flecs_world_memory_get(
+    const ecs_world_t *world)
 {
-    (void)ptr; /* Unused, we compute values from world */
-    const ecs_world_t *world = s->world;
-
     flecs_poly_assert(world, ecs_world_t);
 
     EcsWorldMemory value;
@@ -1277,6 +1272,17 @@ static int flecs_world_memory_serialize(
     value.misc = ecs_misc_memory_get(world);
     value.allocators = ecs_allocator_memory_get(world);
     value.collection_time = ecs_time_measure(&t);
+
+    return value;
+}
+
+#ifdef FLECS_META
+static int flecs_world_memory_serialize(
+    const ecs_serializer_t *s, 
+    const void *ptr)
+{
+    (void)ptr; /* Unused, we compute values from world */
+    EcsWorldMemory value = flecs_world_memory_get(s->world);
     
     /* Use component IDs directly */
     s->member(s, "entities");
@@ -1487,38 +1493,22 @@ static ecs_size_t flecs_get_memory_total(
 ecs_size_t ecs_memory_get(
     const ecs_world_t *world)
 {
-    flecs_poly_assert(world, ecs_world_t);
-    
-    ecs_entities_memory_t entities = {0};
-    ecs_component_memory_t component = {0};
-    ecs_component_index_memory_t component_index = {0};
-    ecs_query_memory_t query = {0};
-    ecs_table_memory_t table = {0};
-    ecs_misc_memory_t misc = {0};
-    ecs_allocator_memory_t allocator = {0};
-
-    entities = ecs_entity_memory_get(world);
-    component = ecs_component_memory_get(world);
-    component_index = ecs_component_index_memory_get(world);
-    query = ecs_queries_memory_get(world);
-    table = ecs_tables_memory_get(world);
-    misc = ecs_misc_memory_get(world);
-    allocator = ecs_allocator_memory_get(world);
+    EcsWorldMemory value = flecs_world_memory_get(world);
 
     ecs_size_t result = 0;
-    result += flecs_get_memory_total(world, &entities, 
+    result += flecs_get_memory_total(world, &value.entities, 
         ecs_id(ecs_entities_memory_t));
-    result += flecs_get_memory_total(world, &component, 
+    result += flecs_get_memory_total(world, &value.components, 
         ecs_id(ecs_component_memory_t));
-    result += flecs_get_memory_total(world, &component_index, 
+    result += flecs_get_memory_total(world, &value.component_index, 
         ecs_id(ecs_component_index_memory_t));
-    result += flecs_get_memory_total(world, &query, 
+    result += flecs_get_memory_total(world, &value.queries, 
         ecs_id(ecs_query_memory_t));
-    result += flecs_get_memory_total(world, &table, 
+    result += flecs_get_memory_total(world, &value.tables, 
         ecs_id(ecs_table_memory_t));
-    result += flecs_get_memory_total(world, &misc, 
+    result += flecs_get_memory_total(world, &value.misc, 
         ecs_id(ecs_misc_memory_t));
-    result += flecs_get_memory_total(world, &allocator, 
+    result += flecs_get_memory_total(world, &value.allocators, 
         ecs_id(ecs_allocator_memory_t));
     return result;
 }
