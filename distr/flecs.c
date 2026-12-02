@@ -28093,7 +28093,7 @@ typedef struct ecs_json_value_ser_ctx_t {
 typedef struct ecs_json_ser_ctx_t {
     ecs_component_record_t *cr_doc_name;
     ecs_component_record_t *cr_doc_color;
-    ecs_json_value_ser_ctx_t value_ctx[64];
+    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
     ecs_map_t type_info_seen;
@@ -54768,7 +54768,7 @@ static bool flecs_json_serialize_iter_result_ids(
 
     ecs_world_t *world = it->world;
     int16_t f, field_count = flecs_ito(int16_t, it->field_count);
-    uint32_t field_mask = (uint32_t)((1llu << field_count) - 1);
+    ecs_termset_t field_mask = (ecs_termset_t)((1llu << field_count) - 1);
 
     if (q->static_id_fields == field_mask) {
         /* All matched ids are static, nothing to serialize */
@@ -54779,7 +54779,7 @@ static bool flecs_json_serialize_iter_result_ids(
     flecs_json_array_push(buf);
 
     for (f = 0; f < field_count; f ++) {
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << f);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << f);
         if (!(it->set_fields & field_bit) || (q->static_id_fields & field_bit)) {
             ecs_strbuf_list_appendlit(buf, "0");
             continue;
@@ -54821,7 +54821,7 @@ static bool flecs_json_serialize_iter_result_sources(
     flecs_json_array_push(buf);
 
     for (f = 0; f < field_count; f ++) {
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << f);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << f);
         if (!(it->set_fields & field_bit) || !it->sources[f]) {
             ecs_strbuf_list_appendlit(buf, "0");
             continue;
@@ -54882,7 +54882,7 @@ static int flecs_json_serialize_iter_result_field_values(
     ecs_termset_t row_fields = it->row_fields;
 
     for (f = 0; f < field_count; f ++) {
-        ecs_termset_t field_bit = (ecs_termset_t)(1u << f);
+        ecs_termset_t field_bit = (ecs_termset_t)(1llu << f);
         if (!(fields & field_bit)) {
             ecs_strbuf_list_appendlit(buf, "0");
             continue;
