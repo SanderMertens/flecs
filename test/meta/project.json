@@ -725,7 +725,9 @@
                 "value_api_move_ctor",
                 "value_component_lifecycle",
                 "set_bitmask_long_token",
-                "set_enum_bitmask_invalid_value"
+                "set_enum_bitmask_invalid_value",
+                "push_exceeds_max_depth",
+                "pop_after_failed_push"
             ]
         }, {
             "id": "DeserializeFromJson",
