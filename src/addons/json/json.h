@@ -192,7 +192,6 @@ int flecs_json_serialize_iter_result(
 
 void flecs_json_serialize_field(
     const ecs_world_t *world,
-    const ecs_iter_t *it,
     const ecs_query_t *q,
     int field,
     ecs_strbuf_t *buf,
