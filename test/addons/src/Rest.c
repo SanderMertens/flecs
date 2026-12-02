@@ -2721,3 +2721,43 @@ void Rest_set_twice_releases_server(void) {
 
     ecs_fini(world);
 }
+
+void Rest_put_component_size_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    ecs_log_set_level(-4);
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/Position?component=flecs.core.Component"
+        "&value=%7B%22size%22%3A4096%2C%22alignment%22%3A8%7D",
+        NULL, &reply));
+    ecs_log_set_level(-1);
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    const EcsComponent *c = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(Position));
+    test_int(c->alignment, ECS_ALIGNOF(Position));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Position));
+
+    ecs_set(world, e, Position, {30, 40});
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
+    test_int(p->y, 40);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
