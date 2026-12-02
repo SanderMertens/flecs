@@ -335,11 +335,9 @@ bool flecs_json_serialize_iter_this(
     ecs_assert(e != 0, ECS_INTERNAL_ERROR, NULL);
 
     /* Skip entity if it already has been serialized */
-    if (!flecs_json_should_serialize(e, it, ser_ctx)) {
+    if (!flecs_json_mark_serialized(e, ser_ctx)) {
         return false;
     }
-
-    flecs_json_mark_serialized(e, ser_ctx);
 
     /* Serialize parent first. Only necessary if this is a table with Parent
      * component, as this will have been done at the table level for fragmenting
