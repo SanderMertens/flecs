@@ -4970,6 +4970,31 @@ void Entity_each_rel_w_dont_fragment_target(void) {
     test_bool(pos_found, true);
 }
 
+void Entity_each_rel_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+    auto tgt = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20})
+        .add(rel, tgt);
+
+    int32_t count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 2);
+
+    count = 0;
+    e.each(rel, world.id<Position>(), [&](flecs::id) {
+        count ++;
+    });
+    test_int(count, 1);
+}
+
 void Entity_each_rel_w_dont_fragment_after_remove(void) {
     flecs::world world;
 
@@ -5009,6 +5034,80 @@ void Entity_each_rel_w_dont_fragment_after_remove(void) {
         count ++;
     });
     test_int(count, 0);
+}
+
+void Entity_each_rel_w_dont_fragment_deleted_rel(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto e = world.entity().set<Position>({10, 20});
+
+    auto rel = world.entity();
+    rel.destruct();
+
+    int32_t count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 0);
+}
+
+void Entity_each_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20});
+
+    int32_t count = 0;
+    e.each([&](flecs::id id) {
+        if (id == world.pair(rel, world.id<Position>())) {
+            count ++;
+        }
+    });
+    test_int(count, 1);
+}
+
+void Entity_each_wildcard_rel_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20});
+
+    int32_t count = 0;
+    e.each(flecs::Wildcard, world.id<Position>(), [&](flecs::id id) {
+        test_assert(id == world.pair(rel, world.id<Position>()));
+        count ++;
+    });
+    test_int(count, 1);
+}
+
+void Entity_each_dont_fragment_rel_w_component_target(void) {
+    flecs::world world;
+
+    world.component<Velocity>();
+
+    auto rel = world.entity().add(flecs::DontFragment);
+
+    auto e = world.entity()
+        .set_second<Velocity>(rel, {1, 2});
+
+    test_assert(e.has(rel, world.id<Velocity>()));
+
+    int32_t count = 0;
+    e.each(rel, world.id<Velocity>(), [&](flecs::id id) {
+        test_assert(id == world.pair(rel, world.id<Velocity>()));
+        count ++;
+    });
+    test_int(count, 1);
 }
 
 void Entity_iter_recycled_parent(void) {

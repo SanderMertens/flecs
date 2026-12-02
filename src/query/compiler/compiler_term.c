@@ -1095,8 +1095,10 @@ static void flecs_query_set_op_kind(
             }
         } else if (term->flags_ & (EcsTermMatchAny|EcsTermMatchAnySrc)) {
             op->kind = EcsQueryAndAny;
-        } else if (ECS_IS_PAIR(term->id) && 
-            ECS_PAIR_FIRST(term->id) == EcsWildcard) 
+        } else if ((ECS_IS_PAIR(term->id) &&
+            ECS_PAIR_FIRST(term->id) == EcsWildcard) ||
+            ((term->flags_ & EcsTermMatchDontFragment) &&
+                !(query->pub.flags & EcsQueryNested)))
         {
             if (op->kind == EcsQueryAnd) {
                 op->kind = EcsQueryAndWcTgt;

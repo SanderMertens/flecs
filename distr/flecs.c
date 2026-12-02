@@ -1447,6 +1447,7 @@ typedef enum {
     EcsQueryTriv,           /* Trivial search (batches multiple terms) */
     EcsQueryCache,          /* Cached search */
     EcsQueryIsCache,        /* Cached search for queries that are entirely cached */
+    EcsQueryCacheDontFragment, /* Cached search, then DontFragment pairs for (R, *) term */
     EcsQueryUp,             /* Up traversal */
     EcsQuerySelfUp,         /* Self|up traversal */
     EcsQueryWith,           /* Match id against fixed or variable source */
@@ -1465,6 +1466,7 @@ typedef enum {
     EcsQueryOptional,       /* Optional operator */
     EcsQueryIfVar,          /* Conditional execution on whether variable is set */
     EcsQueryIfSet,          /* Conditional execution on whether term is set */
+    EcsQueryIfDontFragment, /* Conditional execution on whether cache yields DontFragment pairs */
     EcsQueryNot,            /* Sets iterator state after term was not matched */
     EcsQueryEnd,            /* End of control flow block */
     EcsQueryPredEq,         /* Test if variable is equal to, or assign if not set */
@@ -1585,6 +1587,11 @@ typedef struct {
     ecs_table_range_t prev_range;
     int32_t prev_cur;
 } ecs_query_sparse_ctx_t;
+
+typedef struct {
+    ecs_query_sparse_ctx_t sparse;
+    bool dont_fragment;
+} ecs_query_cache_df_ctx_t;
 
 typedef enum ecs_query_tree_iter_state_t {
     EcsQueryTreeIterNext = 1,
@@ -1821,6 +1828,7 @@ typedef struct ecs_query_op_ctx_t {
         ecs_query_membereq_ctx_t membereq;
         ecs_query_toggle_ctx_t toggle;
         ecs_query_sparse_ctx_t sparse;
+        ecs_query_cache_df_ctx_t cache_df;
         ecs_query_tree_ctx_t tree;
         ecs_query_tree_pre_ctx_t tree_pre;
         ecs_query_tree_up_ctx_t tree_up;
@@ -6695,6 +6703,10 @@ static void flecs_cmd_batch_for_entity(
                 continue;
             }
 
+            if (cr && (cr->flags & EcsIdMatchDontFragment)) {
+                continue;
+            }
+
             if (!flecs_cmd_parent_is_alive(world, cmd)) {
                 cmd->kind = EcsCmdSkip;
                 ecs_delete(world, entity);
@@ -8102,7 +8114,7 @@ static ecs_component_record_t* flecs_each_dont_fragment_first(
         if (!(cr->flags & EcsIdMatchDontFragment)) {
             return NULL;
         }
-    } else if (!(cr->flags & EcsIdDontFragment)) {
+    } else if (!(cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment))) {
         return NULL;
     }
 
@@ -8844,6 +8856,37 @@ void flecs_add_id(
     flecs_commands_end(world, stage);
 }
 
+static void flecs_remove_rel_wildcard_mixed(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_record_t *r,
+    ecs_id_t component)
+{
+    ecs_component_record_t *cr = flecs_components_get(world, component);
+    if (!cr) {
+        return;
+    }
+
+    if (cr->flags & EcsIdMatchDontFragment) {
+        ecs_component_record_t *cur = cr;
+        while ((cur = flecs_component_first_next(cur))) {
+            if (!(cur->flags & EcsIdDontFragment) || !cur->sparse) {
+                continue;
+            }
+
+            if (flecs_sparse_has(cur->sparse, entity)) {
+                flecs_remove_id_now(world, entity, cur->id);
+            }
+        }
+    } else if (cr->flags & EcsIdDontFragment) {
+        const ecs_table_record_t *tr;
+        while ((tr = flecs_component_get_table(cr, r->table))) {
+            flecs_remove_id_now(
+                world, entity, r->table->type.array[tr->index]);
+        }
+    }
+}
+
 void flecs_remove_id_now(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -8851,6 +8894,14 @@ void flecs_remove_id_now(
 {
     ecs_record_t *r = flecs_entities_get(world, entity);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    if (ECS_IS_PAIR(component) &&
+        (ECS_PAIR_FIRST(component) != EcsWildcard) &&
+        (ECS_PAIR_SECOND(component) == EcsWildcard))
+    {
+        flecs_remove_rel_wildcard_mixed(world, entity, r, component);
+    }
+
     ecs_table_t *src_table = r->table;
     ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
     ecs_table_t *dst_table = flecs_table_traverse_remove(
@@ -10767,35 +10818,51 @@ ecs_entity_t ecs_get_target(
         return 0;
     }
 
-    const ecs_table_record_t *tr = flecs_component_get_table(cr, table);;
-    if (!tr) {
-        if (cr->flags & EcsIdDontFragment) {
-            ecs_type_t tgts = flecs_component_get_targets(cr, entity);
-            if (index < tgts.count) {
-                return tgts.array[index];
+    const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+    if (tr) {
+        if (index < tr->count) {
+            ecs_id_t pair_id = table->type.array[tr->index + index];
+            if (!ECS_IS_VALUE_PAIR(pair_id)) {
+                return flecs_entities_get_alive(world, pair_id);
+            } else {
+                return ECS_PAIR_SECOND(pair_id);
             }
         }
 
-        if (cr->flags & EcsIdOnInstantiateInherit) {
-            goto look_in_base;
+        index -= tr->count;
+    }
+
+    if (cr->flags & EcsIdDontFragment) {
+        ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+        if (index < tgts.count) {
+            return tgts.array[index];
         }
 
+        index -= tgts.count;
+    } else if (cr->flags & EcsIdMatchDontFragment) {
+        ecs_component_record_t *cur = cr;
+        while ((cur = flecs_component_first_next(cur))) {
+            if (!(cur->flags & EcsIdDontFragment) || !cur->sparse) {
+                continue;
+            }
+
+            if (!flecs_sparse_has(cur->sparse, entity)) {
+                continue;
+            }
+
+            if (!index) {
+                return flecs_entities_get_alive(
+                    world, ECS_PAIR_SECOND(cur->id));
+            }
+
+            index --;
+        }
+    }
+
+    if (!tr && !(cr->flags & EcsIdOnInstantiateInherit)) {
         return 0;
     }
 
-    if (index >= tr->count) {
-        index -= tr->count;
-        goto look_in_base;
-    }
-
-    ecs_id_t pair_id = table->type.array[tr->index + index];
-    if (!ECS_IS_VALUE_PAIR(pair_id)) {
-        return flecs_entities_get_alive(world, pair_id);
-    } else {
-        return ECS_PAIR_SECOND(pair_id);
-    }
-
-look_in_base:
     if (table->flags & EcsTableHasIsA) {
         const ecs_table_record_t *tr_isa = flecs_component_get_table(
             world->cr_isa_wildcard, table);
@@ -36246,6 +36313,7 @@ const char* flecs_query_op_str(
     case EcsQueryTriv:           return "triv        ";
     case EcsQueryCache:          return "cache       ";
     case EcsQueryIsCache:        return "xcache      ";
+    case EcsQueryCacheDontFragment: return "cache_df    ";
     case EcsQueryUp:             return "up          ";
     case EcsQuerySelfUp:         return "selfup      ";
     case EcsQueryWith:           return "with        ";
@@ -36264,6 +36332,7 @@ const char* flecs_query_op_str(
     case EcsQueryOptional:       return "option      ";
     case EcsQueryIfVar:          return "ifvar       ";
     case EcsQueryIfSet:          return "ifset       ";
+    case EcsQueryIfDontFragment: return "if_df       ";
     case EcsQueryEnd:            return "end         ";
     case EcsQueryNot:            return "not         ";
     case EcsQueryPredEq:         return "eq          ";
@@ -36589,7 +36658,8 @@ static void flecs_query_plan_w_profile(
             op->kind == EcsQueryOr || 
             op->kind == EcsQueryOptional || 
             op->kind == EcsQueryIfVar ||
-            op->kind == EcsQueryIfSet) 
+            op->kind == EcsQueryIfSet ||
+            op->kind == EcsQueryIfDontFragment)
         {
             indent ++;
         }
@@ -36598,7 +36668,7 @@ static void flecs_query_plan_w_profile(
             flecs_query_str_append_bitset(buf, op->src.entity);
         }
 
-        if (op->kind == EcsQueryIfSet) {
+        if (op->kind == EcsQueryIfSet || op->kind == EcsQueryIfDontFragment) {
             ecs_strbuf_append(buf, "[%d]\n", op->other);
             continue;
         }
@@ -37779,7 +37849,15 @@ int flecs_term_finalize(
                 }
             }
 
-            if (ecs_table_has_id(world, first_table, EcsDontFragment)) {
+            if ((term->oper == EcsAnd) &&
+                ECS_IS_PAIR(term->id) &&
+                (ECS_PAIR_SECOND(term->id) == EcsWildcard) &&
+                !(src->id & EcsUp) &&
+                !(cr_flags & EcsIdPairIsTag) &&
+                !ecs_get_type_info(world, first_entity))
+            {
+                term->flags_ |= EcsTermMatchDontFragment;
+            } else if (cr_flags & EcsIdDontFragment) {
                 term->flags_ |= EcsTermDontFragment;
             }
         }
@@ -37837,7 +37915,8 @@ int flecs_term_finalize(
         term->id != ecs_childof(0);
     bool trivial_term = table_match && !(term->flags_ & EcsTermIdInherited) &&
         term->oper == EcsAnd &&
-        !(term->flags_ & (EcsTermIsOr|EcsTermIsToggle)) &&
+        !(term->flags_ & (EcsTermIsOr|EcsTermIsToggle|
+            EcsTermMatchDontFragment)) &&
         ecs_term_match_this(term) && (src->id & EcsSelf) &&
         (!term->trav || term->trav == EcsIsA) &&
         !(childof && ECS_PAIR_SECOND(term->id));
@@ -38324,9 +38403,20 @@ static int flecs_query_finalize_terms(
     q->field_count = flecs_ito(int8_t, field_count);
 
     bool is_trivial = term_count != 0, match_only_self = true;
+    bool has_cached_dont_fragment = false;
     if (field_count) {
         for (i = 0; i < term_count; i ++) {
             ecs_term_t *term = &terms[i];
+            if ((term->flags_ & EcsTermMatchDontFragment) &&
+                (term->flags_ & EcsTermIsCacheable))
+            {
+                if (has_cached_dont_fragment) {
+                    ECS_BIT_CLEAR16(term->flags_, EcsTermIsCacheable);
+                } else {
+                    has_cached_dont_fragment = true;
+                }
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;
@@ -38375,7 +38465,8 @@ static int flecs_query_finalize_terms(
             !desc->order_by_callback &&
             !has_childof);
 
-    ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter, has_childof);
+    ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter,
+        has_childof || has_cached_dont_fragment);
 
     /* If none of the terms match a source, the query matches nothing */
     ECS_BIT_COND(q->flags, EcsQueryMatchNothing, match_nothing);
@@ -39369,7 +39460,8 @@ static ecs_component_record_t* flecs_component_new(
             ecs_component_record_t *cr_r = flecs_components_ensure(
                 world, parent_id);
             cr->pair->parent = cr_r;
-            cr->flags = cr_r->flags;
+            cr->flags = cr_r->flags &
+                ~(EcsIdSparse|EcsIdDontFragment|EcsIdMatchDontFragment);
 
             /* If pair is not a wildcard, append it to wildcard lists. These
              * allow for quickly enumerating all relationships for a target,
@@ -39480,6 +39572,11 @@ static ecs_component_record_t* flecs_component_new(
                  * can quickly detect if there are any non-fragmenting
                  * records to consider for a (*, tgt) query. */
                 cr_t->flags |= EcsIdMatchDontFragment;
+            }
+
+            ecs_component_record_t *cr_r = cr->pair ? cr->pair->parent : NULL;
+            if (cr_r && !(cr_r->flags & EcsIdDontFragment)) {
+                cr_r->flags |= EcsIdMatchDontFragment;
             }
         }
     }
@@ -41171,8 +41268,8 @@ bool flecs_component_sparse_has(
     ecs_id_t id = cr->id;
     if (ecs_id_is_wildcard(id)) {
         if (ECS_IS_PAIR(id)) {
-            if ((ECS_PAIR_SECOND(id) == EcsWildcard) && 
-                (cr->flags & EcsIdDontFragment)) 
+            if ((ECS_PAIR_SECOND(id) == EcsWildcard) &&
+                (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)))
             {
                 ecs_component_record_t *cur = cr;
                 while ((cur = flecs_component_first_next(cur))) {
@@ -41896,11 +41993,8 @@ static void flecs_table_init_flags(
 
 #if !defined(FLECS_NDEBUG) || defined(FLECS_KEEP_ASSERT)
         {
-            ecs_id_t check_id = ECS_IS_PAIR(id)
-                ? ecs_pair(ECS_PAIR_FIRST(id), EcsWildcard)
-                : id;
             ecs_component_record_t *id_cr = flecs_components_ensure(
-                world, check_id);
+                world, id);
             ecs_assert(!(id_cr->flags & EcsIdDontFragment),
                 ECS_INVALID_OPERATION,
                 "table type cannot contain DontFragment components");
@@ -45307,17 +45401,6 @@ static void flecs_add_with_property(
     flecs_type_free(world, &visited);
 }
 
-static ecs_flags32_t flecs_table_graph_id_flags(
-    const ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    if (ECS_IS_PAIR(id) && cr->pair->parent) {
-        return cr->pair->parent->flags;
-    }
-
-    return cr->flags;
-}
-
 static void flecs_compute_table_diff(
     ecs_world_t *world,
     ecs_table_t *node,
@@ -45610,7 +45693,7 @@ static bool flecs_table_traverse_dont_fragment(
         cr = flecs_components_ensure(world, id);
     }
 
-    ecs_flags32_t flags = flecs_table_graph_id_flags(cr, id);
+    ecs_flags32_t flags = cr->flags;
     if (!(flags & EcsIdDontFragment)) {
         return false;
     }
@@ -81178,7 +81261,7 @@ static void flecs_query_cache_init_mapped_fields(
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
 
     for (i = 0; i < field_count; i ++) {
-        int8_t field_index = field_map[i];
+        int8_t field_index = field_map ? field_map[i] : flecs_ito(int8_t, i);
         it->trs[field_index] = node->_trs ? node->_trs[i] : NULL;
         columns[field_index] = node->base.columns[i];
 
@@ -83717,11 +83800,13 @@ static void flecs_query_insert_cache_search(
     ecs_query_t *q = &query->pub;
     int32_t childof_term = -1;
     bool has_childof_trav = false;
+    ecs_flags64_t cached = 0;
 
 #ifdef FLECS_CACHED_QUERIES
     if (q->cache_kind == EcsQueryCacheAll) {
         /* If all terms are cacheable, make sure no other terms are compiled */
         *compiled = 0xFFFFFFFFFFFFFFFF;
+        cached = 0xFFFFFFFFFFFFFFFF;
     } else
 #endif
     if (q->cache_kind == EcsQueryCacheAuto) {
@@ -83750,13 +83835,34 @@ static void flecs_query_insert_cache_search(
             }
 
             *compiled |= (1ull << i);
+            cached |= (1ull << i);
+        }
+    }
+
+    ecs_term_t *terms = q->terms;
+    int32_t i, df_term = -1, term_count = q->term_count;
+    for (i = 0; i < term_count; i ++) {
+        if ((cached & (1ull << i)) &&
+            (terms[i].flags_ & EcsTermMatchDontFragment))
+        {
+            df_term = i;
+            break;
         }
     }
 
     /* Insert the operation for cache traversal */
     ecs_query_op_t op = {0};
 
-    if (q->flags & EcsQueryIsCacheable) {
+    if (df_term != -1) {
+        int32_t op_count = ecs_vec_count(ctx->ops);
+        flecs_query_compile_term(q->stage, query, &terms[df_term], ctx);
+        ecs_assert(ecs_vec_count(ctx->ops) == (op_count + 1),
+            ECS_INTERNAL_ERROR, NULL);
+        (void)op_count;
+        op = *ecs_vec_last_t(ctx->ops, ecs_query_op_t);
+        ecs_vec_remove_last(ctx->ops);
+        op.kind = EcsQueryCacheDontFragment;
+    } else if (q->flags & EcsQueryIsCacheable) {
         op.kind = EcsQueryIsCache;
     } else {
         op.kind = EcsQueryCache;
@@ -83764,7 +83870,39 @@ static void flecs_query_insert_cache_search(
 
     flecs_query_write(0, &op.written);
     flecs_query_write_ctx(0, ctx, false);
-    flecs_query_op_insert(&op, ctx);
+    ecs_query_lbl_t cache_op = flecs_query_op_insert(&op, ctx);
+
+    ecs_flags64_t df_cached = 0;
+    if (df_term != -1) {
+        df_cached = cached & ~(1ull << df_term);
+        if (term_count < 64) {
+            df_cached &= (1ull << term_count) - 1;
+        }
+    }
+
+    if (df_cached) {
+        ecs_query_op_t if_op = {0};
+        if_op.kind = EcsQueryIfDontFragment;
+        if_op.other = cache_op;
+        ecs_query_lbl_t if_lbl = flecs_query_op_insert(&if_op, ctx);
+
+        for (i = 0; i < term_count; i ++) {
+            if (!(df_cached & (1ull << i))) {
+                continue;
+            }
+
+            flecs_query_compile_term(q->stage, query, &terms[i], ctx);
+        }
+
+        ecs_query_op_t end_op = {0};
+        end_op.kind = EcsQueryEnd;
+        end_op.field_index = -1;
+        ecs_query_lbl_t end_lbl = flecs_query_op_insert(&end_op, ctx);
+
+        ecs_query_op_t *ops = ecs_vec_first_t(ctx->ops, ecs_query_op_t);
+        ops[if_lbl].next = end_lbl;
+        ops[end_lbl].prev = if_lbl;
+    }
 
     if (childof_term != -1) {
         flecs_query_compile_term(
@@ -83772,8 +83910,7 @@ static void flecs_query_insert_cache_search(
     }
 
     if (has_childof_trav) {
-        ecs_term_t *terms = q->terms;
-        int32_t i, count = q->term_count;
+        int32_t count = q->term_count;
 
         for (i = 0; i < count; i ++) {
             ecs_term_t *term = &terms[i];
@@ -85513,8 +85650,10 @@ static void flecs_query_set_op_kind(
             }
         } else if (term->flags_ & (EcsTermMatchAny|EcsTermMatchAnySrc)) {
             op->kind = EcsQueryAndAny;
-        } else if (ECS_IS_PAIR(term->id) && 
-            ECS_PAIR_FIRST(term->id) == EcsWildcard) 
+        } else if ((ECS_IS_PAIR(term->id) &&
+            ECS_PAIR_FIRST(term->id) == EcsWildcard) ||
+            ((term->flags_ & EcsTermMatchDontFragment) &&
+                !(query->pub.flags & EcsQueryNested)))
         {
             if (op->kind == EcsQueryAnd) {
                 op->kind = EcsQueryAndWcTgt;
@@ -86440,7 +86579,7 @@ static bool flecs_query_and_wctgt(
             return false;
         }
 
-        if (!(cr->flags & EcsIdMatchDontFragment) && 
+        if (!(cr->flags & (EcsIdMatchDontFragment|EcsIdDontFragment)) &&
              (cr->id != ecs_pair(EcsWildcard, EcsWildcard))) 
         {
             return false;
@@ -86475,7 +86614,9 @@ static bool flecs_query_with_wctgt(
             return false;
         }
 
-        if (!(op_ctx->cr->flags & EcsIdMatchDontFragment)) {
+        if (!(op_ctx->cr->flags &
+            (EcsIdMatchDontFragment|EcsIdDontFragment)))
+        {
             return false;
         }
 
@@ -86518,6 +86659,36 @@ static bool flecs_query_cache(
     } else {
         return flecs_query_cache_search(ctx, redo);
     }
+}
+
+static bool flecs_query_cache_dont_fragment(
+    const ecs_query_op_t *op,
+    bool redo,
+    const ecs_query_run_ctx_t *ctx)
+{
+    ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, cache_df);
+    if (!redo) {
+        op_ctx->dont_fragment = false;
+    }
+
+    if (!op_ctx->dont_fragment) {
+        if (flecs_query_cache(op, redo, ctx)) {
+            return true;
+        }
+
+        op_ctx->dont_fragment = true;
+        redo = false;
+    }
+
+    if (!flecs_query_sparse(op, redo, ctx)) {
+        return false;
+    }
+
+    ecs_iter_t *it = ctx->it;
+    int8_t field_index = op->field_index;
+    flecs_query_it_set_tr(it, field_index, NULL);
+    ECS_TERMSET_SET(it->set_fields, 1llu << field_index);
+    return true;
 }
 
 static bool flecs_query_is_cache(
@@ -87601,6 +87772,21 @@ static bool flecs_query_if_set(
     return flecs_query_run_block(redo, ctx, op_ctx);
 }
 
+static bool flecs_query_if_dont_fragment(
+    const ecs_query_op_t *op,
+    bool redo,
+    ecs_query_run_ctx_t *ctx)
+{
+    const ecs_query_cache_df_ctx_t *cache_ctx =
+        &ctx->op_ctx[op->other].is.cache_df;
+    if (!cache_ctx->dont_fragment) {
+        return !redo;
+    }
+
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    return flecs_query_run_block(redo, ctx, op_ctx);
+}
+
 static bool flecs_query_end(
     const ecs_query_op_t *op,
     bool redo,
@@ -87624,6 +87810,7 @@ static bool flecs_query_dispatch(
 #ifdef FLECS_CACHED_QUERIES
     case EcsQueryCache: return flecs_query_cache(op, redo, ctx);
     case EcsQueryIsCache: return flecs_query_is_cache(op, redo, ctx);
+    case EcsQueryCacheDontFragment: return flecs_query_cache_dont_fragment(op, redo, ctx);
 #endif
     case EcsQueryUp: return flecs_query_up(op, redo, ctx);
     case EcsQuerySelfUp: return flecs_query_self_up(op, redo, ctx);
@@ -87643,6 +87830,7 @@ static bool flecs_query_dispatch(
     case EcsQueryOptional: return flecs_query_optional(op, redo, ctx);
     case EcsQueryIfVar: return flecs_query_if_var(op, redo, ctx);
     case EcsQueryIfSet: return flecs_query_if_set(op, redo, ctx);
+    case EcsQueryIfDontFragment: return flecs_query_if_dont_fragment(op, redo, ctx);
     case EcsQueryEnd: return flecs_query_end(op, redo, ctx);
     case EcsQueryNot: return flecs_query_not(op, redo, ctx);
     case EcsQueryPredEq: return flecs_query_pred_eq(op, redo, ctx);
@@ -89505,7 +89693,10 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
             if (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)) {
                 cr = flecs_query_sparse_next_component(cr, id);
             }
-        } else if (cr && (select || (!not && !(cr->flags & EcsIdExclusive)))) {
+        } else if (cr && (select || (!not &&
+            ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
+                (EcsIdExclusive|EcsIdDontFragment)))))
+        {
             cr = flecs_query_sparse_next_component(cr, id);
         }
 
@@ -89516,7 +89707,8 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     }
 
     if (!select && !all && op_ctx->cr &&
-        (op_ctx->cr->flags & EcsIdExclusive))
+        ((op_ctx->cr->flags & (EcsIdExclusive|EcsIdDontFragment)) ==
+            (EcsIdExclusive|EcsIdDontFragment)))
     {
         return flecs_query_sparse_with_exclusive(op, redo, ctx, not, id);
     }

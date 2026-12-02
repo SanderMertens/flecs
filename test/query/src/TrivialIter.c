@@ -464,8 +464,8 @@ void TrivialIter_cached_trivial_search_w_wildcard(void) {
     test_assert(q != NULL);
 
     ecs_iter_t it = ecs_query_iter(world, q);
-    test_assert(it.flags & EcsIterTrivialSearch);
-    test_assert(it.flags & EcsIterCached);
+    test_assert(!(it.flags & EcsIterTrivialSearch));
+    test_assert(!(it.flags & EcsIterCached));
     test_assert(!(it.flags & EcsIterTrivialTest));
     ecs_iter_fini(&it);
 
@@ -490,8 +490,8 @@ void TrivialIter_cached_trivial_test_w_wildcard(void) {
 
     ecs_iter_t it = ecs_query_iter(world, q);
     ecs_iter_set_var(&it, 0, e);
-    test_assert(it.flags & EcsIterTrivialTest);
-    test_assert(it.flags & EcsIterCached);
+    test_assert(!(it.flags & EcsIterTrivialTest));
+    test_assert(!(it.flags & EcsIterCached));
     test_assert(!(it.flags & EcsIterTrivialSearch));
     ecs_iter_fini(&it);
 

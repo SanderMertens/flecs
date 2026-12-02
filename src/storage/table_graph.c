@@ -656,17 +656,6 @@ static void flecs_add_with_property(
     flecs_type_free(world, &visited);
 }
 
-static ecs_flags32_t flecs_table_graph_id_flags(
-    const ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    if (ECS_IS_PAIR(id) && cr->pair->parent) {
-        return cr->pair->parent->flags;
-    }
-
-    return cr->flags;
-}
-
 static void flecs_compute_table_diff(
     ecs_world_t *world,
     ecs_table_t *node,
@@ -959,7 +948,7 @@ static bool flecs_table_traverse_dont_fragment(
         cr = flecs_components_ensure(world, id);
     }
 
-    ecs_flags32_t flags = flecs_table_graph_id_flags(cr, id);
+    ecs_flags32_t flags = cr->flags;
     if (!(flags & EcsIdDontFragment)) {
         return false;
     }

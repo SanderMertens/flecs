@@ -337,7 +337,7 @@ static void flecs_query_cache_init_mapped_fields(
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
 
     for (i = 0; i < field_count; i ++) {
-        int8_t field_index = field_map[i];
+        int8_t field_index = field_map ? field_map[i] : flecs_ito(int8_t, i);
         it->trs[field_index] = node->_trs ? node->_trs[i] : NULL;
         columns[field_index] = node->base.columns[i];
 
