@@ -1419,3 +1419,24 @@ void Query_update_script_w_query(void) {
 
     ecs_fini(world);
 }
+
+void Query_update_script_w_query_template_and_child(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {{ .name = "x", .type = ecs_id(ecs_f32_t) }}
+    });
+
+    const char *code =
+        "a { b { Position: {} } }\n"
+        "template Outer {}\n"
+        "Outer x\n"
+        "query Move { Position }\n";
+    ecs_entity_t s = ecs_script(world, { .code = code, .ir = ir_enabled });
+    test_assert(s != 0);
+    test_assert(ecs_script_update(world, s, 0, code) == 0);
+    test_assert(ecs_lookup(world, "a.b") != 0);
+
+    ecs_fini(world);
+}
