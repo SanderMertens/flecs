@@ -3009,3 +3009,41 @@ void Rest_command_history_offset_overflow(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_component_endpoint_errors(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "foo" });
+    ecs_entity(world, { .name = "bar", .parent = parent });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/component/foo/bar", NULL, &reply));
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"missing 'component' parameter\"}");
+    ecs_os_free(reply_str);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/foo/bar", NULL, &reply));
+    test_int(reply.code, 400);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"missing 'component' parameter\"}");
+    ecs_os_free(reply_str);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/component/foo.bar?component=flecs.core.Identifier", NULL, &reply));
+    test_int(reply.code, 404);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"entity 'foo.bar' not found, "
+        "did you mean '/component/foo/bar'?\"}");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
