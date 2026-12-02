@@ -1652,7 +1652,9 @@
                 "remove_all_w_on_remove_removing_other_w_stage",
                 "delete_parent_w_on_remove_removing_other_from_child",
                 "delete_parent_w_on_remove_removing_other_from_child_w_stage",
-                "delete_rel_w_dont_fragment_component_tgt"
+                "delete_rel_w_dont_fragment_component_tgt",
+                "delete_builtin_childof",
+                "delete_builtin_any"
             ]
         }, {
             "id": "Set",
