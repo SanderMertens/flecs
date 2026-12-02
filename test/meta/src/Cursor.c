@@ -9899,3 +9899,46 @@ void Cursor_set_bitmask_long_token(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_push_exceeds_max_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_id(ecs_i32_t);
+    for (int i = 0; i < ECS_META_MAX_SCOPE_DEPTH + 2; i ++) {
+        t = ecs_struct_init(world, &(ecs_struct_desc_t){
+            .members = {{"a", t}}
+        });
+        test_assert(t != 0);
+    }
+
+    ecs_value_t v = ecs_value_new(world, t);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, v.ptr);
+    for (int i = 0; i < ECS_META_MAX_SCOPE_DEPTH - 1; i ++) {
+        test_ok(ecs_meta_push(&cur));
+    }
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_int(cur.depth, ECS_META_MAX_SCOPE_DEPTH - 1);
+
+    ecs_value_fini(world, &v);
+    ecs_fini(world);
+}
+
+void Cursor_pop_after_failed_push(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .members = {{"x", ecs_id(ecs_i32_t)}}
+    });
+
+    int32_t v = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &v);
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_ok(ecs_meta_pop(&cur));
+    test_int(cur.depth, 0);
+
+    ecs_fini(world);
+}
