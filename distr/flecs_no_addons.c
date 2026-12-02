@@ -27213,11 +27213,8 @@ static ecs_component_record_t* flecs_component_new(
                         EcsIdOnInstantiateDontInherit | EcsIdTraversable | 
                         EcsIdPairIsTag | EcsIdExclusive;
 
-                    if (tgt && tgt != EcsWildcard) {
-                        /* (ChildOf, tgt) pairs are always traversable. */
-                        ecs_assert(tgt_r != NULL, ECS_INTERNAL_ERROR, NULL);
-                        flecs_record_add_flag(tgt_r, EcsEntityIsTraversable);
-                    }
+                    /* (ChildOf, tgt) pairs are always traversable. */
+                    flecs_record_add_flag(tgt_r, EcsEntityIsTraversable);
                 }
             }
         }
