@@ -19,20 +19,24 @@ struct observer_builder_i : query_builder_i<Base, Components ...> {
     /** Default constructor. */
     observer_builder_i()
         : BaseClass(nullptr)
-        , desc_(nullptr)
-        , event_count_(0) { }
+        , desc_(nullptr) { }
 
     /** Construct from an observer descriptor. */
     observer_builder_i(ecs_observer_desc_t *desc, int32_t term_index = 0)
         : BaseClass(&desc->query, term_index)
-        , desc_(desc)
-        , event_count_(0) { }
+        , desc_(desc) { }
 
     /** Specify the event(s) for when the observer should run.
      * @param evt The event.
      */
     Base& event(entity_t evt) {
-        desc_->events[event_count_ ++] = evt;
+        int32_t i = 0;
+        while (i < FLECS_EVENT_DESC_MAX && desc_->events[i]) {
+            i ++;
+        }
+        ecs_assert(i < FLECS_EVENT_DESC_MAX, ECS_INVALID_PARAMETER,
+            "maximum number of events exceeded");
+        desc_->events[i] = evt;
         return *this;
     }
 
@@ -41,8 +45,7 @@ struct observer_builder_i : query_builder_i<Base, Components ...> {
      */
     template <typename E>
     Base& event() {
-        desc_->events[event_count_ ++] = _::type<E>().id(world_v());
-        return *this;
+        return event(_::type<E>().id(world_v()));
     }
 
     /** Invoke the observer for anything that matches its query on creation. */
@@ -78,7 +81,6 @@ private:
     }
 
     ecs_observer_desc_t *desc_;
-    int32_t event_count_;
 };
 
 }

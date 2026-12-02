@@ -19,7 +19,6 @@ struct query_builder_i : term_builder_i<Base> {
     /** Construct from a query descriptor. */
     query_builder_i(ecs_query_desc_t *desc, int32_t term_index = 0)
         : term_index_(term_index)
-        , expr_count_(0)
         , desc_(desc) { }
 
     /** Set the query flags. */
@@ -47,10 +46,9 @@ struct query_builder_i : term_builder_i<Base> {
 
     /** Set the query expression string. */
     Base& expr(const char *expr) {
-        ecs_check(expr_count_ == 0, ECS_INVALID_OPERATION,
+        ecs_check(desc_->expr == nullptr, ECS_INVALID_OPERATION,
             "query_builder::expr() called more than once");
         desc_->expr = expr;
-        expr_count_ ++;
 
     error:
         return *this;
@@ -316,7 +314,13 @@ struct query_builder_i : term_builder_i<Base> {
 protected:
     virtual flecs::world_t* world_v() override = 0;
     int32_t term_index_;
-    int32_t expr_count_;
+
+    void copy_term(const query_builder_i& src) {
+        if (src.term_) {
+            this->set_term(
+                &desc_->terms[src.term_ - src.desc_->terms], src);
+        }
+    }
 
 private:
     operator Base&() {

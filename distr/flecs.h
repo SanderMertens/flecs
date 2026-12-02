@@ -35012,7 +35012,10 @@ struct builder : IBuilder<Base, Components...> {
     }
 
     builder(const builder& other)
-        : IBase(&desc_, other.term_index_), desc_(other.desc_), world_(other.world_) { }
+        : IBase(&desc_, other.term_index_), desc_(other.desc_), world_(other.world_)
+    {
+        this->copy_term(other);
+    }
 
     builder(builder&& other) noexcept : builder(other) { }
 
@@ -35088,7 +35091,6 @@ struct query_builder_i : term_builder_i<Base> {
     /** Construct from a query descriptor. */
     query_builder_i(ecs_query_desc_t *desc, int32_t term_index = 0)
         : term_index_(term_index)
-        , expr_count_(0)
         , desc_(desc) { }
 
     /** Set the query flags. */
@@ -35116,10 +35118,9 @@ struct query_builder_i : term_builder_i<Base> {
 
     /** Set the query expression string. */
     Base& expr(const char *expr) {
-        ecs_check(expr_count_ == 0, ECS_INVALID_OPERATION,
+        ecs_check(desc_->expr == nullptr, ECS_INVALID_OPERATION,
             "query_builder::expr() called more than once");
         desc_->expr = expr;
-        expr_count_ ++;
 
     error:
         return *this;
@@ -35385,7 +35386,13 @@ struct query_builder_i : term_builder_i<Base> {
 protected:
     virtual flecs::world_t* world_v() override = 0;
     int32_t term_index_;
-    int32_t expr_count_;
+
+    void copy_term(const query_builder_i& src) {
+        if (src.term_) {
+            this->set_term(
+                &desc_->terms[src.term_ - src.desc_->terms], src);
+        }
+    }
 
 private:
     operator Base&() {
@@ -35851,20 +35858,24 @@ struct observer_builder_i : query_builder_i<Base, Components ...> {
     /** Default constructor. */
     observer_builder_i()
         : BaseClass(nullptr)
-        , desc_(nullptr)
-        , event_count_(0) { }
+        , desc_(nullptr) { }
 
     /** Construct from an observer descriptor. */
     observer_builder_i(ecs_observer_desc_t *desc, int32_t term_index = 0)
         : BaseClass(&desc->query, term_index)
-        , desc_(desc)
-        , event_count_(0) { }
+        , desc_(desc) { }
 
     /** Specify the event(s) for when the observer should run.
      * @param evt The event.
      */
     Base& event(entity_t evt) {
-        desc_->events[event_count_ ++] = evt;
+        int32_t i = 0;
+        while (i < FLECS_EVENT_DESC_MAX && desc_->events[i]) {
+            i ++;
+        }
+        ecs_assert(i < FLECS_EVENT_DESC_MAX, ECS_INVALID_PARAMETER,
+            "maximum number of events exceeded");
+        desc_->events[i] = evt;
         return *this;
     }
 
@@ -35873,8 +35884,7 @@ struct observer_builder_i : query_builder_i<Base, Components ...> {
      */
     template <typename E>
     Base& event() {
-        desc_->events[event_count_ ++] = _::type<E>().id(world_v());
-        return *this;
+        return event(_::type<E>().id(world_v()));
     }
 
     /** Invoke the observer for anything that matches its query on creation. */
@@ -35910,7 +35920,6 @@ private:
     }
 
     ecs_observer_desc_t *desc_;
-    int32_t event_count_;
 };
 
 }
@@ -37831,11 +37840,17 @@ public:
      * @param var The variable to use for the ID (optional).
      */
     Base& severity_filter(flecs::entity_t kind, flecs::id_t with, const char *var = nullptr) {
-        ecs_assert(severity_filter_count < ECS_ALERT_MAX_SEVERITY_FILTERS, 
+        int32_t i = 0;
+        while (i < ECS_ALERT_MAX_SEVERITY_FILTERS &&
+            desc_->severity_filters[i].severity)
+        {
+            i ++;
+        }
+
+        ecs_assert(i < ECS_ALERT_MAX_SEVERITY_FILTERS,
             ECS_INVALID_PARAMETER, "Maximum number of severity filters reached");
 
-        ecs_alert_severity_filter_t *filter = 
-            &desc_->severity_filters[severity_filter_count ++];
+        ecs_alert_severity_filter_t *filter = &desc_->severity_filters[i];
 
         filter->severity = kind;
         filter->with = with;
@@ -37920,7 +37935,6 @@ private:
     }
 
     ecs_alert_desc_t *desc_;
-    int32_t severity_filter_count = 0;
 };
 
 }

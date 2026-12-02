@@ -1121,6 +1121,9 @@ void QueryBuilder_term_copy_no_alias(void);
 void QueryBuilder_term_copy_assign_no_alias(void);
 void QueryBuilder_term_move_assign(void);
 void QueryBuilder_term_copy_preserves_current_ref(void);
+void QueryBuilder_copy_builder_preserves_current_term(void);
+void QueryBuilder_copy_builder_expr_twice(void);
+void QueryBuilder_copy_alert_builder_w_severity_filter(void);
 
 // Testsuite 'SystemBuilder'
 void SystemBuilder_builder_assign_same_type(void);
@@ -1247,6 +1250,7 @@ void Observer_no_terms_custom_event(void);
 void Observer_no_terms_on_add(void);
 void Observer_each_w_std_bind_entity(void);
 void Observer_each_w_std_bind_front_entity(void);
+void Observer_copy_builder_w_events(void);
 
 // Testsuite 'ComponentLifecycle'
 void ComponentLifecycle_ctor_on_add(void);
@@ -6206,6 +6210,18 @@ bake_test_case QueryBuilder_testcases[] = {
     {
         "term_copy_preserves_current_ref",
         QueryBuilder_term_copy_preserves_current_ref
+    },
+    {
+        "copy_builder_preserves_current_term",
+        QueryBuilder_copy_builder_preserves_current_term
+    },
+    {
+        "copy_builder_expr_twice",
+        QueryBuilder_copy_builder_expr_twice
+    },
+    {
+        "copy_alert_builder_w_severity_filter",
+        QueryBuilder_copy_alert_builder_w_severity_filter
     }
 };
 
@@ -6700,6 +6716,10 @@ bake_test_case Observer_testcases[] = {
     {
         "each_w_std_bind_front_entity",
         Observer_each_w_std_bind_front_entity
+    },
+    {
+        "copy_builder_w_events",
+        Observer_copy_builder_w_events
     }
 };
 
@@ -9043,7 +9063,7 @@ static bake_test_suite suites[] = {
         "QueryBuilder",
         QueryBuilder_setup,
         NULL,
-        193,
+        196,
         QueryBuilder_testcases,
         1,
         QueryBuilder_params
@@ -9059,7 +9079,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        92,
+        93,
         Observer_testcases
     },
     {
