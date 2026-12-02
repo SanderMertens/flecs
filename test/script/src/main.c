@@ -2768,6 +2768,7 @@ void Expr_parse_eval_var_type_changed(void);
 void Expr_int_overflow_shift_and_division(void);
 void Expr_cast_int_literal_to_narrower_int(void);
 void Expr_cast_out_of_range_float_to_int(void);
+void Expr_math_vector_type_arg(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15866,6 +15867,10 @@ bake_test_case Expr_testcases[] = {
     {
         "cast_out_of_range_float_to_int",
         Expr_cast_out_of_range_float_to_int
+    },
+    {
+        "math_vector_type_arg",
+        Expr_math_vector_type_arg
     }
 };
 
@@ -24565,7 +24570,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        485,
+        486,
         Expr_testcases,
         2,
         Expr_params

@@ -14652,3 +14652,23 @@ void Expr_cast_out_of_range_float_to_int(void) {
     ecs_script_vars_fini(vars);
     ecs_fini(world);
 }
+
+void Expr_math_vector_type_arg(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+
+    double r = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.dot([1.0, 2.0], [3.0, 4.0])",
+        &ecs_value_ptr(ecs_f64_t, &r), &desc) == NULL);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}

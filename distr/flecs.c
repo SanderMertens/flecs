@@ -115763,10 +115763,6 @@ static int flecs_expr_populate_vector_calldata(
         count = array->count;
         break;
     }
-    case EcsVectorType:
-        elem_type = ecs_get(world, vector_type, EcsVector)->type;
-        count = -1;
-        break;
     default:
         flecs_expr_visit_error(script, node,
             "type '%s' cannot be passed to vector argument of function '%s'",

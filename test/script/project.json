@@ -2830,7 +2830,8 @@
                 "parse_eval_var_type_changed",
                 "int_overflow_shift_and_division",
                 "cast_int_literal_to_narrower_int",
-                "cast_out_of_range_float_to_int"
+                "cast_out_of_range_float_to_int",
+                "math_vector_type_arg"
             ]
         }, {
             "id": "ExprAst",
