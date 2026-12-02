@@ -2754,6 +2754,7 @@ void Expr_error_match_multiple_patterns(void);
 void Expr_match_multiple_patterns_to_str(void);
 void Expr_conditional_vector_w_strings(void);
 void Expr_bitwise_not_uptr(void);
+void Expr_long_binary_chain(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15784,6 +15785,10 @@ bake_test_case Expr_testcases[] = {
     {
         "bitwise_not_uptr",
         Expr_bitwise_not_uptr
+    },
+    {
+        "long_binary_chain",
+        Expr_long_binary_chain
     }
 };
 
@@ -24435,7 +24440,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        474,
+        475,
         Expr_testcases,
         2,
         Expr_params

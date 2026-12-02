@@ -38,7 +38,8 @@ static inline ecs_expr_value_t* flecs_expr_eval_result(
     }
 
     ecs_expr_value_t *result = flecs_expr_stack_result(ctx->stack, node);
-    return flecs_expr_visit_eval_priv(ctx, node, result) ? NULL : result;
+    return !result || flecs_expr_visit_eval_priv(ctx, node, result) ? 
+        NULL : result;
 }
 
 static int flecs_expr_value_visit_eval(

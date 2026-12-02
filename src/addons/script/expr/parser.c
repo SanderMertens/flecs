@@ -518,6 +518,7 @@ static const char* flecs_script_parse_rhs(
     ecs_expr_node_t **out)
 {
     const char *last_pos = pos;
+    int16_t chain_depth = parser->chain_depth;
 
     do {
         TokenFramePush();
@@ -556,6 +557,10 @@ static const char* flecs_script_parse_rhs(
         }
 
         if (is_oper && !flecs_has_precedence(left_oper, oper)) {
+            if (parser->chain_depth ++ >= ECS_PARSER_MAX_EXPR_CHAIN_DEPTH) {
+                Error("maximum expression length exceeded");
+            }
+
             pos = lookahead;
 
             switch(oper) {
@@ -741,8 +746,10 @@ static const char* flecs_script_parse_rhs(
         TokenFramePop();
     } while (pos != last_pos);
 
+    parser->chain_depth = chain_depth;
     return pos;
 error:
+    parser->chain_depth = chain_depth;
     return NULL;
 }
 
