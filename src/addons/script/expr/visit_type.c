@@ -2045,7 +2045,7 @@ static int flecs_expr_identifier_visit_type(
     int lookup_result = flecs_script_symbol_lookup(
         script, desc, 0, node->value, FlecsScriptLookupAll, &symbol);
     if (!lookup_result && symbol.kind == FlecsScriptSymbolVariable) {
-        ecs_script_var_t *var = ecs_script_vars_from_sp(desc->vars, symbol.sp);
+        ecs_script_var_t *var = symbol.var;
         ecs_expr_variable_t *var_node = flecs_expr_variable_from(
             script, (ecs_expr_node_t*)node, node->value);
         var_node->sp = symbol.sp;
@@ -2210,8 +2210,7 @@ static int flecs_expr_variable_visit_type(
     if (!flecs_script_symbol_lookup(script, desc, 0, node->name,
         FlecsScriptLookupVariable, &symbol))
     {
-        ecs_script_var_t *var = ecs_script_vars_from_sp(
-            desc->vars, symbol.sp);
+        ecs_script_var_t *var = symbol.var;
         node->sp = symbol.sp;
         node->node.type = var->value.type;
         if (!node->node.type) {

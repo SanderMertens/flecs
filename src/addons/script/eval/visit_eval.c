@@ -217,6 +217,7 @@ int flecs_script_symbol_lookup(
         ecs_script_var_t *var = ecs_script_vars_lookup(vars, var_name);
         if (var) {
             symbol->kind = FlecsScriptSymbolVariable;
+            symbol->var = var;
             symbol->sp = var->sp;
             return 0;
         }
