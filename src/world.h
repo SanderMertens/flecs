@@ -103,7 +103,6 @@ struct ecs_world_t {
     bool has_dirty_state;
 
     /* -- Mixins -- */
-    ecs_world_t *self;
     ecs_observable_t observable;
 
     /* Unique id per generated event used to prevent duplicate notifications */
