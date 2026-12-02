@@ -241,15 +241,8 @@ int ecs_iter_to_json_buf(
 {
     ecs_world_t *world = it->world;
 
-    /* Cache component record for flecs.doc ids */
     ecs_json_ser_ctx_t ser_ctx;
     ecs_os_zeromem(&ser_ctx);
-#ifdef FLECS_DOC
-    ser_ctx.cr_doc_name = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsName));
-    ser_ctx.cr_doc_color = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsDocColor));
-#endif
 
     ecs_strbuf_t type_info_buf = ECS_STRBUF_INIT;
     if (desc && desc->serialize_type_info) {

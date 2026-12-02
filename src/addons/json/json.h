@@ -38,8 +38,6 @@ typedef struct ecs_json_value_ser_ctx_t {
 
 /* Cached data for serializer */
 typedef struct ecs_json_ser_ctx_t {
-    ecs_component_record_t *cr_doc_name;
-    ecs_component_record_t *cr_doc_color;
     ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
