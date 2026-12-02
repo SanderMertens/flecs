@@ -50161,17 +50161,6 @@ void flecs_value_vec_splice(
     const void *src,
     int32_t src_count);
 
-void flecs_value_map_insert(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const void *value);
-
-bool flecs_value_map_remove(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key);
-
 const char* flecs_script_parse_expr(
     ecs_parser_t *parser,
     const char *pos,
@@ -55778,6 +55767,20 @@ void flecs_meta_map_clear(
     ecs_map_t *map,
     const ecs_type_info_t *value_ti);
 
+void* flecs_meta_map_elem_ptr(
+    ecs_size_t size,
+    ecs_map_val_t *val);
+
+void* flecs_meta_map_ensure(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti);
+
+void flecs_meta_map_remove(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti);
+
 void flecs_rtt_init_default_hooks(
     ecs_iter_t *it);
 
@@ -57170,32 +57173,9 @@ static int flecs_meta_map_ensure_key(
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_map_t *map = flecs_meta_cursor_get_ptr(cursor->world, cursor, parent);
     ecs_assert(map != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_map_init_if(map, NULL);
-
     const ecs_type_info_t *vti = scope->ops[0].type_info;
     ecs_assert(vti != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    void *ptr;
-    if (vti->size <= ECS_SIZEOF(ecs_map_val_t)) {
-        ptr = val;
-    } else {
-        if (!*val) {
-            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(vti->size);
-        }
-
-        ptr = (void*)(uintptr_t)*val;
-    }
-
-    if (count != ecs_map_count(map)) {
-        if (vti->hooks.ctor) {
-            vti->hooks.ctor(ptr, 1, vti);
-        }
-    }
-
-    scope->ptr = ptr;
-
+    scope->ptr = flecs_meta_map_ensure(map, key, vti);
     return 0;
 }
 
@@ -57646,26 +57626,70 @@ void flecs_meta_map_clear(
         return;
     }
 
-    bool is_alloc = value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     ecs_map_iter_t it = ecs_map_iter(map);
     while (ecs_map_next(&it)) {
-        void *ptr;
-        if (is_alloc) {
-            ptr = ecs_map_ptr(&it);
-        } else {
-            ptr = &it.res[1];
-        }
-
+        void *ptr = flecs_meta_map_elem_ptr(value_ti->size, &it.res[1]);
         if (value_ti->hooks.dtor) {
             value_ti->hooks.dtor(ptr, 1, value_ti);
         }
 
-        if (is_alloc) {
+        if (ptr != &it.res[1]) {
             ecs_os_free(ptr);
         }
     }
 
     ecs_map_clear(map);
+}
+
+void* flecs_meta_map_elem_ptr(
+    ecs_size_t size,
+    ecs_map_val_t *val)
+{
+    return size > ECS_SIZEOF(ecs_map_val_t) ? (void*)(uintptr_t)*val : val;
+}
+
+void* flecs_meta_map_ensure(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti)
+{
+    ecs_map_init_if(map, NULL);
+    int32_t count = ecs_map_count(map);
+    ecs_map_val_t *val = ecs_map_ensure(map, key);
+    if (count != ecs_map_count(map)) {
+        if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
+            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(value_ti->size);
+        }
+
+        if (value_ti->hooks.ctor) {
+            value_ti->hooks.ctor(
+                flecs_meta_map_elem_ptr(value_ti->size, val), 1, value_ti);
+        }
+    }
+
+    return flecs_meta_map_elem_ptr(value_ti->size, val);
+}
+
+void flecs_meta_map_remove(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti)
+{
+    ecs_map_val_t *val = ecs_map_is_init(map) ? ecs_map_get(map, key) : NULL;
+    if (!val) {
+        return;
+    }
+
+    void *ptr = flecs_meta_map_elem_ptr(value_ti->size, val);
+    if (value_ti->hooks.dtor) {
+        value_ti->hooks.dtor(ptr, 1, value_ti);
+    }
+
+    if (ptr != val) {
+        ecs_os_free(ptr);
+    }
+
+    ecs_map_remove(map, key);
 }
 
 int ecs_meta_push(
@@ -60777,17 +60801,6 @@ static bool flecs_rtt_vector_equals(
     return true;
 }
 
-static void* flecs_rtt_map_value_ptr(
-    const ecs_type_info_t *value_ti,
-    ecs_map_val_t *val)
-{
-    if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        return (void*)(uintptr_t)val[0];
-    } else {
-        return val;
-    }
-}
-
 static void flecs_rtt_map_dtor(
     void *ptr,
     int32_t count,
@@ -60825,7 +60838,6 @@ static void flecs_rtt_map_copy(
     const ecs_type_info_t *type_info)
 {
     const ecs_type_info_t *value_ti = type_info->hooks.lifecycle_ctx;
-    bool is_alloc = value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     int i;
     for (i = 0; i < count; i++) {
         const ecs_map_t *src_map = ECS_ELEM(src_ptr, type_info->size, i);
@@ -60840,18 +60852,14 @@ static void flecs_rtt_map_copy(
         ecs_map_iter_t it = ecs_map_iter(src_map);
         while (ecs_map_next(&it)) {
             ecs_map_val_t *val = ecs_map_ensure(dst_map, ecs_map_key(&it));
-            void *dst_value;
-            const void *src_value;
-            if (is_alloc) {
+            if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
                 val[0] = (ecs_map_val_t)(uintptr_t)
                     ecs_os_calloc(value_ti->size);
-                dst_value = (void*)(uintptr_t)val[0];
-                src_value = ecs_map_ptr(&it);
-            } else {
-                dst_value = val;
-                src_value = &it.res[1];
             }
 
+            void *dst_value = flecs_meta_map_elem_ptr(value_ti->size, val);
+            const void *src_value = flecs_meta_map_elem_ptr(
+                value_ti->size, &it.res[1]);
             flecs_type_info_copy_ctor(dst_value, src_value, 1, value_ti);
         }
     }
@@ -60900,8 +60908,8 @@ static int flecs_rtt_map_cmp(
         ecs_map_key_t key = ecs_map_key(&it);
         if (key <= first_key) {
             int cmp = flecs_type_info_cmp(
-                flecs_rtt_map_value_ptr(ti, &it.res[1]),
-                flecs_rtt_map_value_ptr(ti, ecs_map_get(b, key)), ti);
+                flecs_meta_map_elem_ptr(ti->size, &it.res[1]),
+                flecs_meta_map_elem_ptr(ti->size, ecs_map_get(b, key)), ti);
             if (cmp) {
                 first_key = key;
                 result = cmp;
@@ -60944,8 +60952,8 @@ static bool flecs_rtt_map_equals(
         }
 
         bool eq = flecs_type_info_equals(
-            flecs_rtt_map_value_ptr(value_ti, val_a),
-            flecs_rtt_map_value_ptr(value_ti, val_b),
+            flecs_meta_map_elem_ptr(value_ti->size, val_a),
+            flecs_meta_map_elem_ptr(value_ti->size, val_b),
             value_ti);
         if (!eq) {
             return false;
@@ -61440,13 +61448,7 @@ static int flecs_meta_write_map(
 
         flecs_meta_write_key_close(str, json);
 
-        const void *ptr;
-        if (ops->elem_size > ECS_SIZEOF(ecs_map_val_t)) {
-            ptr = ecs_map_ptr(&it);
-        } else {
-            ptr = &it.res[1];
-        }
-
+        const void *ptr = flecs_meta_map_elem_ptr(ops->elem_size, &it.res[1]);
         if (flecs_meta_write_scope(world, ops, ptr, str, format)) {
             goto error;
         }
@@ -102677,11 +102679,8 @@ bool flecs_script_for_next(
                 state->key_size);
         }
 
-        if (state->elem_size > ECS_SIZEOF(ecs_map_val_t)) {
-            elem->value.ptr = ecs_map_ptr(&state->map_it);
-        } else {
-            elem->value.ptr = &state->map_it.res[1];
-        }
+        elem->value.ptr = flecs_meta_map_elem_ptr(
+            state->elem_size, &state->map_it.res[1]);
 
         elem->owned = false;
         break;
@@ -109430,7 +109429,6 @@ static int flecs_value_copy_map(
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, src_type->type);
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-    bool is_alloc = ti->size > ECS_SIZEOF(ecs_map_val_t);
 
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
     if (ecs_meta_push(&cur)) {
@@ -109458,7 +109456,7 @@ static int flecs_value_copy_map(
                 return -1;
             }
 
-            const void *value = is_alloc ? ecs_map_ptr(&it) : &it.res[1];
+            const void *value = flecs_meta_map_elem_ptr(ti->size, &it.res[1]);
             if (flecs_value_copy_elem(
                 world, &cur, src_type->type, ti, value))
             {
@@ -109952,9 +109950,7 @@ int flecs_expr_element_get(
             return -1;
         }
 
-        *out = node->elem_size > ECS_SIZEOF(ecs_map_val_t)
-            ? (void*)(uintptr_t)val[0]
-            : (void*)val;
+        *out = flecs_meta_map_elem_ptr(node->elem_size, val);
         return 0;
     }
 
@@ -110188,64 +110184,6 @@ void flecs_value_vec_splice(
     ecs_vec_fini(NULL, &tmp, size);
 }
 
-static void* flecs_value_map_value_ptr(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_val_t *val)
-{
-    if (elem_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        return (void*)(uintptr_t)val[0];
-    }
-
-    return val;
-}
-
-void flecs_value_map_insert(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const void *value)
-{
-    ecs_map_init_if(map, NULL);
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    if (count != ecs_map_count(map)) {
-        if (elem_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-            val[0] = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(elem_ti->size);
-        } else {
-            val[0] = 0;
-        }
-
-        flecs_type_info_ctor(flecs_value_map_value_ptr(elem_ti, val), 1, elem_ti);
-    }
-
-    flecs_type_info_copy(flecs_value_map_value_ptr(elem_ti, val), value, 1,
-        elem_ti);
-}
-
-bool flecs_value_map_remove(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key)
-{
-    if (!ecs_map_is_init(map)) {
-        return false;
-    }
-
-    ecs_map_val_t *val = ecs_map_get(map, key);
-    if (!val) {
-        return false;
-    }
-
-    void *ptr = flecs_value_map_value_ptr(elem_ti, val);
-    flecs_type_info_dtor(ptr, 1, elem_ti);
-    if (elem_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        ecs_os_free(ptr);
-    }
-
-    ecs_map_remove(map, key);
-    return true;
-}
-
 static int flecs_value_concat_string(
     const ecs_value_t *left,
     const ecs_value_t *right,
@@ -110289,11 +110227,11 @@ static int flecs_value_concat_map(
 
     const ecs_map_t *src = right->ptr;
     if (ecs_map_is_init(src)) {
-        bool is_alloc = elem_ti->size > ECS_SIZEOF(ecs_map_val_t);
         ecs_map_iter_t it = ecs_map_iter(src);
         while (ecs_map_next(&it)) {
-            const void *value = is_alloc ? ecs_map_ptr(&it) : &it.res[1];
-            flecs_value_map_insert(elem_ti, result, ecs_map_key(&it), value);
+            flecs_type_info_copy(
+                flecs_meta_map_ensure(result, ecs_map_key(&it), elem_ti),
+                flecs_meta_map_elem_ptr(elem_ti->size, &it.res[1]), 1, elem_ti);
         }
     }
 
@@ -111301,26 +111239,7 @@ static void* flecs_expr_iterate_append(
         return ecs_vec_get(vec, ti->size, count);
     }
 
-    ecs_map_t *map = result;
-    ecs_map_init_if(map, NULL);
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    void *ptr;
-    if (ti->size <= ECS_SIZEOF(ecs_map_val_t)) {
-        ptr = val;
-    } else {
-        if (!*val) {
-            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(ti->size);
-        }
-
-        ptr = (void*)(uintptr_t)*val;
-    }
-
-    if (count != ecs_map_count(map) && ti->hooks.ctor) {
-        ti->hooks.ctor(ptr, 1, ti);
-    }
-
-    return ptr;
+    return flecs_meta_map_ensure(result, key, ti);
 }
 
 static int flecs_expr_iterate_step(
@@ -111698,9 +111617,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
             }
 
             key = ecs_map_key(&it);
-            elem = elem_ti->size > ECS_SIZEOF(ecs_map_val_t)
-                ? ecs_map_ptr(&it)
-                : (void*)&it.res[1];
+            elem = flecs_meta_map_elem_ptr(elem_ti->size, &it.res[1]);
         } else {
             if (index >= count) {
                 break;
@@ -111859,7 +111776,7 @@ static int flecs_expr_mutate_action(
             return -1;
         }
 
-        flecs_value_map_remove(elem_ti, map, key);
+        flecs_meta_map_remove(map, key, elem_ti);
         return 0;
     }
 

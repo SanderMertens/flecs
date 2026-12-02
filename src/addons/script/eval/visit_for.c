@@ -7,6 +7,7 @@
 
 #ifdef FLECS_SCRIPT
 #include "../script.h"
+#include "../../meta/meta.h"
 
 void flecs_script_for_prepare(
     ecs_script_eval_visitor_t *v,
@@ -467,11 +468,8 @@ bool flecs_script_for_next(
                 state->key_size);
         }
 
-        if (state->elem_size > ECS_SIZEOF(ecs_map_val_t)) {
-            elem->value.ptr = ecs_map_ptr(&state->map_it);
-        } else {
-            elem->value.ptr = &state->map_it.res[1];
-        }
+        elem->value.ptr = flecs_meta_map_elem_ptr(
+            state->elem_size, &state->map_it.res[1]);
 
         elem->owned = false;
         break;

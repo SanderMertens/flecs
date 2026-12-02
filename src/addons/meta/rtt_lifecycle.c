@@ -424,17 +424,6 @@ static bool flecs_rtt_vector_equals(
     return true;
 }
 
-static void* flecs_rtt_map_value_ptr(
-    const ecs_type_info_t *value_ti,
-    ecs_map_val_t *val)
-{
-    if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        return (void*)(uintptr_t)val[0];
-    } else {
-        return val;
-    }
-}
-
 static void flecs_rtt_map_dtor(
     void *ptr,
     int32_t count,
@@ -472,7 +461,6 @@ static void flecs_rtt_map_copy(
     const ecs_type_info_t *type_info)
 {
     const ecs_type_info_t *value_ti = type_info->hooks.lifecycle_ctx;
-    bool is_alloc = value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     int i;
     for (i = 0; i < count; i++) {
         const ecs_map_t *src_map = ECS_ELEM(src_ptr, type_info->size, i);
@@ -487,18 +475,14 @@ static void flecs_rtt_map_copy(
         ecs_map_iter_t it = ecs_map_iter(src_map);
         while (ecs_map_next(&it)) {
             ecs_map_val_t *val = ecs_map_ensure(dst_map, ecs_map_key(&it));
-            void *dst_value;
-            const void *src_value;
-            if (is_alloc) {
+            if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
                 val[0] = (ecs_map_val_t)(uintptr_t)
                     ecs_os_calloc(value_ti->size);
-                dst_value = (void*)(uintptr_t)val[0];
-                src_value = ecs_map_ptr(&it);
-            } else {
-                dst_value = val;
-                src_value = &it.res[1];
             }
 
+            void *dst_value = flecs_meta_map_elem_ptr(value_ti->size, val);
+            const void *src_value = flecs_meta_map_elem_ptr(
+                value_ti->size, &it.res[1]);
             flecs_type_info_copy_ctor(dst_value, src_value, 1, value_ti);
         }
     }
@@ -547,8 +531,8 @@ static int flecs_rtt_map_cmp(
         ecs_map_key_t key = ecs_map_key(&it);
         if (key <= first_key) {
             int cmp = flecs_type_info_cmp(
-                flecs_rtt_map_value_ptr(ti, &it.res[1]),
-                flecs_rtt_map_value_ptr(ti, ecs_map_get(b, key)), ti);
+                flecs_meta_map_elem_ptr(ti->size, &it.res[1]),
+                flecs_meta_map_elem_ptr(ti->size, ecs_map_get(b, key)), ti);
             if (cmp) {
                 first_key = key;
                 result = cmp;
@@ -591,8 +575,8 @@ static bool flecs_rtt_map_equals(
         }
 
         bool eq = flecs_type_info_equals(
-            flecs_rtt_map_value_ptr(value_ti, val_a),
-            flecs_rtt_map_value_ptr(value_ti, val_b),
+            flecs_meta_map_elem_ptr(value_ti->size, val_a),
+            flecs_meta_map_elem_ptr(value_ti->size, val_b),
             value_ti);
         if (!eq) {
             return false;

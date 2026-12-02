@@ -954,26 +954,7 @@ static void* flecs_expr_iterate_append(
         return ecs_vec_get(vec, ti->size, count);
     }
 
-    ecs_map_t *map = result;
-    ecs_map_init_if(map, NULL);
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    void *ptr;
-    if (ti->size <= ECS_SIZEOF(ecs_map_val_t)) {
-        ptr = val;
-    } else {
-        if (!*val) {
-            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(ti->size);
-        }
-
-        ptr = (void*)(uintptr_t)*val;
-    }
-
-    if (count != ecs_map_count(map) && ti->hooks.ctor) {
-        ti->hooks.ctor(ptr, 1, ti);
-    }
-
-    return ptr;
+    return flecs_meta_map_ensure(result, key, ti);
 }
 
 static int flecs_expr_iterate_step(
@@ -1351,9 +1332,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
             }
 
             key = ecs_map_key(&it);
-            elem = elem_ti->size > ECS_SIZEOF(ecs_map_val_t)
-                ? ecs_map_ptr(&it)
-                : (void*)&it.res[1];
+            elem = flecs_meta_map_elem_ptr(elem_ti->size, &it.res[1]);
         } else {
             if (index >= count) {
                 break;
@@ -1512,7 +1491,7 @@ static int flecs_expr_mutate_action(
             return -1;
         }
 
-        flecs_value_map_remove(elem_ti, map, key);
+        flecs_meta_map_remove(map, key, elem_ti);
         return 0;
     }
 

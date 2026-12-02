@@ -172,13 +172,7 @@ static int flecs_meta_write_map(
 
         flecs_meta_write_key_close(str, json);
 
-        const void *ptr;
-        if (ops->elem_size > ECS_SIZEOF(ecs_map_val_t)) {
-            ptr = ecs_map_ptr(&it);
-        } else {
-            ptr = &it.res[1];
-        }
-
+        const void *ptr = flecs_meta_map_elem_ptr(ops->elem_size, &it.res[1]);
         if (flecs_meta_write_scope(world, ops, ptr, str, format)) {
             goto error;
         }
