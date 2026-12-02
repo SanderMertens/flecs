@@ -9972,3 +9972,23 @@ void Cursor_pop_after_failed_push(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_vector_elem_out_of_range(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t v = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
+    ecs_entity_t t = ecs_struct(world, { .members = {{"v", v}} });
+
+    ecs_vec_t value = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &value);
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_dotmember(&cur, "v[4294967295]"));
+    test_fail(ecs_meta_dotmember(&cur, "v[1073741824]"));
+    test_ok(ecs_meta_member(&cur, "v"));
+    test_ok(ecs_meta_push(&cur));
+    test_fail(ecs_meta_elem(&cur, -1));
+    test_int(value.count, 0);
+
+    ecs_fini(world);
+}
