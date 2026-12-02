@@ -13337,11 +13337,13 @@ static void flecs_emit_forward(
                 ecs_event_id_record_t *iders[5] = {0};
                 int32_t ider_count = flecs_event_observers_get(
                     er, rc_cr->id, iders);
+                if (!ider_count) {
+                    continue;
+                }
 
                 it->ids[0] = rc_cr->id;
                 it->event_id = rc_cr->id;
                 it->trs[0] = tr;
-                ECS_CONST_CAST(int16_t*, it->columns)[0] = tr ? tr->column : -1;
                 ECS_CONST_CAST(int32_t*, it->sizes)[0] = 0;
                 if (rc_cr->type_info) {
                     ECS_CONST_CAST(int32_t*, it->sizes)[0] = 
