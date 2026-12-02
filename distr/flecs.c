@@ -109260,6 +109260,7 @@ static const char* flecs_script_parse_lhs(
     TokenFramePush();
 
     bool can_have_rhs = true;
+    bool significant_newline = parser->significant_newline;
 
     Parse(
         case EcsTokNumber: {
@@ -109437,12 +109438,16 @@ static const char* flecs_script_parse_lhs(
                 break;
             }
 
+            parser->significant_newline = false;
+
             pos = flecs_script_parse_expr(parser, pos, 0, out);
             if (!pos) {
                 goto error;
             }
 
             Parse_1(')', {})
+
+            parser->significant_newline = significant_newline;
 
             break;
         }
@@ -109479,6 +109484,7 @@ static const char* flecs_script_parse_lhs(
     /* Parse right-hand side of expression if there is one */
     return flecs_script_parse_rhs(parser, pos, tokenizer, left_oper, out);
 error:
+    parser->significant_newline = significant_newline;
     return NULL;
 }
 

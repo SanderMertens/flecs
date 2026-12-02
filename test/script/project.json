@@ -852,7 +852,8 @@
                 "entity_as_index_in_export_const",
                 "const_w_conditional_initializers",
                 "const_w_conditional_value_and_initializer",
-                "member_initializer_for_enum_component"
+                "member_initializer_for_enum_component",
+                "typed_var_w_newline_in_parens_of_conditional_branch"
             ]
         }, {
             "id": "Collection",
