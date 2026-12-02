@@ -3555,6 +3555,14 @@ try_function:
         {
             goto error;
         }
+    } else if (!node->calldata.is.callback
+#ifdef FLECS_SCRIPT_ASYNC
+        && !node->calldata.async_callback
+#endif
+    ) {
+        flecs_expr_visit_error(script, node,
+            "function '%s' has no callback", node->function_name);
+        goto error;
     } else {
         ecs_assert(node->node.type != EcsScriptVectorType,
             ECS_INTERNAL_ERROR, NULL);

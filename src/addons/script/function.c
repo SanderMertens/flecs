@@ -763,20 +763,6 @@ void flecs_function_import(
         }
     });
 
-    ecs_struct(world, {
-        .entity = ecs_id(EcsScriptFunction),
-        .members = {
-            { .name = "return_type", .type = ecs_id(ecs_entity_t) }
-        }
-    });
-
-    ecs_struct(world, {
-        .entity = ecs_id(EcsScriptMethod),
-        .members = {
-            { .name = "return_type", .type = ecs_id(ecs_entity_t) }
-        }
-    });
-
     ecs_type_hooks_t var_hooks = *ecs_get_hooks_id(world, ecs_id(ecs_value_t));
     var_hooks.flags &= ECS_TYPE_HOOKS_ILLEGAL;
     ecs_set_hooks_id(world, ecs_id(EcsScriptConstVar), &var_hooks);
