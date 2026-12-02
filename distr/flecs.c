@@ -14714,6 +14714,18 @@ bool flecs_up_notify_observers_exist(
     return ider->up_notify_count > 0;
 }
 
+static ecs_component_record_t* flecs_traversable_target_cr(
+    ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    ecs_record_t *r = flecs_entities_get(world, entity);
+    if (!r || !(r->row & EcsEntityIsTraversable)) {
+        return NULL;
+    }
+
+    return flecs_components_get(world, ecs_pair(EcsWildcard, entity));
+}
+
 static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
@@ -14777,8 +14789,8 @@ static void flecs_emit_propagate_id_for_range(
 
     const ecs_entity_t *entities = it->entities;
     for (e = 0; e < count; e ++) {
-        ecs_component_record_t *cr_t = flecs_components_get(
-            world, ecs_pair(EcsWildcard, entities[e]));
+        ecs_component_record_t *cr_t = flecs_traversable_target_cr(
+            world, entities[e]);
         if (cr_t) {
             /* Only notify for entities that are used in pairs with
              * traversable relationships */
@@ -14887,18 +14899,6 @@ static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_log_pop_3();
 }
 
-static ecs_component_record_t* flecs_traversable_target_cr(
-    ecs_world_t *world,
-    ecs_entity_t entity)
-{
-    ecs_record_t *r = flecs_entities_get(world, entity);
-    if (!r || !(r->row & EcsEntityIsTraversable)) {
-        return NULL;
-    }
-
-    return flecs_components_get(world, ecs_pair(EcsWildcard, entity));
-}
-
 void flecs_emit_propagate_invalidate_tables(
     ecs_world_t *world,
     ecs_component_record_t *tgt_cr)
@@ -14943,21 +14943,10 @@ void flecs_emit_propagate_invalidate_tables(
 
         const ecs_table_cache_elem_t *elem;
         while ((elem = flecs_table_cache_next(&idt))) {
-            const ecs_table_record_t *tr = elem->tr;
-            ecs_table_t *table = tr->hdr.table;
-            if (!table->_->traversable_count) {
-                continue;
-            }
-
-            int32_t e, entity_count = ecs_table_count(table);
-            const ecs_entity_t *entities = ecs_table_entities(table);
-
-            for (e = 0; e < entity_count; e ++) {
-                ecs_component_record_t *cr_t = flecs_traversable_target_cr(
-                    world, entities[e]);
-                if (cr_t) {
-                    flecs_emit_propagate_invalidate_tables(world, cr_t);
-                }
+            ecs_table_t *table = elem->table;
+            if (table->_->traversable_count) {
+                flecs_emit_propagate_invalidate(
+                    world, table, 0, ecs_table_count(table));
             }
         }
     }
