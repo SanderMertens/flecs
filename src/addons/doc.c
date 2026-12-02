@@ -119,17 +119,21 @@ void ecs_doc_set_source_location(
     }
 }
 
+static const char* flecs_doc_get(
+    const ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t kind)
+{
+    const EcsDocDescription *ptr = ecs_get_pair(
+        world, entity, EcsDocDescription, kind);
+    return ptr ? ptr->value : NULL;
+}
+
 const char* ecs_doc_get_uuid(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocUuid);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocUuid);
 }
 
 const char* ecs_doc_get_name(
@@ -149,52 +153,28 @@ const char* ecs_doc_get_brief(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocBrief);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocBrief);
 }
 
 const char* ecs_doc_get_detail(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocDetail);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocDetail);
 }
 
 const char* ecs_doc_get_link(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocLink);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocLink);
 }
 
 const char* ecs_doc_get_color(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    const EcsDocDescription *ptr = ecs_get_pair(
-        world, entity, EcsDocDescription, EcsDocColor);
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
+    return flecs_doc_get(world, entity, EcsDocColor);
 }
 
 const EcsDocSourceLocation* ecs_doc_get_source_location(

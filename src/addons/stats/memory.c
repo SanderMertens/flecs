@@ -140,42 +140,32 @@ static ecs_size_t flecs_stack_memory_get(
     return result;
 }
 
-static ecs_size_t flecs_identifier_memory_get(
+static ecs_size_t flecs_string_memory_get(
     const ecs_world_t *world,
-    ecs_entity_t tag)
+    ecs_id_t id,
+    ecs_size_t size)
 {
     ecs_size_t result = 0;
-    ecs_iter_t it = ecs_each_id(world, ecs_pair_t(EcsIdentifier, tag));
+    ecs_iter_t it = ecs_each_id(world, id);
     while (ecs_each_next(&it)) {
-        EcsIdentifier *ptr = ecs_field(&it, EcsIdentifier, 0);
+        void *ptr = ecs_field_w_size(&it, flecs_itosize(size), 0);
         int32_t i, count = it.count;
         for (i = 0; i < count; i ++) {
-            if (ptr[i].value) {
-                result += ecs_os_strlen(ptr[i].value) + 1;
+            const char *value = *(char**)ECS_ELEM(ptr, size, i);
+            if (value) {
+                result += ecs_os_strlen(value) + 1;
             }
         }
     }
     return result;
 }
 
+#define flecs_identifier_memory_get(world, tag)\
+    flecs_string_memory_get(world, ecs_pair_t(EcsIdentifier, tag), ECS_SIZEOF(EcsIdentifier))
+
 #ifdef FLECS_DOC
-static ecs_size_t flecs_doc_string_memory_get(
-    const ecs_world_t *world,
-    ecs_entity_t tag)
-{
-    ecs_size_t result = 0;
-    ecs_iter_t it = ecs_each_id(world, ecs_pair_t(EcsDocDescription, tag));
-    while (ecs_each_next(&it)) {
-        EcsDocDescription *ptr = ecs_field(&it, EcsDocDescription, 0);
-        int32_t i, count = it.count;
-        for (i = 0; i < count; i ++) {
-            if (ptr[i].value) {
-                result += ecs_os_strlen(ptr[i].value) + 1;
-            }
-        }
-    }
-    return result;
-}
+#define flecs_doc_string_memory_get(world, tag)\
+    flecs_string_memory_get(world, ecs_pair_t(EcsDocDescription, tag), ECS_SIZEOF(EcsDocDescription))
 
 static ecs_size_t flecs_doc_source_location_memory_get(
     const ecs_world_t *world)
