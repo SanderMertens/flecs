@@ -4765,7 +4765,8 @@
                 "multi_command_history_errors_per_command",
                 "multi_command_help",
                 "query_sparse",
-                "script_reload_parse_error"
+                "script_reload_parse_error",
+                "keyboard_event_var_arg"
             ]
         }, {
             "id": "CommandResource",
