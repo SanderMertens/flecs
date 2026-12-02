@@ -2113,6 +2113,7 @@ void Error_compare_vector_types(void);
 void Error_divide_strings(void);
 void Error_invalid_char_escape(void);
 void Error_call_literal(void);
+void Error_nested_fn_too_deep(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -13229,6 +13230,10 @@ bake_test_case Error_testcases[] = {
     {
         "call_literal",
         Error_call_literal
+    },
+    {
+        "nested_fn_too_deep",
+        Error_nested_fn_too_deep
     }
 };
 
@@ -24372,7 +24377,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        259,
+        260,
         Error_testcases,
         1,
         Error_params
