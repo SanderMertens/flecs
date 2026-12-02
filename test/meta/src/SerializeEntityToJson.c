@@ -2932,3 +2932,25 @@ void SerializeEntityToJson_serialize_w_ctrl_chars_in_doc(void) {
 
     ecs_fini(world);
 }
+
+void SerializeEntityToJson_serialize_w_quote_in_tag_and_base_name_short_paths(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Ta\"g" });
+    ecs_entity_t base = ecs_entity(world, { .name = "Base\"Name" });
+    ecs_add_id(world, base, tag);
+    ecs_entity_t e = ecs_entity(world, { .name = "Foo" });
+    ecs_add_id(world, e, tag);
+    ecs_add_pair(world, e, EcsIsA, base);
+
+    ecs_entity_to_json_desc_t desc = ECS_ENTITY_TO_JSON_INIT;
+    desc.serialize_full_paths = false;
+    desc.serialize_inherited = true;
+    char *json = ecs_entity_to_json(world, e, &desc);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\", \"tags\":[\"Ta\\\"g\"], "
+        "\"pairs\":{\"IsA\":\"Base\\\"Name\"}, \"inherited\":{\"Base\\\"Name\":{}}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
