@@ -1067,10 +1067,6 @@ ecs_entity_t ecs_entity_init(
         }
     }
 
-    ecs_assert(name_assigned == ecs_has_pair(
-        world, result, ecs_id(EcsIdentifier), EcsName),
-            ECS_INTERNAL_ERROR, NULL);
-
     if (flecs_entity_init_name(
         deferred ? (ecs_world_t*)stage : world, result, name, desc,
         scope, new_entity, name_assigned))

@@ -208,6 +208,7 @@ void Entity_entity_w_existing_id_and_double_dot(void);
 void Entity_entity_w_large_id_name(void);
 void Entity_toggle_component(void);
 void Entity_toggle_component_before_add(void);
+void Entity_init_w_name_of_unnamed_alias(void);
 
 // Testsuite 'Each'
 void Each_each_tag(void);
@@ -4635,6 +4636,10 @@ bake_test_case Entity_testcases[] = {
     {
         "toggle_component_before_add",
         Entity_toggle_component_before_add
+    },
+    {
+        "init_w_name_of_unnamed_alias",
+        Entity_init_w_name_of_unnamed_alias
     }
 };
 
@@ -18901,7 +18906,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        116,
+        117,
         Entity_testcases
     },
     {

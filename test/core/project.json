@@ -214,7 +214,8 @@
                 "entity_w_existing_id_and_double_dot",
                 "entity_w_large_id_name",
                 "toggle_component",
-                "toggle_component_before_add"
+                "toggle_component_before_add",
+                "init_w_name_of_unnamed_alias"
             ]
         }, {
             "id": "Each",
