@@ -221,25 +221,34 @@ void* ecs_map_get_deref_(
     return NULL;
 }
 
+static ecs_map_val_t* flecs_map_add(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    ecs_bucket_t *bucket)
+{
+    int32_t map_count = ++map->count;
+    int32_t tgt_bucket_count = flecs_map_get_bucket_count(map_count);
+    if (tgt_bucket_count > map->bucket_count) {
+        flecs_map_rehash(map, tgt_bucket_count);
+        bucket = flecs_map_get_bucket(map, key);
+    }
+
+    ecs_map_val_t *v = flecs_map_bucket_add(map->allocator, bucket, key);
+
+#ifdef FLECS_DEBUG
+    ecs_os_linc(&map->change_count);
+#endif
+
+    return v;
+}
+
 void ecs_map_insert(
     ecs_map_t *map,
     ecs_map_key_t key,
     ecs_map_val_t value)
 {
     ecs_assert(ecs_map_get(map, key) == NULL, ECS_INVALID_PARAMETER, NULL);
-    int32_t map_count = ++map->count;
-    int32_t tgt_bucket_count = flecs_map_get_bucket_count(map_count);
-    int32_t bucket_count = map->bucket_count;
-    if (tgt_bucket_count > bucket_count) {
-        flecs_map_rehash(map, tgt_bucket_count);
-    }
-
-    ecs_bucket_t *bucket = flecs_map_get_bucket(map, key);
-    flecs_map_bucket_add(map->allocator, bucket, key)[0] = value;
-
-#ifdef FLECS_DEBUG
-    ecs_os_linc(&map->change_count);
-#endif
+    flecs_map_add(map, key, flecs_map_get_bucket(map, key))[0] = value;
 }
 
 void* ecs_map_insert_alloc(
@@ -262,21 +271,8 @@ ecs_map_val_t* ecs_map_ensure(
         return result;
     }
 
-    int32_t map_count = ++map->count;
-    int32_t tgt_bucket_count = flecs_map_get_bucket_count(map_count);
-    int32_t bucket_count = map->bucket_count;
-    if (tgt_bucket_count > bucket_count) {
-        flecs_map_rehash(map, tgt_bucket_count);
-        bucket = flecs_map_get_bucket(map, key);
-    }
-
-    ecs_map_val_t* v = flecs_map_bucket_add(map->allocator, bucket, key);
+    ecs_map_val_t* v = flecs_map_add(map, key, bucket);
     *v = 0;
-
-#ifdef FLECS_DEBUG
-    ecs_os_linc(&map->change_count);
-#endif
-
     return v;
 }
 
