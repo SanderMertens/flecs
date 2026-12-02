@@ -705,3 +705,20 @@ void ArrayTypes_array_negative_count(void) {
 
     ecs_fini(world);
 }
+
+void ArrayTypes_array_of_type_wo_reflection(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t elem = ecs_component(world, {
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    ecs_log_set_level(-4);
+    ecs_entity_t a = ecs_array(world, { .type = elem, .count = 2 });
+    test_assert(!ecs_has(world, a, EcsType));
+
+    ecs_entity_t v = ecs_vector(world, { .type = elem });
+    test_assert(!ecs_has(world, v, EcsType));
+
+    ecs_fini(world);
+}
