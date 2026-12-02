@@ -2113,6 +2113,7 @@ void Error_pair_scope_unresolved_second(void);
 void Error_compare_vector_types(void);
 void Error_divide_strings(void);
 void Error_invalid_char_escape(void);
+void Error_call_literal(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -13229,6 +13230,10 @@ bake_test_case Error_testcases[] = {
     {
         "invalid_char_escape",
         Error_invalid_char_escape
+    },
+    {
+        "call_literal",
+        Error_call_literal
     }
 };
 
@@ -24372,7 +24377,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        258,
+        259,
         Error_testcases,
         1,
         Error_params
