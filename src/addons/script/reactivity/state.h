@@ -65,8 +65,8 @@ typedef struct ecs_script_component_slot_t {
 
 /* Stores value of const variable so it can be diffed in reactive update */
 typedef struct ecs_script_computed_t {
-    void *ptr;
-    const ecs_type_info_t *ti;
+    ecs_value_t value;
+    const ecs_world_t *world;
     bool valid;
 } ecs_script_computed_t;
 

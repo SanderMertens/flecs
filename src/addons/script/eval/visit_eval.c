@@ -1831,32 +1831,11 @@ bool flecs_script_computed_store(
     const ecs_type_info_t *ti,
     const void *value)
 {
-    bool changed = true;
-    if (!slot->ptr) {
-        slot->ptr = ecs_os_malloc(ti->size);
-        flecs_type_info_ctor(slot->ptr, 1, ti);
-        slot->ti = ti;
-    } else if (slot->ti != ti) {
-        if (slot->ti && slot->ti->hooks.dtor) {
-            flecs_type_info_dtor(slot->ptr, 1, slot->ti);
-        }
-
-        ecs_os_free(slot->ptr);
-        slot->ptr = ecs_os_malloc(ti->size);
-        flecs_type_info_ctor(slot->ptr, 1, ti);
-        slot->ti = ti;
-        slot->valid = false;
-    } else if (slot->valid) {
-        changed = !flecs_script_computed_equals(ti, slot->ptr, value);
-    }
-
+    bool changed = !slot->valid || slot->value.type != ti->component ||
+        !flecs_script_computed_equals(ti, slot->value.ptr, value);
     if (changed) {
-        if (ti->hooks.copy) {
-            ti->hooks.copy(slot->ptr, value, 1, ti);
-        } else {
-            ecs_os_memcpy(slot->ptr, value, ti->size);
-        }
-
+        slot->world = v->world;
+        ecs_value_set(v->world, &slot->value, ti->component, value);
         v->internal |= (uint64_t)1 << index;
     }
 
@@ -1889,8 +1868,8 @@ int flecs_script_eval_const_cached(
         return -1;
     }
 
-    flecs_script_const_var_init(
-        var, slot->ti, node->eval_type, slot->ptr, false);
+    flecs_script_const_var_init(var, ecs_get_type_info(v->world,
+        slot->value.type), node->eval_type, slot->value.ptr, false);
     return 0;
 }
 
@@ -1946,7 +1925,7 @@ int flecs_script_eval_const(
 
         flecs_script_computed_store(v, slot, node->computed - 1, ti,
             result.ptr);
-        flecs_script_const_var_init(var, ti, type, slot->ptr, false);
+        flecs_script_const_var_init(var, ti, type, slot->value.ptr, false);
         ret = 0;
         goto done;
     }
