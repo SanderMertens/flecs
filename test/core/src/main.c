@@ -1140,6 +1140,7 @@ void NonFragmentingChildOf_instantiate_children_copy_prefab_variant(void);
 void NonFragmentingChildOf_instantiate_children_inherit(void);
 void NonFragmentingChildOf_instantiate_children_dont_inherit(void);
 void NonFragmentingChildOf_instantiate_children_dont_inherit_nested(void);
+void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -8299,6 +8300,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_children_dont_inherit_nested",
         NonFragmentingChildOf_instantiate_children_dont_inherit_nested
+    },
+    {
+        "delete_parent_after_remove_all_wildcard_target",
+        NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target
     }
 };
 
@@ -19007,7 +19012,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        334,
+        335,
         NonFragmentingChildOf_testcases
     },
     {
