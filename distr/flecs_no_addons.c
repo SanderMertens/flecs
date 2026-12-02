@@ -9224,8 +9224,8 @@ ecs_entity_t ecs_get_parent(
         ecs_assert(column > 0, ECS_INTERNAL_ERROR, NULL);
         EcsParent *p = ecs_table_get_column(
             table, column - 1, ECS_RECORD_TO_ROW(r->row));
-        ecs_assert(ecs_is_valid(world, p->value), ECS_INVALID_OPERATION, 
-            "Parent component of '%s' points to invalid parent %" PRIu64,
+        ecs_assert(!p->value || ecs_is_valid(world, p->value),
+            ECS_INVALID_OPERATION, "Parent component of '%s' points to invalid parent %" PRIu64,
                 flecs_errstr(ecs_id_str(world, entity)), p->value);
         return p->value;
     }
