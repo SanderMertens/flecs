@@ -119,10 +119,8 @@ error:
 static bool flecs_set_id_flag(
     ecs_world_t *world,
     ecs_component_record_t *cr, 
-    ecs_flags32_t flag,
-    ecs_entity_t trait)
+    ecs_flags32_t flag)
 {
-    (void)trait;
 
     if (!(cr->flags & flag)) {
         cr->flags |= flag;
@@ -207,13 +205,13 @@ void flecs_register_flag_for_trait(
 
             ecs_component_record_t *cr = flecs_components_get(world, e);
             if (cr) {
-                changed |= flecs_set_id_flag(world, cr, flag, trait);
+                changed |= flecs_set_id_flag(world, cr, flag);
             }
 
             cr = flecs_components_get(world, ecs_pair(e, EcsWildcard));
             if (cr) {
                 do {
-                    changed |= flecs_set_id_flag(world, cr, flag, trait);
+                    changed |= flecs_set_id_flag(world, cr, flag);
                 } while ((cr = flecs_component_first_next(cr)));
             }
 

@@ -428,7 +428,7 @@ void flecs_tree_spawner_fini(
     }
 
     EcsTreeSpawner* ts = flecs_get_mut(
-        world, parent, ecs_id(EcsTreeSpawner), r,
+        world, ecs_id(EcsTreeSpawner), r,
         sizeof(EcsTreeSpawner)).ptr;
 
     if (ts) {

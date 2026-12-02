@@ -619,7 +619,6 @@ flecs_component_ptr_t flecs_ensure(
 
 flecs_component_ptr_t flecs_get_mut(
     const ecs_world_t *world,
-    ecs_entity_t entity,
     ecs_entity_t id,
     ecs_record_t *r,
     ecs_size_t size)
@@ -627,7 +626,6 @@ flecs_component_ptr_t flecs_get_mut(
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);    
     ecs_assert(size != 0, ECS_INTERNAL_ERROR, NULL);
-    (void)entity;
 
     world = ecs_get_world(world);
 
@@ -859,14 +857,12 @@ static void flecs_copy_id(
     ecs_entity_t entity,
     ecs_record_t *r,
     ecs_id_t component,
-    size_t size,
     void *dst_ptr,
     const void *src_ptr,
     const ecs_type_info_t *ti)
 {
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-    (void)size;
 
     if (ti->hooks.on_replace) {
         flecs_invoke_replace_hook(
@@ -2075,7 +2071,7 @@ void ecs_set_id(
         }
     }
 
-    flecs_copy_id(world, entity, r, component, size, dst.ptr, ptr, dst.ti);
+    flecs_copy_id(world, entity, r, component, dst.ptr, ptr, dst.ti);
 
 done:
     flecs_commands_end(world, stage);

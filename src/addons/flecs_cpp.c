@@ -586,7 +586,7 @@ static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t dst;
     if (assign) {
-        dst = flecs_get_mut(world, entity, id, r, flecs_uto(int32_t, size));
+        dst = flecs_get_mut(world, id, r, flecs_uto(int32_t, size));
         ecs_assert(dst.ptr != NULL, ECS_INVALID_OPERATION, 
             "entity does not have component, use set() instead");
     } else {
