@@ -34311,6 +34311,19 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
     const ecs_record_t *r = flecs_entities_get(real_world, entity);
     if (r && (r->row & EcsEntityHasDontFragment)) {
         if constexpr (Match) {
+            if (ECS_IS_PAIR(pattern) &&
+                ECS_PAIR_FIRST(pattern) != EcsWildcard &&
+                ECS_PAIR_FIRST(pattern) != EcsAny)
+            {
+                auto rel_wc = ecs_pair(ECS_PAIR_FIRST(pattern), EcsWildcard);
+                if (!flecs_components_get(real_world, rel_wc) ||
+                    !(flecs_component_get_flags(real_world, rel_wc) &
+                        (EcsIdDontFragment|EcsIdMatchDontFragment)))
+                {
+                    return;
+                }
+            }
+
             if (!ecs_id_is_wildcard(pattern)) {
                 if (ecs_owns_id(world, entity, pattern) &&
                     (flecs_component_get_flags(real_world, pattern) &
