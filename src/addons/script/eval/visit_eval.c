@@ -2814,8 +2814,7 @@ int flecs_script_eval_node(
     case EcsAstExportMut:
         return 0;
     case EcsAstInclude:
-        return flecs_script_eval_include(
-            v, (ecs_script_include_t*)node);
+        return 0;
     case EcsAstFunction:
         return 0;
     case EcsAstAsync:
