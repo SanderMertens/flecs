@@ -108784,6 +108784,10 @@ static const char* flecs_script_parse_lhs(
 
         case EcsTokChar: {
             *out = (ecs_expr_node_t*)flecs_expr_char(parser, Token(0));
+            if (!*out) {
+                Error("invalid character literal '%s'", Token(0));
+            }
+
             break;
         }
 
