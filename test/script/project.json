@@ -2815,7 +2815,8 @@
                 "index_vector_of_interpolated_strings",
                 "string_w_escaped_single_quote",
                 "conditional_w_comment_in_vector",
-                "vector_add_struct_overlapping_members"
+                "vector_add_struct_overlapping_members",
+                "entity_has_func_w_0"
             ]
         }, {
             "id": "ExprAst",

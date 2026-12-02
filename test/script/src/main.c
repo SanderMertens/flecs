@@ -2753,6 +2753,7 @@ void Expr_index_vector_of_interpolated_strings(void);
 void Expr_string_w_escaped_single_quote(void);
 void Expr_conditional_w_comment_in_vector(void);
 void Expr_vector_add_struct_overlapping_members(void);
+void Expr_entity_has_func_w_0(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15782,6 +15783,10 @@ bake_test_case Expr_testcases[] = {
     {
         "vector_add_struct_overlapping_members",
         Expr_vector_add_struct_overlapping_members
+    },
+    {
+        "entity_has_func_w_0",
+        Expr_entity_has_func_w_0
     }
 };
 
@@ -24445,7 +24450,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        480,
+        481,
         Expr_testcases,
         2,
         Expr_params
