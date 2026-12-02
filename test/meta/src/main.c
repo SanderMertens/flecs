@@ -1458,6 +1458,7 @@ void OpaqueTypes_const_string(void);
 void OpaqueTypes_anonymous_opaque_as_type_parent(void);
 void OpaqueTypes_named_opaque_as_type_parent(void);
 void OpaqueTypes_parented_opaque_as_type_parent(void);
+void OpaqueTypes_opaque_wo_serialize_or_reflection(void);
 
 // Testsuite 'StructInheritance'
 void StructInheritance_base_1_derived_1(void);
@@ -7418,6 +7419,10 @@ bake_test_case OpaqueTypes_testcases[] = {
     {
         "parented_opaque_as_type_parent",
         OpaqueTypes_parented_opaque_as_type_parent
+    },
+    {
+        "opaque_wo_serialize_or_reflection",
+        OpaqueTypes_opaque_wo_serialize_or_reflection
     }
 };
 
@@ -8588,7 +8593,7 @@ static bake_test_suite suites[] = {
         "OpaqueTypes",
         NULL,
         NULL,
-        31,
+        32,
         OpaqueTypes_testcases
     },
     {

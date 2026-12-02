@@ -1502,7 +1502,8 @@
                 "const_string",
                 "anonymous_opaque_as_type_parent",
                 "named_opaque_as_type_parent",
-                "parented_opaque_as_type_parent"
+                "parented_opaque_as_type_parent",
+                "opaque_wo_serialize_or_reflection"
             ]
         }, {
             "id": "StructInheritance",
