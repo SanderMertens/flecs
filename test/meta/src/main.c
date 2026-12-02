@@ -704,6 +704,7 @@ void Cursor_set_enum_bitmask_invalid_value(void);
 void Cursor_push_exceeds_max_depth(void);
 void Cursor_pop_after_failed_push(void);
 void Cursor_vector_elem_out_of_range(void);
+void Cursor_set_float_out_of_range_64bit(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4456,6 +4457,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "vector_elem_out_of_range",
         Cursor_vector_elem_out_of_range
+    },
+    {
+        "set_float_out_of_range_64bit",
+        Cursor_set_float_out_of_range_64bit
     }
 };
 
@@ -8570,7 +8575,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        307,
+        308,
         Cursor_testcases
     },
     {
