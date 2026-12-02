@@ -30326,14 +30326,6 @@ static void flecs_table_invoke_remove_hooks(
     }
 }
 
-static void flecs_table_remove_dont_fragment(
-    ecs_world_t *world,
-    ecs_entity_t e)
-{
-    ecs_record_t *r = flecs_entities_get(world, e);
-    flecs_entity_remove_non_fragmenting(world, e, r);
-}
-
 /* Destruct all components and/or delete all entities in table */
 static void flecs_table_dtor_all(
     ecs_world_t *world,
@@ -30376,29 +30368,17 @@ static void flecs_table_dtor_all(
             flecs_table_invoke_dtor(&table->data.columns[c], 0, count);
         }
         ECS_TABLE_UNLOCK(world, table);
+    }
 
-        for (i = 0; i < count; i ++) {
-            /* Update entity index after invoking destructors so that entity can
-             * be safely used in destructor callbacks. */
-            ecs_entity_t e = entities[i];
-            ecs_assert(!e || ecs_is_valid(world, e), 
-                ECS_INTERNAL_ERROR, NULL);
-
-            flecs_table_remove_dont_fragment(world, e);
-            flecs_entities_remove(world, e);
-            ecs_assert(ecs_is_valid(world, e) == false, 
-                ECS_INTERNAL_ERROR, NULL);
-        }
-
-    /* If table does not have destructors, just update entity index */
-    } else {
-        for (i = 0; i < count; i ++) {
-            ecs_entity_t e = entities[i];
-            ecs_assert(!e || ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
-            flecs_table_remove_dont_fragment(world, e);
-            flecs_entities_remove(world, e);
-            ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
-        }     
+    /* Update entity index after invoking destructors so that entity can
+     * be safely used in destructor callbacks. */
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t e = entities[i];
+        ecs_assert(!e || ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
+        flecs_entity_remove_non_fragmenting(
+            world, e, flecs_entities_get(world, e));
+        flecs_entities_remove(world, e);
+        ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
     }
 }
 
