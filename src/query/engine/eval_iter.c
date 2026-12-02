@@ -527,12 +527,7 @@ bool ecs_query_next(
 
 #ifdef FLECS_CACHED_QUERIES
     if (it->flags & EcsIterTrivialCached) {
-        /* Trivial cache iterator. Only supported for search */
-        if (it->flags & EcsIterTrivialSearch) {
-            if (flecs_query_is_trivial_cache_search(&ctx)) {
-                return true;
-            }
-        } else if (it->flags & EcsIterTrivialTest) {
+        if (it->flags & EcsIterTrivialTest) {
             if (flecs_query_is_trivial_cache_test(&ctx, redo)) {
                 return true;
             }
