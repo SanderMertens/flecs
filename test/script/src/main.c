@@ -843,6 +843,7 @@ void Eval_update_instance_of_script_w_entities(void);
 void Eval_script_clear_not_alive_instance(void);
 void Eval_script_update_not_alive_instance(void);
 void Eval_script_init_wo_code(void);
+void Eval_component_larger_than_stack(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8246,6 +8247,10 @@ bake_test_case Eval_testcases[] = {
     {
         "script_init_wo_code",
         Eval_script_init_wo_code
+    },
+    {
+        "component_larger_than_stack",
+        Eval_component_larger_than_stack
     }
 };
 
@@ -24371,7 +24376,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        833,
+        834,
         Eval_testcases,
         1,
         Eval_params

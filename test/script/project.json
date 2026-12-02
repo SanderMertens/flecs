@@ -849,7 +849,8 @@
                 "update_instance_of_script_w_entities",
                 "script_clear_not_alive_instance",
                 "script_update_not_alive_instance",
-                "script_init_wo_code"
+                "script_init_wo_code",
+                "component_larger_than_stack"
             ]
         }, {
             "id": "Collection",
