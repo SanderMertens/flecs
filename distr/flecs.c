@@ -8359,20 +8359,13 @@ error:
 
 #ifdef FLECS_QUERY_DSL
 
-int flecs_terms_parse(
-    ecs_world_t *world,
-    const char *name,
-    const char *code,
-    char *token_buffer,
-    ecs_term_t *terms,
-    int32_t *term_count_out);
-
 int flecs_terms_parse_at(
     ecs_world_t *world,
     const char *name,
     const char *code,
     const char *expr,
     char *token_buffer,
+    ecs_size_t token_buffer_size,
     ecs_term_t *terms,
     int32_t *term_count_out);
 
@@ -8381,6 +8374,7 @@ const char* flecs_term_parse(
     const char *name,
     const char *expr,
     char *token_buffer,
+    ecs_size_t token_buffer_size,
     ecs_term_t *term);
 
 const char* flecs_id_parse(
@@ -38317,8 +38311,8 @@ static int flecs_query_query_populate_terms(
         char *token_buffer = flecs_alloc(
             &flecs_query_impl(q)->stage->allocator, token_buffer_size);
 
-        if (flecs_terms_parse(world, name, expr, token_buffer, &q->terms[term_count], 
-            &term_count))
+        if (flecs_terms_parse_at(world, name, expr, expr, token_buffer,
+            token_buffer_size, &q->terms[term_count], &term_count))
         {
             flecs_free(&stage->allocator, token_buffer_size, token_buffer);
             goto error;
@@ -48136,7 +48130,9 @@ static const char* flecs_json_deser_components(
         } else {
             char token_buffer[ECS_MAX_TOKEN_SIZE * 2];
             ecs_term_t term = {0};
-            if (!flecs_term_parse(world, NULL, token, token_buffer, &term)) {
+            if (!flecs_term_parse(world, NULL, token, token_buffer,
+                ECS_SIZEOF(token_buffer), &term))
+            {
                 goto error;
             }
 
@@ -64187,8 +64183,9 @@ static char* flecs_tokenizer_write(
     char ch)
 {
     ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (parser->token_end && dst >= parser->token_end) {
+    if (dst >= parser->token_end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, parser->pos),
             "token too long for parser storage");
@@ -64421,9 +64418,8 @@ static char* flecs_tokenizer_copy(
     const char *end)
 {
     ecs_size_t length = flecs_ito(ecs_size_t, end - start);
-    if (parser->token_end &&
-        (parser->token_cur + length >= parser->token_end))
-    {
+    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (parser->token_cur + length >= parser->token_end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, parser->pos),
             "token too long for parser storage");
@@ -64668,6 +64664,7 @@ static const char* flecs_token_scan(
                 parser->token_cur = ECS_CONST_CAST(char*, out->value);
                 out->kind = k;
                 out->value = flecs_tokens[k].spelling;
+                break;
             }
         }
 
@@ -67746,24 +67743,13 @@ unexpected:
     return NULL;
 }
 
-int flecs_terms_parse(
-    ecs_world_t *world,
-    const char *name,
-    const char *code,
-    char *token_buffer,
-    ecs_term_t *terms,
-    int32_t *term_count_out)
-{
-    return flecs_terms_parse_at(world, name, code, code, token_buffer, terms,
-        term_count_out);
-}
-
 int flecs_terms_parse_at(
     ecs_world_t *world,
     const char *name,
     const char *code,
     const char *expr,
     char *token_buffer,
+    ecs_size_t token_buffer_size,
     ecs_term_t *terms,
     int32_t *term_count_out)
 {
@@ -67781,7 +67767,7 @@ int flecs_terms_parse_at(
     };
 
     parser.token_cur = token_buffer;
-    parser.token_end = &token_buffer[ecs_os_strlen(expr) * 2 + 1];
+    parser.token_end = &token_buffer[token_buffer_size];
 
     int32_t term_count = 0;
     const char *ptr = expr;
@@ -67862,6 +67848,7 @@ const char* flecs_term_parse(
     const char *name,
     const char *expr,
     char *token_buffer,
+    ecs_size_t token_buffer_size,
     ecs_term_t *term)
 {
     ecs_assert(world != NULL, ECS_INVALID_PARAMETER, NULL);
@@ -67873,7 +67860,7 @@ const char* flecs_term_parse(
         .code = expr,
         .world = world,
         .token_cur = token_buffer,
-        .token_end = &token_buffer[ecs_os_strlen(expr) * 2 + 1]
+        .token_end = &token_buffer[token_buffer_size]
     };
 
     parser.term = term;
@@ -71854,11 +71841,13 @@ static const char* flecs_script_query_stmt(
     char terminated = terminator[0];
     terminator[0] = '\0';
 
-    char *token_buffer = ecs_os_malloc(expr_len * 2 + 1);
+    ecs_size_t token_buffer_size = expr_len * 2 + 1;
+    char *token_buffer = ecs_os_malloc(token_buffer_size);
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t term_count = 0;
     int result = flecs_terms_parse_at(parser->world, parser->name,
-        parser->code, start, token_buffer, terms, &term_count);
+        parser->code, start, token_buffer, token_buffer_size,
+        terms, &term_count);
     ecs_os_free(terms);
     ecs_os_free(token_buffer);
     terminator[0] = terminated;
@@ -131493,12 +131482,13 @@ static void flecs_script_query_unresolved(
     ecs_world_t *world = v->world;
     ecs_size_t len = ecs_os_strlen(node->expr);
     ecs_os_free(node->unresolved);
-    char *token_buffer = node->unresolved = ecs_os_malloc(len * 2 + 1);
+    ecs_size_t token_buffer_size = len * 2 + 1;
+    char *token_buffer = node->unresolved = ecs_os_malloc(token_buffer_size);
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t i, term_count = 0;
 
-    int result = flecs_terms_parse(world, NULL, node->expr, token_buffer,
-        terms, &term_count);
+    int result = flecs_terms_parse_at(world, NULL, node->expr, node->expr,
+        token_buffer, token_buffer_size, terms, &term_count);
 
     if (!result) {
         for (i = 0; i < term_count; i ++) {
