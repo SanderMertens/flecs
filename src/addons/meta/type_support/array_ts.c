@@ -22,8 +22,8 @@ static void flecs_set_array(ecs_iter_t *it) {
             continue;
         }
 
-        if (!elem_count) {
-            ecs_err("array '%s' has size 0", ecs_get_name(world, e));
+        if (elem_count <= 0) {
+            ecs_err("array '%s' has invalid size", ecs_get_name(world, e));
             continue;
         }
 
@@ -42,6 +42,11 @@ static void flecs_set_array(ecs_iter_t *it) {
 
         if (!ecs_get_type_info(world, elem_type)) {
             ecs_err("array '%s' element type has no type info", ecs_get_name(world, e));
+            continue;
+        }
+
+        if ((int64_t)elem_ptr->size * elem_count > INT32_MAX) {
+            ecs_err("array '%s' is too large", ecs_get_name(world, e));
             continue;
         }
 

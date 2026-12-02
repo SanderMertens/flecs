@@ -287,7 +287,9 @@
                 "array_of_standaline_array_bool_3",
                 "array_w_short_notation",
                 "direct_cycle",
-                "indirect_cycle"
+                "indirect_cycle",
+                "array_count_overflow",
+                "array_negative_count"
             ]
         }, {
             "id": "VectorTypes",
