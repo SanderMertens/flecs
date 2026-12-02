@@ -26782,6 +26782,59 @@ void Eval_add_tag_in_if_to_entity_owned_by_other_script(void) {
     ecs_fini(world);
 }
 
+void Eval_retype_member_of_struct_owned_by_other_script(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+
+    test_assert(ecs_script_update(world, a, 0, "struct S(x: u64)") == 0);
+
+    ecs_entity_t x = ecs_lookup(world, "S.x");
+    test_assert(x != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, b, 0,
+        "S { x { flecs.meta.member: {type: flecs.meta.string} } }") != 0);
+    ecs_log_set_level(-1);
+
+    const EcsMember *m = ecs_get(world, x, EcsMember);
+    test_assert(m != NULL);
+    test_uint(m->type, ecs_id(ecs_u64_t));
+
+    ecs_fini(world);
+}
+
+void Eval_retype_member_of_builtin_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+
+    ecs_log_set_level(-4);
+    ecs_script_update(world, a, 0,
+        "flecs { meta { array { type { "
+        "flecs.meta.member: {type: flecs.meta.string} } } } }");
+    ecs_log_set_level(-1);
+
+    const EcsStruct *st = ecs_get(world, ecs_id(EcsArray), EcsStruct);
+    test_assert(st != NULL);
+    const ecs_member_t *m = ecs_vec_first_t(&st->members, ecs_member_t);
+    test_str(m[0].name, "type");
+    test_uint(m[0].type, ecs_id(ecs_entity_t));
+
+    ecs_entity_t t = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 2 });
+    char *json = ecs_ptr_to_json(world, ecs_id(EcsArray),
+        ecs_get(world, t, EcsArray));
+    test_str(json, "{\"type\":\"flecs.meta.i32\", \"count\":2}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
 void Eval_set_component_size_in_use(void) {
     ecs_world_t *world = ecs_init();
 

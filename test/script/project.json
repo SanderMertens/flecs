@@ -857,6 +857,8 @@
                 "with_tag_on_entity_owned_by_other_script",
                 "add_tag_to_child_owned_by_other_script",
                 "add_tag_in_if_to_entity_owned_by_other_script",
+                "retype_member_of_struct_owned_by_other_script",
+                "retype_member_of_builtin_struct",
                 "set_component_size_in_use"
             ]
         }, {
