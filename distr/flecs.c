@@ -101046,13 +101046,7 @@ static int flecs_script_eval_cond(
         return -1;
     }
 
-    int result = 0;
-    if (condval.type == ecs_id(ecs_bool_t)) {
-        *cond_out = *(bool*)condval.ptr;
-    } else {
-        result = flecs_script_value_to_bool(v, node, &condval, cond_out);
-    }
-
+    int result = flecs_script_value_to_bool(v, node, &condval, cond_out);
     ecs_ptr_free(v->world, condval.type, condval.ptr);
     return result;
 }
@@ -102881,13 +102875,7 @@ int flecs_script_visit_include(
             (ecs_script_include_t*)nodes[i];
     }
 
-    count = ecs_vec_count(&pending);
-    if (!count) {
-        ecs_vec_fini_t(NULL, &pending, ecs_script_include_t*);
-        return 0;
-    }
-
-    if (count == 1) {
+    if (ecs_vec_count(&pending) == 1) {
         int result = flecs_script_include_node(
             v, ecs_vec_first_t(&pending, ecs_script_include_t*)[0]);
         ecs_vec_fini_t(NULL, &pending, ecs_script_include_t*);
