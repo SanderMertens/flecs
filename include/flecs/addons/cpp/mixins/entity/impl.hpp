@@ -122,7 +122,8 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
     flecs::id_t pattern, const Func& func)
 {
     auto real_world = const_cast<flecs::world_t*>(ecs_get_world(world));
-    const ecs_table_t *table = ecs_get_table(world, entity);
+    const ecs_record_t *r = flecs_entities_get(real_world, entity);
+    const ecs_table_t *table = r ? r->table : nullptr;
     const ecs_type_t *type = table ? ecs_table_get_type(table) : nullptr;
     if (type) {
         const auto ids = type->array;
@@ -138,7 +139,6 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
             func(id);
         }
     }
-    const ecs_record_t *r = flecs_entities_get(real_world, entity);
     if (r && (r->row & EcsEntityHasDontFragment)) {
         if constexpr (Match) {
             if (ECS_IS_PAIR(pattern) &&
