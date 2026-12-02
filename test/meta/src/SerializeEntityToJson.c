@@ -2593,6 +2593,36 @@ void SerializeEntityToJson_serialize_value_pair(void) {
     ecs_fini(world);
 }
 
+void SerializeEntityToJson_serialize_value_pair_component(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)},
+            {"y", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    Position *p = ecs_ensure_id(world, e,
+        ecs_value_pair(ecs_id(Position), 5), sizeof(Position));
+    p->x = 10;
+    p->y = 20;
+
+    ecs_entity_to_json_desc_t desc = ECS_ENTITY_TO_JSON_INIT;
+    char *json = ecs_entity_to_json(world, e, &desc);
+    test_assert(json != NULL);
+    test_json(json, "{\"name\":\"e\", \"components\":{\"(Position,@5)\":{\"x\":10, \"y\":20}}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
 void SerializeEntityToJson_serialize_parent_component(void) {
     ecs_world_t *world = ecs_init();
 

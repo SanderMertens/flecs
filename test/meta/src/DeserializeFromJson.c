@@ -9145,6 +9145,111 @@ void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_pair_key_w_value_target(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Foo,@*)\":null}}", NULL) == NULL);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Foo,@Bar)\":null}}", NULL) == NULL);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Foo,@4294967296)\":null}}", NULL) == NULL);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Foo,Bar), Baz\":null}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_value_pair_component(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "Position"}),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)},
+            {"y", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    const char *ptr = ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Position,@5)\":{\"x\":10, \"y\":20}}}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_assert(ecs_has_id(world, e, ecs_value_pair(ecs_id(Position), 5)));
+    const Position *p = ecs_get_id(
+        world, e, ecs_value_pair(ecs_id(Position), 5));
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_value_pair_tag(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t e = ecs_new(world);
+    const char *ptr = ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Rel,@0)\":null, \"(Rel,@4294967295)\":null}}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_assert(ecs_has_id(world, e, ecs_value_pair(Rel, 0)));
+    test_assert(ecs_has_id(world, e, ecs_value_pair(Rel, 4294967295u)));
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_ser_deser_value_pair_component(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "Position"}),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)},
+            {"y", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    Position *p = ecs_ensure_id(world, e,
+        ecs_value_pair(ecs_id(Position), 5), sizeof(Position));
+    p->x = 10;
+    p->y = 20;
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+
+    ecs_entity_t e2 = ecs_new(world);
+    const char *ptr = ecs_entity_from_json(world, e2, json, NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+    ecs_os_free(json);
+
+    const Position *p2 = ecs_get_id(
+        world, e2, ecs_value_pair(ecs_id(Position), 5));
+    test_assert(p2 != NULL);
+    test_int(p2->x, 10);
+    test_int(p2->y, 20);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(
