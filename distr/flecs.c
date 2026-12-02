@@ -27996,10 +27996,9 @@ const char* flecs_json_expect_member_name(
     const char *member_name,
     const ecs_from_json_desc_t *desc);
 
-const char* flecs_json_skip_object(
+const char* flecs_json_skip_value(
     const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc);
+    char *token);
 
 /* Serialize to JSON */
 void flecs_json_next(
@@ -48182,9 +48181,10 @@ static const char* flecs_json_deser_components(
                     }
                 }
 
-                json = flecs_parse_ws_eol(json);
-                next = flecs_json_skip_object(json + 1, token, desc);
+                next = flecs_json_skip_value(json, token);
                 if (!next) {
+                    ecs_parser_error(desc->name, expr, json - expr,
+                        "invalid json");
                     goto error;
                 }
 
@@ -52359,8 +52359,6 @@ const char* ecs_ptr_from_json(
     int depth = 0;
 
     bool strict = desc ? desc->strict : false;
-    bool skip = false;
-    int skip_depth = 0;
 
     const char *name = NULL;
     const char *expr = NULL;
@@ -52378,34 +52376,6 @@ const char* ecs_ptr_from_json(
     }
 
     while ((json = flecs_json_parse(json, &token_kind, token))) {
-        if (skip) {
-            if (token_kind == JsonLargeString) {
-                ecs_strbuf_t large_token = ECS_STRBUF_INIT;
-                json = flecs_json_parse_large_string(json, &large_token);
-                ecs_strbuf_reset(&large_token);
-                if (!json) {
-                    break;
-                }
-            }
-
-            /* Skip over tokens in case an unknown member was encountered */
-            if (token_kind == JsonObjectOpen || token_kind == JsonArrayOpen) {
-                skip_depth ++;
-            } else
-            if (token_kind == JsonObjectClose || token_kind == JsonArrayClose) {
-                skip_depth --;
-                if (!skip_depth) {
-                    skip = false;
-                }
-            } else {
-                if (!skip_depth) {
-                    skip = false;
-                }
-            }
-
-            continue;
-        }
-
         if (token_kind == JsonLargeString) {
             ecs_strbuf_t large_token = ECS_STRBUF_INIT;
             json = flecs_json_parse_large_string(json, &large_token);
@@ -52479,7 +52449,10 @@ const char* ecs_ptr_from_json(
                     }
                 } else {
                     if (ecs_meta_try_dotmember(&cur, token) != 0) {
-                        skip = true;
+                        json = flecs_json_skip_value(json, t_lah);
+                        if (!json) {
+                            goto error;
+                        }
                     }
                 }
             } else {
@@ -52530,12 +52503,6 @@ error:
 #endif
 
 #ifdef FLECS_JSON
-
-static const char* flecs_json_skip_scope(
-    const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc,
-    ecs_json_token_t close_kind);
 
 static const char* flecs_json_token_str(
     ecs_json_token_t token_kind)
@@ -52873,49 +52840,36 @@ static const char* flecs_json_skip_string(
     return ch ? json : NULL;
 }
 
-static const char* flecs_json_skip_scope(
+const char* flecs_json_skip_value(
     const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc,
-    ecs_json_token_t close_kind)
+    char *token)
 {
-    ecs_assert(json != NULL, ECS_INTERNAL_ERROR, NULL);
-    const char *expect = (close_kind == JsonObjectClose) ? "}" : "]";
-    ecs_json_token_t token_kind = 0;
-
-    while ((json = flecs_json_parse(json, &token_kind, token))) {
-        if (token_kind == JsonObjectOpen) {
-            json = flecs_json_skip_scope(json, token, desc, JsonObjectClose);
-        } else if (token_kind == JsonArrayOpen) {
-            json = flecs_json_skip_scope(json, token, desc, JsonArrayClose);
-        } else if (token_kind == JsonLargeString) {
+    ecs_json_token_t kind;
+    uint64_t objects = 0;
+    int32_t depth = 0;
+    do {
+        json = flecs_json_parse(json, &kind, token);
+        uint64_t object = kind == JsonObjectOpen || kind == JsonObjectClose;
+        if (kind == JsonLargeString) {
             json = flecs_json_skip_string(json);
-        } else if (token_kind == close_kind) {
-            return json;
-        } else if (token_kind == JsonObjectClose ||
-                   token_kind == JsonArrayClose)
-        {
-            ecs_parser_error(desc->name, desc->expr, json - desc->expr,
-                "expected %s", expect);
+        } else if (kind == JsonObjectOpen || kind == JsonArrayOpen) {
+            if (depth == 64) {
+                return NULL;
+            }
+            objects = (objects << 1) | object;
+            depth ++;
+        } else if (kind == JsonObjectClose || kind == JsonArrayClose) {
+            if (!depth || (objects & 1) != object) {
+                return NULL;
+            }
+            objects >>= 1;
+            depth --;
+        } else if (!depth && (kind == JsonColon || kind == JsonComma)) {
             return NULL;
         }
+    } while (json && depth);
 
-        if (!json) {
-            break;
-        }
-    }
-
-    ecs_parser_error(desc->name, desc->expr, json ? json - desc->expr : 0,
-        "expected %s, got end of string", expect);
-    return NULL;
-}
-
-const char* flecs_json_skip_object(
-    const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc)
-{
-    return flecs_json_skip_scope(json, token, desc, JsonObjectClose);
+    return json;
 }
 
 void flecs_json_next(

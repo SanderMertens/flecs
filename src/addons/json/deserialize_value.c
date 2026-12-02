@@ -22,8 +22,6 @@ const char* ecs_ptr_from_json(
     int depth = 0;
 
     bool strict = desc ? desc->strict : false;
-    bool skip = false;
-    int skip_depth = 0;
 
     const char *name = NULL;
     const char *expr = NULL;
@@ -41,34 +39,6 @@ const char* ecs_ptr_from_json(
     }
 
     while ((json = flecs_json_parse(json, &token_kind, token))) {
-        if (skip) {
-            if (token_kind == JsonLargeString) {
-                ecs_strbuf_t large_token = ECS_STRBUF_INIT;
-                json = flecs_json_parse_large_string(json, &large_token);
-                ecs_strbuf_reset(&large_token);
-                if (!json) {
-                    break;
-                }
-            }
-
-            /* Skip over tokens in case an unknown member was encountered */
-            if (token_kind == JsonObjectOpen || token_kind == JsonArrayOpen) {
-                skip_depth ++;
-            } else
-            if (token_kind == JsonObjectClose || token_kind == JsonArrayClose) {
-                skip_depth --;
-                if (!skip_depth) {
-                    skip = false;
-                }
-            } else {
-                if (!skip_depth) {
-                    skip = false;
-                }
-            }
-
-            continue;
-        }
-
         if (token_kind == JsonLargeString) {
             ecs_strbuf_t large_token = ECS_STRBUF_INIT;
             json = flecs_json_parse_large_string(json, &large_token);
@@ -142,7 +112,10 @@ const char* ecs_ptr_from_json(
                     }
                 } else {
                     if (ecs_meta_try_dotmember(&cur, token) != 0) {
-                        skip = true;
+                        json = flecs_json_skip_value(json, t_lah);
+                        if (!json) {
+                            goto error;
+                        }
                     }
                 }
             } else {
