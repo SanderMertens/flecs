@@ -2607,7 +2607,7 @@ ecs_entity_t ecs_new_w_parent(
     flecs_actions_new(world, table, row, 1, &table_diff, 0, true, EcsWildcard);
 
     if (name) {
-        flecs_set_identifier(world, NULL, entity, EcsName, name);
+        flecs_set_identifier(world, entity, EcsName, name);
     }
 
     flecs_add_non_fragmenting_child_w_records(world, parent, entity, cr, r);
