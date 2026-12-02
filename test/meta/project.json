@@ -109,7 +109,8 @@
                 "constant_to_entity_w_bitmask",
                 "unsigned_enum_duplicate_constant_value",
                 "constant_out_of_range_for_underlying_type",
-                "serialize_invalid_negative_constant"
+                "serialize_invalid_negative_constant",
+                "set_enum_w_non_integer_underlying_type"
             ]
         }, {
             "id": "BitmaskTypes",

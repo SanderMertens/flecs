@@ -103,6 +103,7 @@ void EnumTypes_constant_to_entity_w_bitmask(void);
 void EnumTypes_unsigned_enum_duplicate_constant_value(void);
 void EnumTypes_constant_out_of_range_for_underlying_type(void);
 void EnumTypes_serialize_invalid_negative_constant(void);
+void EnumTypes_set_enum_w_non_integer_underlying_type(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -2095,6 +2096,10 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "serialize_invalid_negative_constant",
         EnumTypes_serialize_invalid_negative_constant
+    },
+    {
+        "set_enum_w_non_integer_underlying_type",
+        EnumTypes_set_enum_w_non_integer_underlying_type
     }
 };
 
@@ -8465,7 +8470,7 @@ static bake_test_suite suites[] = {
         "EnumTypes",
         NULL,
         NULL,
-        34,
+        35,
         EnumTypes_testcases
     },
     {

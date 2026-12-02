@@ -1492,3 +1492,19 @@ void EnumTypes_serialize_invalid_negative_constant(void) {
 
     ecs_fini(world);
 }
+
+void EnumTypes_set_enum_w_non_integer_underlying_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_log_set_level(-4);
+    ecs_set(world, e, EcsEnum, { .underlying_type = ecs_id(ecs_f32_t) });
+    test_assert(!ecs_has(world, e, EcsEnum));
+    test_assert(!ecs_has(world, e, EcsType));
+
+    ecs_set(world, e, EcsEnum, { .underlying_type = ecs_id(EcsComponent) });
+    test_assert(!ecs_has(world, e, EcsEnum));
+    test_assert(!ecs_has(world, e, EcsType));
+
+    ecs_fini(world);
+}

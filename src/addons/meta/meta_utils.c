@@ -258,7 +258,7 @@ bool flecs_meta_type_is_integer(
     ecs_entity_t type)
 {
     const EcsPrimitive *prim = ecs_get(world, type, EcsPrimitive);
-    if (!prim) {
+    if (!prim || !ecs_get_type_info(world, type)) {
         return false;
     }
 

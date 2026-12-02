@@ -134,21 +134,21 @@ static int flecs_meta_serialize_type(
     case EcsEnumType:
     case EcsBitmaskType: {
         const EcsConstants *c = ecs_get(world, type, EcsConstants);
-        ecs_assert(c != NULL, ECS_INVALID_PARAMETER, NULL);
+        const EcsEnum *e = ecs_get(world, type, EcsEnum);
+        if (!c || !c->constants || (t->kind == EcsEnumType &&
+            (!e || !flecs_meta_type_is_integer(world, e->underlying_type))))
+        {
+            ecs_err("invalid constants for type '%s'",
+                flecs_errstr(ecs_get_path(world, type)));
+            return -1;
+        }
+
         op.is.constants = c->constants;
-        ecs_assert(op.is.constants != NULL, ECS_INTERNAL_ERROR, NULL);
         op.kind = EcsOpBitmask;
         if (t->kind == EcsEnumType) {
-            const EcsEnum *e = ecs_get(world, type, EcsEnum);
-            ecs_assert(e != NULL, ECS_INVALID_PARAMETER, NULL);
-            const EcsPrimitive *p = ecs_get(
-                world, e->underlying_type, EcsPrimitive);
-            ecs_assert(p != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert((p->kind >= EcsU8 && p->kind <= EcsI64) ||
-                p->kind == EcsUPtr || p->kind == EcsIPtr,
-                ECS_INTERNAL_ERROR, "invalid underlying enum type");
             op.kind = EcsOpEnum;
-            op.underlying_kind = flecs_meta_primitive_to_op_kind(p->kind);
+            op.underlying_kind = flecs_meta_primitive_to_op_kind(ecs_get(
+                world, e->underlying_type, EcsPrimitive)->kind);
         }
 
         break;
