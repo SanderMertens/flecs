@@ -814,6 +814,18 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_range_visit_eval(
     return 0;
 }
 
+static void flecs_expr_iterate_assign(
+    void *dst,
+    ecs_expr_value_t *src,
+    const ecs_type_info_t *ti)
+{
+    if (src->owned) {
+        flecs_expr_value_move(dst, src->value.ptr, ti);
+    } else {
+        flecs_type_info_copy(dst, src->value.ptr, 1, ti);
+    }
+}
+
 static FLECS_SCRIPT_NOINLINE int flecs_expr_match_visit_eval(
     ecs_script_eval_ctx_t *ctx,
     ecs_expr_match_t *node,
@@ -874,13 +886,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_match_visit_eval(
     }
 
     ecs_assert(out->value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (result->owned) {
-        flecs_expr_value_move(out->value.ptr, result->value.ptr,
-            node->node.type_info);
-    } else {
-        flecs_type_info_copy(out->value.ptr, result->value.ptr, 1,
-            node->node.type_info);
-    }
+    flecs_expr_iterate_assign(out->value.ptr, result, node->node.type_info);
 
     return 0;
 }
@@ -927,18 +933,6 @@ static int flecs_expr_script_visit_eval(
         ctx->world, node->script);
     out->value.type = ecs_id(ecs_entity_t);
     return 0;
-}
-
-static void flecs_expr_iterate_assign(
-    void *dst,
-    ecs_expr_value_t *src,
-    const ecs_type_info_t *ti)
-{
-    if (src->owned) {
-        flecs_expr_value_move(dst, src->value.ptr, ti);
-    } else {
-        flecs_type_info_copy(dst, src->value.ptr, 1, ti);
-    }
 }
 
 static void* flecs_expr_iterate_append(

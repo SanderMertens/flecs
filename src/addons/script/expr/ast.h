@@ -54,7 +54,6 @@ typedef struct ecs_expr_value_node_t {
 } ecs_expr_value_node_t;
 
 typedef struct ecs_expr_format_t {
-    const char *pos;
     ecs_expr_node_t *width;
     ecs_expr_node_t *precision;
     char fill;
