@@ -108864,6 +108864,10 @@ static const char* flecs_script_parse_lhs(
             }
 
             if (pos[0] == '(') {
+                if ((*out)->kind != EcsExprIdentifier) {
+                    Error("cannot call '%s'", expr);
+                }
+
                 pos = flecs_script_parse_function(parser, pos + 1, out);
                 if (!pos) {
                     goto error;
