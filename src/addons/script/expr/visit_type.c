@@ -391,25 +391,23 @@ static int32_t flecs_script_get_vector_type_data(
         return 0;
     }
 
-    ecs_entity_t vector_type = 0;
     ecs_member_t *members = ecs_vec_first(&stype->members);
     int32_t i, count = ecs_vec_count(&stype->members);
-    for (i = 0; i < count; i ++) {
-        ecs_member_t *member = &members[i];
-        if (!i) {
-            if (!ecs_owns(world, member->type, EcsPrimitive)) {
-                /* Only primitive types can be used in vector ops */
-                return 0;
-            }
+    if (!count || !ecs_owns(world, members[0].type, EcsPrimitive) ||
+        ecs_get_type_info(world, type)->size != count * members[0].size)
+    {
+        return 0;
+    }
 
-            vector_type = member->type;
-        } else if (member->type != vector_type) {
-            /* Only structs with members of the same type can be used as vector */
+    for (i = 0; i < count; i ++) {
+        if (members[i].type != members[0].type || members[i].count > 1 ||
+            members[i].offset != i * members[0].size)
+        {
             return 0;
         }
     }
 
-    *vector_type_out = vector_type;
+    *vector_type_out = members[0].type;
 
     return count;
 }

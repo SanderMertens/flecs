@@ -14507,3 +14507,29 @@ void Expr_conditional_w_comment_in_vector(void) {
 
     ecs_fini(world);
 }
+
+void Expr_vector_add_struct_overlapping_members(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            { "x", ecs_id(ecs_f64_t), .offset = 0, .use_offset = true },
+            { "y", ecs_id(ecs_f64_t), .offset = 0, .use_offset = true },
+            { "z", ecs_id(ecs_f64_t), .offset = 0, .use_offset = true },
+            { "w", ecs_id(ecs_f64_t), .offset = 0, .use_offset = true }
+        }
+    });
+    test_assert(t != 0);
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    test_assert(ecs_script_vars_define_id(vars, "foo", t) != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding, .vars = vars };
+    test_assert(ecs_expr_run(world, "foo + foo", &v, &desc) == NULL);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}

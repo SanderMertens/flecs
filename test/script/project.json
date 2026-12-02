@@ -2812,7 +2812,8 @@
                 "interpolated_string_w_script_and_query",
                 "index_vector_of_interpolated_strings",
                 "string_w_escaped_single_quote",
-                "conditional_w_comment_in_vector"
+                "conditional_w_comment_in_vector",
+                "vector_add_struct_overlapping_members"
             ]
         }, {
             "id": "ExprAst",
