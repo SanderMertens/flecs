@@ -61641,8 +61641,7 @@ static int flecs_meta_write_opaque(
         .ctx = &writer
     };
 
-    ecs_assert(op->is.opaque != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (op->is.opaque(&ser, base)) {
+    if (!op->is.opaque || op->is.opaque(&ser, base)) {
         return -1;
     }
 
@@ -94116,9 +94115,9 @@ static void flecs_set_opaque_type(ecs_iter_t *it) {
         ecs_entity_t e = it->entities[i];
         ecs_entity_t as_type = serialize[i].as_type;
 
-        if (!as_type) {
-            ecs_err(
-                "opaque type '%s' has no mapping type", ecs_get_name(world, e));
+        if (!as_type || !ecs_has(world, as_type, EcsType)) {
+            ecs_err("opaque type '%s' has no mapping type with reflection",
+                ecs_get_name(world, e));
             continue;
         }
 
