@@ -109596,65 +109596,78 @@ int flecs_value_unary(
     case EcsTokLt: *(bool*)out = l < r; return 0;\
     case EcsTokLtEq: *(bool*)out = l <= r; return 0;
 
-#define FLECS_VALUE_INTEGER(T)\
-    case EcsTokMod: *(T*)out = (T)(l % r); return 0;\
+#define FLECS_VALUE_INTEGER(T, W)\
+    case EcsTokAdd: *(T*)out = (T)((uint64_t)l + (uint64_t)r); return 0;\
+    case EcsTokSub: *(T*)out = (T)((uint64_t)l - (uint64_t)r); return 0;\
+    case EcsTokMul: *(T*)out = (T)((uint64_t)l * (uint64_t)r); return 0;\
     case EcsTokBitwiseAnd: *(T*)out = (T)(l & r); return 0;\
     case EcsTokBitwiseOr: *(T*)out = (T)(l | r); return 0;\
     case EcsTokBitwiseXor: *(T*)out = (T)(l ^ r); return 0;\
-    case EcsTokShiftLeft: *(T*)out = (T)(l << r); return 0;\
-    case EcsTokShiftRight: *(T*)out = (T)(l >> r); return 0;
+    case EcsTokShiftLeft: *(T*)out = (T)((uint64_t)l << (r & 63)); return 0;\
+    case EcsTokShiftRight: *(T*)out = (T)((W)l >> (r & 63)); return 0;
 
-#define FLECS_VALUE_FLOAT(T)
+#define FLECS_VALUE_SIGNED(T)\
+    case EcsTokDiv: *(T*)out = (T)(r == -1 ? 0 - (uint64_t)l : (uint64_t)(l / r)); return 0;\
+    case EcsTokMod: *(T*)out = (T)(r == -1 ? 0 : l % r); return 0;\
+    FLECS_VALUE_INTEGER(T, int64_t)
 
-#define FLECS_VALUE_ARITHMETIC(T)\
+#define FLECS_VALUE_UNSIGNED(T)\
+    case EcsTokDiv: *(T*)out = (T)(l / r); return 0;\
+    case EcsTokMod: *(T*)out = (T)(l % r); return 0;\
+    FLECS_VALUE_INTEGER(T, uint64_t)
+
+#define FLECS_VALUE_FLOAT(T)\
     case EcsTokAdd: *(T*)out = (T)(l + r); return 0;\
     case EcsTokSub: *(T*)out = (T)(l - r); return 0;\
     case EcsTokMul: *(T*)out = (T)(l * r); return 0;\
     case EcsTokDiv: *(T*)out = (T)(l / r); return 0;
 
-#define FLECS_VALUE_BINARY(T, ARITHMETIC, INTEGER)\
+#define FLECS_VALUE_NONE(T)
+
+#define FLECS_VALUE_BINARY(T, OPS)\
 static int flecs_value_binary_##T(\
     const void *left, const void *right, void *out, ecs_token_kind_t operator)\
 {\
     T l = *(const T*)left, r = *(const T*)right;\
     switch (operator) {\
     FLECS_VALUE_COMPARE(T)\
-    ARITHMETIC(T)\
-    INTEGER(T)\
+    OPS(T)\
     default: ecs_abort(ECS_INTERNAL_ERROR, "invalid binary operator");\
     }\
     return -1;\
 }
 
-FLECS_VALUE_BINARY(ecs_i8_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_i16_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_i32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_i64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u8_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u16_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_iptr_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_uptr_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
+FLECS_VALUE_BINARY(ecs_i8_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_i16_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_i32_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_i64_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_u8_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_u16_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_u32_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_u64_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_iptr_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_uptr_t, FLECS_VALUE_UNSIGNED)
 #if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wfloat-equal"
 #endif
-FLECS_VALUE_BINARY(ecs_f32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_f64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_f32_t, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_f64_t, FLECS_VALUE_FLOAT)
 #if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
 #pragma GCC diagnostic pop
 #endif
-FLECS_VALUE_BINARY(ecs_char_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_bool_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_entity_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_id_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_char_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_bool_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_entity_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_id_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_NONE)
 
 #undef FLECS_VALUE_BINARY
-#undef FLECS_VALUE_ARITHMETIC
 #undef FLECS_VALUE_INTEGER
+#undef FLECS_VALUE_SIGNED
+#undef FLECS_VALUE_UNSIGNED
 #undef FLECS_VALUE_FLOAT
+#undef FLECS_VALUE_NONE
 #undef FLECS_VALUE_COMPARE
 
 int flecs_value_binary(
@@ -110002,7 +110015,7 @@ int flecs_expr_range_eval(
         return -1;
     }
 
-    int32_t i, count = to - from;
+    int64_t i, count = (int64_t)to - from;
     for (i = 0; i < count; i ++) {
         if (i) {
             if (ecs_meta_next(&cur)) {
@@ -121277,97 +121290,38 @@ static int flecs_ir_binary(
         &left->value, &right->value, out, operator);
 }
 
-#define FLECS_IR_INTEGER_OPS(T)\
-    case EcsTokMod:\
-        if (!r) {\
-            flecs_ir_expr_error(vm, node, "division by zero");\
-            return -1;\
-        }\
-        *(T*)out = (T)(l % r); return 0;\
-    case EcsTokBitwiseAnd: *(T*)out = (T)(l & r); return 0;\
-    case EcsTokBitwiseOr: *(T*)out = (T)(l | r); return 0;\
-    case EcsTokBitwiseXor: *(T*)out = (T)(l ^ r); return 0;\
-    case EcsTokShiftLeft: *(T*)out = (T)(l << r); return 0;\
-    case EcsTokShiftRight: *(T*)out = (T)(l >> r); return 0;
-
-#define FLECS_IR_FLOAT_OPS(T)
-
-#define FLECS_IR_BINARY_TYPED(NAME, T, W, CMP_ONLY_FLOAT, INT_OPS)\
-static int NAME(\
-    ecs_script_ir_vm_t *vm,\
-    const ecs_script_ir_op_t *op)\
-{\
-    const ecs_expr_binary_t *node = op->node;\
-    ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);\
-    W l = *(T*)flecs_ir_reg(vm, op->b)->value.ptr;\
-    W r = *(T*)flecs_ir_reg(vm, op->c)->value.ptr;\
-    ecs_token_kind_t operator =\
-        (ecs_token_kind_t)(op->flags & ~EcsIrBinaryInPlace);\
-    void *out;\
-    if (op->flags & EcsIrBinaryInPlace) {\
-        out = dst->value.ptr;\
-        dst->value.type = node->node.type;\
-        dst->ti = node->node.type_info;\
-    } else {\
-        int32_t top = (vm->scratch.top + 7) & ~7;\
-        if (top + 8 <= vm->scratch.size) {\
-            out = vm->scratch.data + top;\
-            vm->scratch.top = top + 8;\
-            dst->value.ptr = out;\
-            dst->value.type = node->node.type;\
-            dst->ti = node->node.type_info;\
-            dst->storage = out;\
-            dst->owned = true;\
-        } else {\
-            out = flecs_ir_reg_alloc_raw(vm, dst, node->node.type_info);\
-        }\
-    }\
-    switch(operator) {\
-    INT_OPS(T)\
-    case EcsTokAdd: *(T*)out = (T)(l + r); return 0;\
-    case EcsTokSub: *(T*)out = (T)(l - r); return 0;\
-    case EcsTokMul: *(T*)out = (T)(l * r); return 0;\
-    case EcsTokDiv:\
-        if (CMP_ONLY_FLOAT ? ECS_EQZERO(r) : (r == 0)) {\
-            flecs_ir_expr_error(vm, node, "division by zero");\
-            return -1;\
-        }\
-        *(T*)out = (T)(l / r); return 0;\
-    case EcsTokEq: *(bool*)out = l == r; return 0;\
-    case EcsTokNeq: *(bool*)out = l != r; return 0;\
-    case EcsTokGt: *(bool*)out = l > r; return 0;\
-    case EcsTokGtEq: *(bool*)out = l >= r; return 0;\
-    case EcsTokLt: *(bool*)out = l < r; return 0;\
-    case EcsTokLtEq: *(bool*)out = l <= r; return 0;\
-    default: break;\
-    }\
-    ecs_value_t out_value = { .type = node->node.type, .ptr = out };\
-    return flecs_value_binary(&vm->v.base.script->pub, &node->node,\
-        &flecs_ir_reg(vm, op->b)->value, &flecs_ir_reg(vm, op->c)->value,\
-        &out_value, operator);\
+static int flecs_ir_binary_typed(
+    ecs_script_ir_vm_t *vm,
+    const ecs_script_ir_op_t *op)
+{
+    const ecs_expr_binary_t *node = op->node;
+    ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
+    ecs_token_kind_t operator =
+        (ecs_token_kind_t)(op->flags & ~EcsIrBinaryInPlace);
+    void *out;
+    if (op->flags & EcsIrBinaryInPlace) {
+        out = dst->value.ptr;
+        dst->value.type = node->node.type;
+        dst->ti = node->node.type_info;
+    } else {
+        int32_t top = (vm->scratch.top + 7) & ~7;
+        if (top + 8 <= vm->scratch.size) {
+            out = vm->scratch.data + top;
+            vm->scratch.top = top + 8;
+            dst->value.ptr = out;
+            dst->value.type = node->node.type;
+            dst->ti = node->node.type_info;
+            dst->storage = out;
+            dst->owned = true;
+        } else {
+            out = flecs_ir_reg_alloc_raw(vm, dst, node->node.type_info);
+        }
+    }
+    ecs_value_t out_value = { .type = node->node.type, .ptr = out };
+    return flecs_value_binary(&vm->v.base.script->pub, &node->node,
+        &flecs_ir_reg(vm, op->b)->value, &flecs_ir_reg(vm, op->c)->value,
+        &out_value, operator);
 }
-
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_i64, int64_t, int64_t, false, FLECS_IR_INTEGER_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_i32, int32_t, int32_t, false, FLECS_IR_INTEGER_OPS)
-#if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wfloat-equal"
-#endif
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_f64, double, double, true, FLECS_IR_FLOAT_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_f32, float, float, true, FLECS_IR_FLOAT_OPS)
-#if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
-#pragma GCC diagnostic pop
-#endif
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_i8, int8_t, int64_t, false, FLECS_IR_INTEGER_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_i16, int16_t, int64_t, false, FLECS_IR_INTEGER_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_u8, uint8_t, uint64_t, false, FLECS_IR_INTEGER_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_u16, uint16_t, uint64_t, false, FLECS_IR_INTEGER_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_u32, uint32_t, uint64_t, false, FLECS_IR_INTEGER_OPS)
-FLECS_IR_BINARY_TYPED(flecs_ir_binary_u64, uint64_t, uint64_t, false, FLECS_IR_INTEGER_OPS)
-
-#undef FLECS_IR_BINARY_TYPED
-#undef FLECS_IR_INTEGER_OPS
-#undef FLECS_IR_FLOAT_OPS
 
 static int flecs_ir_cast_number(
     ecs_script_ir_vm_t *vm,
@@ -122317,34 +122271,16 @@ static flecs_script_run_status_t flecs_ir_exec(
             res = flecs_ir_binary(vm, op);
             break;
         case EcsIrBinaryI8:
-            res = flecs_ir_binary_i8(vm, op);
-            break;
         case EcsIrBinaryI16:
-            res = flecs_ir_binary_i16(vm, op);
-            break;
         case EcsIrBinaryI32:
-            res = flecs_ir_binary_i32(vm, op);
-            break;
         case EcsIrBinaryI64:
-            res = flecs_ir_binary_i64(vm, op);
-            break;
         case EcsIrBinaryU8:
-            res = flecs_ir_binary_u8(vm, op);
-            break;
         case EcsIrBinaryU16:
-            res = flecs_ir_binary_u16(vm, op);
-            break;
         case EcsIrBinaryU32:
-            res = flecs_ir_binary_u32(vm, op);
-            break;
         case EcsIrBinaryU64:
-            res = flecs_ir_binary_u64(vm, op);
-            break;
         case EcsIrBinaryF32:
-            res = flecs_ir_binary_f32(vm, op);
-            break;
         case EcsIrBinaryF64:
-            res = flecs_ir_binary_f64(vm, op);
+            res = flecs_ir_binary_typed(vm, op);
             break;
         case EcsIrJumpIfFalse:
         case EcsIrJumpIfTrue: {

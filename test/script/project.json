@@ -2816,7 +2816,8 @@
                 "string_w_escaped_single_quote",
                 "conditional_w_comment_in_vector",
                 "vector_add_struct_overlapping_members",
-                "entity_has_func_w_0"
+                "entity_has_func_w_0",
+                "int_overflow_shift_and_division"
             ]
         }, {
             "id": "ExprAst",

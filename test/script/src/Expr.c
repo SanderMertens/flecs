@@ -14547,3 +14547,38 @@ void Expr_entity_has_func_w_0(void) {
 
     ecs_fini(world);
 }
+
+void Expr_int_overflow_shift_and_division(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *max = ecs_script_vars_define(vars, "max", ecs_i64_t);
+    *(int64_t*)max->value.ptr = INT64_MAX;
+    ecs_script_var_t *min = ecs_script_vars_define(vars, "min", ecs_i64_t);
+    *(int64_t*)min->value.ptr = INT64_MIN;
+    ecs_script_var_t *s = ecs_script_vars_define(vars, "s", ecs_i64_t);
+    *(int64_t*)s->value.ptr = 70;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    int64_t v = 0;
+    test_assert(ecs_expr_run(world, "max + 1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, INT64_MIN);
+    test_assert(ecs_expr_run(world, "min * -1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, INT64_MIN);
+    test_assert(ecs_expr_run(world, "min % -1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, 0);
+    test_assert(ecs_expr_run(world, "1 << s",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, 64);
+    test_assert(ecs_expr_run(world, "9223372036854775807 + 1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, INT64_MIN);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
