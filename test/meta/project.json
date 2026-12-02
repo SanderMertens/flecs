@@ -965,6 +965,7 @@
                 "entity_skip_identifier_name_component",
                 "entity_tag_w_id_of_next_recycled_entity",
                 "entity_skip_component_wo_reflection",
+                "entity_tag_w_invalid_id_bits",
                 "error_position_in_desc_expr"
             ]
         }, {

@@ -117,8 +117,10 @@ static ecs_entity_t flecs_json_ensure_entity(
     ecs_map_t *anonymous_ids = ctx;
 
     if (flecs_name_is_id(name)) {
-        ecs_entity_t ser_id = flecs_ito(ecs_entity_t, atoll(&name[1]));
-        if (!(uint32_t)ser_id || (ser_id & ECS_ID_FLAGS_MASK)) {
+        ecs_entity_t ser_id = strtoull(&name[1], NULL, 10);
+        if (!(uint32_t)ser_id ||
+            (ser_id & ~(ECS_ENTITY_MASK | ECS_GENERATION_MASK)))
+        {
             return 0;
         }
 
@@ -500,14 +502,16 @@ static const char* flecs_entity_from_json(
                 goto error;
             }
 
-            int64_t id_value = atoll(token);
-            if (id_value < 0) {
+            uint64_t id_value = strtoull(token, NULL, 10);
+            if (token[0] == '-' ||
+                id_value > (field == Version ? UINT16_MAX : UINT32_MAX))
+            {
                 ecs_parser_error(desc->name, expr, json - expr,
                     "invalid value for %s", fields[field]);
                 goto error;
             }
 
-            serialized_id |= (uint64_t)id_value << (field == Version ? 32 : 0);
+            serialized_id |= id_value << (field == Version ? 32 : 0);
             has_id = true;
             break;
         case Alerts:
