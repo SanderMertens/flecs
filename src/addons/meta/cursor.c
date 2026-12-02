@@ -1959,9 +1959,8 @@ int ecs_meta_set_value(
         return ecs_meta_set_value(cursor, inner);
     }
 
-    if (mt->kind == EcsPrimitiveType) {
-        const EcsPrimitive *prim = ecs_get(cursor->world, type, EcsPrimitive);
-        ecs_check(prim != NULL, ECS_INTERNAL_ERROR, NULL);
+    const EcsPrimitive *prim = ecs_get(cursor->world, type, EcsPrimitive);
+    if (mt->kind == EcsPrimitiveType && prim) {
         switch(prim->kind) {
         case EcsBool: return ecs_meta_set_bool(cursor, *(bool*)value->ptr);
         case EcsChar: return ecs_meta_set_char(cursor, *(char*)value->ptr);
@@ -1995,9 +1994,7 @@ int ecs_meta_set_value(
     } else if (mt->kind == EcsEnumType) {
         const EcsEnum *et = ecs_get(cursor->world, type, EcsEnum);
         ecs_entity_t ut = et ? et->underlying_type : 0;
-        const EcsPrimitive *prim = ut
-            ? ecs_get(cursor->world, ut, EcsPrimitive)
-            : NULL;
+        prim = ut ? ecs_get(cursor->world, ut, EcsPrimitive) : NULL;
         ecs_primitive_kind_t kind = prim ? prim->kind : EcsI32;
         switch(kind) {
         case EcsU8:  return ecs_meta_set_uint(cursor, *(uint8_t*)value->ptr);
