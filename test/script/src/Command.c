@@ -4394,3 +4394,33 @@ void Command_query_sparse(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_reload_parse_error(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    command_files[0].name = "s.flecs";
+    strcpy(command_files[0].content, "a {}\n");
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .filename = "s.flecs"
+    });
+    test_assert(s != 0);
+    test_str(ecs_get(world, s, EcsScript)->saved_code, "a {}\n");
+
+    strcpy(command_files[0].content, "not a script {{\n");
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_reload(world, s, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_str(script->code, "not a script {{\n");
+    test_str(script->saved_code, "not a script {{\n");
+    test_assert(script->error != NULL);
+    test_assert(script->script == NULL);
+    test_assert(ecs_lookup(world, "a") != 0);
+
+    ecs_fini(world);
+}
