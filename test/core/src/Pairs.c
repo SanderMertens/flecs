@@ -4372,3 +4372,39 @@ void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void) {
 
     ecs_fini(world);
 }
+
+void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void) {
+    test_quarantine("1 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, Rel, EcsExclusive);
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair_second(world, e, Rel, Velocity, {1, 2});
+
+    test_assert(ecs_has_pair(world, e, Rel, ecs_id(Velocity)));
+    test_uint(ecs_id(Velocity), ecs_get_target(world, e, Rel, 0));
+    test_uint(0, ecs_get_target(world, e, Rel, 1));
+
+    ecs_add_pair(world, e, Rel, TgtA);
+
+    test_assert(ecs_has_pair(world, e, Rel, TgtA));
+    test_assert(!ecs_has_pair(world, e, Rel, ecs_id(Velocity)));
+    test_uint(TgtA, ecs_get_target(world, e, Rel, 0));
+    test_uint(0, ecs_get_target(world, e, Rel, 1));
+
+    ecs_set_pair_second(world, e, Rel, Velocity, {3, 4});
+
+    test_assert(!ecs_has_pair(world, e, Rel, TgtA));
+    test_assert(ecs_has_pair(world, e, Rel, ecs_id(Velocity)));
+    test_uint(ecs_id(Velocity), ecs_get_target(world, e, Rel, 0));
+    test_uint(0, ecs_get_target(world, e, Rel, 1));
+
+    ecs_fini(world);
+}
