@@ -1096,6 +1096,7 @@ void Await_call_sync_w_async_function(void);
 void Await_call_async_invalid_arg_count(void);
 void Await_call_async_invalid_arg_type(void);
 void Await_await_future_status_resolved(void);
+void Await_serialize_task_after_state_type_renamed(void);
 
 // Testsuite 'AsyncBlock'
 void AsyncBlock_setup(void);
@@ -9275,6 +9276,10 @@ bake_test_case Await_testcases[] = {
     {
         "await_future_status_resolved",
         Await_await_future_status_resolved
+    },
+    {
+        "serialize_task_after_state_type_renamed",
+        Await_serialize_task_after_state_type_renamed
     }
 };
 
@@ -24564,7 +24569,7 @@ static bake_test_suite suites[] = {
         "Await",
         Await_setup,
         NULL,
-        77,
+        78,
         Await_testcases,
         1,
         Await_params
