@@ -610,6 +610,7 @@ void Rest_query_invalid_offset_limit(void);
 void Rest_error_escapes_json(void);
 void Rest_readonly_get_does_not_modify(void);
 void Rest_put_component_name_wo_value(void);
+void Rest_put_component_parent_wo_value(void);
 void Rest_command_history_offset_overflow(void);
 void Rest_component_endpoint_errors(void);
 
@@ -2969,6 +2970,10 @@ bake_test_case Rest_testcases[] = {
         Rest_put_component_name_wo_value
     },
     {
+        "put_component_parent_wo_value",
+        Rest_put_component_parent_wo_value
+    },
+    {
         "command_history_offset_overflow",
         Rest_command_history_offset_overflow
     },
@@ -3439,7 +3444,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        90,
+        91,
         Rest_testcases
     },
     {
