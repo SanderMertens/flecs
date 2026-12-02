@@ -7,6 +7,10 @@
 #include "query_dsl/query_dsl.h"
 #include "json/json.h"
 
+#ifdef FLECS_HTTP
+#include "http/http.h"
+#endif
+
 #ifdef FLECS_REST
 
 /* Retain captured commands for one minute at 60 FPS */
@@ -2602,6 +2606,11 @@ ecs_http_server_t* ecs_rest_server_init(
 void ecs_rest_server_fini(
     ecs_http_server_t *srv)
 {
+    if (srv->dispatch_depth) {
+        ecs_err("cannot fini REST server from inside a request callback");
+        return;
+    }
+
     ecs_rest_ctx_t *impl = ecs_http_server_ctx(srv);
     flecs_rest_server_garbage_collect_all(impl);
     ecs_os_free(impl);

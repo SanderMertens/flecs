@@ -1098,6 +1098,7 @@ static void http_dispatch(
     ecs_check(srv->callback != NULL, ECS_INVALID_OPERATION, 
         "missing request handler for server");
 
+    srv->dispatch_depth ++;
     if (srv->callback((ecs_http_request_t*)req, reply, srv->ctx) == false) {
         reply->code = 404;
         reply->status = "Resource not found";
@@ -1114,6 +1115,7 @@ static void http_dispatch(
         http_insert_request_entry(srv, req, reply);
     }
 
+    srv->dispatch_depth --;
 error:
     return;
 }
@@ -1279,6 +1281,11 @@ ecs_http_server_t* ecs_http_server_init(
 void ecs_http_server_fini(
     ecs_http_server_t* srv) 
 {
+    if (srv->dispatch_depth) {
+        ecs_err("cannot fini HTTP server from inside a request callback");
+        return;
+    }
+
     if (srv->should_run) {
         ecs_http_server_stop(srv);
     }

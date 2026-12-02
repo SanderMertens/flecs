@@ -514,6 +514,7 @@ void Http_request_body_in_chunks(void);
 void Http_request_not_handled(void);
 void Http_cached_reply_content_type(void);
 void Http_cached_reply_status(void);
+void Http_fini_in_request(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2577,6 +2578,10 @@ bake_test_case Http_testcases[] = {
     {
         "cached_reply_status",
         Http_cached_reply_status
+    },
+    {
+        "fini_in_request",
+        Http_fini_in_request
     }
 };
 
@@ -3357,7 +3362,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        15,
+        16,
         Http_testcases
     },
     {

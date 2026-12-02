@@ -503,3 +503,40 @@ void Http_cached_reply_status(void) {
 
     ecs_http_server_fini(srv);
 }
+
+static bool OnRequestFini(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    ecs_http_server_fini(*(ecs_http_server_t**)ctx);
+    return true;
+}
+
+void Http_fini_in_request(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = NULL;
+    srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27797,
+        .callback = OnRequestFini,
+        .ctx = &srv
+    });
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_http_server_ctx(srv) == &srv);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/bar", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_http_server_fini(srv);
+}
