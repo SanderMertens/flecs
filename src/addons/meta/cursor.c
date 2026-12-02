@@ -1749,8 +1749,19 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
         if (!ptr) {
             return -1;
         }
-    } else if (kind == EcsOpEnum) {
-        kind = op->underlying_kind;
+    } else if (kind == EcsOpEnum || kind == EcsOpBitmask) {
+        uint64_t bits = from == EcsF64 ? (uint64_t)(int64_t)number.f : number.u;
+        ecs_map_iter_t it = ecs_map_iter(op->is.constants);
+        while (kind == EcsOpBitmask && bits && ecs_map_next(&it)) {
+            ecs_map_key_t key = ecs_map_key(&it);
+            bits -= (key && (bits & key) == key) ? key : 0;
+        }
+
+        if (kind == EcsOpEnum ? !ecs_map_get(op->is.constants, bits) : !!bits) {
+            goto error;
+        }
+
+        kind = kind == EcsOpEnum ? op->underlying_kind : kind;
     }
 
     if (kind == EcsOpOpaqueValue) {

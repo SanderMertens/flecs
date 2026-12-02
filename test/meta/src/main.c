@@ -697,6 +697,7 @@ void Cursor_value_api_move(void);
 void Cursor_value_api_move_ctor(void);
 void Cursor_value_component_lifecycle(void);
 void Cursor_set_bitmask_long_token(void);
+void Cursor_set_enum_bitmask_invalid_value(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4410,6 +4411,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_bitmask_long_token",
         Cursor_set_bitmask_long_token
+    },
+    {
+        "set_enum_bitmask_invalid_value",
+        Cursor_set_enum_bitmask_invalid_value
     }
 };
 
@@ -8480,7 +8485,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        303,
+        304,
         Cursor_testcases
     },
     {
