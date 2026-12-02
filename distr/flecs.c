@@ -71210,6 +71210,25 @@ void flecs_script_register_builtin_functions(
     case '\n':\
     case '\0'
 
+static ecs_script_scope_t* flecs_script_scope_enter(
+    ecs_parser_t *parser,
+    ecs_script_scope_t *scope,
+    const char *pos)
+{
+    if (parser->scope_depth >= ECS_PARSER_MAX_RECURSION_DEPTH) {
+        ecs_parser_error(parser->name, parser->code,
+            flecs_parser_errpos(parser, pos),
+            "maximum scope nesting depth exceeded");
+        return NULL;
+    }
+
+    ecs_script_scope_t *prev = parser->scope;
+    parser->scope_depth ++;
+    parser->scope = scope;
+    scope->open = pos - 1;
+    return prev;
+}
+
 /* Parse scope (statements inside {}) */
 static const char* flecs_script_scope(
     ecs_parser_t *parser,
@@ -71221,19 +71240,10 @@ static const char* flecs_script_scope(
     ecs_assert(scope != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(pos[-1] == '{', ECS_INTERNAL_ERROR, NULL);
 
-    if (parser->scope_depth >= ECS_PARSER_MAX_RECURSION_DEPTH) {
-        ecs_parser_error(parser->name, parser->code,
-            flecs_parser_errpos(parser, pos),
-            "maximum scope nesting depth exceeded");
+    ecs_script_scope_t *prev = flecs_script_scope_enter(parser, scope, pos);
+    if (!prev) {
         return NULL;
     }
-
-    parser->scope_depth ++;
-
-    scope->open = pos - 1;
-
-    ecs_script_scope_t *prev = parser->scope;
-    parser->scope = scope;
 
     Loop(
         LookAhead(
@@ -72273,11 +72283,14 @@ static const char* flecs_script_fn_body(
 {
     ParserBegin;
 
-    ecs_script_scope_t *old_scope = parser->scope;
+    ecs_script_scope_t *old_scope = flecs_script_scope_enter(
+        parser, fn->body, pos);
+    if (!old_scope) {
+        return NULL;
+    }
+
     bool old_async_scope = parser->async_scope;
-    parser->scope = fn->body;
     parser->async_scope = true;
-    fn->body->open = pos - 1;
 
     Loop(
         pos = flecs_parser_skip_newlines(parser, pos);
@@ -72346,10 +72359,12 @@ static const char* flecs_script_fn_body(
 done:
     fn->body->node.end = pos;
     parser->scope = old_scope;
+    parser->scope_depth --;
     parser->async_scope = old_async_scope;
     return pos;
 error:
     parser->scope = old_scope;
+    parser->scope_depth --;
     parser->async_scope = old_async_scope;
     return NULL;
 }

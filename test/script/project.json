@@ -2179,7 +2179,8 @@
                 "compare_vector_types",
                 "divide_strings",
                 "invalid_char_escape",
-                "call_literal"
+                "call_literal",
+                "fn_body_scope_too_deep"
             ]
         }, {
             "id": "Format",
