@@ -6157,3 +6157,15 @@ void Error_invalid_char_escape(void) {
 
     ecs_fini(world);
 }
+
+void Error_call_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const x = true()", &ir_desc, NULL) != 0);
+    test_assert(ecs_expr_run(world, "$v()", &ecs_value_ptr(ecs_bool_t,
+        &(bool){0}), NULL) == NULL);
+
+    ecs_fini(world);
+}
