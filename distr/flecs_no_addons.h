@@ -4756,6 +4756,7 @@ typedef struct ecs_query_iter_t {
     ecs_entity_t entity;                      /* Constrained $this entity. */
     bool constrained_this;                    /* Whether $this is constrained. */
 
+    ecs_component_record_t **cr_cache;        /* Component records, indexed by field. */
     ecs_query_trivial_ctx_t trivial;           /* Uncached trivial iterator state. */
 } ecs_query_iter_t;
 

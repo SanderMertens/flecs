@@ -365,7 +365,7 @@ bool flecs_query_up_init(
     ecs_component_record_t *cr_with = NULL;
     int8_t field_index = op->field_index;
     if (field_index != -1) {
-        ecs_component_record_t **cr_cache = ctx->query->cr_cache;
+        ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
         cr_with = cr_cache[field_index];
         if (!cr_with || cr_with->id != with) {
             cr_with = cr_cache[field_index] =
