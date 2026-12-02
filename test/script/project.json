@@ -2860,7 +2860,10 @@
                 "cast_int_literal_out_of_range_signed",
                 "cast_int_literal_out_of_range_unsigned",
                 "math_vector_var_arg",
-                "math_vector_type_arg"
+                "math_vector_type_arg",
+                "math_perlin2_large_coordinate",
+                "math_clamp_out_of_range_bounds",
+                "math_rng_self_copy"
             ]
         }, {
             "id": "ExprAst",

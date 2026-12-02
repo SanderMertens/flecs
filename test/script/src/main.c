@@ -2798,6 +2798,9 @@ void Expr_cast_int_literal_out_of_range_signed(void);
 void Expr_cast_int_literal_out_of_range_unsigned(void);
 void Expr_math_vector_var_arg(void);
 void Expr_math_vector_type_arg(void);
+void Expr_math_perlin2_large_coordinate(void);
+void Expr_math_clamp_out_of_range_bounds(void);
+void Expr_math_rng_self_copy(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16021,6 +16024,18 @@ bake_test_case Expr_testcases[] = {
     {
         "math_vector_type_arg",
         Expr_math_vector_type_arg
+    },
+    {
+        "math_perlin2_large_coordinate",
+        Expr_math_perlin2_large_coordinate
+    },
+    {
+        "math_clamp_out_of_range_bounds",
+        Expr_math_clamp_out_of_range_bounds
+    },
+    {
+        "math_rng_self_copy",
+        Expr_math_rng_self_copy
     }
 };
 
@@ -24740,7 +24755,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        496,
+        499,
         Expr_testcases,
         2,
         Expr_params

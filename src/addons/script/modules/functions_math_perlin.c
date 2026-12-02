@@ -74,11 +74,15 @@ static double flecs_perlin2(
     double x, 
     double y) 
 {
-    int X = (int)floor(x) & 255;
-    int Y = (int)floor(y) & 255;
+    double fx = floor(x), fy = floor(y);
+    if (!isfinite(fx + fy)) {
+        return NAN;
+    }
 
-    double xf = x - floor(x);
-    double yf = y - floor(y);
+    int X = (int)fmod(fx, 256) & 255;
+    int Y = (int)fmod(fy, 256) & 255;
+    double xf = x - fx;
+    double yf = y - fy;
 
     double u = flecs_perlin_fade(xf);
     double v = flecs_perlin_fade(yf);
