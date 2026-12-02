@@ -117,10 +117,6 @@ static ecs_flags32_t flecs_type_info_flags(
         flags |= EcsTableHasDtors;
     }
 
-    if (ti->hooks.copy) {
-        flags |= EcsTableHasCopy;
-    }
-
     if (ti->hooks.move) {
         flags |= EcsTableHasMove;
     }  

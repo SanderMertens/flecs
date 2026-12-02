@@ -22002,25 +22002,34 @@ void* ecs_map_get_deref_(
     return NULL;
 }
 
+static ecs_map_val_t* flecs_map_add(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    ecs_bucket_t *bucket)
+{
+    int32_t map_count = ++map->count;
+    int32_t tgt_bucket_count = flecs_map_get_bucket_count(map_count);
+    if (tgt_bucket_count > map->bucket_count) {
+        flecs_map_rehash(map, tgt_bucket_count);
+        bucket = flecs_map_get_bucket(map, key);
+    }
+
+    ecs_map_val_t *v = flecs_map_bucket_add(map->allocator, bucket, key);
+
+#ifdef FLECS_DEBUG
+    ecs_os_linc(&map->change_count);
+#endif
+
+    return v;
+}
+
 void ecs_map_insert(
     ecs_map_t *map,
     ecs_map_key_t key,
     ecs_map_val_t value)
 {
     ecs_assert(ecs_map_get(map, key) == NULL, ECS_INVALID_PARAMETER, NULL);
-    int32_t map_count = ++map->count;
-    int32_t tgt_bucket_count = flecs_map_get_bucket_count(map_count);
-    int32_t bucket_count = map->bucket_count;
-    if (tgt_bucket_count > bucket_count) {
-        flecs_map_rehash(map, tgt_bucket_count);
-    }
-
-    ecs_bucket_t *bucket = flecs_map_get_bucket(map, key);
-    flecs_map_bucket_add(map->allocator, bucket, key)[0] = value;
-
-#ifdef FLECS_DEBUG
-    ecs_os_linc(&map->change_count);
-#endif
+    flecs_map_add(map, key, flecs_map_get_bucket(map, key))[0] = value;
 }
 
 void* ecs_map_insert_alloc(
@@ -22043,21 +22052,8 @@ ecs_map_val_t* ecs_map_ensure(
         return result;
     }
 
-    int32_t map_count = ++map->count;
-    int32_t tgt_bucket_count = flecs_map_get_bucket_count(map_count);
-    int32_t bucket_count = map->bucket_count;
-    if (tgt_bucket_count > bucket_count) {
-        flecs_map_rehash(map, tgt_bucket_count);
-        bucket = flecs_map_get_bucket(map, key);
-    }
-
-    ecs_map_val_t* v = flecs_map_bucket_add(map->allocator, bucket, key);
+    ecs_map_val_t* v = flecs_map_add(map, key, bucket);
     *v = 0;
-
-#ifdef FLECS_DEBUG
-    ecs_os_linc(&map->change_count);
-#endif
-
     return v;
 }
 
@@ -29461,10 +29457,6 @@ static ecs_flags32_t flecs_type_info_flags(
         flags |= EcsTableHasDtors;
     }
 
-    if (ti->hooks.copy) {
-        flags |= EcsTableHasCopy;
-    }
-
     if (ti->hooks.move) {
         flags |= EcsTableHasMove;
     }  
@@ -32231,20 +32223,30 @@ void* ecs_table_cache_remove(
     return elem;
 }
 
-bool flecs_table_cache_iter(
+static bool flecs_table_cache_iter_init(
     const ecs_table_cache_t *cache,
     ecs_table_cache_iter_t *out,
-    ecs_flags32_t empty_flags)
+    ecs_flags32_t empty_flags,
+    int32_t count)
 {
     ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(out != NULL, ECS_INTERNAL_ERROR, NULL);
     out->elems = ecs_vec_first_t(
         ECS_CONST_CAST(ecs_vec_t*, &cache->records),
         ecs_table_cache_elem_t);
-    out->remaining = ecs_vec_count(&cache->records);
+    out->remaining = count;
     out->cur = NULL;
     out->flags = empty_flags;
-    return out->remaining != 0;
+    return count != 0;
+}
+
+bool flecs_table_cache_iter(
+    const ecs_table_cache_t *cache,
+    ecs_table_cache_iter_t *out,
+    ecs_flags32_t empty_flags)
+{
+    return flecs_table_cache_iter_init(cache, out, empty_flags,
+        ecs_vec_count(&cache->records));
 }
 
 bool flecs_table_cache_queryable_iter(
@@ -32252,15 +32254,8 @@ bool flecs_table_cache_queryable_iter(
     ecs_table_cache_iter_t *out,
     ecs_flags32_t empty_flags)
 {
-    ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(out != NULL, ECS_INTERNAL_ERROR, NULL);
-    out->elems = ecs_vec_first_t(
-        ECS_CONST_CAST(ecs_vec_t*, &cache->records),
-        ecs_table_cache_elem_t);
-    out->remaining = cache->queryable_count;
-    out->cur = NULL;
-    out->flags = empty_flags;
-    return out->remaining != 0;
+    return flecs_table_cache_iter_init(cache, out, empty_flags,
+        cache->queryable_count);
 }
 
 const ecs_table_cache_elem_t* flecs_table_cache_next(

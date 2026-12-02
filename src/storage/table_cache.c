@@ -235,20 +235,30 @@ void* ecs_table_cache_remove(
     return elem;
 }
 
-bool flecs_table_cache_iter(
+static bool flecs_table_cache_iter_init(
     const ecs_table_cache_t *cache,
     ecs_table_cache_iter_t *out,
-    ecs_flags32_t empty_flags)
+    ecs_flags32_t empty_flags,
+    int32_t count)
 {
     ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(out != NULL, ECS_INTERNAL_ERROR, NULL);
     out->elems = ecs_vec_first_t(
         ECS_CONST_CAST(ecs_vec_t*, &cache->records),
         ecs_table_cache_elem_t);
-    out->remaining = ecs_vec_count(&cache->records);
+    out->remaining = count;
     out->cur = NULL;
     out->flags = empty_flags;
-    return out->remaining != 0;
+    return count != 0;
+}
+
+bool flecs_table_cache_iter(
+    const ecs_table_cache_t *cache,
+    ecs_table_cache_iter_t *out,
+    ecs_flags32_t empty_flags)
+{
+    return flecs_table_cache_iter_init(cache, out, empty_flags,
+        ecs_vec_count(&cache->records));
 }
 
 bool flecs_table_cache_queryable_iter(
@@ -256,15 +266,8 @@ bool flecs_table_cache_queryable_iter(
     ecs_table_cache_iter_t *out,
     ecs_flags32_t empty_flags)
 {
-    ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(out != NULL, ECS_INTERNAL_ERROR, NULL);
-    out->elems = ecs_vec_first_t(
-        ECS_CONST_CAST(ecs_vec_t*, &cache->records),
-        ecs_table_cache_elem_t);
-    out->remaining = cache->queryable_count;
-    out->cur = NULL;
-    out->flags = empty_flags;
-    return out->remaining != 0;
+    return flecs_table_cache_iter_init(cache, out, empty_flags,
+        cache->queryable_count);
 }
 
 const ecs_table_cache_elem_t* flecs_table_cache_next(
