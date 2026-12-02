@@ -1627,7 +1627,6 @@ typedef struct EcsParent {
 
 /** Component with data to instantiate a non-fragmenting tree. */
 typedef struct {
-    const char *child_name; /**< Name of the prefab child. */
     ecs_table_t *table;     /**< Table in which the child will be stored. */
     uint32_t child;         /**< Prefab child entity (without generation). */
     int32_t parent_index;   /**< Index into the children vector. */
