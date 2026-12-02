@@ -963,7 +963,8 @@
                 "entity_tag_w_id_of_next_recycled_entity",
                 "entity_skip_component_wo_reflection",
                 "entity_tag_w_invalid_id_bits",
-                "error_position_in_desc_expr"
+                "error_position_in_desc_expr",
+                "unexpected_token_no_stdout"
             ]
         }, {
             "id": "SerializeToJson",

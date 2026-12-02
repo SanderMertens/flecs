@@ -935,6 +935,7 @@ void DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity(void);
 void DeserializeFromJson_entity_skip_component_wo_reflection(void);
 void DeserializeFromJson_entity_tag_w_invalid_id_bits(void);
 void DeserializeFromJson_error_position_in_desc_expr(void);
+void DeserializeFromJson_unexpected_token_no_stdout(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5359,6 +5360,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "error_position_in_desc_expr",
         DeserializeFromJson_error_position_in_desc_expr
+    },
+    {
+        "unexpected_token_no_stdout",
+        DeserializeFromJson_unexpected_token_no_stdout
     }
 };
 
@@ -8497,7 +8502,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        238,
+        239,
         DeserializeFromJson_testcases
     },
     {
