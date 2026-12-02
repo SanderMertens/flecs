@@ -15442,6 +15442,7 @@ ecs_entity_t ecs_observer_init(
             "entity %s already is an observer, use ecs_observer_update() "
                 "to modify",
                     flecs_errstr(ecs_get_path(world, entity)));
+        (void)poly;
 
         ecs_observer_t *o = flecs_observer_init(world, entity, desc);
         if (!o) {
@@ -15449,7 +15450,7 @@ ecs_entity_t ecs_observer_init(
         }
 
         ecs_assert(o->entity == entity, ECS_INTERNAL_ERROR, NULL);
-        poly->poly = o;
+        flecs_poly_bind(world, entity, ecs_observer_t)->poly = o;
 
         /* EcsObserver is added before the poly object is installed. If the
          * entity was already disabled, initialize the observer flag now. */
