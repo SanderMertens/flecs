@@ -128,7 +128,7 @@ void ecs_table_cache_insert(
         cache->index.allocator, &cache->records, ecs_table_cache_elem_t);
     slot->table = ECS_CONST_CAST(ecs_table_t*, table);
     slot->tr = (ecs_table_record_t*)result;
-    slot->column = -1;
+    slot->column = ((ecs_table_record_t*)result)->column;
     slot->index = ((ecs_table_record_t*)result)->index;
     slot->count = ((ecs_table_record_t*)result)->count;
 
@@ -151,20 +151,6 @@ void ecs_table_cache_insert(
         flecs_table_cache_swap(cache, records, cache->queryable_count, index);
         cache->queryable_count ++;
     }
-}
-
-void flecs_table_cache_set_column(
-    ecs_table_cache_t *cache,
-    const ecs_table_t *table,
-    int16_t column)
-{
-    int32_t index = flecs_table_cache_find(cache, table);
-    ecs_assert(index != -1, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_table_cache_elem_t *slot = ecs_vec_get_t(
-        &cache->records, ecs_table_cache_elem_t, index);
-    ecs_assert(slot != NULL, ECS_INTERNAL_ERROR, NULL);
-    slot->column = column;
 }
 
 static FLECS_ALWAYS_INLINE ecs_table_cache_elem_t* flecs_table_cache_get_slot(
