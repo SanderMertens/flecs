@@ -390,7 +390,7 @@ typedef struct {
 typedef struct {
     ecs_query_table_iter_ctx_t and_;
     ecs_entity_t type_id;
-    ecs_type_t *type;
+    ecs_table_t *table;
     int32_t first_id_index;
     int32_t cur_id_index;
 } ecs_query_xfrom_ctx_t;
