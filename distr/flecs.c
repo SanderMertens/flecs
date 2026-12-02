@@ -46931,7 +46931,7 @@ static void* http_server_send_queue(void* arg) {
             ecs_os_mutex_unlock(srv->lock);
             /* If the queue is empty, wait so we don't run too fast */
             if (srv->should_run) {
-                ecs_os_sleep(0, wait_ms * 1000 * 1000);
+                ecs_os_sleep(wait_ms / 1000, (wait_ms % 1000) * 1000 * 1000);
             }
         } else {
             ecs_http_socket_t sock = r->sock;
@@ -47509,6 +47509,12 @@ const char* ecs_http_get_param(
 ecs_http_server_t* ecs_http_server_init(
     const ecs_http_server_desc_t *desc) 
 {
+    if (desc->send_queue_wait_ms < 0) {
+        ecs_err("http: invalid send_queue_wait_ms (%d), must be >= 0",
+            desc->send_queue_wait_ms);
+        return NULL;
+    }
+
     ecs_http_server_t* srv = ecs_os_calloc_t(ecs_http_server_t);
     if (ecs_os_has_threading()) {
         srv->lock = ecs_os_mutex_new();
