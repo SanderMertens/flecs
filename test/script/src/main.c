@@ -837,6 +837,8 @@ void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
 void Eval_redefine_struct_owned_by_other_script(void);
+void Eval_retype_member_of_struct_owned_by_other_script(void);
+void Eval_retype_member_of_builtin_struct(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8199,6 +8201,14 @@ bake_test_case Eval_testcases[] = {
     {
         "redefine_struct_owned_by_other_script",
         Eval_redefine_struct_owned_by_other_script
+    },
+    {
+        "retype_member_of_struct_owned_by_other_script",
+        Eval_retype_member_of_struct_owned_by_other_script
+    },
+    {
+        "retype_member_of_builtin_struct",
+        Eval_retype_member_of_builtin_struct
     }
 };
 
@@ -24256,7 +24266,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        827,
+        829,
         Eval_testcases,
         1,
         Eval_params

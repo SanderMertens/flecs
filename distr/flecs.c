@@ -99603,7 +99603,9 @@ int flecs_script_eval_entity_enter_w_name(
     }
 
     ecs_entity_t e = state->eval;
-    if (e && ecs_is_alive(v->world, e) && !flecs_script_owns_type(v, e)) {
+    if (e && ecs_is_alive(v->world, e) && (!flecs_script_owns_type(v, e) ||
+        !flecs_script_owns_type(v, ecs_get_parent(v->world, e))))
+    {
         flecs_script_eval_error(v, node, "'%s' is part of a type defined "
             "by another script", flecs_errstr(ecs_get_path(v->world, e)));
         return -1;

@@ -843,7 +843,9 @@
                 "typed_var_w_multiline_binary_expr",
                 "typed_var_w_multiline_conditional",
                 "typed_var_w_newline_after_assign",
-                "redefine_struct_owned_by_other_script"
+                "redefine_struct_owned_by_other_script",
+                "retype_member_of_struct_owned_by_other_script",
+                "retype_member_of_builtin_struct"
             ]
         }, {
             "id": "Collection",
