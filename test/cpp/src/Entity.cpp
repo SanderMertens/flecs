@@ -7789,3 +7789,67 @@ void Entity_set_auto_override_w_implicit_conversion(void) {
     test_flt(e.get<double>(), 10.0);
     test_assert(e.has(flecs::AUTO_OVERRIDE | world.id<double>()));
 }
+
+void Entity_children_w_captured_vector_2_tables(void) {
+    flecs::world world;
+
+    flecs::entity parent = world.entity();
+    world.entity().child_of(parent);
+    world.entity().child_of(parent).add<Position>();
+
+    std::vector<int> v = {1, 2, 3};
+    int32_t count = 0, total = 0;
+    parent.children([v, &count, &total](flecs::entity) {
+        count ++;
+        total += static_cast<int32_t>(v.size());
+    });
+
+    test_int(count, 2);
+    test_int(total, 6);
+}
+
+void Entity_children_w_lvalue_functor_2_tables(void) {
+    flecs::world world;
+
+    flecs::entity parent = world.entity();
+    world.entity().child_of(parent);
+    world.entity().child_of(parent).add<Position>();
+
+    struct Functor {
+        std::vector<int> v;
+        int32_t *total;
+        void operator()(flecs::entity) const {
+            *total += static_cast<int32_t>(v.size());
+        }
+    };
+
+    int32_t total = 0;
+    Functor f{{1, 2, 3}, &total};
+    parent.children(f);
+
+    test_int(total, 6);
+    test_int(static_cast<int32_t>(f.v.size()), 3);
+}
+
+void Entity_children_w_rel_lvalue_functor_2_tables(void) {
+    flecs::world world;
+
+    flecs::entity parent = world.entity();
+    world.entity().child_of(parent);
+    world.entity().child_of(parent).add<Position>();
+
+    struct Functor {
+        std::vector<int> v;
+        int32_t *total;
+        void operator()(flecs::entity) const {
+            *total += static_cast<int32_t>(v.size());
+        }
+    };
+
+    int32_t total = 0;
+    Functor f{{1, 2, 3}, &total};
+    parent.children(flecs::ChildOf, f);
+
+    test_int(total, 6);
+    test_int(static_cast<int32_t>(f.v.size()), 3);
+}

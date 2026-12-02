@@ -5039,3 +5039,41 @@ void Query_each_cached_up_w_this_table_constrained(void) {
 
     test_int(count, 2);
 }
+
+void Query_each_w_stateful_functor_2_tables(void) {
+    flecs::world world;
+
+    world.entity().set<Position>({10, 20});
+    world.entity().set<Position>({30, 40}).add<Velocity>();
+
+    struct Functor {
+        int32_t *out;
+        mutable int32_t count = 0;
+        void operator()(Position&) const {
+            *out = ++ count;
+        }
+    };
+
+    int32_t result = 0;
+    world.query<Position>().each(Functor{&result});
+
+    test_int(result, 2);
+}
+
+void Query_find_w_stateful_functor_2_tables(void) {
+    flecs::world world;
+
+    world.entity().set<Position>({10, 20});
+    flecs::entity e2 = world.entity().set<Position>({30, 40}).add<Velocity>();
+
+    struct Functor {
+        mutable int32_t count = 0;
+        bool operator()(Position&) const {
+            return ++ count == 2;
+        }
+    };
+
+    flecs::entity r = world.query<Position>().find(Functor{});
+
+    test_assert(r == e2);
+}

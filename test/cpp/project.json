@@ -456,7 +456,10 @@
                 "set_w_implicit_conversion",
                 "set_unique_ptr_w_derived",
                 "assign_w_implicit_conversion",
-                "set_auto_override_w_implicit_conversion"
+                "set_auto_override_w_implicit_conversion",
+                "children_w_captured_vector_2_tables",
+                "children_w_lvalue_functor_2_tables",
+                "children_w_rel_lvalue_functor_2_tables"
             ]
         }, {
             "id": "OrderedChildren",
@@ -950,7 +953,9 @@
                 "component_inheritance_base_field",
                 "component_inheritance_field_asserts",
                 "component_inheritance_virtual",
-                "each_cached_up_w_this_table_constrained"
+                "each_cached_up_w_this_table_constrained",
+                "each_w_stateful_functor_2_tables",
+                "find_w_stateful_functor_2_tables"
             ]
         }, {
             "id": "QueryBuilder",
@@ -1645,7 +1650,9 @@
                 "fini_w_scoped_component_added_to_builtin",
                 "fini_w_scoped_tag_added_to_builtin",
                 "each_w_std_bind_entity",
-                "each_w_std_bind_front_entity"
+                "each_w_std_bind_front_entity",
+                "each_w_stateful_functor_2_tables",
+                "each_id_w_stateful_functor_2_tables"
             ]
         }, {
             "id": "Singleton",

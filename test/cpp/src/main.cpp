@@ -444,6 +444,9 @@ void Entity_set_w_implicit_conversion(void);
 void Entity_set_unique_ptr_w_derived(void);
 void Entity_assign_w_implicit_conversion(void);
 void Entity_set_auto_override_w_implicit_conversion(void);
+void Entity_children_w_captured_vector_2_tables(void);
+void Entity_children_w_lvalue_functor_2_tables(void);
+void Entity_children_w_rel_lvalue_functor_2_tables(void);
 
 // Testsuite 'OrderedChildren'
 void OrderedChildren_iter_no_children(void);
@@ -920,6 +923,8 @@ void Query_component_inheritance_base_field(void);
 void Query_component_inheritance_field_asserts(void);
 void Query_component_inheritance_virtual(void);
 void Query_each_cached_up_w_this_table_constrained(void);
+void Query_each_w_stateful_functor_2_tables(void);
+void Query_find_w_stateful_functor_2_tables(void);
 
 // Testsuite 'QueryBuilder'
 void QueryBuilder_setup(void);
@@ -1594,6 +1599,8 @@ void World_fini_w_scoped_component_added_to_builtin(void);
 void World_fini_w_scoped_tag_added_to_builtin(void);
 void World_each_w_std_bind_entity(void);
 void World_each_w_std_bind_front_entity(void);
+void World_each_w_stateful_functor_2_tables(void);
+void World_each_id_w_stateful_functor_2_tables(void);
 
 // Testsuite 'Singleton'
 void Singleton_set_get_singleton(void);
@@ -3541,6 +3548,18 @@ bake_test_case Entity_testcases[] = {
     {
         "set_auto_override_w_implicit_conversion",
         Entity_set_auto_override_w_implicit_conversion
+    },
+    {
+        "children_w_captured_vector_2_tables",
+        Entity_children_w_captured_vector_2_tables
+    },
+    {
+        "children_w_lvalue_functor_2_tables",
+        Entity_children_w_lvalue_functor_2_tables
+    },
+    {
+        "children_w_rel_lvalue_functor_2_tables",
+        Entity_children_w_rel_lvalue_functor_2_tables
     }
 };
 
@@ -5400,6 +5419,14 @@ bake_test_case Query_testcases[] = {
     {
         "each_cached_up_w_this_table_constrained",
         Query_each_cached_up_w_this_table_constrained
+    },
+    {
+        "each_w_stateful_functor_2_tables",
+        Query_each_w_stateful_functor_2_tables
+    },
+    {
+        "find_w_stateful_functor_2_tables",
+        Query_find_w_stateful_functor_2_tables
     }
 };
 
@@ -8047,6 +8074,14 @@ bake_test_case World_testcases[] = {
     {
         "each_w_std_bind_front_entity",
         World_each_w_std_bind_front_entity
+    },
+    {
+        "each_w_stateful_functor_2_tables",
+        World_each_w_stateful_functor_2_tables
+    },
+    {
+        "each_id_w_stateful_functor_2_tables",
+        World_each_id_w_stateful_functor_2_tables
     }
 };
 
@@ -8918,7 +8953,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        416,
+        419,
         Entity_testcases
     },
     {
@@ -8981,7 +9016,7 @@ static bake_test_suite suites[] = {
         "Query",
         NULL,
         NULL,
-        180,
+        182,
         Query_testcases
     },
     {
@@ -9046,7 +9081,7 @@ static bake_test_suite suites[] = {
         "World",
         NULL,
         NULL,
-        131,
+        133,
         World_testcases
     },
     {
