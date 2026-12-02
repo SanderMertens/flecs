@@ -959,6 +959,7 @@
                 "entity_large_name_w_unknown_escape_no_leak",
                 "entity_pair_key_w_value_target",
                 "entity_replace_components_of_component_in_use",
+                "entity_skip_identifier_name_component",
                 "error_position_in_desc_expr"
             ]
         }, {
