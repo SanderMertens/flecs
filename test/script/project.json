@@ -1239,8 +1239,10 @@
                 "assign_component_this",
                 "assign_component_inherited",
                 "assign_component_notifies",
+                "template_async_toggle_removes_if_component",
                 "assign_component_missing",
                 "error_assign_component_unresolved",
+                "error_assign_component_unresolved_entity",
                 "next_frame",
                 "delay",
                 "delay_large_step",
@@ -3792,7 +3794,21 @@
                 "template_for_query_anonymous_kept",
                 "template_query_batch_single_update",
                 "remove_sibling_template_w_for",
-                "for_range_from_var"
+                "for_range_from_var",
+                "for_unchanged_component_keeps_external_value",
+                "for_array_unchanged_component_keeps_external_value",
+                "for_query_unchanged_component_keeps_external_value",
+                "for_anonymous_unchanged_component_keeps_external_value",
+                "for_nested_unchanged_component_keeps_external_value",
+                "for_child_unchanged_component_keeps_external_value",
+                "for_partial_unchanged_component_keeps_external_value",
+                "for_if_unchanged_component_keeps_external_value",
+                "for_with_unchanged_component_keeps_external_value",
+                "for_pair_unchanged_component_keeps_external_value",
+                "for_range_grow_keeps_external_value",
+                "for_removed_component_is_reapplied",
+                "template_for_unchanged_component_keeps_external_value",
+                "with_interpolated_name_unchanged_component_keeps_external_value"
             ]
         }, {
             "id": "ConstVar",

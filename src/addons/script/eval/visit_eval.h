@@ -38,6 +38,7 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t for_slot;
     uint64_t for_key;
     bool force;
+    bool run_all;
     const ecs_value_t *id_ref;
     ecs_value_t *fn_result;
 } ecs_script_eval_visitor_t;
@@ -165,6 +166,7 @@ typedef struct flecs_script_for_state_t {
     uint64_t outer_key;
     uint64_t key;
     bool force;
+    bool run_all;
 } flecs_script_for_state_t;
 
 typedef struct flecs_script_frame_t {
@@ -563,6 +565,12 @@ bool flecs_script_can_default_ctor(
 void flecs_script_track_component(
     ecs_script_eval_visitor_t *v,
     int32_t component_slot,
+    ecs_id_t component);
+
+bool flecs_script_component_retained(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node,
+    ecs_entity_t src,
     ecs_id_t component);
 
 bool flecs_script_scope_visited(

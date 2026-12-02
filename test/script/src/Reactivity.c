@@ -11842,3 +11842,778 @@ void Reactivity_for_range_from_var(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_for_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  \"item_{i}\" {"
+            LINE "    Position: {0, 0}"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_entity_t item_1 = ecs_lookup(world, "item_1");
+    test_assert(item_1 != 0);
+    m = ecs_get_id(world, item_1, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_array_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_i32_t values[2];
+    } Values;
+
+    ecs_entity_t values = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Values" }),
+        .members = {{"values", ecs_id(ecs_i32_t), .count = 2}}
+    });
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t list = ecs_entity(world, { .name = "list" });
+    ecs_set_id(world, list, values, sizeof(Values), &(Values){{10, 20}});
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for v in list[Values].values {"
+            LINE "  \"item_{v}\" {"
+            LINE "    Position: {v, 0}"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_10 = ecs_lookup(world, "item_10");
+    test_assert(item_10 != 0);
+    ecs_set_id(world, item_10, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_10"), item_10);
+    const Position *p = ecs_get_id(world, item_10, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_10, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_entity_t item_20 = ecs_lookup(world, "item_20");
+    test_assert(item_20 != 0);
+    p = ecs_get_id(world, item_20, position);
+    test_assert(p != NULL);
+    test_int(p->x, 20);
+    test_int(p->y, 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_query_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_add_id(world, a, tag);
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "query q { Tag }"
+            LINE "for e in q {"
+            LINE "  \"m_{e.name()}\" {"
+            LINE "    Position: {0, 0}"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t m_a = ecs_lookup(world, "m_a");
+    test_assert(m_a != 0);
+    ecs_set_id(world, m_a, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "m_a"), m_a);
+    const Position *p = ecs_get_id(world, m_a, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, m_a, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_anonymous_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "parent {"
+            LINE "  for i in 0..2 {"
+            LINE "    _ {"
+            LINE "      Position: {i, 0}"
+            LINE "      Mass: {source[Mass].value}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_int(ecs_count_id(world, position), 2);
+
+    ecs_entity_t items[2] = {0};
+    ecs_iter_t it = ecs_each_id(world, position);
+    while (ecs_each_next(&it)) {
+        for (int32_t j = 0; j < it.count; j ++) {
+            const Position *p = ecs_get_id(world, it.entities[j], position);
+            items[(int32_t)p->x] = it.entities[j];
+        }
+    }
+    test_assert(items[0] != 0);
+    test_assert(items[1] != 0);
+    ecs_set_id(world, items[0], position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_assert(ecs_is_alive(world, items[0]));
+    test_assert(ecs_is_alive(world, items[1]));
+    const Position *p = ecs_get_id(world, items[0], position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, items[0], mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    p = ecs_get_id(world, items[1], position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_nested_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  for j in 0..2 {"
+            LINE "    \"item_{i}_{j}\" {"
+            LINE "      Position: {i, j}"
+            LINE "      Mass: {source[Mass].value}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_1_0 = ecs_lookup(world, "item_1_0");
+    test_assert(item_1_0 != 0);
+    ecs_set_id(world, item_1_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_1_0"), item_1_0);
+    const Position *p = ecs_get_id(world, item_1_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_1_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_entity_t item_1_1 = ecs_lookup(world, "item_1_1");
+    test_assert(item_1_1 != 0);
+    p = ecs_get_id(world, item_1_1, position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 1);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_child_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  \"item_{i}\" {"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "    child {"
+            LINE "      Position: {0, 0}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "item_0.child");
+    test_assert(child != 0);
+    ecs_set_id(world, child, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0.child"), child);
+    const Position *p = ecs_get_id(world, child, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, ecs_lookup(world, "item_0"), mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_partial_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  \"item_{i}\" {"
+            LINE "    Position: {0, 0}"
+            LINE "    Position = {y: 1}"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 0);
+    test_int(p->y, 1);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_if_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  \"item_{i}\" {"
+            LINE "    if i == 0 {"
+            LINE "      Position: {0, 0}"
+            LINE "    }"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_entity_t item_1 = ecs_lookup(world, "item_1");
+    test_assert(item_1 != 0);
+    test_assert(!ecs_has_id(world, item_1, position));
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_with_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  with Position(0, 0) {"
+            LINE "    \"item_{i}\" {"
+            LINE "      Mass: {source[Mass].value}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_pair_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+    ecs_id_t pair = ecs_pair(position, tgt);
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  \"item_{i}\" {"
+            LINE "    (Position, Tgt): {0, 0}"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    ecs_set_id(world, item_0, pair, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, pair);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_range_grow_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..source[Mass].value {"
+            LINE "  \"item_{i}\" {"
+            LINE "    Position: {0, 0}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    test_assert(ecs_lookup(world, "item_2") == 0);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){3});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+
+    ecs_entity_t item_2 = ecs_lookup(world, "item_2");
+    test_assert(item_2 != 0);
+    p = ecs_get_id(world, item_2, position);
+    test_assert(p != NULL);
+    test_int(p->x, 0);
+    test_int(p->y, 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_removed_component_is_reapplied(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for i in 0..2 {"
+            LINE "  \"item_{i}\" {"
+            LINE "    Position: {1, 2}"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    ecs_remove_id(world, item_0, position);
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_template_for_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  prop m: f32 = 1"
+            LINE "  for i in 0..2 {"
+            LINE "    \"item_{i}\" {"
+            LINE "      Position: {0, 0}"
+            LINE "      Mass: {m}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "T inst()"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+    ecs_entity_t item_0 = ecs_lookup(world, "inst.item_0");
+    test_assert(item_0 != 0);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, inst, t, sizeof(ecs_f32_t), &(ecs_f32_t){2});
+
+    test_uint(ecs_lookup(world, "inst.item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_with_interpolated_name_unchanged_component_keeps_external_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const i = 0"
+            LINE "with Position(0, 0) {"
+            LINE "  \"item_{i}\" {"
+            LINE "    Mass: {source[Mass].value}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t item_0 = ecs_lookup(world, "item_0");
+    test_assert(item_0 != 0);
+    ecs_set_id(world, item_0, position, sizeof(Position), &(Position){5, 6});
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    test_uint(ecs_lookup(world, "item_0"), item_0);
+    const Position *p = ecs_get_id(world, item_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+    const Mass *m = ecs_get_id(world, item_0, mass);
+    test_assert(m != NULL);
+    test_int(m->value, 2);
+
+    ecs_fini(world);
+}

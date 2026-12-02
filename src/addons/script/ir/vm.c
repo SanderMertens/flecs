@@ -397,6 +397,7 @@ static void flecs_ir_for_leave(
     vm->v.for_slot = state->for_slot;
     vm->v.for_key = state->outer_key;
     vm->v.force = state->force;
+    vm->v.run_all = state->run_all;
     flecs_script_for_fini(&vm->v, state);
 }
 
@@ -480,7 +481,7 @@ static inline bool flecs_ir_stmt_runs(
     const ecs_script_ir_op_t *op)
 {
     const ecs_script_eval_visitor_t *v = &vm->v;
-    return !(op->flags & EcsIrStmtSkip) && (v->force ||
+    return !(op->flags & EcsIrStmtSkip) && (v->force || v->run_all ||
         (op->flags & EcsIrStmtAlways) || (op->imm.u64 & v->input) ||
         (v->internal && (v->internal &
             ((const ecs_script_node_t*)op->node)->internal)));
@@ -830,6 +831,10 @@ static int flecs_ir_component_end(
         return -1;
     }
 
+    if (flecs_script_component_retained(v, &node->node, src, id)) {
+        return 0;
+    }
+
     flecs_ir_prof(EcsIrProfileComponentSet);
     if (desc->needs_set || (!desc->ti && ti->hooks.on_replace)) {
         ecs_set_id(v->world, src, id, flecs_itosize(ti->size), value);
@@ -995,7 +1000,7 @@ static int flecs_ir_for_enter(
     }
 
     v->for_slot = node->for_slot;
-    v->force = true;
+    v->run_all = true;
     return 0;
 }
 

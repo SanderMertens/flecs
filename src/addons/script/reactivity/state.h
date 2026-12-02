@@ -152,6 +152,21 @@ void flecs_script_for_slot_track_component(
     ecs_id_t component,
     int32_t visit);
 
+bool flecs_script_for_slot_tracked(
+    ecs_script_for_slot_t *slot,
+    ecs_entity_t entity);
+
+bool flecs_script_for_slot_retain_component(
+    ecs_script_for_slot_t *slot,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    int32_t visit);
+
+void flecs_script_for_slot_sync_components(
+    const ecs_world_t *world,
+    ecs_script_for_slot_t *slot,
+    ecs_entity_t entity);
+
 void flecs_script_query_slots_clear(
     ecs_vec_t *query_slots);
 
