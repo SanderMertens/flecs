@@ -506,14 +506,17 @@ char* ecs_query_plans(
 
 #endif // FLECS_QUERY_PLANS
 
+bool flecs_query_is_builtin_pred(
+    ecs_entity_t e)
+{
+    return e == EcsPredEq || e == EcsPredMatch;
+}
+
 bool flecs_term_is_builtin_pred(
     ecs_term_t *term)
 {
     if (term->first.id & EcsIsEntity) {
-        ecs_entity_t id = ECS_TERM_REF_ID(&term->first);
-        if (id == EcsPredEq || id == EcsPredMatch || id == EcsPredLookup) {
-            return true;
-        }
+        return flecs_query_is_builtin_pred(ECS_TERM_REF_ID(&term->first));
     }
 
     return false;

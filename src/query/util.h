@@ -91,6 +91,9 @@ const char* flecs_query_op_str(
 bool flecs_term_is_builtin_pred(
     ecs_term_t *term);
 
+bool flecs_query_is_builtin_pred(
+    ecs_entity_t e);
+
 /* Convert term to string */
 void flecs_term_to_buf(
     const ecs_world_t *world,

@@ -6451,9 +6451,6 @@ FLECS_API extern const ecs_entity_t EcsPredEq;
 /** Marker used to indicate `$var == "name"` matching in queries. */
 FLECS_API extern const ecs_entity_t EcsPredMatch;
 
-/** Marker used to indicate `$var ~= "pattern"` matching in queries. */
-FLECS_API extern const ecs_entity_t EcsPredLookup;
-
 /** Marker used to indicate the start of a scope (`{`) in queries. */
 FLECS_API extern const ecs_entity_t EcsScopeOpen;
 

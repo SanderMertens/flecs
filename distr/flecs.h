@@ -6919,9 +6919,6 @@ FLECS_API extern const ecs_entity_t EcsPredEq;
 /** Marker used to indicate `$var == "name"` matching in queries. */
 FLECS_API extern const ecs_entity_t EcsPredMatch;
 
-/** Marker used to indicate `$var ~= "pattern"` matching in queries. */
-FLECS_API extern const ecs_entity_t EcsPredLookup;
-
 /** Marker used to indicate the start of a scope (`{`) in queries. */
 FLECS_API extern const ecs_entity_t EcsScopeOpen;
 
@@ -22784,8 +22781,6 @@ static const flecs::entity_t DontFragment = EcsDontFragment;
 static const flecs::entity_t PredEq = EcsPredEq;
 /** PredMatch query predicate. */
 static const flecs::entity_t PredMatch = EcsPredMatch;
-/** PredLookup query predicate. */
-static const flecs::entity_t PredLookup = EcsPredLookup;
 
 /** ScopeOpen query scope marker. */
 static const flecs::entity_t ScopeOpen = EcsScopeOpen;
