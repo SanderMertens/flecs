@@ -26351,3 +26351,26 @@ void Eval_redefine_struct_owned_by_other_script(void) {
 
     ecs_fini(world);
 }
+
+void Eval_retype_member_of_struct_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+
+    test_assert(ecs_script_update(world, a, 0, "struct S(x: u64)") == 0);
+
+    ecs_entity_t x = ecs_lookup(world, "S.x");
+    test_assert(x != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, b, 0,
+        "S { x { flecs.meta.member: {type: flecs.meta.string} } }") != 0);
+    ecs_log_set_level(-1);
+
+    const EcsMember *m = ecs_get(world, x, EcsMember);
+    test_assert(m != NULL);
+    test_uint(m->type, ecs_id(ecs_u64_t));
+
+    ecs_fini(world);
+}
