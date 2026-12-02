@@ -1541,7 +1541,7 @@ static bool flecs_rest_get_stats(
     if (!ecs_id(FlecsStats) || !ecs_is_alive(world, ecs_id(FlecsStats))) {
         flecs_reply_error(reply, "bad request (stats module not imported)");
         reply->code = 400;
-        return false;
+        return true;
     }
 
     char *period_str = NULL;
@@ -1556,7 +1556,7 @@ static bool flecs_rest_get_stats(
         if (!period) {
             flecs_reply_error(reply, "bad request (invalid period string)");
             reply->code = 400;
-            return false;
+            return true;
         }
     }
 
@@ -1573,7 +1573,7 @@ static bool flecs_rest_get_stats(
     } else {
         flecs_reply_error(reply, "bad request (unsupported category)");
         reply->code = 400;
-        return false;
+        return true;
     }
 }
 #else
@@ -2461,7 +2461,7 @@ static bool flecs_rest_reply(
         ecs_dbg("rest: bad request (missing path)");
         flecs_reply_error(reply, "bad request (missing path)");
         reply->code = 400;
-        return false;
+        return true;
     }
 
     /* A readonly server only serves requests that do not modify the world.
