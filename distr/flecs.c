@@ -28777,7 +28777,8 @@ static bool flecs_rest_put_component(
     }
 
     ecs_entity_t type = ti->component;
-    bool valid = ecs_ptr_from_json(world, type, ptr, data, NULL) != NULL;
+    const char *end = ecs_ptr_from_json(world, type, ptr, data, NULL);
+    bool valid = end && !flecs_parse_ws_eol(end)[0];
     bool locked = valid && id == ecs_id(EcsComponent) &&
         flecs_component_layout_locked(world, e, ptr);
     char *err = NULL;
@@ -52351,6 +52352,7 @@ const char* ecs_ptr_from_json(
     int depth = 0;
 
     bool strict = desc ? desc->strict : false;
+    bool sep = false, open = false;
 
     const char *name = NULL;
     const char *expr = NULL;
@@ -52378,6 +52380,16 @@ const char* ecs_ptr_from_json(
             token = ecs_strbuf_get(&large_token);
             token_kind = JsonString;
         }
+
+        bool close = token_kind == JsonObjectClose ||
+            token_kind == JsonArrayClose;
+        if (token_kind == JsonComma ? !sep : close ? !(sep || open) : sep) {
+            ecs_parser_error(name, expr, json - expr, "unexpected token");
+            goto error;
+        }
+
+        open = token_kind == JsonObjectOpen || token_kind == JsonArrayOpen;
+        sep = !open && token_kind != JsonComma;
 
         if (token_kind == JsonObjectOpen) {
             depth ++;
@@ -52435,6 +52447,7 @@ const char* ecs_ptr_from_json(
             if (token_kind == JsonColon) {
                 /* Member assignment */
                 json = lah;
+                sep = false;
                 if (strict) {
                     if (ecs_meta_dotmember(&cur, token) != 0) {
                         goto error;
@@ -52442,6 +52455,7 @@ const char* ecs_ptr_from_json(
                 } else {
                     if (ecs_meta_try_dotmember(&cur, token) != 0) {
                         json = flecs_json_skip_value(json, t_lah);
+                        sep = true;
                         if (!json) {
                             goto error;
                         }
@@ -52458,8 +52472,13 @@ const char* ecs_ptr_from_json(
                 goto error;
             }
         } else if (token_kind == JsonLargeInt) {
-            int64_t number = flecs_ito(int64_t, atoll(token));
-            if (ecs_meta_set_int(&cur, number) != 0) {
+            errno = 0;
+            bool neg = token[0] == '-';
+            uint64_t number = neg ? (uint64_t)strtoll(token, NULL, 10) :
+                strtoull(token, NULL, 10);
+            if (errno == ERANGE || (neg ? ecs_meta_set_int(&cur, (int64_t)number)
+                : ecs_meta_set_uint(&cur, number)))
+            {
                 goto error;
             }
         } else if (token_kind == JsonTrue) {
@@ -52582,17 +52601,17 @@ const char* flecs_json_parse(
     } else if (isdigit(ch) || (ch == '-')) {
         token_kind[0] = JsonNumber;
         const char *result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE);
-        if (!result) {
+        char *end = NULL;
+        if (result) {
+            strtod(token, &end);
+        }
+        if (!result || end != &token[result - json]) {
             token_kind[0] = JsonInvalid;
             return NULL;
         }
 
-        /* Cheap initial check if parsed token could represent large int */
-        if (result - json > 15) {
-            /* Less cheap secondary check to see if number is integer */
-            if (!strchr(token, '.')) {
-                token_kind[0] = JsonLargeInt;
-            }
+        if (result - json > 15 && !strpbrk(token, ".eE")) {
+            token_kind[0] = JsonLargeInt;
         }
 
         return result;

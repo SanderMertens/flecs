@@ -9390,6 +9390,43 @@ void DeserializeFromJson_entity_tag_w_invalid_id_bits(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_struct_malformed_json(void) {
+    typedef struct {
+        int32_t x;
+        int32_t y;
+        uint64_t big;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)},
+            {"y", ecs_id(ecs_i32_t)},
+            {"big", ecs_id(ecs_u64_t)}
+        }
+    });
+
+    T value = {0};
+    const char *r = ecs_ptr_from_json(world, t, &value,
+        "{\"big\":18446744073709551615}", NULL);
+    test_assert(r != NULL);
+    test_assert(value.big == UINT64_MAX);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_from_json(world, t, &value,
+        "{\"x\":1 \"y\":2}", NULL) == NULL);
+    test_assert(ecs_ptr_from_json(world, t, &value,
+        "{\"x\":1, \"y\":2,}", NULL) == NULL);
+    test_assert(ecs_ptr_from_json(world, t, &value,
+        "{\"x\":-}", NULL) == NULL);
+    test_assert(ecs_ptr_from_json(world, t, &value,
+        "{\"big\":99999999999999999999}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(
