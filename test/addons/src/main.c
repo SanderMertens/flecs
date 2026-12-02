@@ -516,6 +516,7 @@ void Http_cached_reply_content_type(void);
 void Http_cached_reply_status(void);
 void Http_invalid_send_queue_wait(void);
 void Http_send_queue_wait_over_1s(void);
+void Http_cached_reply_status_after_purge(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2596,6 +2597,10 @@ bake_test_case Http_testcases[] = {
     {
         "send_queue_wait_over_1s",
         Http_send_queue_wait_over_1s
+    },
+    {
+        "cached_reply_status_after_purge",
+        Http_cached_reply_status_after_purge
     }
 };
 
@@ -3412,7 +3417,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        17,
+        18,
         Http_testcases
     },
     {

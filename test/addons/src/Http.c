@@ -532,3 +532,38 @@ void Http_send_queue_wait_over_1s(void) {
     ecs_http_server_stop(srv);
     ecs_http_server_fini(srv);
 }
+
+void Http_cached_reply_status_after_purge(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27754,
+        .callback = OnRequestBadRequest,
+        .cache_timeout = 0.05,
+        .cache_purge_timeout = 0.001
+    });
+
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply_1 = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply_1));
+    test_int(reply_1.code, 400);
+    ecs_strbuf_reset(&reply_1.body);
+
+    ecs_http_reply_t reply_2 = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET", "/foo", NULL, &reply_2));
+    test_int(reply_2.code, 400);
+    test_str(reply_2.status, "Bad Request");
+    ecs_strbuf_reset(&reply_2.body);
+
+    ecs_sleepf(0.1);
+
+    ecs_http_reply_t reply_3 = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET", "/bar", NULL, &reply_3));
+    test_int(reply_3.code, 400);
+    ecs_strbuf_reset(&reply_3.body);
+
+    test_str(reply_2.status, "Bad Request");
+
+    ecs_http_server_fini(srv);
+}

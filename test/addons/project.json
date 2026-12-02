@@ -563,7 +563,8 @@
                 "cached_reply_content_type",
                 "cached_reply_status",
                 "invalid_send_queue_wait",
-                "send_queue_wait_over_1s"
+                "send_queue_wait_over_1s",
+                "cached_reply_status_after_purge"
             ]
         }, {
             "id": "Rest",
