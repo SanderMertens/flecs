@@ -21,7 +21,7 @@ void flecs_json_serialize_field(
     flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx, NULL);
 
     if (value_ctx->id_label) {
-        flecs_json_string_escape_ctrl(buf, value_ctx->id_label);
+        ecs_strbuf_appendstr(buf, value_ctx->id_label);
 
         const ecs_term_t *term = &q->terms[0];
         int t;
@@ -50,7 +50,7 @@ void flecs_json_serialize_field(
             if (term->inout != EcsInOutNone) {
                 if (value_ctx->type) {
                     flecs_json_memberl(buf, "type");
-                    flecs_json_label(buf, world, value_ctx->type);
+                    flecs_json_path_or_label(buf, world, value_ctx->type, false);
 
                     const char *symbol = ecs_get_symbol(world, value_ctx->type);
                     if (symbol) {
