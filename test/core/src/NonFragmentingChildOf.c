@@ -9207,3 +9207,67 @@ void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void) 
 
     ecs_fini(world);
 }
+
+static void NonFragmentingChildOf_add_isa_to_parent(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_pair(it->world, ents[0], EcsIsA, ents[1]);
+}
+
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t ents[2];
+    ents[1] = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, ents[1], "child");
+    ecs_set(world, child, Position, {1, 2});
+    ents[0] = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnRemove },
+        .callback = NonFragmentingChildOf_add_isa_to_parent,
+        .ctx = ents
+    });
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_delete(world, ents[1]);
+}
+
+static void NonFragmentingChildOf_add_isa_to_parent_stage(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_pair(it->stage, ents[0], EcsIsA, ents[1]);
+}
+
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t ents[2];
+    ents[1] = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, ents[1], "child");
+    ecs_set(world, child, Position, {1, 2});
+    ents[0] = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnRemove },
+        .callback = NonFragmentingChildOf_add_isa_to_parent_stage,
+        .ctx = ents
+    });
+
+    ecs_delete(world, ents[1]);
+
+    test_assert(!ecs_is_alive(world, ents[1]));
+    test_assert(!ecs_is_alive(world, child));
+    test_assert(ecs_is_alive(world, ents[0]));
+    test_assert(!ecs_has_pair(world, ents[0], EcsIsA, ents[1]));
+
+    ecs_fini(world);
+}
