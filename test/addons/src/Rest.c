@@ -3009,6 +3009,41 @@ void Rest_readonly_get_does_not_modify(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_name_wo_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_remove_pair(world, e, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    char url[256];
+    ecs_os_snprintf(url, 256, "/component/%%23%u?component="
+        "(flecs.core.Identifier,flecs.core.Name)", (uint32_t)e);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", url, NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=(flecs.core.Identifier,flecs.core.Name)%2C%20!ChildOf(self%7Cup%2Cflecs)",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_add_pair(world, e, EcsChildOf, ecs_new(world));
+    ecs_set_name(world, e, "e");
+    test_str(ecs_get_name(world, e), "e");
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
 void Rest_command_history_offset_overflow(void) {
     ecs_world_t *world = ecs_init();
 
