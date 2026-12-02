@@ -9145,6 +9145,20 @@ void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_pair_key_w_value_target(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Foo,@5)\":null}}", NULL) == NULL);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(Foo,Bar), Baz\":null}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(
