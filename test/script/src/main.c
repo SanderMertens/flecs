@@ -4546,6 +4546,7 @@ void Command_multi_command_history(void);
 void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
+void Command_script_reload_parse_error(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -22758,6 +22759,10 @@ bake_test_case Command_testcases[] = {
     {
         "query_sparse",
         Command_query_sparse
+    },
+    {
+        "script_reload_parse_error",
+        Command_script_reload_parse_error
     }
 };
 
@@ -24553,7 +24558,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        148,
+        149,
         Command_testcases
     },
     {

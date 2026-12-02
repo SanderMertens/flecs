@@ -697,11 +697,14 @@ int ecs_script_reload(
             goto error;
         }
 
-        ecs_os_strset(&ecs_ensure(world, e, EcsScript)->saved_code, file_code);
         code = file_code;
     }
 
     int result = flecs_script_update_impl(world, e, 0, code, NULL, true, true);
+    if (!result && file_code) {
+        ecs_os_strset(&ecs_ensure(world, e, EcsScript)->saved_code, file_code);
+    }
+
     ecs_os_free(file_code);
     return result;
 error:
