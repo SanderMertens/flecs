@@ -30833,7 +30833,8 @@ static void flecs_on_set_rest(ecs_iter_t *it) {
 }
 
 static void DequeueRest(ecs_iter_t *it) {
-    EcsRest *rest = ecs_field(it, EcsRest, 0);
+    ecs_world_t *world = it->world;
+    const ecs_world_info_t *wi = ecs_get_world_info(world);
 
     if (it->delta_system_time > (ecs_ftime_t)1.0) {
         ecs_warn(
@@ -30841,18 +30842,28 @@ static void DequeueRest(ecs_iter_t *it) {
             (double)it->delta_system_time);
     }
 
-    const ecs_world_info_t *wi = ecs_get_world_info(it->stage);
+    ecs_vec_t entities;
+    ecs_vec_init_t(NULL, &entities, ecs_entity_t, 0);
+    while (ecs_iter_next(it)) {
+        ecs_os_memcpy_n(ecs_vec_grow_t(NULL, &entities, ecs_entity_t, 
+            it->count), it->entities, ecs_entity_t, it->count);
+    }
 
-    int32_t i;
-    for(i = 0; i < it->count; i ++) {
-        ecs_rest_ctx_t *ctx = rest[i].impl;
+    ecs_entity_t *e = ecs_vec_first(&entities);
+    int32_t i, count = ecs_vec_count(&entities);
+    for(i = 0; i < count; i ++) {
+        const EcsRest *rest = ecs_is_alive(world, e[i]) ? 
+            ecs_get(world, e[i], EcsRest) : NULL;
+        ecs_rest_ctx_t *ctx = rest ? rest->impl : NULL;
         if (ctx) {
             float elapsed = (float)(wi->world_time_total_raw - ctx->last_time);
-            ecs_http_server_dequeue(ctx->srv, (ecs_ftime_t)elapsed);
-            flecs_rest_server_garbage_collect(it->world, ctx);
+            flecs_rest_server_garbage_collect(world, ctx);
             ctx->last_time = wi->world_time_total_raw;
+            ecs_http_server_dequeue(ctx->srv, (ecs_ftime_t)elapsed);
         }
-    } 
+    }
+
+    ecs_vec_fini_t(NULL, &entities, ecs_entity_t);
 }
 
 static void DisableRest(ecs_iter_t *it) {
@@ -30909,7 +30920,7 @@ void FlecsRestImport(
         .query.terms = {
             { .id = ecs_id(EcsRest) },
         },
-        .callback = DequeueRest,
+        .run = DequeueRest,
         .immediate = true
     });
 
@@ -46252,6 +46263,8 @@ struct ecs_http_server_t {
     ecs_http_send_queue_t send_queue;
 
     ecs_hashmap_t request_cache;
+    int32_t dispatch_depth;
+    void (*pending)(ecs_http_server_t *srv);
 };
 
 typedef struct {
@@ -47341,6 +47354,7 @@ static void http_dispatch(
     ecs_check(srv->callback != NULL, ECS_INVALID_OPERATION, 
         "missing request handler for server");
 
+    srv->dispatch_depth ++;
     if (srv->callback((ecs_http_request_t*)req, reply, srv->ctx) == false) {
         reply->code = 404;
         reply->status = "Resource not found";
@@ -47357,6 +47371,7 @@ static void http_dispatch(
         http_insert_request_entry(srv, req, reply);
     }
 
+    srv->dispatch_depth --;
 error:
     return;
 }
@@ -47416,7 +47431,7 @@ static int32_t http_dequeue_requests(
 
     int32_t request_count = 0;
     int32_t count = flecs_sparse_count(&srv->connections);
-    for (int32_t i = count - 1; i >= 1; i --) {
+    for (int32_t i = count - 1; i >= 1 && !srv->pending; i --) {
         ecs_http_connection_impl_t *conn = flecs_sparse_get_dense_t(
             &srv->connections, ecs_http_connection_impl_t, i);
         if (conn->request.res) {
@@ -47522,6 +47537,11 @@ ecs_http_server_t* ecs_http_server_init(
 void ecs_http_server_fini(
     ecs_http_server_t* srv) 
 {
+    if (srv->dispatch_depth) {
+        srv->pending = ecs_http_server_fini;
+        return;
+    }
+
     if (srv->should_run) {
         ecs_http_server_stop(srv);
     }
@@ -47539,6 +47559,12 @@ int ecs_http_server_start(
     ecs_http_server_t *srv)
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    if (srv->pending == ecs_http_server_stop) {
+        srv->pending = NULL;
+        return 0;
+    }
+
     ecs_check(!srv->should_run, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!srv->thread, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
@@ -47571,6 +47597,13 @@ void ecs_http_server_stop(
         "cannot stop HTTP server: already stopped/stopping");
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
         "missing OS API implementation");
+
+    if (srv->dispatch_depth) {
+        srv->pending = srv->pending ? srv->pending : ecs_http_server_stop;
+        return;
+    }
+
+    srv->pending = NULL;
 
     /* Stop server thread */
     ecs_dbg("http: shutting down server thread");
@@ -47634,6 +47667,9 @@ void ecs_http_server_dequeue(
         srv->dequeue_count = 0;
     }
 
+    if (srv->pending) {
+        srv->pending(srv);
+    }
 error:
     return;
 }
@@ -47673,6 +47709,10 @@ int ecs_http_server_http_request(
     ecs_os_free(res);
 
     http_purge_request_cache(srv, false);
+
+    if (srv->pending) {
+        srv->pending(srv);
+    }
 
     return (reply_out->code >= 400) ? -1 : 0;
 }

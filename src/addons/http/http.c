@@ -1098,6 +1098,7 @@ static void http_dispatch(
     ecs_check(srv->callback != NULL, ECS_INVALID_OPERATION, 
         "missing request handler for server");
 
+    srv->dispatch_depth ++;
     if (srv->callback((ecs_http_request_t*)req, reply, srv->ctx) == false) {
         reply->code = 404;
         reply->status = "Resource not found";
@@ -1114,6 +1115,7 @@ static void http_dispatch(
         http_insert_request_entry(srv, req, reply);
     }
 
+    srv->dispatch_depth --;
 error:
     return;
 }
@@ -1173,7 +1175,7 @@ static int32_t http_dequeue_requests(
 
     int32_t request_count = 0;
     int32_t count = flecs_sparse_count(&srv->connections);
-    for (int32_t i = count - 1; i >= 1; i --) {
+    for (int32_t i = count - 1; i >= 1 && !srv->pending; i --) {
         ecs_http_connection_impl_t *conn = flecs_sparse_get_dense_t(
             &srv->connections, ecs_http_connection_impl_t, i);
         if (conn->request.res) {
@@ -1279,6 +1281,11 @@ ecs_http_server_t* ecs_http_server_init(
 void ecs_http_server_fini(
     ecs_http_server_t* srv) 
 {
+    if (srv->dispatch_depth) {
+        srv->pending = ecs_http_server_fini;
+        return;
+    }
+
     if (srv->should_run) {
         ecs_http_server_stop(srv);
     }
@@ -1296,6 +1303,12 @@ int ecs_http_server_start(
     ecs_http_server_t *srv)
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    if (srv->pending == ecs_http_server_stop) {
+        srv->pending = NULL;
+        return 0;
+    }
+
     ecs_check(!srv->should_run, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!srv->thread, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
@@ -1328,6 +1341,13 @@ void ecs_http_server_stop(
         "cannot stop HTTP server: already stopped/stopping");
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
         "missing OS API implementation");
+
+    if (srv->dispatch_depth) {
+        srv->pending = srv->pending ? srv->pending : ecs_http_server_stop;
+        return;
+    }
+
+    srv->pending = NULL;
 
     /* Stop server thread */
     ecs_dbg("http: shutting down server thread");
@@ -1391,6 +1411,9 @@ void ecs_http_server_dequeue(
         srv->dequeue_count = 0;
     }
 
+    if (srv->pending) {
+        srv->pending(srv);
+    }
 error:
     return;
 }
@@ -1430,6 +1453,10 @@ int ecs_http_server_http_request(
     ecs_os_free(res);
 
     http_purge_request_cache(srv, false);
+
+    if (srv->pending) {
+        srv->pending(srv);
+    }
 
     return (reply_out->code >= 400) ? -1 : 0;
 }

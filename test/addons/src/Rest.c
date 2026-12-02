@@ -1,4 +1,11 @@
 #include <addons.h>
+#ifndef _WIN32
+#include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <errno.h>
+#endif
 
 void Rest_teardown(void) {
     ecs_world_t *world = ecs_init();
@@ -2761,3 +2768,93 @@ void Rest_put_component_size_in_use(void) {
 
     ecs_fini(world);
 }
+
+void Rest_delete_rest_component_in_request(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_singleton_set(world, EcsRest, { .port = 27794 });
+
+    const EcsRest *rest = ecs_singleton_get(world, EcsRest);
+    test_assert(rest != NULL);
+    test_assert(rest->impl != NULL);
+    ecs_http_server_t *srv = rest->impl->srv;
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "DELETE",
+        "/component/flecs/rest/Rest?component=flecs.rest.Rest", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(!ecs_singleton_has(world, EcsRest));
+
+    ecs_fini(world);
+}
+
+void Rest_delete_rest_entity_in_request(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "RestServer" });
+    ecs_set(world, e, EcsRest, { .port = 27795 });
+
+    const EcsRest *rest = ecs_get(world, e, EcsRest);
+    test_assert(rest != NULL);
+    test_assert(rest->impl != NULL);
+    ecs_http_server_t *srv = rest->impl->srv;
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "DELETE",
+        "/entity/RestServer", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+#ifndef _WIN32
+void Rest_delete_rest_component_over_socket(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_singleton_set(world, EcsRest, { .port = 27796 });
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27796);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+
+    const char *req = 
+        "DELETE /component/flecs/rest/Rest?component=flecs.rest.Rest "
+        "HTTP/1.1\r\n\r\n";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_progress(world, 0);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(!ecs_singleton_has(world, EcsRest));
+
+    ecs_fini(world);
+}
+#else
+void Rest_delete_rest_component_over_socket(void) { }
+#endif
