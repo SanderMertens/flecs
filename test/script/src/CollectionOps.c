@@ -2221,3 +2221,23 @@ void CollectionOps_copy_collection_elem_error(void) {
 
     ecs_fini(world);
 }
+
+void CollectionOps_contains_and_sort_type_wo_hooks(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t foo = ecs_entity(world, { .name = "Foo" });
+    ecs_set(world, foo, EcsComponent, { .size = 4, .alignment = 4 });
+    ecs_set(world, foo, EcsPrimitive, { .kind = EcsI32 });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const v: Foo[] = [1, 2]\n"
+        "const c = v.contains(1)",
+        &ir_desc, NULL) != 0);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const v: Foo[] = [2, 1]\n"
+        "const s = v.sort()",
+        &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
