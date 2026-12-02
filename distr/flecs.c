@@ -48181,18 +48181,16 @@ static const char* flecs_json_deser_components(
                 ECS_PAIR_FIRST(id) == ecs_id(EcsIdentifier) &&
                 ECS_PAIR_SECOND(id) != EcsAlias;
             const char *next = NULL;
-            if (ti) {
+            if (ti && !skip) {
                 void *ptr = ecs_ensure_id(world, e, id, flecs_ito(size_t, ti->size));
-                if (!skip) {
-                    next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
-                    if (next) {
-                        ecs_modified_id(world, e, id);
-                    }
+                next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
+                if (next) {
+                    ecs_modified_id(world, e, id);
                 }
             }
 
             if (!next) {
-                if (!skip || !ti) {
+                if (!skip) {
                     flecs_json_missing_reflection(world, id, json, ctx, desc);
                     if (desc->strict) {
                         goto error;
