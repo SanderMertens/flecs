@@ -418,7 +418,8 @@ static bool flecs_rest_put_component(
     }
 
     ecs_entity_t type = ti->component;
-    bool valid = ecs_ptr_from_json(world, type, ptr, data, NULL) != NULL;
+    const char *end = ecs_ptr_from_json(world, type, ptr, data, NULL);
+    bool valid = end && !flecs_parse_ws_eol(end)[0];
     char *err = NULL;
     if (valid) {
         ecs_log_start_capture(false);
