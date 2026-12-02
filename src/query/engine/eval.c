@@ -171,7 +171,7 @@ bool flecs_query_with(
             if (!cr || cr->id != id) {
                 int8_t field_index = op->field_index;
                 if (field_index != -1) {
-                    ecs_component_record_t **cr_cache = ctx->query->cr_cache;
+                    ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
                     cr = cr_cache[field_index];
                     if (!cr || cr->id != id) {
                         cr = cr_cache[field_index] =

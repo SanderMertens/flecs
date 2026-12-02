@@ -340,6 +340,8 @@ typedef struct ecs_query_iter_layout_t {
     ecs_size_t written_size;
     ecs_size_t vars_size;
     ecs_size_t fields_size;
+    ecs_size_t cr_cache_offset;
+    ecs_size_t cr_cache_size;
     ecs_size_t op_ctx_offset;
     ecs_size_t op_ctx_size;
     ecs_size_t total;
@@ -373,8 +375,11 @@ static void flecs_query_iter_layout(
     l->fields_size = (ECS_SIZEOF(ecs_id_t) + ECS_SIZEOF(ecs_entity_t) +
         ECS_SIZEOF(ecs_table_record_t*)) * field_count;
     ecs_size_t cols_size = ECS_SIZEOF(int16_t) * field_count;
-    l->op_ctx_offset = ECS_ALIGN(l->written_size + l->vars_size +
-        l->fields_size + cols_size, ECS_ALIGNOF(ecs_query_op_ctx_t));
+    l->cr_cache_offset = ECS_ALIGN(l->written_size + l->vars_size +
+        l->fields_size + cols_size, ECS_ALIGNOF(ecs_component_record_t*));
+    l->cr_cache_size = ECS_SIZEOF(ecs_component_record_t*) * q->field_count;
+    l->op_ctx_offset = ECS_ALIGN(l->cr_cache_offset + l->cr_cache_size,
+        ECS_ALIGNOF(ecs_query_op_ctx_t));
     l->op_ctx_size = op_ctx ? ECS_SIZEOF(ecs_query_op_ctx_t) * op_count : 0;
     l->total = l->op_ctx_offset + l->op_ctx_size;
     l->op_ctx_split = false;
@@ -431,6 +436,12 @@ static void flecs_query_iter_alloc(
             columns[i] = -1;
         }
         it->columns = columns;
+    }
+
+    if (l.cr_cache_size) {
+        qit->cr_cache = (ecs_component_record_t**)(void*)(
+            buf + l.cr_cache_offset);
+        ecs_os_memset(qit->cr_cache, 0, l.cr_cache_size);
     }
 
     if (l.op_ctx) {
@@ -845,6 +856,10 @@ ecs_iter_t flecs_query_iter(
 #else
     flecs_iter_init(it.stage, &it, true);
 #endif
+    if (q->field_count) {
+        qit->cr_cache = flecs_iter_calloc_n(
+            &it, ecs_component_record_t*, q->field_count);
+    }
 #endif
 
 #ifdef FLECS_QUERY_PLANS

@@ -1146,7 +1146,8 @@
                 "second_empty_var_name",
                 "first_var_w_fixed_tgt_id_matching_var_id",
                 "same_src_tgt_var_w_fixed_first_id_matching_var_id",
-                "same_this_src_tgt_w_fixed_first_id_matching_var_id"
+                "same_this_src_tgt_w_fixed_first_id_matching_var_id",
+                "pair_w_var_tgt_after_tgt_delete"
             ]
         }, {
             "id": "Operators",

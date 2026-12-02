@@ -370,11 +370,6 @@ void ecs_query_memory_get(
     result->bytes_terms += term_count * ECS_SIZEOF(ecs_size_t);
     result->bytes_terms += term_count * ECS_SIZEOF(ecs_id_t);
 
-    if (impl->cr_cache) {
-        result->bytes_misc +=
-            field_count * ECS_SIZEOF(ecs_component_record_t*);
-    }
-
 #ifdef FLECS_QUERY_PLANS
     if (impl->ops) {
         result->bytes_plan +=
