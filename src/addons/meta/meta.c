@@ -286,6 +286,27 @@ int flecs_init_type(
     return 0;
 }
 
+static void flecs_meta_type_unregister(
+    ecs_iter_t *it)
+{
+    for (int32_t i = 0; !(it->world->flags & EcsWorldFini) && i < it->count; i ++) {
+        ecs_remove(it->stage, it->entities[i], EcsType);
+        ecs_remove(it->stage, it->entities[i], EcsTypeSerializer);
+        ecs_iter_t sit = ecs_each(it->world, EcsTypeSerializer);
+        while (ecs_each_next(&sit)) {
+            const EcsTypeSerializer *s = ecs_field(&sit, EcsTypeSerializer, 0);
+            for (int32_t j = 0; j < sit.count; j ++) {
+                const ecs_meta_op_t *ops = ecs_vec_first(&s[j].ops);
+                for (int32_t o = 0; o < ecs_vec_count(&s[j].ops); o ++) {
+                    if (ops[o].type == it->entities[i]) {
+                        ecs_remove(it->stage, sit.entities[j], EcsType);
+                    }
+                }
+            }
+        }
+    }
+}
+
 void FlecsMetaImport(
     ecs_world_t *world)
 {
@@ -340,6 +361,18 @@ void FlecsMetaImport(
     flecs_meta_value_init(world);
     flecs_meta_opaque_init(world);
     flecs_meta_units_init(world);
+
+    ecs_entity_t defs[] = { ecs_id(EcsType), ecs_id(EcsPrimitive),
+        ecs_id(EcsConstants), ecs_id(EcsStruct), ecs_id(EcsArray),
+        ecs_id(EcsVector), ecs_id(EcsMap), ecs_id(EcsOpaque) };
+    for (int32_t i = 0; i < 8; i ++) {
+        ecs_observer(world, {
+            .query.terms[0].id = defs[i],
+            .events = {EcsOnRemove},
+            .callback = flecs_meta_type_unregister,
+            .global_observer = true
+        });
+    }
 
     /* Import reflection definitions for builtin types */
     flecs_meta_import_definitions(world);

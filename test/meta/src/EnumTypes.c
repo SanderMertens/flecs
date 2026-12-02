@@ -1526,3 +1526,23 @@ void EnumTypes_set_value_from_uptr_enum(void) {
 
     ecs_fini(world);
 }
+
+void EnumTypes_remove_constants_from_enum_used_in_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"c", c}} });
+    ecs_entity_t t = ecs_struct(world, { .members = {{"s", s}} });
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, c, EcsConstants);
+    test_assert(!ecs_has(world, c, EcsTypeSerializer));
+    test_assert(!ecs_has(world, s, EcsTypeSerializer));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}

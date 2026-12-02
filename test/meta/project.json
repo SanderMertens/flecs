@@ -110,7 +110,8 @@
                 "constant_out_of_range_for_underlying_type",
                 "serialize_invalid_negative_constant",
                 "set_enum_w_non_integer_underlying_type",
-                "set_value_from_uptr_enum"
+                "set_value_from_uptr_enum",
+                "remove_constants_from_enum_used_in_struct"
             ]
         }, {
             "id": "BitmaskTypes",
