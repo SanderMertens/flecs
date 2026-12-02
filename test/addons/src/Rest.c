@@ -2826,3 +2826,71 @@ void Rest_request_commands_nested_sync(void) {
 
     ecs_fini(world);
 }
+
+void Rest_script_save_file(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(0, ecs_os_mkdir("scripts"));
+    FILE *f = ecs_os_fopen("scripts/main.flecs", "w");
+    test_assert(f != NULL);
+    ecs_os_fwrite("Foo {}", 6, 1, f);
+    ecs_os_fclose(f);
+
+    ecs_entity_t s = ecs_script(world, { .filename = "scripts/main.flecs" });
+    test_assert(s != 0);
+    test_assert(ecs_lookup(world, "Foo") != 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/script/scripts/main.flecs?save_file=true", "Bar {}", &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{}");
+    ecs_os_free(reply_str);
+
+    test_assert(ecs_lookup(world, "Bar") != 0);
+
+    Rest_fs_file_t *file = Rest_fs_file_find("scripts/main.flecs");
+    test_assert(file != NULL);
+    test_int(file->size, 6);
+    test_assert(!memcmp(file->data, "Bar {}", 6));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_script_save_file_open_fails(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(0, ecs_os_mkdir("scripts"));
+    FILE *f = ecs_os_fopen("scripts/main.flecs", "w");
+    test_assert(f != NULL);
+    ecs_os_fwrite("Foo {}", 6, 1, f);
+    ecs_os_fclose(f);
+
+    ecs_entity_t s = ecs_script(world, { .filename = "scripts/main.flecs" });
+    test_assert(s != 0);
+
+    test_int(0, ecs_os_remove("scripts/main.flecs"));
+    test_int(0, ecs_os_rmdir("scripts"));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/script/scripts/main.flecs?save_file=true&try=true", "Bar {}", &reply));
+    test_int(reply.code, 500);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(reply_str, "\"error\"") != NULL);
+    test_assert(strstr(reply_str, "scripts/main.flecs") != NULL);
+    ecs_os_free(reply_str);
+
+    test_assert(ecs_lookup(world, "Bar") != 0);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
