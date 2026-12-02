@@ -229,7 +229,11 @@
                 "redefine_same_members_in_use",
                 "redefine_member_after_nested_type_changed",
                 "struct_wo_members",
-                "struct_wo_members_add_member"
+                "struct_wo_members_add_member",
+                "struct_w_explicit_offsets_out_of_order",
+                "struct_w_negative_member_count",
+                "struct_w_negative_member_offset",
+                "struct_w_out_of_bounds_offset_written_directly"
             ]
         }, {
             "id": "NestedStructTypes",
