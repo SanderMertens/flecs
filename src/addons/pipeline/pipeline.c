@@ -308,7 +308,6 @@ static bool flecs_pipeline_build(
     }
 
     world->info.pipeline_build_count_total ++;
-    pq->rebuild_count ++;
 
     ecs_allocator_t *a = &world->allocator;
     ecs_pipeline_op_t *op = NULL;
@@ -652,8 +651,6 @@ void flecs_run_pipeline(
 
         bool immediate = pq->cur_op->immediate;
         bool op_multi_threaded = multi_threaded && pq->cur_op->multi_threaded;
-
-        pq->immediate = immediate;
 
         if (!immediate) {
             ecs_readonly_begin(world, multi_threaded);
