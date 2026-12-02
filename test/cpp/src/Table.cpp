@@ -782,3 +782,40 @@ void Table_clear_entities(void) {
     test_int(table.count(), 0);
     test_int(table.size(), 2);
 }
+
+void Table_get_T_missing(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity().set<Position>({10, 20});
+
+    flecs::table table = e.table();
+
+    test_expect_abort();
+    table.get<Velocity>();
+}
+
+void Table_get_id_missing(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity().set<Position>({10, 20});
+
+    flecs::table table = e.table();
+
+    test_expect_abort();
+    table.get(ecs.id<Velocity>());
+}
+
+void Table_try_get_T_missing(void) {
+    flecs::world ecs;
+
+    flecs::entity e = ecs.entity().set<Position>({10, 20});
+
+    flecs::table table = e.table();
+
+    test_assert(table.try_get<Velocity>() == nullptr);
+    test_assert(table.try_get<Position>() != nullptr);
+}

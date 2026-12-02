@@ -181,6 +181,10 @@ private:
     template <bool Required, typename Id>
     typename Id::type* get_ptr(Id id) const {
         int32_t index = column_index(id.id);
+        if constexpr (Required) {
+            ecs_assert(index != -1, ECS_INVALID_OPERATION,
+                "invalid get: table does not have component (use try_get())");
+        }
         if (index == -1) {
             return nullptr;
         }
