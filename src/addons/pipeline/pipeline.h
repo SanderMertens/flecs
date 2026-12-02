@@ -22,7 +22,7 @@ typedef struct ecs_pipeline_op_t {
 struct ecs_pipeline_state_t {
     ecs_query_t *query;         /* Pipeline query */
     ecs_vec_t ops;              /* Pipeline schedule */
-    ecs_vec_t systems;          /* Vector with system ids */
+    ecs_vec_t systems;          /* Vector with systems */
 
     int32_t match_count;        /* Used to track if rebuild is necessary */
     int32_t system_count;       /* Number of systems matched by pipeline query */
