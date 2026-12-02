@@ -56427,12 +56427,8 @@ ecs_size_t ecs_meta_op_get_elem_count(
     const ecs_meta_op_t *op,
     const void *ptr)
 {
-    ecs_assert(op->kind == EcsOpPushArray || op->kind == EcsOpPushVector ||
-        op->kind == EcsOpPushMap, ECS_INTERNAL_ERROR, NULL);
     if (op->kind == EcsOpPushArray) {
-        const ecs_meta_op_t *pop = &op[op->op_count - 1];
-        ecs_assert(pop != NULL, ECS_INTERNAL_ERROR, NULL);
-        return pop->elem_size;
+        return op[op->op_count - 1].elem_size;
     } else if (op->kind == EcsOpPushVector) {
         return ((const ecs_vec_t*)ptr)->count;
     } else if (op->kind == EcsOpPushMap) {
