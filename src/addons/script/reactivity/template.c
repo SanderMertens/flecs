@@ -77,7 +77,7 @@ ecs_entity_t flecs_script_template_type_interface(
     return 0;
 }
 
-static ecs_script_template_t* flecs_script_template_get(
+ecs_script_template_t* flecs_script_template_get(
     const ecs_world_t *world,
     ecs_entity_t template_entity)
 {
@@ -194,9 +194,7 @@ static void flecs_script_template_root_init(
         dst[i].scope_slot = src[template->symbol_offset + i].scope_slot;
     }
 
-    flecs_script_state_resize(&root->state, template->scope_count,
-        template->component_count, template->for_count,
-        template->query_count, template->computed_count);
+    flecs_script_state_resize(&root->state, &template->slots);
 }
 
 static bool flecs_script_template_chain_has(
@@ -1921,14 +1919,6 @@ bool flecs_script_template_is_mut_type(
     return template && template->muts.type == component;
 }
 
-bool flecs_script_template_interface_accepts(
-    const ecs_world_t *world,
-    ecs_entity_t value,
-    ecs_entity_t interface)
-{
-    return ecs_value_type_accepts(world, interface, value);
-}
-
 char* flecs_script_template_expected_str(
     const ecs_world_t *world,
     ecs_entity_t interface)
@@ -1957,7 +1947,7 @@ const char* flecs_script_template_interface_error(
     ecs_entity_t interface)
 {
     if (value && ecs_is_alive(world, value) &&
-        flecs_script_template_interface_accepts(world, value, interface))
+        ecs_value_type_accepts(world, interface, value))
     {
         return NULL;
     }

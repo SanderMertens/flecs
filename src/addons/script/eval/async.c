@@ -1246,12 +1246,13 @@ static void flecs_script_task_state_init(
 {
     ecs_script_state_t *state = &task->state;
     flecs_script_state_init(state);
-    flecs_script_state_resize(state,
-        ecs_vec_count(&src->scope_slots),
-        ecs_vec_count(&src->component_slots),
-        ecs_vec_count(&src->for_slots),
-        ecs_vec_count(&src->query_slots),
-        ecs_vec_count(&src->computed));
+    flecs_script_state_resize(state, &(ecs_script_slot_counts_t){
+        .scope_count = ecs_vec_count(&src->scope_slots),
+        .component_count = ecs_vec_count(&src->component_slots),
+        .for_count = ecs_vec_count(&src->for_slots),
+        .query_count = ecs_vec_count(&src->query_slots),
+        .computed_count = ecs_vec_count(&src->computed)
+    });
     ecs_vec_fini_t(NULL, &state->symbol_slots, ecs_script_symbol_slot_t);
     state->symbol_slots = ecs_vec_copy_t(
         NULL, &src->symbol_slots, ecs_script_symbol_slot_t);
