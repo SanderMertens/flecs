@@ -7,6 +7,42 @@
 
 #define ECS_NAME_BUFFER_LENGTH (64)
 
+static const EcsIdentifier* flecs_record_get_name(
+    const ecs_world_t *world,
+    const ecs_record_t *r)
+{
+    ecs_table_t *table = r->table;
+    if (!(table->flags & EcsTableHasName)) {
+        return NULL;
+    }
+
+    const ecs_table_record_t *tr = flecs_component_get_table(
+        world->cr_identifier_name, table);
+    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+    return ecs_table_get_column(table, tr->column, ECS_RECORD_TO_ROW(r->row));
+}
+
+static ecs_entity_t flecs_record_get_parent(
+    const ecs_world_t *world,
+    const ecs_record_t *r)
+{
+    ecs_table_t *table = r->table;
+    if (table->flags & EcsTableHasParent) {
+        int32_t column = table->component_map[ecs_id(EcsParent)];
+        ecs_assert(column > 0, ECS_INTERNAL_ERROR, NULL);
+        const EcsParent *p = ecs_table_get_column(
+            table, column - 1, ECS_RECORD_TO_ROW(r->row));
+        return p->value;
+    }
+
+    if (table->flags & EcsTableHasChildOf) {
+        ecs_component_record_t *cr = flecs_table_get_childof_cr(world, table);
+        return flecs_entities_get_alive(world, ECS_PAIR_SECOND(cr->id));
+    }
+
+    return 0;
+}
+
 static bool flecs_path_append(
     const ecs_world_t *world, 
     ecs_entity_t parent, 
@@ -29,14 +65,13 @@ static bool flecs_path_append(
     const char *name = NULL;
     ecs_size_t name_len = 0;
 
-    if (child && ecs_is_alive(world, child)) {
-        ecs_record_t *r = flecs_entities_get(world, child);
-        ecs_assert(r != NULL, ECS_INVALID_OPERATION, NULL);
+    ecs_record_t *r = child ? flecs_entities_try(world, child) : NULL;
+    if (r) {
         ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-        bool hasName = r->table->flags & EcsTableHasName;
+        const EcsIdentifier *id = flecs_record_get_name(world, r);
 
-        if (hasName) {
-            cur = ecs_get_target(world, child, EcsChildOf, 0);
+        if (id) {
+            cur = flecs_record_get_parent(world, r);
             if (cur) {
                 ecs_assert(cur != child, ECS_CYCLE_DETECTED, NULL);
                 if (cur != parent && (cur != EcsFlecsCore || prefix != NULL)) {
@@ -55,13 +90,9 @@ static bool flecs_path_append(
                 }
             }
 
-            const EcsIdentifier *id = ecs_get_pair(
-                world, child, EcsIdentifier, EcsName);
-            if (id) {
-                name = id->value;
-                name_len = id->length;
-            } 
-        }     
+            name = id->value;
+            name_len = id->length;
+        }
     }
 
     if (name) {
@@ -381,7 +412,6 @@ void ecs_on_set(EcsIdentifier)(
     ecs_entity_t evt = it->event;
     ecs_id_t evt_id = it->event_id;
     ecs_entity_t kind = ECS_PAIR_SECOND(evt_id); /* Name, Symbol, Alias */
-    ecs_id_t pair = ecs_childof(0);
     ecs_hashmap_t *index = NULL;
     bool has_parent = false;
     EcsParent *parents = NULL;
@@ -397,10 +427,9 @@ void ecs_on_set(EcsIdentifier)(
             has_parent = true;
             parents = ecs_table_get(world, it->table, EcsParent, it->offset);
         } else {
-            ecs_search(world, it->table, ecs_childof(EcsWildcard), &pair);
-            ecs_assert(pair != 0, ECS_INTERNAL_ERROR, NULL);
-
-            ecs_component_record_t *cr = flecs_components_get(world, pair);
+            ecs_component_record_t *cr = flecs_table_get_childof_cr(
+                world, it->table);
+            ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
             if (evt == EcsOnSet) {
                 index = flecs_component_name_index_ensure(world, cr);
             } else {
@@ -616,6 +645,7 @@ void ecs_get_path_w_sep_buf(
     ecs_check(buf != NULL, ECS_INVALID_PARAMETER, NULL);
 
     world = ecs_get_world(world);
+    flecs_check_exclusive_world_access_read(world);
 
     if (child == EcsWildcard) {
         ecs_strbuf_appendch(buf, '*');
@@ -1064,8 +1094,14 @@ static const char* flecs_get_identifier(
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
 
-    const EcsIdentifier *ptr = ecs_get_pair(
-        world, entity, EcsIdentifier, tag);
+    const EcsIdentifier *ptr;
+    if (tag == EcsName) {
+        world = ecs_get_world(world);
+        flecs_check_exclusive_world_access_read(world);
+        ptr = flecs_record_get_name(world, flecs_entities_get(world, entity));
+    } else {
+        ptr = ecs_get_pair(world, entity, EcsIdentifier, tag);
+    }
 
     if (ptr) {
         return ptr->value;
