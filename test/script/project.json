@@ -3580,6 +3580,7 @@
                 "reactive_bind_first",
                 "comments_and_strings",
                 "nested_braces",
+                "update_script_w_query",
                 "many_queries_after_large_prefix"
             ]
         }, {
