@@ -240,11 +240,6 @@ static ecs_http_socket_t http_accept(
     return result;
 }
 
-static void http_reply_fini(ecs_http_reply_t* reply) {
-    ecs_assert(reply != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_os_free(reply->body.content);
-}
-
 static void http_connection_free(ecs_http_connection_impl_t *conn) {
     ecs_assert(conn != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(conn->pub.id != 0, ECS_INTERNAL_ERROR, NULL);
@@ -343,6 +338,10 @@ static ecs_http_request_entry_t* http_find_request_entry(
     const char *array,
     int32_t count)
 {
+    if (ECS_EQZERO(srv->cache_timeout)) {
+        return NULL;
+    }
+
     ecs_http_request_key_t key;
     key.array = array;
     key.count = count;
@@ -791,7 +790,6 @@ static void http_send_reply(
     req->content_length = content_length;
 
     /* Take ownership of values */
-    reply->body.content = NULL;
     conn->sock = HTTP_SOCKET_INVALID;
 }
 
@@ -1112,7 +1110,7 @@ static void http_dispatch(
         }
     }
 
-    if (req->pub.method == EcsHttpGet) {
+    if (req->pub.method == EcsHttpGet && !ECS_EQZERO(srv->cache_timeout)) {
         http_insert_request_entry(srv, req, reply);
     }
 
@@ -1128,15 +1126,12 @@ static void http_handle_request(
     ecs_http_connection_impl_t *conn = 
         (ecs_http_connection_impl_t*)req->pub.conn;
 
-    if (req->pub.method != EcsHttpOptions) {
-        http_dispatch(srv, req, &reply);
-        http_send_reply(conn, &reply, false);
-        ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
-    } else {
-        /* Already taken care of */
-    }
+    ecs_assert(req->pub.method != EcsHttpOptions, ECS_INTERNAL_ERROR, NULL);
 
-    http_reply_fini(&reply);
+    http_dispatch(srv, req, &reply);
+    http_send_reply(conn, &reply, false);
+    ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
+
     http_connection_free(conn);
 }
 
