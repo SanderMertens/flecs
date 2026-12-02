@@ -51944,7 +51944,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrElementVector   (1u << 1)
 #define EcsIrEndsExpr        (1u << 0)
 #define EcsIrVisitorStatic   (1u << 0)
-#define EcsIrGlobalMut       (1u << 0)
 #define EcsIrBinaryInPlace   (1u << 15)
 
 typedef enum ecs_script_ir_profile_stat_t {
@@ -70397,7 +70396,9 @@ ecs_value_t flecs_script_global_var_get(
     ecs_entity_t entity,
     ecs_id_t *component)
 {
-    const EcsScriptConstVar *cv = ecs_get(world, entity, EcsScriptConstVar);
+    bool alive = ecs_is_alive(world, entity);
+    const EcsScriptConstVar *cv = alive
+        ? ecs_get(world, entity, EcsScriptConstVar) : NULL;
     if (cv) {
         if (component) {
             component[0] = ecs_id(EcsScriptConstVar);
@@ -70406,7 +70407,8 @@ ecs_value_t flecs_script_global_var_get(
         return cv->value;
     }
 
-    const EcsScriptMutVar *mv = ecs_get(world, entity, EcsScriptMutVar);
+    const EcsScriptMutVar *mv = alive
+        ? ecs_get(world, entity, EcsScriptMutVar) : NULL;
     if (mv) {
         if (component) {
             component[0] = ecs_id(EcsScriptMutVar);
@@ -118553,8 +118555,6 @@ static void flecs_irc_compile_expr(
         ecs_expr_variable_t *n = (ecs_expr_variable_t*)node;
         op = flecs_irc_emit(c, EcsIrLoadGlobal, dst, 0, 0, node);
         flecs_irc_op(c, op)->imm.entity = n->global;
-        flecs_irc_op(c, op)->flags =
-            n->global_component == ecs_id(EcsScriptMutVar) ? EcsIrGlobalMut : 0;
         return;
     }
     case EcsExprFunction:
@@ -121063,18 +121063,8 @@ static int flecs_ir_load_global(
     const ecs_script_ir_op_t *op)
 {
     const ecs_expr_node_t *node = op->node;
-    ecs_id_t component = (op->flags & EcsIrGlobalMut)
-        ? ecs_id(EcsScriptMutVar)
-        : ecs_id(EcsScriptConstVar);
-    const EcsScriptConstVar *ptr = ecs_get_id(
-        vm->v.world, op->imm.entity, component);
-    ecs_value_t value;
-    if (ptr) {
-        value = ptr->value;
-    } else {
-        value = flecs_script_global_var_get(vm->v.world, op->imm.entity, NULL);
-    }
-
+    ecs_value_t value = flecs_script_global_var_get(
+        vm->v.world, op->imm.entity, NULL);
     if (value.type != node->type || !value.ptr) {
         flecs_ir_error(vm, node, "type of global variable changed");
         return -1;

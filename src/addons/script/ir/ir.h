@@ -126,7 +126,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrElementVector   (1u << 1)
 #define EcsIrEndsExpr        (1u << 0)
 #define EcsIrVisitorStatic   (1u << 0)
-#define EcsIrGlobalMut       (1u << 0)
 #define EcsIrBinaryInPlace   (1u << 15)
 
 typedef enum ecs_script_ir_profile_stat_t {

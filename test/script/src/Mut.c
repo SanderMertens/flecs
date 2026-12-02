@@ -2071,3 +2071,22 @@ void Mut_typed_mut_w_semicolon(void) {
 
     ecs_fini(world);
 }
+
+void Mut_delete_global_var_read_by_async(void) {
+    ecs_world_t *world = ecs_init();
+
+    int32_t v = 10;
+    ecs_entity_t speed = ecs_mut_var(world, {
+        .name = "speed", .type = ecs_id(ecs_i32_t), .value = &v });
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled, .code =
+        "using flecs.script\n"
+        "async { while true { await next_frame()\n const x = speed } }" });
+    test_assert(s != 0);
+    ecs_progress(world, 0);
+
+    ecs_delete(world, speed);
+    ecs_log_set_level(-4);
+    ecs_progress(world, 0);
+
+    ecs_fini(world);
+}
