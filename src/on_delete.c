@@ -536,7 +536,7 @@ static void flecs_remove_from_table(
     flecs_wfree_n(world, bool, type_count, remove);
 }
 
-static bool flecs_on_delete_clear_entities(
+static void flecs_on_delete_clear_entities(
     ecs_world_t *world,
     bool force_delete)
 {
@@ -644,8 +644,6 @@ static bool flecs_on_delete_clear_entities(
             break;
         }
     } while (true);
-
-    return true;
 }
 
 static void flecs_on_delete_clear_sparse(
@@ -666,7 +664,7 @@ static void flecs_on_delete_clear_sparse(
     }
 }
 
-static bool flecs_on_delete_clear_ids(
+static void flecs_on_delete_clear_ids(
     ecs_world_t *world,
     bool force_delete)
 {
@@ -744,8 +742,6 @@ static bool flecs_on_delete_clear_ids(
             }
         }
     } while (-- twice);
-
-    return true;
 }
 
 void flecs_throw_invalid_delete(

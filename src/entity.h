@@ -49,7 +49,6 @@ flecs_component_ptr_t flecs_ensure(
 
 flecs_component_ptr_t flecs_get_mut(
     const ecs_world_t *world,
-    ecs_entity_t entity,
     ecs_entity_t id,
     ecs_record_t *r,
     ecs_size_t size);

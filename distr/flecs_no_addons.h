@@ -5026,7 +5026,7 @@ FLECS_API
 #define flecs_check_exclusive_world_access_read(world)
 
 FLECS_API
-bool flecs_commands_end(
+void flecs_commands_end(
     ecs_world_t *world,
     ecs_stage_t *stage);
 

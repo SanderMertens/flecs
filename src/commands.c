@@ -140,11 +140,9 @@ bool flecs_defer_modified(
 {
     if (flecs_defer_cmd(stage, deferred)) {
         ecs_cmd_t *cmd = flecs_cmd_new(stage);
-        if (cmd) {
-            cmd->kind = EcsCmdModified;
-            cmd->id = id;
-            cmd->entity = entity;
-        }
+        cmd->kind = EcsCmdModified;
+        cmd->id = id;
+        cmd->entity = entity;
 
         return true;
     }
@@ -171,7 +169,7 @@ bool flecs_defer_clone(
     return false;   
 }
 
-bool flecs_defer_path(
+void flecs_defer_path(
     ecs_stage_t *stage,
     ecs_entity_t parent,
     ecs_entity_t entity,
@@ -182,7 +180,6 @@ bool flecs_defer_path(
     cmd->entity = entity;
     cmd->id = parent;
     cmd->is._1.value = ecs_os_strdup(name);
-    return true;
 }
 
 bool flecs_defer_delete(
@@ -413,7 +410,7 @@ static flecs_component_ptr_t flecs_defer_get_existing(
     ecs_id_t id,
     ecs_size_t size)
 {
-    flecs_component_ptr_t ptr = flecs_get_mut(world, entity, id, r, size);
+    flecs_component_ptr_t ptr = flecs_get_mut(world, id, r, size);
 
     /* Make sure we return type info, even if entity doesn't have component */
     if (!ptr.ti) {
@@ -744,7 +741,7 @@ void* flecs_defer_cpp_assign(
     ecs_record_t *r = flecs_entities_get(world, entity);
     ecs_assert(r != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    flecs_component_ptr_t ptr = flecs_get_mut(world, entity, id, r, size);
+    flecs_component_ptr_t ptr = flecs_get_mut(world, id, r, size);
     ecs_assert(ptr.ptr != NULL, ECS_INVALID_PARAMETER,
         "entity does not have component, use set() instead");
 
@@ -1191,7 +1188,7 @@ static void flecs_cmd_batch_for_entity(
             case EcsCmdSet:
             case EcsCmdEnsure: {
                 flecs_component_ptr_t dst = flecs_get_mut(
-                    world, entity, cmd->id, r, cmd->is._1.size);
+                    world, cmd->id, r, cmd->is._1.size);
 
                 /* It's possible that even though the component was set, the
                  * command queue also contained a remove command, so before we
@@ -1213,7 +1210,7 @@ static void flecs_cmd_batch_for_entity(
                         /* Refetch pointer as the hook could have grown the
                          * table or moved the entity to a different table. */
                         dst = flecs_get_mut(
-                            world, entity, cmd->id, r, cmd->is._1.size);
+                            world, cmd->id, r, cmd->is._1.size);
                         if (!dst.ptr) {
                             cmd->kind = EcsCmdSkip;
                             break;
@@ -1579,7 +1576,7 @@ next:
     return true;
 }
 
-bool flecs_commands_end(
+void flecs_commands_end(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
@@ -1589,7 +1586,6 @@ bool flecs_commands_end(
         flecs_commands_flush(world, stage);
     }
     stage->cmd = cmd->prev;
-    return true;
 }
 
 /* Discard commands from queue without executing them. */
@@ -1611,7 +1607,6 @@ bool flecs_defer_purge(
 
         ecs_vec_fini_t(&stage->allocator, &stage->cmd->queue, ecs_cmd_t);
 
-        ecs_vec_clear(&commands);
         flecs_stack_reset(&stage->cmd->stack);
         flecs_sparse_clear(&stage->cmd->entries);
         stage->cmd->entry.first = -1;

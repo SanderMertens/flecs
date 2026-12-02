@@ -3167,7 +3167,7 @@ bool flecs_defer_bulk_new(
     const ecs_entity_t **ids_out);
 
 /* Insert path command (sets entity path name). */
-bool flecs_defer_path(
+void flecs_defer_path(
     ecs_stage_t *stage,
     ecs_entity_t parent,
     ecs_entity_t entity,
@@ -3309,7 +3309,6 @@ flecs_component_ptr_t flecs_ensure(
 
 flecs_component_ptr_t flecs_get_mut(
     const ecs_world_t *world,
-    ecs_entity_t entity,
     ecs_entity_t id,
     ecs_record_t *r,
     ecs_size_t size);
@@ -3947,7 +3946,7 @@ void flecs_script_flush_pending(
 #endif
 
 static inline
-bool flecs_commands_begin(
+void flecs_commands_begin(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
@@ -3956,7 +3955,6 @@ bool flecs_commands_begin(
         flecs_commands_grow(stage);
     }
     stage->cmd = stage->cmd->next;
-    return true;
 }
 
 /* Post-frame merge actions. */
@@ -4829,10 +4827,8 @@ error:
 static bool flecs_set_id_flag(
     ecs_world_t *world,
     ecs_component_record_t *cr, 
-    ecs_flags32_t flag,
-    ecs_entity_t trait)
+    ecs_flags32_t flag)
 {
-    (void)trait;
 
     if (!(cr->flags & flag)) {
         cr->flags |= flag;
@@ -4917,13 +4913,13 @@ void flecs_register_flag_for_trait(
 
             ecs_component_record_t *cr = flecs_components_get(world, e);
             if (cr) {
-                changed |= flecs_set_id_flag(world, cr, flag, trait);
+                changed |= flecs_set_id_flag(world, cr, flag);
             }
 
             cr = flecs_components_get(world, ecs_pair(e, EcsWildcard));
             if (cr) {
                 do {
-                    changed |= flecs_set_id_flag(world, cr, flag, trait);
+                    changed |= flecs_set_id_flag(world, cr, flag);
                 } while ((cr = flecs_component_first_next(cr)));
             }
 
@@ -5809,11 +5805,9 @@ bool flecs_defer_modified(
 {
     if (flecs_defer_cmd(stage, deferred)) {
         ecs_cmd_t *cmd = flecs_cmd_new(stage);
-        if (cmd) {
-            cmd->kind = EcsCmdModified;
-            cmd->id = id;
-            cmd->entity = entity;
-        }
+        cmd->kind = EcsCmdModified;
+        cmd->id = id;
+        cmd->entity = entity;
 
         return true;
     }
@@ -5840,7 +5834,7 @@ bool flecs_defer_clone(
     return false;   
 }
 
-bool flecs_defer_path(
+void flecs_defer_path(
     ecs_stage_t *stage,
     ecs_entity_t parent,
     ecs_entity_t entity,
@@ -5851,7 +5845,6 @@ bool flecs_defer_path(
     cmd->entity = entity;
     cmd->id = parent;
     cmd->is._1.value = ecs_os_strdup(name);
-    return true;
 }
 
 bool flecs_defer_delete(
@@ -6082,7 +6075,7 @@ static flecs_component_ptr_t flecs_defer_get_existing(
     ecs_id_t id,
     ecs_size_t size)
 {
-    flecs_component_ptr_t ptr = flecs_get_mut(world, entity, id, r, size);
+    flecs_component_ptr_t ptr = flecs_get_mut(world, id, r, size);
 
     /* Make sure we return type info, even if entity doesn't have component */
     if (!ptr.ti) {
@@ -6412,7 +6405,7 @@ void* flecs_defer_cpp_assign(
     ecs_record_t *r = flecs_entities_get(world, entity);
     ecs_assert(r != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    flecs_component_ptr_t ptr = flecs_get_mut(world, entity, id, r, size);
+    flecs_component_ptr_t ptr = flecs_get_mut(world, id, r, size);
     ecs_assert(ptr.ptr != NULL, ECS_INVALID_PARAMETER,
         "entity does not have component, use set() instead");
 
@@ -6859,7 +6852,7 @@ static void flecs_cmd_batch_for_entity(
             case EcsCmdSet:
             case EcsCmdEnsure: {
                 flecs_component_ptr_t dst = flecs_get_mut(
-                    world, entity, cmd->id, r, cmd->is._1.size);
+                    world, cmd->id, r, cmd->is._1.size);
 
                 /* It's possible that even though the component was set, the
                  * command queue also contained a remove command, so before we
@@ -6881,7 +6874,7 @@ static void flecs_cmd_batch_for_entity(
                         /* Refetch pointer as the hook could have grown the
                          * table or moved the entity to a different table. */
                         dst = flecs_get_mut(
-                            world, entity, cmd->id, r, cmd->is._1.size);
+                            world, cmd->id, r, cmd->is._1.size);
                         if (!dst.ptr) {
                             cmd->kind = EcsCmdSkip;
                             break;
@@ -7247,7 +7240,7 @@ next:
     return true;
 }
 
-bool flecs_commands_end(
+void flecs_commands_end(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
@@ -7257,7 +7250,6 @@ bool flecs_commands_end(
         flecs_commands_flush(world, stage);
     }
     stage->cmd = cmd->prev;
-    return true;
 }
 
 /* Discard commands from queue without executing them. */
@@ -7279,7 +7271,6 @@ bool flecs_defer_purge(
 
         ecs_vec_fini_t(&stage->allocator, &stage->cmd->queue, ecs_cmd_t);
 
-        ecs_vec_clear(&commands);
         flecs_stack_reset(&stage->cmd->stack);
         flecs_sparse_clear(&stage->cmd->entries);
         stage->cmd->entry.first = -1;
@@ -8998,7 +8989,6 @@ flecs_component_ptr_t flecs_ensure(
 
 flecs_component_ptr_t flecs_get_mut(
     const ecs_world_t *world,
-    ecs_entity_t entity,
     ecs_entity_t id,
     ecs_record_t *r,
     ecs_size_t size)
@@ -9006,7 +8996,6 @@ flecs_component_ptr_t flecs_get_mut(
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);    
     ecs_assert(size != 0, ECS_INTERNAL_ERROR, NULL);
-    (void)entity;
 
     world = ecs_get_world(world);
 
@@ -9238,14 +9227,12 @@ static void flecs_copy_id(
     ecs_entity_t entity,
     ecs_record_t *r,
     ecs_id_t component,
-    size_t size,
     void *dst_ptr,
     const void *src_ptr,
     const ecs_type_info_t *ti)
 {
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-    (void)size;
 
     if (ti->hooks.on_replace) {
         flecs_invoke_replace_hook(
@@ -10454,7 +10441,7 @@ void ecs_set_id(
         }
     }
 
-    flecs_copy_id(world, entity, r, component, size, dst.ptr, ptr, dst.ti);
+    flecs_copy_id(world, entity, r, component, dst.ptr, ptr, dst.ti);
 
 done:
     flecs_commands_end(world, stage);
@@ -18209,7 +18196,7 @@ static void flecs_remove_from_table(
     flecs_wfree_n(world, bool, type_count, remove);
 }
 
-static bool flecs_on_delete_clear_entities(
+static void flecs_on_delete_clear_entities(
     ecs_world_t *world,
     bool force_delete)
 {
@@ -18317,8 +18304,6 @@ static bool flecs_on_delete_clear_entities(
             break;
         }
     } while (true);
-
-    return true;
 }
 
 static void flecs_on_delete_clear_sparse(
@@ -18339,7 +18324,7 @@ static void flecs_on_delete_clear_sparse(
     }
 }
 
-static bool flecs_on_delete_clear_ids(
+static void flecs_on_delete_clear_ids(
     ecs_world_t *world,
     bool force_delete)
 {
@@ -18417,8 +18402,6 @@ static bool flecs_on_delete_clear_ids(
             }
         }
     } while (-- twice);
-
-    return true;
 }
 
 void flecs_throw_invalid_delete(
@@ -25260,7 +25243,7 @@ static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t dst;
     if (assign) {
-        dst = flecs_get_mut(world, entity, id, r, flecs_uto(int32_t, size));
+        dst = flecs_get_mut(world, id, r, flecs_uto(int32_t, size));
         ecs_assert(dst.ptr != NULL, ECS_INVALID_OPERATION, 
             "entity does not have component, use set() instead");
     } else {
@@ -66719,7 +66702,7 @@ void flecs_instantiate(
         if (cr->flags & EcsIdOrderedChildren) {
             if (flecs_component_has_non_fragmenting_childof(cr)) {
                 EcsTreeSpawner *ts = flecs_get_mut(
-                    world, base, ecs_id(EcsTreeSpawner), record,
+                    world, ecs_id(EcsTreeSpawner), record,
                     sizeof(EcsTreeSpawner)).ptr;
                 if (!ts) {
                     ts = flecs_prefab_spawner_build(world, base);
@@ -67535,7 +67518,7 @@ void flecs_tree_spawner_fini(
     }
 
     EcsTreeSpawner* ts = flecs_get_mut(
-        world, parent, ecs_id(EcsTreeSpawner), r,
+        world, ecs_id(EcsTreeSpawner), r,
         sizeof(EcsTreeSpawner)).ptr;
 
     if (ts) {

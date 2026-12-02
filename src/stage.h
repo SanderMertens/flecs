@@ -77,7 +77,7 @@ void flecs_script_flush_pending(
 #endif
 
 static inline
-bool flecs_commands_begin(
+void flecs_commands_begin(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
@@ -86,7 +86,6 @@ bool flecs_commands_begin(
         flecs_commands_grow(stage);
     }
     stage->cmd = stage->cmd->next;
-    return true;
 }
 
 /* Post-frame merge actions. */
