@@ -134038,7 +134038,12 @@ static int flecs_script_template_override_var(
         }
     }
 
-    ecs_assert(index < count, ECS_INTERNAL_ERROR, NULL);
+    if (index == count) {
+        flecs_script_eval_error(v, node,
+            "prop '%s' of template '%s' is already defined by base type",
+            node->name, ecs_get_name(v->world, template->props.type));
+        return -1;
+    }
 
     if (!node->expr) {
         flecs_script_eval_error(v, node,
@@ -134746,6 +134751,16 @@ int flecs_script_eval_template(
     }
 
     if (!template_entity) {
+        return -1;
+    }
+
+    const EcsScript *existing = ecs_get(v->world, template_entity, EcsScript);
+    if (existing && existing->template_ &&
+        existing->template_->script == v->base.script &&
+        existing->template_->node != node)
+    {
+        flecs_script_eval_error(v, node,
+            "template '%s' is already defined", node->name);
         return -1;
     }
 
