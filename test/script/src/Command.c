@@ -4423,6 +4423,17 @@ void Command_script_reload_parse_error(void) {
     ecs_fini(world);
 }
 
+void Command_cd_from_script(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, "test",
+        "const x = flecs.script.shell.commands.core.cd(flecs)", NULL) != 0);
+
+    ecs_fini(world);
+}
+
 void Command_keyboard_event_var_arg(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

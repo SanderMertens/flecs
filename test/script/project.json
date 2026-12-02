@@ -4735,6 +4735,7 @@
                 "multi_command_help",
                 "query_sparse",
                 "script_reload_parse_error",
+                "cd_from_script",
                 "keyboard_event_var_arg"
             ]
         }, {
