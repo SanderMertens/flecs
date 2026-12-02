@@ -1294,6 +1294,8 @@ void AsyncBlock_disabled_script_creates_no_template_blocks(void);
 void AsyncBlock_disable_script_keeps_other_script_blocks(void);
 void AsyncBlock_delete_disabled_script_cancels_block(void);
 void AsyncBlock_disabled_script_keeps_app_tasks(void);
+void AsyncBlock_assign_element_w_enum_index(void);
+void AsyncBlock_remove_w_enum_index(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -10023,6 +10025,14 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "disabled_script_keeps_app_tasks",
         AsyncBlock_disabled_script_keeps_app_tasks
+    },
+    {
+        "assign_element_w_enum_index",
+        AsyncBlock_assign_element_w_enum_index
+    },
+    {
+        "remove_w_enum_index",
+        AsyncBlock_remove_w_enum_index
     }
 };
 
@@ -24398,7 +24408,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        211,
+        213,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params

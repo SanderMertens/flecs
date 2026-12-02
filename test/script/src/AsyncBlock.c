@@ -10692,3 +10692,64 @@ void AsyncBlock_template_async_toggle_removes_if_component(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_element_w_enum_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut temps: i32[] = [10, 20, 30]"
+            LINE "async {"
+            LINE "  const r: Room = Reactor"
+            LINE "  temps[r] = 25"
+            LINE "  temps[Room.Cargo] += 5"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "temps"));
+    ecs_vec_t *vec = v.ptr;
+    test_int(ecs_vec_count(vec), 3);
+    int32_t *elems = ecs_vec_first(vec);
+    test_int(elems[0], 10);
+    test_int(elems[1], 25);
+    test_int(elems[2], 35);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_remove_w_enum_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut temps: i32[] = [10, 20, 30]"
+            LINE "async {"
+            LINE "  temps.remove(Room.Reactor)"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "temps"));
+    ecs_vec_t *vec = v.ptr;
+    test_int(ecs_vec_count(vec), 2);
+    int32_t *elems = ecs_vec_first(vec);
+    test_int(elems[0], 10);
+    test_int(elems[1], 30);
+
+    ecs_fini(world);
+}

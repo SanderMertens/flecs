@@ -3005,7 +3005,7 @@ static int flecs_script_type_assign_steps(
                 return result;
             }
 
-            if (!flecs_script_type_is_number(world, index_type)) {
+            if (!flecs_expr_is_type_index(world, index_type)) {
                 flecs_script_eval_error(t->v, node,
                     "cannot assign to '%s': index of type %s is not a number",
                     node->name, flecs_errstr(ecs_get_path(world, index_type)));

@@ -220,6 +220,14 @@ bool flecs_expr_is_type_number(
     return info->integer || info->floating_point;
 }
 
+bool flecs_expr_is_type_index(
+    const ecs_world_t *world,
+    ecs_entity_t type)
+{
+    return flecs_expr_is_type_number(type) ||
+        ecs_has(world, type, EcsEnum) || ecs_has(world, type, EcsBitmask);
+}
+
 bool flecs_expr_is_type_signed_integer(
     ecs_entity_t type)
 {
@@ -3238,14 +3246,14 @@ static int flecs_expr_mutate_visit_type(
         }
 
         ecs_entity_t value_type = elems[i].value->type;
-        if (is_index && !flecs_expr_is_type_number(value_type)) {
+        if (is_index && !flecs_expr_is_type_index(world, value_type)) {
             flecs_expr_visit_error(script, node,
                 "index of type '%s' is not a number", flecs_errstr(
                     ecs_get_path(world, value_type)));
             return -1;
         }
 
-        if (value_type != arg_type &&
+        if (!is_index && value_type != arg_type &&
             !(flecs_expr_is_type_number(value_type) &&
                 flecs_expr_is_type_number(arg_type)) &&
             !(flecs_expr_is_type_collection(world, value_type) &&
@@ -4047,10 +4055,7 @@ static int flecs_expr_element_visit_type(
     }
 
     ecs_entity_t actual_index_type = node->index->type;
-    if (!is_map && !flecs_expr_is_type_number(actual_index_type) &&
-        !ecs_has(world, actual_index_type, EcsEnum) &&
-        !ecs_has(world, actual_index_type, EcsBitmask))
-    {
+    if (!is_map && !flecs_expr_is_type_index(world, actual_index_type)) {
         flecs_expr_visit_error(script, node,
             "index of type '%s' is not a number",
             flecs_errstr(ecs_get_path(world, actual_index_type)));

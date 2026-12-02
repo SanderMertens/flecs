@@ -121,6 +121,10 @@ bool flecs_expr_is_type_integer(
 bool flecs_expr_is_type_number(
     ecs_entity_t type);
 
+bool flecs_expr_is_type_index(
+    const ecs_world_t *world,
+    ecs_entity_t type);
+
 bool flecs_expr_is_type_signed_integer(
     ecs_entity_t type);
 
