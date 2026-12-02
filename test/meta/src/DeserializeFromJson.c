@@ -9250,6 +9250,60 @@ void DeserializeFromJson_ser_deser_value_pair_component(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_replace_components_of_component_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_log_set_level(-4);
+    ecs_entity_from_json(world, ecs_id(Position),
+        "{\"name\":\"Position\",\"components\":{}}", NULL);
+    ecs_log_set_level(-1);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_add_id(world, e, ecs_new(world));
+    p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_remove_components_from_builtin_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_id(EcsComponent);
+
+    ecs_log_set_level(-4);
+    const char *r = ecs_entity_from_json(world, e, "{\"components\":{}}", NULL);
+    ecs_log_set_level(-1);
+    test_assert(r == NULL);
+
+    test_assert(ecs_has_pair(world, e, EcsChildOf, EcsFlecsCore));
+    test_str(ecs_get_name(world, e), "Component");
+
+    const EcsComponent *c = ecs_get(world, e, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(EcsComponent));
+    test_int(c->alignment, ECS_ALIGNOF(EcsComponent));
+
+    ecs_entity_t ent = ecs_new(world);
+    ecs_set(world, ent, EcsComponent, {.size = 4, .alignment = 4});
+    c = ecs_get(world, ent, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, 4);
+    test_int(c->alignment, 4);
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(
