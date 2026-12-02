@@ -66,6 +66,7 @@ void PrimitiveTypes_struct_w_id(void);
 void PrimitiveTypes_primitive_init(void);
 void PrimitiveTypes_primitive_w_short_notation(void);
 void PrimitiveTypes_bulk_init_different_kinds(void);
+void PrimitiveTypes_redefine_existing_primitive_kind(void);
 
 // Testsuite 'EnumTypes'
 void EnumTypes_enum_1_constant(void);
@@ -221,6 +222,7 @@ void StructTypes_struct_w_explicit_offsets_out_of_order(void);
 void StructTypes_struct_w_negative_member_count(void);
 void StructTypes_struct_w_negative_member_offset(void);
 void StructTypes_struct_w_out_of_bounds_offset_written_directly(void);
+void StructTypes_retype_existing_struct_member(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -1935,6 +1937,10 @@ bake_test_case PrimitiveTypes_testcases[] = {
     {
         "bulk_init_different_kinds",
         PrimitiveTypes_bulk_init_different_kinds
+    },
+    {
+        "redefine_existing_primitive_kind",
+        PrimitiveTypes_redefine_existing_primitive_kind
     }
 };
 
@@ -2535,6 +2541,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "struct_w_out_of_bounds_offset_written_directly",
         StructTypes_struct_w_out_of_bounds_offset_written_directly
+    },
+    {
+        "retype_existing_struct_member",
+        StructTypes_retype_existing_struct_member
     }
 };
 
@@ -8373,7 +8383,7 @@ static bake_test_suite suites[] = {
         "PrimitiveTypes",
         NULL,
         NULL,
-        57,
+        58,
         PrimitiveTypes_testcases
     },
     {
@@ -8401,7 +8411,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        47,
+        48,
         StructTypes_testcases
     },
     {
