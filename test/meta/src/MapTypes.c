@@ -257,3 +257,26 @@ void MapTypes_map_bitmask_i32(void) {
 
     ecs_fini(world);
 }
+
+void MapTypes_push_without_key(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{"x", ecs_id(ecs_i32_t)}}
+    });
+
+    ecs_entity_t m = ecs_map_type_init(world, &(ecs_map_desc_t){
+        .key_type = ecs_id(ecs_i32_t),
+        .type = s
+    });
+
+    ecs_map_t v = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, m, &v);
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_int(cur.depth, 1);
+
+    ecs_map_fini(&v);
+    ecs_fini(world);
+}
