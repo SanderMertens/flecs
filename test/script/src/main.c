@@ -1784,6 +1784,7 @@ void Template_template_prop_runtime_enum(void);
 void Template_template_prop_runtime_bitmask(void);
 void Template_read_component_of_nested_instance(void);
 void Template_define_template_used_by_other_script(void);
+void Template_template_in_dynamic_scope_in_for(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -11955,6 +11956,10 @@ bake_test_case Template_testcases[] = {
     {
         "define_template_used_by_other_script",
         Template_define_template_used_by_other_script
+    },
+    {
+        "template_in_dynamic_scope_in_for",
+        Template_template_in_dynamic_scope_in_for
     }
 };
 
@@ -24474,7 +24479,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        223,
+        224,
         Template_testcases,
         1,
         Template_params

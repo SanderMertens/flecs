@@ -134880,7 +134880,12 @@ int flecs_script_template_update_vars(
     ecs_entity_t entity = flecs_script_symbol_entity(v, node->symbol);
     ecs_script_template_t *template = flecs_script_template_get(
         v->world, entity);
-    ecs_assert(template != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (!template) {
+        flecs_script_eval_error(v, node, "template '%s' must be declared in "
+            "a scope with a static name", node->name);
+        return -1;
+    }
+
     int32_t count = ecs_vec_count(&template->capture_sp);
     ecs_assert(count == ecs_vec_count(&template->vars->vars),
         ECS_INTERNAL_ERROR, NULL);
