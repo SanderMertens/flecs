@@ -1276,12 +1276,11 @@ static int flecs_ir_load_var(
         }
     }
 
-    if (!var || !var->value.ptr) {
-        flecs_expr_var_check(&vm->v.base.script->pub, node, var);
+    var = flecs_expr_var_check(&vm->v.base.script->pub, node, var);
+    if (!var) {
         return -1;
     }
 
-    ecs_assert(var->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
     flecs_ir_reg_borrow(flecs_ir_reg(vm, op->a), &node->node,
         var->value.type, var->value.ptr);
     return 0;

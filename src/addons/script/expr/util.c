@@ -699,7 +699,12 @@ const ecs_script_var_t* flecs_expr_var_check(
         return NULL;
     }
 
-    ecs_assert(var->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
+    if (var->value.type != node->node.type) {
+        flecs_expr_visit_error(script, node,
+            "type of variable '%s' changed after parsing", node->name);
+        return NULL;
+    }
+
     return var;
 }
 
