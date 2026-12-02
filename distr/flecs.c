@@ -60931,13 +60931,8 @@ static void flecs_rtt_vector_copy(
             continue;
         }
 
-        if (ti->hooks.ctor) {
-            flecs_type_info_ctor(ecs_vec_first(dst), src_count, ti);
-        } else {
-            flecs_default_ctor(ecs_vec_first(dst), src_count, ti);
-        }
-
-        flecs_type_info_copy(ecs_vec_first(dst), ecs_vec_first(src), src_count, ti);
+        flecs_type_info_copy_ctor(
+            ecs_vec_first(dst), ecs_vec_first(src), src_count, ti);
     }
 }
 
@@ -61096,15 +61091,7 @@ static void flecs_rtt_map_copy(
                 src_value = &it.res[1];
             }
 
-            if (value_ti->hooks.ctor) {
-                value_ti->hooks.ctor(dst_value, 1, value_ti);
-            }
-
-            if (value_ti->hooks.copy) {
-                value_ti->hooks.copy(dst_value, src_value, 1, value_ti);
-            } else {
-                flecs_rtt_default_copy(dst_value, src_value, 1, value_ti);
-            }
+            flecs_type_info_copy_ctor(dst_value, src_value, 1, value_ti);
         }
     }
 }
@@ -62459,10 +62446,11 @@ void ecs_value_set(
     if (v->type != type || !v->ptr) {
         ecs_value_fini(world, v);
         v->type = type;
-        v->ptr = flecs_value_alloc(ti);
+        v->ptr = ecs_os_calloc(ti->size);
+        flecs_type_info_copy_ctor(v->ptr, ptr, 1, ti);
+    } else {
+        flecs_type_info_copy(v->ptr, ptr, 1, ti);
     }
-
-    flecs_type_info_copy(v->ptr, ptr, 1, ti);
 }
 
 ecs_value_t ecs_value_new(
@@ -62492,14 +62480,19 @@ ecs_value_t ecs_value_init(
 {
     ecs_assert(ptr != NULL, ECS_INVALID_PARAMETER,
         "value must be assigned a valid value");
+    ecs_assert(type != 0, ECS_INVALID_PARAMETER,
+        "value must be assigned a valid type");
 
-    ecs_value_t result = ecs_value_new(world, type);
-    if (!result.ptr) {
+    ecs_value_t result = {0};
+
+    const ecs_type_info_t *ti = flecs_value_type_info(world, type);
+    if (!ti) {
         return result;
     }
 
-    const ecs_type_info_t *ti = flecs_value_type_info(world, type);
-    flecs_type_info_copy(result.ptr, ptr, 1, ti);
+    result.type = type;
+    result.ptr = ecs_os_calloc(ti->size);
+    flecs_type_info_copy_ctor(result.ptr, ptr, 1, ti);
 
     return result;
 }
