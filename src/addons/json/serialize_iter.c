@@ -26,7 +26,7 @@ static void flecs_json_serialize_field_info(
     int f;
     for (f = 0; f < field_count; f ++) {
         flecs_json_next(buf);
-        flecs_json_serialize_field(world, it, q, f, buf, ctx);
+        flecs_json_serialize_field(world, q, f, buf, ctx);
     }
 
     flecs_json_array_pop(buf);

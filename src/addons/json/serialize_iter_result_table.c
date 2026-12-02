@@ -444,9 +444,8 @@ int flecs_json_serialize_iter_result_table(
         ecs_entity_t e = entities[i];
 
         if (has_this) {
-            ecs_json_this_data_t this_data_cpy = *this_data;
             if (!flecs_json_serialize_iter_this(it, parent_path,
-                &this_data_cpy, i - it->offset, buf, desc, ser_ctx))
+                this_data, i - it->offset, buf, desc, ser_ctx))
             {
                 continue;
             }
