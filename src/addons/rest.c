@@ -157,6 +157,69 @@ static void flecs_rest_parse_json_ser_iter_params(
     desc->dont_serialize_results = !results;
 }
 
+static ecs_entity_t flecs_rest_entity_from_path(
+    ecs_world_t *world,
+    ecs_http_reply_t *reply,
+    const char *endpoint,
+    const char *path)
+{
+    ecs_entity_t e = ecs_lookup_path_w_sep(
+        world, 0, path, "/", NULL, false);
+    if (e) {
+        return e;
+    }
+
+    ecs_dbg_2("rest: entity '%s' not found", path);
+    if (strchr(path, '.') && ecs_lookup_path_w_sep(
+        world, 0, path, ".", NULL, false))
+    {
+        char *suggestion = ecs_os_strdup(path);
+        char *sep;
+        for (sep = suggestion; (sep = strchr(sep, '.')); sep ++) {
+            *sep = '/';
+        }
+
+        flecs_reply_error(reply,
+            "entity '%s' not found, did you mean '/%s/%s'?",
+            path, endpoint, suggestion);
+        ecs_os_free(suggestion);
+    } else {
+        flecs_reply_error(reply, "entity '%s' not found", path);
+    }
+
+    reply->code = 404;
+    return 0;
+}
+
+static bool flecs_rest_parse_entity_component(
+    ecs_world_t *world,
+    const ecs_http_request_t* req,
+    ecs_http_reply_t *reply,
+    const char *endpoint,
+    const char *path,
+    bool component_required,
+    ecs_entity_t *entity_out,
+    ecs_id_t *id_out)
+{
+    const char *component = ecs_http_get_param(req, "component");
+    *id_out = 0;
+    *entity_out = flecs_rest_entity_from_path(world, reply, endpoint, path);
+    if (!*entity_out) {
+        return false;
+    }
+
+    if (!component && component_required) {
+        flecs_reply_error(reply, "missing 'component' parameter");
+    } else if (component && !flecs_id_parse(world, path, component, id_out)) {
+        flecs_reply_error(reply, "unresolved component '%s'", component);
+    } else {
+        return true;
+    }
+
+    reply->code = 400;
+    return false;
+}
+
 static bool flecs_rest_get_entity(
     ecs_world_t *world,
     const ecs_http_request_t* req,
@@ -165,28 +228,8 @@ static bool flecs_rest_get_entity(
     char *path = &req->path[7];
     ecs_dbg_2("rest: request entity '%s'", path);
 
-    ecs_entity_t e = ecs_lookup_path_w_sep(
-        world, 0, path, "/", NULL, false);
+    ecs_entity_t e = flecs_rest_entity_from_path(world, reply, "entity", path);
     if (!e) {
-        ecs_dbg_2("rest: entity '%s' not found", path);
-        if (strchr(path, '.') && ecs_lookup_path_w_sep(
-            world, 0, path, ".", NULL, false))
-        {
-            char *suggestion = ecs_os_strdup(path);
-            char *sep;
-            for (sep = suggestion; (sep = strchr(sep, '.')); sep ++) {
-                *sep = '/';
-            }
-
-            flecs_reply_error(reply,
-                "entity '%s' not found, did you mean '/entity/%s'?",
-                path, suggestion);
-            ecs_os_free(suggestion);
-        } else {
-            flecs_reply_error(reply, "entity '%s' not found", path);
-        }
-
-        reply->code = 404;
         return true;
     }
 
@@ -254,21 +297,6 @@ static bool flecs_rest_get_world(
     return true;
 }
 
-static ecs_entity_t flecs_rest_entity_from_path(
-    ecs_world_t *world,
-    ecs_http_reply_t *reply,
-    const char *path)
-{
-    ecs_entity_t e = ecs_lookup_path_w_sep(
-        world, 0, path, "/", NULL, false);
-    if (!e) {
-        flecs_reply_error(reply, "entity '%s' not found", path);
-        reply->code = 404;
-    }
-
-    return e;
-}
-
 static bool flecs_rest_get_type_info(
     ecs_world_t *world,
     ecs_http_reply_t *reply,
@@ -277,7 +305,7 @@ static bool flecs_rest_get_type_info(
     ecs_dbg_2("rest: request type info '%s'", path);
 
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    if (!(e = flecs_rest_entity_from_path(world, reply, "type_info", path))) {
         return true;
     }
 
@@ -301,23 +329,14 @@ static bool flecs_rest_get_component(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "component", path, true, &e, &id))
+    {
         return true;
     }
 
     const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
-        flecs_reply_error(reply, "missing component for remove endpoint");
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
 
     ecs_entity_t type = ecs_get_typeid(world, id);
     if (!type) {
@@ -345,23 +364,14 @@ static bool flecs_rest_put_component(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "component", path, true, &e, &id))
+    {
         return true;
     }
 
     const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
-        flecs_reply_error(reply, "missing component for remove endpoint");
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
 
     /* Adding a component or constructing a temporary value aborts for types
      * that cannot be constructed. */
@@ -450,21 +460,10 @@ static bool flecs_rest_delete_component(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
-        return true;
-    }
-
-    const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
-        flecs_reply_error(reply, "missing component for remove endpoint");
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "component", path, true, &e, &id))
+    {
         return true;
     }
 
@@ -479,7 +478,7 @@ static bool flecs_rest_delete_entity(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    if (!(e = flecs_rest_entity_from_path(world, reply, "entity", path))) {
         return true;
     }
 
@@ -495,25 +494,22 @@ static bool flecs_rest_toggle(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "toggle", path, false, &e, &id))
+    {
         return true;
     }
 
     bool enable = true;
     flecs_rest_bool_param(req, "enable", &enable);
 
-    const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
+    if (!id) {
         ecs_enable(world, e, enable);
         return true;
     }
 
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
+    const char *component = ecs_http_get_param(req, "component");
 
     ecs_entity_t rel = 0;
     if (ECS_IS_PAIR(id)) {
@@ -544,7 +540,8 @@ static bool flecs_rest_script(
     (void)reply;
     (void)path;
 #ifdef FLECS_SCRIPT
-    ecs_entity_t script = flecs_rest_entity_from_path(world, reply, path);
+    ecs_entity_t script = flecs_rest_entity_from_path(
+        world, reply, "script", path);
     if (!script) {
         /* Entity does not exist yet, create it. Reset the reply that was
          * populated by the failed lookup, as the request itself is valid. */
@@ -654,7 +651,8 @@ static bool flecs_rest_call(
     (void)reply;
     (void)path;
 #ifdef FLECS_SCRIPT
-    ecs_entity_t function = flecs_rest_entity_from_path(world, reply, path);
+    ecs_entity_t function = flecs_rest_entity_from_path(
+        world, reply, "call", path);
     if (!function) {
         return true;
     }
