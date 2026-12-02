@@ -638,7 +638,9 @@ int flecs_meta_parse_enum(
     }
 
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    ecs_meta_set_value(&cur, &v);
+    if (ecs_meta_set_value(&cur, &v)) {
+        goto error;
+    }
 
     return 0;
 error:
