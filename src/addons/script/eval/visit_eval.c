@@ -374,65 +374,14 @@ static int flecs_script_eval_name(
     return flecs_script_eval_expr(v, expr, &value);
 }
 
-bool flecs_script_is_builtin(
-    const ecs_world_t *world,
+static bool flecs_script_owns_entity(
+    const ecs_script_eval_visitor_t *v,
     ecs_entity_t e)
 {
-    return ecs_has_pair(world, e, EcsChildOf, EcsFlecsCore);
-}
-
-static bool flecs_script_is_script_scope(
-    const ecs_world_t *world,
-    ecs_entity_t script,
-    ecs_entity_t e)
-{
-    while (script) {
-        if (script == e) {
-            return true;
-        }
-
-        script = ecs_get_target(world, script, EcsChildOf, 0);
-    }
-    return false;
-}
-
-bool flecs_script_can_own_entity(
-    const ecs_world_t *world,
-    ecs_entity_t script,
-    ecs_entity_t e)
-{
-    if (flecs_script_is_builtin(world, e)) {
-        return false;
-    }
-
-    if (flecs_script_is_script_scope(world, script, e)) {
-        return false;
-    }
-
-    if (!script) {
-        return true;
-    }
-
-    if (ecs_has_id(world, e, EcsModule)) {
-        return false;
-    }
-
-    ecs_entity_t owner = ecs_get_target(world, e, ecs_id(EcsScript), 0);
-    if (owner && (owner != script)) {
-        return false;
-    }
-
-    ecs_entity_t parent = ecs_get_parent(world, e);
-    if (parent && !ecs_has_pair(world, parent, ecs_id(EcsScript), script)) {
-        if (ecs_has(world, parent, EcsStruct) ||
-            ecs_has(world, parent, EcsEnum) ||
-            ecs_has(world, parent, EcsBitmask))
-        {
-            return false;
-        }
-    }
-
-    return true;
+    ecs_id_t tag = v->body_template
+        ? ecs_pair(EcsScriptTemplate, v->body_template) : v->script_tag;
+    return tag ? ecs_has_id(v->world, e, tag)
+        : !ecs_has_pair(v->world, e, EcsChildOf, EcsFlecsCore);
 }
 
 static bool flecs_script_owns_type(
@@ -499,6 +448,12 @@ ecs_entity_t flecs_script_new_entity(
     const char *name,
     bool non_fragmenting_parent)
 {
+    ecs_entity_t result = name ? ecs_lookup_path_w_sep(
+        v->world, parent, name, NULL, NULL, false) : 0;
+    if (result) {
+        return result;
+    }
+
     ecs_entity_desc_t desc = {0};
     if (non_fragmenting_parent) {
         desc.id = ecs_new_w_parent(v->world, parent, name);
@@ -507,10 +462,8 @@ ecs_entity_t flecs_script_new_entity(
         desc.name = name;
     }
 
-    ecs_entity_t result = ecs_entity_init(v->world, &desc);
-    if (result && v->script_tag && flecs_script_can_own_entity(
-        v->world, v->script_entity, result))
-    {
+    result = ecs_entity_init(v->world, &desc);
+    if (result && v->script_tag && parent != v->script_entity) {
         ecs_add_id(v->world, result, v->script_tag);
     }
 
@@ -1065,7 +1018,8 @@ int flecs_script_eval_entity_enter_w_name(
         if (is_ref) {
             flecs_script_apply_with(v, eval);
         } else if (state->eval && state->eval != eval &&
-            ecs_is_alive(v->world, state->eval))
+            ecs_is_alive(v->world, state->eval) &&
+            flecs_script_owns_entity(v, state->eval))
         {
             ecs_delete(v->world, state->eval);
         }
@@ -1120,9 +1074,14 @@ int flecs_script_eval_entity_enter_w_name(
         flecs_script_symbol_set(v, node->symbol, state->eval);
     }
 
+    if (v->body_template && (state->created || v->force)) {
+        ecs_add_pair(
+            v->world, state->eval, EcsScriptTemplate, v->body_template);
+    }
+
     if (v->for_slot >= 0 &&
         v->for_slot < ecs_vec_count(&v->state->for_slots) &&
-        !flecs_script_is_builtin(v->world, state->eval))
+        flecs_script_owns_entity(v, state->eval))
     {
         if (flecs_script_for_slot_track(v->world, ecs_vec_get_t(
             &v->state->for_slots, ecs_script_for_slot_t, v->for_slot),
@@ -1130,11 +1089,6 @@ int flecs_script_eval_entity_enter_w_name(
         {
             state->for_slot = v->for_slot;
         }
-    }
-
-    if (v->body_template && (state->created || v->force)) {
-        ecs_add_pair(
-            v->world, state->eval, EcsScriptTemplate, v->body_template);
     }
 
     v->entity = state;
@@ -3709,7 +3663,7 @@ static void flecs_script_cleanup_slots(
         }
 
         if (ecs_is_alive(v->world, slot->entity) &&
-            flecs_script_is_builtin(v->world, slot->entity))
+            !flecs_script_owns_entity(v, slot->entity))
         {
             continue;
         }
