@@ -67724,7 +67724,12 @@ static bool flecs_term_trav(flecs_term_parser_t *p, ecs_term_ref_t *ref) {
             return flecs_term_error(p, "expected traversal flag");
         }
 
-        ref->id |= flecs_query_parse_trav_flags(p->token.value);
+        ecs_entity_t flag = flecs_query_parse_trav_flags(p->token.value);
+        if (!flag) {
+            return flecs_term_error(p, "invalid traversal flag");
+        }
+
+        ref->id |= flag;
         if (!flecs_term_next(p)) return false;
         if (p->token.kind == '|') {
             if (!flecs_term_next(p)) return false;
@@ -67774,15 +67779,7 @@ static bool flecs_term_ref(flecs_term_parser_t *p, ecs_term_ref_t *ref) {
     ref->name = p->token.value;
     if (!flecs_term_next(p)) return false;
     if (p->token.kind == '|') {
-        if (!flecs_term_next(p) || !flecs_term_trav(p, ref)) return false;
-        if (p->token.kind == EcsTokIdentifier) {
-            p->parser->term->trav = ecs_lookup(p->parser->world, p->token.value);
-            if (!p->parser->term->trav) {
-                return flecs_term_error(p, "unresolved traversal relationship");
-            }
-
-            return flecs_term_next(p);
-        }
+        return flecs_term_next(p) && flecs_term_trav(p, ref);
     }
 
     return true;
@@ -67853,11 +67850,17 @@ static const char* flecs_query_term_parse(
         static const ecs_inout_kind_t kinds[] = {
             EcsInOutDefault, EcsInOutNone, EcsInOutFilter, EcsInOut, EcsIn, EcsOut
         };
-        for (int32_t i = 0; i < 6; i ++) {
+        int32_t i;
+        for (i = 0; i < 6; i ++) {
             if (!ecs_os_strcmp(p.token.value, names[i])) {
                 term->inout = flecs_ito(int16_t, kinds[i]);
                 break;
             }
+        }
+
+        if (i == 6) {
+            flecs_term_error(&p, "invalid inout kind");
+            return NULL;
         }
 
         if (!flecs_term_next(&p) || p.token.kind != ']' || !flecs_term_next(&p)) {
