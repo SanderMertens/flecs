@@ -57,7 +57,7 @@ struct table {
     }
 
     /** Get the array of entity IDs. */
-    const flecs::entity_t* entities() const {
+    virtual const flecs::entity_t* entities() const {
         return ecs_table_entities(table_);
     }
 
@@ -233,6 +233,11 @@ struct table_range : table {
     /** Get the number of entities in the range. */
     int32_t count() const override {
         return count_;
+    }
+
+    const flecs::entity_t* entities() const override {
+        const flecs::entity_t *result = ecs_table_entities(table_);
+        return result ? &result[offset_] : nullptr;
     }
 
     /** Get a pointer to the component array by column index.

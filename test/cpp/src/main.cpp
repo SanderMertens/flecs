@@ -1788,6 +1788,7 @@ void Table_get_T_missing(void);
 void Table_get_id_missing(void);
 void Table_try_get_T_missing(void);
 void Table_range_count_through_table_ref(void);
+void Table_range_get_entities(void);
 
 // Testsuite 'ComponentTraits'
 void ComponentTraits_dont_fragment_explicit(void);
@@ -8827,6 +8828,10 @@ bake_test_case Table_testcases[] = {
     {
         "range_count_through_table_ref",
         Table_range_count_through_table_ref
+    },
+    {
+        "range_get_entities",
+        Table_range_get_entities
     }
 };
 
@@ -9162,7 +9167,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        42,
+        43,
         Table_testcases
     },
     {
