@@ -372,9 +372,10 @@ static const char* flecs_json_deser_components(
                     }
                 }
 
-                json = flecs_parse_ws_eol(json);
-                next = flecs_json_skip_object(json + 1, token, desc);
+                next = flecs_json_skip_value(json, token);
                 if (!next) {
+                    ecs_parser_error(desc->name, expr, json - expr,
+                        "invalid json");
                     goto error;
                 }
 
