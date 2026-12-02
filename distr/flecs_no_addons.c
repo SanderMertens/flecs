@@ -34786,8 +34786,8 @@ static bool flecs_query_trivial_search_init(
                 continue;
             }
 
-            cr = flecs_query_impl(query)->cr_cache[t] = flecs_components_get(
-                ctx->world, query->terms[t].id);
+            cr = flecs_query_impl(query)->cr_cache[query->terms[t].field_index] =
+                flecs_components_get(ctx->world, query->terms[t].id);
             if (!cr) {
                 return false;
             }

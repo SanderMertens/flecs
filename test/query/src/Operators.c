@@ -10240,3 +10240,110 @@ void Operators_or_singleton_pair(void) {
 
     ecs_fini(world);
 }
+
+void Operators_or_w_trivial_terms(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+    ECS_TAG(world, TagD);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "TagA || TagB, TagC, TagD",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    ecs_entity_t e1 = ecs_new_w(world, TagA);
+    ecs_add(world, e1, TagC);
+    ecs_add(world, e1, TagD);
+
+    ecs_entity_t e2 = ecs_new_w(world, TagB);
+    ecs_add(world, e2, TagC);
+    ecs_add(world, e2, TagD);
+    ecs_add(world, e2, Foo);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e1, it.entities[0]);
+        test_uint(TagA, ecs_field_id(&it, 0));
+        test_uint(TagC, ecs_field_id(&it, 1));
+        test_uint(TagD, ecs_field_id(&it, 2));
+
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(TagB, ecs_field_id(&it, 0));
+        test_uint(TagC, ecs_field_id(&it, 1));
+        test_uint(TagD, ecs_field_id(&it, 2));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Operators_or_w_trivial_terms_and_up_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+    ECS_TAG(world, TagD);
+    ECS_TAG(world, TagE);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "TagA || TagB, TagC, TagD, TagE(up)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    ecs_entity_t p = ecs_new_w(world, TagE);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add(world, e1, TagA);
+    ecs_add(world, e1, TagC);
+    ecs_add(world, e1, TagD);
+
+    ecs_entity_t e2 = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add(world, e2, TagA);
+    ecs_add(world, e2, TagC);
+    ecs_add(world, e2, TagD);
+    ecs_add(world, e2, Foo);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e1, it.entities[0]);
+        test_uint(TagA, ecs_field_id(&it, 0));
+        test_uint(TagC, ecs_field_id(&it, 1));
+        test_uint(TagD, ecs_field_id(&it, 2));
+        test_uint(TagE, ecs_field_id(&it, 3));
+        test_uint(p, ecs_field_src(&it, 3));
+
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(TagA, ecs_field_id(&it, 0));
+        test_uint(TagC, ecs_field_id(&it, 1));
+        test_uint(TagD, ecs_field_id(&it, 2));
+        test_uint(TagE, ecs_field_id(&it, 3));
+        test_uint(p, ecs_field_src(&it, 3));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
