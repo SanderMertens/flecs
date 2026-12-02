@@ -57687,9 +57687,9 @@ int ecs_meta_push(
     }
 
     void *ptr = flecs_meta_cursor_get_ptr(world, cursor, scope);
-    cursor->depth ++;
-    ecs_check(cursor->depth < ECS_META_MAX_SCOPE_DEPTH,
-        ECS_INVALID_PARAMETER, NULL);
+    if (++ cursor->depth >= ECS_META_MAX_SCOPE_DEPTH) {
+        goto error;
+    }
 
     ecs_meta_scope_t *next_scope = flecs_cursor_get_scope(cursor);
     *next_scope = (ecs_meta_scope_t) {0};
@@ -57782,6 +57782,7 @@ int ecs_meta_push(
 
     return 0;
 error: {
+    cursor->depth --;
     char *path = ecs_get_path(world, scope->type);
     ecs_err("cannot open scope for type '%s'", path);
     ecs_os_free(path);

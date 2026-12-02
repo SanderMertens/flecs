@@ -699,6 +699,8 @@ void Cursor_value_api_move_ctor(void);
 void Cursor_value_component_lifecycle(void);
 void Cursor_set_bitmask_long_token(void);
 void Cursor_set_enum_bitmask_invalid_value(void);
+void Cursor_push_exceeds_max_depth(void);
+void Cursor_pop_after_failed_push(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4426,6 +4428,14 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_enum_bitmask_invalid_value",
         Cursor_set_enum_bitmask_invalid_value
+    },
+    {
+        "push_exceeds_max_depth",
+        Cursor_push_exceeds_max_depth
+    },
+    {
+        "pop_after_failed_push",
+        Cursor_pop_after_failed_push
     }
 };
 
@@ -8520,7 +8530,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        304,
+        306,
         Cursor_testcases
     },
     {
