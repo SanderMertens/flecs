@@ -913,6 +913,10 @@ void flecs_type_remove_ignoring_generation(
     ecs_type_t *type,
     ecs_id_t remove);
 
+ecs_type_t flecs_type_copy(
+    ecs_world_t *world,
+    const ecs_type_t *src);
+
 /** Free type. */
 void flecs_type_free(
     ecs_world_t *world,
@@ -28913,6 +28917,10 @@ bool flecs_component_sparse_has(
             if ((ECS_PAIR_SECOND(id) == EcsWildcard) &&
                 (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)))
             {
+                if (cr->sparse) {
+                    return flecs_sparse_has(cr->sparse, entity);
+                }
+
                 ecs_component_record_t *cur = cr;
                 while ((cur = flecs_component_first_next(cur))) {
                     if (!cur->sparse) {
@@ -29100,27 +29108,38 @@ void flecs_component_sparse_remove(
             ECS_UNSUPPORTED,
             "remove(*, T) not supported for DontFragment targets");
         ecs_entity_t entity = ecs_table_entities(table)[row];
-        ecs_component_record_t *cur = cr;
-        while ((cur = flecs_component_first_next(cur))) {
-            if (flecs_component_sparse_has(cur, entity)) {
-                ecs_type_t type = {
-                    .array = &cur->id,
-                    .count = 1
-                };
-
-                flecs_emit(world, world, &(ecs_event_desc_t) {
-                    .event = EcsOnRemove,
-                    .ids = &type,
-                    .table = table,
-                    .other_table = NULL,
-                    .offset = row,
-                    .count = 1,
-                    .observable = world
-                });
-
-                flecs_component_sparse_remove(world, cur, table, row);
-            }
+        ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+        if (!tgts.count) {
+            return;
         }
+
+        tgts = flecs_type_copy(world, &tgts);
+
+        int32_t i;
+        for (i = 0; i < tgts.count; i ++) {
+            ecs_component_record_t *cur = flecs_components_get(world,
+                ecs_pair(ECS_PAIR_FIRST(id), tgts.array[i]));
+            ecs_assert(cur != NULL, ECS_INTERNAL_ERROR, NULL);
+
+            ecs_type_t type = {
+                .array = &cur->id,
+                .count = 1
+            };
+
+            flecs_emit(world, world, &(ecs_event_desc_t) {
+                .event = EcsOnRemove,
+                .ids = &type,
+                .table = table,
+                .other_table = NULL,
+                .offset = row,
+                .count = 1,
+                .observable = world
+            });
+
+            flecs_component_sparse_remove(world, cur, table, row);
+        }
+
+        flecs_type_free(world, &tgts);
 
         return;
     }
@@ -32247,10 +32266,6 @@ const ecs_table_cache_elem_t* flecs_table_cache_next(
     it->cur = NULL;
     return NULL;
 }
-
-ecs_type_t flecs_type_copy(
-    ecs_world_t *world,
-    const ecs_type_t *src);
 
 /* Id sequence (type) utilities */
 
