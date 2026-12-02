@@ -73962,15 +73962,6 @@ static int flecs_script_update_impl(
         goto done;
     }
 
-    ecs_script_clear(world, e, instance);
-
-#ifdef FLECS_DEBUG
-    {
-        ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
-        ecs_assert(!ecs_iter_is_true(&it), ECS_INTERNAL_ERROR, NULL);
-    }
-#endif
-
     EcsScript *s = ecs_ensure(world, e, EcsScript);
 
     ecs_script_t *parsed = s->script;
@@ -73980,6 +73971,15 @@ static int flecs_script_update_impl(
 
     ecs_script_eval_result_t eval_result = {0};
     ecs_script_eval_desc_t eval_desc = { .runtime = eval_runtime, .ir = s->ir };
+
+    ecs_script_clear(world, e, instance);
+
+#ifdef FLECS_DEBUG
+    {
+        ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
+        ecs_assert(!ecs_iter_is_true(&it), ECS_INTERNAL_ERROR, NULL);
+    }
+#endif
     int32_t missing_start = flecs_script_missing_component_push(world);
     int eval_result_code = flecs_script_eval(parsed, &eval_desc,
         flecs_script_tag(e, instance), UINT64_MAX, &eval_result);
