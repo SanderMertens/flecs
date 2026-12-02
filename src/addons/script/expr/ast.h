@@ -117,6 +117,13 @@ typedef struct ecs_expr_unary_t {
     ecs_token_kind_t operator;
 } ecs_expr_unary_t;
 
+typedef enum ecs_expr_concat_kind_t {
+    EcsExprConcatNone,
+    EcsExprConcatString,
+    EcsExprConcatVector,
+    EcsExprConcatMap
+} ecs_expr_concat_kind_t;
+
 typedef struct ecs_expr_binary_t {
     ecs_expr_node_t node;
     ecs_expr_node_t *left;
@@ -127,7 +134,13 @@ typedef struct ecs_expr_binary_t {
     ecs_entity_t vector_type;
     int32_t vector_count;
 
-    bool concat;
+    /* For concatenation */
+    ecs_expr_concat_kind_t concat;
+    const ecs_type_info_t *concat_elem_ti;
+    ecs_type_kind_t left_kind;
+    ecs_type_kind_t right_kind;
+    int32_t left_array_count;
+    int32_t right_array_count;
 } ecs_expr_binary_t;
 
 typedef struct ecs_expr_member_t {
@@ -164,6 +177,7 @@ typedef struct ecs_expr_element_t {
     uint64_t dyn_input;
     ecs_size_t elem_size;
     int32_t elem_count;
+    ecs_type_kind_t collection_kind;
 } ecs_expr_element_t;
 
 typedef struct ecs_expr_has_t {
@@ -207,6 +221,9 @@ typedef struct ecs_expr_slice_t {
     ecs_expr_node_t *left;
     ecs_expr_node_t *from;
     ecs_expr_node_t *to;
+    const ecs_type_info_t *elem_ti;
+    ecs_type_kind_t collection_kind;
+    int32_t array_count;
 } ecs_expr_slice_t;
 
 typedef enum ecs_expr_mutate_kind_t {
@@ -225,6 +242,7 @@ typedef struct ecs_expr_mutate_t {
     const char *function_name;
     ecs_expr_mutate_kind_t kind;
     ecs_entity_t elem_type;
+    const ecs_type_info_t *elem_ti;
     ecs_entity_t key_type;
     bool is_map;
 } ecs_expr_mutate_t;
@@ -278,6 +296,8 @@ typedef struct ecs_expr_iterate_t {
     ecs_entity_t acc_type;
     ecs_entity_t key_type;
     ecs_entity_t elem_type;
+    const ecs_type_info_t *elem_ti;
+    int32_t array_count;
     int32_t sp;
     int8_t acc_var;
     int8_t key_var;

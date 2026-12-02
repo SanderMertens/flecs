@@ -1653,10 +1653,28 @@ static int flecs_expr_concat_visit_type(
         }
     }
 
-    node->concat = true;
     node->vector_type = 0;
     node->vector_count = 0;
     node->node.type = result_type;
+
+    if (is_string) {
+        node->concat = EcsExprConcatString;
+    } else if (is_map) {
+        node->concat = EcsExprConcatMap;
+        node->concat_elem_ti = ecs_get_type_info(
+            world, ecs_get(world, ltype, EcsMap)->type);
+    } else {
+        node->concat = EcsExprConcatVector;
+        node->concat_elem_ti = ecs_get_type_info(
+            world, ecs_get(world, result_type, EcsVector)->type);
+        const EcsArray *larr = ecs_get(world, node->left->type, EcsArray);
+        const EcsArray *rarr = ecs_get(world, node->right->type, EcsArray);
+        node->left_kind = larr ? EcsArrayType : EcsVectorType;
+        node->left_array_count = larr ? larr->count : 0;
+        node->right_kind = rarr ? EcsArrayType : EcsVectorType;
+        node->right_array_count = rarr ? rarr->count : 0;
+    }
+
     return 0;
 incompatible:
     flecs_expr_visit_error(script, node,
@@ -1681,7 +1699,7 @@ static int flecs_expr_binary_visit_type(
     /* Number of elements in vector, if vector operation */
     int32_t vector_elem_count = 0;
 
-    node->concat = false;
+    node->concat = EcsExprConcatNone;
 
     /* Operands are visited with a copy of the cursor. Visiting an operand can
      * move the cursor to the type of the operand, which must not be visible to
@@ -2771,8 +2789,11 @@ static int flecs_expr_iterate_visit_type(
     node->collection_kind = type_ptr ? type_ptr->kind : EcsPrimitiveType;
     node->key_type = ecs_id(ecs_i32_t);
 
+    node->array_count = 0;
     if (node->collection_kind == EcsArrayType) {
-        node->elem_type = ecs_get(world, type, EcsArray)->type;
+        const EcsArray *array = ecs_get(world, type, EcsArray);
+        node->elem_type = array->type;
+        node->array_count = array->count;
     } else if (node->collection_kind == EcsVectorType) {
         node->elem_type = ecs_get(world, type, EcsVector)->type;
     } else if (node->collection_kind == EcsMapType) {
@@ -2785,6 +2806,8 @@ static int flecs_expr_iterate_visit_type(
             "or map", name, flecs_errstr(ecs_get_path(world, type)));
         goto error;
     }
+
+    node->elem_ti = ecs_get_type_info(world, node->elem_type);
 
     if (kind == EcsExprIterateMapValues &&
         node->collection_kind != EcsMapType)
@@ -3127,9 +3150,11 @@ static int flecs_expr_mutate_visit_type(
     ecs_type_kind_t kind = type ? type->kind : EcsPrimitiveType;
     if (kind == EcsVectorType) {
         node->elem_type = ecs_get(world, target_type, EcsVector)->type;
+        node->elem_ti = ecs_get_type_info(world, node->elem_type);
     } else if (kind == EcsMapType) {
         const EcsMap *map = ecs_get(world, target_type, EcsMap);
         node->elem_type = map->type;
+        node->elem_ti = ecs_get_type_info(world, node->elem_type);
         node->key_type = map->key_type;
         node->is_map = true;
         if (node->kind != EcsExprMutateRemove &&
@@ -4016,6 +4041,9 @@ static int flecs_expr_element_visit_type(
     node->elem_size = ecs_get_type_info(world, node->node.type)->size;
     node->elem_count = is_map ? 0 : cur->scope[cur->depth - 1].elem_count;
 
+    const EcsType *left_type = ecs_get(world, node->left->type, EcsType);
+    node->collection_kind = left_type ? left_type->kind : EcsPrimitiveType;
+
     return 0;
 not_a_collection:
     flecs_expr_visit_error(script, node,
@@ -4084,6 +4112,11 @@ static int flecs_expr_slice_visit_type(
             "failed to create vector type for slice");
         return -1;
     }
+
+    const EcsArray *array = ecs_get(world, node->left->type, EcsArray);
+    node->collection_kind = array ? EcsArrayType : EcsVectorType;
+    node->array_count = array ? array->count : 0;
+    node->elem_ti = ecs_get_type_info(world, elem);
 
     return 0;
 }
