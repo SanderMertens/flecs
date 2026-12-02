@@ -65,6 +65,7 @@ void PrimitiveTypes_struct_w_entity(void);
 void PrimitiveTypes_struct_w_id(void);
 void PrimitiveTypes_primitive_init(void);
 void PrimitiveTypes_primitive_w_short_notation(void);
+void PrimitiveTypes_bulk_init_different_kinds(void);
 
 // Testsuite 'EnumTypes'
 void EnumTypes_enum_1_constant(void);
@@ -1915,6 +1916,10 @@ bake_test_case PrimitiveTypes_testcases[] = {
     {
         "primitive_w_short_notation",
         PrimitiveTypes_primitive_w_short_notation
+    },
+    {
+        "bulk_init_different_kinds",
+        PrimitiveTypes_bulk_init_different_kinds
     }
 };
 
@@ -8293,7 +8298,7 @@ static bake_test_suite suites[] = {
         "PrimitiveTypes",
         NULL,
         NULL,
-        56,
+        57,
         PrimitiveTypes_testcases
     },
     {

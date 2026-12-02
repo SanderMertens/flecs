@@ -94920,7 +94920,7 @@ static void flecs_set_primitive(ecs_iter_t *it) {
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t e = it->entities[i];
-        ecs_entity_t builtin = flecs_meta_primitive_type(type->kind);
+        ecs_entity_t builtin = flecs_meta_primitive_type(type[i].kind);
         if (builtin) {
             const ecs_type_info_t *ti = ecs_get_type_info(world, builtin);
             flecs_init_type(it->stage, e, EcsPrimitiveType, ti->size, ti->alignment);
