@@ -3691,6 +3691,20 @@ void Reactivity_template_for_query_anonymous_kept(void);
 void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
+void Reactivity_for_unchanged_component_keeps_external_value(void);
+void Reactivity_for_array_unchanged_component_keeps_external_value(void);
+void Reactivity_for_query_unchanged_component_keeps_external_value(void);
+void Reactivity_for_anonymous_unchanged_component_keeps_external_value(void);
+void Reactivity_for_nested_unchanged_component_keeps_external_value(void);
+void Reactivity_for_child_unchanged_component_keeps_external_value(void);
+void Reactivity_for_partial_unchanged_component_keeps_external_value(void);
+void Reactivity_for_if_unchanged_component_keeps_external_value(void);
+void Reactivity_for_with_unchanged_component_keeps_external_value(void);
+void Reactivity_for_pair_unchanged_component_keeps_external_value(void);
+void Reactivity_for_range_grow_keeps_external_value(void);
+void Reactivity_for_removed_component_is_reapplied(void);
+void Reactivity_template_for_unchanged_component_keeps_external_value(void);
+void Reactivity_with_interpolated_name_unchanged_component_keeps_external_value(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19442,6 +19456,62 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_range_from_var",
         Reactivity_for_range_from_var
+    },
+    {
+        "for_unchanged_component_keeps_external_value",
+        Reactivity_for_unchanged_component_keeps_external_value
+    },
+    {
+        "for_array_unchanged_component_keeps_external_value",
+        Reactivity_for_array_unchanged_component_keeps_external_value
+    },
+    {
+        "for_query_unchanged_component_keeps_external_value",
+        Reactivity_for_query_unchanged_component_keeps_external_value
+    },
+    {
+        "for_anonymous_unchanged_component_keeps_external_value",
+        Reactivity_for_anonymous_unchanged_component_keeps_external_value
+    },
+    {
+        "for_nested_unchanged_component_keeps_external_value",
+        Reactivity_for_nested_unchanged_component_keeps_external_value
+    },
+    {
+        "for_child_unchanged_component_keeps_external_value",
+        Reactivity_for_child_unchanged_component_keeps_external_value
+    },
+    {
+        "for_partial_unchanged_component_keeps_external_value",
+        Reactivity_for_partial_unchanged_component_keeps_external_value
+    },
+    {
+        "for_if_unchanged_component_keeps_external_value",
+        Reactivity_for_if_unchanged_component_keeps_external_value
+    },
+    {
+        "for_with_unchanged_component_keeps_external_value",
+        Reactivity_for_with_unchanged_component_keeps_external_value
+    },
+    {
+        "for_pair_unchanged_component_keeps_external_value",
+        Reactivity_for_pair_unchanged_component_keeps_external_value
+    },
+    {
+        "for_range_grow_keeps_external_value",
+        Reactivity_for_range_grow_keeps_external_value
+    },
+    {
+        "for_removed_component_is_reapplied",
+        Reactivity_for_removed_component_is_reapplied
+    },
+    {
+        "template_for_unchanged_component_keeps_external_value",
+        Reactivity_template_for_unchanged_component_keeps_external_value
+    },
+    {
+        "with_interpolated_name_unchanged_component_keeps_external_value",
+        Reactivity_with_interpolated_name_unchanged_component_keeps_external_value
     }
 };
 
@@ -24427,7 +24497,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        227,
+        241,
         Reactivity_testcases,
         1,
         Reactivity_params

@@ -1370,10 +1370,12 @@ static int flecs_script_dep_node_impl(
         }
 
         n->for_slot = ctx->slots.for_count ++;
+        bool is_range = !n->query && !n->expr;
         int32_t i;
         for (i = 0; i < n->loop_var_count; i ++) {
             flecs_script_dep_var_set(ctx, n->loop_var_sp[i],
-                node->direct_input, node->direct_internal);
+                is_range ? 0 : node->direct_input,
+                is_range ? 0 : node->direct_internal);
         }
 
         if (!n->expr && n->loop_var_count == 1 && n->loop_var_sp[0] >= 0 &&

@@ -17,6 +17,7 @@ void flecs_script_for_prepare(
     state->for_slot = v->for_slot;
     state->outer_key = v->for_key;
     state->force = v->force;
+    state->run_all = v->run_all;
 
     if (node->for_slot >= 0 &&
         node->for_slot < ecs_vec_count(&v->state->for_slots))
@@ -336,7 +337,7 @@ static int flecs_script_for_enter(
     }
 
     v->for_slot = node->for_slot;
-    v->force = true;
+    v->run_all = true;
     return 0;
 }
 
@@ -494,6 +495,7 @@ void flecs_script_eval_for_leave(
     v->for_slot = state->for_slot;
     v->for_key = state->outer_key;
     v->force = state->force;
+    v->run_all = state->run_all;
     flecs_script_for_fini(v, state);
 }
 
