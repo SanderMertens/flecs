@@ -164,28 +164,68 @@ void flecs_script_skip_unknown_warn(
         msg, name);
 }
 
+void flecs_script_line_index_init(
+    ecs_script_impl_t *impl)
+{
+    const char *code = impl->pub.code;
+    if (!code || impl->line_index_code == code) {
+        return;
+    }
+
+    if (impl->line_index_code) {
+        ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
+    }
+
+    ecs_vec_init_t(NULL, &impl->line_index, int32_t, 0);
+    ecs_vec_append_t(NULL, &impl->line_index, int32_t)[0] = 0;
+
+    const char *ptr;
+    for (ptr = code; ptr[0]; ptr ++) {
+        if (ptr[0] == '\n') {
+            ecs_vec_append_t(NULL, &impl->line_index, int32_t)[0] =
+                flecs_ito(int32_t, (ptr + 1) - code);
+        }
+    }
+
+    impl->line_index_code = code;
+    impl->line_index_len = flecs_ito(int32_t, ptr - code);
+}
+
 void flecs_script_pos_to_line_col(
-    const char *code,
+    ecs_script_impl_t *impl,
     const char *pos,
     int32_t *line,
     int32_t *column)
 {
+    const char *code = impl->pub.code;
     line[0] = 0;
     column[0] = 0;
-    if (!code || !pos || (pos < code) || (pos > &code[ecs_os_strlen(code)])) {
+
+    if (!code || !pos || pos < code) {
         return;
     }
 
-    const char *ptr, *line_start = code;
-    line[0] = 1;
-    for (ptr = code; ptr < pos; ptr ++) {
-        if (ptr[0] == '\n') {
-            line[0] ++;
-            line_start = ptr + 1;
+    flecs_script_line_index_init(impl);
+
+    int32_t offset = flecs_ito(int32_t, pos - code);
+    if (offset > impl->line_index_len) {
+        return;
+    }
+
+    const int32_t *starts = ecs_vec_first(&impl->line_index);
+    int32_t low = 0, high = ecs_vec_count(&impl->line_index) - 1;
+
+    while (low < high) {
+        int32_t mid = low + ((high - low + 1) / 2);
+        if (starts[mid] <= offset) {
+            low = mid;
+        } else {
+            high = mid - 1;
         }
     }
 
-    column[0] = flecs_ito(int32_t, pos - line_start) + 1;
+    line[0] = low + 1;
+    column[0] = (offset - starts[low]) + 1;
 }
 
 void flecs_script_unresolved_ref_add(
@@ -198,7 +238,7 @@ void flecs_script_unresolved_ref_add(
         NULL, &impl->unresolved_refs, ecs_script_unresolved_ref_t);
     ref->name = name;
     ref->kind = kind;
-    flecs_script_pos_to_line_col(impl->pub.code, pos, &ref->line, &ref->column);
+    flecs_script_pos_to_line_col(impl, pos, &ref->line, &ref->column);
     ref->offset = ref->line ? (int32_t)(pos - impl->pub.code) : -1;
 }
 
@@ -311,6 +351,9 @@ void ecs_script_free(
         flecs_script_ir_free(impl->ir);
         impl->ir = NULL;
         flecs_script_edit_cache_fini(impl);
+        if (impl->line_index_code) {
+            ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
+        }
         flecs_script_visit_free(script);
         flecs_expr_visit_free(script, impl->expr);
         ecs_vec_fini_t(NULL, &impl->refs, ecs_script_ref_t);

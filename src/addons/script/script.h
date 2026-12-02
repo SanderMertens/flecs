@@ -174,8 +174,11 @@ typedef struct ecs_function_calldata_t {
 ecs_script_t* flecs_script_new(
     ecs_world_t *world);
 
+void flecs_script_line_index_init(
+    ecs_script_impl_t *impl);
+
 void flecs_script_pos_to_line_col(
-    const char *code,
+    ecs_script_impl_t *impl,
     const char *pos,
     int32_t *line,
     int32_t *column);

@@ -751,6 +751,7 @@ static ecs_script_task_t* flecs_script_task_alloc(
     result->script = &impl->pub;
     result->sched_index = -1;
     impl->task_refcount ++;
+    flecs_script_line_index_init(impl);
     result->eval_desc.runtime = flecs_script_runtime_new_shared(
         flecs_script_runtime_get(impl->pub.world));
     flecs_script_eval_visit_init(impl, result->v, &result->eval_desc);
@@ -1106,7 +1107,7 @@ static int flecs_script_task_component_serialize(
         const char *pos = task->vm
             ? flecs_script_ir_vm_stmt_pos(task->vm)
             : flecs_script_runner_stmt_pos(task->runner);
-        flecs_script_pos_to_line_col(task->script->code, pos,
+        flecs_script_pos_to_line_col(flecs_script_impl(task->script), pos,
             &state.line, &state.column);
 
         ser->value(ser, state_type, &state);
