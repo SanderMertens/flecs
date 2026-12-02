@@ -55876,6 +55876,9 @@ void flecs_meta_map_clear(
 void flecs_rtt_init_default_hooks(
     ecs_iter_t *it);
 
+void flecs_meta_lifecycle_ctx_free_nop(
+    void *ctx);
+
 int flecs_value_ensure_type(
     const ecs_world_t *world,
     ecs_value_t *v,
@@ -56634,9 +56637,7 @@ static void* flecs_meta_cursor_get_ptr(
                             NULL, vec, elem_size, parent->elem + 1, 
                             op->type_info);
                         scope->ptr = vec->array;
-                        if (parent->elem >= parent->elem_count) {
-                            parent->elem_count = parent->elem + 1;
-                        }
+                        parent->elem_count = parent->elem + 1;
                     }
                 }
             }
@@ -56869,7 +56870,6 @@ static int flecs_meta_cursor_lookup(
 static struct {
     int64_t min, max;
 } ecs_meta_bounds_signed[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -56887,14 +56887,12 @@ static struct {
     },
     [EcsOpEntity]  = {0,          INT64_MAX},
     [EcsOpId]      = {0,          INT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
     [EcsOpBitmask] = {0,          INT32_MAX}
 };
 
 static struct {
     uint64_t min, max;
 } ecs_meta_bounds_unsigned[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {0,          INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -56909,14 +56907,12 @@ static struct {
     [EcsOpIPtr]    = {0, ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)},
     [EcsOpEntity]  = {0,          UINT64_MAX},
     [EcsOpId]      = {0,          UINT64_MAX},
-    [EcsOpEnum]    = {0,          INT32_MAX},
     [EcsOpBitmask] = {0,          UINT32_MAX}
 };
 
 static struct {
     double min, max;
 } ecs_meta_bounds_float[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -56934,7 +56930,6 @@ static struct {
     },
     [EcsOpEntity]  = {0,          (double)UINT64_MAX},
     [EcsOpId]      = {0,          (double)UINT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
     [EcsOpBitmask] = {0,          UINT32_MAX}
 };
 
@@ -57086,7 +57081,7 @@ static int flecs_meta_cursor_from_str(
             goto error;
         }
 
-        return 0;
+        break;
     }
     case EcsOpF32:
     case EcsOpF64: {
@@ -57101,32 +57096,8 @@ static int flecs_meta_cursor_from_str(
             goto error;
         }
 
-        return 0;
-    }
-    case EcsOpEnum:
-    case EcsOpBitmask:
-    case EcsOpPushStruct:
-    case EcsOpPushArray:
-    case EcsOpPushVector:
-    case EcsOpPushMap:
-    case EcsOpPushValue:
-    case EcsOpPop:
-    case EcsOpForward:
-    case EcsOpOpaqueStruct:
-    case EcsOpOpaqueArray:
-    case EcsOpOpaqueVector:
-    case EcsOpOpaqueValue:
-    case EcsOpPrimitive:
-    case EcsOpBool:
-    case EcsOpChar:
-    case EcsOpString:
-    case EcsOpEntity:
-    case EcsOpId:
-    case EcsOpScope:
         break;
     }
-
-    switch(op_kind) {
     case EcsOpBool:
         if (!ecs_os_strcmp(value, "true")) {
             flecs_meta_set_t(ecs_bool_t, ptr, true);
@@ -57553,6 +57524,7 @@ static int flecs_meta_member(
         if (!opaque->ensure_member) {
             if (!try) ecs_err("missing ensure_member for opaque type %s",
                 flecs_errstr(ecs_get_path(world, scope->type)));
+            return -1;
         }
     }
 
@@ -60308,7 +60280,9 @@ int flecs_meta_parse_enum(
     }
 
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    ecs_meta_set_value(&cur, &v);
+    if (ecs_meta_set_value(&cur, &v)) {
+        goto error;
+    }
 
     return 0;
 error:
@@ -60692,7 +60666,7 @@ static bool flecs_rtt_struct_equals(
         ECS_CONST_CAST(void*, ptr), src, 1, ti, FlecsRttEquals);
 }
 
-static void flecs_rtt_free_lifecycle_nop(
+void flecs_meta_lifecycle_ctx_free_nop(
     void *ctx)
 {
     (void)ctx;
@@ -61156,7 +61130,7 @@ static void flecs_rtt_collection_hooks(
     }
 
     hooks->lifecycle_ctx = ECS_CONST_CAST(ecs_type_info_t*, ti);
-    hooks->lifecycle_ctx_free = flecs_rtt_free_lifecycle_nop;
+    hooks->lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
     hooks->ctor = map ? flecs_default_ctor : flecs_rtt_vector_ctor;
     hooks->dtor = map ? flecs_rtt_map_dtor : flecs_rtt_vector_dtor;
     hooks->move = map ? flecs_rtt_map_move : flecs_rtt_vector_move;
@@ -61268,7 +61242,7 @@ static int flecs_rtt_gen_collection_hook(
     }
 
     hooks.lifecycle_ctx = ECS_CONST_CAST(ecs_type_info_t*, element_ti);
-    hooks.lifecycle_ctx_free = flecs_rtt_free_lifecycle_nop;
+    hooks.lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
     flecs_rtt_set_hook(&hooks, equals, cmp, eq);
     ecs_set_hooks_id(world, component, &hooks);
     return 0;
@@ -62677,12 +62651,6 @@ static bool flecs_value_equals(
     return flecs_value_cmp(a_ptr, b_ptr, ti) == 0;
 }
 
-static void flecs_value_fini_lifecycle_ctx(
-    void *ctx)
-{
-    (void)ctx;
-}
-
 void flecs_value_hooks(
     ecs_world_t *world,
     ecs_type_hooks_t *hooks)
@@ -62699,7 +62667,7 @@ void flecs_value_hooks(
     hooks->cmp = flecs_value_cmp;
     hooks->equals = flecs_value_equals;
     hooks->lifecycle_ctx = world;
-    hooks->lifecycle_ctx_free = flecs_value_fini_lifecycle_ctx;
+    hooks->lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
 }
 
 bool flecs_type_is_value(
