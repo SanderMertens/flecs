@@ -1197,20 +1197,12 @@ bool flecs_query_setids(
     ecs_query_run_ctx_t *ctx)
 {
     (void)op;
-    const ecs_query_impl_t *query = ctx->query;
-    const ecs_query_t *q = &query->pub;
-    ecs_iter_t *it = ctx->it;
 
     if (redo) {
         return false;
     }
 
-    int32_t i;
-    for (i = 0; i < q->term_count; i ++) {
-        const ecs_term_t *term = &q->terms[i];
-        it->ids[term->field_index] = term->id;
-    }
-
+    flecs_query_trivial_set_ids(ctx);
     return true;
 }
 
