@@ -34,24 +34,20 @@ static void flecs_set_array(ecs_iter_t *it) {
 
         flecs_meta_detect_cycles(world, elem_type, e);
 
-        const EcsComponent *elem_ptr = ecs_get(world, elem_type, EcsComponent);
-        if (!elem_ptr) {
-            ecs_err("array '%s' has invalid element type", ecs_get_name(world, e));
+        const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
+        if (!ti || !ecs_has(world, elem_type, EcsTypeSerializer)) {
+            ecs_err("array '%s' element type has no reflection data",
+                ecs_get_name(world, e));
             continue;
         }
 
-        if (!ecs_get_type_info(world, elem_type)) {
-            ecs_err("array '%s' element type has no type info", ecs_get_name(world, e));
-            continue;
-        }
-
-        if ((int64_t)elem_ptr->size * elem_count > INT32_MAX) {
+        if ((int64_t)ti->size * elem_count > INT32_MAX) {
             ecs_err("array '%s' is too large", ecs_get_name(world, e));
             continue;
         }
 
         if (flecs_init_type(it->stage, e, EcsArrayType, 
-            elem_ptr->size * elem_count, elem_ptr->alignment)) 
+            ti->size * elem_count, ti->alignment)) 
         {
             continue;
         }
@@ -77,13 +73,9 @@ static void flecs_set_vector(ecs_iter_t *it) {
             continue;
         }
 
-        if (!ecs_get(world, elem_type, EcsComponent)) {
-            ecs_err("vector '%s' has invalid element type", ecs_get_name(world, e));
-            continue;
-        }
-
-        if (!ecs_get_type_info(world, elem_type)) {
-            ecs_err("vector '%s' element type has no type info", ecs_get_name(world, e));
+        if (!ecs_has(world, elem_type, EcsTypeSerializer)) {
+            ecs_err("vector '%s' element type has no reflection data",
+                ecs_get_name(world, e));
             continue;
         }
 
