@@ -14607,3 +14607,48 @@ void Expr_int_overflow_shift_and_division(void) {
     ecs_script_vars_fini(vars);
     ecs_fini(world);
 }
+
+void Expr_cast_int_literal_to_narrower_int(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct V(v: i8)"
+    LINE "const a: i8 = 300"
+    LINE "e { V: {a} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const int8_t *v = ecs_get_id(world, e, ecs_lookup(world, "V"));
+    test_assert(v != NULL);
+    test_int(*v, 44);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_out_of_range_float_to_int(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "f", ecs_f64_t);
+    *(double*)var->value.ptr = 300.5;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    int8_t i8 = 0;
+    test_assert(ecs_expr_run(world, "f",
+        &ecs_value_ptr(ecs_i8_t, &i8), &desc) != NULL);
+    test_int(i8, INT8_MAX);
+
+    *(double*)var->value.ptr = -1e20;
+    int32_t i32 = 0;
+    test_assert(ecs_expr_run(world, "f",
+        &ecs_value_ptr(ecs_i32_t, &i32), &desc) != NULL);
+    test_int(i32, INT32_MIN);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}

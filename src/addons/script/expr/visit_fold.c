@@ -95,16 +95,6 @@ static int flecs_expr_fold_eval(
             &(ecs_value_t){ .type = left->node.type, .ptr = left->ptr },
             &(ecs_value_t){ .type = right->node.type, .ptr = right->ptr },
             result->ptr, binary->operator);
-    } else if (node->kind == EcsExprCastNumber) {
-        ecs_expr_value_node_t *src = (ecs_expr_value_node_t*)
-            ((ecs_expr_cast_t*)node)->expr;
-        ecs_meta_cursor_t cur = ecs_meta_cursor(
-            script->world, node->type, value.ptr);
-        ret = ecs_meta_set_value(&cur,
-            &(ecs_value_t){ .type = src->node.type, .ptr = src->ptr });
-        if (ret) {
-            flecs_expr_visit_error(script, node, "failed to assign value");
-        }
     } else {
         ret = flecs_expr_visit_eval(script, node, desc, &value);
     }

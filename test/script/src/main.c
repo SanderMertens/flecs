@@ -2760,6 +2760,8 @@ void Expr_vector_add_struct_overlapping_members(void);
 void Expr_entity_has_func_w_0(void);
 void Expr_parse_eval_var_type_changed(void);
 void Expr_int_overflow_shift_and_division(void);
+void Expr_cast_int_literal_to_narrower_int(void);
+void Expr_cast_out_of_range_float_to_int(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15817,6 +15819,14 @@ bake_test_case Expr_testcases[] = {
     {
         "int_overflow_shift_and_division",
         Expr_int_overflow_shift_and_division
+    },
+    {
+        "cast_int_literal_to_narrower_int",
+        Expr_cast_int_literal_to_narrower_int
+    },
+    {
+        "cast_out_of_range_float_to_int",
+        Expr_cast_out_of_range_float_to_int
     }
 };
 
@@ -24480,7 +24490,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        483,
+        485,
         Expr_testcases,
         2,
         Expr_params

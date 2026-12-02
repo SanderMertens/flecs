@@ -2822,7 +2822,9 @@
                 "vector_add_struct_overlapping_members",
                 "entity_has_func_w_0",
                 "parse_eval_var_type_changed",
-                "int_overflow_shift_and_division"
+                "int_overflow_shift_and_division",
+                "cast_int_literal_to_narrower_int",
+                "cast_out_of_range_float_to_int"
             ]
         }, {
             "id": "ExprAst",

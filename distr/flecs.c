@@ -109258,10 +109258,31 @@ FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint8_t)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint16_t)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint32_t)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint64_t)
-FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, float)
-FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, double)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, bool)
 
+#define FLECS_EXPR_CAST_INT(S, D, MIN, MAX)\
+static void flecs_expr_cast_##S##_##D(void *dst, const void *src) {\
+    S v = *(const S*)src;\
+    *(D*)dst = (D)(!(v > (S)MIN) ? (v < 0 ? MIN : 0) : v >= (S)MAX ? MAX : (D)v);\
+}
+
+#define FLECS_EXPR_CAST_FLOAT(S)\
+    FLECS_EXPR_CAST_INT(S, int8_t, INT8_MIN, INT8_MAX)\
+    FLECS_EXPR_CAST_INT(S, int16_t, INT16_MIN, INT16_MAX)\
+    FLECS_EXPR_CAST_INT(S, int32_t, INT32_MIN, INT32_MAX)\
+    FLECS_EXPR_CAST_INT(S, int64_t, INT64_MIN, INT64_MAX)\
+    FLECS_EXPR_CAST_INT(S, uint8_t, 0, UINT8_MAX)\
+    FLECS_EXPR_CAST_INT(S, uint16_t, 0, UINT16_MAX)\
+    FLECS_EXPR_CAST_INT(S, uint32_t, 0, UINT32_MAX)\
+    FLECS_EXPR_CAST_INT(S, uint64_t, 0, UINT64_MAX)\
+    FLECS_EXPR_CAST(S, float)\
+    FLECS_EXPR_CAST(S, double)
+
+FLECS_EXPR_CAST_FLOAT(float)
+FLECS_EXPR_CAST_FLOAT(double)
+
+#undef FLECS_EXPR_CAST_FLOAT
+#undef FLECS_EXPR_CAST_INT
 #undef FLECS_EXPR_CAST
 #define FLECS_EXPR_CAST_ENTRY(S, D) flecs_expr_cast_##S##_##D,
 
@@ -112312,16 +112333,6 @@ static int flecs_expr_fold_eval(
             &(ecs_value_t){ .type = left->node.type, .ptr = left->ptr },
             &(ecs_value_t){ .type = right->node.type, .ptr = right->ptr },
             result->ptr, binary->operator);
-    } else if (node->kind == EcsExprCastNumber) {
-        ecs_expr_value_node_t *src = (ecs_expr_value_node_t*)
-            ((ecs_expr_cast_t*)node)->expr;
-        ecs_meta_cursor_t cur = ecs_meta_cursor(
-            script->world, node->type, value.ptr);
-        ret = ecs_meta_set_value(&cur,
-            &(ecs_value_t){ .type = src->node.type, .ptr = src->ptr });
-        if (ret) {
-            flecs_expr_visit_error(script, node, "failed to assign value");
-        }
     } else {
         ret = flecs_expr_visit_eval(script, node, desc, &value);
     }
