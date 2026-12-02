@@ -26930,6 +26930,27 @@ void Eval_script_init_wo_code(void) {
     });
 }
 
+void Eval_component_larger_than_stack(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Big(v: array(f64, 2000000))"
+    LINE "e { Big: {} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t big = ecs_lookup(world, "Big");
+    test_assert(big != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const double *v = ecs_get_id(world, e, big);
+    test_assert(v != NULL);
+    test_assert(v[0] == 0);
+    test_assert(v[1999999] == 0);
+
+    ecs_fini(world);
+}
+
 void Eval_set_component_size_in_use(void) {
     ecs_world_t *world = ecs_init();
 
