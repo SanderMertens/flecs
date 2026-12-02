@@ -849,7 +849,9 @@
                 "qualified_enum_constant_compare_w_int",
                 "qualified_enum_constant_as_index",
                 "entity_as_index",
-                "entity_as_index_in_export_const"
+                "entity_as_index_in_export_const",
+                "const_w_conditional_initializers",
+                "const_w_conditional_value_and_initializer"
             ]
         }, {
             "id": "Collection",

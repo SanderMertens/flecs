@@ -72281,6 +72281,53 @@ static const char* flecs_script_parse_type_dims(
     } while (true);
 }
 
+static bool flecs_script_has_initializer_case(
+    ecs_expr_match_t *node)
+{
+    ecs_expr_match_element_t *elems = ecs_vec_first(&node->elements);
+    int32_t i, count = ecs_vec_count(&node->elements);
+    for (i = 0; i < count; i ++) {
+        ecs_expr_node_t *expr = elems[i].expr;
+        if (expr && (expr->kind == EcsExprInitializer ||
+            expr->kind == EcsExprEmptyInitializer))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* A value without braces that is a single conditional expression with an
+ * initializer case produces a value of the variable type, like a match
+ * expression does, instead of a value for its first member. */
+static ecs_expr_node_t* flecs_script_implicit_value(
+    ecs_parser_t *parser,
+    ecs_expr_node_t *init)
+{
+    if (init->kind != EcsExprInitializer) {
+        return init;
+    }
+
+    ecs_expr_initializer_t *node = (ecs_expr_initializer_t*)init;
+    if (ecs_vec_count(&node->elements) != 1) {
+        return init;
+    }
+
+    ecs_expr_initializer_element_t *elem = ecs_vec_first(&node->elements);
+    if (elem->member || elem->key || !elem->value ||
+        elem->value->kind != EcsExprMatch ||
+        !flecs_script_has_initializer_case((ecs_expr_match_t*)elem->value))
+    {
+        return init;
+    }
+
+    ecs_expr_node_t *value = elem->value;
+    elem->value = NULL;
+    flecs_expr_visit_free(&parser->script->pub, init);
+    return value;
+}
+
 static const char* flecs_script_parse_var(
     ecs_parser_t *parser,
     const char *pos,
@@ -72387,7 +72434,8 @@ static const char* flecs_script_parse_var(
                 )
 
                 Initializer('\n',
-                    var->expr = INITIALIZER;
+                    var->expr = flecs_script_implicit_value(
+                        parser, INITIALIZER);
                     EndOfRule;
                 )
             }

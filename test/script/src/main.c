@@ -843,6 +843,8 @@ void Eval_qualified_enum_constant_compare_w_int(void);
 void Eval_qualified_enum_constant_as_index(void);
 void Eval_entity_as_index(void);
 void Eval_entity_as_index_in_export_const(void);
+void Eval_const_w_conditional_initializers(void);
+void Eval_const_w_conditional_value_and_initializer(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8248,6 +8250,14 @@ bake_test_case Eval_testcases[] = {
     {
         "entity_as_index_in_export_const",
         Eval_entity_as_index_in_export_const
+    },
+    {
+        "const_w_conditional_initializers",
+        Eval_const_w_conditional_initializers
+    },
+    {
+        "const_w_conditional_value_and_initializer",
+        Eval_const_w_conditional_value_and_initializer
     }
 };
 
@@ -24381,7 +24391,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        833,
+        835,
         Eval_testcases,
         1,
         Eval_params
