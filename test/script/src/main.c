@@ -836,6 +836,13 @@ void Eval_fini_w_prefab_hierarchy_w_inherited_child(void);
 void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
+void Eval_qualified_enum_constant_w_enum_type(void);
+void Eval_qualified_enum_constant_wo_type(void);
+void Eval_qualified_enum_constant_w_entity_type(void);
+void Eval_qualified_enum_constant_compare_w_int(void);
+void Eval_qualified_enum_constant_as_index(void);
+void Eval_entity_as_index(void);
+void Eval_entity_as_index_in_export_const(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8211,6 +8218,34 @@ bake_test_case Eval_testcases[] = {
     {
         "typed_var_w_newline_after_assign",
         Eval_typed_var_w_newline_after_assign
+    },
+    {
+        "qualified_enum_constant_w_enum_type",
+        Eval_qualified_enum_constant_w_enum_type
+    },
+    {
+        "qualified_enum_constant_wo_type",
+        Eval_qualified_enum_constant_wo_type
+    },
+    {
+        "qualified_enum_constant_w_entity_type",
+        Eval_qualified_enum_constant_w_entity_type
+    },
+    {
+        "qualified_enum_constant_compare_w_int",
+        Eval_qualified_enum_constant_compare_w_int
+    },
+    {
+        "qualified_enum_constant_as_index",
+        Eval_qualified_enum_constant_as_index
+    },
+    {
+        "entity_as_index",
+        Eval_entity_as_index
+    },
+    {
+        "entity_as_index_in_export_const",
+        Eval_entity_as_index_in_export_const
     }
 };
 
@@ -24336,7 +24371,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        826,
+        833,
         Eval_testcases,
         1,
         Eval_params

@@ -1792,14 +1792,15 @@ error:
 
 static int flecs_expr_constant_identifier_visit_type(
     ecs_script_t *script,
-    ecs_expr_identifier_t *node)
+    ecs_expr_identifier_t *node,
+    const char *constant)
 {
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, node->node.type);
 
     ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
         script->world, node->node.type, &result->storage.u64);
-    if (ecs_meta_set_string(&expr_cur, node->value)) {
+    if (ecs_meta_set_string(&expr_cur, constant)) {
         flecs_expr_visit_free(script, (ecs_expr_node_t*)result);
         goto error;
     }
@@ -1810,6 +1811,28 @@ static int flecs_expr_constant_identifier_visit_type(
     return 0;
 error:
     return -1;
+}
+
+static ecs_entity_t flecs_expr_constant_type(
+    ecs_world_t *world,
+    ecs_entity_t constant)
+{
+    if (!ecs_has_id(world, constant, EcsConstant) &&
+        !ecs_has_pair(world, constant, EcsConstant, EcsWildcard))
+    {
+        return 0;
+    }
+
+    ecs_entity_t type = ecs_get_parent(world, constant);
+    if (!type) {
+        return 0;
+    }
+
+    if (!ecs_has(world, type, EcsEnum) && !ecs_has(world, type, EcsBitmask)) {
+        return 0;
+    }
+
+    return type;
 }
 
 static bool flecs_expr_is_entity_type(
@@ -2020,7 +2043,8 @@ static int flecs_expr_identifier_visit_type(
          * to regular lookup so variables can be used in enum/bitmask
          * contexts. */
         node->node.type = type;
-        return flecs_expr_constant_identifier_visit_type(script, node);
+        return flecs_expr_constant_identifier_visit_type(
+            script, node, node->value);
     }
 
     flecs_script_symbol_t symbol;
@@ -2070,7 +2094,19 @@ static int flecs_expr_identifier_visit_type(
         }
 
         bool is_opaque = false;
-        if (!type || type == ecs_id(ecs_value_t)) {
+        bool untyped = !type || type == ecs_id(ecs_value_t);
+        if (e && !is_slot && (untyped ||
+            !flecs_expr_is_entity_type(world, type, &is_opaque)))
+        {
+            ecs_entity_t constant_type = flecs_expr_constant_type(world, e);
+            if (constant_type) {
+                node->node.type = constant_type;
+                return flecs_expr_constant_identifier_visit_type(
+                    script, node, ecs_get_name(world, e));
+            }
+        }
+
+        if (untyped) {
             type = ecs_id(ecs_entity_t);
         } else if (!flecs_expr_is_entity_type(world, type, &is_opaque)) {
             flecs_expr_visit_error(script, node,
@@ -4006,9 +4042,22 @@ static int flecs_expr_element_visit_type(
         index_cur = ecs_meta_cursor(world, index_type, NULL);
     }
 
-    if (flecs_expr_visit_type_priv(script, &node->index, &index_cur, desc) ||
-        flecs_expr_cast_to(script, &node->index, index_type))
+    if (flecs_expr_visit_type_priv(script, &node->index, &index_cur, desc)) {
+        goto error;
+    }
+
+    ecs_entity_t actual_index_type = node->index->type;
+    if (!is_map && !flecs_expr_is_type_number(actual_index_type) &&
+        !ecs_has(world, actual_index_type, EcsEnum) &&
+        !ecs_has(world, actual_index_type, EcsBitmask))
     {
+        flecs_expr_visit_error(script, node,
+            "index of type '%s' is not a number",
+            flecs_errstr(ecs_get_path(world, actual_index_type)));
+        goto error;
+    }
+
+    if (flecs_expr_cast_to(script, &node->index, index_type)) {
         goto error;
     }
 

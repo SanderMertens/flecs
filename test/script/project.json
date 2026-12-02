@@ -842,7 +842,14 @@
                 "fini_w_prefab_hierarchy_w_inherited_child",
                 "typed_var_w_multiline_binary_expr",
                 "typed_var_w_multiline_conditional",
-                "typed_var_w_newline_after_assign"
+                "typed_var_w_newline_after_assign",
+                "qualified_enum_constant_w_enum_type",
+                "qualified_enum_constant_wo_type",
+                "qualified_enum_constant_w_entity_type",
+                "qualified_enum_constant_compare_w_int",
+                "qualified_enum_constant_as_index",
+                "entity_as_index",
+                "entity_as_index_in_export_const"
             ]
         }, {
             "id": "Collection",

@@ -26322,3 +26322,137 @@ void Eval_typed_var_w_newline_after_assign(void) {
 
     ecs_fini(world);
 }
+
+void Eval_qualified_enum_constant_w_enum_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.meta"
+    LINE "enum Room(Bridge, Engineering, Reactor)"
+    LINE "export const v: Room = Room.Reactor";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t room = ecs_lookup(world, "Room");
+    test_assert(room != 0);
+
+    ecs_value_t value = ecs_const_var_get(world, ecs_lookup(world, "v"));
+    test_uint(value.type, room);
+    test_int(*(int32_t*)value.ptr, 2);
+
+    ecs_fini(world);
+}
+
+void Eval_qualified_enum_constant_wo_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.meta"
+    LINE "enum Room(Bridge, Engineering, Reactor)"
+    LINE "export const v = Room.Reactor";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t room = ecs_lookup(world, "Room");
+    test_assert(room != 0);
+
+    ecs_value_t value = ecs_const_var_get(world, ecs_lookup(world, "v"));
+    test_uint(value.type, room);
+    test_int(*(int32_t*)value.ptr, 2);
+
+    ecs_fini(world);
+}
+
+void Eval_qualified_enum_constant_w_entity_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.meta"
+    LINE "enum Room(Bridge, Engineering, Reactor)"
+    LINE "export const v: entity = Room.Reactor";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t reactor = ecs_lookup(world, "Room.Reactor");
+    test_assert(reactor != 0);
+
+    ecs_value_t value = ecs_const_var_get(world, ecs_lookup(world, "v"));
+    test_uint(value.type, ecs_id(ecs_entity_t));
+    test_uint(*(ecs_entity_t*)value.ptr, reactor);
+
+    ecs_fini(world);
+}
+
+void Eval_qualified_enum_constant_compare_w_int(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.meta"
+    LINE "enum Room(Bridge, Engineering, Reactor)"
+    LINE "const i = 2"
+    LINE "export const v = i == Room.Reactor";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t value = ecs_const_var_get(world, ecs_lookup(world, "v"));
+    test_uint(value.type, ecs_id(ecs_bool_t));
+    test_bool(*(bool*)value.ptr, true);
+
+    ecs_fini(world);
+}
+
+void Eval_qualified_enum_constant_as_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.meta"
+    LINE "enum Room(Bridge, Engineering, Reactor)"
+    LINE "export const names: string[] = [\"bridge\", \"engineering\", \"reactor\"]"
+    LINE "export const v = names[Room.Reactor]";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t value = ecs_const_var_get(world, ecs_lookup(world, "v"));
+    test_uint(value.type, ecs_id(ecs_string_t));
+    test_str(*(char**)value.ptr, "reactor");
+
+    ecs_fini(world);
+}
+
+void Eval_entity_as_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const names: string[] = [\"a\", \"b\"]"
+    LINE "Foo {}"
+    LINE "const v = names[Foo]";
+
+    ecs_log_set_level(-4);
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_int(result.line, 3);
+    ecs_os_free(result.error);
+
+    ecs_fini(world);
+}
+
+void Eval_entity_as_index_in_export_const(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "export const names: string[] = [\"a\", \"b\"]"
+            LINE "Foo {}"
+            LINE "export const v = names[Foo]",
+        .ir = ir_desc.ir
+    });
+    test_assert(s != 0);
+
+    const EcsScript *sc = ecs_get(world, s, EcsScript);
+    test_assert(sc != NULL);
+    test_assert(sc->error != NULL);
+    test_assert(strstr(sc->error, "3:") != NULL);
+
+    ecs_fini(world);
+}
