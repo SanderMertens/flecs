@@ -2237,3 +2237,20 @@ void Serialized_ops_struct_w_map(void) {
 
     ecs_fini(world);
 }
+
+void Serialized_ops_exponential_nested_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_id(ecs_i32_t);
+    for (int i = 0; i < 20; i ++) {
+        ecs_log_set_level(-4);
+        t = ecs_struct_init(world, &(ecs_struct_desc_t){
+            .members = {{"a", t}, {"b", t}}
+        });
+        test_assert(t != 0);
+    }
+
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}

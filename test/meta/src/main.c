@@ -390,6 +390,7 @@ void Serialized_ops_struct_w_enum(void);
 void Serialized_ops_missing_metatype(void);
 void Serialized_ops_map(void);
 void Serialized_ops_struct_w_map(void);
+void Serialized_ops_exponential_nested_struct(void);
 
 // Testsuite 'Cursor'
 void Cursor_set_value_enum_u8_underlying(void);
@@ -3190,6 +3191,10 @@ bake_test_case Serialized_testcases[] = {
     {
         "ops_struct_w_map",
         Serialized_ops_struct_w_map
+    },
+    {
+        "ops_exponential_nested_struct",
+        Serialized_ops_exponential_nested_struct
     }
 };
 
@@ -8488,7 +8493,7 @@ static bake_test_suite suites[] = {
         "Serialized",
         NULL,
         NULL,
-        64,
+        65,
         Serialized_testcases
     },
     {
