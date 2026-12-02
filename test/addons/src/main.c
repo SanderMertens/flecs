@@ -611,6 +611,7 @@ void Rest_get_world_stats_missing_period(void);
 void Rest_query_invalid_offset_limit(void);
 void Rest_error_escapes_json(void);
 void Rest_command_history_offset_overflow(void);
+void Rest_component_endpoint_errors(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2970,6 +2971,10 @@ bake_test_case Rest_testcases[] = {
     {
         "command_history_offset_overflow",
         Rest_command_history_offset_overflow
+    },
+    {
+        "component_endpoint_errors",
+        Rest_component_endpoint_errors
     }
 };
 
@@ -3434,7 +3439,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        90,
+        91,
         Rest_testcases
     },
     {
