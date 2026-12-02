@@ -112,6 +112,13 @@ bool flecs_string_is_interpolated(
 char* flecs_string_escape(
     char *str);
 
+bool flecs_expr_is_literal(
+    const ecs_expr_node_t *node);
+
+bool flecs_expr_initializer_is_dynamic(
+    const ecs_world_t *world,
+    ecs_entity_t type);
+
 bool flecs_value_is_0(
     const ecs_value_t *value);
 

@@ -616,6 +616,44 @@ char* flecs_string_escape(
     return out + 1;
 }
 
+bool flecs_expr_is_literal(
+    const ecs_expr_node_t *node)
+{
+    switch(node->kind) {
+    case EcsExprValue:
+    case EcsExprEmptyInitializer:
+        return true;
+    case EcsExprInitializer: {
+        const ecs_expr_initializer_t *init =
+            (const ecs_expr_initializer_t*)node;
+        const ecs_expr_initializer_element_t *elems =
+            ecs_vec_first(&init->elements);
+        int32_t i, count = ecs_vec_count(&init->elements);
+        for (i = 0; i < count; i ++) {
+            if (elems[i].key && !flecs_expr_is_literal(elems[i].key)) {
+                return false;
+            }
+
+            if (!flecs_expr_is_literal(elems[i].value)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    case EcsExprCast:
+    case EcsExprCastNumber:
+        return flecs_expr_is_literal(((const ecs_expr_cast_t*)node)->expr);
+    case EcsExprUnary:
+        return flecs_expr_is_literal(((const ecs_expr_unary_t*)node)->expr);
+    case EcsExprBinary:
+        return flecs_expr_is_literal(((const ecs_expr_binary_t*)node)->left) &&
+            flecs_expr_is_literal(((const ecs_expr_binary_t*)node)->right);
+    default:
+        return false;
+    }
+}
+
 bool flecs_value_is_0(
     const ecs_value_t *value)
 {

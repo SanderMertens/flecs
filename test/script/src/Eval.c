@@ -26605,3 +26605,36 @@ void Eval_multiline_collection_literal_as_right_operand(void) {
 
     ecs_fini(world);
 }
+
+void Eval_export_const_from_local_const_collection(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "template Holder {"
+    LINE "  prop items: i32[] = []"
+    LINE "}"
+    LINE "const a: i32[] = [1, 2]"
+    LINE "export const v: i32[] = a + [3]"
+    LINE "export const h: Holder = {items: a}"
+    LINE "Foo { Position: {v.count() * 10 + h.items.count(), v[2] * 100 + h.items[1]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "Foo");
+    test_assert(foo != 0);
+
+    const Position *ptr = ecs_get(world, foo, Position);
+    test_assert(ptr != NULL);
+    test_int(ptr->x, 32);
+    test_int(ptr->y, 302);
+
+    ecs_fini(world);
+}

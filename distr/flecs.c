@@ -50185,6 +50185,13 @@ bool flecs_string_is_interpolated(
 char* flecs_string_escape(
     char *str);
 
+bool flecs_expr_is_literal(
+    const ecs_expr_node_t *node);
+
+bool flecs_expr_initializer_is_dynamic(
+    const ecs_world_t *world,
+    ecs_entity_t type);
+
 bool flecs_value_is_0(
     const ecs_value_t *value);
 
@@ -105447,6 +105454,16 @@ static int flecs_script_type_const(
         ecs_ptr_copy_w_type_info(
             t->v->world, ti, var->value.ptr, value->ptr);
         var->owned = true;
+    } else if (flecs_expr_is_literal(node->expr)) {
+        const ecs_type_info_t *ti = var->type_info;
+        var->value.ptr = flecs_stack_calloc(
+            &t->v->r->stack, ti->size, ti->alignment);
+        flecs_type_info_ctor(var->value.ptr, 1, ti);
+        var->owned = true;
+        ecs_value_t value = { .type = type, .ptr = var->value.ptr };
+        if (flecs_script_eval_expr(t->v, &node->expr, &value)) {
+            return -1;
+        }
     }
 
     return 0;
@@ -110422,6 +110439,44 @@ char* flecs_string_escape(
     return out + 1;
 }
 
+bool flecs_expr_is_literal(
+    const ecs_expr_node_t *node)
+{
+    switch(node->kind) {
+    case EcsExprValue:
+    case EcsExprEmptyInitializer:
+        return true;
+    case EcsExprInitializer: {
+        const ecs_expr_initializer_t *init =
+            (const ecs_expr_initializer_t*)node;
+        const ecs_expr_initializer_element_t *elems =
+            ecs_vec_first(&init->elements);
+        int32_t i, count = ecs_vec_count(&init->elements);
+        for (i = 0; i < count; i ++) {
+            if (elems[i].key && !flecs_expr_is_literal(elems[i].key)) {
+                return false;
+            }
+
+            if (!flecs_expr_is_literal(elems[i].value)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    case EcsExprCast:
+    case EcsExprCastNumber:
+        return flecs_expr_is_literal(((const ecs_expr_cast_t*)node)->expr);
+    case EcsExprUnary:
+        return flecs_expr_is_literal(((const ecs_expr_unary_t*)node)->expr);
+    case EcsExprBinary:
+        return flecs_expr_is_literal(((const ecs_expr_binary_t*)node)->left) &&
+            flecs_expr_is_literal(((const ecs_expr_binary_t*)node)->right);
+    default:
+        return false;
+    }
+}
+
 bool flecs_value_is_0(
     const ecs_value_t *value)
 {
@@ -113246,7 +113301,9 @@ static int flecs_expr_variable_visit_fold(
     ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(var->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
 
-    if (var->is_const && var->value.ptr) {
+    if (var->is_const && var->value.ptr &&
+        !flecs_expr_initializer_is_dynamic(script->world, var->value.type))
+    {
         flecs_visit_fold_replace_copy(script, node_ptr, var->value.ptr);
     }
 
@@ -115202,8 +115259,8 @@ error:
 
 /* Dynamic initializers use the cursor API to assign values, and are used for 
  * any type where a simple list of offsets into fields doesn't work. */
-static bool flecs_expr_initializer_is_dynamic(
-    ecs_world_t *world,
+bool flecs_expr_initializer_is_dynamic(
+    const ecs_world_t *world,
     ecs_entity_t type)
 {
     const EcsType *t = ecs_get(world, type, EcsType);

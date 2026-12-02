@@ -1751,6 +1751,16 @@ static int flecs_script_type_const(
         ecs_ptr_copy_w_type_info(
             t->v->world, ti, var->value.ptr, value->ptr);
         var->owned = true;
+    } else if (flecs_expr_is_literal(node->expr)) {
+        const ecs_type_info_t *ti = var->type_info;
+        var->value.ptr = flecs_stack_calloc(
+            &t->v->r->stack, ti->size, ti->alignment);
+        flecs_type_info_ctor(var->value.ptr, 1, ti);
+        var->owned = true;
+        ecs_value_t value = { .type = type, .ptr = var->value.ptr };
+        if (flecs_script_eval_expr(t->v, &node->expr, &value)) {
+            return -1;
+        }
     }
 
     return 0;

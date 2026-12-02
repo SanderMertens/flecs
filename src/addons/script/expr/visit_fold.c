@@ -288,7 +288,9 @@ static int flecs_expr_variable_visit_fold(
     ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(var->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
 
-    if (var->is_const && var->value.ptr) {
+    if (var->is_const && var->value.ptr &&
+        !flecs_expr_initializer_is_dynamic(script->world, var->value.type))
+    {
         flecs_visit_fold_replace_copy(script, node_ptr, var->value.ptr);
     }
 

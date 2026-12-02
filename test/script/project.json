@@ -854,7 +854,8 @@
                 "const_w_conditional_value_and_initializer",
                 "member_initializer_for_enum_component",
                 "typed_var_w_newline_in_parens_of_conditional_branch",
-                "multiline_collection_literal_as_right_operand"
+                "multiline_collection_literal_as_right_operand",
+                "export_const_from_local_const_collection"
             ]
         }, {
             "id": "Collection",

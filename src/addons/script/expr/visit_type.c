@@ -978,8 +978,8 @@ error:
 
 /* Dynamic initializers use the cursor API to assign values, and are used for 
  * any type where a simple list of offsets into fields doesn't work. */
-static bool flecs_expr_initializer_is_dynamic(
-    ecs_world_t *world,
+bool flecs_expr_initializer_is_dynamic(
+    const ecs_world_t *world,
     ecs_entity_t type)
 {
     const EcsType *t = ecs_get(world, type, EcsType);
