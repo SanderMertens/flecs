@@ -3510,6 +3510,7 @@ void Query_reactive_bind_src(void);
 void Query_reactive_bind_first(void);
 void Query_comments_and_strings(void);
 void Query_nested_braces(void);
+void Query_update_script_w_query(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
@@ -18778,6 +18779,10 @@ bake_test_case Query_testcases[] = {
     {
         "nested_braces",
         Query_nested_braces
+    },
+    {
+        "update_script_w_query",
+        Query_update_script_w_query
     }
 };
 
@@ -24673,7 +24678,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        52,
+        53,
         Query_testcases,
         1,
         Query_params

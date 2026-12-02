@@ -1407,3 +1407,15 @@ void Query_nested_braces(void) {
 
     ecs_fini(world);
 }
+
+void Query_update_script_w_query(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = "query q { (flecs.core.ChildOf, $p) }", .ir = ir_enabled });
+    test_assert(s != 0);
+    test_assert(ecs_script_update(world, s, 0, "x {}") == 0);
+    test_assert(ecs_lookup(world, "x") != 0);
+
+    ecs_fini(world);
+}
