@@ -549,8 +549,6 @@ static void flecs_irc_compile_expr(
         ecs_expr_variable_t *n = (ecs_expr_variable_t*)node;
         op = flecs_irc_emit(c, EcsIrLoadGlobal, dst, 0, 0, node);
         flecs_irc_op(c, op)->imm.entity = n->global;
-        flecs_irc_op(c, op)->flags =
-            n->global_component == ecs_id(EcsScriptMutVar) ? EcsIrGlobalMut : 0;
         return;
     }
     case EcsExprFunction:

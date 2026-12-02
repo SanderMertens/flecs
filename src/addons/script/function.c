@@ -216,7 +216,9 @@ ecs_value_t flecs_script_global_var_get(
     ecs_entity_t entity,
     ecs_id_t *component)
 {
-    const EcsScriptConstVar *cv = ecs_get(world, entity, EcsScriptConstVar);
+    bool alive = ecs_is_alive(world, entity);
+    const EcsScriptConstVar *cv = alive
+        ? ecs_get(world, entity, EcsScriptConstVar) : NULL;
     if (cv) {
         if (component) {
             component[0] = ecs_id(EcsScriptConstVar);
@@ -225,7 +227,8 @@ ecs_value_t flecs_script_global_var_get(
         return cv->value;
     }
 
-    const EcsScriptMutVar *mv = ecs_get(world, entity, EcsScriptMutVar);
+    const EcsScriptMutVar *mv = alive
+        ? ecs_get(world, entity, EcsScriptMutVar) : NULL;
     if (mv) {
         if (component) {
             component[0] = ecs_id(EcsScriptMutVar);
