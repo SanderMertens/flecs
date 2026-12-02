@@ -13305,14 +13305,22 @@ static void flecs_emit_forward(
     ecs_assert(cr->pair != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_reachable_cache_t *rc = &cr->pair->reachable;
 
-    flecs_reachable_cache_ensure(world, cr, 0,
-        it->event == EcsOnAdd || it->event == EcsOnRemove);
+    bool validate = it->event == EcsOnAdd || it->event == EcsOnRemove;
+    flecs_reachable_cache_ensure(world, cr, 0, validate);
 
     ecs_entity_t trav = ECS_PAIR_FIRST(cr->id);
     ecs_reachable_elem_t *elems = ecs_vec_first_t(&rc->ids,
         ecs_reachable_elem_t);
     int32_t i, count = ecs_vec_count(&rc->ids);
     for (i = 0; i < count; i ++) {
+        if (rc->current != rc->generation) {
+            flecs_reachable_cache_ensure(world, cr, 0, validate);
+            elems = ecs_vec_first_t(&rc->ids, ecs_reachable_elem_t);
+            if (i >= (count = ecs_vec_count(&rc->ids))) {
+                break;
+            }
+        }
+
         ecs_reachable_elem_t *elem = &elems[i];
         const ecs_table_record_t *tr = elem->tr;
         ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -13345,6 +13353,14 @@ static void flecs_emit_forward(
                 ecs_reachable_elem_t);
             count = ecs_vec_count(&rc->ids);
             for (i = 0; i < count; i ++) {
+                if (rc->current != rc->generation) {
+                    flecs_reachable_cache_ensure(world, cr, 0, validate);
+                    elems = ecs_vec_first_t(&rc->ids, ecs_reachable_elem_t);
+                    if (i >= (count = ecs_vec_count(&rc->ids))) {
+                        break;
+                    }
+                }
+
                 ecs_reachable_elem_t *elem = &elems[i];
                 const ecs_table_record_t *tr = elem->tr;
                 ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
