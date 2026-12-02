@@ -483,7 +483,7 @@ int flecs_json_serialize_iter_result(
                         if (flecs_entity_to_json_buf(
                             world, parent, buf, desc, ser_ctx)) 
                         {
-                            return -1;
+                            goto error;
                         }
 
                         flecs_json_mark_serialized(parent, ser_ctx);
