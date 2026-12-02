@@ -90,6 +90,7 @@ struct ecs_world_t {
     ecs_component_record_t *cr_isa_wildcard;
     ecs_component_record_t *cr_childof_0;
     ecs_component_record_t *cr_childof_wildcard;
+    ecs_component_record_t *cr_identifier_name;
 
     /* Head of list that points to all non-fragmenting component ids */
     ecs_component_record_t *cr_non_fragmenting_head;

@@ -521,12 +521,8 @@ int32_t flecs_relation_depth(
 {
     if (r == EcsChildOf) {
         if (table->flags & EcsTableHasChildOf) {
-            ecs_component_record_t *cr_wc = world->cr_childof_wildcard;
-            const ecs_table_record_t *tr_wc = 
-                flecs_component_get_table(cr_wc, table);
-            ecs_assert(tr_wc != NULL, ECS_INTERNAL_ERROR, NULL);
-            const ecs_table_record_t *tr = &table->_->records[tr_wc->index];
-            ecs_component_record_t *cr = tr->hdr.cr;
+            ecs_component_record_t *cr = flecs_table_get_childof_cr(
+                world, table);
             ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
             ecs_assert(cr->pair != NULL, ECS_INTERNAL_ERROR, NULL);
             return cr->pair->depth;
