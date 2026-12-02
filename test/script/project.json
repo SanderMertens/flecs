@@ -3567,7 +3567,8 @@
                 "reactive_bind_src",
                 "reactive_bind_first",
                 "comments_and_strings",
-                "nested_braces"
+                "nested_braces",
+                "many_queries_after_large_prefix"
             ]
         }, {
             "id": "Reactivity",

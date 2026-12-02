@@ -1407,3 +1407,43 @@ void Query_nested_braces(void) {
 
     ecs_fini(world);
 }
+
+static ecs_os_api_malloc_t query_prev_malloc;
+static int32_t query_large_malloc_count;
+
+static void* query_count_large_malloc(ecs_size_t size) {
+    if (size >= 64 * 1024) {
+        query_large_malloc_count ++;
+    }
+    return query_prev_malloc(size);
+}
+
+void Query_many_queries_after_large_prefix(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    query_prev_malloc = os_api.malloc_;
+    os_api.malloc_ = query_count_large_malloc;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_strbuf_appendstr(&buf, "tag Tag\n//");
+    for (int i = 0; i < 64 * 1024; i ++) {
+        ecs_strbuf_appendch(&buf, 'x');
+    }
+    ecs_strbuf_appendch(&buf, '\n');
+    for (int i = 0; i < 16; i ++) {
+        ecs_strbuf_append(&buf, "query q%d { Tag }\n", i);
+    }
+    char *code = ecs_strbuf_get(&buf);
+
+    query_large_malloc_count = 0;
+    ecs_script_t *script = ecs_script_parse(world, NULL, code, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_assert(query_large_malloc_count < 16);
+
+    ecs_script_free(script);
+    ecs_os_free(code);
+    ecs_fini(world);
+}

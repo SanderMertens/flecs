@@ -15,6 +15,7 @@ int flecs_terms_parse_at(
     const char *name,
     const char *code,
     const char *expr,
+    const char *end,
     char *token_buffer,
     ecs_size_t token_buffer_size,
     ecs_term_t *terms,
