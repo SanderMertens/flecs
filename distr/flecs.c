@@ -60466,7 +60466,10 @@ static int flecs_meta_add_bitmask_constant(
         v = *vptr;
     } else {
         uint64_t constant = 0;
-        flecs_meta_find_constant(world, constants, value, &constant);
+        if (flecs_meta_find_constant(world, constants, value, &constant)) {
+            ecs_err("unresolved bitmask constant '%s'", value);
+            return -1;
+        }
         v = (uint32_t)constant;
     }
 

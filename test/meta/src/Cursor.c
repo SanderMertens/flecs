@@ -9838,3 +9838,36 @@ void Cursor_value_component_lifecycle(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_map_bitmask_i32_invalid_constant(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t b = ecs_bitmask_init(world, &(ecs_bitmask_desc_t){
+        .entity = ecs_entity(world, {.name = "Toppings"}),
+        .constants = {
+            {"Lettuce"}, {"Bacon"}, {"Tomato"}
+        }
+    });
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .key_type = b,
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_map_t value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &value);
+
+    test_int(0, ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_meta_member(&cur, "Yellow"));
+    test_assert(0 != ecs_meta_member(&cur, "Lettuce|Yellow"));
+    test_int(0, ecs_meta_pop(&cur));
+
+    test_int(ecs_map_count(&value), 0);
+
+    ecs_map_fini(&value);
+
+    ecs_fini(world);
+}

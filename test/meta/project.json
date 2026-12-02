@@ -626,6 +626,7 @@
                 "map_enum_i32",
                 "map_enum_i32_invalid_constant",
                 "map_bitmask_i32",
+                "map_bitmask_i32_invalid_constant",
                 "map_i64_enum_underlying_i8",
                 "map_i64_enum_underlying_i16",
                 "map_i64_enum_underlying_i32",
