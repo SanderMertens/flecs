@@ -513,7 +513,8 @@ void ecs_on_set(EcsIdentifier)(
                     cur->index_hash = hash;
                     cur->index = index;
                 }
-            } else if (!flecs_name_index_update_name(index, e, hash, name) &&
+            } else if (hash &&
+                !flecs_name_index_update_name(index, e, hash, name) &&
                 kind == EcsName)
             {
                 flecs_name_index_ensure(index, e, name, len, hash);

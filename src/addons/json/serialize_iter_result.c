@@ -367,8 +367,6 @@ bool flecs_json_serialize_iter_this(
     flecs_json_memberl(buf, "name");
     if (this_data->names) {
         if (this_data->table) {
-            ecs_assert(this_data->names[row].value != NULL, 
-                ECS_INTERNAL_ERROR, NULL);
             flecs_json_string_escape_ctrl(buf, this_data->names[row].value);
         }
     } else {
@@ -408,8 +406,6 @@ bool flecs_json_serialize_iter_this(
         } else {
             flecs_json_memberl(buf, "label");
             if (this_data->names) {
-                ecs_assert(this_data->names[row].value != NULL, 
-                    ECS_INTERNAL_ERROR, NULL);
                 flecs_json_string_escape_ctrl(buf, this_data->names[row].value);
             } else {
                 ecs_strbuf_appendlit(buf, "\"#");
