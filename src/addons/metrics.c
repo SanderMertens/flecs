@@ -418,7 +418,11 @@ static void UpdateCountTargets(ecs_iter_t *it) {
                 source->entity = tgt;
             }
 
-            EcsMetricValue *value = ecs_ensure(world, mi[0], EcsMetricValue);
+            EcsMetricValue *value = ecs_get_mut(world, mi[0], EcsMetricValue);
+            if (!value) {
+                value = ecs_ensure(world, mi[0], EcsMetricValue);
+            }
+
             value->value += (double)ecs_count_id(world, cur->id) * 
                 (double)it->delta_system_time;
         }

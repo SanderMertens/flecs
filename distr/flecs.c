@@ -23343,8 +23343,11 @@ static void flecs_alerts_remove_alert_from_src(
     ecs_entity_t source,
     ecs_entity_t alert)
 {
-    EcsAlertsActive *active = ecs_ensure(
-        world, source, EcsAlertsActive);
+    EcsAlertsActive *active = ecs_get_mut(world, source, EcsAlertsActive);
+    if (!active) {
+        active = ecs_ensure(world, source, EcsAlertsActive);
+    }
+
     ecs_assert(active != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_map_remove(&active->alerts, alert);
 
@@ -23563,10 +23566,10 @@ static void MonitorAlertInstances(ecs_iter_t *it) {
 
     ecs_entity_t parent = ecs_pair_second(world, childof_pair);
     ecs_assert(parent != 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(ecs_has(world, parent, EcsAlert), ECS_INVALID_OPERATION,
+    EcsAlert *alert = ecs_get_mut(world, parent, EcsAlert);
+    ecs_assert(alert != NULL, ECS_INVALID_OPERATION,
         "alert entity does not have Alert component");
 
-    EcsAlert *alert = ecs_ensure(world, parent, EcsAlert);
     const EcsPoly *poly = ecs_get_pair(world, parent, EcsPoly, EcsQuery);
     ecs_assert(poly != NULL, ECS_INVALID_OPERATION, 
         "alert entity does not have (Poly, Query) component");
@@ -27133,7 +27136,11 @@ static void UpdateCountTargets(ecs_iter_t *it) {
                 source->entity = tgt;
             }
 
-            EcsMetricValue *value = ecs_ensure(world, mi[0], EcsMetricValue);
+            EcsMetricValue *value = ecs_get_mut(world, mi[0], EcsMetricValue);
+            if (!value) {
+                value = ecs_ensure(world, mi[0], EcsMetricValue);
+            }
+
             value->value += (double)ecs_count_id(world, cur->id) * 
                 (double)it->delta_system_time;
         }
