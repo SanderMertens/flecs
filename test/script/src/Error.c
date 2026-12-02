@@ -6207,3 +6207,22 @@ void Error_nested_script_too_deep(void) {
 
     ecs_fini(world);
 }
+
+void Error_expr_freed_on_parse_error(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    const char *scripts[] = {
+        "if script { } !",
+        "fn f() { script { } 3 }",
+        "e { Foo[script { } }",
+        "const x: i32[script { } = 0"
+    };
+
+    for (int i = 0; i < 4; i ++) {
+        test_assert(ecs_script_run_w_desc(
+            world, NULL, scripts[i], &ir_desc, NULL) != 0);
+    }
+
+    ecs_fini(world);
+}
