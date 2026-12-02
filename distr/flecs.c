@@ -99599,7 +99599,7 @@ static int flecs_script_set_template_ref(
         return -1;
     }
 
-    void *value = ecs_os_alloca(ti->size);
+    void *value = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
     if (!flecs_type_info_ctor(value, 1, ti)) {
         ecs_os_memset(value, 0, ti->size);
     }
@@ -99611,6 +99611,7 @@ static int flecs_script_set_template_ref(
     }
 
     flecs_type_info_dtor(value, 1, ti);
+    flecs_stack_free(value, ti->size);
     return result;
 }
 
@@ -99876,7 +99877,7 @@ static int flecs_script_eval_component(
          * the entity, which would invalidate a pointer into the component
          * storage while members are still being assigned. */
         ecs_value_t value = {
-            .ptr = ecs_os_alloca(ti->size),
+            .ptr = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment),
             .type = ti->component
         };
 
@@ -99890,12 +99891,12 @@ static int flecs_script_eval_component(
             flecs_type_info_ctor(value.ptr, 1, ti);
         }
 
+        int result = -1;
         if (node->id.interface && v->id_ref && v->id_ref->ptr) {
             if (flecs_script_template_ref_apply(
                 v->world, v->id_ref, ti, value.ptr))
             {
-                flecs_type_info_dtor(value.ptr, 1, ti);
-                return -1;
+                goto done;
             }
         } else if (existing) {
             ecs_ptr_copy_w_type_info(v->world, ti, value.ptr, existing);
@@ -99904,13 +99905,11 @@ static int flecs_script_eval_component(
         if (!src) {
             flecs_script_eval_error(v, node,
                 "cannot set component '%s' on invalid entity", node->id.first);
-            flecs_type_info_dtor(value.ptr, 1, ti);
-            return -1;
+            goto done;
         }
 
         if (flecs_script_eval_expr(v, &node->expr, &value)) {
-            flecs_type_info_dtor(value.ptr, 1, ti);
-            return -1;
+            goto done;
         }
 
         if (node->id.eval == ecs_id(EcsComponent) &&
@@ -99919,19 +99918,27 @@ static int flecs_script_eval_component(
             flecs_script_eval_error(v, node,
                 "cannot change size of component '%s' while in use",
                 flecs_errstr(ecs_get_path(v->world, src)));
-            flecs_type_info_dtor(value.ptr, 1, ti);
-            return -1;
+            goto done;
         }
 
         if (needs_set) {
             ecs_set_id(v->world, src, node->id.eval,
                 flecs_itosize(ti->size), value.ptr);
-            flecs_type_info_dtor(value.ptr, 1, ti);
         } else {
             void *dst = ecs_ensure_id(v->world, src, node->id.eval,
                 flecs_ito(size_t, ti->size));
             flecs_type_info_move_dtor(dst, value.ptr, 1, ti);
             ecs_modified_id(v->world, src, node->id.eval);
+        }
+
+        result = 0;
+done:
+        if (result || needs_set) {
+            flecs_type_info_dtor(value.ptr, 1, ti);
+        }
+        flecs_stack_free(value.ptr, ti->size);
+        if (result) {
+            return -1;
         }
     } else {
         return flecs_script_eval_component_add(v, node, node->id.eval);
