@@ -921,6 +921,7 @@ void DeserializeFromJson_large_string_unterminated_no_leak(void);
 void DeserializeFromJson_large_string_to_int_no_leak(void);
 void DeserializeFromJson_large_member_name_strict_no_leak(void);
 void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void);
+void DeserializeFromJson_error_position_in_desc_expr(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5287,6 +5288,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_large_name_w_unknown_escape_no_leak",
         DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak
+    },
+    {
+        "error_position_in_desc_expr",
+        DeserializeFromJson_error_position_in_desc_expr
     }
 };
 
@@ -8417,7 +8422,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        231,
+        232,
         DeserializeFromJson_testcases
     },
     {

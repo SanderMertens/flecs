@@ -160,10 +160,6 @@ const char* ecs_ptr_from_json(
             if (ecs_meta_set_int(&cur, number) != 0) {
                 goto error;
             }
-        } else if (token_kind == JsonNull) {
-            if (ecs_meta_set_null(&cur) != 0) {
-                goto error;
-            }
         } else if (token_kind == JsonTrue) {
             if (ecs_meta_set_bool(&cur, true) != 0) {
                 goto error;
