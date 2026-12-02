@@ -2776,13 +2776,7 @@ static int flecs_script_eval_cond(
         return -1;
     }
 
-    int result = 0;
-    if (condval.type == ecs_id(ecs_bool_t)) {
-        *cond_out = *(bool*)condval.ptr;
-    } else {
-        result = flecs_script_value_to_bool(v, node, &condval, cond_out);
-    }
-
+    int result = flecs_script_value_to_bool(v, node, &condval, cond_out);
     ecs_ptr_free(v->world, condval.type, condval.ptr);
     return result;
 }
