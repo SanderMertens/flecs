@@ -3185,7 +3185,8 @@
                 "include_managed_missing_file_w_other_include_sets_error",
                 "include_managed_same_relative_path_different_dir",
                 "include_template_waits_for_component_on_entity",
-                "include_waits_for_component_on_entity"
+                "include_waits_for_component_on_entity",
+                "include_error_not_masked_by_forward_ref"
             ]
         }, {
             "id": "Fuzzing",

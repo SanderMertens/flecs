@@ -183,9 +183,6 @@ static int flecs_script_include_node(
         const EcsScript *sc = ecs_get(v->world, e, EcsScript);
         if (sc && sc->error) {
             flecs_script_include_failed(v->base.script, e);
-            flecs_script_eval_error(v, node,
-                "failed to include managed script '%s': %s",
-                resolved, sc->error);
             result = -1;
         }
     } else {
@@ -292,6 +289,7 @@ int flecs_script_visit_include(
         progress = false;
 
         flecs_log_capture_push(true);
+        bool prev_append = flecs_log_capture_set_append(true);
 
         ecs_script_include_t **elems = ecs_vec_first(&pending);
         int32_t remaining = 0;
@@ -306,6 +304,7 @@ int flecs_script_visit_include(
 
         ecs_vec_set_count_t(NULL, &pending, ecs_script_include_t*, remaining);
 
+        flecs_log_capture_set_append(prev_append);
         error = flecs_log_capture_pop();
     }
 

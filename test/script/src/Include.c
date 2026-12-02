@@ -3028,3 +3028,68 @@ void Include_include_waits_for_component_on_entity(void) {
 
     ecs_fini(world);
 }
+
+static ecs_strbuf_t include_log_errors = ECS_STRBUF_INIT;
+
+static void include_log_errors_callback(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg)
+{
+    (void)file;
+    (void)line;
+    if (level <= -3) {
+        ecs_strbuf_appendstr(&include_log_errors, msg);
+        ecs_strbuf_appendch(&include_log_errors, '\n');
+    }
+}
+
+void Include_include_error_not_masked_by_forward_ref(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    os_api.log_ = include_log_errors_callback;
+    ecs_os_set_api(&os_api);
+
+    test_files[0] = (test_file_t){ "user.flecs",
+        "template User {\n"
+        "  const leaf = shapes.lookup(\"leaf\")\n"
+        "}\n", 0 };
+    test_files[1] = (test_file_t){ "shapes.flecs",
+        "shapes {\n"
+        "  Bogus: {x: 1}\n"
+        "  leaf {}\n"
+        "}\n", 0 };
+    test_files[2] = (test_file_t){ "parent.flecs", "include user.flecs\n"
+        "include shapes.flecs\n", 0 };
+
+    ecs_log_set_level(-2);
+    ecs_strbuf_reset(&include_log_errors);
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScript);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "parent.flecs"
+    });
+    test_assert(script != 0);
+
+    char *errors = ecs_strbuf_get(&include_log_errors);
+    test_assert(errors != NULL);
+    test_assert(strstr(errors, "shapes.flecs") != NULL);
+    test_assert(strstr(errors, "'Bogus'") != NULL);
+    ecs_os_free(errors);
+
+    ecs_fini(world);
+}
