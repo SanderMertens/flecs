@@ -599,6 +599,7 @@ void Cursor_map_id_i32(void);
 void Cursor_map_enum_i32(void);
 void Cursor_map_enum_i32_invalid_constant(void);
 void Cursor_map_bitmask_i32(void);
+void Cursor_map_bitmask_i32_invalid_constant(void);
 void Cursor_map_i64_enum_underlying_i8(void);
 void Cursor_map_i64_enum_underlying_i16(void);
 void Cursor_map_i64_enum_underlying_i32(void);
@@ -3995,6 +3996,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "map_bitmask_i32",
         Cursor_map_bitmask_i32
+    },
+    {
+        "map_bitmask_i32_invalid_constant",
+        Cursor_map_bitmask_i32_invalid_constant
     },
     {
         "map_i64_enum_underlying_i8",
@@ -8365,7 +8370,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        301,
+        302,
         Cursor_testcases
     },
     {
