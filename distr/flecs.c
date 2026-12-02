@@ -4065,7 +4065,6 @@ struct ecs_world_t {
     bool has_dirty_state;
 
     /* -- Mixins -- */
-    ecs_world_t *self;
     ecs_observable_t observable;
 
     /* Unique id per generated event used to prevent duplicate notifications */
@@ -19206,7 +19205,6 @@ static const char* mixin_kind_str[] = {
 ecs_mixins_t ecs_world_t_mixins = {
     .type_name = "ecs_world_t",
     .elems = {
-        [EcsMixinWorld] = offsetof(ecs_world_t, self),
         [EcsMixinObservable] = offsetof(ecs_world_t, observable),
     }
 };
