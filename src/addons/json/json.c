@@ -33,6 +33,39 @@ error:
     return "<<invalid token kind>>";
 }
 
+static const char* flecs_json_scan_string(
+    const char *json,
+    char *token,
+    ecs_strbuf_t *buf)
+{
+    const char *start = json;
+    char *ptr = token;
+    for (json ++; json[0] != '"'; ) {
+        char ch_out[4];
+        int32_t len;
+        if (!json[0] || !(json = flecs_chrparse(json, ch_out, &len))) {
+            return NULL;
+        }
+
+        if (token) {
+            if (ptr - token + len >= ECS_MAX_TOKEN_SIZE) {
+                return start;
+            }
+
+            ecs_os_memcpy(ptr, ch_out, len);
+            ptr += len;
+        } else if (buf) {
+            ecs_strbuf_appendstrn(buf, ch_out, len);
+        }
+    }
+
+    if (ptr) {
+        ptr[0] = '\0';
+    }
+
+    return json + 1;
+}
+
 const char* flecs_json_parse(
     const char *json,
     ecs_json_token_t *token_kind,
@@ -53,42 +86,10 @@ const char* flecs_json_parse(
     }
 
     if (ch == '"') {
-        const char *start = json;
-        char *token_ptr = token;
-        json ++;
-        for (; (ch = json[0]); ) {
-            if (ch == '"') {
-                json ++;
-                token_ptr[0] = '\0';
-                break;
-            }
-
-            char ch_out[4];
-            int32_t len;
-            json = flecs_chrparse(json, ch_out, &len);
-            if (!json) {
-                token_kind[0] = JsonInvalid;
-                return NULL;
-            }
-
-            if (token_ptr - token + len >= ECS_MAX_TOKEN_SIZE) {
-                /* Token doesn't fit in buffer, signal to app to try again with
-                 * dynamic buffer. */
-                token_kind[0] = JsonLargeString;
-                return start;
-            }
-
-            ecs_os_memcpy(token_ptr, ch_out, len);
-            token_ptr += len;
-        }
-
-        if (!ch) {
-            token_kind[0] = JsonInvalid;
-            return NULL;
-        } else {
-            token_kind[0] = JsonString;
-            return json;
-        }
+        const char *end = flecs_json_scan_string(json, token, NULL);
+        token_kind[0] = !end ? JsonInvalid :
+            end == json ? JsonLargeString : JsonString;
+        return end;
     } else if (isdigit(ch) || (ch == '-')) {
         token_kind[0] = JsonNumber;
         const char *result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE);
@@ -136,34 +137,12 @@ const char* flecs_json_parse_large_string(
     const char *json,
     ecs_strbuf_t *buf)
 {
-    if (json[0] != '"') {
-        return NULL; /* can only parse strings */
-    }
-
-    char ch, ch_out[4];
-    int32_t len;
-    json ++;
-    for (; (ch = json[0]); ) {
-        if (ch == '"') {
-            json ++;
-            break;
-        }
-
-        json = flecs_chrparse(json, ch_out, &len);
-        if (!json) {
-            ecs_strbuf_reset(buf);
-            return NULL;
-        }
-
-        ecs_strbuf_appendstrn(buf, ch_out, len);
-    }
-
-    if (!ch) {
+    const char *result = flecs_json_scan_string(json, NULL, buf);
+    if (!result) {
         ecs_strbuf_reset(buf);
-        return NULL;
     }
 
-    return json;
+    return result;
 }
 
 const char* flecs_json_parse_next_member(
@@ -319,30 +298,6 @@ const char* flecs_json_expect_member_name(
     return json;
 }
 
-static const char* flecs_json_skip_string(
-    const char *json)
-{
-    if (json[0] != '"') {
-        return NULL; /* can only skip strings */
-    }
-
-    char ch;
-    json ++;
-    for (; (ch = json[0]); ) {
-        if (ch == '"') {
-            json ++;
-            break;
-        }
-
-        json = flecs_chrparse(json, NULL, NULL);
-        if (!json) {
-            return NULL;
-        }
-    }
-
-    return ch ? json : NULL;
-}
-
 const char* flecs_json_skip_value(
     const char *json,
     char *token)
@@ -354,7 +309,7 @@ const char* flecs_json_skip_value(
         json = flecs_json_parse(json, &kind, token);
         uint64_t object = kind == JsonObjectOpen || kind == JsonObjectClose;
         if (kind == JsonLargeString) {
-            json = flecs_json_skip_string(json);
+            json = flecs_json_scan_string(json, NULL, NULL);
         } else if (kind == JsonObjectOpen || kind == JsonArrayOpen) {
             if (depth == 64) {
                 return NULL;
