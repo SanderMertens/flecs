@@ -386,6 +386,10 @@ void Serialized_ops_struct_w_map(void);
 
 // Testsuite 'Cursor'
 void Cursor_set_value_enum_u8_underlying(void);
+void Cursor_get_enum_u8_underlying(void);
+void Cursor_get_enum_i8_underlying(void);
+void Cursor_get_enum_i64_underlying(void);
+void Cursor_get_enum_u64_underlying(void);
 void Cursor_get_char(void);
 void Cursor_set_value_derived_to_base(void);
 void Cursor_set_value_base_to_derived_fails(void);
@@ -3139,6 +3143,22 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_value_enum_u8_underlying",
         Cursor_set_value_enum_u8_underlying
+    },
+    {
+        "get_enum_u8_underlying",
+        Cursor_get_enum_u8_underlying
+    },
+    {
+        "get_enum_i8_underlying",
+        Cursor_get_enum_i8_underlying
+    },
+    {
+        "get_enum_i64_underlying",
+        Cursor_get_enum_i64_underlying
+    },
+    {
+        "get_enum_u64_underlying",
+        Cursor_get_enum_u64_underlying
     },
     {
         "get_char",
@@ -8345,7 +8365,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        297,
+        301,
         Cursor_testcases
     },
     {

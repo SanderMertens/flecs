@@ -2261,7 +2261,6 @@ static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_to_number(
     case EcsOpU8: value.i = *(const ecs_u8_t*)ptr; break;
     case EcsOpI16: value.i = *(const ecs_i16_t*)ptr; break;
     case EcsOpU16: value.i = *(const ecs_u16_t*)ptr; break;
-    case EcsOpEnum:
     case EcsOpI32: value.i = *(const ecs_i32_t*)ptr; break;
     case EcsOpBitmask:
     case EcsOpU32: value.i = *(const ecs_u32_t*)ptr; break;
@@ -2333,7 +2332,12 @@ static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_get_number(
     ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
     ecs_meta_op_t *op = flecs_cursor_get_op(scope);
     const void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
-    return flecs_meta_to_number(op->kind, ptr, to);
+    ecs_meta_op_kind_t kind = op->kind;
+    if (kind == EcsOpEnum) {
+        kind = op->underlying_kind;
+    }
+
+    return flecs_meta_to_number(kind, ptr, to);
 }
 
 bool ecs_meta_get_bool(
