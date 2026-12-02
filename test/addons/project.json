@@ -647,7 +647,8 @@
                 "put_component_script",
                 "put_component_ctor_illegal",
                 "set_twice_releases_server",
-                "put_component_size_in_use"
+                "put_component_size_in_use",
+                "request_commands_nested_sync"
             ]
         }, {
             "id": "Metrics",
