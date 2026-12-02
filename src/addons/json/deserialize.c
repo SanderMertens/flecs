@@ -108,15 +108,6 @@ static ecs_entity_t flecs_json_lookup_id(
     return flecs_json_lookup(world, 0, name, desc);
 }
 
-static void flecs_json_mark_reserved(
-    ecs_map_t *anonymous_ids,
-    ecs_entity_t e)
-{
-    ecs_entity_t *reserved = ecs_map_ensure(anonymous_ids, e);
-    ecs_assert(reserved[0] == 0, ECS_INTERNAL_ERROR, NULL);
-    reserved[0] = 0;
-}
-
 static ecs_entity_t flecs_json_ensure_entity(
     ecs_world_t *world,
     const char *name,
@@ -126,55 +117,36 @@ static ecs_entity_t flecs_json_ensure_entity(
     ecs_map_t *anonymous_ids = ctx;
 
     if (flecs_name_is_id(name)) {
-        /* Anonymous entity, find or create mapping to new id */
         ecs_entity_t ser_id = flecs_ito(ecs_entity_t, atoll(&name[1]));
         if (!(uint32_t)ser_id || (ser_id & ECS_ID_FLAGS_MASK)) {
             return 0;
         }
 
         ecs_entity_t *deser_id = ecs_map_get(anonymous_ids, ser_id);
-        if (deser_id) {
-            if (!deser_id[0]) {
-                /* Id is already issued by deserializer, create new id */
-                deser_id[0] = flecs_json_new_id(world, ser_id);
-
-                /* Mark new id as reserved */
-                flecs_json_mark_reserved(anonymous_ids, deser_id[0]);
-            } else {
-                /* Id mapping exists */
-            }
-        } else {
-            /* Id has not yet been issued by deserializer, which means it's safe
-             * to use. This allows the deserializer to bind to existing 
-             * anonymous ids, as they will never be reissued. */
-            deser_id = ecs_map_ensure(anonymous_ids, ser_id);
-            if (!ecs_exists(world, ser_id) || 
-               (ecs_is_alive(world, ser_id) && !ecs_get_name(world, ser_id))) 
-            {
-                /* Only use existing id if it's alive or doesn't exist yet. The 
-                 * id could have been recycled for another entity 
-                 * Also don't use existing id if the existing entity is not
-                 * anonymous. */
-                deser_id[0] = ser_id;
-                ecs_make_alive(world, ser_id);
-            } else {
-                /* If id exists and is not alive, create a new id */
-                deser_id[0] = flecs_json_new_id(world, ser_id);
-
-                /* Mark new id as reserved */
-                flecs_json_mark_reserved(anonymous_ids, deser_id[0]);
-            }
+        if (deser_id && deser_id[0]) {
+            return deser_id[0];
         }
 
-        e = deser_id[0];
+        if (!deser_id && (!ecs_exists(world, ser_id) ||
+           (ecs_is_alive(world, ser_id) && !ecs_get_name(world, ser_id))))
+        {
+            e = ser_id;
+            ecs_make_alive(world, e);
+        } else {
+            e = flecs_json_new_id(world, ser_id);
+        }
+
+        ecs_map_ensure(anonymous_ids, ser_id)[0] = e;
     } else {
         e = ecs_lookup_path_w_sep(world, 0, name, ".", NULL, false);
-        if (!e) {
-            e = ecs_entity(world, { .name = name });
-            flecs_json_mark_reserved(anonymous_ids, e);
+        if (e) {
+            return e;
         }
+
+        e = ecs_entity(world, { .name = name });
     }
 
+    ecs_map_ensure(anonymous_ids, e);
     return e;
 }
 

@@ -960,6 +960,7 @@
                 "entity_pair_key_w_value_target",
                 "entity_replace_components_of_component_in_use",
                 "entity_skip_identifier_name_component",
+                "entity_tag_w_id_of_next_recycled_entity",
                 "error_position_in_desc_expr"
             ]
         }, {

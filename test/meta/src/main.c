@@ -931,6 +931,7 @@ void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void);
 void DeserializeFromJson_entity_pair_key_w_value_target(void);
 void DeserializeFromJson_entity_replace_components_of_component_in_use(void);
 void DeserializeFromJson_entity_skip_identifier_name_component(void);
+void DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity(void);
 void DeserializeFromJson_error_position_in_desc_expr(void);
 
 // Testsuite 'SerializeToJson'
@@ -5340,6 +5341,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
         DeserializeFromJson_entity_skip_identifier_name_component
     },
     {
+        "entity_tag_w_id_of_next_recycled_entity",
+        DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity
+    },
+    {
         "error_position_in_desc_expr",
         DeserializeFromJson_error_position_in_desc_expr
     }
@@ -8472,7 +8477,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        235,
+        236,
         DeserializeFromJson_testcases
     },
     {
