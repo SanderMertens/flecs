@@ -134182,7 +134182,8 @@ static int flecs_script_template_run(
     flecs_script_entity_state_t instance_state = {
         .node = &instance_node,
         .eval = instance,
-        .symbol = root_symbol
+        .symbol = root_symbol,
+        .for_slot = -1
     };
 
     int32_t visit = flecs_script_state_next(&root->state);

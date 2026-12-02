@@ -1239,6 +1239,7 @@
                 "assign_component_this",
                 "assign_component_inherited",
                 "assign_component_notifies",
+                "template_async_toggle_removes_if_component",
                 "assign_component_missing",
                 "error_assign_component_unresolved",
                 "error_assign_component_unresolved_entity",

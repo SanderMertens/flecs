@@ -10627,3 +10627,68 @@ void AsyncBlock_disabled_script_keeps_app_tasks(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_template_async_toggle_removes_if_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.script"
+            LINE "export mut on: bool = false"
+            LINE "template T {"
+            LINE "  prop driver: bool = false"
+            LINE "  async {"
+            LINE "    if driver {"
+            LINE "      for i in 0..3 {"
+            LINE "        await next_frame()"
+            LINE "      }"
+            LINE "      on = true"
+            LINE "      for i in 0..3 {"
+            LINE "        await next_frame()"
+            LINE "      }"
+            LINE "      on = false"
+            LINE "    }"
+            LINE "  }"
+            LINE "  if on {"
+            LINE "    Position: {1, 2}"
+            LINE "  }"
+            LINE "}"
+            LINE "a { T: {driver: true} }"
+            LINE "b { T: {} }",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    test_assert(!ecs_has_id(world, a, position));
+    test_assert(!ecs_has_id(world, b, position));
+
+    for (int i = 0; i < 4; i ++) {
+        ecs_progress(world, 0.1f);
+    }
+    test_bool(*(bool*)ecs_mut_var_get(world, ecs_lookup(world, "on")).ptr, true);
+    test_assert(ecs_has_id(world, a, position));
+    test_assert(ecs_has_id(world, b, position));
+
+    for (int i = 0; i < 4; i ++) {
+        ecs_progress(world, 0.1f);
+    }
+    test_bool(*(bool*)ecs_mut_var_get(world, ecs_lookup(world, "on")).ptr, false);
+    test_assert(!ecs_has_id(world, a, position));
+    test_assert(!ecs_has_id(world, b, position));
+
+    ecs_fini(world);
+}
