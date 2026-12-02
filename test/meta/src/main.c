@@ -458,6 +458,18 @@ void Cursor_set_str_to_id(void);
 void Cursor_set_str_to_invalid_bool(void);
 void Cursor_set_str_to_invalid_entity(void);
 void Cursor_set_str_to_invalid_id(void);
+void Cursor_set_str_to_u8_out_of_range(void);
+void Cursor_set_str_to_i8_out_of_range(void);
+void Cursor_set_str_to_byte_out_of_range(void);
+void Cursor_set_str_to_u16_out_of_range(void);
+void Cursor_set_str_to_i16_out_of_range(void);
+void Cursor_set_str_to_u32_out_of_range(void);
+void Cursor_set_str_to_i32_out_of_range(void);
+void Cursor_set_str_to_u64_out_of_range(void);
+void Cursor_set_str_to_i64_out_of_range(void);
+void Cursor_set_str_to_uptr_out_of_range(void);
+void Cursor_set_str_to_iptr_out_of_range(void);
+void Cursor_set_str_to_int_bounds(void);
 void Cursor_struct_set_i32(void);
 void Cursor_struct_set_i32_i32(void);
 void Cursor_struct_set_i32_i32_i32(void);
@@ -3415,6 +3427,54 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_str_to_invalid_id",
         Cursor_set_str_to_invalid_id
+    },
+    {
+        "set_str_to_u8_out_of_range",
+        Cursor_set_str_to_u8_out_of_range
+    },
+    {
+        "set_str_to_i8_out_of_range",
+        Cursor_set_str_to_i8_out_of_range
+    },
+    {
+        "set_str_to_byte_out_of_range",
+        Cursor_set_str_to_byte_out_of_range
+    },
+    {
+        "set_str_to_u16_out_of_range",
+        Cursor_set_str_to_u16_out_of_range
+    },
+    {
+        "set_str_to_i16_out_of_range",
+        Cursor_set_str_to_i16_out_of_range
+    },
+    {
+        "set_str_to_u32_out_of_range",
+        Cursor_set_str_to_u32_out_of_range
+    },
+    {
+        "set_str_to_i32_out_of_range",
+        Cursor_set_str_to_i32_out_of_range
+    },
+    {
+        "set_str_to_u64_out_of_range",
+        Cursor_set_str_to_u64_out_of_range
+    },
+    {
+        "set_str_to_i64_out_of_range",
+        Cursor_set_str_to_i64_out_of_range
+    },
+    {
+        "set_str_to_uptr_out_of_range",
+        Cursor_set_str_to_uptr_out_of_range
+    },
+    {
+        "set_str_to_iptr_out_of_range",
+        Cursor_set_str_to_iptr_out_of_range
+    },
+    {
+        "set_str_to_int_bounds",
+        Cursor_set_str_to_int_bounds
     },
     {
         "struct_set_i32",
@@ -8285,7 +8345,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        285,
+        297,
         Cursor_testcases
     },
     {
