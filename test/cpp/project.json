@@ -1152,7 +1152,11 @@
                 "pred_eq_name",
                 "pred_match",
                 "value_pair_w_0_value",
-                "term_ref_flags_preserve_id"
+                "term_ref_flags_preserve_id",
+                "term_copy_no_alias",
+                "term_copy_assign_no_alias",
+                "term_move_assign",
+                "term_copy_preserves_current_ref"
             ]
         }, {
             "id": "SystemBuilder",
