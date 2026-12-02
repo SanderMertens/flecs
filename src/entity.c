@@ -1376,10 +1376,15 @@ void ecs_delete(
 
     ecs_record_t *r = flecs_entities_try(world, entity);
     if (r) {
-        ecs_check(!ecs_has_pair(world, entity, EcsOnDelete, EcsPanic),
-            ECS_CONSTRAINT_VIOLATED,
-                "cannot delete entity '%s' with (OnDelete, Panic) trait",
+        if (ecs_has_pair(world, entity, EcsOnDelete, EcsPanic) ||
+            entity == EcsFlecs || entity == EcsFlecsCore ||
+            (r->table && (r->table->flags & EcsTableHasBuiltins)))
+        {
+            ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                "cannot delete builtin or (OnDelete, Panic) entity '%s'",
                     flecs_errstr(ecs_get_path(world, entity)));
+            return;
+        }
 
         flecs_journal_begin(world, EcsJournalDelete, entity, NULL, NULL);
 

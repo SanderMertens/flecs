@@ -9766,10 +9766,15 @@ void ecs_delete(
 
     ecs_record_t *r = flecs_entities_try(world, entity);
     if (r) {
-        ecs_check(!ecs_has_pair(world, entity, EcsOnDelete, EcsPanic),
-            ECS_CONSTRAINT_VIOLATED,
-                "cannot delete entity '%s' with (OnDelete, Panic) trait",
+        if (ecs_has_pair(world, entity, EcsOnDelete, EcsPanic) ||
+            entity == EcsFlecs || entity == EcsFlecsCore ||
+            (r->table && (r->table->flags & EcsTableHasBuiltins)))
+        {
+            ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                "cannot delete builtin or (OnDelete, Panic) entity '%s'",
                     flecs_errstr(ecs_get_path(world, entity)));
+            return;
+        }
 
         flecs_journal_begin(world, EcsJournalDelete, entity, NULL, NULL);
 
@@ -45572,6 +45577,16 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
     bool remove)
 {
     if (flecs_table_traverse_dont_fragment(world, id_ptr, diff, remove)) {
+        return node;
+    }
+
+    if (remove ? ((node->flags & EcsTableHasBuiltins) &&
+        !(world->flags & EcsWorldQuit)) : !ecs_id_is_valid(world, id_ptr[0]))
+    {
+        ecs_throw(ECS_INVALID_OPERATION, "cannot %s '%s'", remove ?
+            "remove components from builtin entities" : "add invalid id",
+                flecs_errstr(ecs_id_str(world, id_ptr[0])));
+error:
         return node;
     }
 
