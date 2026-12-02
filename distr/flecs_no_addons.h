@@ -10805,8 +10805,8 @@ void ecs_table_clear_entities(
 
 /** Test if an entity shares a component. */
 #define ecs_shares_id(world, entity, id)\
-    (ecs_search_relation(world, ecs_get_table(world, entity), 0, ecs_id(id), \
-        EcsIsA, 1, 0, 0, 0, 0) != -1)
+    (ecs_search_relation(world, ecs_get_table(world, entity), 0, id, \
+        EcsIsA, EcsUp, NULL, NULL, NULL) != -1)
 
 /** Test if an entity shares a pair. */
 #define ecs_shares_pair(world, entity, first, second)\

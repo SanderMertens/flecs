@@ -1341,6 +1341,12 @@ void Has_has_childof_wildcard_w_parent(void);
 void Has_owns_childof_w_parent(void);
 void Has_owns_childof_wildcard_w_parent(void);
 void Has_has_rel_wildcard_w_dont_fragment_component_tgt(void);
+void Has_shares_id(void);
+void Has_shares_id_not_shared(void);
+void Has_shares_pair(void);
+void Has_shares_pair_not_shared(void);
+void Has_shares(void);
+void Has_shares_not_shared(void);
 
 // Testsuite 'Count'
 void Count_count_empty(void);
@@ -9072,6 +9078,30 @@ bake_test_case Has_testcases[] = {
     {
         "has_rel_wildcard_w_dont_fragment_component_tgt",
         Has_has_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "shares_id",
+        Has_shares_id
+    },
+    {
+        "shares_id_not_shared",
+        Has_shares_id_not_shared
+    },
+    {
+        "shares_pair",
+        Has_shares_pair
+    },
+    {
+        "shares_pair_not_shared",
+        Has_shares_pair_not_shared
+    },
+    {
+        "shares",
+        Has_shares
+    },
+    {
+        "shares_not_shared",
+        Has_shares_not_shared
     }
 };
 
@@ -18968,7 +18998,7 @@ static bake_test_suite suites[] = {
         "Has",
         NULL,
         NULL,
-        21,
+        27,
         Has_testcases
     },
     {
