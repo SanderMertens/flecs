@@ -28309,16 +28309,6 @@ static ECS_DTOR(EcsRest, ptr, {
     flecs_rest_release(ptr);
 })
 
-static void flecs_reply_verror(
-    ecs_http_reply_t *reply,
-    const char *fmt,
-    va_list args)
-{
-    ecs_strbuf_appendlit(&reply->body, "{\"error\":\"");
-    ecs_strbuf_vappend(&reply->body, fmt, args);
-    ecs_strbuf_appendlit(&reply->body, "\"}");
-}
-
 static void flecs_reply_error(
     ecs_http_reply_t *reply,
     const char *fmt,
@@ -28326,7 +28316,9 @@ static void flecs_reply_error(
 {
     va_list args;
     va_start(args, fmt);
-    flecs_reply_verror(reply, fmt, args);
+    ecs_strbuf_appendlit(&reply->body, "{\"error\":\"");
+    ecs_strbuf_vappend(&reply->body, fmt, args);
+    ecs_strbuf_appendlit(&reply->body, "\"}");
     va_end(args);
 }
 
@@ -28356,17 +28348,6 @@ static void flecs_rest_int_param(
     }
 }
 
-static void flecs_rest_string_param(
-    const ecs_http_request_t *req,
-    const char *name,
-    char **value_out)
-{
-    const char *value = ecs_http_get_param(req, name);
-    if (value) {
-        *value_out = ECS_CONST_CAST(char*, value);
-    }
-}
-
 static void flecs_rest_parse_json_ser_entity_params(
     ecs_world_t *world,
     ecs_entity_to_json_desc_t *desc,
@@ -28383,8 +28364,7 @@ static void flecs_rest_parse_json_ser_entity_params(
     flecs_rest_bool_param(req, "alerts", &desc->serialize_alerts);
     flecs_rest_bool_param(req, "pretty", &desc->pretty);
 
-    char *rel = NULL;
-    flecs_rest_string_param(req, "refs", &rel);
+    const char *rel = ecs_http_get_param(req, "refs");
     if (rel) {
         desc->serialize_refs = ecs_lookup(world, rel);
     }
@@ -29324,11 +29304,8 @@ static bool flecs_rest_action(
     ecs_world_t *world,
     const ecs_http_request_t* req,
     ecs_http_reply_t *reply,
-    const char *path)
+    const char *action)
 {
-    (void)path;
-
-    char *action = &req->path[7];
     ecs_dbg_2("rest: run action '%s'", action);
 
     if (ecs_os_strcmp(action, "shrink_memory") == 0) {
@@ -29706,8 +29683,7 @@ static void flecs_pipeline_stats_to_json(
     ecs_http_reply_t *reply,
     ecs_entity_t period)
 {
-    char *pipeline_name = NULL;
-    flecs_rest_string_param(req, "name", &pipeline_name);
+    const char *pipeline_name = ecs_http_get_param(req, "name");
 
     if (!pipeline_name || !ecs_os_strcmp(pipeline_name, "all")) {
         flecs_all_systems_stats_to_json(world, reply, period);
@@ -29783,8 +29759,7 @@ static bool flecs_rest_get_stats(
         return true;
     }
 
-    char *period_str = NULL;
-    flecs_rest_string_param(req, "period", &period_str);
+    const char *period_str = ecs_http_get_param(req, "period");
     char *category = &req->path[6];
 
     ecs_entity_t period = EcsPeriod1s;
@@ -30457,11 +30432,9 @@ static void flecs_rest_server_garbage_collect(
     int32_t i, count = ecs_vec_count(&removed_frames);
     if (count) {
         int64_t *frames = ecs_vec_first(&removed_frames);
-        if (count) {
-            for (i = 0; i < count; i ++) {
-                ecs_map_remove(&impl->cmd_captures, 
-                    flecs_ito(uint64_t, frames[i]));
-            }
+        for (i = 0; i < count; i ++) {
+            ecs_map_remove(&impl->cmd_captures, 
+                flecs_ito(uint64_t, frames[i]));
         }
 
         ecs_vec_fini_t(NULL, &removed_frames, int64_t);
@@ -30688,13 +30661,6 @@ static bool flecs_rest_reply(
 {
     ecs_rest_ctx_t *impl = ctx;
     ecs_world_t *world = impl->world;
-
-    if (req->path == NULL) {
-        ecs_dbg("rest: bad request (missing path)");
-        flecs_reply_error(reply, "bad request (missing path)");
-        reply->code = 400;
-        return true;
-    }
 
     /* A readonly server only serves requests that do not modify the world.
      * Function calls are GET requests, but a function can do anything. */
@@ -46564,11 +46530,6 @@ static ecs_http_socket_t http_accept(
     return result;
 }
 
-static void http_reply_fini(ecs_http_reply_t* reply) {
-    ecs_assert(reply != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_os_free(reply->body.content);
-}
-
 static void http_connection_free(ecs_http_connection_impl_t *conn) {
     ecs_assert(conn != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(conn->pub.id != 0, ECS_INTERNAL_ERROR, NULL);
@@ -46667,6 +46628,10 @@ static ecs_http_request_entry_t* http_find_request_entry(
     const char *array,
     int32_t count)
 {
+    if (ECS_EQZERO(srv->cache_timeout)) {
+        return NULL;
+    }
+
     ecs_http_request_key_t key;
     key.array = array;
     key.count = count;
@@ -47115,7 +47080,6 @@ static void http_send_reply(
     req->content_length = content_length;
 
     /* Take ownership of values */
-    reply->body.content = NULL;
     conn->sock = HTTP_SOCKET_INVALID;
 }
 
@@ -47436,7 +47400,7 @@ static void http_dispatch(
         }
     }
 
-    if (req->pub.method == EcsHttpGet) {
+    if (req->pub.method == EcsHttpGet && !ECS_EQZERO(srv->cache_timeout)) {
         http_insert_request_entry(srv, req, reply);
     }
 
@@ -47452,15 +47416,12 @@ static void http_handle_request(
     ecs_http_connection_impl_t *conn = 
         (ecs_http_connection_impl_t*)req->pub.conn;
 
-    if (req->pub.method != EcsHttpOptions) {
-        http_dispatch(srv, req, &reply);
-        http_send_reply(conn, &reply, false);
-        ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
-    } else {
-        /* Already taken care of */
-    }
+    ecs_assert(req->pub.method != EcsHttpOptions, ECS_INTERNAL_ERROR, NULL);
 
-    http_reply_fini(&reply);
+    http_dispatch(srv, req, &reply);
+    http_send_reply(conn, &reply, false);
+    ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
+
     http_connection_free(conn);
 }
 
