@@ -643,7 +643,8 @@
                 "put_component_copy_illegal",
                 "put_component_copy_ctor_illegal",
                 "put_component_script",
-                "put_component_ctor_illegal"
+                "put_component_ctor_illegal",
+                "set_twice_releases_server"
             ]
         }, {
             "id": "Metrics",

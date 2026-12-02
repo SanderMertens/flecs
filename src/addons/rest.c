@@ -22,25 +22,9 @@ typedef struct {
     ecs_vec_t syncs;
 } ecs_rest_cmd_capture_t;
 
-static ECS_COPY(EcsRest, dst, src, {
-    ecs_rest_ctx_t *impl = src->impl;
-    if (impl) {
-        impl->rc ++;
-    }
-
-    ecs_os_strset(&dst->ipaddr, src->ipaddr);
-    dst->port = src->port;
-    dst->impl = impl;
-    dst->readonly = src->readonly;
-})
-
-static ECS_MOVE(EcsRest, dst, src, {
-    *dst = *src;
-    src->ipaddr = NULL;
-    src->impl = NULL;
-})
-
-static ECS_DTOR(EcsRest, ptr, {
+static void flecs_rest_release(
+    EcsRest *ptr)
+{
     ecs_rest_ctx_t *impl = ptr->impl;
     if (impl) {
         impl->rc --;
@@ -50,6 +34,33 @@ static ECS_DTOR(EcsRest, ptr, {
     }
 
     ecs_os_free(ptr->ipaddr);
+    ptr->ipaddr = NULL;
+    ptr->impl = NULL;
+}
+
+static ECS_COPY(EcsRest, dst, src, {
+    ecs_rest_ctx_t *impl = src->impl;
+    if (impl) {
+        impl->rc ++;
+    }
+
+    char *ipaddr = src->ipaddr ? ecs_os_strdup(src->ipaddr) : NULL;
+    flecs_rest_release(dst);
+    dst->ipaddr = ipaddr;
+    dst->port = src->port;
+    dst->impl = impl;
+    dst->readonly = src->readonly;
+})
+
+static ECS_MOVE(EcsRest, dst, src, {
+    flecs_rest_release(dst);
+    *dst = *src;
+    src->ipaddr = NULL;
+    src->impl = NULL;
+})
+
+static ECS_DTOR(EcsRest, ptr, {
+    flecs_rest_release(ptr);
 })
 
 static void flecs_reply_verror(
