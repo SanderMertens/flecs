@@ -1488,3 +1488,35 @@ void StructTypes_struct_w_out_of_bounds_offset_written_directly(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_retype_existing_struct_member(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    typedef struct {
+        uint64_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type.size = ECS_SIZEOF(T),
+        .type.alignment = ECS_ALIGNOF(T)
+    });
+
+    test_assert(t == ecs_struct(world, {
+        .entity = t,
+        .members = {
+            { .name = "x", .type = ecs_id(ecs_u64_t) }
+        },
+        .create_member_entities = true
+    }));
+
+    ecs_entity_t x = ecs_lookup_child(world, t, "x");
+    test_assert(x != 0);
+
+    test_expect_abort();
+    ecs_set(world, x, EcsMember, { .type = ecs_id(ecs_string_t) });
+}

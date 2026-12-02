@@ -564,3 +564,29 @@ void PrimitiveTypes_bulk_init_different_kinds(void) {
 
     ecs_fini(world);
 }
+
+void PrimitiveTypes_redefine_existing_primitive_kind(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type.size = ECS_SIZEOF(uint64_t),
+        .type.alignment = ECS_ALIGNOF(uint64_t)
+    });
+
+    test_assert(t == ecs_primitive_init(world, &(ecs_primitive_desc_t){
+        .entity = t,
+        .kind = EcsU64
+    }));
+
+    ecs_entity_t e = ecs_new(world);
+    uint64_t v = 10;
+    ecs_set_id(world, e, t, sizeof(uint64_t), &v);
+
+    test_expect_abort();
+    ecs_set(world, t, EcsPrimitive, { .kind = EcsString });
+}
