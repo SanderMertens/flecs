@@ -501,7 +501,6 @@
                 "bulk_init_w_alive_entity",
                 "bulk_init_w_cmd_in_on_add_hook",
                 "bulk_init_w_cmd_in_on_add_observer",
-<<<<<<< HEAD
                 "bulk_init_w_table_w_childof_ordered_children",
                 "bulk_init_w_table_w_sparse",
                 "bulk_init_w_table_w_sparse_w_data",
@@ -509,12 +508,9 @@
                 "bulk_init_w_table_w_on_add_hook",
                 "bulk_init_w_table_w_isa",
                 "new_w_table_w_childof_ordered_children",
-                "bulk_init_tag_w_data"
-=======
                 "bulk_init_tag_w_data",
                 "bulk_init_w_table_on_add_observer",
                 "bulk_init_w_table_sparse"
->>>>>>> 13aa464339f591424d25099a47723ebb859b29c2
             ]
         }, {
             "id": "Add",

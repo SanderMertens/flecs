@@ -9575,35 +9575,7 @@ const ecs_entity_t* ecs_bulk_init(
         if (!use_table) {
             table = flecs_find_table_add(world, table, component, &diff);
         }
-<<<<<<< HEAD
-
-        ids.array = ECS_CONST_CAST(ecs_id_t*, desc->ids);
-        ids.count = i;
-
-        ecs_table_diff_t table_diff;
-        flecs_table_diff_build_noalloc(&diff, &table_diff);
-        flecs_bulk_new(world, table, entities, &ids, count, desc->data, true, NULL, 
-            &table_diff);
-        flecs_table_diff_builder_fini(world, &diff);
-    } else {
-        ecs_table_diff_t diff = {
-            .added = table->type,
-            .added_flags = flecs_new_w_table_added_flags(table)
-        };
-
-        int32_t i = 0;
-        while ((desc->ids[i])) {
-            i ++;
-        }
-
-        ids.array = ECS_CONST_CAST(ecs_id_t*, desc->ids);
-        ids.count = i;
-
-        flecs_bulk_new(world, table, entities, &ids, count, desc->data, true, NULL, 
-            &diff);
-=======
         i ++;
->>>>>>> 13aa464339f591424d25099a47723ebb859b29c2
     }
 
     ecs_type_t ids = {
