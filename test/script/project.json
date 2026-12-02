@@ -2858,7 +2858,9 @@
                 "cast_float_const_to_int_saturate",
                 "cast_int_literal_to_int_limits",
                 "cast_int_literal_out_of_range_signed",
-                "cast_int_literal_out_of_range_unsigned"
+                "cast_int_literal_out_of_range_unsigned",
+                "math_vector_var_arg",
+                "math_vector_type_arg"
             ]
         }, {
             "id": "ExprAst",
