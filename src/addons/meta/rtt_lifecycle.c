@@ -339,13 +339,8 @@ static void flecs_rtt_vector_copy(
             continue;
         }
 
-        if (ti->hooks.ctor) {
-            flecs_type_info_ctor(ecs_vec_first(dst), src_count, ti);
-        } else {
-            flecs_default_ctor(ecs_vec_first(dst), src_count, ti);
-        }
-
-        flecs_type_info_copy(ecs_vec_first(dst), ecs_vec_first(src), src_count, ti);
+        flecs_type_info_copy_ctor(
+            ecs_vec_first(dst), ecs_vec_first(src), src_count, ti);
     }
 }
 
@@ -504,15 +499,7 @@ static void flecs_rtt_map_copy(
                 src_value = &it.res[1];
             }
 
-            if (value_ti->hooks.ctor) {
-                value_ti->hooks.ctor(dst_value, 1, value_ti);
-            }
-
-            if (value_ti->hooks.copy) {
-                value_ti->hooks.copy(dst_value, src_value, 1, value_ti);
-            } else {
-                flecs_rtt_default_copy(dst_value, src_value, 1, value_ti);
-            }
+            flecs_type_info_copy_ctor(dst_value, src_value, 1, value_ti);
         }
     }
 }
