@@ -31635,7 +31635,16 @@ const ecs_ref_t* flecs_table_get_override(
         return NULL;
     }
 
-    int32_t column_index = ecs_table_get_column_index(world, table, id);
+    int32_t column_index = -1;
+    if (id < FLECS_HI_COMPONENT_ID) {
+        column_index = ecs_table_get_column_index(world, table, id);
+    } else {
+        const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+        if (tr) {
+            column_index = tr->column;
+        }
+    }
+
     if (column_index == -1) {
         return NULL;
     }
