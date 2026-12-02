@@ -71,7 +71,7 @@ static ecs_component_record_t* flecs_each_dont_fragment_first(
         if (!(cr->flags & EcsIdMatchDontFragment)) {
             return NULL;
         }
-    } else if (!(cr->flags & EcsIdDontFragment)) {
+    } else if (!(cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment))) {
         return NULL;
     }
 

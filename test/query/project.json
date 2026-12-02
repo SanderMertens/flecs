@@ -2589,7 +2589,15 @@
                 "this_wildcard_wildcard_pair_w_empty_pair",
                 "ecs_field_on_dont_fragment_up",
                 "ecs_field_at_on_dont_fragment_up",
-                "this_written_sparse_pair_tgt_var_written"
+                "this_written_sparse_pair_tgt_var_written",
+                "this_wildcard_rel_w_dont_fragment_component_tgt",
+                "this_rel_wildcard_w_dont_fragment_component_tgt",
+                "this_rel_tgt_var_w_dont_fragment_component_tgt",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_query_before_add",
+                "fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "this_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag"
             ]
         }, {
             "id": "NonFragmentingChildOf",

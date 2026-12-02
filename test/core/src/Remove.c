@@ -323,3 +323,101 @@ void Remove_remove_w_on_remove_removing_other_w_stage(void) {
 
     ecs_fini(world);
 }
+
+void Remove_remove_all_dont_fragment_component(void) {
+    test_quarantine("1 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {10, 20});
+    test_assert(ecs_has(world, e, Position));
+
+    ecs_remove_all(world, ecs_id(Position));
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
+
+void Remove_remove_all_dont_fragment_tag(void) {
+    test_quarantine("1 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ecs_add_id(world, Foo, EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, Foo);
+    test_assert(ecs_has(world, e, Foo));
+
+    ecs_remove_all(world, Foo);
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has(world, e, Foo));
+
+    ecs_fini(world);
+}
+
+void Remove_remove_all_dont_fragment_pair(void) {
+    test_quarantine("1 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, Tgt);
+    test_assert(ecs_has_pair(world, e, Rel, Tgt));
+
+    ecs_remove_all(world, ecs_pair(Rel, Tgt));
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has_pair(world, e, Rel, Tgt));
+
+    ecs_fini(world);
+}
+
+void Remove_remove_all_dont_fragment_component_tgt(void) {
+    test_quarantine("1 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair_second(world, e, Rel, Position, {10, 20});
+    test_assert(ecs_has_pair(world, e, Rel, ecs_id(Position)));
+
+    ecs_remove_all(world, ecs_pair(Rel, ecs_id(Position)));
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has_pair(world, e, Rel, ecs_id(Position)));
+
+    ecs_fini(world);
+}
+
+void Remove_remove_rel_wildcard_w_dont_fragment_component_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, TgtA);
+    ecs_set_pair_second(world, e, Rel, Position, {10, 20});
+
+    ecs_remove_pair(world, e, Rel, EcsWildcard);
+    test_assert(!ecs_has_pair(world, e, Rel, TgtA));
+    test_assert(!ecs_has_pair(world, e, Rel, ecs_id(Position)));
+    test_assert(!ecs_has_pair(world, e, Rel, EcsWildcard));
+
+    ecs_fini(world);
+}

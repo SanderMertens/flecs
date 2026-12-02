@@ -15,8 +15,8 @@ bool flecs_component_sparse_has(
     ecs_id_t id = cr->id;
     if (ecs_id_is_wildcard(id)) {
         if (ECS_IS_PAIR(id)) {
-            if ((ECS_PAIR_SECOND(id) == EcsWildcard) && 
-                (cr->flags & EcsIdDontFragment)) 
+            if ((ECS_PAIR_SECOND(id) == EcsWildcard) &&
+                (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)))
             {
                 ecs_component_record_t *cur = cr;
                 while ((cur = flecs_component_first_next(cur))) {

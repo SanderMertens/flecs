@@ -442,7 +442,8 @@ static ecs_component_record_t* flecs_component_new(
             ecs_component_record_t *cr_r = flecs_components_ensure(
                 world, parent_id);
             cr->pair->parent = cr_r;
-            cr->flags = cr_r->flags;
+            cr->flags = cr_r->flags &
+                ~(EcsIdSparse|EcsIdDontFragment|EcsIdMatchDontFragment);
 
             /* If pair is not a wildcard, append it to wildcard lists. These
              * allow for quickly enumerating all relationships for a target,
@@ -553,6 +554,11 @@ static ecs_component_record_t* flecs_component_new(
                  * can quickly detect if there are any non-fragmenting
                  * records to consider for a (*, tgt) query. */
                 cr_t->flags |= EcsIdMatchDontFragment;
+            }
+
+            ecs_component_record_t *cr_r = cr->pair ? cr->pair->parent : NULL;
+            if (cr_r && !(cr_r->flags & EcsIdDontFragment)) {
+                cr_r->flags |= EcsIdMatchDontFragment;
             }
         }
     }

@@ -228,6 +228,9 @@ void Each_each_dont_fragment_exclusive_pair_rel_wildcard(void);
 void Each_each_dont_fragment_pair_tgt_wildcard(void);
 void Each_each_dont_fragment_wildcard_wildcard(void);
 void Each_each_dont_fragment_empty(void);
+void Each_each_rel_wildcard_w_dont_fragment_component_tgt(void);
+void Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
+void Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed(void);
 
 // Testsuite 'Iter'
 void Iter_page_iter_0_0(void);
@@ -525,6 +528,11 @@ void Remove_remove_all_tgt_wildcard_pair(void);
 void Remove_remove_all_rel_wildcard_pair(void);
 void Remove_remove_w_on_remove_removing_other(void);
 void Remove_remove_w_on_remove_removing_other_w_stage(void);
+void Remove_remove_all_dont_fragment_component(void);
+void Remove_remove_all_dont_fragment_tag(void);
+void Remove_remove_all_dont_fragment_pair(void);
+void Remove_remove_all_dont_fragment_component_tgt(void);
+void Remove_remove_rel_wildcard_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'GlobalComponentIds'
 void GlobalComponentIds_declare(void);
@@ -1328,6 +1336,7 @@ void Has_has_childof_w_parent(void);
 void Has_has_childof_wildcard_w_parent(void);
 void Has_owns_childof_w_parent(void);
 void Has_owns_childof_wildcard_w_parent(void);
+void Has_has_rel_wildcard_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'Count'
 void Count_count_empty(void);
@@ -1338,6 +1347,7 @@ void Count_count_prefab(void);
 void Count_count_sparse_pair_rel_wildcard(void);
 void Count_count_dont_fragment_component(void);
 void Count_count_dont_fragment_pair_rel_wildcard(void);
+void Count_count_rel_wildcard_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'Get_component'
 void Get_component_setup(void);
@@ -1581,6 +1591,7 @@ void OnDelete_remove_all_w_on_remove_removing_other(void);
 void OnDelete_remove_all_w_on_remove_removing_other_w_stage(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage(void);
+void OnDelete_delete_rel_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'Set'
 void Set_set_empty(void);
@@ -2126,6 +2137,11 @@ void Pairs_2_traversable_rels_in_opposite_directions_w_delete_target(void);
 void Pairs_2_traversable_rels_in_opposite_directions_w_childof(void);
 void Pairs_childof_and_isa_in_opposite_directions(void);
 void Pairs_isa_and_childof_in_opposite_directions(void);
+void Pairs_get_target_w_dont_fragment_component_tgt(void);
+void Pairs_get_target_w_dont_fragment_component_tgt_mixed(void);
+void Pairs_dont_fragment_rel_w_component_tgt(void);
+void Pairs_dont_fragment_rel_w_component_tgt_mixed(void);
+void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -4679,6 +4695,18 @@ bake_test_case Each_testcases[] = {
     {
         "each_dont_fragment_empty",
         Each_each_dont_fragment_empty
+    },
+    {
+        "each_rel_wildcard_w_dont_fragment_component_tgt",
+        Each_each_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "each_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+        Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed
+    },
+    {
+        "each_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+        Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed
     }
 };
 
@@ -5823,6 +5851,26 @@ bake_test_case Remove_testcases[] = {
     {
         "remove_w_on_remove_removing_other_w_stage",
         Remove_remove_w_on_remove_removing_other_w_stage
+    },
+    {
+        "remove_all_dont_fragment_component",
+        Remove_remove_all_dont_fragment_component
+    },
+    {
+        "remove_all_dont_fragment_tag",
+        Remove_remove_all_dont_fragment_tag
+    },
+    {
+        "remove_all_dont_fragment_pair",
+        Remove_remove_all_dont_fragment_pair
+    },
+    {
+        "remove_all_dont_fragment_component_tgt",
+        Remove_remove_all_dont_fragment_component_tgt
+    },
+    {
+        "remove_rel_wildcard_w_dont_fragment_component_tgt",
+        Remove_remove_rel_wildcard_w_dont_fragment_component_tgt
     }
 };
 
@@ -8997,6 +9045,10 @@ bake_test_case Has_testcases[] = {
     {
         "owns_childof_wildcard_w_parent",
         Has_owns_childof_wildcard_w_parent
+    },
+    {
+        "has_rel_wildcard_w_dont_fragment_component_tgt",
+        Has_has_rel_wildcard_w_dont_fragment_component_tgt
     }
 };
 
@@ -9032,6 +9084,10 @@ bake_test_case Count_testcases[] = {
     {
         "count_dont_fragment_pair_rel_wildcard",
         Count_count_dont_fragment_pair_rel_wildcard
+    },
+    {
+        "count_rel_wildcard_w_dont_fragment_component_tgt",
+        Count_count_rel_wildcard_w_dont_fragment_component_tgt
     }
 };
 
@@ -9972,6 +10028,10 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_parent_w_on_remove_removing_other_from_child_w_stage",
         OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage
+    },
+    {
+        "delete_rel_w_dont_fragment_component_tgt",
+        OnDelete_delete_rel_w_dont_fragment_component_tgt
     }
 };
 
@@ -12114,6 +12174,26 @@ bake_test_case Pairs_testcases[] = {
     {
         "isa_and_childof_in_opposite_directions",
         Pairs_isa_and_childof_in_opposite_directions
+    },
+    {
+        "get_target_w_dont_fragment_component_tgt",
+        Pairs_get_target_w_dont_fragment_component_tgt
+    },
+    {
+        "get_target_w_dont_fragment_component_tgt_mixed",
+        Pairs_get_target_w_dont_fragment_component_tgt_mixed
+    },
+    {
+        "dont_fragment_rel_w_component_tgt",
+        Pairs_dont_fragment_rel_w_component_tgt
+    },
+    {
+        "dont_fragment_rel_w_component_tgt_mixed",
+        Pairs_dont_fragment_rel_w_component_tgt_mixed
+    },
+    {
+        "exclusive_rel_w_dont_fragment_component_tgt",
+        Pairs_exclusive_rel_w_dont_fragment_component_tgt
     }
 };
 
@@ -18753,7 +18833,7 @@ static bake_test_suite suites[] = {
         "Each",
         NULL,
         NULL,
-        18,
+        21,
         Each_testcases
     },
     {
@@ -18809,7 +18889,7 @@ static bake_test_suite suites[] = {
         "Remove",
         NULL,
         NULL,
-        16,
+        21,
         Remove_testcases
     },
     {
@@ -18853,14 +18933,14 @@ static bake_test_suite suites[] = {
         "Has",
         NULL,
         NULL,
-        20,
+        21,
         Has_testcases
     },
     {
         "Count",
         NULL,
         NULL,
-        8,
+        9,
         Count_testcases
     },
     {
@@ -18888,7 +18968,7 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        134,
+        135,
         OnDelete_testcases
     },
     {
@@ -18930,7 +19010,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        161,
+        166,
         Pairs_testcases
     },
     {

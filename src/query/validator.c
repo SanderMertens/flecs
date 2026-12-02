@@ -784,7 +784,15 @@ int flecs_term_finalize(
                 }
             }
 
-            if (ecs_table_has_id(world, first_table, EcsDontFragment)) {
+            if ((term->oper == EcsAnd) &&
+                ECS_IS_PAIR(term->id) &&
+                (ECS_PAIR_SECOND(term->id) == EcsWildcard) &&
+                !(src->id & EcsUp) &&
+                !(cr_flags & EcsIdPairIsTag) &&
+                !ecs_get_type_info(world, first_entity))
+            {
+                term->flags_ |= EcsTermMatchDontFragment;
+            } else if (cr_flags & EcsIdDontFragment) {
                 term->flags_ |= EcsTermDontFragment;
             }
         }
@@ -842,7 +850,8 @@ int flecs_term_finalize(
         term->id != ecs_childof(0);
     bool trivial_term = table_match && !(term->flags_ & EcsTermIdInherited) &&
         term->oper == EcsAnd &&
-        !(term->flags_ & (EcsTermIsOr|EcsTermIsToggle)) &&
+        !(term->flags_ & (EcsTermIsOr|EcsTermIsToggle|
+            EcsTermMatchDontFragment)) &&
         ecs_term_match_this(term) && (src->id & EcsSelf) &&
         (!term->trav || term->trav == EcsIsA) &&
         !(childof && ECS_PAIR_SECOND(term->id));
@@ -1329,9 +1338,20 @@ static int flecs_query_finalize_terms(
     q->field_count = flecs_ito(int8_t, field_count);
 
     bool is_trivial = term_count != 0, match_only_self = true;
+    bool has_cached_dont_fragment = false;
     if (field_count) {
         for (i = 0; i < term_count; i ++) {
             ecs_term_t *term = &terms[i];
+            if ((term->flags_ & EcsTermMatchDontFragment) &&
+                (term->flags_ & EcsTermIsCacheable))
+            {
+                if (has_cached_dont_fragment) {
+                    ECS_BIT_CLEAR16(term->flags_, EcsTermIsCacheable);
+                } else {
+                    has_cached_dont_fragment = true;
+                }
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;
@@ -1380,7 +1400,8 @@ static int flecs_query_finalize_terms(
             !desc->order_by_callback &&
             !has_childof);
 
-    ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter, has_childof);
+    ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter,
+        has_childof || has_cached_dont_fragment);
 
     /* If none of the terms match a source, the query matches nothing */
     ECS_BIT_COND(q->flags, EcsQueryMatchNothing, match_nothing);

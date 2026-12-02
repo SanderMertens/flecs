@@ -1021,6 +1021,10 @@ static void flecs_cmd_batch_for_entity(
                 continue;
             }
 
+            if (cr && (cr->flags & EcsIdMatchDontFragment)) {
+                continue;
+            }
+
             if (!flecs_cmd_parent_is_alive(world, cmd)) {
                 cmd->kind = EcsCmdSkip;
                 ecs_delete(world, entity);
