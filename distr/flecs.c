@@ -23665,6 +23665,9 @@ ecs_entity_t ecs_alert_init(
     ecs_world_t *world,
     const ecs_alert_desc_t *desc)
 {
+    ecs_entity_t result = 0;
+    bool created = false;
+
     flecs_poly_assert(world, ecs_world_t);
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(desc->_canary == 0, ECS_INVALID_PARAMETER,
@@ -23672,9 +23675,10 @@ ecs_entity_t ecs_alert_init(
     ecs_check(!desc->query.entity || desc->entity == desc->query.entity, 
         ECS_INVALID_PARAMETER, NULL);
 
-    ecs_entity_t result = desc->entity;
+    result = desc->entity;
     if (!result) {
         result = ecs_new(world);
+        created = true;
     }
 
     ecs_query_desc_t private_desc = desc->query;
@@ -23683,13 +23687,12 @@ ecs_entity_t ecs_alert_init(
     ecs_query_t *q = ecs_query_init(world, &private_desc);
     if (!q) {
         ecs_err("failed to create alert query");
-        return 0;
+        goto error;
     }
 
     if (!(q->flags & EcsQueryMatchThis)) {
         ecs_err("alert query must have at least one '$this' term");
-        ecs_query_fini(q);
-        return 0;
+        goto error;
     }
 
     /* Initialize Alert component which identifies entity as alert */
@@ -23824,8 +23827,14 @@ ecs_entity_t ecs_alert_init(
 
     return result;
 error:
-    if (result) {
+    if (created) {
         ecs_delete(world, result);
+    } else if (result) {
+        ecs_remove_pair(world, result, ecs_id(EcsPoly), EcsQuery);
+        ecs_remove(world, result, EcsAlert);
+        ecs_remove_pair(world, result, ecs_id(EcsAlert), EcsWildcard);
+        ecs_remove_pair(world, result, EcsMetric, EcsCounter);
+        ecs_remove(world, result, EcsMetric);
     }
     return 0;
 }
@@ -25821,7 +25830,6 @@ void ecs_log_start_capture(bool try) {
     flecs_parser_err_line = 0;
     flecs_parser_err_column = 0;
     flecs_log_prev_color = ecs_log_enable_colors(false);
-    flecs_log_prev_log = ecs_os_api.log_;
     flecs_log_prev_level = ecs_os_api.log_level_;
     flecs_set_prev_log(ecs_os_api.log_, try);
     ecs_os_api.log_ = flecs_log_capture_log;
@@ -26010,7 +26018,7 @@ void flecs_colorize_buf(
         dontAppend = false;
 
         if (!overrideColor) {
-            if (isNum && !isdigit(ch) && !isalpha(ch) && (ch != '.') && (ch != '%')) {
+            if (isNum && !isdigit((unsigned char)ch) && !isalpha((unsigned char)ch) && (ch != '.') && (ch != '%')) {
                 if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
                 isNum = false;
             }
@@ -26018,27 +26026,27 @@ void flecs_colorize_buf(
             if (isStr && (isStr == ch) && prev != '\\') {
                 isStr = '\0';
             } else if (((ch == '\'') || (ch == '"')) && !isStr &&
-                !isalpha(prev) && (prev != '\\'))
+                !isalpha((unsigned char)prev) && (prev != '\\'))
             {
                 if (enable_colors) ecs_strbuf_appendlit(buf, ECS_CYAN);
                 isStr = ch;
             }
 
-            if ((isdigit(ch) || (ch == '%' && isdigit(prev)) ||
-                (ch == '-' && isdigit(ptr[1]))) && !isNum && !isStr && !isVar &&
-                 !isalpha(prev) && !isdigit(prev) && (prev != '_') &&
+            if ((isdigit((unsigned char)ch) || (ch == '%' && isdigit((unsigned char)prev)) ||
+                (ch == '-' && isdigit((unsigned char)ptr[1]))) && !isNum && !isStr && !isVar &&
+                 !isalpha((unsigned char)prev) && !isdigit((unsigned char)prev) && (prev != '_') &&
                  (prev != '.'))
             {
                 if (enable_colors) ecs_strbuf_appendlit(buf, ECS_GREEN);
                 isNum = true;
             }
 
-            if (isVar && !isalpha(ch) && !isdigit(ch) && ch != '_') {
+            if (isVar && !isalpha((unsigned char)ch) && !isdigit((unsigned char)ch) && ch != '_') {
                 if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
                 isVar = false;
             }
 
-            if (!isStr && !isVar && ch == '$' && isalpha(ptr[1])) {
+            if (!isStr && !isVar && ch == '$' && isalpha((unsigned char)ptr[1])) {
                 if (enable_colors) ecs_strbuf_appendlit(buf, ECS_CYAN);
                 isVar = true;
             }
@@ -30973,7 +30981,6 @@ extern ecs_mixins_t ecs_system_t_mixins;
 ecs_entity_t flecs_run_system(
     ecs_world_t *world,
     ecs_stage_t *stage,
-    ecs_entity_t system,
     ecs_system_t *system_data,
     int32_t stage_current,
     int32_t stage_count,
@@ -62970,7 +62977,6 @@ static bool win_cond_timedwait(
 
 static bool win_time_initialized;
 static double win_time_freq;
-static LARGE_INTEGER win_time_start;
 static ULONG win_current_resolution;
 
 static void win_time_setup(void) {
@@ -62982,7 +62988,6 @@ static void win_time_setup(void) {
 
     LARGE_INTEGER freq;
     QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&win_time_start);
     win_time_freq = (double)freq.QuadPart / 1000000000.0;
 }
 
@@ -63380,9 +63385,6 @@ static bool posix_time_initialized;
 
 #if defined(__APPLE__) && defined(__MACH__)
 static mach_timebase_info_data_t posix_osx_timebase;
-static uint64_t posix_time_start;
-#else
-static uint64_t posix_time_start;
 #endif
 
 static void posix_time_setup(void) {
@@ -63394,11 +63396,6 @@ static void posix_time_setup(void) {
 
     #if defined(__APPLE__) && defined(__MACH__)
         mach_timebase_info(&posix_osx_timebase);
-        posix_time_start = mach_absolute_time();
-    #else
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        posix_time_start = (uint64_t)ts.tv_sec*1000000000 + (uint64_t)ts.tv_nsec; 
     #endif
 }
 
@@ -64761,26 +64758,21 @@ static ECS_DTOR(EcsPipeline, ptr, {
     flecs_pipeline_free(ptr->state);
 })
 
-typedef enum ecs_write_kind_t {
-    WriteStateNone = 0,
-    WriteStateToStage,
-} ecs_write_kind_t;
-
 typedef struct ecs_write_state_t {
     bool write_barrier;
     ecs_map_t ids;
     ecs_map_t wildcard_ids;
 } ecs_write_state_t;
 
-static ecs_write_kind_t flecs_pipeline_get_write_state(
+static bool flecs_pipeline_get_write_state(
     ecs_write_state_t *write_state,
     ecs_id_t id)
 {
-    ecs_write_kind_t result = WriteStateNone;
+    bool result = false;
 
     if (write_state->write_barrier) {
         /* Any component could have been written */
-        return WriteStateToStage;
+        return true;
     }
 
     if (id == EcsWildcard) {
@@ -64789,19 +64781,19 @@ static ecs_write_kind_t flecs_pipeline_get_write_state(
         if (ecs_map_count(&write_state->ids) || 
             ecs_map_count(&write_state->wildcard_ids)) 
         {
-            return WriteStateToStage;
+            return true;
         }
     }
 
     if (!ecs_id_is_wildcard(id)) {
         if (ecs_map_get(&write_state->ids, id)) {
-            result = WriteStateToStage;
+            result = true;
         }
     } else {
         ecs_map_iter_t it = ecs_map_iter(&write_state->ids);
         while (ecs_map_next(&it)) {
             if (ecs_id_match(ecs_map_key(&it), id)) {
-                return WriteStateToStage;
+                return true;
             }
         }
     }
@@ -64810,7 +64802,7 @@ static ecs_write_kind_t flecs_pipeline_get_write_state(
         ecs_map_iter_t it = ecs_map_iter(&write_state->wildcard_ids);
         while (ecs_map_next(&it)) {
             if (ecs_id_match(id, ecs_map_key(&it))) {
-                return WriteStateToStage;
+                return true;
             }
         }
     }
@@ -64892,20 +64884,16 @@ static bool flecs_pipeline_term_inout(
 /* Check whether a term reads a component that could have been written to the
  * stage by a previous system, which requires a merge. */
 static bool flecs_pipeline_check_term(
-    ecs_world_t *world,
     ecs_term_t *term,
     ecs_write_state_t *write_state)    
 {
-    (void)world;
-
     if (term->inout == EcsInOutFilter) {
         return false;
     }
 
-    ecs_write_kind_t ws = flecs_pipeline_get_write_state(
-        write_state, term->id);
+    bool ws = flecs_pipeline_get_write_state(write_state, term->id);
 
-    if (ecs_term_match_this(term) && ws >= WriteStateToStage) {
+    if (ecs_term_match_this(term) && ws) {
         /* A staged write could have happened for an id that's matched on the
          * main storage. Even if the id isn't read, still insert a merge so that
          * a write to the main storage after the staged write doesn't get 
@@ -64923,7 +64911,7 @@ static bool flecs_pipeline_check_term(
         switch(inout) {
         case EcsIn:
         case EcsInOut:
-            if (ws == WriteStateToStage) {
+            if (ws) {
                 /* If a system does a get/ensure, the component is fetched from
                  * the main store so it must be merged first */
                 return true;
@@ -64984,7 +64972,7 @@ static bool flecs_pipeline_check_terms(
      * system can't merge in the middle of running, so its own writes should
      * never cause a merge before the system. */
     for (t = 0; t < term_count; t ++) {
-        needs_merge |= flecs_pipeline_check_term(world, &terms[t], ws);
+        needs_merge |= flecs_pipeline_check_term(&terms[t], ws);
     }
 
     /* Only flag components as written if system is active */
@@ -65320,7 +65308,7 @@ int32_t flecs_run_pipeline_ops(
             sys->last_frame = world->info.frame_count_total + 1;
         }
 
-        flecs_run_system(world, s, sys->query->entity, sys, stage_index,
+        flecs_run_system(world, s, sys, stage_index,
             stage_count, delta_time, NULL);
 
         ecs_os_linc(&world->info.systems_ran_total);
@@ -65548,8 +65536,7 @@ static ecs_entity_t flecs_pipeline_init(
     ecs_world_t *world,
     ecs_entity_t entity,
     const ecs_pipeline_desc_t *desc,
-    ecs_query_t* (*query_init)(
-        ecs_world_t*, ecs_entity_t, const ecs_query_desc_t*))
+    bool update)
 {
     ecs_query_desc_t qd = desc->query;
     if (!qd.order_by_callback) {
@@ -65558,7 +65545,9 @@ static ecs_entity_t flecs_pipeline_init(
 
     qd.entity = entity;
 
-    ecs_query_t *query = query_init(world, entity, &qd);
+    ecs_query_t *query = update
+        ? ecs_query_update(world, entity, &qd)
+        : ecs_query_init(world, &qd);
     if (!query) {
         return 0;
     }
@@ -65577,21 +65566,6 @@ static ecs_entity_t flecs_pipeline_init(
 error:
     ecs_query_fini(query);
     return 0;
-}
-
-/* Trampolines so flecs_pipeline_init can dispatch through a function pointer
- * without exposing the entity argument to ecs_query_init. */
-static ecs_query_t* flecs_pipeline_query_init(
-    ecs_world_t *world, ecs_entity_t entity, const ecs_query_desc_t *desc)
-{
-    (void)entity;
-    return ecs_query_init(world, desc);
-}
-
-static ecs_query_t* flecs_pipeline_query_update(
-    ecs_world_t *world, ecs_entity_t entity, const ecs_query_desc_t *desc)
-{
-    return ecs_query_update(world, entity, desc);
 }
 
 ecs_entity_t ecs_pipeline_init(
@@ -65614,7 +65588,7 @@ ecs_entity_t ecs_pipeline_init(
     }
 
     ecs_entity_t r = flecs_pipeline_init(
-        world, result, desc, flecs_pipeline_query_init);
+        world, result, desc, false);
     if (!r && entity_created) {
         ecs_delete(world, result);
     }
@@ -65646,7 +65620,7 @@ ecs_entity_t ecs_pipeline_update(
     }
 
     return flecs_pipeline_init(
-        world, pipeline, desc, flecs_pipeline_query_update);
+        world, pipeline, desc, true);
 error:
     return 0;
 }
@@ -79269,7 +79243,6 @@ ecs_mixins_t ecs_system_t_mixins = {
 ecs_entity_t flecs_run_system(
     ecs_world_t *world,
     ecs_stage_t *stage,
-    ecs_entity_t system,
     ecs_system_t *system_data,
     int32_t stage_index,
     int32_t stage_count,    
@@ -79277,6 +79250,7 @@ ecs_entity_t flecs_run_system(
     void *param) 
 {
     flecs_poly_assert(world, ecs_world_t);
+    ecs_entity_t system = system_data->query->entity;
     ecs_ftime_t time_elapsed = delta_time;
     ecs_entity_t tick_source = system_data->tick_source;
 
@@ -79454,7 +79428,7 @@ ecs_entity_t ecs_run_worker(
         flecs_commands_begin(world, stage);
     }
     ecs_entity_t result = flecs_run_system(
-        world, stage, system, system_data, stage_index, stage_count, 
+        world, stage, system_data, stage_index, stage_count, 
         delta_time, param);
     if (!deferred) {
         flecs_commands_end(world, stage);
@@ -79574,7 +79548,11 @@ ecs_entity_t ecs_system_init(
 
     ecs_query_t *query = ecs_query_init(world, &query_desc);
     if (!query) {
-        ecs_delete(world, entity);
+        if (desc->entity) {
+            ecs_remove_pair(world, entity, ecs_id(EcsPoly), EcsSystem);
+        } else {
+            ecs_delete(world, entity);
+        }
         return 0;
     }
 

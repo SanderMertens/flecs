@@ -226,7 +226,8 @@
                 "locked_storage_cached_immediate_other",
                 "locked_storage_mixed_immediate_other",
                 "locked_storage_cached_immediate_w_stage_other",
-                "locked_storage_mixed_immediate_w_stage_other"
+                "locked_storage_mixed_immediate_w_stage_other",
+                "init_error_keeps_existing_entity"
             ]
         }, {
             "id": "SystemPeriodic",
@@ -725,7 +726,8 @@
                 "member_range_from_var",
                 "member_range_from_var_after_remove",
                 "retained_alert_w_dead_source",
-                "alert_counts"
+                "alert_counts",
+                "init_error_keeps_existing_entity"
             ]
         }]
     }

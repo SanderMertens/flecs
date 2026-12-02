@@ -33725,7 +33725,6 @@ static bool win_cond_timedwait(
 
 static bool win_time_initialized;
 static double win_time_freq;
-static LARGE_INTEGER win_time_start;
 static ULONG win_current_resolution;
 
 static void win_time_setup(void) {
@@ -33737,7 +33736,6 @@ static void win_time_setup(void) {
 
     LARGE_INTEGER freq;
     QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&win_time_start);
     win_time_freq = (double)freq.QuadPart / 1000000000.0;
 }
 
@@ -34135,9 +34133,6 @@ static bool posix_time_initialized;
 
 #if defined(__APPLE__) && defined(__MACH__)
 static mach_timebase_info_data_t posix_osx_timebase;
-static uint64_t posix_time_start;
-#else
-static uint64_t posix_time_start;
 #endif
 
 static void posix_time_setup(void) {
@@ -34149,11 +34144,6 @@ static void posix_time_setup(void) {
 
     #if defined(__APPLE__) && defined(__MACH__)
         mach_timebase_info(&posix_osx_timebase);
-        posix_time_start = mach_absolute_time();
-    #else
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        posix_time_start = (uint64_t)ts.tv_sec*1000000000 + (uint64_t)ts.tv_nsec; 
     #endif
 }
 

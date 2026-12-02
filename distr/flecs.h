@@ -14455,9 +14455,6 @@ typedef struct ecs_system_t {
      * index is the stage id. */
     ecs_vec_t time_spent;
 
-    /** Time passed since the last invocation. */
-    ecs_ftime_t time_passed;
-
     /** Last frame for which the system was considered. */
     int64_t last_frame;
 

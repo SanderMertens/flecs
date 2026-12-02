@@ -490,6 +490,9 @@ ecs_entity_t ecs_alert_init(
     ecs_world_t *world,
     const ecs_alert_desc_t *desc)
 {
+    ecs_entity_t result = 0;
+    bool created = false;
+
     flecs_poly_assert(world, ecs_world_t);
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(desc->_canary == 0, ECS_INVALID_PARAMETER,
@@ -497,9 +500,10 @@ ecs_entity_t ecs_alert_init(
     ecs_check(!desc->query.entity || desc->entity == desc->query.entity, 
         ECS_INVALID_PARAMETER, NULL);
 
-    ecs_entity_t result = desc->entity;
+    result = desc->entity;
     if (!result) {
         result = ecs_new(world);
+        created = true;
     }
 
     ecs_query_desc_t private_desc = desc->query;
@@ -508,13 +512,12 @@ ecs_entity_t ecs_alert_init(
     ecs_query_t *q = ecs_query_init(world, &private_desc);
     if (!q) {
         ecs_err("failed to create alert query");
-        return 0;
+        goto error;
     }
 
     if (!(q->flags & EcsQueryMatchThis)) {
         ecs_err("alert query must have at least one '$this' term");
-        ecs_query_fini(q);
-        return 0;
+        goto error;
     }
 
     /* Initialize Alert component which identifies entity as alert */
@@ -649,8 +652,14 @@ ecs_entity_t ecs_alert_init(
 
     return result;
 error:
-    if (result) {
+    if (created) {
         ecs_delete(world, result);
+    } else if (result) {
+        ecs_remove_pair(world, result, ecs_id(EcsPoly), EcsQuery);
+        ecs_remove(world, result, EcsAlert);
+        ecs_remove_pair(world, result, ecs_id(EcsAlert), EcsWildcard);
+        ecs_remove_pair(world, result, EcsMetric, EcsCounter);
+        ecs_remove(world, result, EcsMetric);
     }
     return 0;
 }
