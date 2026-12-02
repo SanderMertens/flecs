@@ -2153,12 +2153,14 @@ static void flecs_rest_cmd_capture_free(
     ecs_rest_cmd_capture_t *capture)
 {
     int32_t i, count = ecs_vec_count(&capture->syncs);
-    ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
+    ecs_rest_cmd_sync_capture_t **syncs = ecs_vec_first(&capture->syncs);
     for (i = 0; i < count; i ++) {
-        ecs_os_free(syncs[i].cmds);
+        ecs_os_free(syncs[i]->cmds);
+        ecs_strbuf_reset(&syncs[i]->buf);
+        ecs_os_free(syncs[i]);
     }
 
-    ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
+    ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t*);
     ecs_os_free(capture);
 }
 
@@ -2269,9 +2271,11 @@ static void flecs_rest_on_commands(
     ecs_assert(capture != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (commands) {
-        ecs_vec_init_if_t(&capture->syncs, ecs_rest_cmd_sync_capture_t);
-        ecs_rest_cmd_sync_capture_t *sync = ecs_vec_append_t(
-            NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
+        ecs_vec_init_if_t(&capture->syncs, ecs_rest_cmd_sync_capture_t*);
+        ecs_rest_cmd_sync_capture_t *sync =
+            ecs_os_calloc_t(ecs_rest_cmd_sync_capture_t);
+        ecs_vec_append_t(NULL, &capture->syncs,
+            ecs_rest_cmd_sync_capture_t*)[0] = sync;
 
         int32_t i, count = ecs_vec_count(commands);
         ecs_cmd_t *cmds = ecs_vec_first(commands);
@@ -2286,13 +2290,19 @@ static void flecs_rest_on_commands(
 
             ecs_strbuf_list_pop(&sync->buf, "]");
 
-        /* Measure how long it takes to process queue */
-        sync->start_time = (ecs_time_t){0};
         ecs_time_measure(&sync->start_time);
     } else {
-        /* Finished processing queue, measure duration */
-        ecs_rest_cmd_sync_capture_t *sync = ecs_vec_last_t(
-            &capture->syncs, ecs_rest_cmd_sync_capture_t);
+        ecs_rest_cmd_sync_capture_t **syncs = ecs_vec_first(&capture->syncs);
+        int32_t i = ecs_vec_count(&capture->syncs) - 1;
+        while (i >= 0 && syncs[i]->cmds) {
+            i --;
+        }
+
+        if (i < 0) {
+            return;
+        }
+
+        ecs_rest_cmd_sync_capture_t *sync = syncs[i];
         double duration = ecs_time_measure(&sync->start_time);
 
         ecs_strbuf_list_appendlit(&sync->buf, "\"duration\":");
@@ -2359,11 +2369,13 @@ static bool flecs_rest_get_commands_request(
     ecs_strbuf_list_push(&reply->body, "[", ",");
 
     int32_t i, count = ecs_vec_count(&capture->syncs);
-    ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
+    ecs_rest_cmd_sync_capture_t **syncs = ecs_vec_first(&capture->syncs);
 
     for (i = 0; i < count; i ++) {
-        ecs_rest_cmd_sync_capture_t *sync = &syncs[i];
-        ecs_strbuf_list_appendstr(&reply->body, sync->cmds);
+        ecs_rest_cmd_sync_capture_t *sync = syncs[i];
+        if (sync->cmds) {
+            ecs_strbuf_list_appendstr(&reply->body, sync->cmds);
+        }
     }
 
     ecs_strbuf_list_pop(&reply->body, "]");

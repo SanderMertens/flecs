@@ -600,6 +600,7 @@ void Rest_put_component_size_in_use(void);
 void Rest_delete_rest_component_in_request(void);
 void Rest_delete_rest_entity_in_request(void);
 void Rest_delete_rest_component_over_socket(void);
+void Rest_request_commands_nested_sync(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2915,6 +2916,10 @@ bake_test_case Rest_testcases[] = {
     {
         "delete_rest_component_over_socket",
         Rest_delete_rest_component_over_socket
+    },
+    {
+        "request_commands_nested_sync",
+        Rest_request_commands_nested_sync
     }
 };
 
@@ -3379,7 +3384,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        83,
+        84,
         Rest_testcases
     },
     {

@@ -649,7 +649,8 @@
                 "put_component_size_in_use",
                 "delete_rest_component_in_request",
                 "delete_rest_entity_in_request",
-                "delete_rest_component_over_socket"
+                "delete_rest_component_over_socket",
+                "request_commands_nested_sync"
             ]
         }, {
             "id": "Metrics",
