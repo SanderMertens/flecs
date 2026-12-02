@@ -112,7 +112,6 @@ const ecs_entity_t EcsOrderedChildren =               FLECS_HI_COMPONENT_ID + 60
 /* Builtin predicate ids (used by query engine) */
 const ecs_entity_t EcsPredEq =                      FLECS_HI_COMPONENT_ID + 61;
 const ecs_entity_t EcsPredMatch =                   FLECS_HI_COMPONENT_ID + 62;
-const ecs_entity_t EcsPredLookup =                  FLECS_HI_COMPONENT_ID + 63;
 const ecs_entity_t EcsScopeOpen =                   FLECS_HI_COMPONENT_ID + 64;
 const ecs_entity_t EcsScopeClose =                  FLECS_HI_COMPONENT_ID + 65;
 
