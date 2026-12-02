@@ -29669,11 +29669,10 @@ static void flecs_pipeline_stats_to_json(
 
     ecs_pipeline_stats_t *pstats = ecs_map_get_deref(
         &stats->stats, ecs_pipeline_stats_t, e);
-    if (!pstats) {
+    const EcsPipeline *p = ecs_get(world, e, EcsPipeline);
+    if (!pstats || !p || !p->state) {
         goto noresults;
     }
-
-    const EcsPipeline *p = ecs_get(world, e, EcsPipeline);
 
     ecs_strbuf_list_push(&reply->body, "[", ",");
 
@@ -29682,20 +29681,20 @@ static void flecs_pipeline_stats_to_json(
     ecs_sync_stats_t *syncs = ecs_vec_first_t(
         &pstats->sync_points, ecs_sync_stats_t);
 
-    int32_t s, o, op_count = ecs_vec_count(&p->state->ops);
+    int32_t s, o, op_count = ECS_MIN(ecs_vec_count(&p->state->ops), 
+        ecs_vec_count(&pstats->sync_points));
 
     for (o = 0; o < op_count; o ++) {
         ecs_pipeline_op_t *op = &ops[o];
         for (s = op->offset; s < (op->offset + op->count); s ++) {
             ecs_system_t *system_data = systems[s];
             ecs_entity_t system = system_data->query->entity;
-
-            if (!ecs_is_alive(world, system)) {
+            ecs_system_stats_t *sys_stats = ecs_map_get_deref(
+                &system_stats->stats, ecs_system_stats_t, system);
+            if (!ecs_is_alive(world, system) || !sys_stats) {
                 continue;
             }
 
-            ecs_system_stats_t *sys_stats = ecs_map_get_deref(
-                &system_stats->stats, ecs_system_stats_t, system);
             ecs_strbuf_list_next(&reply->body);
             flecs_system_stats_to_json(world, &reply->body, system, sys_stats);
         }
@@ -29739,6 +29738,12 @@ static bool flecs_rest_get_stats(
     if (!ecs_os_strcmp(category, "world")) {
         const EcsWorldStats *stats = ecs_get_pair(world, EcsWorld, 
             EcsWorldStats, period);
+        if (!stats) {
+            flecs_reply_error(reply, "world stats not found for period");
+            reply->code = 404;
+            return true;
+        }
+
         flecs_world_stats_to_json(&reply->body, stats);
         return true;
 
