@@ -356,3 +356,98 @@ void Has_has_rel_wildcard_w_dont_fragment_component_tgt(void) {
 
     ecs_fini(world);
 }
+
+void Has_shares_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    test_bool(ecs_shares_id(world, inst, ecs_id(Position)), true);
+
+    ecs_fini(world);
+}
+
+void Has_shares_id_not_shared(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_entity_t empty = ecs_new(world);
+
+    test_bool(ecs_shares_id(world, base, ecs_id(Position)), false);
+    test_bool(ecs_shares_id(world, inst, ecs_id(Velocity)), false);
+    test_bool(ecs_shares_id(world, empty, ecs_id(Position)), false);
+
+    ecs_fini(world);
+}
+
+void Has_shares_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_pair(world, Rel, Tgt);
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    test_bool(ecs_shares_pair(world, inst, Rel, Tgt), true);
+    test_bool(ecs_shares_pair(world, inst, Rel, EcsWildcard), true);
+
+    ecs_fini(world);
+}
+
+void Has_shares_pair_not_shared(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Tgt2);
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_pair(world, Rel, Tgt);
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    test_bool(ecs_shares_pair(world, base, Rel, Tgt), false);
+    test_bool(ecs_shares_pair(world, inst, Rel, Tgt2), false);
+
+    ecs_fini(world);
+}
+
+void Has_shares(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    test_bool(ecs_shares(world, inst, Position), true);
+
+    ecs_fini(world);
+}
+
+void Has_shares_not_shared(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    test_bool(ecs_shares(world, base, Position), false);
+    test_bool(ecs_shares(world, inst, Velocity), false);
+
+    ecs_fini(world);
+}

@@ -1380,7 +1380,13 @@
                 "has_childof_wildcard_w_parent",
                 "owns_childof_w_parent",
                 "owns_childof_wildcard_w_parent",
-                "has_rel_wildcard_w_dont_fragment_component_tgt"
+                "has_rel_wildcard_w_dont_fragment_component_tgt",
+                "shares_id",
+                "shares_id_not_shared",
+                "shares_pair",
+                "shares_pair_not_shared",
+                "shares",
+                "shares_not_shared"
             ]
         }, {
             "id": "Count",
