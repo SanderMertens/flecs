@@ -22921,20 +22921,7 @@ bool flecs_sparse_is_alive(
     const ecs_sparse_t *sparse,
     uint64_t id)
 {
-    ecs_sparse_page_t *page = flecs_sparse_get_page(
-        sparse, FLECS_SPARSE_PAGE(id));
-    if (!page || !page->sparse) {
-        return false;
-    }
-
-    int32_t offset = FLECS_SPARSE_OFFSET(id);
-    int32_t dense = page->sparse[offset];
-    if (!dense || (dense >= sparse->count)) {
-        return false;
-    }
-
-    ecs_assert(dense == page->sparse[offset], ECS_INTERNAL_ERROR, NULL);
-    return true;
+    return flecs_sparse_has(sparse, id);
 }
 
 void* flecs_sparse_get_w_check(
