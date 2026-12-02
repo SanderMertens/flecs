@@ -8895,3 +8895,44 @@ void Cached_create_uncached_query_while_readonly(void) {
 
     ecs_fini(world);
 }
+
+void Cached_up_fields_w_this_constrained(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTraversable);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ecs_id(Position), .src.id = EcsSelf|EcsUp, .trav = Rel },
+            { Foo }
+        },
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t p = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e = ecs_new_w_pair(world, Rel, p);
+    ecs_add(world, e, Foo);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, 0, e);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e);
+    test_uint(p, ecs_field_src(&it, 0));
+    test_bool(false, ecs_field_is_self(&it, 0));
+    test_assert(it.up_fields & (1llu << 0));
+    test_assert(!(it.up_fields & (1llu << 1)));
+    Position *pos = ecs_field(&it, Position, 0);
+    test_assert(pos != NULL);
+    test_int(pos->x, 10);
+    test_int(pos->y, 20);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

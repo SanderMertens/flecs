@@ -1962,6 +1962,7 @@ void Cached_delete_disabled_child_table_after_rematch(void);
 void Cached_delete_table_w_on_table_delete_observer_creating_tables(void);
 void Cached_create_cached_query_while_readonly(void);
 void Cached_create_uncached_query_while_readonly(void);
+void Cached_up_fields_w_this_constrained(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -10743,6 +10744,10 @@ bake_test_case Cached_testcases[] = {
     {
         "create_uncached_query_while_readonly",
         Cached_create_uncached_query_while_readonly
+    },
+    {
+        "up_fields_w_this_constrained",
+        Cached_up_fields_w_this_constrained
     }
 };
 
@@ -15162,7 +15167,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        171,
+        172,
         Cached_testcases
     },
     {

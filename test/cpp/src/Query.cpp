@@ -5007,3 +5007,35 @@ void Query_component_inheritance_virtual(void) {
     test_int(count, 3);
     test_int(sum, 66);
 }
+
+void Query_each_cached_up_w_this_table_constrained(void) {
+    flecs::world ecs;
+
+    struct Rel { };
+    struct Foo { };
+
+    ecs.component<Rel>().add(flecs::Traversable);
+
+    auto q = ecs.query_builder<const Position, const Foo>()
+        .term_at(0).self().up<Rel>()
+        .cached()
+        .build();
+
+    auto p = ecs.entity().set<Position>({10, 20});
+    ecs.entity().set<Position>({30, 40});
+    auto e1 = ecs.entity().add<Rel>(p).add<Foo>();
+    auto e2 = ecs.entity().add<Rel>(p).add<Foo>();
+    test_assert(e1.table() == e2.table());
+
+    int count = 0;
+    q.iter().set_var(0, e1.table()).each(
+        [&](flecs::entity e, const Position& pos, const Foo&)
+    {
+        test_assert(e == e1 || e == e2);
+        test_int(pos.x, 10);
+        test_int(pos.y, 20);
+        count ++;
+    });
+
+    test_int(count, 2);
+}
