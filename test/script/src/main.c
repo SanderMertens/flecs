@@ -1860,6 +1860,7 @@ void Mut_set_struct_from_stage(void);
 void Mut_modified_from_stage(void);
 void Mut_typed_mut_single_line(void);
 void Mut_typed_mut_w_semicolon(void);
+void Mut_delete_global_var_read_by_async(void);
 
 // Testsuite 'Error'
 void Error_setup(void);
@@ -12247,6 +12248,10 @@ bake_test_case Mut_testcases[] = {
     {
         "typed_mut_w_semicolon",
         Mut_typed_mut_w_semicolon
+    },
+    {
+        "delete_global_var_read_by_async",
+        Mut_delete_global_var_read_by_async
     }
 };
 
@@ -24468,7 +24473,7 @@ static bake_test_suite suites[] = {
         "Mut",
         Mut_setup,
         NULL,
-        74,
+        75,
         Mut_testcases,
         1,
         Mut_params

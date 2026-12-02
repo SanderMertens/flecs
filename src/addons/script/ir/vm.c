@@ -1277,18 +1277,8 @@ static int flecs_ir_load_global(
     const ecs_script_ir_op_t *op)
 {
     const ecs_expr_node_t *node = op->node;
-    ecs_id_t component = (op->flags & EcsIrGlobalMut)
-        ? ecs_id(EcsScriptMutVar)
-        : ecs_id(EcsScriptConstVar);
-    const EcsScriptConstVar *ptr = ecs_get_id(
-        vm->v.world, op->imm.entity, component);
-    ecs_value_t value;
-    if (ptr) {
-        value = ptr->value;
-    } else {
-        value = flecs_script_global_var_get(vm->v.world, op->imm.entity, NULL);
-    }
-
+    ecs_value_t value = flecs_script_global_var_get(
+        vm->v.world, op->imm.entity, NULL);
     if (value.type != node->type || !value.ptr) {
         flecs_ir_error(vm, node, "type of global variable changed");
         return -1;

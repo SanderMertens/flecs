@@ -1906,7 +1906,8 @@
                 "set_struct_from_stage",
                 "modified_from_stage",
                 "typed_mut_single_line",
-                "typed_mut_w_semicolon"
+                "typed_mut_w_semicolon",
+                "delete_global_var_read_by_async"
             ]
         }, {
             "id": "Error",
