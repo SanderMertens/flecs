@@ -464,20 +464,15 @@ static const char* flecs_script_query_stmt(
     }
 
     ecs_size_t expr_len = flecs_ito(ecs_size_t, expr_end - start);
-    char *terminator = ECS_CONST_CAST(char*, expr_end);
-    char terminated = terminator[0];
-    terminator[0] = '\0';
-
     ecs_size_t token_buffer_size = expr_len * 2 + 1;
     char *token_buffer = ecs_os_malloc(token_buffer_size);
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t term_count = 0;
     int result = flecs_terms_parse_at(parser->world, parser->name,
-        parser->code, start, token_buffer, token_buffer_size,
+        parser->code, start, expr_end, token_buffer, token_buffer_size,
         terms, &term_count);
     ecs_os_free(terms);
     ecs_os_free(token_buffer);
-    terminator[0] = terminated;
 
     if (result) {
         return NULL;

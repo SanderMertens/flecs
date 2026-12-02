@@ -312,12 +312,17 @@ int flecs_terms_parse_at(
     const char *name,
     const char *code,
     const char *expr,
+    const char *end,
     char *token_buffer,
     ecs_size_t token_buffer_size,
     ecs_term_t *terms,
     int32_t *term_count_out)
 {
-    if (!ecs_os_strcmp(expr, "0")) {
+    if (!end) {
+        end = &expr[ecs_os_strlen(expr)];
+    }
+
+    if (end - expr == 1 && expr[0] == '0') {
         *term_count_out = 0;
         return 0;
     }
@@ -398,7 +403,7 @@ int flecs_terms_parse_at(
 
         }
 
-    } while (ptr[0]);
+    } while (ptr < end);
 
     (*term_count_out) += term_count;
 

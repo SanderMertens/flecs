@@ -64,7 +64,7 @@ static void flecs_script_query_unresolved(
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t i, term_count = 0;
 
-    int result = flecs_terms_parse_at(world, NULL, node->expr, node->expr,
+    int result = flecs_terms_parse_at(world, NULL, node->expr, node->expr, NULL,
         token_buffer, token_buffer_size, terms, &term_count);
 
     if (!result) {

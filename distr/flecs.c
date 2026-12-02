@@ -8372,6 +8372,7 @@ int flecs_terms_parse_at(
     const char *name,
     const char *code,
     const char *expr,
+    const char *end,
     char *token_buffer,
     ecs_size_t token_buffer_size,
     ecs_term_t *terms,
@@ -38298,7 +38299,7 @@ static int flecs_query_query_populate_terms(
         char *token_buffer = flecs_alloc(
             &flecs_query_impl(q)->stage->allocator, token_buffer_size);
 
-        if (flecs_terms_parse_at(world, name, expr, expr, token_buffer,
+        if (flecs_terms_parse_at(world, name, expr, expr, NULL, token_buffer,
             token_buffer_size, &q->terms[term_count], &term_count))
         {
             flecs_free(&stage->allocator, token_buffer_size, token_buffer);
@@ -67678,12 +67679,17 @@ int flecs_terms_parse_at(
     const char *name,
     const char *code,
     const char *expr,
+    const char *end,
     char *token_buffer,
     ecs_size_t token_buffer_size,
     ecs_term_t *terms,
     int32_t *term_count_out)
 {
-    if (!ecs_os_strcmp(expr, "0")) {
+    if (!end) {
+        end = &expr[ecs_os_strlen(expr)];
+    }
+
+    if (end - expr == 1 && expr[0] == '0') {
         *term_count_out = 0;
         return 0;
     }
@@ -67764,7 +67770,7 @@ int flecs_terms_parse_at(
 
         }
 
-    } while (ptr[0]);
+    } while (ptr < end);
 
     (*term_count_out) += term_count;
 
@@ -71738,20 +71744,15 @@ static const char* flecs_script_query_stmt(
     }
 
     ecs_size_t expr_len = flecs_ito(ecs_size_t, expr_end - start);
-    char *terminator = ECS_CONST_CAST(char*, expr_end);
-    char terminated = terminator[0];
-    terminator[0] = '\0';
-
     ecs_size_t token_buffer_size = expr_len * 2 + 1;
     char *token_buffer = ecs_os_malloc(token_buffer_size);
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t term_count = 0;
     int result = flecs_terms_parse_at(parser->world, parser->name,
-        parser->code, start, token_buffer, token_buffer_size,
+        parser->code, start, expr_end, token_buffer, token_buffer_size,
         terms, &term_count);
     ecs_os_free(terms);
     ecs_os_free(token_buffer);
-    terminator[0] = terminated;
 
     if (result) {
         return NULL;
@@ -131147,7 +131148,7 @@ static void flecs_script_query_unresolved(
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t i, term_count = 0;
 
-    int result = flecs_terms_parse_at(world, NULL, node->expr, node->expr,
+    int result = flecs_terms_parse_at(world, NULL, node->expr, node->expr, NULL,
         token_buffer, token_buffer_size, terms, &term_count);
 
     if (!result) {
