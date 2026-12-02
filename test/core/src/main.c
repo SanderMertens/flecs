@@ -1984,6 +1984,12 @@ void ComponentLifecycle_delete_nonlast_dtor_only(void);
 void ComponentLifecycle_remove_nonlast_dtor_only(void);
 void ComponentLifecycle_remove_other_nonlast_dtor_only(void);
 void ComponentLifecycle_add_nonlast_dtor_only(void);
+void ComponentLifecycle_set_size_of_component_in_use(void);
+void ComponentLifecycle_set_alignment_of_component_in_use(void);
+void ComponentLifecycle_set_size_of_relationship_in_use(void);
+void ComponentLifecycle_set_size_of_component_w_hooks_after_use(void);
+void ComponentLifecycle_set_size_of_component_not_in_use(void);
+void ComponentLifecycle_set_same_size_of_component_in_use(void);
 
 // Testsuite 'Pairs'
 void Pairs_disable_toggle_component_and_toggle_pair(void);
@@ -11580,6 +11586,30 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "add_nonlast_dtor_only",
         ComponentLifecycle_add_nonlast_dtor_only
+    },
+    {
+        "set_size_of_component_in_use",
+        ComponentLifecycle_set_size_of_component_in_use
+    },
+    {
+        "set_alignment_of_component_in_use",
+        ComponentLifecycle_set_alignment_of_component_in_use
+    },
+    {
+        "set_size_of_relationship_in_use",
+        ComponentLifecycle_set_size_of_relationship_in_use
+    },
+    {
+        "set_size_of_component_w_hooks_after_use",
+        ComponentLifecycle_set_size_of_component_w_hooks_after_use
+    },
+    {
+        "set_size_of_component_not_in_use",
+        ComponentLifecycle_set_size_of_component_not_in_use
+    },
+    {
+        "set_same_size_of_component_in_use",
+        ComponentLifecycle_set_same_size_of_component_in_use
     }
 };
 
@@ -19068,7 +19098,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        195,
+        201,
         ComponentLifecycle_testcases
     },
     {

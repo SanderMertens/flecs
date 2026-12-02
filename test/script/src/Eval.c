@@ -26322,3 +26322,35 @@ void Eval_typed_var_w_newline_after_assign(void) {
 
     ecs_fini(world);
 }
+
+void Eval_set_component_size_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    const char *expr =
+    HEAD "Position { flecs.core.Component: {size: 4096, alignment: 8} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    const EcsComponent *c = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(Position));
+    test_int(c->alignment, ECS_ALIGNOF(Position));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Position));
+    test_int(ti->alignment, ECS_ALIGNOF(Position));
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}

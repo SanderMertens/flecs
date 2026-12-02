@@ -4448,6 +4448,11 @@ void flecs_assert_relation_unused(
     ecs_entity_t rel,
     ecs_entity_t trait);
 
+bool flecs_component_layout_locked(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const EcsComponent *c);
+
 #define flecs_bootstrap_component(world, id_)\
     ecs_component_init(world, &(ecs_component_desc_t){\
         .entity = ecs_entity(world, { .id = ecs_id(id_), .name = #id_, .symbol = #id_ }),\
@@ -5027,6 +5032,26 @@ error:
     return;
 }
 
+static bool flecs_component_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const ecs_type_info_t *ti)
+{
+    return ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+        ecs_id_in_use(world, component) ||
+        ecs_id_in_use(world, ecs_pair(component, EcsWildcard)));
+}
+
+bool flecs_component_layout_locked(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const EcsComponent *c)
+{
+    const ecs_type_info_t *ti = ecs_get_type_info(world, component);
+    return ti && (ti->size != c->size || ti->alignment != c->alignment) &&
+        flecs_component_in_use(world, component, ti);
+}
+
 static void flecs_on_component(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     EcsComponent *c = ecs_field(it, EcsComponent, 0);
@@ -5041,6 +5066,16 @@ static void flecs_on_component(ecs_iter_t *it) {
         (void)component_id;
 
         if (it->event == EcsOnSet) {
+            const ecs_type_info_t *ti = ecs_get_type_info(world, e);
+            bool locked = flecs_component_layout_locked(world, e, &c[i]);
+            ecs_assert(!locked, ECS_ALREADY_IN_USE,
+                "cannot change size of component '%s' while in use",
+                flecs_errstr(ecs_get_path(world, e)));
+            if (locked) {
+                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                continue;
+            }
+
             if (flecs_type_info_init_id(
                 world, e, c[i].size, c[i].alignment, NULL))
             {
@@ -20566,16 +20601,12 @@ bool flecs_stage_is_ensure_add(
     return false;
 }
 
-#ifdef FLECS_DEBUG
 static void flecs_type_info_mark_in_use(
     const ecs_type_info_t *ti)
 {
     ecs_type_info_t *ti_mut = ECS_CONST_CAST(ecs_type_info_t*, ti);
     ti_mut->hooks.flags |= ECS_TYPE_HOOK_IN_USE;
 }
-#else
-#define flecs_type_info_mark_in_use(ti) ((void)ti)
-#endif
 
 void flecs_default_ctor(
     void *ptr, 
@@ -28586,8 +28617,13 @@ static bool flecs_rest_put_component(
 
     ecs_entity_t type = ti->component;
     bool valid = ecs_ptr_from_json(world, type, ptr, data, NULL) != NULL;
-    if (valid) {
+    bool locked = valid && id == ecs_id(EcsComponent) &&
+        flecs_component_layout_locked(world, e, ptr);
+    char *err = NULL;
+    if (valid && !locked) {
+        ecs_log_start_capture(false);
         ecs_set_id(world, e, id, flecs_ito(size_t, ti->size), ptr);
+        err = ecs_log_stop_capture();
     }
 
     flecs_type_info_dtor(ptr, 1, ti);
@@ -28596,7 +28632,17 @@ static bool flecs_rest_put_component(
     if (!valid) {
         flecs_reply_error(reply, "invalid value for component '%s'", component);
         reply->code = 400;
+    } else if (locked) {
+        flecs_reply_error(reply,
+            "cannot change size of component '%s' while in use",
+            flecs_errstr(ecs_get_path(world, e)));
+        reply->code = 400;
+    } else if (err) {
+        flecs_reply_error(reply, "%s", err);
+        reply->code = 400;
     }
+
+    ecs_os_free(err);
 
     return true;
 }
@@ -100096,6 +100142,16 @@ static int flecs_script_eval_component(
             return -1;
         }
 
+        if (node->id.eval == ecs_id(EcsComponent) &&
+            flecs_component_layout_locked(v->world, src, value.ptr))
+        {
+            flecs_script_eval_error(v, node,
+                "cannot change size of component '%s' while in use",
+                flecs_errstr(ecs_get_path(v->world, src)));
+            flecs_type_info_dtor(value.ptr, 1, ti);
+            return -1;
+        }
+
         if (needs_set) {
             ecs_set_id(v->world, src, node->id.eval,
                 flecs_itosize(ti->size), value.ptr);
@@ -120948,6 +121004,15 @@ static int flecs_ir_component_end(
     if (!src) {
         flecs_ir_error(vm, node,
             "cannot set component '%s' on invalid entity", node->id.first);
+        return -1;
+    }
+
+    if (id == ecs_id(EcsComponent) &&
+        flecs_component_layout_locked(v->world, src, value))
+    {
+        flecs_ir_error(vm, node,
+            "cannot change size of component '%s' while in use",
+            flecs_errstr(ecs_get_path(v->world, src)));
         return -1;
     }
 

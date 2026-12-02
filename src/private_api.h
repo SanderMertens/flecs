@@ -72,6 +72,11 @@ void flecs_assert_relation_unused(
     ecs_entity_t rel,
     ecs_entity_t trait);
 
+bool flecs_component_layout_locked(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const EcsComponent *c);
+
 #define flecs_bootstrap_component(world, id_)\
     ecs_component_init(world, &(ecs_component_desc_t){\
         .entity = ecs_entity(world, { .id = ecs_id(id_), .name = #id_, .symbol = #id_ }),\

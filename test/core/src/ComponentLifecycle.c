@@ -6524,3 +6524,123 @@ void ComponentLifecycle_add_nonlast_dtor_only(void) {
     ecs_fini(world);
     test_int(owned_alive, 0);
 }
+
+void ComponentLifecycle_set_size_of_component_in_use(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    test_expect_abort();
+    ecs_set(world, ecs_id(Position), EcsComponent, {4096, 8});
+}
+
+void ComponentLifecycle_set_alignment_of_component_in_use(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    test_expect_abort();
+    ecs_set(world, ecs_id(Position), EcsComponent, {
+        ECS_SIZEOF(Position), 16});
+}
+
+void ComponentLifecycle_set_size_of_relationship_in_use(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair(world, e, Position, tgt, {10, 20});
+
+    test_assert(!ecs_id_in_use(world, ecs_id(Position)));
+    test_assert(ecs_id_in_use(world, ecs_pair(ecs_id(Position), EcsWildcard)));
+
+    test_expect_abort();
+    ecs_set(world, ecs_id(Position), EcsComponent, {4096, 8});
+}
+
+void ComponentLifecycle_set_size_of_component_w_hooks_after_use(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .ctor = ecs_ctor(Position)
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_delete(world, e);
+
+    ecs_delete_empty_tables(world,
+        &(ecs_delete_empty_tables_desc_t){ .delete_generation = 1 });
+    ecs_delete_empty_tables(world,
+        &(ecs_delete_empty_tables_desc_t){ .delete_generation = 1 });
+
+    test_assert(!ecs_id_in_use(world, ecs_id(Position)));
+    test_assert(ecs_get_type_info(world, ecs_id(Position))->hooks.flags &
+        ECS_TYPE_HOOK_IN_USE);
+
+    test_expect_abort();
+    ecs_set(world, ecs_id(Position), EcsComponent, {4096, 8});
+}
+
+void ComponentLifecycle_set_size_of_component_not_in_use(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set(world, ecs_id(Position), EcsComponent, {4096, 8});
+
+    const EcsComponent *c = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, 4096);
+    test_int(c->alignment, 8);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, 4096);
+    test_int(ti->alignment, 8);
+
+    ecs_fini(world);
+}
+
+void ComponentLifecycle_set_same_size_of_component_in_use(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_set(world, ecs_id(Position), EcsComponent, {
+        ECS_SIZEOF(Position), ECS_ALIGNOF(Position)});
+
+    const EcsComponent *c = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(Position));
+    test_int(c->alignment, ECS_ALIGNOF(Position));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Position));
+    test_int(ti->alignment, ECS_ALIGNOF(Position));
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}

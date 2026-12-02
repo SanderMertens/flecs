@@ -2044,7 +2044,13 @@
                 "delete_nonlast_dtor_only",
                 "remove_nonlast_dtor_only",
                 "remove_other_nonlast_dtor_only",
-                "add_nonlast_dtor_only"
+                "add_nonlast_dtor_only",
+                "set_size_of_component_in_use",
+                "set_alignment_of_component_in_use",
+                "set_size_of_relationship_in_use",
+                "set_size_of_component_w_hooks_after_use",
+                "set_size_of_component_not_in_use",
+                "set_same_size_of_component_in_use"
             ]
         }, {
             "id": "Pairs",

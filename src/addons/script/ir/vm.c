@@ -854,6 +854,15 @@ static int flecs_ir_component_end(
         return -1;
     }
 
+    if (id == ecs_id(EcsComponent) &&
+        flecs_component_layout_locked(v->world, src, value))
+    {
+        flecs_ir_error(vm, node,
+            "cannot change size of component '%s' while in use",
+            flecs_errstr(ecs_get_path(v->world, src)));
+        return -1;
+    }
+
     flecs_ir_prof(EcsIrProfileComponentSet);
     if (desc->needs_set || (!desc->ti && ti->hooks.on_replace)) {
         ecs_set_id(v->world, src, id, flecs_itosize(ti->size), value);
