@@ -857,7 +857,7 @@ void flecs_component_update_childof_depth(
     ecs_entity_t tgt,
     const ecs_record_t *tgt_record);
 
-void flecs_component_update_childof_w_depth(
+int flecs_component_update_childof_w_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     int32_t depth);
@@ -1318,6 +1318,11 @@ void flecs_ordered_entities_remove(
 void flecs_bootstrap_parent_component(
     ecs_world_t *world);
 
+ecs_component_record_t* flecs_childof_ensure(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t parent);
+
 void flecs_non_fragmenting_childof_count(
     ecs_world_t *world,
     ecs_component_record_t *cr,
@@ -1549,7 +1554,7 @@ void flecs_invoke_hook(
     void *ptr);
 
 /* Invoke replace hook. */
-void flecs_invoke_replace_hook(
+bool flecs_invoke_replace_hook(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_entity_t entity,
@@ -1976,6 +1981,12 @@ int32_t flecs_relation_depth(
     const ecs_world_t *world,
     ecs_entity_t r,
     const ecs_table_t *table);
+
+bool flecs_table_inherits_from(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    ecs_entity_t base,
+    int32_t depth);
 
 /* Get component from base entity (follows IsA relationship). */
 void* flecs_get_base_component(
@@ -4729,12 +4740,9 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
     } else {
         cmd->kind = EcsCmdAddModified;
 
-        if (ti->hooks.on_replace) {
-            flecs_invoke_replace_hook(
-                world, r->table, entity, id, ptr.ptr, value, ti);
-        }
-
-        if (copy) {
+        if ((!ti->hooks.on_replace || flecs_invoke_replace_hook(
+            world, r->table, entity, id, ptr.ptr, value, ti)) && copy)
+        {
             ECS_TABLE_LOCK(world, r->table);
             flecs_type_info_copy(ptr.ptr, value, 1, ti);
             ECS_TABLE_UNLOCK(world, r->table);
@@ -5263,8 +5271,8 @@ static void flecs_cmd_batch_for_entity(
                     if (ti->hooks.on_replace) {
                         ecs_table_t *prev_table = r->table;
                         flecs_commands_begin(world, world->stages[0]);
-                        flecs_invoke_replace_hook(world, prev_table, entity,
-                            cmd->id, dst.ptr, ptr, ti);
+                        bool set = flecs_invoke_replace_hook(world,
+                            prev_table, entity, cmd->id, dst.ptr, ptr, ti);
                         flecs_commands_end(world, world->stages[0]);
                         if (!r->table) {
                             /* Entity was deleted */
@@ -5275,7 +5283,7 @@ static void flecs_cmd_batch_for_entity(
                          * table or moved the entity to a different table. */
                         dst = flecs_get_mut(
                             world, cmd->id, r, cmd->is._1.size);
-                        if (!dst.ptr) {
+                        if (!set || !dst.ptr) {
                             cmd->kind = EcsCmdSkip;
                             break;
                         }
@@ -5777,7 +5785,7 @@ void flecs_invoke_hook(
 
 }
 
-void flecs_invoke_replace_hook(
+bool flecs_invoke_replace_hook(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_entity_t entity,
@@ -5817,7 +5825,7 @@ void flecs_invoke_replace_hook(
     ECS_TABLE_LOCK(world, table);
     ti->hooks.on_replace(&it);
     ECS_TABLE_UNLOCK(world, table);
-
+    return it.ptrs[1] != NULL;
 }
 
 bool flecs_sparse_on_add_cr(
@@ -6964,6 +6972,20 @@ void flecs_commit(
         return;
     }
 
+    if (((diff->added_flags & EcsTableEdgeReparent) && is_trav &&
+        (dst_table->flags & EcsTableHasChildOf) &&
+        !flecs_childof_ensure(world, entity, flecs_entities_get_alive(world,
+            ECS_PAIR_SECOND(flecs_table_get_childof_cr(world, dst_table)->id)))) ||
+        ((record->row & EcsEntityIsBase) &&
+            flecs_table_inherits_from(world, dst_table, entity, 0)))
+    {
+        ecs_throw(ECS_INVALID_OPERATION, "cannot add cycle or hierarchy "
+            "deeper than %d", FLECS_DAG_DEPTH_MAX);
+error:
+        flecs_journal_end();
+        return;
+    }
+
     ecs_os_perf_trace_push("flecs.commit");
 
     ecs_assert(dst_table != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -7586,9 +7608,10 @@ static void flecs_copy_id(
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (ti->hooks.on_replace) {
-        flecs_invoke_replace_hook(
-            world, r->table, entity, component, dst_ptr, src_ptr, ti);
+    if (ti->hooks.on_replace && !flecs_invoke_replace_hook(
+        world, r->table, entity, component, dst_ptr, src_ptr, ti))
+    {
+        return;
     }
 
     ECS_TABLE_LOCK(world, r->table);
@@ -8717,9 +8740,11 @@ void flecs_set_id_move(
     const ecs_type_info_t *ti = dst.ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (ti->hooks.on_replace) {
-        flecs_invoke_replace_hook(
-            world, r->table, entity, component, dst.ptr, ptr, ti);
+    if (ti->hooks.on_replace && !flecs_invoke_replace_hook(
+        world, r->table, entity, component, dst.ptr, ptr, ti))
+    {
+        flecs_type_info_dtor(ptr, 1, ti);
+        return;
     }
 
     ECS_TABLE_LOCK(world, r->table);
@@ -9229,14 +9254,10 @@ ecs_entity_t ecs_new_w_parent(
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION,
         "cannot create new entity while world is multithreaded");
-    ecs_check(parent != 0, ECS_INVALID_OPERATION,
-        "cannot set Parent component with 0 entity");
-    ecs_check(ecs_is_alive(world, parent), ECS_INVALID_OPERATION,
-        "cannot set Parent component to entity that is not alive");
-
-    ecs_component_record_t *cr = flecs_components_ensure(
-        world, ecs_childof(parent));
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_component_record_t *cr = flecs_childof_ensure(world, 0, parent);
+    if (!cr) {
+        return 0;
+    }
 
     ecs_pair_record_t *pr = cr->pair;
     ecs_assert(pr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -9334,8 +9355,6 @@ ecs_entity_t ecs_new_w_parent(
 
     flecs_commands_end(world, stage);
     return entity;
-error:
-    return 0;
 }
 
 ecs_entity_t ecs_get_target_for_id(
@@ -17714,19 +17733,16 @@ int32_t flecs_table_offset_search(
     return -1;
 }
 
-/* Test whether a component (transitively) inherits from a base component. */
-static bool flecs_component_inherits_from(
+bool flecs_table_inherits_from(
     const ecs_world_t *world,
-    ecs_entity_t component,
+    const ecs_table_t *table,
     ecs_entity_t base,
     int32_t depth)
 {
     if (depth >= FLECS_DAG_DEPTH_MAX) {
-        return false;
+        return true;
     }
 
-    ecs_record_t *r = flecs_entities_get_any(world, component);
-    ecs_table_t *table = r ? r->table : NULL;
     if (!table || !(table->flags & EcsTableHasIsA)) {
         return false;
     }
@@ -17743,7 +17759,10 @@ static bool flecs_component_inherits_from(
             return true;
         }
 
-        if (flecs_component_inherits_from(world, b, base, depth + 1)) {
+        ecs_record_t *r = flecs_entities_get_any(world, b);
+        if (flecs_table_inherits_from(
+            world, r ? r->table : NULL, base, depth + 1))
+        {
             return true;
         }
     }
@@ -17769,15 +17788,14 @@ static bool flecs_id_match_inherited(
             }
         }
 
-        return flecs_component_inherits_from(world,
-            ECS_PAIR_FIRST(type_id), ECS_PAIR_FIRST(id), 0);
-    }
-
-    if (type_id & ECS_ID_FLAGS_MASK) {
+        type_id = ECS_PAIR_FIRST(type_id);
+        id = ECS_PAIR_FIRST(id);
+    } else if (type_id & ECS_ID_FLAGS_MASK) {
         return false;
     }
 
-    return flecs_component_inherits_from(world, type_id, id, 0);
+    ecs_record_t *r = flecs_entities_get_any(world, type_id);
+    return flecs_table_inherits_from(world, r ? r->table : NULL, id, 0);
 }
 
 int32_t flecs_table_offset_search_w_inherited(
@@ -27861,7 +27879,7 @@ int32_t flecs_component_get_childof_depth(
     return cr->pair->depth;
 }
 
-static void flecs_entities_update_childof_depth(
+static int flecs_entities_update_childof_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr)
 {
@@ -27886,12 +27904,14 @@ static void flecs_entities_update_childof_depth(
 
             ecs_component_record_t *tgt_cr = flecs_components_get(
                 world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
+            if (tgt_cr && flecs_component_update_childof_w_depth(
+                world, tgt_cr, depth + 1))
+            {
+                return -1;
             }
         }
 
-        return;
+        return 0;
     }
 
     /* If the component record doesn't have a children vector, iterate tables. */
@@ -27909,14 +27929,18 @@ static void flecs_entities_update_childof_depth(
             ecs_entity_t tgt = entities[i];
             ecs_component_record_t *tgt_cr = flecs_components_get(
                 world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
+            if (tgt_cr && flecs_component_update_childof_w_depth(
+                world, tgt_cr, depth + 1))
+            {
+                return -1;
             }
         }
     }
+
+    return 0;
 }
 
-void flecs_component_update_childof_w_depth(
+int flecs_component_update_childof_w_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     int32_t depth)
@@ -27924,18 +27948,17 @@ void flecs_component_update_childof_w_depth(
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_pair_record_t *pair = cr->pair;
     ecs_assert(pair != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(depth < (FLECS_DAG_DEPTH_MAX + 1), ECS_INVALID_OPERATION, 
-        "possible cycle detected in ChildOf/Parent hierarchy");
 
-    if (cr->flags & EcsIdMarkedForDelete) {
-        return;
+    if ((cr->flags & EcsIdMarkedForDelete) || (depth == pair->depth)) {
+        return 0;
     }
 
-    /* If depth changed, propagate downwards */
-    if (depth != pair->depth) {
-        pair->depth = depth;
-        flecs_entities_update_childof_depth(world, cr);
+    pair->depth = depth;
+    if (depth > FLECS_DAG_DEPTH_MAX) {
+        return -1;
     }
+
+    return flecs_entities_update_childof_depth(world, cr);
 }
 
 void flecs_component_update_childof_depth(
@@ -28420,6 +28443,39 @@ void flecs_add_non_fragmenting_child_w_records(
 
 }
 
+ecs_component_record_t* flecs_childof_ensure(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t parent)
+{
+    ecs_component_record_t *cr_parent = NULL, *cr = NULL;
+    if (ecs_id_is_valid(world, ecs_childof(parent)) &&
+        flecs_entities_is_alive(world, parent))
+    {
+        cr_parent = flecs_components_ensure(world, ecs_childof(parent));
+        cr = entity ? flecs_components_get(world, ecs_childof(entity)) : NULL;
+    }
+
+    int32_t depth = cr_parent ? cr_parent->pair->depth : INT32_MAX;
+    int32_t prev = cr ? cr->pair->depth : 0;
+    if (depth <= FLECS_DAG_DEPTH_MAX && (!cr ||
+        (!flecs_component_update_childof_w_depth(world, cr, depth + 1) &&
+            cr_parent->pair->depth == depth)))
+    {
+        return cr_parent;
+    }
+
+    if (cr) {
+        flecs_component_update_childof_w_depth(world, cr, prev);
+    }
+
+    ecs_throw(ECS_INVALID_OPERATION,
+        "invalid parent '%s' (not alive, wildcard, cycle or too deep)",
+            flecs_errstr(ecs_id_str(world, parent)));
+error:
+    return NULL;
+}
+
 static ecs_component_record_t* flecs_remove_non_fragmenting_child(
     ecs_world_t *world,
     ecs_entity_t parent,
@@ -28493,12 +28549,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
         ecs_entity_t new_parent = new[i].value;
         ecs_record_t *r = flecs_entities_get(world, e);
 
-        ecs_check(new_parent != 0, ECS_INVALID_OPERATION,
-            "cannot set Parent component with 0 entity");
-        ecs_check(flecs_entities_is_alive(world, new_parent),
-            ECS_INVALID_OPERATION,
-            "cannot set Parent component to entity that is not alive");
-
         /* Setting the parent a child already has is a no-op. Without this
          * check the child would be removed from and appended to the ordered
          * children vector, which would move it to the back. */
@@ -28506,14 +28556,12 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
             continue;
         }
 
-    #ifdef FLECS_DEBUG
-        ecs_entity_t cur = new_parent;
-        while (cur) {
-            ecs_assert(cur != e, ECS_CYCLE_DETECTED,
-                "cycle detected in Parent hierarchy");
-            cur = ecs_get_parent(world, cur);
+        ecs_component_record_t *cr_parent = flecs_childof_ensure(
+            world, e, new_parent);
+        if (!cr_parent) {
+            it->ptrs[1] = NULL;
+            continue;
         }
-    #endif
 
         flecs_journal_begin(world, EcsJournalSetParent, e, &(ecs_type_t){
             .count = 1, .array = &new_parent
@@ -28536,8 +28584,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
         ecs_component_record_t *cr_old =
             flecs_remove_non_fragmenting_child(world, old_parent, r, e);
 
-        ecs_component_record_t *cr_parent = flecs_components_ensure(
-            world, ecs_childof(new_parent));
         flecs_add_non_fragmenting_child_w_records(
             world, new_parent, e, cr_parent, r);
 
@@ -28573,8 +28619,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
 
         flecs_journal_end();
     }
-error:
-    return;
 }
 
 void flecs_non_fragmenting_childof_move(
@@ -33302,6 +33346,13 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
     bool remove)
 {
     if (flecs_table_traverse_dont_fragment(world, id_ptr, diff, remove)) {
+        return node;
+    }
+
+    if (!remove && ECS_HAS_RELATION(id_ptr[0], EcsChildOf) &&
+        !flecs_childof_ensure(world, 0, flecs_entities_get_alive(
+            world, ECS_PAIR_SECOND(id_ptr[0]))))
+    {
         return node;
     }
 

@@ -67,19 +67,16 @@ int32_t flecs_table_offset_search(
     return -1;
 }
 
-/* Test whether a component (transitively) inherits from a base component. */
-static bool flecs_component_inherits_from(
+bool flecs_table_inherits_from(
     const ecs_world_t *world,
-    ecs_entity_t component,
+    const ecs_table_t *table,
     ecs_entity_t base,
     int32_t depth)
 {
     if (depth >= FLECS_DAG_DEPTH_MAX) {
-        return false;
+        return true;
     }
 
-    ecs_record_t *r = flecs_entities_get_any(world, component);
-    ecs_table_t *table = r ? r->table : NULL;
     if (!table || !(table->flags & EcsTableHasIsA)) {
         return false;
     }
@@ -96,7 +93,10 @@ static bool flecs_component_inherits_from(
             return true;
         }
 
-        if (flecs_component_inherits_from(world, b, base, depth + 1)) {
+        ecs_record_t *r = flecs_entities_get_any(world, b);
+        if (flecs_table_inherits_from(
+            world, r ? r->table : NULL, base, depth + 1))
+        {
             return true;
         }
     }
@@ -122,15 +122,14 @@ static bool flecs_id_match_inherited(
             }
         }
 
-        return flecs_component_inherits_from(world,
-            ECS_PAIR_FIRST(type_id), ECS_PAIR_FIRST(id), 0);
-    }
-
-    if (type_id & ECS_ID_FLAGS_MASK) {
+        type_id = ECS_PAIR_FIRST(type_id);
+        id = ECS_PAIR_FIRST(id);
+    } else if (type_id & ECS_ID_FLAGS_MASK) {
         return false;
     }
 
-    return flecs_component_inherits_from(world, type_id, id, 0);
+    ecs_record_t *r = flecs_entities_get_any(world, type_id);
+    return flecs_table_inherits_from(world, r ? r->table : NULL, id, 0);
 }
 
 int32_t flecs_table_offset_search_w_inherited(

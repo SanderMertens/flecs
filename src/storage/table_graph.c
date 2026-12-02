@@ -1020,6 +1020,13 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
         return node;
     }
 
+    if (!remove && ECS_HAS_RELATION(id_ptr[0], EcsChildOf) &&
+        !flecs_childof_ensure(world, 0, flecs_entities_get_alive(
+            world, ECS_PAIR_SECOND(id_ptr[0]))))
+    {
+        return node;
+    }
+
     if (remove ? ((node->flags & EcsTableHasBuiltins) &&
         !(world->flags & EcsWorldQuit)) : !ecs_id_is_valid(world, id_ptr[0]))
     {

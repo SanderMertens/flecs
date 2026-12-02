@@ -68,7 +68,7 @@ void flecs_invoke_hook(
 
 }
 
-void flecs_invoke_replace_hook(
+bool flecs_invoke_replace_hook(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_entity_t entity,
@@ -108,7 +108,7 @@ void flecs_invoke_replace_hook(
     ECS_TABLE_LOCK(world, table);
     ti->hooks.on_replace(&it);
     ECS_TABLE_UNLOCK(world, table);
-
+    return it.ptrs[1] != NULL;
 }
 
 bool flecs_sparse_on_add_cr(

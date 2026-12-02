@@ -1129,7 +1129,7 @@ int32_t flecs_component_get_childof_depth(
     return cr->pair->depth;
 }
 
-static void flecs_entities_update_childof_depth(
+static int flecs_entities_update_childof_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr)
 {
@@ -1154,12 +1154,14 @@ static void flecs_entities_update_childof_depth(
 
             ecs_component_record_t *tgt_cr = flecs_components_get(
                 world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
+            if (tgt_cr && flecs_component_update_childof_w_depth(
+                world, tgt_cr, depth + 1))
+            {
+                return -1;
             }
         }
 
-        return;
+        return 0;
     }
 
     /* If the component record doesn't have a children vector, iterate tables. */
@@ -1177,14 +1179,18 @@ static void flecs_entities_update_childof_depth(
             ecs_entity_t tgt = entities[i];
             ecs_component_record_t *tgt_cr = flecs_components_get(
                 world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
+            if (tgt_cr && flecs_component_update_childof_w_depth(
+                world, tgt_cr, depth + 1))
+            {
+                return -1;
             }
         }
     }
+
+    return 0;
 }
 
-void flecs_component_update_childof_w_depth(
+int flecs_component_update_childof_w_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     int32_t depth)
@@ -1192,18 +1198,17 @@ void flecs_component_update_childof_w_depth(
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_pair_record_t *pair = cr->pair;
     ecs_assert(pair != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(depth < (FLECS_DAG_DEPTH_MAX + 1), ECS_INVALID_OPERATION, 
-        "possible cycle detected in ChildOf/Parent hierarchy");
 
-    if (cr->flags & EcsIdMarkedForDelete) {
-        return;
+    if ((cr->flags & EcsIdMarkedForDelete) || (depth == pair->depth)) {
+        return 0;
     }
 
-    /* If depth changed, propagate downwards */
-    if (depth != pair->depth) {
-        pair->depth = depth;
-        flecs_entities_update_childof_depth(world, cr);
+    pair->depth = depth;
+    if (depth > FLECS_DAG_DEPTH_MAX) {
+        return -1;
     }
+
+    return flecs_entities_update_childof_depth(world, cr);
 }
 
 void flecs_component_update_childof_depth(

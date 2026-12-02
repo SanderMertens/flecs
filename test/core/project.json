@@ -1174,7 +1174,8 @@
                 "instantiate_children_inherit",
                 "instantiate_children_dont_inherit",
                 "instantiate_children_dont_inherit_nested",
-                "delete_parent_after_remove_all_wildcard_target"
+                "delete_parent_after_remove_all_wildcard_target",
+                "set_wildcard_parent"
             ]
         }, {
             "id": "Hierarchies",
