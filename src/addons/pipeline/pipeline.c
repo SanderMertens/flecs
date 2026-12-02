@@ -308,6 +308,7 @@ static bool flecs_pipeline_build(
     }
 
     world->info.pipeline_build_count_total ++;
+    pq->rebuild_count ++;
 
     ecs_allocator_t *a = &world->allocator;
     ecs_pipeline_op_t *op = NULL;
@@ -321,12 +322,14 @@ static bool flecs_pipeline_build(
     bool multi_threaded = false;
     bool immediate = false;
     bool first = true;
+    int32_t system_count = 0;
 
     /* Iterate systems in pipeline, add ops for running / merging */
     while (ecs_query_next(&it)) {
         EcsPoly *poly = flecs_pipeline_term_system(&it);
         bool is_active = ecs_table_get_type_index(
             world, it.table, EcsEmpty) == -1;
+        system_count += it.count;
 
         int32_t i;
         for (i = 0; i < it.count; i ++) {
@@ -418,6 +421,7 @@ static bool flecs_pipeline_build(
     ecs_map_fini(&ws.ids);
     ecs_map_fini(&ws.wildcard_ids);
 
+    pq->system_count = system_count;
     op = ecs_vec_first_t(&pq->ops, ecs_pipeline_op_t);
 
     if (!op) {

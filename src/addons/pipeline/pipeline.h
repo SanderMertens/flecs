@@ -25,6 +25,8 @@ struct ecs_pipeline_state_t {
     ecs_vec_t systems;          /* Vector with system ids */
 
     int32_t match_count;        /* Used to track if rebuild is necessary */
+    int32_t system_count;       /* Number of systems matched by pipeline query */
+    int32_t rebuild_count;      /* Number of times pipeline was rebuilt */
 
     /* Members for continuing pipeline iteration after pipeline rebuild */
     ecs_pipeline_op_t *cur_op;  /* Current pipeline op */
