@@ -657,6 +657,7 @@
                 "script_save_file_open_fails",
                 "get_world_stats_missing_period",
                 "query_invalid_offset_limit",
+                "error_escapes_json",
                 "command_history_offset_overflow"
             ]
         }, {
