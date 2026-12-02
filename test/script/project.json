@@ -3849,7 +3849,12 @@
                 "template_for_query_anonymous_kept",
                 "template_query_batch_single_update",
                 "remove_sibling_template_w_for",
-                "for_range_from_var"
+                "for_range_from_var",
+                "delete_component_used_by_script",
+                "delete_tag_used_by_script",
+                "delete_pair_target_used_by_script",
+                "delete_relationship_of_entity_pair_used_by_script",
+                "delete_target_of_entity_pair_used_by_script"
             ]
         }, {
             "id": "ConstVar",
