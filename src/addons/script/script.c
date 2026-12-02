@@ -602,7 +602,7 @@ static int flecs_script_update_impl(
     ecs_script_clear(world, e, instance);
 
 #ifdef FLECS_DEBUG
-    {
+    if (!instance) {
         ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
         ecs_assert(!ecs_iter_is_true(&it), ECS_INTERNAL_ERROR, NULL);
     }
