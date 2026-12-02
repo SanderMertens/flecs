@@ -81378,17 +81378,6 @@ static bool flecs_query_check_cache_monitor(
             if (flecs_query_check_table_monitor(impl, qm, -1)) {
                 return true;
             }
-
-            if (qm->wildcard_matches) {
-                ecs_query_cache_match_t *wc_qms = 
-                    ecs_vec_first(qm->wildcard_matches);
-                int32_t j, wc_count = ecs_vec_count(qm->wildcard_matches);
-                for (j = 0; j < wc_count; j ++) {
-                    if (flecs_query_check_table_monitor(impl, &wc_qms[j], -1)) {
-                        return true;
-                    }
-                }
-            }
         }
     }
 
