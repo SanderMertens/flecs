@@ -1072,7 +1072,7 @@ static int flecs_ir_const_end(
 
         frame->state = 0;
         flecs_script_const_var_init(
-            flecs_ir_var_declare(vm), ti, type, slot->ptr, false);
+            flecs_ir_var_declare(vm), ti, type, slot->value.ptr, false);
         return 0;
     }
 
@@ -2343,9 +2343,10 @@ static flecs_script_run_status_t flecs_ir_exec(
                 break;
             }
 
-            flecs_script_const_var_init(flecs_ir_var_declare(vm), slot->ti,
+            flecs_script_const_var_init(flecs_ir_var_declare(vm),
+                ecs_get_type_info(v->world, slot->value.type),
                 ((const ecs_script_var_node_t*)op->node)->eval_type,
-                slot->ptr, false);
+                slot->value.ptr, false);
             break;
         }
         case EcsIrExprBegin:
