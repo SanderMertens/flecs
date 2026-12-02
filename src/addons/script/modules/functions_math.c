@@ -12,7 +12,6 @@
 typedef struct ecs_script_rng_t {
     uint64_t x; /* Current state (initialize with seed) */
     uint64_t w; /* Weyl sequence increment */
-    uint64_t s; /* Constant for Weyl sequence */
     int32_t refcount; /* Necessary as flecs script doesn't have ref types */
     bool initialized;
 } ecs_script_rng_t;
@@ -21,7 +20,6 @@ static ecs_script_rng_t* flecs_script_rng_new(void) {
     ecs_script_rng_t *result = ecs_os_calloc_t(ecs_script_rng_t);
     result->x = 0;
     result->w = 0;
-    result->s = 0xb5ad4eceda1ce2a9; /* Constant for the Weyl sequence */
     result->refcount = 1;
     result->initialized = false;
     return result;
@@ -65,7 +63,7 @@ static void flecs_script_rng_init(ecs_script_rng_t *rng, uint64_t seed) {
 
 static uint64_t flecs_script_rng_next(ecs_script_rng_t *rng) {
     rng->x *= rng->x;
-    rng->x += (rng->w += rng->s);
+    rng->x += (rng->w += 0xb5ad4eceda1ce2a9);
     rng->x = (rng->x >> 32) | (rng->x << 32);
     return rng->x;
 }

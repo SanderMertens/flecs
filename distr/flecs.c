@@ -122895,6 +122895,13 @@ static void flecs_command_resources_fini(
     }
 }
 
+void flecs_command_history_clear(
+    EcsCommandSession *s)
+{
+    flecs_command_strings_fini(&s->history);
+    flecs_command_strings_fini(&s->results);
+}
+
 static ECS_CTOR(EcsScriptShell, ptr, {
     ecs_vec_init_t(NULL, &ptr->command_paths, ecs_entity_t, 0);
 })
@@ -122916,16 +122923,14 @@ static ECS_DTOR(EcsScriptShell, ptr, {
 })
 
 static ECS_MOVE(EcsCommandSession, dst, src, {
-    flecs_command_strings_fini(&dst->history);
-    flecs_command_strings_fini(&dst->results);
+    flecs_command_history_clear(dst);
     flecs_command_resources_fini(dst);
     *dst = *src;
     ecs_os_zeromem(src);
 })
 
 static ECS_DTOR(EcsCommandSession, ptr, {
-    flecs_command_strings_fini(&ptr->history);
-    flecs_command_strings_fini(&ptr->results);
+    flecs_command_history_clear(ptr);
     flecs_command_resources_fini(ptr);
 })
 
@@ -123678,25 +123683,6 @@ static void flecs_command_history_set_result(
     char **ptr = ecs_vec_last_t(&s->results, char*);
     ecs_os_free(ptr[0]);
     ptr[0] = ecs_strbuf_get(&buf);
-}
-
-void flecs_command_history_clear(
-    EcsCommandSession *s)
-{
-    char **array = ecs_vec_first(&s->history);
-    int32_t i, count = ecs_vec_count(&s->history);
-    for (i = 0; i < count; i ++) {
-        ecs_os_free(array[i]);
-    }
-
-    array = ecs_vec_first(&s->results);
-    count = ecs_vec_count(&s->results);
-    for (i = 0; i < count; i ++) {
-        ecs_os_free(array[i]);
-    }
-
-    ecs_vec_clear(&s->history);
-    ecs_vec_clear(&s->results);
 }
 
 static int flecs_command_invoke(
@@ -127238,7 +127224,6 @@ void flecs_command_script_import(
 typedef struct ecs_script_rng_t {
     uint64_t x; /* Current state (initialize with seed) */
     uint64_t w; /* Weyl sequence increment */
-    uint64_t s; /* Constant for Weyl sequence */
     int32_t refcount; /* Necessary as flecs script doesn't have ref types */
     bool initialized;
 } ecs_script_rng_t;
@@ -127247,7 +127232,6 @@ static ecs_script_rng_t* flecs_script_rng_new(void) {
     ecs_script_rng_t *result = ecs_os_calloc_t(ecs_script_rng_t);
     result->x = 0;
     result->w = 0;
-    result->s = 0xb5ad4eceda1ce2a9; /* Constant for the Weyl sequence */
     result->refcount = 1;
     result->initialized = false;
     return result;
@@ -127291,7 +127275,7 @@ static void flecs_script_rng_init(ecs_script_rng_t *rng, uint64_t seed) {
 
 static uint64_t flecs_script_rng_next(ecs_script_rng_t *rng) {
     rng->x *= rng->x;
-    rng->x += (rng->w += rng->s);
+    rng->x += (rng->w += 0xb5ad4eceda1ce2a9);
     rng->x = (rng->x >> 32) | (rng->x << 32);
     return rng->x;
 }
