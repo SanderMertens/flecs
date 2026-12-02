@@ -9304,6 +9304,22 @@ void DeserializeFromJson_entity_remove_components_from_builtin_entity(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_skip_identifier_name_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    const char *r = ecs_entity_from_json(world, e,
+        "{\"components\":{\"(flecs.core.Identifier,flecs.core.Name)\":"
+        "{\"value\":\"x\"}}}", NULL);
+    test_assert(r != NULL);
+    test_str(r, "");
+    test_assert(ecs_get_name(world, e) == NULL);
+    test_assert(!ecs_has_pair(world, e, ecs_id(EcsIdentifier), EcsName));
+
+    ecs_fini(world);
+}
+
 static char *deser_last_error;
 
 static void deser_log_capture(

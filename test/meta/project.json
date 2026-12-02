@@ -965,6 +965,7 @@
                 "ser_deser_value_pair_component",
                 "entity_replace_components_of_component_in_use",
                 "entity_remove_components_from_builtin_entity",
+                "entity_skip_identifier_name_component",
                 "error_position_in_desc_expr"
             ]
         }, {

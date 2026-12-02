@@ -936,6 +936,7 @@ void DeserializeFromJson_entity_value_pair_tag(void);
 void DeserializeFromJson_ser_deser_value_pair_component(void);
 void DeserializeFromJson_entity_replace_components_of_component_in_use(void);
 void DeserializeFromJson_entity_remove_components_from_builtin_entity(void);
+void DeserializeFromJson_entity_skip_identifier_name_component(void);
 void DeserializeFromJson_error_position_in_desc_expr(void);
 
 // Testsuite 'SerializeToJson'
@@ -5366,6 +5367,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
         DeserializeFromJson_entity_remove_components_from_builtin_entity
     },
     {
+        "entity_skip_identifier_name_component",
+        DeserializeFromJson_entity_skip_identifier_name_component
+    },
+    {
         "error_position_in_desc_expr",
         DeserializeFromJson_error_position_in_desc_expr
     }
@@ -8502,7 +8507,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        238,
+        239,
         DeserializeFromJson_testcases
     },
     {
