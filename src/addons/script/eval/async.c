@@ -2051,24 +2051,25 @@ static void flecs_script_time_update(
     state->time += (double)delta_time;
     state->frame ++;
 
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); ) {
-        flecs_script_time_waiter_t *waiter = ecs_vec_get_t(
-            &state->waiters, flecs_script_time_waiter_t, i);
+    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
+    int32_t i, kept = 0, count = ecs_vec_count(&state->waiters);
+    for (i = 0; i < count; i ++) {
+        flecs_script_time_waiter_t *waiter = &waiters[i];
         if (state->frame < waiter->wake_frame ||
             state->time < waiter->wake_time)
         {
-            i ++;
+            waiters[kept ++] = *waiter;
             continue;
         }
 
         ecs_script_future_t *future = waiter->future;
-        ecs_vec_remove_ordered_t(
-            &state->waiters, flecs_script_time_waiter_t, i);
-
         ecs_value_t result = ecs_value(ecs_bool_t, {true});
         ecs_script_future_resolve(future, &result);
         ecs_script_future_release(future);
     }
+
+    ecs_vec_set_count_t(
+        NULL, &state->waiters, flecs_script_time_waiter_t, kept);
 }
 
 static void flecs_script_progress_tasks_system(
