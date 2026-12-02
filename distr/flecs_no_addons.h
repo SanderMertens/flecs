@@ -2378,7 +2378,6 @@ typedef struct ecs_stack_page_t {
     void *data; /**< Pointer to the page data. */
     struct ecs_stack_page_t *next; /**< Next page in the list. */
     int16_t sp; /**< Current stack pointer within the page. */
-    uint32_t id; /**< Page identifier. */
 } ecs_stack_page_t;
 
 /** Cursor that marks a position in the stack allocator for later restoration. */
@@ -2897,9 +2896,6 @@ void* flecs_dup(
     const void *src);
 
 #ifndef FLECS_USE_OS_ALLOC
-
-/** Get the dynamic allocator from an object. */
-#define flecs_allocator(obj) (&obj->allocators.dyn)
 
 /** Allocate memory of a given size. */
 #define flecs_alloc(a, size) flecs_balloc(flecs_allocator_get(a, size))
