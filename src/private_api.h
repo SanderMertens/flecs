@@ -181,7 +181,13 @@ int flecs_id_qsort_cmp(
 
 /* Load file contents into string */
 char* flecs_load_from_file(
-    const char *filename);
+    const char *filename,
+    ecs_size_t *size);
+
+int flecs_save_to_file(
+    const char *filename,
+    const void *data,
+    ecs_size_t size);
 
 bool flecs_strstr_i(
     const char *str,

@@ -189,7 +189,7 @@ static int flecs_script_include_node(
             result = -1;
         }
     } else {
-        char *code = flecs_load_from_file(resolved);
+        char *code = flecs_load_from_file(resolved, NULL);
         if (!code) {
             flecs_script_eval_error(v, node,
                 "failed to load include '%s'", resolved);

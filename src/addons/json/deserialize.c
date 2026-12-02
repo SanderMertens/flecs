@@ -701,7 +701,7 @@ const char* ecs_world_from_json_file(
     const char *filename,
     const ecs_from_json_desc_t *desc)
 {
-    char *json = flecs_load_from_file(filename);
+    char *json = flecs_load_from_file(filename, NULL);
     if (!json) {
         ecs_err("file not found: %s", filename);
         return NULL;

@@ -321,7 +321,7 @@ int ecs_script_run_file_w_desc(
     const char *filename,
     const ecs_script_eval_desc_t *desc)
 {
-    char *script = flecs_load_from_file(filename);
+    char *script = flecs_load_from_file(filename, NULL);
     if (!script) {
         return -1;
     }
@@ -702,7 +702,7 @@ int ecs_script_reload(
             goto error;
         }
 
-        file_code = flecs_load_from_file(s->filename);
+        file_code = flecs_load_from_file(s->filename, NULL);
         if (!file_code) {
             goto error;
         }
@@ -782,7 +782,7 @@ ecs_entity_t ecs_script_init(
 
     const char *script = desc->code;
     if (!script && desc->filename) {
-        script = flecs_load_from_file(desc->filename);
+        script = flecs_load_from_file(desc->filename, NULL);
         if (!script) {
             if (!desc->entity) {
                 ecs_delete(world, e);
