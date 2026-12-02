@@ -2764,3 +2764,65 @@ void Rest_put_component_size_in_use(void) {
 
     ecs_fini(world);
 }
+
+static void Rest_add_tag_on_set(ecs_iter_t *it) {
+    ecs_entity_t tag = *(ecs_entity_t*)it->ctx;
+    ecs_world_t *stage = ecs_get_stage(ecs_get_world(it->world), 0);
+    for (int i = 0; i < it->count; i ++) {
+        ecs_add_id(stage, it->entities[i], tag);
+    }
+}
+
+void Rest_request_commands_nested_sync(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Rest_add_tag_on_set,
+        .ctx = &Tag
+    });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/commands/capture", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_frame_begin(world, 0);
+    ecs_world_t *stage = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
+    ecs_set(stage, e, Position, {10, 20});
+    ecs_merge(stage);
+    ecs_frame_end(world);
+
+    test_assert(ecs_has_id(world, e, Tag));
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/commands/frame/0", NULL, &reply));
+        test_int(reply.code, 200);
+
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_assert(reply_str != NULL);
+        test_assert(strstr(reply_str, "\"Set\"") != NULL);
+        test_assert(strstr(reply_str, "\"Add\"") != NULL);
+        ecs_os_free(reply_str);
+    }
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
