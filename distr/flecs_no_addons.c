@@ -3024,6 +3024,10 @@ bool flecs_strstr_i(
     const char *str,
     const char *match);
 
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch);
+
 /* Test whether entity name is an entity id (starts with a #). */
 bool flecs_name_is_id(
     const char *name);
@@ -9839,11 +9843,18 @@ static bool flecs_path_append(
             char ch;
             for (name_ptr = name; (ch = name_ptr[0]); name_ptr ++) {
                 if (ch != sep[0]) {
-                    ecs_strbuf_appendch(buf, ch);
+                    if (escape) {
+                        flecs_json_append_escaped_ch(buf, ch);
+                    } else {
+                        ecs_strbuf_appendch(buf, ch);
+                    }
                 } else {
                     if (!escape) {
                         ecs_strbuf_appendch(buf, '\\');
                         ecs_strbuf_appendch(buf, sep[0]);
+                    } else {
+                        ecs_strbuf_appendlit(buf, "\\\\");
+                        flecs_json_append_escaped_ch(buf, ch);
                     }
                 }
             }
@@ -12301,6 +12312,29 @@ bool flecs_strstr_i(
     }
 
     return false;
+}
+
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch)
+{
+    switch(ch) {
+    case '"':  ecs_strbuf_appendlit(buf, "\\\""); break;
+    case '\\': ecs_strbuf_appendlit(buf, "\\\\"); break;
+    case '\b': ecs_strbuf_appendlit(buf, "\\b"); break;
+    case '\f': ecs_strbuf_appendlit(buf, "\\f"); break;
+    case '\n': ecs_strbuf_appendlit(buf, "\\n"); break;
+    case '\r': ecs_strbuf_appendlit(buf, "\\r"); break;
+    case '\t': ecs_strbuf_appendlit(buf, "\\t"); break;
+    default:
+        if ((unsigned char)ch < 0x20) {
+            ecs_strbuf_append(buf, "\\u%04x", (unsigned char)ch);
+        } else {
+            ecs_strbuf_appendch(buf, ch);
+        }
+
+        break;
+    }
 }
 
 char* flecs_to_snake_case(const char *str) {

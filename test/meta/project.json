@@ -955,6 +955,8 @@
             "id": "SerializeToJson",
             "testcases": [
                 "struct_string_w_control_char",
+                "struct_char_w_control_char",
+                "struct_entity_w_control_char",
                 "struct_uptr_large",
                 "enum_negative_constant",
                 "struct_bool",
@@ -1159,7 +1161,11 @@
                 "serialize_w_quote_in_parent_name",
                 "serialize_w_quote_in_alert_message",
                 "serialize_w_pretty",
-                "serialize_w_pretty_type_info"
+                "serialize_w_pretty_type_info",
+                "serialize_w_ctrl_chars_in_name",
+                "serialize_w_ctrl_chars_in_parent_name",
+                "serialize_w_ctrl_chars_in_tag_name",
+                "serialize_w_ctrl_chars_in_doc"
             ]
         }, {
             "id": "SerializeIterToJson",

@@ -139,14 +139,6 @@ void flecs_json_object_push(
 void flecs_json_object_pop(
     ecs_strbuf_t *buf);
 
-void flecs_json_string(
-    ecs_strbuf_t *buf,
-    const char *value);
-
-void flecs_json_string_escape(
-    ecs_strbuf_t *buf,
-    const char *value);
-
 void flecs_json_string_escape_ctrl(
     ecs_strbuf_t *buf,
     const char *value);
