@@ -117,6 +117,16 @@ const char* flecs_token(
     ecs_token_t *out,
     bool is_lookahead);
 
+const char* flecs_token_peek(
+    const ecs_parser_t *parser,
+    const char *pos,
+    ecs_token_t *out);
+
+const char* flecs_token_skip_group(
+    const ecs_parser_t *parser,
+    const char *pos,
+    ecs_token_kind_t open);
+
 void flecs_token_restore(
     ecs_parser_t *parser,
     const char *token_cur);
