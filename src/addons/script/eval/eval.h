@@ -35,10 +35,6 @@ int flecs_script_visit_include(
     ecs_script_eval_visitor_t *v,
     ecs_script_scope_t *scope);
 
-int flecs_script_eval_include(
-    ecs_script_eval_visitor_t *v,
-    ecs_script_include_t *node);
-
 /* Type visitors (implement struct/enum/bitmask/vector/array/map/primitive
  * initializer syntax) */
 

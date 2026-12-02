@@ -3398,13 +3398,7 @@ static int flecs_script_type_node(
     case EcsAstFor:
         return flecs_script_type_for(t, (ecs_script_for_t*)node);
     case EcsAstInclude:
-        if (t->template_scope) {
-            flecs_script_eval_error(t->v, node,
-                "include is not allowed in template");
-            return -1;
-        }
-        return flecs_script_eval_include(
-            t->v, (ecs_script_include_t*)node);
+        return 0;
     case EcsAstFunction:
         return flecs_script_type_function(
             t, (ecs_script_function_node_t*)node);
