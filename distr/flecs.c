@@ -74692,10 +74692,18 @@ static int flecs_type_to_script_emit(
 {
     ecs_entity_t parents[64];
     int32_t i, depth = 0;
-    ecs_entity_t parent = ecs_get_parent(world, type);
-    while (parent && depth < 64) {
-        parents[depth ++] = parent;
-        parent = ecs_get_parent(world, parent);
+    ecs_entity_t cur = type;
+    while (cur) {
+        if (!ecs_get_name(world, cur)) {
+            ecs_err("type '%s' has no name and cannot be declared in a script",
+                flecs_errstr(ecs_get_path(world, type)));
+            return -1;
+        }
+
+        cur = ecs_get_parent(world, cur);
+        if (cur && depth < 64) {
+            parents[depth ++] = cur;
+        }
     }
 
     for (i = depth - 1; i >= 0; i --) {

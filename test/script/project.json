@@ -4782,7 +4782,8 @@
                 "primitive",
                 "not_a_type",
                 "opaque_dep",
-                "typecache_struct_dep"
+                "typecache_struct_dep",
+                "unnamed_parent"
             ]
         }, {
             "id": "ValueType",
