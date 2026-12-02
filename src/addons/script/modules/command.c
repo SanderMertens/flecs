@@ -1119,18 +1119,7 @@ int ecs_shell_resource_create(
 
     char *name = flecs_asprintf("%d", ecs_vec_count(&s->resources) + 1);
     char *file = flecs_asprintf("%s/%s", s->resource_path, name);
-    FILE *f = ecs_os_fopen(file, "wb");
-    if (!f) {
-        ecs_err("failed to open resource file '%s'", file);
-        ecs_os_free(file);
-        ecs_os_free(name);
-        return -1;
-    }
-
-    bool written = !size || ecs_os_fwrite(data, (size_t)size, 1, f) == 1;
-    ecs_os_fclose(f);
-    if (!written) {
-        ecs_err("failed to write resource file '%s'", file);
+    if (flecs_save_to_file(file, data, size)) {
         ecs_os_remove(file);
         ecs_os_free(file);
         ecs_os_free(name);
@@ -1193,29 +1182,9 @@ void* ecs_shell_resource_read(
     }
 
     char *file = flecs_asprintf("%s/%s", s->resource_path, array[i].name);
-    FILE *f = ecs_os_fopen(file, "rb");
+    char *result = flecs_load_from_file(file, size);
     ecs_os_free(file);
-    if (!f) {
-        return NULL;
-    }
-
-    char *result = NULL;
-    ecs_size_t len = 0, cap = 0;
-    size_t read;
-    do {
-        if (len == cap) {
-            cap = cap ? cap * 2 : 4096;
-            result = ecs_os_realloc(result, cap);
-        }
-
-        read = ecs_os_fread(&result[len], 1, (size_t)(cap - len), f);
-        len += flecs_uto(ecs_size_t, read);
-    } while (read);
-
-    ecs_os_fclose(f);
-
-    *size = len;
-    if (content_type) {
+    if (result && content_type) {
         *content_type = array[i].content_type;
     }
 
