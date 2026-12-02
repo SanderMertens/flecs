@@ -16737,3 +16737,39 @@ void Observer_up_observer_propagated_other_rel_restores_state(void) {
 
     ecs_fini(world);
 }
+
+void Observer_emit_parent_component_whole_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    Probe ctx = {0};
+
+    ecs_entity_t parent = ecs_new(world);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(EcsParent, {parent}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(EcsParent, {parent}));
+
+    ecs_table_t *table = ecs_get_table(world, e1);
+    test_assert(table == ecs_get_table(world, e2));
+    test_int(ecs_table_count(table), 2);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_childof(parent) }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_emit(world, &(ecs_event_desc_t){
+        .event = EcsOnAdd,
+        .ids = &(ecs_type_t){ .count = 1, .array = (ecs_id_t[]){ ecs_id(EcsParent) } },
+        .table = table
+    });
+
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
+    test_uint(ctx.e[0], e1);
+    test_uint(ctx.e[1], e2);
+    test_uint(ctx.c[0][0], ecs_childof(parent));
+
+    ecs_fini(world);
+}
