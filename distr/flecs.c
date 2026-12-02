@@ -74466,12 +74466,22 @@ static int flecs_type_to_script_struct(
     const EcsStruct *st = ecs_get(world, type, EcsStruct);
     ecs_assert(st != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_strbuf_appendlit(buf, "struct ");
-    ecs_strbuf_appendstr(buf, ecs_get_name(world, type));
-
+    const char *name = ecs_get_name(world, type);
     int32_t first = 0;
     ecs_entity_t base = ecs_get_target(world, type, EcsIsA, 0);
     const EcsStruct *base_st = base ? ecs_get(world, base, EcsStruct) : NULL;
+    if (base_st && !name) {
+        ecs_err("type '%s' has no name and a base type and cannot be "
+            "declared in a script", flecs_errstr(ecs_get_path(world, type)));
+        return -1;
+    }
+
+    ecs_strbuf_appendlit(buf, "struct");
+    if (name) {
+        ecs_strbuf_appendch(buf, ' ');
+        ecs_strbuf_appendstr(buf, name);
+    }
+
     if (base_st) {
         ecs_strbuf_appendlit(buf, " : ");
         flecs_type_to_script_ref(world, base, buf);
@@ -74536,8 +74546,12 @@ static int flecs_type_to_script_constants(
     bool is_unsigned = is_bitmask ||
         flecs_type_to_script_is_unsigned(world, underlying);
 
-    ecs_strbuf_appendstr(buf, is_bitmask ? "bitmask " : "enum ");
-    ecs_strbuf_appendstr(buf, ecs_get_name(world, type));
+    const char *name = ecs_get_name(world, type);
+    ecs_strbuf_appendstr(buf, is_bitmask ? "bitmask" : "enum");
+    if (name) {
+        ecs_strbuf_appendch(buf, ' ');
+        ecs_strbuf_appendstr(buf, name);
+    }
     ecs_strbuf_appendch(buf, '(');
 
     const ecs_enum_constant_t *constants = ecs_vec_first(&c->ordered_constants);
@@ -74581,6 +74595,12 @@ static int flecs_type_to_script_decl(
     const EcsType *t = ecs_get(world, type, EcsType);
     ecs_assert(t != NULL, ECS_INTERNAL_ERROR, NULL);
 
+    const char *name = ecs_get_name(world, type);
+    const char *sep = name ? " " : "";
+    if (!name) {
+        name = "";
+    }
+
     switch(t->kind) {
     case EcsStructType:
         return flecs_type_to_script_struct(world, type, buf);
@@ -74590,21 +74610,21 @@ static int flecs_type_to_script_decl(
         return flecs_type_to_script_constants(world, type, buf, true);
     case EcsVectorType: {
         const EcsVector *v = ecs_get(world, type, EcsVector);
-        ecs_strbuf_append(buf, "vector %s(type: ", ecs_get_name(world, type));
+        ecs_strbuf_append(buf, "vector%s%s(type: ", sep, name);
         flecs_type_to_script_ref(world, v->type, buf);
         ecs_strbuf_appendch(buf, ')');
         return 0;
     }
     case EcsArrayType: {
         const EcsArray *a = ecs_get(world, type, EcsArray);
-        ecs_strbuf_append(buf, "array %s(type: ", ecs_get_name(world, type));
+        ecs_strbuf_append(buf, "array%s%s(type: ", sep, name);
         flecs_type_to_script_ref(world, a->type, buf);
         ecs_strbuf_append(buf, ", count: %d)", a->count);
         return 0;
     }
     case EcsMapType: {
         const EcsMap *m = ecs_get(world, type, EcsMap);
-        ecs_strbuf_append(buf, "map %s(key_type: ", ecs_get_name(world, type));
+        ecs_strbuf_append(buf, "map%s%s(key_type: ", sep, name);
         flecs_type_to_script_ref(world, m->key_type, buf);
         ecs_strbuf_appendlit(buf, ", type: ");
         flecs_type_to_script_ref(world, m->type, buf);
@@ -74619,7 +74639,7 @@ static int flecs_type_to_script_decl(
             return -1;
         }
 
-        ecs_strbuf_append(buf, "value %s(", ecs_get_name(world, type));
+        ecs_strbuf_append(buf, "value%s%s(", sep, name);
         if (v->type) {
             ecs_strbuf_appendlit(buf, "type: ");
             flecs_type_to_script_ref(world, v->type, buf);
@@ -74644,10 +74664,19 @@ static int flecs_type_to_script_emit(
 {
     ecs_entity_t parents[64];
     int32_t i, depth = 0;
-    ecs_entity_t parent = ecs_get_parent(world, type);
-    while (parent && depth < 64) {
-        parents[depth ++] = parent;
-        parent = ecs_get_parent(world, parent);
+    ecs_entity_t cur = ecs_get_parent(world, type);
+    while (cur) {
+        if (!ecs_get_name(world, cur)) {
+            ecs_err("type '%s' has a parent without a name and cannot be "
+                "declared in a script", flecs_errstr(ecs_get_path(world, type)));
+            return -1;
+        }
+
+        if (depth < 64) {
+            parents[depth ++] = cur;
+        }
+
+        cur = ecs_get_parent(world, cur);
     }
 
     for (i = depth - 1; i >= 0; i --) {
@@ -74712,6 +74741,12 @@ static int flecs_type_to_script_dep(
     const EcsType *t = ecs_get(world, type, EcsType);
     if (!t || t->kind == EcsPrimitiveType || t->kind == EcsOpaqueType) {
         return 0;
+    }
+
+    if (!ecs_get_name(world, type)) {
+        ecs_err("type '%s' has no name and cannot be referenced in a script",
+            flecs_errstr(ecs_get_path(world, type)));
+        return -1;
     }
 
     return flecs_type_to_script_visit(world, type, visited, buf);

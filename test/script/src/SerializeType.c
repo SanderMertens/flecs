@@ -333,3 +333,86 @@ void SerializeType_typecache_struct_dep(void) {
 
     ecs_fini(world);
 }
+
+void SerializeType_unnamed_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position",
+            .parent = ecs_new(world) }),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_type_to_script(world, t) == NULL);
+
+    ecs_fini(world);
+}
+
+void SerializeType_unnamed_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    char *str = ecs_type_to_script(world, t);
+    test_str(str, "struct(x: f32, y: f32)\n");
+
+    ecs_world_t *world2 = ecs_init();
+    test_int(ecs_script_run(world2, NULL, str, NULL), 0);
+    ecs_fini(world2);
+
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}
+
+void SerializeType_unnamed_type_w_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, {
+            .parent = ecs_entity(world, { .name = "game" }) }),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    char *str = ecs_type_to_script(world, t);
+    test_str(str,
+        HEAD "game {"
+        LINE "  struct(x: f32)"
+        LINE "}"
+        LINE);
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}
+
+void SerializeType_unnamed_dep(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t inner = ecs_struct(world, {
+        .members = {
+            { "x", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Outer" }),
+        .members = {
+            { "inner", inner }
+        }
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_type_to_script(world, t) == NULL);
+
+    ecs_fini(world);
+}

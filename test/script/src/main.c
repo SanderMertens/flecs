@@ -4655,6 +4655,10 @@ void SerializeType_primitive(void);
 void SerializeType_not_a_type(void);
 void SerializeType_opaque_dep(void);
 void SerializeType_typecache_struct_dep(void);
+void SerializeType_unnamed_parent(void);
+void SerializeType_unnamed_type(void);
+void SerializeType_unnamed_type_w_parent(void);
+void SerializeType_unnamed_dep(void);
 
 // Testsuite 'ValueType'
 void ValueType_setup(void);
@@ -23248,6 +23252,22 @@ bake_test_case SerializeType_testcases[] = {
     {
         "typecache_struct_dep",
         SerializeType_typecache_struct_dep
+    },
+    {
+        "unnamed_parent",
+        SerializeType_unnamed_parent
+    },
+    {
+        "unnamed_type",
+        SerializeType_unnamed_type
+    },
+    {
+        "unnamed_type_w_parent",
+        SerializeType_unnamed_type_w_parent
+    },
+    {
+        "unnamed_dep",
+        SerializeType_unnamed_dep
     }
 };
 
@@ -24907,7 +24927,7 @@ static bake_test_suite suites[] = {
         "SerializeType",
         NULL,
         NULL,
-        19,
+        23,
         SerializeType_testcases
     },
     {
