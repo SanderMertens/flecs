@@ -1291,8 +1291,11 @@ static int flecs_ir_load_global(
         value = flecs_script_global_var_get(vm->v.world, op->imm.entity, NULL);
     }
 
-    ecs_assert(value.type == node->type, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (value.type != node->type || !value.ptr) {
+        flecs_ir_error(vm, node, "type of global variable changed");
+        return -1;
+    }
+
     flecs_ir_reg_borrow(flecs_ir_reg(vm, op->a), node, value.type, value.ptr);
     return 0;
 }

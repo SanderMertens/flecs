@@ -3750,6 +3750,7 @@ void ConstVar_get_struct_as_other_struct(void);
 void ConstVar_nested_const_shadows_export_const(void);
 void ConstVar_get_from_stage(void);
 void ConstVar_get_struct_from_stage(void);
+void ConstVar_copy_string_and_set_from_json(void);
 
 // Testsuite 'SkipUnknown'
 void SkipUnknown_setup(void);
@@ -19684,6 +19685,10 @@ bake_test_case ConstVar_testcases[] = {
     {
         "get_struct_from_stage",
         ConstVar_get_struct_from_stage
+    },
+    {
+        "copy_string_and_set_from_json",
+        ConstVar_copy_string_and_set_from_json
     }
 };
 
@@ -24511,7 +24516,7 @@ static bake_test_suite suites[] = {
         "ConstVar",
         ConstVar_setup,
         NULL,
-        42,
+        43,
         ConstVar_testcases,
         1,
         ConstVar_params

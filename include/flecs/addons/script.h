@@ -232,7 +232,6 @@ typedef struct ecs_script_eval_result_t {
  */
 typedef struct EcsScriptConstVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptConstVar;
 
 /** Mut component.
@@ -242,7 +241,6 @@ typedef struct EcsScriptConstVar {
  */
 typedef struct EcsScriptMutVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptMutVar;
 
 struct ecs_script_function_t {
