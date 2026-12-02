@@ -70,10 +70,15 @@ static void flecs_reply_error(
 {
     va_list args;
     va_start(args, fmt);
-    ecs_strbuf_appendlit(&reply->body, "{\"error\":\"");
-    ecs_strbuf_vappend(&reply->body, fmt, args);
-    ecs_strbuf_appendlit(&reply->body, "\"}");
+    ecs_strbuf_t msg = ECS_STRBUF_INIT;
+    ecs_strbuf_vappend(&msg, fmt, args);
     va_end(args);
+
+    char *str = ecs_strbuf_get(&msg);
+    ecs_strbuf_appendlit(&reply->body, "{\"error\":");
+    flecs_json_string_escape_ctrl(&reply->body, str ? str : "");
+    ecs_strbuf_appendch(&reply->body, '}');
+    ecs_os_free(str);
 }
 
 static void flecs_rest_bool_param(
@@ -610,10 +615,8 @@ static bool flecs_rest_script(
             ecs_strbuf_appendlit(&reply->body, ", ");
         }
 
-        char *escaped_err = flecs_astresc('"', error);
-        ecs_strbuf_append(&reply->body, 
-            "\"error\": \"%s\"", escaped_err);
-        ecs_os_free(escaped_err);
+        ecs_strbuf_appendlit(&reply->body, "\"error\": ");
+        flecs_json_string_escape_ctrl(&reply->body, error);
         ecs_os_free(error);
     }
 
@@ -847,11 +850,11 @@ static void flecs_rest_command_value_to_json(
     ecs_strbuf_t *buf)
 {
     bool more = false, sliced = true;
-    ecs_strbuf_appendlit(buf, "\"type\":\"");
+    ecs_strbuf_appendlit(buf, "\"type\":");
     char *type_path = ecs_get_path(world, value->type);
-    ecs_strbuf_appendstr(buf, type_path);
+    flecs_json_string_escape_ctrl(buf, type_path ? type_path : "");
     ecs_os_free(type_path);
-    ecs_strbuf_appendlit(buf, "\", \"result\":");
+    ecs_strbuf_appendlit(buf, ", \"result\":");
 
     const EcsVector *vt = ecs_get(world, value->type, EcsVector);
     const EcsArray *at = ecs_get(world, value->type, EcsArray);
@@ -1093,9 +1096,7 @@ static void flecs_rest_reply_capture(
     char *err = flecs_log_capture_pop();
     if (!ok) {
         if (err) {
-            char *escaped_err = flecs_astresc('"', err);
-            flecs_reply_error(reply, "%s", escaped_err);
-            ecs_os_free(escaped_err);
+            flecs_reply_error(reply, "%s", err);
         }
 
         reply->code = 400;
@@ -1209,8 +1210,8 @@ static bool flecs_rest_get_query(
 
     const char *expr = ecs_http_get_param(req, "expr");
     if (!expr) {
-        ecs_strbuf_appendlit(&reply->body, "Missing parameter 'expr'");
-        reply->code = 400; /* bad request */
+        flecs_reply_error(reply, "missing parameter 'expr'");
+        reply->code = 400;
         return true;
     }
 
@@ -1379,9 +1380,13 @@ static void flecs_system_stats_to_json(
     const ecs_system_stats_t *stats)
 {
     ecs_strbuf_list_push(reply, "{", ",");
-    ecs_strbuf_list_appendlit(reply, "\"name\":\"");
-    ecs_get_path_w_sep_buf(world, 0, system, ".", NULL, reply, true);
-    ecs_strbuf_appendch(reply, '"');
+    ecs_strbuf_list_appendlit(reply, "\"name\":");
+    ecs_strbuf_t system_path = ECS_STRBUF_INIT;
+    ecs_get_path_w_sep_buf(world, 0, system, ".", NULL, &system_path, true);
+    char *system_path_str = ecs_strbuf_get(&system_path);
+    flecs_json_string_escape_ctrl(reply,
+        system_path_str ? system_path_str : "");
+    ecs_os_free(system_path_str);
 
     bool disabled = ecs_has_id(world, system, EcsDisabled);
     ecs_strbuf_list_appendlit(reply, "\"disabled\":");
@@ -2226,18 +2231,16 @@ static void flecs_rest_cmd_to_json(
         ecs_strbuf_appendlit(buf, "\"");
 
     if (flecs_rest_cmd_has_id(cmd)) {
-        ecs_strbuf_list_appendlit(buf, "\"id\":\"");
+        ecs_strbuf_list_appendlit(buf, "\"id\":");
             char *idstr = ecs_id_str(world, cmd->id);
-            ecs_strbuf_appendstr(buf, idstr);
-            ecs_strbuf_appendlit(buf, "\"");
+            flecs_json_string_escape_ctrl(buf, idstr ? idstr : "");
             ecs_os_free(idstr);
     }
 
     if (cmd->system) {
-        ecs_strbuf_list_appendlit(buf, "\"system\":\"");
+        ecs_strbuf_list_appendlit(buf, "\"system\":");
             char *sysstr = ecs_get_path(world, cmd->system);
-            ecs_strbuf_appendstr(buf, sysstr);
-            ecs_strbuf_appendlit(buf, "\"");
+            flecs_json_string_escape_ctrl(buf, sysstr ? sysstr : "");
             ecs_os_free(sysstr); 
     }
 
@@ -2247,10 +2250,9 @@ static void flecs_rest_cmd_to_json(
         /* Todo */
     } else {
         if (cmd->entity) {
-            ecs_strbuf_list_appendlit(buf, "\"entity\":\"");
+            ecs_strbuf_list_appendlit(buf, "\"entity\":");
                 char *path = ecs_get_path_w_sep(world, 0, cmd->entity, ".", "");
-                ecs_strbuf_appendstr(buf, path);
-                ecs_strbuf_appendlit(buf, "\"");
+                flecs_json_string_escape_ctrl(buf, path ? path : "");
                 ecs_os_free(path);
 
             ecs_strbuf_list_appendlit(buf, "\"is_alive\":\"");
@@ -2365,10 +2367,7 @@ static bool flecs_rest_get_commands_request(
         flecs_ito(uint64_t, frame));
 
     if (!capture) {
-        ecs_strbuf_appendstr(&reply->body, "{");
-        ecs_strbuf_append(&reply->body, 
-            "\"error\": \"no capture for frame %u\"", frame);
-        ecs_strbuf_appendstr(&reply->body, "}"); 
+        flecs_reply_error(reply, "no capture for frame %d", frame);
         reply->code = 404;
         return true;
     }
