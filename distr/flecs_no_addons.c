@@ -4443,7 +4443,6 @@ static FLECS_ALWAYS_INLINE bool flecs_defer_skip_removed(
 /* Return existing component pointer & type info */
 static flecs_component_ptr_t flecs_defer_get_existing(
     ecs_world_t *world,
-    ecs_entity_t entity,
     ecs_record_t *r,
     ecs_id_t id,
     ecs_size_t size)
@@ -4488,7 +4487,7 @@ void* flecs_defer_emplace(
 {
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t ptr = flecs_defer_get_existing(
-        world, entity, r, id, size);
+        world, r, id, size);
     flecs_defer_skip_removed(stage, entity, id, &ptr);
 
     ecs_cmd_t *cmd = flecs_cmd_new_batched(stage, entity, NULL);
@@ -4589,7 +4588,7 @@ void* flecs_defer_ensure(
 
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t ptr = flecs_defer_get_existing(
-        world, entity, r, id, size);
+        world, r, id, size);
     bool removed = flecs_defer_skip_removed(stage, entity, id, &ptr);
 
     const ecs_type_info_t *ti = ptr.ti;
@@ -4674,7 +4673,7 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
 
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t ptr = flecs_defer_get_existing(
-        world, entity, r, id, size);
+        world, r, id, size);
     flecs_defer_skip_removed(stage, entity, id, &ptr);
 
     ecs_cmd_t *cmd = flecs_cmd_new_batched(stage, entity, NULL);
