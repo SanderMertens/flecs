@@ -59,6 +59,7 @@ typedef enum flecs_script_symbol_kind_t {
 typedef struct flecs_script_symbol_t {
     flecs_script_symbol_kind_t kind;
     ecs_entity_t entity;
+    ecs_script_var_t *var;
     int32_t slot;
     int32_t sp;
 } flecs_script_symbol_t;

@@ -508,16 +508,9 @@ static int flecs_expr_variable_visit_eval(
     if (ctx->desc->disable_dynamic_variable_binding) {
         var = ecs_script_vars_from_sp(ctx->desc->vars, node->sp);
     } else {
-        flecs_script_symbol_t symbol;
-        if (flecs_script_symbol_lookup(ctx->script, ctx->desc, 0,
-            node->name, FlecsScriptLookupVariable | FlecsScriptLookupDynamic,
-            &symbol))
-        {
-            symbol.sp = -1;
-        }
-
-        var = symbol.sp == -1 ? NULL : ecs_script_vars_from_sp(
-            ctx->desc->vars, symbol.sp);
+        const char *name = node->name;
+        var = ecs_script_vars_lookup(
+            ctx->desc->vars, name[0] == '$' ? &name[1] : name);
     }
 
     var = flecs_expr_var_check(ctx->script, node, var);
