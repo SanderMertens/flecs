@@ -51410,10 +51410,6 @@ int flecs_script_visit_include(
     ecs_script_eval_visitor_t *v,
     ecs_script_scope_t *scope);
 
-int flecs_script_eval_include(
-    ecs_script_eval_visitor_t *v,
-    ecs_script_include_t *node);
-
 /* Type visitors (implement struct/enum/bitmask/vector/array/map/primitive
  * initializer syntax) */
 
@@ -101491,8 +101487,7 @@ int flecs_script_eval_node(
     case EcsAstExportMut:
         return 0;
     case EcsAstInclude:
-        return flecs_script_eval_include(
-            v, (ecs_script_include_t*)node);
+        return 0;
     case EcsAstFunction:
         return 0;
     case EcsAstAsync:
@@ -103236,28 +103231,6 @@ done:
     rt->include_nesting --;
     ecs_os_free(resolved);
     return result;
-}
-
-int flecs_script_eval_include(
-    ecs_script_eval_visitor_t *v,
-    ecs_script_include_t *node)
-{
-    int32_t i = v->base.depth - 1;
-    for (; i >= 0; i --) {
-        if (v->base.nodes[i]->kind == EcsAstScope) {
-            break;
-        }
-    }
-
-    if (i < 0 || (ecs_script_scope_t*)v->base.nodes[i] !=
-        v->base.script->root)
-    {
-        flecs_script_eval_error(v, node,
-            "include is only allowed at the root scope");
-        return -1;
-    }
-
-    return 0;
 }
 
 int flecs_script_visit_include(
@@ -106872,13 +106845,7 @@ static int flecs_script_type_node(
     case EcsAstFor:
         return flecs_script_type_for(t, (ecs_script_for_t*)node);
     case EcsAstInclude:
-        if (t->template_scope) {
-            flecs_script_eval_error(t->v, node,
-                "include is not allowed in template");
-            return -1;
-        }
-        return flecs_script_eval_include(
-            t->v, (ecs_script_include_t*)node);
+        return 0;
     case EcsAstFunction:
         return flecs_script_type_function(
             t, (ecs_script_function_node_t*)node);
