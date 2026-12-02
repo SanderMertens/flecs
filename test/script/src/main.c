@@ -1790,6 +1790,8 @@ void Template_template_in_if_scope_in_entity_scope(void);
 void Template_template_prop_runtime_enum(void);
 void Template_template_prop_runtime_bitmask(void);
 void Template_read_component_of_nested_instance(void);
+void Template_template_w_other_base_in_other_script(void);
+void Template_redefine_template_w_other_base_in_same_script(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -11980,6 +11982,14 @@ bake_test_case Template_testcases[] = {
     {
         "read_component_of_nested_instance",
         Template_read_component_of_nested_instance
+    },
+    {
+        "template_w_other_base_in_other_script",
+        Template_template_w_other_base_in_other_script
+    },
+    {
+        "redefine_template_w_other_base_in_same_script",
+        Template_redefine_template_w_other_base_in_same_script
     }
 };
 
@@ -24479,7 +24489,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        222,
+        224,
         Template_testcases,
         1,
         Template_params

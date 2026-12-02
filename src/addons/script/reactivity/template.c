@@ -1828,6 +1828,16 @@ static int flecs_script_template_inherit(
         return -1;
     }
 
+    ecs_entity_t prev_base = ecs_get_target(world, template_entity, EcsIsA, 0);
+    if (prev_base && prev_base != base) {
+        char *prev_path = ecs_get_path(world, prev_base);
+        flecs_script_eval_error(v, node,
+            "template '%s' is already defined with base '%s'",
+            node->name, prev_path);
+        ecs_os_free(prev_path);
+        return -1;
+    }
+
     ecs_add_pair(world, template_entity, EcsIsA, base);
 
     if (base_template) {

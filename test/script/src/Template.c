@@ -10686,3 +10686,109 @@ void Template_read_component_of_nested_instance(void) {
 
     ecs_fini(world);
 }
+
+void Template_template_w_other_base_in_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *one =
+    LINE "template A {"
+    LINE "  prop a: i32 = 1"
+    LINE "}"
+    LINE ""
+    LINE "template T : A {"
+    LINE "}"
+    LINE ""
+    LINE "e { T: {} }"
+    LINE "";
+
+    const char *two =
+    LINE "template B {"
+    LINE "  prop b: i32 = 2"
+    LINE "}"
+    LINE ""
+    LINE "template T : B {"
+    LINE "}"
+    LINE "";
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "one" }),
+        .code = one
+    }) != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "two" }),
+        .code = two
+    });
+    test_assert(script != 0);
+
+    const EcsScript *s = ecs_get(world, script, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error != NULL);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    test_assert(ecs_has_pair(world, t, EcsIsA, ecs_lookup(world, "A")));
+    test_assert(!ecs_has_pair(world, t, EcsIsA, ecs_lookup(world, "B")));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, t));
+
+    ecs_fini(world);
+}
+
+void Template_redefine_template_w_other_base_in_same_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *before =
+    LINE "template A {"
+    LINE "  prop a: i32 = 1"
+    LINE "}"
+    LINE ""
+    LINE "template B {"
+    LINE "  prop b: i32 = 2"
+    LINE "}"
+    LINE ""
+    LINE "template T : A {"
+    LINE "}"
+    LINE ""
+    LINE "e { T: {} }"
+    LINE "";
+
+    const char *after =
+    LINE "template A {"
+    LINE "  prop a: i32 = 1"
+    LINE "}"
+    LINE ""
+    LINE "template B {"
+    LINE "  prop b: i32 = 2"
+    LINE "}"
+    LINE ""
+    LINE "template T : B {"
+    LINE "}"
+    LINE ""
+    LINE "e { T: {} }"
+    LINE "";
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = before
+    }) != 0);
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = after
+    }) != 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    test_assert(ecs_has_pair(world, t, EcsIsA, ecs_lookup(world, "B")));
+    test_assert(!ecs_has_pair(world, t, EcsIsA, ecs_lookup(world, "A")));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, t));
+
+    ecs_fini(world);
+}

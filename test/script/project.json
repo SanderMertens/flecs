@@ -1831,7 +1831,9 @@
                 "template_in_if_scope_in_entity_scope",
                 "template_prop_runtime_enum",
                 "template_prop_runtime_bitmask",
-                "read_component_of_nested_instance"
+                "read_component_of_nested_instance",
+                "template_w_other_base_in_other_script",
+                "redefine_template_w_other_base_in_same_script"
             ]
         }, {
             "id": "Mut",
