@@ -652,7 +652,8 @@
                 "script_save_file",
                 "script_save_file_open_fails",
                 "get_world_stats_missing_period",
-                "query_invalid_offset_limit"
+                "query_invalid_offset_limit",
+                "command_history_offset_overflow"
             ]
         }, {
             "id": "Metrics",

@@ -603,6 +603,7 @@ void Rest_script_save_file(void);
 void Rest_script_save_file_open_fails(void);
 void Rest_get_world_stats_missing_period(void);
 void Rest_query_invalid_offset_limit(void);
+void Rest_command_history_offset_overflow(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2930,6 +2931,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_invalid_offset_limit",
         Rest_query_invalid_offset_limit
+    },
+    {
+        "command_history_offset_overflow",
+        Rest_command_history_offset_overflow
     }
 };
 
@@ -3394,7 +3399,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        85,
+        86,
         Rest_testcases
     },
     {
