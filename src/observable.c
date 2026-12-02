@@ -295,7 +295,7 @@ bool flecs_up_notify_observers_exist(
     return ider->up_notify_count > 0;
 }
 
-static void flecs_emit_propagate(
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -345,13 +345,10 @@ static void flecs_emit_propagate_id_for_range(
                 /* Owned takes precedence */
                 flecs_observers_invoke(world, &ider->self_up, it, table, trav);
             }
-        } else if (ider->up_notify_count) {
-            flecs_observers_invoke_up_notify(world, &ider->up, it, table, trav);
+        }
 
-            if (!owned) {
-                flecs_observers_invoke_up_notify(
-                    world, &ider->self_up, it, table, trav);
-            }
+        if (ider->up_notify_count) {
+            flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
         }
     }
 
@@ -434,7 +431,7 @@ static void flecs_emit_propagate_id(
     it->up_fields = 0;
 }
 
-static void flecs_emit_propagate(
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -565,7 +562,7 @@ void flecs_emit_propagate_invalidate(
     }
 }
 
-static void flecs_propagate_entities(
+static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -579,6 +576,20 @@ static void flecs_propagate_entities(
         return;
     }
 
+    int32_t i;
+    for (i = 0; i < ider_count; i ++) {
+        ecs_event_id_record_t *ider = iders[i];
+        if (ecs_map_is_init(&ider->up) || ecs_map_is_init(&ider->self_up) ||
+            ecs_map_is_init(&ider->up_notify))
+        {
+            break;
+        }
+    }
+
+    if (i == ider_count) {
+        return;
+    }
+
     ecs_entity_t old_src = it->sources[0];
     ecs_table_t *old_table = it->table;
     ecs_table_t *old_other_table = it->other_table;
@@ -586,7 +597,6 @@ static void flecs_propagate_entities(
     int32_t old_count = it->count;
     int32_t old_offset = it->offset;
 
-    int32_t i;
     for (i = 0; i < count; i ++) {
         ecs_component_record_t *cr_t = flecs_traversable_target_cr(
             world, entities[i]);
@@ -661,20 +671,11 @@ static void flecs_emit_forward_id(
 
     for (ider_i = 0; ider_i < ider_count; ider_i ++) {
         ecs_event_id_record_t *ider = iders[ider_i];
-
-        /* This path skips up notify observers, so when the id has nothing but
-         * up notify observers there is nothing to walk the maps for. */
-        if (ider->observer_count == ider->up_notify_count) {
-            continue;
-        }
-
-        flecs_observers_invoke_skip_up_notify(
-            world, &ider->up, it, table, trav);
+        flecs_observers_invoke(world, &ider->up, it, table, trav);
 
         /* Owned takes precedence */
         if (!owned) {
-            flecs_observers_invoke_skip_up_notify(
-                world, &ider->self_up, it, table, trav);
+            flecs_observers_invoke(world, &ider->self_up, it, table, trav);
         }
     }
 

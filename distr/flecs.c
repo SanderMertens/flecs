@@ -3539,6 +3539,7 @@ typedef struct ecs_event_id_record_t {
     ecs_map_t self;                  /* map<observer_id, observer_t> */
     ecs_map_t self_up;               /* map<observer_id, observer_t> */
     ecs_map_t up;                    /* map<observer_id, observer_t> */
+    ecs_map_t up_notify;             /* map<observer_id, observer_t> */
 
     /* Number of active observers for (component) id */
     int32_t observer_count;
@@ -3647,20 +3648,6 @@ bool flecs_default_next_callback(
 
 /* Invoke observers. */
 void flecs_observers_invoke(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav);
-
-void flecs_observers_invoke_up_notify(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav);
-
-void flecs_observers_invoke_skip_up_notify(
     ecs_world_t *world,
     ecs_map_t *observers,
     ecs_iter_t *it,
@@ -14727,7 +14714,7 @@ bool flecs_up_notify_observers_exist(
     return ider->up_notify_count > 0;
 }
 
-static void flecs_emit_propagate(
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -14777,13 +14764,10 @@ static void flecs_emit_propagate_id_for_range(
                 /* Owned takes precedence */
                 flecs_observers_invoke(world, &ider->self_up, it, table, trav);
             }
-        } else if (ider->up_notify_count) {
-            flecs_observers_invoke_up_notify(world, &ider->up, it, table, trav);
+        }
 
-            if (!owned) {
-                flecs_observers_invoke_up_notify(
-                    world, &ider->self_up, it, table, trav);
-            }
+        if (ider->up_notify_count) {
+            flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
         }
     }
 
@@ -14866,7 +14850,7 @@ static void flecs_emit_propagate_id(
     it->up_fields = 0;
 }
 
-static void flecs_emit_propagate(
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -14997,7 +14981,7 @@ void flecs_emit_propagate_invalidate(
     }
 }
 
-static void flecs_propagate_entities(
+static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -15011,6 +14995,20 @@ static void flecs_propagate_entities(
         return;
     }
 
+    int32_t i;
+    for (i = 0; i < ider_count; i ++) {
+        ecs_event_id_record_t *ider = iders[i];
+        if (ecs_map_is_init(&ider->up) || ecs_map_is_init(&ider->self_up) ||
+            ecs_map_is_init(&ider->up_notify))
+        {
+            break;
+        }
+    }
+
+    if (i == ider_count) {
+        return;
+    }
+
     ecs_entity_t old_src = it->sources[0];
     ecs_table_t *old_table = it->table;
     ecs_table_t *old_other_table = it->other_table;
@@ -15018,7 +15016,6 @@ static void flecs_propagate_entities(
     int32_t old_count = it->count;
     int32_t old_offset = it->offset;
 
-    int32_t i;
     for (i = 0; i < count; i ++) {
         ecs_component_record_t *cr_t = flecs_traversable_target_cr(
             world, entities[i]);
@@ -15093,20 +15090,11 @@ static void flecs_emit_forward_id(
 
     for (ider_i = 0; ider_i < ider_count; ider_i ++) {
         ecs_event_id_record_t *ider = iders[ider_i];
-
-        /* This path skips up notify observers, so when the id has nothing but
-         * up notify observers there is nothing to walk the maps for. */
-        if (ider->observer_count == ider->up_notify_count) {
-            continue;
-        }
-
-        flecs_observers_invoke_skip_up_notify(
-            world, &ider->up, it, table, trav);
+        flecs_observers_invoke(world, &ider->up, it, table, trav);
 
         /* Owned takes precedence */
         if (!owned) {
-            flecs_observers_invoke_skip_up_notify(
-                world, &ider->self_up, it, table, trav);
+            flecs_observers_invoke(world, &ider->self_up, it, table, trav);
         }
     }
 
@@ -16149,10 +16137,17 @@ static void flecs_observer_update_registration(
     ecs_flags64_t flags = term ? ECS_TERM_REF_FLAGS(&term->src) : EcsSelf;
     ecs_id_t id = flecs_observer_id(flecs_observer_impl(o)->register_id);
     if (flags & (EcsSelf|EcsUp)) {
-        size_t offset = flags & EcsSelf
-            ? (flags & EcsUp ? offsetof(ecs_event_id_record_t, self_up)
-                            : offsetof(ecs_event_id_record_t, self))
-            : offsetof(ecs_event_id_record_t, up);
+        size_t offset;
+        if (flecs_observer_impl(o)->flags & EcsObserverIsUpNotify) {
+            ecs_assert(!(flags & EcsSelf), ECS_INTERNAL_ERROR, NULL);
+            offset = offsetof(ecs_event_id_record_t, up_notify);
+        } else if (flags & EcsSelf) {
+            offset = flags & EcsUp ? offsetof(ecs_event_id_record_t, self_up)
+                                   : offsetof(ecs_event_id_record_t, self);
+        } else {
+            offset = offsetof(ecs_event_id_record_t, up);
+        }
+
         flecs_observer_update_id(world, o, offset, id, delta);
     }
 
@@ -16419,12 +16414,6 @@ static void flecs_uni_observer_invoke(
     world->info.observers_ran_total ++;
 }
 
-typedef enum flecs_observers_invoke_mode_t {
-    FlecsObserversInvokeAll,
-    FlecsObserversInvokeUpNotifyOnly,
-    FlecsObserversInvokeSkipUpNotify
-} flecs_observers_invoke_mode_t;
-
 static ecs_table_t* flecs_observer_lock_table(
     const ecs_iter_t *it,
     ecs_table_t *table)
@@ -16437,13 +16426,12 @@ static ecs_table_t* flecs_observer_lock_table(
     return NULL;
 }
 
-static void flecs_observers_invoke_intern(
+void flecs_observers_invoke(
     ecs_world_t *world,
     ecs_map_t *observers,
     ecs_iter_t *it,
     ecs_table_t *table,
-    ecs_entity_t trav,
-    flecs_observers_invoke_mode_t mode)
+    ecs_entity_t trav)
 {
     if (ecs_map_is_init(observers)) {
         ecs_table_t *lock_table = flecs_observer_lock_table(it, table);
@@ -16453,16 +16441,6 @@ static void flecs_observers_invoke_intern(
         ecs_map_iter_t oit = ecs_map_iter(observers);
         while (ecs_map_next(&oit)) {
             ecs_observer_t *o = ecs_map_ptr(&oit);
-            bool up_notify = (flecs_observer_impl(o)->flags & 
-                EcsObserverIsUpNotify) != 0;
-            if (mode == FlecsObserversInvokeUpNotifyOnly && !up_notify) {
-                continue;
-            }
-
-            if (mode == FlecsObserversInvokeSkipUpNotify && up_notify) {
-                continue;
-            }
-
             ecs_assert(it->table == table, ECS_INTERNAL_ERROR, NULL);
             flecs_uni_observer_invoke(world, o, it, table, trav);
 
@@ -16473,39 +16451,6 @@ static void flecs_observers_invoke_intern(
 
         ECS_TABLE_UNLOCK(it->world, lock_table);
     }
-}
-
-void flecs_observers_invoke(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav)
-{
-    flecs_observers_invoke_intern(world, observers, it, table, trav,
-        FlecsObserversInvokeAll);
-}
-
-void flecs_observers_invoke_up_notify(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav)
-{
-    flecs_observers_invoke_intern(world, observers, it, table, trav,
-        FlecsObserversInvokeUpNotifyOnly);
-}
-
-void flecs_observers_invoke_skip_up_notify(
-    ecs_world_t *world,
-    ecs_map_t *observers,
-    ecs_iter_t *it,
-    ecs_table_t *table,
-    ecs_entity_t trav)
-{
-    flecs_observers_invoke_intern(world, observers, it, table, trav,
-        FlecsObserversInvokeSkipUpNotify);
 }
 
 static void flecs_multi_observer_invoke_user_it(
