@@ -2755,6 +2755,8 @@ void Expr_match_multiple_patterns_to_str(void);
 void Expr_conditional_vector_w_strings(void);
 void Expr_bitwise_not_uptr(void);
 void Expr_long_binary_chain(void);
+void Expr_interpolated_string_w_script_and_query(void);
+void Expr_index_vector_of_interpolated_strings(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -15790,6 +15792,14 @@ bake_test_case Expr_testcases[] = {
     {
         "long_binary_chain",
         Expr_long_binary_chain
+    },
+    {
+        "interpolated_string_w_script_and_query",
+        Expr_interpolated_string_w_script_and_query
+    },
+    {
+        "index_vector_of_interpolated_strings",
+        Expr_index_vector_of_interpolated_strings
     }
 };
 
@@ -24445,7 +24455,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        475,
+        477,
         Expr_testcases,
         2,
         Expr_params
