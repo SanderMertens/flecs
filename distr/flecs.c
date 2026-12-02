@@ -50590,6 +50590,7 @@ struct flecs_script_entity_state_t {
     int32_t symbol;
     int32_t for_slot;
     bool created;
+    bool owned_by_other;
 };
 
 void flecs_script_scope_add_ids(
@@ -50870,6 +50871,10 @@ int flecs_script_eval_interface_id(
     const void *node,
     const ecs_script_id_t *id,
     ecs_id_t *out);
+
+int flecs_script_eval_owner_check(
+    ecs_script_eval_visitor_t *v,
+    const void *node);
 
 int flecs_script_eval_tag_id(
     ecs_script_eval_visitor_t *v,
@@ -99008,10 +99013,49 @@ bool flecs_script_can_own_entity(
     return true;
 }
 
+static bool flecs_script_owns_type(
+    const ecs_script_eval_visitor_t *v,
+    ecs_entity_t type)
+{
+    const EcsType *t = type ? ecs_get(v->world, type, EcsType) : NULL;
+    return !t || t->existing || type == v->script_entity || v->script_entity ==
+        ecs_get_target(v->world, type, ecs_id(EcsScript), 0);
+}
+
+static bool flecs_script_owned_by_other(
+    const ecs_script_eval_visitor_t *v,
+    ecs_entity_t e)
+{
+    if (!e || !v->script_entity || v->body_template) {
+        return false;
+    }
+
+    ecs_entity_t owner = ecs_get_target(v->world, e, ecs_id(EcsScript), 0);
+    return owner && owner != v->script_entity;
+}
+
+int flecs_script_eval_owner_check(
+    ecs_script_eval_visitor_t *v,
+    const void *node)
+{
+    if (v->entity && v->entity->owned_by_other) {
+        flecs_script_eval_error(v, node, "cannot modify '%s': entity is "
+            "owned by another script",
+                flecs_errstr(ecs_get_path(v->world, v->entity->eval)));
+        return -1;
+    }
+
+    return 0;
+}
+
 static void flecs_script_apply_with(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t entity)
 {
+    if (flecs_script_owned_by_other(v, entity)) {
+        return;
+    }
+
     ecs_script_with_value_t *with = ecs_vec_first(&v->r->with);
     int32_t i, count = ecs_vec_count(&v->r->with);
     for (i = 0; i < count; i ++) {
@@ -99530,6 +99574,7 @@ int flecs_script_eval_entity_enter_w_name(
     state->symbol = -1;
     state->for_slot = -1;
     state->created = false;
+    state->owned_by_other = false;
 
     if (v->entity && v->entity->eval_kind && !node->kind &&
         !ecs_vec_count(&node->scope->stmts) && ecs_has(
@@ -99621,6 +99666,27 @@ int flecs_script_eval_entity_enter_w_name(
         if (!state->eval) {
             state->eval = flecs_script_create_entity(v, node->name);
             state->created = true;
+        }
+    }
+
+    ecs_entity_t e = state->eval;
+    if (e && ecs_is_alive(v->world, e)) {
+        if (!flecs_script_owns_type(v, e)) {
+            flecs_script_eval_error(v, node, "'%s' is part of a type defined "
+                "by another script", flecs_errstr(ecs_get_path(v->world, e)));
+            return -1;
+        }
+
+        state->owned_by_other = flecs_script_owned_by_other(v, e);
+        if (state->owned_by_other && (state->eval_kind ||
+            ecs_vec_count(&v->r->annot) ||
+            ecs_vec_count(&node->scope->components) ||
+            ecs_vec_count(&v->r->with)))
+        {
+            flecs_script_eval_error(v, node, "cannot modify '%s': entity is "
+                "owned by another script",
+                    flecs_errstr(ecs_get_path(v->world, e)));
+            return -1;
         }
     }
 
@@ -99926,6 +99992,10 @@ int flecs_script_eval_tag_id(
 
     ecs_assert(v->entity != NULL, ECS_INTERNAL_ERROR, NULL);
 
+    if (flecs_script_eval_owner_check(v, node)) {
+        return -1;
+    }
+
     if (v->entity->eval_kind == ecs_id(EcsStruct) && ECS_IS_PAIR(id) &&
         ECS_PAIR_FIRST(id) == EcsIsA &&
         flecs_script_eval_struct_base(v, node, id))
@@ -100016,6 +100086,10 @@ int flecs_script_eval_component_visit(
         return -1;
     }
 
+    if (flecs_script_eval_owner_check(v, node)) {
+        return -1;
+    }
+
     ecs_script_visitor_ctx_t ctx = {
         .world = v->world,
         .entity = v->entity->eval,
@@ -100036,6 +100110,10 @@ int flecs_script_eval_component_add(
     const ecs_script_component_t *node,
     ecs_id_t id)
 {
+    if (flecs_script_eval_owner_check(v, node)) {
+        return -1;
+    }
+
     ecs_entity_t src = flecs_script_get_src(v->world, v->entity->eval, id);
     if (node->id.interface) {
         if (flecs_script_set_template_ref(v, node, src, id)) {
@@ -100081,6 +100159,10 @@ static int flecs_script_eval_component(
     if (node->is_partial &&
         flecs_script_eval_partial_check(v, node, node->id.eval, true))
     {
+        return -1;
+    }
+
+    if (node->expr && flecs_script_eval_owner_check(v, node)) {
         return -1;
     }
 
@@ -120983,6 +121065,10 @@ static int flecs_ir_component_end(
     }
 
     if (flecs_ir_id_get(vm, desc, node, &id)) {
+        return -1;
+    }
+
+    if (flecs_script_eval_owner_check(v, node)) {
         return -1;
     }
 

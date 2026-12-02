@@ -843,6 +843,20 @@
                 "typed_var_w_multiline_binary_expr",
                 "typed_var_w_multiline_conditional",
                 "typed_var_w_newline_after_assign",
+                "redefine_struct_owned_by_other_script",
+                "redefine_struct_w_scope_owned_by_other_script",
+                "redefine_enum_owned_by_other_script",
+                "redefine_bitmask_owned_by_other_script",
+                "add_tag_to_entity_owned_by_other_script",
+                "add_pair_to_entity_owned_by_other_script",
+                "set_component_on_entity_owned_by_other_script",
+                "add_component_to_entity_owned_by_other_script",
+                "add_base_to_entity_owned_by_other_script",
+                "set_kind_of_entity_owned_by_other_script",
+                "annotate_entity_owned_by_other_script",
+                "with_tag_on_entity_owned_by_other_script",
+                "add_tag_to_child_owned_by_other_script",
+                "add_tag_in_if_to_entity_owned_by_other_script",
                 "set_component_size_in_use"
             ]
         }, {
