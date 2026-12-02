@@ -157,11 +157,6 @@ void flecs_json_path(
     const ecs_world_t *world,
     ecs_entity_t e);
 
-void flecs_json_label(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_entity_t e);
-
 void flecs_json_path_or_label(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,

@@ -1181,7 +1181,8 @@
                 "serialize_w_ctrl_chars_in_name",
                 "serialize_w_ctrl_chars_in_parent_name",
                 "serialize_w_ctrl_chars_in_tag_name",
-                "serialize_w_ctrl_chars_in_doc"
+                "serialize_w_ctrl_chars_in_doc",
+                "serialize_w_quote_in_tag_and_base_name_short_paths"
             ]
         }, {
             "id": "SerializeIterToJson",

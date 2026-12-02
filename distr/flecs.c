@@ -28058,11 +28058,6 @@ void flecs_json_path(
     const ecs_world_t *world,
     ecs_entity_t e);
 
-void flecs_json_label(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_entity_t e);
-
 void flecs_json_path_or_label(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -52926,55 +52921,68 @@ void flecs_json_member(
     flecs_json_membern(buf, name, ecs_os_strlen(name));
 }
 
+static void flecs_json_escape_from(
+    ecs_strbuf_t *buf,
+    int32_t start)
+{
+    int32_t i, len = ecs_strbuf_written(buf);
+    for (i = start; i < len; i ++) {
+        char ch = buf->content[i];
+        if (ch == '"' || ch == '\\' || (unsigned char)ch < 0x20) {
+            break;
+        }
+    }
+
+    if (i == len) {
+        return;
+    }
+
+    char *raw = ecs_os_memdup_n(&buf->content[i], char, len - i);
+    buf->length = i;
+    for (start = i; i < len; i ++) {
+        flecs_json_append_escaped_ch(buf, raw[i - start]);
+    }
+
+    ecs_os_free(raw);
+}
+
 void flecs_json_membern(
     ecs_strbuf_t *buf,
     const char *name,
     int32_t name_len)
 {
     ecs_strbuf_list_appendch(buf, '"');
+    int32_t start = ecs_strbuf_written(buf);
     ecs_strbuf_appendstrn(buf, name, name_len);
+    flecs_json_escape_from(buf, start);
     ecs_strbuf_appendlit(buf, "\":");
 }
 
-void flecs_json_path(
+static void flecs_json_entity_str(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
-    ecs_entity_t e)
-{
-    ecs_strbuf_appendch(buf, '"');
-    ecs_get_path_w_sep_buf(world, 0, e, ".", "", buf, true);
-    ecs_strbuf_appendch(buf, '"');
-}
-
-static const char* flecs_json_entity_label(
-    const ecs_world_t *world,
-    ecs_entity_t e)
+    ecs_entity_t e,
+    bool path)
 {
     const char *lbl = NULL;
-    if (!e) {
-        return "#0";
-    }
-#ifdef FLECS_DOC
-    lbl = ecs_doc_get_name(world, e);
-#else
-    lbl = ecs_get_name(world, e);
-#endif
-    return lbl;
-}
-
-void flecs_json_label(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_entity_t e)
-{
-    const char *lbl = flecs_json_entity_label(world, e);
-    if (lbl) {
-        flecs_json_string_escape_ctrl(buf, lbl);
+    if (path) {
+        ecs_get_path_w_sep_buf(world, 0, e, ".", "", buf, false);
+        return;
+    } else if (!e) {
+        lbl = "#0";
     } else {
-        ecs_strbuf_appendch(buf, '"');
+#ifdef FLECS_DOC
+        lbl = ecs_doc_get_name(world, e);
+#else
+        lbl = ecs_get_name(world, e);
+#endif
+    }
+
+    if (lbl) {
+        ecs_strbuf_appendstr(buf, lbl);
+    } else {
         ecs_strbuf_appendch(buf, '#');
         ecs_strbuf_appendint(buf, (uint32_t)e);
-        ecs_strbuf_appendch(buf, '"');
     }
 }
 
@@ -52984,11 +52992,19 @@ void flecs_json_path_or_label(
     ecs_entity_t e,
     bool path)
 {
-    if (!path) {
-        flecs_json_label(buf, world, e);
-    } else {
-        flecs_json_path(buf, world, e);
-    }
+    ecs_strbuf_appendch(buf, '"');
+    int32_t start = ecs_strbuf_written(buf);
+    flecs_json_entity_str(buf, world, e, path);
+    flecs_json_escape_from(buf, start);
+    ecs_strbuf_appendch(buf, '"');
+}
+
+void flecs_json_path(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_entity_t e)
+{
+    flecs_json_path_or_label(buf, world, e, true);
 }
 
 void flecs_json_id(
@@ -52997,48 +53013,21 @@ void flecs_json_id(
     ecs_id_t id)
 {
     ecs_strbuf_appendch(buf, '[');
-
     if (ECS_IS_PAIR(id)) {
-        ecs_entity_t first = ecs_pair_first(world, id);
-        ecs_entity_t second = ecs_pair_second(world, id);
-        ecs_strbuf_appendch(buf, '"');
-        ecs_get_path_w_sep_buf(world, 0, first, ".", "", buf, true);
-        ecs_strbuf_appendch(buf, '"');
+        flecs_json_path(buf, world, ecs_pair_first(world, id));
         ecs_strbuf_appendch(buf, ',');
-        ecs_strbuf_appendch(buf, '"');
         if (ECS_IS_VALUE_PAIR(id)) {
-            ecs_strbuf_appendch(buf, '@');
+            ecs_strbuf_appendlit(buf, "\"@");
             ecs_strbuf_appendint(buf, ECS_PAIR_SECOND(id));
+            ecs_strbuf_appendch(buf, '"');
         } else {
-            ecs_get_path_w_sep_buf(world, 0, second, ".", "", buf, true);
+            flecs_json_path(buf, world, ecs_pair_second(world, id));
         }
-
-        ecs_strbuf_appendch(buf, '"');
     } else {
-        ecs_strbuf_appendch(buf, '"');
-        ecs_get_path_w_sep_buf(world, 0, id & ECS_COMPONENT_MASK, ".", "", buf, true);
-        ecs_strbuf_appendch(buf, '"');
+        flecs_json_path(buf, world, id & ECS_COMPONENT_MASK);
     }
 
     ecs_strbuf_appendch(buf, ']');
-}
-
-static void flecs_json_id_member_fullpath(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_id_t id)
-{
-    if (ECS_IS_PAIR(id)) {
-        ecs_strbuf_appendch(buf, '(');
-        ecs_entity_t first = ecs_pair_first(world, id);
-        ecs_entity_t second = ecs_pair_second(world, id);
-        ecs_get_path_w_sep_buf(world, 0, first, ".", "", buf, true);
-        ecs_strbuf_appendch(buf, ',');
-        ecs_get_path_w_sep_buf(world, 0, second, ".", "", buf, true);
-        ecs_strbuf_appendch(buf, ')');
-    } else {
-        ecs_get_path_w_sep_buf(world, 0, id & ECS_COMPONENT_MASK, ".", "", buf, true);
-    }
 }
 
 void flecs_json_id_member(
@@ -53047,47 +53036,29 @@ void flecs_json_id_member(
     ecs_id_t id,
     bool fullpath)
 {
-    ecs_id_t flags = id & ECS_ID_FLAGS_MASK;
-
-    if (flags & ECS_AUTO_OVERRIDE) {
+    ecs_strbuf_appendch(buf, '"');
+    int32_t start = ecs_strbuf_written(buf);
+    if (id & ECS_AUTO_OVERRIDE) {
         ecs_strbuf_appendlit(buf, "auto_override|");
-        id &= ~ECS_AUTO_OVERRIDE;
     }
 
-    if (flags & ECS_TOGGLE) {
+    if (id & ECS_TOGGLE) {
         ecs_strbuf_appendlit(buf, "toggle|");
-        id &= ~ECS_TOGGLE;
     }
 
-    if (fullpath) {
-        flecs_json_id_member_fullpath(buf, world, id);
-        return;
-    }
-
+    id &= ~(ECS_AUTO_OVERRIDE | ECS_TOGGLE);
     if (ECS_IS_PAIR(id)) {
         ecs_strbuf_appendch(buf, '(');
-        ecs_entity_t first = ecs_pair_first(world, id);
-        ecs_entity_t second = ecs_pair_second(world, id);
-        {
-            const char *lbl = flecs_json_entity_label(world, first);
-            if (lbl) {
-                ecs_strbuf_appendstr(buf, lbl);
-            }
-        }
+        flecs_json_entity_str(buf, world, ecs_pair_first(world, id), fullpath);
         ecs_strbuf_appendch(buf, ',');
-        {
-            const char *lbl = flecs_json_entity_label(world, second);
-            if (lbl) {
-                ecs_strbuf_appendstr(buf, lbl);
-            }
-        }
+        flecs_json_entity_str(buf, world, ecs_pair_second(world, id), fullpath);
         ecs_strbuf_appendch(buf, ')');
     } else {
-        const char *lbl = flecs_json_entity_label(world, id & ECS_COMPONENT_MASK);
-        if (lbl) {
-            ecs_strbuf_appendstr(buf, lbl);
-        }
+        flecs_json_entity_str(buf, world, id & ECS_COMPONENT_MASK, fullpath);
     }
+
+    flecs_json_escape_from(buf, start);
+    ecs_strbuf_appendch(buf, '"');
 }
 
 ecs_primitive_kind_t flecs_json_op_to_primitive_kind(
@@ -53451,7 +53422,7 @@ void flecs_json_serialize_field(
     flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx, NULL);
 
     if (value_ctx->id_label) {
-        flecs_json_string_escape_ctrl(buf, value_ctx->id_label);
+        ecs_strbuf_appendstr(buf, value_ctx->id_label);
 
         const ecs_term_t *term = &q->terms[0];
         int t;
@@ -53480,7 +53451,7 @@ void flecs_json_serialize_field(
             if (term->inout != EcsInOutNone) {
                 if (value_ctx->type) {
                     flecs_json_memberl(buf, "type");
-                    flecs_json_label(buf, world, value_ctx->type);
+                    flecs_json_path_or_label(buf, world, value_ctx->type, false);
 
                     const char *symbol = ecs_get_symbol(world, value_ctx->type);
                     if (symbol) {
@@ -54773,10 +54744,8 @@ static void flecs_json_serialize_table_tags(
     flecs_json_array_push(buf);
     do {
         flecs_json_next(buf);
-        ecs_strbuf_appendch(buf, '"');
         flecs_json_id_member(buf, world, cr->id,
             desc ? desc->serialize_full_paths : true);
-        ecs_strbuf_appendch(buf, '"');
     } while ((cr = flecs_json_type_next(&it, 0)));
     flecs_json_array_pop(buf);
 }
@@ -54907,17 +54876,15 @@ static int flecs_json_serialize_component_value(
 
     bool has_reflection;
     const EcsTypeSerializer *type_ser;
+    ecs_strbuf_list_next(buf);
     if (value_ctx) {
         has_reflection = flecs_json_serialize_get_value_ctx(
             world, id, value_ctx, desc);
-        flecs_json_member(buf, value_ctx->id_label);
+        ecs_strbuf_appendstr(buf, value_ctx->id_label);
         type_ser = value_ctx->ser;
     } else {
-        ecs_strbuf_list_next(buf);
-        ecs_strbuf_appendlit(buf, "\"");
         flecs_json_id_member(buf, world, id,
             desc ? desc->serialize_full_paths : true);
-        ecs_strbuf_appendlit(buf, "\":");
         type_ser = NULL;
         if (!desc || desc->serialize_values) {
             ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -54927,6 +54894,7 @@ static int flecs_json_serialize_component_value(
         has_reflection = type_ser != NULL;
     }
 
+    ecs_strbuf_appendch(buf, ':');
     component_count[0] ++;
 
     if (has_reflection && (!desc || desc->serialize_values)) {
