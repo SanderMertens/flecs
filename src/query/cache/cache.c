@@ -198,7 +198,6 @@ static void flecs_query_cache_match_tables(
 {
     ecs_iter_t it = ecs_query_iter(world, cache->query);
     ECS_BIT_SET(it.flags, EcsIterNoData);
-    ECS_BIT_SET(it.flags, EcsIterTableOnly);
 
     if (!ecs_query_next(&it)) {
         return;
