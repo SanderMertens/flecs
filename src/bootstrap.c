@@ -362,12 +362,14 @@ static void flecs_on_component(ecs_iter_t *it) {
             "component id must be smaller than %u", ECS_MAX_COMPONENT_ID);
         (void)component_id;
 
+        const ecs_type_info_t *ti = ecs_get_type_info(world, e);
+        bool in_use = ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+            ecs_id_in_use(world, e) ||
+            ecs_id_in_use(world, ecs_pair(e, EcsWildcard)));
+
         if (it->event == EcsOnSet) {
-            const ecs_type_info_t *ti = ecs_get_type_info(world, e);
-            if (ti && (ti->size != c[i].size || ti->alignment != c[i].alignment)
-                && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
-                    ecs_id_in_use(world, e) ||
-                    ecs_id_in_use(world, ecs_pair(e, EcsWildcard))))
+            if (in_use &&
+                (ti->size != c[i].size || ti->alignment != c[i].alignment))
             {
                 ecs_err("cannot change size of component '%s' while in use",
                     flecs_errstr(ecs_get_path(world, e)));
@@ -388,11 +390,11 @@ static void flecs_on_component(ecs_iter_t *it) {
                 ecs_os_free(path);
             }
             #endif
-            if (!ecs_vec_count(&world->store.marked_ids)) {
-                flecs_type_info_free(world, e);
-            } else {
+            if (ecs_vec_count(&world->store.marked_ids)) {
                 ecs_vec_append_t(&world->allocator, 
                     &world->store.deleted_components, ecs_entity_t)[0] = e;
+            } else if (!in_use) {
+                flecs_type_info_free(world, e);
             }
         }
     }
