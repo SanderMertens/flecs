@@ -47,26 +47,21 @@ static ECS_DTOR(EcsPipeline, ptr, {
     flecs_pipeline_free(ptr->state);
 })
 
-typedef enum ecs_write_kind_t {
-    WriteStateNone = 0,
-    WriteStateToStage,
-} ecs_write_kind_t;
-
 typedef struct ecs_write_state_t {
     bool write_barrier;
     ecs_map_t ids;
     ecs_map_t wildcard_ids;
 } ecs_write_state_t;
 
-static ecs_write_kind_t flecs_pipeline_get_write_state(
+static bool flecs_pipeline_get_write_state(
     ecs_write_state_t *write_state,
     ecs_id_t id)
 {
-    ecs_write_kind_t result = WriteStateNone;
+    bool result = false;
 
     if (write_state->write_barrier) {
         /* Any component could have been written */
-        return WriteStateToStage;
+        return true;
     }
 
     if (id == EcsWildcard) {
@@ -75,19 +70,19 @@ static ecs_write_kind_t flecs_pipeline_get_write_state(
         if (ecs_map_count(&write_state->ids) || 
             ecs_map_count(&write_state->wildcard_ids)) 
         {
-            return WriteStateToStage;
+            return true;
         }
     }
 
     if (!ecs_id_is_wildcard(id)) {
         if (ecs_map_get(&write_state->ids, id)) {
-            result = WriteStateToStage;
+            result = true;
         }
     } else {
         ecs_map_iter_t it = ecs_map_iter(&write_state->ids);
         while (ecs_map_next(&it)) {
             if (ecs_id_match(ecs_map_key(&it), id)) {
-                return WriteStateToStage;
+                return true;
             }
         }
     }
@@ -96,7 +91,7 @@ static ecs_write_kind_t flecs_pipeline_get_write_state(
         ecs_map_iter_t it = ecs_map_iter(&write_state->wildcard_ids);
         while (ecs_map_next(&it)) {
             if (ecs_id_match(id, ecs_map_key(&it))) {
-                return WriteStateToStage;
+                return true;
             }
         }
     }
@@ -178,20 +173,16 @@ static bool flecs_pipeline_term_inout(
 /* Check whether a term reads a component that could have been written to the
  * stage by a previous system, which requires a merge. */
 static bool flecs_pipeline_check_term(
-    ecs_world_t *world,
     ecs_term_t *term,
     ecs_write_state_t *write_state)    
 {
-    (void)world;
-
     if (term->inout == EcsInOutFilter) {
         return false;
     }
 
-    ecs_write_kind_t ws = flecs_pipeline_get_write_state(
-        write_state, term->id);
+    bool ws = flecs_pipeline_get_write_state(write_state, term->id);
 
-    if (ecs_term_match_this(term) && ws >= WriteStateToStage) {
+    if (ecs_term_match_this(term) && ws) {
         /* A staged write could have happened for an id that's matched on the
          * main storage. Even if the id isn't read, still insert a merge so that
          * a write to the main storage after the staged write doesn't get 
@@ -209,7 +200,7 @@ static bool flecs_pipeline_check_term(
         switch(inout) {
         case EcsIn:
         case EcsInOut:
-            if (ws == WriteStateToStage) {
+            if (ws) {
                 /* If a system does a get/ensure, the component is fetched from
                  * the main store so it must be merged first */
                 return true;
@@ -270,7 +261,7 @@ static bool flecs_pipeline_check_terms(
      * system can't merge in the middle of running, so its own writes should
      * never cause a merge before the system. */
     for (t = 0; t < term_count; t ++) {
-        needs_merge |= flecs_pipeline_check_term(world, &terms[t], ws);
+        needs_merge |= flecs_pipeline_check_term(&terms[t], ws);
     }
 
     /* Only flag components as written if system is active */
@@ -606,7 +597,7 @@ int32_t flecs_run_pipeline_ops(
             sys->last_frame = world->info.frame_count_total + 1;
         }
 
-        flecs_run_system(world, s, sys->query->entity, sys, stage_index,
+        flecs_run_system(world, s, sys, stage_index,
             stage_count, delta_time, NULL);
 
         ecs_os_linc(&world->info.systems_ran_total);
@@ -834,8 +825,7 @@ static ecs_entity_t flecs_pipeline_init(
     ecs_world_t *world,
     ecs_entity_t entity,
     const ecs_pipeline_desc_t *desc,
-    ecs_query_t* (*query_init)(
-        ecs_world_t*, ecs_entity_t, const ecs_query_desc_t*))
+    bool update)
 {
     ecs_query_desc_t qd = desc->query;
     if (!qd.order_by_callback) {
@@ -844,7 +834,9 @@ static ecs_entity_t flecs_pipeline_init(
 
     qd.entity = entity;
 
-    ecs_query_t *query = query_init(world, entity, &qd);
+    ecs_query_t *query = update
+        ? ecs_query_update(world, entity, &qd)
+        : ecs_query_init(world, &qd);
     if (!query) {
         return 0;
     }
@@ -863,21 +855,6 @@ static ecs_entity_t flecs_pipeline_init(
 error:
     ecs_query_fini(query);
     return 0;
-}
-
-/* Trampolines so flecs_pipeline_init can dispatch through a function pointer
- * without exposing the entity argument to ecs_query_init. */
-static ecs_query_t* flecs_pipeline_query_init(
-    ecs_world_t *world, ecs_entity_t entity, const ecs_query_desc_t *desc)
-{
-    (void)entity;
-    return ecs_query_init(world, desc);
-}
-
-static ecs_query_t* flecs_pipeline_query_update(
-    ecs_world_t *world, ecs_entity_t entity, const ecs_query_desc_t *desc)
-{
-    return ecs_query_update(world, entity, desc);
 }
 
 ecs_entity_t ecs_pipeline_init(
@@ -900,7 +877,7 @@ ecs_entity_t ecs_pipeline_init(
     }
 
     ecs_entity_t r = flecs_pipeline_init(
-        world, result, desc, flecs_pipeline_query_init);
+        world, result, desc, false);
     if (!r && entity_created) {
         ecs_delete(world, result);
     }
@@ -932,7 +909,7 @@ ecs_entity_t ecs_pipeline_update(
     }
 
     return flecs_pipeline_init(
-        world, pipeline, desc, flecs_pipeline_query_update);
+        world, pipeline, desc, true);
 error:
     return 0;
 }

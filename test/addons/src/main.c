@@ -219,6 +219,7 @@ void SystemMisc_locked_storage_cached_immediate_other(void);
 void SystemMisc_locked_storage_mixed_immediate_other(void);
 void SystemMisc_locked_storage_cached_immediate_w_stage_other(void);
 void SystemMisc_locked_storage_mixed_immediate_w_stage_other(void);
+void SystemMisc_init_error_keeps_existing_entity(void);
 
 // Testsuite 'SystemPeriodic'
 void SystemPeriodic_1_type_1_component(void);
@@ -672,6 +673,7 @@ void Alerts_member_range_from_var(void);
 void Alerts_member_range_from_var_after_remove(void);
 void Alerts_retained_alert_w_dead_source(void);
 void Alerts_alert_counts(void);
+void Alerts_init_error_keeps_existing_entity(void);
 
 bake_test_case Doc_testcases[] = {
     {
@@ -1503,6 +1505,10 @@ bake_test_case SystemMisc_testcases[] = {
     {
         "locked_storage_mixed_immediate_w_stage_other",
         SystemMisc_locked_storage_mixed_immediate_w_stage_other
+    },
+    {
+        "init_error_keeps_existing_entity",
+        SystemMisc_init_error_keeps_existing_entity
     }
 };
 
@@ -3187,6 +3193,10 @@ bake_test_case Alerts_testcases[] = {
     {
         "alert_counts",
         Alerts_alert_counts
+    },
+    {
+        "init_error_keeps_existing_entity",
+        Alerts_init_error_keeps_existing_entity
     }
 };
 
@@ -3219,7 +3229,7 @@ static bake_test_suite suites[] = {
         "SystemMisc",
         NULL,
         NULL,
-        89,
+        90,
         SystemMisc_testcases
     },
     {
@@ -3363,7 +3373,7 @@ static bake_test_suite suites[] = {
         "Alerts",
         NULL,
         NULL,
-        36,
+        37,
         Alerts_testcases
     }
 };

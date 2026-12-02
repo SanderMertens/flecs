@@ -159,7 +159,6 @@ static bool win_cond_timedwait(
 
 static bool win_time_initialized;
 static double win_time_freq;
-static LARGE_INTEGER win_time_start;
 static ULONG win_current_resolution;
 
 static void win_time_setup(void) {
@@ -171,7 +170,6 @@ static void win_time_setup(void) {
 
     LARGE_INTEGER freq;
     QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&win_time_start);
     win_time_freq = (double)freq.QuadPart / 1000000000.0;
 }
 

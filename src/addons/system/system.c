@@ -22,7 +22,6 @@ ecs_mixins_t ecs_system_t_mixins = {
 ecs_entity_t flecs_run_system(
     ecs_world_t *world,
     ecs_stage_t *stage,
-    ecs_entity_t system,
     ecs_system_t *system_data,
     int32_t stage_index,
     int32_t stage_count,    
@@ -30,6 +29,7 @@ ecs_entity_t flecs_run_system(
     void *param) 
 {
     flecs_poly_assert(world, ecs_world_t);
+    ecs_entity_t system = system_data->query->entity;
     ecs_ftime_t time_elapsed = delta_time;
     ecs_entity_t tick_source = system_data->tick_source;
 
@@ -208,7 +208,7 @@ ecs_entity_t ecs_run_worker(
         flecs_commands_begin(world, stage);
     }
     ecs_entity_t result = flecs_run_system(
-        world, stage, system, system_data, stage_index, stage_count, 
+        world, stage, system_data, stage_index, stage_count, 
         delta_time, param);
     if (!deferred) {
         flecs_commands_end(world, stage);
@@ -328,7 +328,11 @@ ecs_entity_t ecs_system_init(
 
     ecs_query_t *query = ecs_query_init(world, &query_desc);
     if (!query) {
-        ecs_delete(world, entity);
+        if (desc->entity) {
+            ecs_remove_pair(world, entity, ecs_id(EcsPoly), EcsSystem);
+        } else {
+            ecs_delete(world, entity);
+        }
         return 0;
     }
 
