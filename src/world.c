@@ -940,9 +940,6 @@ ecs_world_t *ecs_mini(void) {
     flecs_multi_world_init(world);
 
     world->info.time_scale = (ecs_ftime_t)1;
-    if (ecs_os_has_time()) {
-        ecs_os_get_time(&world->world_start_time);
-    }
 
     ecs_map_init(&world->prefab_child_indices, a);
 
