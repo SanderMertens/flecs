@@ -3067,6 +3067,40 @@ void Rest_error_escapes_json(void) {
     ecs_fini(world);
 }
 
+void Rest_readonly_get_does_not_modify(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_singleton_set(world, EcsRest, { .port = 27763, .readonly = true });
+
+    const EcsRest *rest = ecs_singleton_get(world, EcsRest);
+    test_assert(rest != NULL);
+    test_assert(rest->impl != NULL);
+    ecs_http_server_t *srv = rest->impl->srv;
+    test_assert(srv != NULL);
+
+    test_assert(ecs_lookup(world, "flecs.script.shell") == 0);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(ecs_http_server_request(srv, "GET",
+            "/shell/session/1/history", NULL, &reply), -1);
+        test_int(reply.code, 404);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    test_assert(ecs_lookup(world, "flecs.script.shell") == 0);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(ecs_http_server_request(srv, "GET",
+            "/commands/capture", NULL, &reply), -1);
+        test_int(reply.code, 403);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    ecs_fini(world);
+}
+
 void Rest_command_history_offset_overflow(void) {
     ecs_world_t *world = ecs_init();
 

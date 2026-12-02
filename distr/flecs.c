@@ -28951,7 +28951,8 @@ static ecs_entity_t flecs_rest_command_session(
 {
     char *end = NULL;
     ecs_entity_t session = (ecs_entity_t)strtoull(id_str, &end, 10);
-    if (end == id_str || !session || !ecs_is_alive(world, session) ||
+    if (!ecs_lookup(world, "flecs.script.shell") ||
+        end == id_str || !session || !ecs_is_alive(world, session) ||
         !ecs_has(world, session, EcsCommandSession))
     {
         flecs_reply_error(reply, "invalid command session");
@@ -29091,7 +29092,6 @@ static bool flecs_rest_command_delete_session(
     ecs_http_reply_t *reply,
     const char *path)
 {
-    flecs_rest_command_import(world);
     const char *remainder;
     ecs_entity_t session = flecs_rest_command_session(
         world, reply, path, &remainder);
@@ -29131,7 +29131,6 @@ static bool flecs_rest_command_get(
     ecs_http_reply_t *reply,
     const char *path)
 {
-    flecs_rest_command_import(world);
     const char *remainder;
     ecs_entity_t session = flecs_rest_command_session(
         world, reply, path, &remainder);
@@ -29197,7 +29196,6 @@ static bool flecs_rest_command_run(
     ecs_http_reply_t *reply,
     const char *path)
 {
-    flecs_rest_command_import(world);
     const char *remainder;
     ecs_entity_t session = flecs_rest_command_session(
         world, reply, path, &remainder);
@@ -30643,7 +30641,8 @@ static bool flecs_rest_reply(
     /* A readonly server only serves requests that do not modify the world.
      * Function calls are GET requests, but a function can do anything. */
     if (impl->readonly && ((req->method != EcsHttpGet) ||
-        !ecs_os_strncmp(req->path, "call/", 5)))
+        !ecs_os_strncmp(req->path, "call/", 5) ||
+        !ecs_os_strncmp(req->path, "commands/capture", 16)))
     {
         ecs_dbg("rest: refused %s request on readonly server", req->path);
         flecs_reply_error(reply, "server is readonly");

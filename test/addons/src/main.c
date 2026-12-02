@@ -610,6 +610,7 @@ void Rest_script_save_file_open_fails(void);
 void Rest_get_world_stats_missing_period(void);
 void Rest_query_invalid_offset_limit(void);
 void Rest_error_escapes_json(void);
+void Rest_readonly_get_does_not_modify(void);
 void Rest_command_history_offset_overflow(void);
 void Rest_component_endpoint_errors(void);
 
@@ -2969,6 +2970,10 @@ bake_test_case Rest_testcases[] = {
         Rest_error_escapes_json
     },
     {
+        "readonly_get_does_not_modify",
+        Rest_readonly_get_does_not_modify
+    },
+    {
         "command_history_offset_overflow",
         Rest_command_history_offset_overflow
     },
@@ -3439,7 +3444,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        91,
+        92,
         Rest_testcases
     },
     {
