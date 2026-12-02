@@ -2199,3 +2199,58 @@ void World_each_w_std_bind_entity(void) {
 
     test_int(obj.count, 1);
 }
+
+void World_each_w_std_bind_front_entity(void) {
+#ifdef __cpp_lib_bind_front
+    flecs::world ecs;
+
+    WorldBindEntityClass obj;
+    obj.expect = ecs.entity();
+
+    ecs.each(std::bind_front(&WorldBindEntityClass::my_func, &obj));
+
+    test_int(obj.count, 1);
+#else
+    test_assert(true); // std::bind_front is not available
+#endif
+}
+
+void World_each_w_stateful_functor_2_tables(void) {
+    flecs::world world;
+
+    world.entity().set<Position>({10, 20});
+    world.entity().set<Position>({30, 40}).add<Velocity>();
+
+    struct Functor {
+        int32_t *out;
+        mutable int32_t count = 0;
+        void operator()(Position&) const {
+            *out = ++ count;
+        }
+    };
+
+    int32_t result = 0;
+    world.each<Position>(Functor{&result});
+
+    test_int(result, 2);
+}
+
+void World_each_id_w_stateful_functor_2_tables(void) {
+    flecs::world world;
+
+    world.entity().set<Position>({10, 20});
+    world.entity().set<Position>({30, 40}).add<Velocity>();
+
+    struct Functor {
+        int32_t *out;
+        mutable int32_t count = 0;
+        void operator()(flecs::entity) const {
+            *out = ++ count;
+        }
+    };
+
+    int32_t result = 0;
+    world.each(world.id<Position>(), Functor{&result});
+
+    test_int(result, 2);
+}

@@ -480,6 +480,10 @@ void Parser_expr_longer_than_16kb(void);
 void Parser_neq_w_or(void);
 void Parser_invalid_id_literal(void);
 void Parser_escaped_gt_in_entity_name(void);
+void Parser_unknown_trav_flag(void);
+void Parser_unknown_trav_flag_after_flag(void);
+void Parser_unknown_inout_kind(void);
+void Parser_extra_trav_relationship(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -1113,6 +1117,7 @@ void Variables_second_empty_var_name(void);
 void Variables_first_var_w_fixed_tgt_id_matching_var_id(void);
 void Variables_same_src_tgt_var_w_fixed_first_id_matching_var_id(void);
 void Variables_same_this_src_tgt_w_fixed_first_id_matching_var_id(void);
+void Variables_pair_w_var_tgt_after_tgt_delete(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -1282,6 +1287,8 @@ void Operators_and_optional_and(void);
 void Operators_or_w_two_variables(void);
 void Operators_or_w_two_entity_vars(void);
 void Operators_or_singleton_pair(void);
+void Operators_or_w_trivial_terms(void);
+void Operators_or_w_trivial_terms_and_up_term(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -1956,6 +1963,7 @@ void Cached_delete_disabled_child_table_after_rematch(void);
 void Cached_delete_table_w_on_table_delete_observer_creating_tables(void);
 void Cached_create_cached_query_while_readonly(void);
 void Cached_create_uncached_query_while_readonly(void);
+void Cached_up_fields_w_this_constrained(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -2504,6 +2512,14 @@ void DontFragment_this_wildcard_wildcard_pair_w_empty_pair(void);
 void DontFragment_ecs_field_on_dont_fragment_up(void);
 void DontFragment_ecs_field_at_on_dont_fragment_up(void);
 void DontFragment_this_written_sparse_pair_tgt_var_written(void);
+void DontFragment_this_wildcard_rel_w_dont_fragment_component_tgt(void);
+void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt(void);
+void DontFragment_this_rel_tgt_var_w_dont_fragment_component_tgt(void);
+void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
+void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_query_before_add(void);
+void DontFragment_fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
+void DontFragment_this_dont_fragment_rel_wildcard_w_component_tgt_mixed(void);
+void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_tag(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -4902,6 +4918,22 @@ bake_test_case Parser_testcases[] = {
     {
         "escaped_gt_in_entity_name",
         Parser_escaped_gt_in_entity_name
+    },
+    {
+        "unknown_trav_flag",
+        Parser_unknown_trav_flag
+    },
+    {
+        "unknown_trav_flag_after_flag",
+        Parser_unknown_trav_flag_after_flag
+    },
+    {
+        "unknown_inout_kind",
+        Parser_unknown_inout_kind
+    },
+    {
+        "extra_trav_relationship",
+        Parser_extra_trav_relationship
     }
 };
 
@@ -7393,6 +7425,10 @@ bake_test_case Variables_testcases[] = {
     {
         "same_this_src_tgt_w_fixed_first_id_matching_var_id",
         Variables_same_this_src_tgt_w_fixed_first_id_matching_var_id
+    },
+    {
+        "pair_w_var_tgt_after_tgt_delete",
+        Variables_pair_w_var_tgt_after_tgt_delete
     }
 };
 
@@ -8060,6 +8096,14 @@ bake_test_case Operators_testcases[] = {
     {
         "or_singleton_pair",
         Operators_or_singleton_pair
+    },
+    {
+        "or_w_trivial_terms",
+        Operators_or_w_trivial_terms
+    },
+    {
+        "or_w_trivial_terms_and_up_term",
+        Operators_or_w_trivial_terms_and_up_term
     }
 };
 
@@ -10705,6 +10749,10 @@ bake_test_case Cached_testcases[] = {
     {
         "create_uncached_query_while_readonly",
         Cached_create_uncached_query_while_readonly
+    },
+    {
+        "up_fields_w_this_constrained",
+        Cached_up_fields_w_this_constrained
     }
 };
 
@@ -12851,6 +12899,38 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_written_sparse_pair_tgt_var_written",
         DontFragment_this_written_sparse_pair_tgt_var_written
+    },
+    {
+        "this_wildcard_rel_w_dont_fragment_component_tgt",
+        DontFragment_this_wildcard_rel_w_dont_fragment_component_tgt
+    },
+    {
+        "this_rel_wildcard_w_dont_fragment_component_tgt",
+        DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "this_rel_tgt_var_w_dont_fragment_component_tgt",
+        DontFragment_this_rel_tgt_var_w_dont_fragment_component_tgt
+    },
+    {
+        "this_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+        DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_mixed
+    },
+    {
+        "this_rel_wildcard_w_dont_fragment_component_tgt_query_before_add",
+        DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_query_before_add
+    },
+    {
+        "fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+        DontFragment_fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed
+    },
+    {
+        "this_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+        DontFragment_this_dont_fragment_rel_wildcard_w_component_tgt_mixed
+    },
+    {
+        "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag",
+        DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_tag
     }
 };
 
@@ -14983,7 +15063,7 @@ static bake_test_suite suites[] = {
         "Parser",
         NULL,
         NULL,
-        304,
+        308,
         Parser_testcases
     },
     {
@@ -15024,7 +15104,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        233,
+        234,
         Variables_testcases,
         1,
         Variables_params
@@ -15033,7 +15113,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        166,
+        168,
         Operators_testcases,
         1,
         Operators_params
@@ -15092,7 +15172,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        171,
+        172,
         Cached_testcases
     },
     {
@@ -15140,7 +15220,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        152,
+        160,
         DontFragment_testcases,
         1,
         DontFragment_params

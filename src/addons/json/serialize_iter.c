@@ -99,7 +99,7 @@ static void flecs_json_serialize_query_plan(
 
     char *plan_str = ecs_strbuf_get(&plan_buf);
     if (plan_str) {
-        flecs_json_string_escape(buf, plan_str);
+        flecs_json_string_escape_ctrl(buf, plan_str);
         ecs_os_free(plan_str);
     } else {
         flecs_json_null(buf);

@@ -75,38 +75,20 @@ static bool flecs_path_append(
             const char *name_ptr;
             char ch;
             for (name_ptr = name; (ch = name_ptr[0]); name_ptr ++) {
-#ifdef FLECS_PARSER
-                char esc[3];
-#endif
                 if (ch != sep[0]) {
-#ifdef FLECS_PARSER
                     if (escape) {
-                        flecs_chresc(esc, ch, '\"');
-                        ecs_strbuf_appendch(buf, esc[0]);
-                        if (esc[1]) {
-                            ecs_strbuf_appendch(buf, esc[1]);
-                        }
+                        flecs_json_append_escaped_ch(buf, ch);
                     } else {
                         ecs_strbuf_appendch(buf, ch);
                     }
-#else
-                    ecs_strbuf_appendch(buf, ch);
-#endif
                 } else {
                     if (!escape) {
                         ecs_strbuf_appendch(buf, '\\');
                         ecs_strbuf_appendch(buf, sep[0]);
-                    }
-#ifdef FLECS_PARSER
-                    else {
+                    } else {
                         ecs_strbuf_appendlit(buf, "\\\\");
-                        flecs_chresc(esc, ch, '\"');
-                        ecs_strbuf_appendch(buf, esc[0]);
-                        if (esc[1]) {
-                            ecs_strbuf_appendch(buf, esc[1]);
-                        }
+                        flecs_json_append_escaped_ch(buf, ch);
                     }
-#endif
                 }
             }
         } else {

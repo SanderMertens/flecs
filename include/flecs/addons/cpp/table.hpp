@@ -47,7 +47,7 @@ struct table {
     }
 
     /** Get the table count. */
-    int32_t count() const {
+    virtual int32_t count() const {
         return ecs_table_count(table_);
     }
 
@@ -57,7 +57,7 @@ struct table {
     }
 
     /** Get the array of entity IDs. */
-    const flecs::entity_t* entities() const {
+    virtual const flecs::entity_t* entities() const {
         return ecs_table_entities(table_);
     }
 
@@ -181,6 +181,10 @@ private:
     template <bool Required, typename Id>
     typename Id::type* get_ptr(Id id) const {
         int32_t index = column_index(id.id);
+        if constexpr (Required) {
+            ecs_assert(index != -1, ECS_INVALID_OPERATION,
+                "invalid get: table does not have component (use try_get())");
+        }
         if (index == -1) {
             return nullptr;
         }
@@ -227,8 +231,13 @@ struct table_range : table {
     }
 
     /** Get the number of entities in the range. */
-    int32_t count() const {
+    int32_t count() const override {
         return count_;
+    }
+
+    const flecs::entity_t* entities() const override {
+        const flecs::entity_t *result = ecs_table_entities(table_);
+        return result ? &result[offset_] : nullptr;
     }
 
     /** Get a pointer to the component array by column index.

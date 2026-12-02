@@ -9,6 +9,7 @@
  */
 
 #include "../private_api.h"
+#include <inttypes.h>
 
 ecs_type_t flecs_type_copy(
     ecs_world_t *world,
@@ -471,7 +472,8 @@ static ecs_table_t *flecs_table_new(
     if (ecs_should_log_2()) {
         char *expr = ecs_type_str(world, &result->type);
         ecs_dbg_2(
-            "#[green]table#[normal] [%s] #[green]created#[reset] with id %d", 
+            "#[green]table#[normal] [%s] #[green]created#[reset] with id "
+                "%" PRIu64,
             expr, result->id);
         ecs_os_free(expr);
     }
@@ -652,17 +654,6 @@ static void flecs_add_with_property(
     flecs_add_with_property_recursive(world, cr_with_wildcard, dst_type,
         dont_fragment_type, &visited, r, o);
     flecs_type_free(world, &visited);
-}
-
-static ecs_flags32_t flecs_table_graph_id_flags(
-    const ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    if (ECS_IS_PAIR(id) && cr->pair->parent) {
-        return cr->pair->parent->flags;
-    }
-
-    return cr->flags;
 }
 
 static void flecs_compute_table_diff(
@@ -957,7 +948,7 @@ static bool flecs_table_traverse_dont_fragment(
         cr = flecs_components_ensure(world, id);
     }
 
-    ecs_flags32_t flags = flecs_table_graph_id_flags(cr, id);
+    ecs_flags32_t flags = cr->flags;
     if (!(flags & EcsIdDontFragment)) {
         return false;
     }

@@ -18,6 +18,7 @@
  */
 
 #include "../private_api.h"
+#include <inttypes.h>
 
 const int16_t flecs_table_empty_component_map[FLECS_HI_COMPONENT_ID] = {0};
 
@@ -248,11 +249,8 @@ static void flecs_table_init_flags(
 
 #if !defined(FLECS_NDEBUG) || defined(FLECS_KEEP_ASSERT)
         {
-            ecs_id_t check_id = ECS_IS_PAIR(id)
-                ? ecs_pair(ECS_PAIR_FIRST(id), EcsWildcard)
-                : id;
             ecs_component_record_t *id_cr = flecs_components_ensure(
-                world, check_id);
+                world, id);
             ecs_assert(!(id_cr->flags & EcsIdDontFragment),
                 ECS_INVALID_OPERATION,
                 "table type cannot contain DontFragment components");
@@ -1295,7 +1293,8 @@ void flecs_table_fini(
     if (ecs_should_log_2()) {
         char *expr = ecs_type_str(world, &table->type);
         ecs_dbg_2(
-            "#[green]table#[normal] [%s] #[red]deleted#[reset] with id %d", 
+            "#[green]table#[normal] [%s] #[red]deleted#[reset] with id "
+                "%" PRIu64,
             expr, table->id);
         ecs_os_free(expr);
         ecs_log_push_2();

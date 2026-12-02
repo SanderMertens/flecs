@@ -88,6 +88,8 @@ void Id_value_pair_match_pair(void);
 void Id_value_wildcard_pair_match_pair(void);
 void Id_pair_match_value_pair(void);
 void Id_wildcard_pair_match_value_pair(void);
+void Id_toggle_id_is_valid(void);
+void Id_toggle_id_w_not_alive_entity_is_valid(void);
 
 // Testsuite 'Entity'
 void Entity_init_id(void);
@@ -226,6 +228,9 @@ void Each_each_dont_fragment_exclusive_pair_rel_wildcard(void);
 void Each_each_dont_fragment_pair_tgt_wildcard(void);
 void Each_each_dont_fragment_wildcard_wildcard(void);
 void Each_each_dont_fragment_empty(void);
+void Each_each_rel_wildcard_w_dont_fragment_component_tgt(void);
+void Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
+void Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed(void);
 
 // Testsuite 'Iter'
 void Iter_page_iter_0_0(void);
@@ -475,6 +480,9 @@ void New_w_Count_bulk_init_w_table(void);
 void New_w_Count_bulk_init_w_alive_entity(void);
 void New_w_Count_bulk_init_w_cmd_in_on_add_hook(void);
 void New_w_Count_bulk_init_w_cmd_in_on_add_observer(void);
+void New_w_Count_bulk_init_tag_w_data(void);
+void New_w_Count_bulk_init_w_table_on_add_observer(void);
+void New_w_Count_bulk_init_w_table_sparse(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -522,6 +530,11 @@ void Remove_remove_all_tgt_wildcard_pair(void);
 void Remove_remove_all_rel_wildcard_pair(void);
 void Remove_remove_w_on_remove_removing_other(void);
 void Remove_remove_w_on_remove_removing_other_w_stage(void);
+void Remove_remove_all_dont_fragment_component(void);
+void Remove_remove_all_dont_fragment_tag(void);
+void Remove_remove_all_dont_fragment_pair(void);
+void Remove_remove_all_dont_fragment_component_tgt(void);
+void Remove_remove_rel_wildcard_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'GlobalComponentIds'
 void GlobalComponentIds_declare(void);
@@ -788,6 +801,8 @@ void Sparse_dont_fragment_tag_w_with_fragmenting_tag(void);
 void Sparse_dont_fragment_added_to_tag_w_with_fragmenting_tag(void);
 void Sparse_dont_fragment_tag_w_cyclic_with(void);
 void Sparse_dont_fragment_pair_w_cyclic_with(void);
+void Sparse_dont_fragment_emplace_pair_get_target(void);
+void Sparse_dont_fragment_emplace_exclusive_pair(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_convert_storage_childof_observer(void);
@@ -1325,6 +1340,13 @@ void Has_has_childof_w_parent(void);
 void Has_has_childof_wildcard_w_parent(void);
 void Has_owns_childof_w_parent(void);
 void Has_owns_childof_wildcard_w_parent(void);
+void Has_has_rel_wildcard_w_dont_fragment_component_tgt(void);
+void Has_shares_id(void);
+void Has_shares_id_not_shared(void);
+void Has_shares_pair(void);
+void Has_shares_pair_not_shared(void);
+void Has_shares(void);
+void Has_shares_not_shared(void);
 
 // Testsuite 'Count'
 void Count_count_empty(void);
@@ -1335,6 +1357,7 @@ void Count_count_prefab(void);
 void Count_count_sparse_pair_rel_wildcard(void);
 void Count_count_dont_fragment_component(void);
 void Count_count_dont_fragment_pair_rel_wildcard(void);
+void Count_count_rel_wildcard_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'Get_component'
 void Get_component_setup(void);
@@ -1578,6 +1601,7 @@ void OnDelete_remove_all_w_on_remove_removing_other(void);
 void OnDelete_remove_all_w_on_remove_removing_other_w_stage(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage(void);
+void OnDelete_delete_rel_w_dont_fragment_component_tgt(void);
 
 // Testsuite 'Set'
 void Set_set_empty(void);
@@ -2123,6 +2147,12 @@ void Pairs_2_traversable_rels_in_opposite_directions_w_delete_target(void);
 void Pairs_2_traversable_rels_in_opposite_directions_w_childof(void);
 void Pairs_childof_and_isa_in_opposite_directions(void);
 void Pairs_isa_and_childof_in_opposite_directions(void);
+void Pairs_get_target_w_dont_fragment_component_tgt(void);
+void Pairs_get_target_w_dont_fragment_component_tgt_mixed(void);
+void Pairs_dont_fragment_rel_w_component_tgt(void);
+void Pairs_dont_fragment_rel_w_component_tgt_mixed(void);
+void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void);
+void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -2677,6 +2707,8 @@ void Observer_not_term_on_add_batched_w_add(void);
 void Observer_not_term_on_remove_other_entity_matches_up_parent(void);
 void Observer_not_term_on_remove_other_entity_matches_dont_fragment(void);
 void Observer_on_add_dont_fragment_rel_w_var_target(void);
+void Observer_up_observer_propagated_other_rel_restores_state(void);
+void Observer_emit_parent_component_whole_table(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -4126,6 +4158,14 @@ bake_test_case Id_testcases[] = {
     {
         "wildcard_pair_match_value_pair",
         Id_wildcard_pair_match_value_pair
+    },
+    {
+        "toggle_id_is_valid",
+        Id_toggle_id_is_valid
+    },
+    {
+        "toggle_id_w_not_alive_entity_is_valid",
+        Id_toggle_id_w_not_alive_entity_is_valid
     }
 };
 
@@ -4668,6 +4708,18 @@ bake_test_case Each_testcases[] = {
     {
         "each_dont_fragment_empty",
         Each_each_dont_fragment_empty
+    },
+    {
+        "each_rel_wildcard_w_dont_fragment_component_tgt",
+        Each_each_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "each_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+        Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed
+    },
+    {
+        "each_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+        Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed
     }
 };
 
@@ -5630,6 +5682,18 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_init_w_cmd_in_on_add_observer",
         New_w_Count_bulk_init_w_cmd_in_on_add_observer
+    },
+    {
+        "bulk_init_tag_w_data",
+        New_w_Count_bulk_init_tag_w_data
+    },
+    {
+        "bulk_init_w_table_on_add_observer",
+        New_w_Count_bulk_init_w_table_on_add_observer
+    },
+    {
+        "bulk_init_w_table_sparse",
+        New_w_Count_bulk_init_w_table_sparse
     }
 };
 
@@ -5808,6 +5872,26 @@ bake_test_case Remove_testcases[] = {
     {
         "remove_w_on_remove_removing_other_w_stage",
         Remove_remove_w_on_remove_removing_other_w_stage
+    },
+    {
+        "remove_all_dont_fragment_component",
+        Remove_remove_all_dont_fragment_component
+    },
+    {
+        "remove_all_dont_fragment_tag",
+        Remove_remove_all_dont_fragment_tag
+    },
+    {
+        "remove_all_dont_fragment_pair",
+        Remove_remove_all_dont_fragment_pair
+    },
+    {
+        "remove_all_dont_fragment_component_tgt",
+        Remove_remove_all_dont_fragment_component_tgt
+    },
+    {
+        "remove_rel_wildcard_w_dont_fragment_component_tgt",
+        Remove_remove_rel_wildcard_w_dont_fragment_component_tgt
     }
 };
 
@@ -6858,6 +6942,14 @@ bake_test_case Sparse_testcases[] = {
     {
         "dont_fragment_pair_w_cyclic_with",
         Sparse_dont_fragment_pair_w_cyclic_with
+    },
+    {
+        "dont_fragment_emplace_pair_get_target",
+        Sparse_dont_fragment_emplace_pair_get_target
+    },
+    {
+        "dont_fragment_emplace_exclusive_pair",
+        Sparse_dont_fragment_emplace_exclusive_pair
     }
 };
 
@@ -8982,6 +9074,34 @@ bake_test_case Has_testcases[] = {
     {
         "owns_childof_wildcard_w_parent",
         Has_owns_childof_wildcard_w_parent
+    },
+    {
+        "has_rel_wildcard_w_dont_fragment_component_tgt",
+        Has_has_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "shares_id",
+        Has_shares_id
+    },
+    {
+        "shares_id_not_shared",
+        Has_shares_id_not_shared
+    },
+    {
+        "shares_pair",
+        Has_shares_pair
+    },
+    {
+        "shares_pair_not_shared",
+        Has_shares_pair_not_shared
+    },
+    {
+        "shares",
+        Has_shares
+    },
+    {
+        "shares_not_shared",
+        Has_shares_not_shared
     }
 };
 
@@ -9017,6 +9137,10 @@ bake_test_case Count_testcases[] = {
     {
         "count_dont_fragment_pair_rel_wildcard",
         Count_count_dont_fragment_pair_rel_wildcard
+    },
+    {
+        "count_rel_wildcard_w_dont_fragment_component_tgt",
+        Count_count_rel_wildcard_w_dont_fragment_component_tgt
     }
 };
 
@@ -9957,6 +10081,10 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_parent_w_on_remove_removing_other_from_child_w_stage",
         OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage
+    },
+    {
+        "delete_rel_w_dont_fragment_component_tgt",
+        OnDelete_delete_rel_w_dont_fragment_component_tgt
     }
 };
 
@@ -12099,6 +12227,30 @@ bake_test_case Pairs_testcases[] = {
     {
         "isa_and_childof_in_opposite_directions",
         Pairs_isa_and_childof_in_opposite_directions
+    },
+    {
+        "get_target_w_dont_fragment_component_tgt",
+        Pairs_get_target_w_dont_fragment_component_tgt
+    },
+    {
+        "get_target_w_dont_fragment_component_tgt_mixed",
+        Pairs_get_target_w_dont_fragment_component_tgt_mixed
+    },
+    {
+        "dont_fragment_rel_w_component_tgt",
+        Pairs_dont_fragment_rel_w_component_tgt
+    },
+    {
+        "dont_fragment_rel_w_component_tgt_mixed",
+        Pairs_dont_fragment_rel_w_component_tgt_mixed
+    },
+    {
+        "exclusive_rel_w_dont_fragment_component_tgt",
+        Pairs_exclusive_rel_w_dont_fragment_component_tgt
+    },
+    {
+        "exclusive_dont_fragment_rel_w_component_tgt",
+        Pairs_exclusive_dont_fragment_rel_w_component_tgt
     }
 };
 
@@ -14305,6 +14457,14 @@ bake_test_case Observer_testcases[] = {
     {
         "on_add_dont_fragment_rel_w_var_target",
         Observer_on_add_dont_fragment_rel_w_var_target
+    },
+    {
+        "up_observer_propagated_other_rel_restores_state",
+        Observer_up_observer_propagated_other_rel_restores_state
+    },
+    {
+        "emit_parent_component_whole_table",
+        Observer_emit_parent_component_whole_table
     }
 };
 
@@ -18724,7 +18884,7 @@ static bake_test_suite suites[] = {
         "Id",
         NULL,
         NULL,
-        79,
+        81,
         Id_testcases
     },
     {
@@ -18738,7 +18898,7 @@ static bake_test_suite suites[] = {
         "Each",
         NULL,
         NULL,
-        18,
+        21,
         Each_testcases
     },
     {
@@ -18780,7 +18940,7 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-        25,
+        28,
         New_w_Count_testcases
     },
     {
@@ -18794,7 +18954,7 @@ static bake_test_suite suites[] = {
         "Remove",
         NULL,
         NULL,
-        16,
+        21,
         Remove_testcases
     },
     {
@@ -18808,7 +18968,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        254,
+        256,
         Sparse_testcases,
         1,
         Sparse_params
@@ -18838,14 +18998,14 @@ static bake_test_suite suites[] = {
         "Has",
         NULL,
         NULL,
-        20,
+        27,
         Has_testcases
     },
     {
         "Count",
         NULL,
         NULL,
-        8,
+        9,
         Count_testcases
     },
     {
@@ -18873,7 +19033,7 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        134,
+        135,
         OnDelete_testcases
     },
     {
@@ -18915,7 +19075,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        161,
+        167,
         Pairs_testcases
     },
     {
@@ -18929,7 +19089,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        436,
+        438,
         Observer_testcases
     },
     {

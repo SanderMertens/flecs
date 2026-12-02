@@ -22,6 +22,7 @@ const char* flecs_query_op_str(
     case EcsQueryTriv:           return "triv        ";
     case EcsQueryCache:          return "cache       ";
     case EcsQueryIsCache:        return "xcache      ";
+    case EcsQueryCacheDontFragment: return "cache_df    ";
     case EcsQueryUp:             return "up          ";
     case EcsQuerySelfUp:         return "selfup      ";
     case EcsQueryWith:           return "with        ";
@@ -40,6 +41,7 @@ const char* flecs_query_op_str(
     case EcsQueryOptional:       return "option      ";
     case EcsQueryIfVar:          return "ifvar       ";
     case EcsQueryIfSet:          return "ifset       ";
+    case EcsQueryIfDontFragment: return "if_df       ";
     case EcsQueryEnd:            return "end         ";
     case EcsQueryNot:            return "not         ";
     case EcsQueryPredEq:         return "eq          ";
@@ -365,7 +367,8 @@ static void flecs_query_plan_w_profile(
             op->kind == EcsQueryOr || 
             op->kind == EcsQueryOptional || 
             op->kind == EcsQueryIfVar ||
-            op->kind == EcsQueryIfSet) 
+            op->kind == EcsQueryIfSet ||
+            op->kind == EcsQueryIfDontFragment)
         {
             indent ++;
         }
@@ -374,7 +377,7 @@ static void flecs_query_plan_w_profile(
             flecs_query_str_append_bitset(buf, op->src.entity);
         }
 
-        if (op->kind == EcsQueryIfSet) {
+        if (op->kind == EcsQueryIfSet || op->kind == EcsQueryIfDontFragment) {
             ecs_strbuf_append(buf, "[%d]\n", op->other);
             continue;
         }

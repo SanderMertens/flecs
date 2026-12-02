@@ -171,7 +171,7 @@ bool flecs_query_with(
             if (!cr || cr->id != id) {
                 int8_t field_index = op->field_index;
                 if (field_index != -1) {
-                    ecs_component_record_t **cr_cache = ctx->query->cr_cache;
+                    ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
                     cr = cr_cache[field_index];
                     if (!cr || cr->id != id) {
                         cr = cr_cache[field_index] =
@@ -465,7 +465,7 @@ static bool flecs_query_and_wctgt(
             return false;
         }
 
-        if (!(cr->flags & EcsIdMatchDontFragment) && 
+        if (!(cr->flags & (EcsIdMatchDontFragment|EcsIdDontFragment)) &&
              (cr->id != ecs_pair(EcsWildcard, EcsWildcard))) 
         {
             return false;
@@ -500,7 +500,9 @@ static bool flecs_query_with_wctgt(
             return false;
         }
 
-        if (!(op_ctx->cr->flags & EcsIdMatchDontFragment)) {
+        if (!(op_ctx->cr->flags &
+            (EcsIdMatchDontFragment|EcsIdDontFragment)))
+        {
             return false;
         }
 
@@ -543,6 +545,36 @@ static bool flecs_query_cache(
     } else {
         return flecs_query_cache_search(ctx, redo);
     }
+}
+
+static bool flecs_query_cache_dont_fragment(
+    const ecs_query_op_t *op,
+    bool redo,
+    const ecs_query_run_ctx_t *ctx)
+{
+    ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, cache_df);
+    if (!redo) {
+        op_ctx->dont_fragment = false;
+    }
+
+    if (!op_ctx->dont_fragment) {
+        if (flecs_query_cache(op, redo, ctx)) {
+            return true;
+        }
+
+        op_ctx->dont_fragment = true;
+        redo = false;
+    }
+
+    if (!flecs_query_sparse(op, redo, ctx)) {
+        return false;
+    }
+
+    ecs_iter_t *it = ctx->it;
+    int8_t field_index = op->field_index;
+    flecs_query_it_set_tr(it, field_index, NULL);
+    ECS_TERMSET_SET(it->set_fields, 1llu << field_index);
+    return true;
 }
 
 static bool flecs_query_is_cache(
@@ -835,7 +867,7 @@ static bool flecs_query_idsright(
             it->ids[op->field_index] = id;
             it->sources[op->field_index] = EcsWildcard;
             ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-            ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+            ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
             return flecs_query_ids_in_use(cur);
         }
 
@@ -870,7 +902,7 @@ next:
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -920,7 +952,7 @@ static bool flecs_query_idsleft(
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -1001,7 +1033,7 @@ static bool flecs_query_idsall(
         it->ids[op->field_index] = cur->id;
         it->sources[op->field_index] = EcsWildcard;
         ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1u << op->field_index);
+        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
     }
 
     return true;
@@ -1101,14 +1133,14 @@ static bool flecs_query_setvars(
     }
 
     int32_t i;
-    ecs_flags32_t up_fields = it->up_fields;
+    ecs_termset_t up_fields = it->up_fields;
     for (i = 0; i < q->field_count; i ++) {
         ecs_var_id_t var_id = src_vars[i];
         if (!var_id) {
             continue;
         }
 
-        if (up_fields & (1u << i)) {
+        if (up_fields & (1llu << i)) {
             continue;
         }
 
@@ -1260,14 +1292,14 @@ static void flecs_query_reset_after_block(
     /* Set/unset field */
     ecs_iter_t *it = ctx->it;
     if (result) {
-        ECS_TERMSET_SET(it->set_fields, 1u << field);
+        ECS_TERMSET_SET(it->set_fields, 1llu << field);
         return;
     }
 
     /* Reset state after a field was not matched */
     ctx->written[op_index] = ctx->written[ctx->op_index];
     ctx->op_index = op_index;
-    ECS_TERMSET_CLEAR(it->set_fields, 1u << field);
+    ECS_TERMSET_CLEAR(it->set_fields, 1llu << field);
 
     /* Ignore variables written by Not operation */
     uint64_t *written = ctx->written;
@@ -1626,6 +1658,21 @@ static bool flecs_query_if_set(
     return flecs_query_run_block(redo, ctx, op_ctx);
 }
 
+static bool flecs_query_if_dont_fragment(
+    const ecs_query_op_t *op,
+    bool redo,
+    ecs_query_run_ctx_t *ctx)
+{
+    const ecs_query_cache_df_ctx_t *cache_ctx =
+        &ctx->op_ctx[op->other].is.cache_df;
+    if (!cache_ctx->dont_fragment) {
+        return !redo;
+    }
+
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    return flecs_query_run_block(redo, ctx, op_ctx);
+}
+
 static bool flecs_query_end(
     const ecs_query_op_t *op,
     bool redo,
@@ -1649,6 +1696,7 @@ static bool flecs_query_dispatch(
 #ifdef FLECS_CACHED_QUERIES
     case EcsQueryCache: return flecs_query_cache(op, redo, ctx);
     case EcsQueryIsCache: return flecs_query_is_cache(op, redo, ctx);
+    case EcsQueryCacheDontFragment: return flecs_query_cache_dont_fragment(op, redo, ctx);
 #endif
     case EcsQueryUp: return flecs_query_up(op, redo, ctx);
     case EcsQuerySelfUp: return flecs_query_self_up(op, redo, ctx);
@@ -1668,6 +1716,7 @@ static bool flecs_query_dispatch(
     case EcsQueryOptional: return flecs_query_optional(op, redo, ctx);
     case EcsQueryIfVar: return flecs_query_if_var(op, redo, ctx);
     case EcsQueryIfSet: return flecs_query_if_set(op, redo, ctx);
+    case EcsQueryIfDontFragment: return flecs_query_if_dont_fragment(op, redo, ctx);
     case EcsQueryEnd: return flecs_query_end(op, redo, ctx);
     case EcsQueryNot: return flecs_query_not(op, redo, ctx);
     case EcsQueryPredEq: return flecs_query_pred_eq(op, redo, ctx);

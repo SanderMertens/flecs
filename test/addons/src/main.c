@@ -510,6 +510,9 @@ void Http_empty_target_encoded_path(void);
 void Http_stop_double_close(void);
 void Http_request_headers_then_body(void);
 void Http_request_body_in_chunks(void);
+void Http_request_not_handled(void);
+void Http_cached_reply_content_type(void);
+void Http_cached_reply_status(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -593,6 +596,7 @@ void Rest_put_component_copy_illegal(void);
 void Rest_put_component_copy_ctor_illegal(void);
 void Rest_put_component_script(void);
 void Rest_put_component_ctor_illegal(void);
+void Rest_set_twice_releases_server(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2556,6 +2560,18 @@ bake_test_case Http_testcases[] = {
     {
         "request_body_in_chunks",
         Http_request_body_in_chunks
+    },
+    {
+        "request_not_handled",
+        Http_request_not_handled
+    },
+    {
+        "cached_reply_content_type",
+        Http_cached_reply_content_type
+    },
+    {
+        "cached_reply_status",
+        Http_cached_reply_status
     }
 };
 
@@ -2879,6 +2895,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_ctor_illegal",
         Rest_put_component_ctor_illegal
+    },
+    {
+        "set_twice_releases_server",
+        Rest_set_twice_releases_server
     }
 };
 
@@ -3332,14 +3352,18 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        12,
+        15,
         Http_testcases
     },
     {
         "Rest",
         Rest_setup,
         NULL,
+<<<<<<< HEAD
         80,
+=======
+        79,
+>>>>>>> 13aa464339f591424d25099a47723ebb859b29c2
         Rest_testcases
     },
     {

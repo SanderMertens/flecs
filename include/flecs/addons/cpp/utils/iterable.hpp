@@ -37,8 +37,9 @@ struct iterable {
     void each(Func&& func) const {
         ecs_iter_t it = this->get_iter(nullptr);
         ecs_iter_next_action_t next = this->next_action();
+        _::each_delegate<Func&, Components...> delegate(func);
         while (next(&it)) {
-            _::each_delegate<Func, Components...>(func).invoke(&it);
+            delegate.invoke(&it);
         }
     }
 
@@ -66,9 +67,10 @@ struct iterable {
         ecs_iter_t it = this->get_iter(nullptr);
         ecs_iter_next_action_t next = this->next_action();
 
+        _::find_delegate<Func&, Components...> delegate(func);
         flecs::entity result;
         while (!result && next(&it)) {
-            result = _::find_delegate<Func, Components...>(func).invoke(&it);
+            result = delegate.invoke(&it);
         }
 
         if (result) {

@@ -86,7 +86,7 @@ extern "C" {
 #define EcsIdHasOnTableDelete          (1u << 20)
 #define EcsIdSparse                    (1u << 21)
 #define EcsIdDontFragment              (1u << 22)
-#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) wildcards. */
+#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) and (R, *) wildcards. */
 #define EcsIdOrderedChildren           (1u << 24)
 #define EcsIdSingleton                 (1u << 25)
 #define EcsIdHasUpNotify               (1u << 31)
@@ -214,6 +214,7 @@ extern "C" {
 #define EcsTermIsOr                   (1u << 11)
 #define EcsTermDontFragment           (1u << 12)
 #define EcsTermNonFragmentingChildOf  (1u << 13)
+#define EcsTermMatchDontFragment      (1u << 14)
 
 
 ////////////////////////////////////////////////////////////////////////////////

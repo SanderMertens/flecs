@@ -69,7 +69,8 @@
                 "struct_w_entity",
                 "struct_w_id",
                 "primitive_init",
-                "primitive_w_short_notation"
+                "primitive_w_short_notation",
+                "bulk_init_different_kinds"
             ]
         }, {
             "id": "EnumTypes",
@@ -105,7 +106,9 @@
                 "constant_to_entity_w_underlying_u32",
                 "constant_to_entity_w_underlying_u64",
                 "constant_to_entity_w_bitmask",
-                "unsigned_enum_duplicate_constant_value"
+                "unsigned_enum_duplicate_constant_value",
+                "constant_out_of_range_for_underlying_type",
+                "serialize_invalid_negative_constant"
             ]
         }, {
             "id": "BitmaskTypes",
@@ -411,6 +414,10 @@
             "id": "Cursor",
             "testcases": [
                 "set_value_enum_u8_underlying",
+                "get_enum_u8_underlying",
+                "get_enum_i8_underlying",
+                "get_enum_i64_underlying",
+                "get_enum_u64_underlying",
                 "get_char",
                 "set_value_derived_to_base",
                 "set_value_base_to_derived_fails",
@@ -483,6 +490,18 @@
                 "set_str_to_invalid_bool",
                 "set_str_to_invalid_entity",
                 "set_str_to_invalid_id",
+                "set_str_to_u8_out_of_range",
+                "set_str_to_i8_out_of_range",
+                "set_str_to_byte_out_of_range",
+                "set_str_to_u16_out_of_range",
+                "set_str_to_i16_out_of_range",
+                "set_str_to_u32_out_of_range",
+                "set_str_to_i32_out_of_range",
+                "set_str_to_u64_out_of_range",
+                "set_str_to_i64_out_of_range",
+                "set_str_to_uptr_out_of_range",
+                "set_str_to_iptr_out_of_range",
+                "set_str_to_int_bounds",
                 "struct_set_i32",
                 "struct_set_i32_i32",
                 "struct_set_i32_i32_i32",
@@ -608,6 +627,7 @@
                 "map_enum_i32",
                 "map_enum_i32_invalid_constant",
                 "map_bitmask_i32",
+                "map_bitmask_i32_invalid_constant",
                 "map_i64_enum_underlying_i8",
                 "map_i64_enum_underlying_i16",
                 "map_i64_enum_underlying_i32",
@@ -935,6 +955,8 @@
             "id": "SerializeToJson",
             "testcases": [
                 "struct_string_w_control_char",
+                "struct_char_w_control_char",
+                "struct_entity_w_control_char",
                 "struct_uptr_large",
                 "enum_negative_constant",
                 "struct_bool",
@@ -1083,6 +1105,7 @@
                 "serialize_w_1_alert",
                 "serialize_w_2_alerts",
                 "serialize_w_child_alerts",
+                "serialize_w_non_fragmenting_child_alerts",
                 "serialize_w_severity_filter_alert",
                 "serialize_w_alerts_not_imported",
                 "serialize_w_alerts_no_message",
@@ -1138,7 +1161,11 @@
                 "serialize_w_quote_in_parent_name",
                 "serialize_w_quote_in_alert_message",
                 "serialize_w_pretty",
-                "serialize_w_pretty_type_info"
+                "serialize_w_pretty_type_info",
+                "serialize_w_ctrl_chars_in_name",
+                "serialize_w_ctrl_chars_in_parent_name",
+                "serialize_w_ctrl_chars_in_tag_name",
+                "serialize_w_ctrl_chars_in_doc"
             ]
         }, {
             "id": "SerializeIterToJson",

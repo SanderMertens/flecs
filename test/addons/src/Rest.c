@@ -2767,3 +2767,34 @@ void Rest_put_component_ctor_illegal(void) {
 
     ecs_fini(world);
 }
+
+void Rest_set_twice_releases_server(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, EcsRest, { .port = 27790 });
+
+    const EcsRest *rest = ecs_get(world, e, EcsRest);
+    test_assert(rest != NULL);
+    ecs_rest_ctx_t *first = rest->impl;
+    test_assert(first != NULL);
+    test_int(first->rc, 1);
+
+    first->rc ++;
+
+    ecs_set(world, e, EcsRest, { .port = 27791 });
+
+    rest = ecs_get(world, e, EcsRest);
+    test_assert(rest != NULL);
+    test_assert(rest->impl != NULL);
+    test_assert(rest->impl != first);
+
+    test_int(first->rc, 1);
+
+    first->rc --;
+    if (!first->rc) {
+        ecs_rest_server_fini(first->srv);
+    }
+
+    ecs_fini(world);
+}

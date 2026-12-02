@@ -535,7 +535,7 @@ extern "C" {
 #define EcsIdHasOnTableDelete          (1u << 20)
 #define EcsIdSparse                    (1u << 21)
 #define EcsIdDontFragment              (1u << 22)
-#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) wildcards. */
+#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) and (R, *) wildcards. */
 #define EcsIdOrderedChildren           (1u << 24)
 #define EcsIdSingleton                 (1u << 25)
 #define EcsIdHasUpNotify               (1u << 31)
@@ -653,6 +653,7 @@ extern "C" {
 #define EcsTermIsOr                   (1u << 11)
 #define EcsTermDontFragment           (1u << 12)
 #define EcsTermNonFragmentingChildOf  (1u << 13)
+#define EcsTermMatchDontFragment      (1u << 14)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Observer flags (used by ecs_observer_t::flags)
@@ -797,6 +798,18 @@ extern "C" {
     #define ECS_NORETURN __attribute__((noreturn))
 #else
     #define ECS_NORETURN
+#endif
+
+/* Lets GCC and Clang check the arguments of printf-style functions against
+ * their format string. Disabled for MinGW, which by default checks against the
+ * MSVC runtime format rules that don't accept the C99 length modifiers used by
+ * Flecs. */
+#if (defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)) && \
+    !defined(ECS_TARGET_MINGW)
+    #define ECS_FORMAT(fmt_index, args_index)\
+        __attribute__((format(printf, fmt_index, args_index)))
+#else
+    #define ECS_FORMAT(fmt_index, args_index)
 #endif
 
 /* Ignored warnings */
@@ -4743,6 +4756,7 @@ typedef struct ecs_query_iter_t {
     ecs_entity_t entity;                      /* Constrained $this entity. */
     bool constrained_this;                    /* Whether $this is constrained. */
 
+    ecs_component_record_t **cr_cache;        /* Component records, indexed by field. */
     ecs_query_trivial_ctx_t trivial;           /* Uncached trivial iterator state. */
 } ecs_query_iter_t;
 
@@ -5422,6 +5436,11 @@ const ecs_type_info_t* flecs_component_get_type_info(
 FLECS_API
 ecs_sparse_t* flecs_component_get_sparse(
     const ecs_component_record_t *cr);
+
+FLECS_API
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity);
 
 /** Get the first component record with the DontFragment trait.
  * Together with flecs_component_dont_fragment_next() this operation can be
@@ -10787,8 +10806,8 @@ void ecs_table_clear_entities(
 
 /** Test if an entity shares a component. */
 #define ecs_shares_id(world, entity, id)\
-    (ecs_search_relation(world, ecs_get_table(world, entity), 0, ecs_id(id), \
-        EcsIsA, 1, 0, 0, 0, 0) != -1)
+    (ecs_search_relation(world, ecs_get_table(world, entity), 0, id, \
+        EcsIsA, EcsUp, NULL, NULL, NULL) != -1)
 
 /** Test if an entity shares a pair. */
 #define ecs_shares_pair(world, entity, first, second)\
@@ -11239,7 +11258,8 @@ void ecs_print_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Print at the provided log level (va_list).
  *
@@ -11270,7 +11290,8 @@ void ecs_log_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log at the provided level (va_list).
  *
@@ -11301,7 +11322,8 @@ void ecs_abort_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log an assertion failure.
  *
@@ -11318,7 +11340,8 @@ void ecs_assert_log_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(5, 6);
 
 /** Log a parser error.
  *
@@ -11333,7 +11356,8 @@ void ecs_parser_error_(
     const char *expr,
     int64_t column,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log a parser error (va_list).
  *
@@ -11364,7 +11388,8 @@ void ecs_parser_warning_(
     const char *expr,
     int64_t column,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log a parser warning (va_list).
  *

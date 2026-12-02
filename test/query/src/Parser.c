@@ -7123,3 +7123,59 @@ void Parser_escaped_gt_in_entity_name(void) {
     ecs_fini(world);
 }
 
+
+void Parser_unknown_trav_flag(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query_init(world, &(ecs_query_desc_t){
+        .expr = "TagA($this|xyz)"
+    }));
+
+    ecs_fini(world);
+}
+
+void Parser_unknown_trav_flag_after_flag(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query_init(world, &(ecs_query_desc_t){
+        .expr = "TagA(self|xyz)"
+    }));
+
+    ecs_fini(world);
+}
+
+void Parser_unknown_inout_kind(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query_init(world, &(ecs_query_desc_t){
+        .expr = "[xyz] TagA"
+    }));
+
+    ecs_fini(world);
+}
+
+void Parser_extra_trav_relationship(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, R1);
+    ECS_TAG(world, R2);
+    ecs_add_id(world, R1, EcsTraversable);
+    ecs_add_id(world, R2, EcsTraversable);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query_init(world, &(ecs_query_desc_t){
+        .expr = "TagA($this|up R1 R2)"
+    }));
+
+    ecs_fini(world);
+}

@@ -486,7 +486,11 @@
                 "expr_longer_than_16kb",
                 "neq_w_or",
                 "invalid_id_literal",
-                "escaped_gt_in_entity_name"
+                "escaped_gt_in_entity_name",
+                "unknown_trav_flag",
+                "unknown_trav_flag_after_flag",
+                "unknown_inout_kind",
+                "extra_trav_relationship"
             ]
         }, {
             "id": "Fuzzing",
@@ -1142,7 +1146,8 @@
                 "second_empty_var_name",
                 "first_var_w_fixed_tgt_id_matching_var_id",
                 "same_src_tgt_var_w_fixed_first_id_matching_var_id",
-                "same_this_src_tgt_w_fixed_first_id_matching_var_id"
+                "same_this_src_tgt_w_fixed_first_id_matching_var_id",
+                "pair_w_var_tgt_after_tgt_delete"
             ]
         }, {
             "id": "Operators",
@@ -1316,7 +1321,9 @@
                 "and_optional_and",
                 "or_w_two_variables",
                 "or_w_two_entity_vars",
-                "or_singleton_pair"
+                "or_singleton_pair",
+                "or_w_trivial_terms",
+                "or_w_trivial_terms_and_up_term"
             ]
         }, {
             "id": "Transitive",
@@ -2017,7 +2024,8 @@
                 "delete_disabled_child_table_after_rematch",
                 "delete_table_w_on_table_delete_observer_creating_tables",
                 "create_cached_query_while_readonly",
-                "create_uncached_query_while_readonly"
+                "create_uncached_query_while_readonly",
+                "up_fields_w_this_constrained"
             ]
         }, {
             "id": "ChangeDetection",
@@ -2589,7 +2597,15 @@
                 "this_wildcard_wildcard_pair_w_empty_pair",
                 "ecs_field_on_dont_fragment_up",
                 "ecs_field_at_on_dont_fragment_up",
-                "this_written_sparse_pair_tgt_var_written"
+                "this_written_sparse_pair_tgt_var_written",
+                "this_wildcard_rel_w_dont_fragment_component_tgt",
+                "this_rel_wildcard_w_dont_fragment_component_tgt",
+                "this_rel_tgt_var_w_dont_fragment_component_tgt",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_query_before_add",
+                "fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "this_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag"
             ]
         }, {
             "id": "NonFragmentingChildOf",

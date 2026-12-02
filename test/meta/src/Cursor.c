@@ -1217,6 +1217,345 @@ void Cursor_set_str_to_invalid_id(void) {
     ecs_fini(world);
 }
 
+void Cursor_set_str_to_u8_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_u8_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u8_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "256") );
+        test_uint(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u8_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-1") );
+        test_uint(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_i8_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_i8_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i8_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "128") );
+        test_int(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i8_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-129") );
+        test_int(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_byte_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_byte_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_byte_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "256") );
+        test_uint(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_byte_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-1") );
+        test_uint(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_u16_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_u16_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u16_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "65536") );
+        test_uint(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u16_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-1") );
+        test_uint(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_i16_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_i16_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i16_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "32768") );
+        test_int(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i16_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-32769") );
+        test_int(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_u32_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_u32_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u32_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "4294967296") );
+        test_uint(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u32_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-1") );
+        test_uint(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_i32_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_i32_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i32_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "2147483648") );
+        test_int(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i32_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-2147483649") );
+        test_int(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_u64_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_u64_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "18446744073709551616") );
+        test_uint(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-1") );
+        test_uint(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_i64_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_i64_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i64_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "9223372036854775808") );
+        test_int(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i64_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-9223372036854775809") );
+        test_int(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_uptr_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_uptr_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_uptr_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "18446744073709551616") );
+        test_uint(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_uptr_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-1") );
+        test_uint(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_iptr_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_iptr_t value = 10;
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_iptr_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "9223372036854775808") );
+        test_int(value, 10);
+    }
+
+    {
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_iptr_t), &value);
+        test_fail( ecs_meta_set_string(&cur, "-9223372036854775809") );
+        test_int(value, 10);
+    }
+
+    ecs_fini(world);
+}
+
+void Cursor_set_str_to_int_bounds(void) {
+    ecs_world_t *world = ecs_init();
+
+    {
+        ecs_u8_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u8_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "255") );
+        test_uint(value, 255);
+    }
+
+    {
+        ecs_i8_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i8_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "-128") );
+        test_int(value, -128);
+    }
+
+    {
+        ecs_i8_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i8_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "127") );
+        test_int(value, 127);
+    }
+
+    {
+        ecs_byte_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_byte_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "255") );
+        test_uint(value, 255);
+    }
+
+    {
+        ecs_u16_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u16_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "65535") );
+        test_uint(value, 65535);
+    }
+
+    {
+        ecs_i16_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i16_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "-32768") );
+        test_int(value, -32768);
+    }
+
+    {
+        ecs_i16_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i16_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "32767") );
+        test_int(value, 32767);
+    }
+
+    {
+        ecs_u32_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u32_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "4294967295") );
+        test_uint(value, 4294967295u);
+    }
+
+    {
+        ecs_i32_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i32_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "-2147483648") );
+        test_int(value, INT32_MIN);
+    }
+
+    {
+        ecs_i32_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i32_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "2147483647") );
+        test_int(value, INT32_MAX);
+    }
+
+    {
+        ecs_u64_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "18446744073709551615") );
+        test_uint(value, UINT64_MAX);
+    }
+
+    {
+        ecs_i64_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i64_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "-9223372036854775808") );
+        test_int(value, INT64_MIN);
+    }
+
+    {
+        ecs_i64_t value = 0;
+        ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_i64_t), &value);
+        test_ok( ecs_meta_set_string(&cur, "9223372036854775807") );
+        test_int(value, INT64_MAX);
+    }
+
+    ecs_fini(world);
+}
+
 void Cursor_struct_set_i32(void) {
     typedef struct {
         ecs_i32_t x;
@@ -5857,6 +6196,95 @@ void Cursor_set_value_enum_u8_underlying(void) {
     ecs_fini(world);
 }
 
+void Cursor_get_enum_u8_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_u8_t),
+        .constants = {
+            {"Red", .value_unsigned = 1},
+            {"Green", .value_unsigned = 2}
+        }
+    });
+    test_assert(e != 0);
+
+    struct { uint8_t v; uint8_t pad[7]; } value = { 2, {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF} };
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_int(ecs_meta_get_int(&cur), 2);
+    test_uint(ecs_meta_get_uint(&cur), 2);
+    test_flt(ecs_meta_get_float(&cur), 2);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_enum_i8_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_i8_t),
+        .constants = {
+            {"Red", .value = -2},
+            {"Green", .value = 2}
+        }
+    });
+    test_assert(e != 0);
+
+    struct { int8_t v; uint8_t pad[7]; } value = { -2, {0} };
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_int(ecs_meta_get_int(&cur), -2);
+    test_flt(ecs_meta_get_float(&cur), -2);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_enum_i64_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_i64_t),
+        .constants = {
+            {"Red", .value = 1},
+            {"Green", .value = 4294967298}
+        }
+    });
+    test_assert(e != 0);
+
+    int64_t value = 4294967298;
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_int(ecs_meta_get_int(&cur), 4294967298);
+    test_uint(ecs_meta_get_uint(&cur), 4294967298);
+    test_flt(ecs_meta_get_float(&cur), 4294967298.0);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_enum_u64_underlying(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum_init(world, &(ecs_enum_desc_t){
+        .entity = ecs_entity(world, {.name = "E"}),
+        .underlying_type = ecs_id(ecs_u64_t),
+        .constants = {
+            {"Red", .value_unsigned = 1},
+            {"Green", .value_unsigned = 18446744073709551614u}
+        }
+    });
+    test_assert(e != 0);
+
+    uint64_t value = 18446744073709551614u;
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_uint(ecs_meta_get_uint(&cur), 18446744073709551614u);
+
+    ecs_fini(world);
+}
+
 void Cursor_map_i64_i32_1(void) {
     ecs_world_t *world = ecs_init();
 
@@ -9407,6 +9835,39 @@ void Cursor_value_component_lifecycle(void) {
 
     ecs_delete(world, e1);
     ecs_delete(world, e2);
+
+    ecs_fini(world);
+}
+
+void Cursor_map_bitmask_i32_invalid_constant(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t b = ecs_bitmask_init(world, &(ecs_bitmask_desc_t){
+        .entity = ecs_entity(world, {.name = "Toppings"}),
+        .constants = {
+            {"Lettuce"}, {"Bacon"}, {"Tomato"}
+        }
+    });
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .key_type = b,
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_map_t value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &value);
+
+    test_int(0, ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_meta_member(&cur, "Yellow"));
+    test_assert(0 != ecs_meta_member(&cur, "Lettuce|Yellow"));
+    test_int(0, ecs_meta_pop(&cur));
+
+    test_int(ecs_map_count(&value), 0);
+
+    ecs_map_fini(&value);
 
     ecs_fini(world);
 }

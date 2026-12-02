@@ -18,14 +18,14 @@ static int flecs_json_typeinfo_ser_primitive(
 {
     switch(kind) {
     case EcsBool:
-        flecs_json_string(str, "bool");
+        flecs_json_string_escape_ctrl(str, "bool");
         break;
     case EcsChar:
     case EcsString:
-        flecs_json_string(str, "text");
+        flecs_json_string_escape_ctrl(str, "text");
         break;
     case EcsByte:
-        flecs_json_string(str, "byte");
+        flecs_json_string_escape_ctrl(str, "byte");
         break;
     case EcsU8:
     case EcsU16:
@@ -37,17 +37,17 @@ static int flecs_json_typeinfo_ser_primitive(
     case EcsI64:
     case EcsIPtr:
     case EcsUPtr:
-        flecs_json_string(str, "int");
+        flecs_json_string_escape_ctrl(str, "int");
         break;
     case EcsF32:
     case EcsF64:
-        flecs_json_string(str, "float");
+        flecs_json_string_escape_ctrl(str, "float");
         break;
     case EcsEntity:
-        flecs_json_string(str, "entity");
+        flecs_json_string_escape_ctrl(str, "entity");
         break;
     case EcsId:
-        flecs_json_string(str, "id");
+        flecs_json_string_escape_ctrl(str, "id");
         break;
     default:
         return -1;
@@ -68,7 +68,7 @@ static void flecs_json_typeinfo_ser_constants(
         int32_t i, count = it.count;
         for (i = 0; i < count; i ++) {
             flecs_json_next(str);
-            flecs_json_string(str, ecs_get_name(world, it.entities[i]));
+            flecs_json_string_escape_ctrl(str, ecs_get_name(world, it.entities[i]));
         }
     }
 }
@@ -86,7 +86,7 @@ static int flecs_json_typeinfo_ser_unit(
     if (uptr) {
         if (uptr->symbol) {
             flecs_json_memberl(str, "symbol");
-            flecs_json_string(str, uptr->symbol);
+            flecs_json_string_escape_ctrl(str, uptr->symbol);
         }
 
         ecs_entity_t quantity = ecs_get_target(world, unit, EcsQuantity, 0);

@@ -557,7 +557,10 @@
                 "empty_target_encoded_path",
                 "stop_double_close",
                 "request_headers_then_body",
-                "request_body_in_chunks"
+                "request_body_in_chunks",
+                "request_not_handled",
+                "cached_reply_content_type",
+                "cached_reply_status"
             ]
         }, {
             "id": "Rest",
@@ -642,7 +645,8 @@
                 "put_component_copy_illegal",
                 "put_component_copy_ctor_illegal",
                 "put_component_script",
-                "put_component_ctor_illegal"
+                "put_component_ctor_illegal",
+                "set_twice_releases_server"
             ]
         }, {
             "id": "Metrics",

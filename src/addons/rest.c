@@ -22,25 +22,9 @@ typedef struct {
     ecs_vec_t syncs;
 } ecs_rest_cmd_capture_t;
 
-static ECS_COPY(EcsRest, dst, src, {
-    ecs_rest_ctx_t *impl = src->impl;
-    if (impl) {
-        impl->rc ++;
-    }
-
-    ecs_os_strset(&dst->ipaddr, src->ipaddr);
-    dst->port = src->port;
-    dst->impl = impl;
-    dst->readonly = src->readonly;
-})
-
-static ECS_MOVE(EcsRest, dst, src, {
-    *dst = *src;
-    src->ipaddr = NULL;
-    src->impl = NULL;
-})
-
-static ECS_DTOR(EcsRest, ptr, {
+static void flecs_rest_release(
+    EcsRest *ptr)
+{
     ecs_rest_ctx_t *impl = ptr->impl;
     if (impl) {
         impl->rc --;
@@ -50,6 +34,33 @@ static ECS_DTOR(EcsRest, ptr, {
     }
 
     ecs_os_free(ptr->ipaddr);
+    ptr->ipaddr = NULL;
+    ptr->impl = NULL;
+}
+
+static ECS_COPY(EcsRest, dst, src, {
+    ecs_rest_ctx_t *impl = src->impl;
+    if (impl) {
+        impl->rc ++;
+    }
+
+    char *ipaddr = src->ipaddr ? ecs_os_strdup(src->ipaddr) : NULL;
+    flecs_rest_release(dst);
+    dst->ipaddr = ipaddr;
+    dst->port = src->port;
+    dst->impl = impl;
+    dst->readonly = src->readonly;
+})
+
+static ECS_MOVE(EcsRest, dst, src, {
+    flecs_rest_release(dst);
+    *dst = *src;
+    src->ipaddr = NULL;
+    src->impl = NULL;
+})
+
+static ECS_DTOR(EcsRest, ptr, {
+    flecs_rest_release(ptr);
 })
 
 static void flecs_reply_verror(
@@ -1554,7 +1565,7 @@ static bool flecs_rest_get_stats(
     if (!ecs_id(FlecsStats) || !ecs_is_alive(world, ecs_id(FlecsStats))) {
         flecs_reply_error(reply, "bad request (stats module not imported)");
         reply->code = 400;
-        return false;
+        return true;
     }
 
     char *period_str = NULL;
@@ -1569,7 +1580,7 @@ static bool flecs_rest_get_stats(
         if (!period) {
             flecs_reply_error(reply, "bad request (invalid period string)");
             reply->code = 400;
-            return false;
+            return true;
         }
     }
 
@@ -1586,7 +1597,7 @@ static bool flecs_rest_get_stats(
     } else {
         flecs_reply_error(reply, "bad request (unsupported category)");
         reply->code = 400;
-        return false;
+        return true;
     }
 }
 #else
@@ -1758,7 +1769,7 @@ static void flecs_rest_append_component(
     ecs_strbuf_list_push(reply, "{", ",");
     ecs_strbuf_list_appendlit(reply, "\"name\":");
     char *str = ecs_id_str(world, cr->id);
-    flecs_json_string_escape(reply, str);
+    flecs_json_string_escape_ctrl(reply, str);
     ecs_os_free(str);
 
     ecs_strbuf_list_appendlit(reply, "\"tables\":");
@@ -1904,7 +1915,7 @@ static void flecs_rest_append_query(
     
     ecs_strbuf_list_appendlit(reply, "\"name\":");
     char *str = ecs_get_path(world, entity);
-    flecs_json_string_escape(reply, str);
+    flecs_json_string_escape_ctrl(reply, str);
     ecs_os_free(str);
 
     ecs_strbuf_list_appendlit(reply, "\"kind\":");
@@ -1979,7 +1990,7 @@ static void flecs_rest_append_query(
 
     ecs_strbuf_list_appendlit(reply, "\"expr\":");
     char *expr = ecs_query_str(query);
-    flecs_json_string_escape(reply, expr);
+    flecs_json_string_escape_ctrl(reply, expr);
     ecs_os_free(expr);
 
     ecs_strbuf_list_appendlit(reply, "\"plan_size\":");
@@ -1987,14 +1998,14 @@ static void flecs_rest_append_query(
 
     char *plan = ecs_query_plan(query);
     ecs_strbuf_list_appendlit(reply, "\"plan\":");
-    flecs_json_string_escape(reply, plan);
+    flecs_json_string_escape_ctrl(reply, plan);
     ecs_os_free(plan);
 
     const ecs_query_t *cache_query = ecs_query_get_cache_query(query);
     if (cache_query) {
         ecs_strbuf_list_appendlit(reply, "\"cache_plan\":");
         char *cache_plan = ecs_query_plan(cache_query);
-        flecs_json_string_escape(reply, cache_plan);
+        flecs_json_string_escape_ctrl(reply, cache_plan);
         ecs_os_free(cache_plan);
     }
 
@@ -2064,7 +2075,7 @@ static void flecs_rest_reply_table_append_type(
     for (i = 0; i < count; i ++) {
         ecs_strbuf_list_next(reply);
         char *idstr = ecs_id_str(world, ids[i]);
-        flecs_json_string_escape(reply, idstr);
+        flecs_json_string_escape_ctrl(reply, idstr);
         ecs_os_free(idstr);
     }
 
@@ -2474,7 +2485,7 @@ static bool flecs_rest_reply(
         ecs_dbg("rest: bad request (missing path)");
         flecs_reply_error(reply, "bad request (missing path)");
         reply->code = 400;
-        return false;
+        return true;
     }
 
     /* A readonly server only serves requests that do not modify the world.

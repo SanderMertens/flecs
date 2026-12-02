@@ -92,7 +92,9 @@
                 "value_pair_match_pair",
                 "value_wildcard_pair_match_pair",
                 "pair_match_value_pair",
-                "wildcard_pair_match_value_pair"
+                "wildcard_pair_match_value_pair",
+                "toggle_id_is_valid",
+                "toggle_id_w_not_alive_entity_is_valid"
             ]
         }, {
             "id": "Entity",
@@ -234,7 +236,10 @@
                 "each_dont_fragment_exclusive_pair_rel_wildcard",
                 "each_dont_fragment_pair_tgt_wildcard",
                 "each_dont_fragment_wildcard_wildcard",
-                "each_dont_fragment_empty"
+                "each_dont_fragment_empty",
+                "each_rel_wildcard_w_dont_fragment_component_tgt",
+                "each_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "each_dont_fragment_rel_wildcard_w_component_tgt_mixed"
             ]
         }, {
             "id": "Iter",
@@ -495,7 +500,10 @@
                 "bulk_init_w_table",
                 "bulk_init_w_alive_entity",
                 "bulk_init_w_cmd_in_on_add_hook",
-                "bulk_init_w_cmd_in_on_add_observer"
+                "bulk_init_w_cmd_in_on_add_observer",
+                "bulk_init_tag_w_data",
+                "bulk_init_w_table_on_add_observer",
+                "bulk_init_w_table_sparse"
             ]
         }, {
             "id": "Add",
@@ -546,7 +554,12 @@
                 "remove_all_tgt_wildcard_pair",
                 "remove_all_rel_wildcard_pair",
                 "remove_w_on_remove_removing_other",
-                "remove_w_on_remove_removing_other_w_stage"
+                "remove_w_on_remove_removing_other_w_stage",
+                "remove_all_dont_fragment_component",
+                "remove_all_dont_fragment_tag",
+                "remove_all_dont_fragment_pair",
+                "remove_all_dont_fragment_component_tgt",
+                "remove_rel_wildcard_w_dont_fragment_component_tgt"
             ]
         }, {
             "id": "GlobalComponentIds",
@@ -819,7 +832,9 @@
                 "dont_fragment_tag_w_with_fragmenting_tag",
                 "dont_fragment_added_to_tag_w_with_fragmenting_tag",
                 "dont_fragment_tag_w_cyclic_with",
-                "dont_fragment_pair_w_cyclic_with"
+                "dont_fragment_pair_w_cyclic_with",
+                "dont_fragment_emplace_pair_get_target",
+                "dont_fragment_emplace_exclusive_pair"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -1364,7 +1379,14 @@
                 "has_childof_w_parent",
                 "has_childof_wildcard_w_parent",
                 "owns_childof_w_parent",
-                "owns_childof_wildcard_w_parent"
+                "owns_childof_wildcard_w_parent",
+                "has_rel_wildcard_w_dont_fragment_component_tgt",
+                "shares_id",
+                "shares_id_not_shared",
+                "shares_pair",
+                "shares_pair_not_shared",
+                "shares",
+                "shares_not_shared"
             ]
         }, {
             "id": "Count",
@@ -1376,7 +1398,8 @@
                 "count_prefab",
                 "count_sparse_pair_rel_wildcard",
                 "count_dont_fragment_component",
-                "count_dont_fragment_pair_rel_wildcard"
+                "count_dont_fragment_pair_rel_wildcard",
+                "count_rel_wildcard_w_dont_fragment_component_tgt"
             ]
         }, {
             "id": "Get_component",
@@ -1627,7 +1650,8 @@
                 "remove_all_w_on_remove_removing_other",
                 "remove_all_w_on_remove_removing_other_w_stage",
                 "delete_parent_w_on_remove_removing_other_from_child",
-                "delete_parent_w_on_remove_removing_other_from_child_w_stage"
+                "delete_parent_w_on_remove_removing_other_from_child_w_stage",
+                "delete_rel_w_dont_fragment_component_tgt"
             ]
         }, {
             "id": "Set",
@@ -2185,7 +2209,13 @@
                 "2_traversable_rels_in_opposite_directions_w_delete_target",
                 "2_traversable_rels_in_opposite_directions_w_childof",
                 "childof_and_isa_in_opposite_directions",
-                "isa_and_childof_in_opposite_directions"
+                "isa_and_childof_in_opposite_directions",
+                "get_target_w_dont_fragment_component_tgt",
+                "get_target_w_dont_fragment_component_tgt_mixed",
+                "dont_fragment_rel_w_component_tgt",
+                "dont_fragment_rel_w_component_tgt_mixed",
+                "exclusive_rel_w_dont_fragment_component_tgt",
+                "exclusive_dont_fragment_rel_w_component_tgt"
             ]
         }, {
            "id": "Trigger",
@@ -2743,7 +2773,9 @@
                 "not_term_on_add_batched_w_add",
                 "not_term_on_remove_other_entity_matches_up_parent",
                 "not_term_on_remove_other_entity_matches_dont_fragment",
-                "on_add_dont_fragment_rel_w_var_target"
+                "on_add_dont_fragment_rel_w_var_target",
+                "up_observer_propagated_other_rel_restores_state",
+                "emit_parent_component_whole_table"
             ]
         }, {
             "id": "ObserverOnSet",

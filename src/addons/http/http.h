@@ -86,6 +86,8 @@ typedef struct ecs_http_request_entry_t {
     char *content;
     int32_t content_length;
     int code;
+    char *status;
+    char *content_type;
     double time;
 } ecs_http_request_entry_t;
 

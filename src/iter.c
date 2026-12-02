@@ -183,9 +183,17 @@ static ecs_component_record_t* flecs_field_cr(
     ecs_component_record_t *cr = NULL;
     const ecs_table_record_t *tr = it->trs[index];
     if (!tr) {
-        const ecs_query_t *q = it->query;
-        if (q) {
-            ecs_component_record_t **cr_cache = flecs_query_impl(q)->cr_cache;
+        const ecs_iter_t *query_it = it;
+        while (query_it->chain_it) {
+            query_it = query_it->chain_it;
+        }
+
+        ecs_component_record_t **cr_cache = NULL;
+        if (query_it->next == ecs_query_next && query_it->query == it->query) {
+            cr_cache = query_it->priv_.iter.query.cr_cache;
+        }
+
+        if (cr_cache) {
             cr = cr_cache[index];
             if (!cr || cr->id != it->ids[index]) {
                 cr = cr_cache[index] = flecs_components_get(

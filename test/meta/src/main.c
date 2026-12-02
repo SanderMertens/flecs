@@ -65,6 +65,7 @@ void PrimitiveTypes_struct_w_entity(void);
 void PrimitiveTypes_struct_w_id(void);
 void PrimitiveTypes_primitive_init(void);
 void PrimitiveTypes_primitive_w_short_notation(void);
+void PrimitiveTypes_bulk_init_different_kinds(void);
 
 // Testsuite 'EnumTypes'
 void EnumTypes_enum_1_constant(void);
@@ -99,6 +100,8 @@ void EnumTypes_constant_to_entity_w_underlying_u32(void);
 void EnumTypes_constant_to_entity_w_underlying_u64(void);
 void EnumTypes_constant_to_entity_w_bitmask(void);
 void EnumTypes_unsigned_enum_duplicate_constant_value(void);
+void EnumTypes_constant_out_of_range_for_underlying_type(void);
+void EnumTypes_serialize_invalid_negative_constant(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -384,6 +387,10 @@ void Serialized_ops_struct_w_map(void);
 
 // Testsuite 'Cursor'
 void Cursor_set_value_enum_u8_underlying(void);
+void Cursor_get_enum_u8_underlying(void);
+void Cursor_get_enum_i8_underlying(void);
+void Cursor_get_enum_i64_underlying(void);
+void Cursor_get_enum_u64_underlying(void);
 void Cursor_get_char(void);
 void Cursor_set_value_derived_to_base(void);
 void Cursor_set_value_base_to_derived_fails(void);
@@ -456,6 +463,18 @@ void Cursor_set_str_to_id(void);
 void Cursor_set_str_to_invalid_bool(void);
 void Cursor_set_str_to_invalid_entity(void);
 void Cursor_set_str_to_invalid_id(void);
+void Cursor_set_str_to_u8_out_of_range(void);
+void Cursor_set_str_to_i8_out_of_range(void);
+void Cursor_set_str_to_byte_out_of_range(void);
+void Cursor_set_str_to_u16_out_of_range(void);
+void Cursor_set_str_to_i16_out_of_range(void);
+void Cursor_set_str_to_u32_out_of_range(void);
+void Cursor_set_str_to_i32_out_of_range(void);
+void Cursor_set_str_to_u64_out_of_range(void);
+void Cursor_set_str_to_i64_out_of_range(void);
+void Cursor_set_str_to_uptr_out_of_range(void);
+void Cursor_set_str_to_iptr_out_of_range(void);
+void Cursor_set_str_to_int_bounds(void);
 void Cursor_struct_set_i32(void);
 void Cursor_struct_set_i32_i32(void);
 void Cursor_struct_set_i32_i32_i32(void);
@@ -581,6 +600,7 @@ void Cursor_map_id_i32(void);
 void Cursor_map_enum_i32(void);
 void Cursor_map_enum_i32_invalid_constant(void);
 void Cursor_map_bitmask_i32(void);
+void Cursor_map_bitmask_i32_invalid_constant(void);
 void Cursor_map_i64_enum_underlying_i8(void);
 void Cursor_map_i64_enum_underlying_i16(void);
 void Cursor_map_i64_enum_underlying_i32(void);
@@ -904,6 +924,8 @@ void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
+void SerializeToJson_struct_char_w_control_char(void);
+void SerializeToJson_struct_entity_w_control_char(void);
 void SerializeToJson_struct_uptr_large(void);
 void SerializeToJson_enum_negative_constant(void);
 void SerializeToJson_struct_bool(void);
@@ -1050,6 +1072,7 @@ void SerializeEntityToJson_serialize_from_core(void);
 void SerializeEntityToJson_serialize_w_1_alert(void);
 void SerializeEntityToJson_serialize_w_2_alerts(void);
 void SerializeEntityToJson_serialize_w_child_alerts(void);
+void SerializeEntityToJson_serialize_w_non_fragmenting_child_alerts(void);
 void SerializeEntityToJson_serialize_w_severity_filter_alert(void);
 void SerializeEntityToJson_serialize_w_alerts_not_imported(void);
 void SerializeEntityToJson_serialize_w_alerts_no_message(void);
@@ -1106,6 +1129,10 @@ void SerializeEntityToJson_serialize_w_quote_in_parent_name(void);
 void SerializeEntityToJson_serialize_w_quote_in_alert_message(void);
 void SerializeEntityToJson_serialize_w_pretty(void);
 void SerializeEntityToJson_serialize_w_pretty_type_info(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_name(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_doc(void);
 
 // Testsuite 'SerializeIterToJson'
 void SerializeIterToJson_table_different_dont_fragment_components(void);
@@ -1896,6 +1923,10 @@ bake_test_case PrimitiveTypes_testcases[] = {
     {
         "primitive_w_short_notation",
         PrimitiveTypes_primitive_w_short_notation
+    },
+    {
+        "bulk_init_different_kinds",
+        PrimitiveTypes_bulk_init_different_kinds
     }
 };
 
@@ -2027,6 +2058,14 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "unsigned_enum_duplicate_constant_value",
         EnumTypes_unsigned_enum_duplicate_constant_value
+    },
+    {
+        "constant_out_of_range_for_underlying_type",
+        EnumTypes_constant_out_of_range_for_underlying_type
+    },
+    {
+        "serialize_invalid_negative_constant",
+        EnumTypes_serialize_invalid_negative_constant
     }
 };
 
@@ -3119,6 +3158,22 @@ bake_test_case Cursor_testcases[] = {
         Cursor_set_value_enum_u8_underlying
     },
     {
+        "get_enum_u8_underlying",
+        Cursor_get_enum_u8_underlying
+    },
+    {
+        "get_enum_i8_underlying",
+        Cursor_get_enum_i8_underlying
+    },
+    {
+        "get_enum_i64_underlying",
+        Cursor_get_enum_i64_underlying
+    },
+    {
+        "get_enum_u64_underlying",
+        Cursor_get_enum_u64_underlying
+    },
+    {
         "get_char",
         Cursor_get_char
     },
@@ -3405,6 +3460,54 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_str_to_invalid_id",
         Cursor_set_str_to_invalid_id
+    },
+    {
+        "set_str_to_u8_out_of_range",
+        Cursor_set_str_to_u8_out_of_range
+    },
+    {
+        "set_str_to_i8_out_of_range",
+        Cursor_set_str_to_i8_out_of_range
+    },
+    {
+        "set_str_to_byte_out_of_range",
+        Cursor_set_str_to_byte_out_of_range
+    },
+    {
+        "set_str_to_u16_out_of_range",
+        Cursor_set_str_to_u16_out_of_range
+    },
+    {
+        "set_str_to_i16_out_of_range",
+        Cursor_set_str_to_i16_out_of_range
+    },
+    {
+        "set_str_to_u32_out_of_range",
+        Cursor_set_str_to_u32_out_of_range
+    },
+    {
+        "set_str_to_i32_out_of_range",
+        Cursor_set_str_to_i32_out_of_range
+    },
+    {
+        "set_str_to_u64_out_of_range",
+        Cursor_set_str_to_u64_out_of_range
+    },
+    {
+        "set_str_to_i64_out_of_range",
+        Cursor_set_str_to_i64_out_of_range
+    },
+    {
+        "set_str_to_uptr_out_of_range",
+        Cursor_set_str_to_uptr_out_of_range
+    },
+    {
+        "set_str_to_iptr_out_of_range",
+        Cursor_set_str_to_iptr_out_of_range
+    },
+    {
+        "set_str_to_int_bounds",
+        Cursor_set_str_to_int_bounds
     },
     {
         "struct_set_i32",
@@ -3905,6 +4008,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "map_bitmask_i32",
         Cursor_map_bitmask_i32
+    },
+    {
+        "map_bitmask_i32_invalid_constant",
+        Cursor_map_bitmask_i32_invalid_constant
     },
     {
         "map_i64_enum_underlying_i8",
@@ -5189,6 +5296,14 @@ bake_test_case SerializeToJson_testcases[] = {
         SerializeToJson_struct_string_w_control_char
     },
     {
+        "struct_char_w_control_char",
+        SerializeToJson_struct_char_w_control_char
+    },
+    {
+        "struct_entity_w_control_char",
+        SerializeToJson_struct_entity_w_control_char
+    },
+    {
         "struct_uptr_large",
         SerializeToJson_struct_uptr_large
     },
@@ -5768,6 +5883,10 @@ bake_test_case SerializeEntityToJson_testcases[] = {
         SerializeEntityToJson_serialize_w_child_alerts
     },
     {
+        "serialize_w_non_fragmenting_child_alerts",
+        SerializeEntityToJson_serialize_w_non_fragmenting_child_alerts
+    },
+    {
         "serialize_w_severity_filter_alert",
         SerializeEntityToJson_serialize_w_severity_filter_alert
     },
@@ -5990,6 +6109,22 @@ bake_test_case SerializeEntityToJson_testcases[] = {
     {
         "serialize_w_pretty_type_info",
         SerializeEntityToJson_serialize_w_pretty_type_info
+    },
+    {
+        "serialize_w_ctrl_chars_in_name",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_name
+    },
+    {
+        "serialize_w_ctrl_chars_in_parent_name",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name
+    },
+    {
+        "serialize_w_ctrl_chars_in_tag_name",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name
+    },
+    {
+        "serialize_w_ctrl_chars_in_doc",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_doc
     }
 };
 
@@ -8198,14 +8333,14 @@ static bake_test_suite suites[] = {
         "PrimitiveTypes",
         NULL,
         NULL,
-        56,
+        57,
         PrimitiveTypes_testcases
     },
     {
         "EnumTypes",
         NULL,
         NULL,
-        32,
+        34,
         EnumTypes_testcases
     },
     {
@@ -8275,7 +8410,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        285,
+        302,
         Cursor_testcases
     },
     {
@@ -8289,14 +8424,14 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        101,
+        103,
         SerializeToJson_testcases
     },
     {
         "SerializeEntityToJson",
         NULL,
         NULL,
-        100,
+        105,
         SerializeEntityToJson_testcases
     },
     {

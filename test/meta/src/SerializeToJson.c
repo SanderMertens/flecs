@@ -1820,6 +1820,73 @@ void SerializeToJson_serialize_from_stage(void) {
     ecs_fini(world);
 }
 
+void SerializeToJson_struct_char_w_control_char(void) {
+    typedef struct {
+        char c;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"c", ecs_id(ecs_char_t)}
+        }
+    });
+
+    {
+        T value = { '\a' };
+        char *expr = ecs_ptr_to_json(world, t, &value);
+        test_assert(expr != NULL);
+        test_str(expr, "{\"c\":\"\\u0007\"}");
+        ecs_os_free(expr);
+    }
+
+    {
+        T value = { '\v' };
+        char *expr = ecs_ptr_to_json(world, t, &value);
+        test_assert(expr != NULL);
+        test_str(expr, "{\"c\":\"\\u000b\"}");
+        ecs_os_free(expr);
+    }
+
+    {
+        T value = { '\x01' };
+        char *expr = ecs_ptr_to_json(world, t, &value);
+        test_assert(expr != NULL);
+        test_str(expr, "{\"c\":\"\\u0001\"}");
+        ecs_os_free(expr);
+    }
+
+    ecs_fini(world);
+}
+
+void SerializeToJson_struct_entity_w_control_char(void) {
+    typedef struct {
+        ecs_entity_t e;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Fo\a\v\x01" "o");
+
+    T value = { e };
+    char *expr = ecs_ptr_to_json(world, t, &value);
+    test_assert(expr != NULL);
+    test_str(expr, "{\"e\":\"Fo\\u0007\\u000b\\u0001o\"}");
+    ecs_os_free(expr);
+
+    ecs_fini(world);
+}
+
 void SerializeToJson_struct_uptr_large(void) {
     typedef struct {
         ecs_uptr_t x;

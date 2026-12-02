@@ -1582,7 +1582,8 @@
                 "type_args_param_w_dims",
                 "type_args_return",
                 "type_args_invalid_param_type",
-                "type_args_to_str"
+                "type_args_to_str",
+                "copy_preserves_is_mut_is_event"
             ]
         }, {
             "id": "Template",

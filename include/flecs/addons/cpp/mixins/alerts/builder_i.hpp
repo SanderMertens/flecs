@@ -89,11 +89,17 @@ public:
      * @param var The variable to use for the ID (optional).
      */
     Base& severity_filter(flecs::entity_t kind, flecs::id_t with, const char *var = nullptr) {
-        ecs_assert(severity_filter_count < ECS_ALERT_MAX_SEVERITY_FILTERS, 
+        int32_t i = 0;
+        while (i < ECS_ALERT_MAX_SEVERITY_FILTERS &&
+            desc_->severity_filters[i].severity)
+        {
+            i ++;
+        }
+
+        ecs_assert(i < ECS_ALERT_MAX_SEVERITY_FILTERS,
             ECS_INVALID_PARAMETER, "Maximum number of severity filters reached");
 
-        ecs_alert_severity_filter_t *filter = 
-            &desc_->severity_filters[severity_filter_count ++];
+        ecs_alert_severity_filter_t *filter = &desc_->severity_filters[i];
 
         filter->severity = kind;
         filter->with = with;
@@ -178,7 +184,6 @@ private:
     }
 
     ecs_alert_desc_t *desc_;
-    int32_t severity_filter_count = 0;
 };
 
 }

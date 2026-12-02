@@ -402,6 +402,11 @@ static void flecs_uni_observer_invoke(
         return;
     }
 
+    ecs_query_t *query = o->query;
+    if (query && trav && query->terms[0].trav != trav) {
+        return;
+    }
+
     if ((it->flags & EcsEventLifecycle) && !table->type.count &&
         !flecs_observer_is_monitor_child(o))
     {
@@ -427,10 +432,9 @@ static void flecs_uni_observer_invoke(
     int32_t event_cur = it->event_cur;
     ecs_entity_t old_system = flecs_stage_set_system(
         world->stages[0], o->entity);
-    ecs_flags32_t set_fields_cur = it->set_fields;
+    ecs_termset_t set_fields_cur = it->set_fields;
     it->set_fields = 1;
 
-    ecs_query_t *query = o->query;
     it->query = query;
 
     if (!query) {
@@ -440,9 +444,6 @@ static void flecs_uni_observer_invoke(
     } else {
         ecs_term_t *term = &query->terms[0];
         ecs_assert(trav == 0 || it->sources[0] != 0, ECS_INTERNAL_ERROR, NULL);
-        if (trav && term->trav != trav) {
-            return;
-        }
 
         bool is_filter = term->inout == EcsInOutNone;
         ECS_BIT_COND(it->flags, EcsIterNoData, is_filter);
