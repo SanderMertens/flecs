@@ -105,6 +105,7 @@ void EnumTypes_constant_out_of_range_for_underlying_type(void);
 void EnumTypes_serialize_invalid_negative_constant(void);
 void EnumTypes_set_enum_w_non_integer_underlying_type(void);
 void EnumTypes_set_value_from_uptr_enum(void);
+void EnumTypes_remove_constants_from_enum_used_in_struct(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -2111,6 +2112,10 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "set_value_from_uptr_enum",
         EnumTypes_set_value_from_uptr_enum
+    },
+    {
+        "remove_constants_from_enum_used_in_struct",
+        EnumTypes_remove_constants_from_enum_used_in_struct
     }
 };
 
@@ -8505,7 +8510,7 @@ static bake_test_suite suites[] = {
         "EnumTypes",
         NULL,
         NULL,
-        36,
+        37,
         EnumTypes_testcases
     },
     {
