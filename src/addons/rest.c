@@ -1756,7 +1756,7 @@ static void flecs_rest_append_component(
     ecs_strbuf_list_push(reply, "{", ",");
     ecs_strbuf_list_appendlit(reply, "\"name\":");
     char *str = ecs_id_str(world, cr->id);
-    flecs_json_string_escape(reply, str);
+    flecs_json_string_escape_ctrl(reply, str);
     ecs_os_free(str);
 
     ecs_strbuf_list_appendlit(reply, "\"tables\":");
@@ -1902,7 +1902,7 @@ static void flecs_rest_append_query(
     
     ecs_strbuf_list_appendlit(reply, "\"name\":");
     char *str = ecs_get_path(world, entity);
-    flecs_json_string_escape(reply, str);
+    flecs_json_string_escape_ctrl(reply, str);
     ecs_os_free(str);
 
     ecs_strbuf_list_appendlit(reply, "\"kind\":");
@@ -1977,7 +1977,7 @@ static void flecs_rest_append_query(
 
     ecs_strbuf_list_appendlit(reply, "\"expr\":");
     char *expr = ecs_query_str(query);
-    flecs_json_string_escape(reply, expr);
+    flecs_json_string_escape_ctrl(reply, expr);
     ecs_os_free(expr);
 
     ecs_strbuf_list_appendlit(reply, "\"plan_size\":");
@@ -1985,14 +1985,14 @@ static void flecs_rest_append_query(
 
     char *plan = ecs_query_plan(query);
     ecs_strbuf_list_appendlit(reply, "\"plan\":");
-    flecs_json_string_escape(reply, plan);
+    flecs_json_string_escape_ctrl(reply, plan);
     ecs_os_free(plan);
 
     const ecs_query_t *cache_query = ecs_query_get_cache_query(query);
     if (cache_query) {
         ecs_strbuf_list_appendlit(reply, "\"cache_plan\":");
         char *cache_plan = ecs_query_plan(cache_query);
-        flecs_json_string_escape(reply, cache_plan);
+        flecs_json_string_escape_ctrl(reply, cache_plan);
         ecs_os_free(cache_plan);
     }
 
@@ -2062,7 +2062,7 @@ static void flecs_rest_reply_table_append_type(
     for (i = 0; i < count; i ++) {
         ecs_strbuf_list_next(reply);
         char *idstr = ecs_id_str(world, ids[i]);
-        flecs_json_string_escape(reply, idstr);
+        flecs_json_string_escape_ctrl(reply, idstr);
         ecs_os_free(idstr);
     }
 

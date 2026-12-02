@@ -4652,6 +4652,10 @@ bool flecs_strstr_i(
     const char *str,
     const char *match);
 
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch);
+
 /* Test whether entity name is an entity id (starts with a #). */
 bool flecs_name_is_id(
     const char *name);
@@ -11534,38 +11538,20 @@ static bool flecs_path_append(
             const char *name_ptr;
             char ch;
             for (name_ptr = name; (ch = name_ptr[0]); name_ptr ++) {
-#ifdef FLECS_PARSER
-                char esc[3];
-#endif
                 if (ch != sep[0]) {
-#ifdef FLECS_PARSER
                     if (escape) {
-                        flecs_chresc(esc, ch, '\"');
-                        ecs_strbuf_appendch(buf, esc[0]);
-                        if (esc[1]) {
-                            ecs_strbuf_appendch(buf, esc[1]);
-                        }
+                        flecs_json_append_escaped_ch(buf, ch);
                     } else {
                         ecs_strbuf_appendch(buf, ch);
                     }
-#else
-                    ecs_strbuf_appendch(buf, ch);
-#endif
                 } else {
                     if (!escape) {
                         ecs_strbuf_appendch(buf, '\\');
                         ecs_strbuf_appendch(buf, sep[0]);
-                    }
-#ifdef FLECS_PARSER
-                    else {
+                    } else {
                         ecs_strbuf_appendlit(buf, "\\\\");
-                        flecs_chresc(esc, ch, '\"');
-                        ecs_strbuf_appendch(buf, esc[0]);
-                        if (esc[1]) {
-                            ecs_strbuf_appendch(buf, esc[1]);
-                        }
+                        flecs_json_append_escaped_ch(buf, ch);
                     }
-#endif
                 }
             }
         } else {
@@ -14297,6 +14283,29 @@ bool flecs_strstr_i(
     }
 
     return false;
+}
+
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch)
+{
+    switch(ch) {
+    case '"':  ecs_strbuf_appendlit(buf, "\\\""); break;
+    case '\\': ecs_strbuf_appendlit(buf, "\\\\"); break;
+    case '\b': ecs_strbuf_appendlit(buf, "\\b"); break;
+    case '\f': ecs_strbuf_appendlit(buf, "\\f"); break;
+    case '\n': ecs_strbuf_appendlit(buf, "\\n"); break;
+    case '\r': ecs_strbuf_appendlit(buf, "\\r"); break;
+    case '\t': ecs_strbuf_appendlit(buf, "\\t"); break;
+    default:
+        if ((unsigned char)ch < 0x20) {
+            ecs_strbuf_append(buf, "\\u%04x", (unsigned char)ch);
+        } else {
+            ecs_strbuf_appendch(buf, ch);
+        }
+
+        break;
+    }
 }
 
 char* flecs_to_snake_case(const char *str) {
@@ -28192,14 +28201,6 @@ void flecs_json_object_push(
 void flecs_json_object_pop(
     ecs_strbuf_t *buf);
 
-void flecs_json_string(
-    ecs_strbuf_t *buf,
-    const char *value);
-
-void flecs_json_string_escape(
-    ecs_strbuf_t *buf,
-    const char *value);
-
 void flecs_json_string_escape_ctrl(
     ecs_strbuf_t *buf,
     const char *value);
@@ -30120,7 +30121,7 @@ static void flecs_rest_append_component(
     ecs_strbuf_list_push(reply, "{", ",");
     ecs_strbuf_list_appendlit(reply, "\"name\":");
     char *str = ecs_id_str(world, cr->id);
-    flecs_json_string_escape(reply, str);
+    flecs_json_string_escape_ctrl(reply, str);
     ecs_os_free(str);
 
     ecs_strbuf_list_appendlit(reply, "\"tables\":");
@@ -30266,7 +30267,7 @@ static void flecs_rest_append_query(
     
     ecs_strbuf_list_appendlit(reply, "\"name\":");
     char *str = ecs_get_path(world, entity);
-    flecs_json_string_escape(reply, str);
+    flecs_json_string_escape_ctrl(reply, str);
     ecs_os_free(str);
 
     ecs_strbuf_list_appendlit(reply, "\"kind\":");
@@ -30341,7 +30342,7 @@ static void flecs_rest_append_query(
 
     ecs_strbuf_list_appendlit(reply, "\"expr\":");
     char *expr = ecs_query_str(query);
-    flecs_json_string_escape(reply, expr);
+    flecs_json_string_escape_ctrl(reply, expr);
     ecs_os_free(expr);
 
     ecs_strbuf_list_appendlit(reply, "\"plan_size\":");
@@ -30349,14 +30350,14 @@ static void flecs_rest_append_query(
 
     char *plan = ecs_query_plan(query);
     ecs_strbuf_list_appendlit(reply, "\"plan\":");
-    flecs_json_string_escape(reply, plan);
+    flecs_json_string_escape_ctrl(reply, plan);
     ecs_os_free(plan);
 
     const ecs_query_t *cache_query = ecs_query_get_cache_query(query);
     if (cache_query) {
         ecs_strbuf_list_appendlit(reply, "\"cache_plan\":");
         char *cache_plan = ecs_query_plan(cache_query);
-        flecs_json_string_escape(reply, cache_plan);
+        flecs_json_string_escape_ctrl(reply, cache_plan);
         ecs_os_free(cache_plan);
     }
 
@@ -30426,7 +30427,7 @@ static void flecs_rest_reply_table_append_type(
     for (i = 0; i < count; i ++) {
         ecs_strbuf_list_next(reply);
         char *idstr = ecs_id_str(world, ids[i]);
-        flecs_json_string_escape(reply, idstr);
+        flecs_json_string_escape_ctrl(reply, idstr);
         ecs_os_free(idstr);
     }
 
@@ -53147,38 +53148,6 @@ void flecs_json_object_pop(
     ecs_strbuf_list_pop(buf, "}");
 }
 
-void flecs_json_string(
-    ecs_strbuf_t *buf,
-    const char *value)
-{
-    flecs_json_string_escape(buf, value);
-}
-
-void flecs_json_string_escape(
-    ecs_strbuf_t *buf,
-    const char *value)
-{
-    if (!value) {
-        ecs_strbuf_appendlit(buf, "null");
-        return;
-    }
-
-    ecs_size_t length = flecs_stresc(NULL, 0, '"', value);
-    if (length == ecs_os_strlen(value)) {
-        ecs_strbuf_appendch(buf, '"');
-        ecs_strbuf_appendstrn(buf, value, length);
-        ecs_strbuf_appendch(buf, '"');
-    } else {
-        char *out = ecs_os_malloc(length + 3);
-        flecs_stresc(out + 1, length, '"', value);
-        out[0] = '"';
-        out[length + 1] = '"';
-        out[length + 2] = '\0';
-        ecs_strbuf_appendstr(buf, out);
-        ecs_os_free(out);
-    }
-}
-
 void flecs_json_string_escape_ctrl(
     ecs_strbuf_t *buf,
     const char *value)
@@ -53192,24 +53161,7 @@ void flecs_json_string_escape_ctrl(
 
     const char *ptr;
     for (ptr = value; ptr[0]; ptr ++) {
-        char ch = ptr[0];
-        switch(ch) {
-        case '"':  ecs_strbuf_appendlit(buf, "\\\""); break;
-        case '\\': ecs_strbuf_appendlit(buf, "\\\\"); break;
-        case '\b': ecs_strbuf_appendlit(buf, "\\b"); break;
-        case '\f': ecs_strbuf_appendlit(buf, "\\f"); break;
-        case '\n': ecs_strbuf_appendlit(buf, "\\n"); break;
-        case '\r': ecs_strbuf_appendlit(buf, "\\r"); break;
-        case '\t': ecs_strbuf_appendlit(buf, "\\t"); break;
-        default:
-            if ((unsigned char)ch < 0x20) {
-                ecs_strbuf_append(buf, "\\u%04x", (unsigned char)ch);
-            } else {
-                ecs_strbuf_appendch(buf, ch);
-            }
-
-            break;
-        }
+        flecs_json_append_escaped_ch(buf, ptr[0]);
     }
 
     ecs_strbuf_appendch(buf, '"');
@@ -53265,7 +53217,7 @@ void flecs_json_label(
 {
     const char *lbl = flecs_json_entity_label(world, e);
     if (lbl) {
-        flecs_json_string_escape(buf, lbl);
+        flecs_json_string_escape_ctrl(buf, lbl);
     } else {
         ecs_strbuf_appendch(buf, '"');
         ecs_strbuf_appendch(buf, '#');
@@ -53766,7 +53718,7 @@ void flecs_json_serialize_field(
     ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
 
     if (value_ctx->id_label) {
-        flecs_json_string(buf, value_ctx->id_label);
+        flecs_json_string_escape_ctrl(buf, value_ctx->id_label);
 
         const ecs_term_t *term = &q->terms[0];
         int t;
@@ -53800,7 +53752,7 @@ void flecs_json_serialize_field(
                     const char *symbol = ecs_get_symbol(world, value_ctx->type);
                     if (symbol) {
                         flecs_json_memberl(buf, "symbol");
-                        flecs_json_string(buf, symbol);
+                        flecs_json_string_escape_ctrl(buf, symbol);
                     }
                 }
 
@@ -53918,7 +53870,7 @@ static void flecs_json_serialize_query_plan(
 
     char *plan_str = ecs_strbuf_get(&plan_buf);
     if (plan_str) {
-        flecs_json_string_escape(buf, plan_str);
+        flecs_json_string_escape_ctrl(buf, plan_str);
         ecs_os_free(plan_str);
     } else {
         flecs_json_null(buf);
@@ -54355,7 +54307,7 @@ static int flecs_json_serialize_entity_alerts(
         ecs_entity_t ai = ecs_map_value(&it);
         char *alert_name = ecs_get_path(world, ai);
         flecs_json_memberl(buf, "alert");
-        flecs_json_string(buf, alert_name);
+        flecs_json_string_escape_ctrl(buf, alert_name);
         ecs_os_free(alert_name);
 
         ecs_entity_t severity_id = ecs_get_target(
@@ -54367,16 +54319,16 @@ static int flecs_json_serialize_entity_alerts(
         if (alert) {
             if (alert->message) {
                 flecs_json_memberl(buf, "message");
-                flecs_json_string(buf, alert->message);
+                flecs_json_string_escape_ctrl(buf, alert->message);
             }
 
             flecs_json_memberl(buf, "severity");
-            flecs_json_string(buf, severity);
+            flecs_json_string_escape_ctrl(buf, severity);
             
             if (!self) {
                 char *path = ecs_get_path(world, entity);
                 flecs_json_memberl(buf, "path");
-                flecs_json_string(buf, path);
+                flecs_json_string_escape_ctrl(buf, path);
                 ecs_os_free(path);
             }
         }
@@ -54526,11 +54478,11 @@ bool flecs_json_serialize_iter_this(
 
     if (parent_path) {
         flecs_json_memberl(buf, "parent");
-        flecs_json_string(buf, parent_path);
+        flecs_json_string_escape_ctrl(buf, parent_path);
     } else if (parent) {        
         flecs_json_memberl(buf, "parent");
         char *path = ecs_get_path_w_sep(world, 0, parent, ".", "");
-        flecs_json_string(buf, path);
+        flecs_json_string_escape_ctrl(buf, path);
         ecs_os_free(path);
     }
 
@@ -54539,14 +54491,14 @@ bool flecs_json_serialize_iter_this(
         if (this_data->table) {
             ecs_assert(this_data->names[row].value != NULL, 
                 ECS_INTERNAL_ERROR, NULL);
-            flecs_json_string(buf, this_data->names[row].value);
+            flecs_json_string_escape_ctrl(buf, this_data->names[row].value);
         }
     } else {
         bool name_set = false;
         if (!this_data->table) {
             const char *name = ecs_get_name(world, e);
             if (name) {
-                flecs_json_string(buf, name);
+                flecs_json_string_escape_ctrl(buf, name);
                 name_set = true;
             }
         }
@@ -54574,13 +54526,13 @@ bool flecs_json_serialize_iter_this(
         flecs_json_object_push(buf);
         if (this_data->label) {
             flecs_json_memberl(buf, "label");
-            flecs_json_string_escape(buf, this_data->label[row].value);
+            flecs_json_string_escape_ctrl(buf, this_data->label[row].value);
         } else {
             flecs_json_memberl(buf, "label");
             if (this_data->names) {
                 ecs_assert(this_data->names[row].value != NULL, 
                     ECS_INTERNAL_ERROR, NULL);
-                flecs_json_string(buf, this_data->names[row].value);
+                flecs_json_string_escape_ctrl(buf, this_data->names[row].value);
             } else {
                 ecs_strbuf_appendlit(buf, "\"#");
                 ecs_strbuf_appendint(buf, flecs_uto(int64_t, 
@@ -54591,22 +54543,22 @@ bool flecs_json_serialize_iter_this(
 
         if (this_data->brief) {
             flecs_json_memberl(buf, "brief");
-            flecs_json_string_escape(buf, this_data->brief[row].value);
+            flecs_json_string_escape_ctrl(buf, this_data->brief[row].value);
         }
 
         if (this_data->detail) {
             flecs_json_memberl(buf, "detail");
-            flecs_json_string_escape(buf, this_data->detail[row].value);
+            flecs_json_string_escape_ctrl(buf, this_data->detail[row].value);
         }
 
         if (this_data->color) {
             flecs_json_memberl(buf, "color");
-            flecs_json_string_escape(buf, this_data->color[row].value);
+            flecs_json_string_escape_ctrl(buf, this_data->color[row].value);
         }
 
         if (this_data->link) {
             flecs_json_memberl(buf, "link");
-            flecs_json_string_escape(buf, this_data->link[row].value);
+            flecs_json_string_escape_ctrl(buf, this_data->link[row].value);
         }
 
         flecs_json_object_pop(buf);
@@ -55551,7 +55503,7 @@ static void flecs_json_serialize_term_entity(
         const char *symbol = ecs_get_symbol(world, e);
         if (symbol) {
             flecs_json_memberl(buf, "symbol");
-            flecs_json_string(buf, symbol);
+            flecs_json_string_escape_ctrl(buf, symbol);
         }
 
         if (ecs_has(world, e, EcsComponent)) {
@@ -55572,17 +55524,17 @@ static void flecs_json_serialize_term_ref(
     } else if (ref->id & EcsIsVariable) {
         flecs_json_memberl(buf, "var");
         if (ref->name) {
-            flecs_json_string(buf, ref->name);
+            flecs_json_string_escape_ctrl(buf, ref->name);
         } else if (ref->id) {
             if (ECS_TERM_REF_ID(ref) == EcsThis) {
-                flecs_json_string(buf, "this");
+                flecs_json_string_escape_ctrl(buf, "this");
             } else {
                 flecs_json_path(buf, world, ECS_TERM_REF_ID(ref));
             }
         }
     } else if (ref->id & EcsIsName) {
         flecs_json_memberl(buf, "name");
-        flecs_json_string(buf, ref->name);
+        flecs_json_string_escape_ctrl(buf, ref->name);
     }
 
     flecs_json_object_pop(buf);
@@ -55604,16 +55556,16 @@ static void flecs_json_serialize_term_trav(
     flecs_json_array_push(buf);
     if (term->src.id & EcsSelf) {
         flecs_json_next(buf);
-        flecs_json_string(buf, "self");
+        flecs_json_string_escape_ctrl(buf, "self");
     }
 
     if (term->src.id & EcsCascade) {
         flecs_json_next(buf);
-        flecs_json_string(buf, "cascade");
+        flecs_json_string_escape_ctrl(buf, "cascade");
     } else
     if (term->src.id & EcsUp) {
         flecs_json_next(buf);
-        flecs_json_string(buf, "up");
+        flecs_json_string_escape_ctrl(buf, "up");
     }
 
     flecs_json_array_pop(buf);
@@ -55629,7 +55581,7 @@ static void flecs_json_serialize_term(
 
     flecs_json_object_push(buf);
     flecs_json_memberl(buf, "inout");
-    flecs_json_string(buf, flecs_json_inout_str(term->inout));
+    flecs_json_string_escape_ctrl(buf, flecs_json_inout_str(term->inout));
 
     flecs_json_memberl(buf, "has_value");
     flecs_json_bool(buf, !!((1llu << term->field_index) & q->data_fields));
@@ -55645,7 +55597,7 @@ static void flecs_json_serialize_term(
 #endif
 
     flecs_json_memberl(buf, "oper");
-    flecs_json_string(buf, flecs_json_oper_str(term->oper));
+    flecs_json_string_escape_ctrl(buf, flecs_json_oper_str(term->oper));
 
     flecs_json_memberl(buf, "src");
     flecs_json_serialize_term_ref(world, &term->src, buf);
@@ -55682,9 +55634,9 @@ void flecs_json_serialize_query(
         for (v = first; v < q->var_count; v ++) {
             flecs_json_next(buf);
             if (q->vars[v]) {
-                flecs_json_string_escape(buf, q->vars[v]);
+                flecs_json_string_escape_ctrl(buf, q->vars[v]);
             } else {
-                flecs_json_string(buf, "this");
+                flecs_json_string_escape_ctrl(buf, "this");
             }
         }
 
@@ -55719,14 +55671,14 @@ static int flecs_json_typeinfo_ser_primitive(
 {
     switch(kind) {
     case EcsBool:
-        flecs_json_string(str, "bool");
+        flecs_json_string_escape_ctrl(str, "bool");
         break;
     case EcsChar:
     case EcsString:
-        flecs_json_string(str, "text");
+        flecs_json_string_escape_ctrl(str, "text");
         break;
     case EcsByte:
-        flecs_json_string(str, "byte");
+        flecs_json_string_escape_ctrl(str, "byte");
         break;
     case EcsU8:
     case EcsU16:
@@ -55738,17 +55690,17 @@ static int flecs_json_typeinfo_ser_primitive(
     case EcsI64:
     case EcsIPtr:
     case EcsUPtr:
-        flecs_json_string(str, "int");
+        flecs_json_string_escape_ctrl(str, "int");
         break;
     case EcsF32:
     case EcsF64:
-        flecs_json_string(str, "float");
+        flecs_json_string_escape_ctrl(str, "float");
         break;
     case EcsEntity:
-        flecs_json_string(str, "entity");
+        flecs_json_string_escape_ctrl(str, "entity");
         break;
     case EcsId:
-        flecs_json_string(str, "id");
+        flecs_json_string_escape_ctrl(str, "id");
         break;
     default:
         return -1;
@@ -55769,7 +55721,7 @@ static void flecs_json_typeinfo_ser_constants(
         int32_t i, count = it.count;
         for (i = 0; i < count; i ++) {
             flecs_json_next(str);
-            flecs_json_string(str, ecs_get_name(world, it.entities[i]));
+            flecs_json_string_escape_ctrl(str, ecs_get_name(world, it.entities[i]));
         }
     }
 }
@@ -55787,7 +55739,7 @@ static int flecs_json_typeinfo_ser_unit(
     if (uptr) {
         if (uptr->symbol) {
             flecs_json_memberl(str, "symbol");
-            flecs_json_string(str, uptr->symbol);
+            flecs_json_string_escape_ctrl(str, uptr->symbol);
         }
 
         ecs_entity_t quantity = ecs_get_target(world, unit, EcsQuantity, 0);
@@ -62084,6 +62036,18 @@ static int flecs_meta_write_primitive(
         case EcsOpString:
             flecs_json_string_escape_ctrl(str, *(char* const*)ptr);
             return 0;
+        case EcsOpChar: {
+            char ch = *(const char*)ptr;
+            if (ch) {
+                ecs_strbuf_appendch(str, '"');
+                flecs_json_append_escaped_ch(str, ch);
+                ecs_strbuf_appendch(str, '"');
+            } else {
+                ecs_strbuf_appendch(str, '0');
+            }
+
+            return 0;
+        }
         case EcsOpF32:
         case EcsOpF64:
             ecs_strbuf_appendflt(str, kind == EcsOpF32

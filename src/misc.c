@@ -198,6 +198,29 @@ bool flecs_strstr_i(
     return false;
 }
 
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch)
+{
+    switch(ch) {
+    case '"':  ecs_strbuf_appendlit(buf, "\\\""); break;
+    case '\\': ecs_strbuf_appendlit(buf, "\\\\"); break;
+    case '\b': ecs_strbuf_appendlit(buf, "\\b"); break;
+    case '\f': ecs_strbuf_appendlit(buf, "\\f"); break;
+    case '\n': ecs_strbuf_appendlit(buf, "\\n"); break;
+    case '\r': ecs_strbuf_appendlit(buf, "\\r"); break;
+    case '\t': ecs_strbuf_appendlit(buf, "\\t"); break;
+    default:
+        if ((unsigned char)ch < 0x20) {
+            ecs_strbuf_append(buf, "\\u%04x", (unsigned char)ch);
+        } else {
+            ecs_strbuf_appendch(buf, ch);
+        }
+
+        break;
+    }
+}
+
 char* flecs_to_snake_case(const char *str) {
     int32_t upper_count = 0, len = 1;
     const char *ptr = str;

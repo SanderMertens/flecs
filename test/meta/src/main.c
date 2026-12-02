@@ -924,6 +924,8 @@ void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
+void SerializeToJson_struct_char_w_control_char(void);
+void SerializeToJson_struct_entity_w_control_char(void);
 void SerializeToJson_struct_uptr_large(void);
 void SerializeToJson_enum_negative_constant(void);
 void SerializeToJson_struct_bool(void);
@@ -1127,6 +1129,10 @@ void SerializeEntityToJson_serialize_w_quote_in_parent_name(void);
 void SerializeEntityToJson_serialize_w_quote_in_alert_message(void);
 void SerializeEntityToJson_serialize_w_pretty(void);
 void SerializeEntityToJson_serialize_w_pretty_type_info(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_name(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name(void);
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_doc(void);
 
 // Testsuite 'SerializeIterToJson'
 void SerializeIterToJson_table_different_dont_fragment_components(void);
@@ -5290,6 +5296,14 @@ bake_test_case SerializeToJson_testcases[] = {
         SerializeToJson_struct_string_w_control_char
     },
     {
+        "struct_char_w_control_char",
+        SerializeToJson_struct_char_w_control_char
+    },
+    {
+        "struct_entity_w_control_char",
+        SerializeToJson_struct_entity_w_control_char
+    },
+    {
         "struct_uptr_large",
         SerializeToJson_struct_uptr_large
     },
@@ -6095,6 +6109,22 @@ bake_test_case SerializeEntityToJson_testcases[] = {
     {
         "serialize_w_pretty_type_info",
         SerializeEntityToJson_serialize_w_pretty_type_info
+    },
+    {
+        "serialize_w_ctrl_chars_in_name",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_name
+    },
+    {
+        "serialize_w_ctrl_chars_in_parent_name",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name
+    },
+    {
+        "serialize_w_ctrl_chars_in_tag_name",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name
+    },
+    {
+        "serialize_w_ctrl_chars_in_doc",
+        SerializeEntityToJson_serialize_w_ctrl_chars_in_doc
     }
 };
 
@@ -8394,14 +8424,14 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        101,
+        103,
         SerializeToJson_testcases
     },
     {
         "SerializeEntityToJson",
         NULL,
         NULL,
-        101,
+        105,
         SerializeEntityToJson_testcases
     },
     {

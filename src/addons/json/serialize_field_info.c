@@ -42,7 +42,7 @@ void flecs_json_serialize_field(
     ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
 
     if (value_ctx->id_label) {
-        flecs_json_string(buf, value_ctx->id_label);
+        flecs_json_string_escape_ctrl(buf, value_ctx->id_label);
 
         const ecs_term_t *term = &q->terms[0];
         int t;
@@ -76,7 +76,7 @@ void flecs_json_serialize_field(
                     const char *symbol = ecs_get_symbol(world, value_ctx->type);
                     if (symbol) {
                         flecs_json_memberl(buf, "symbol");
-                        flecs_json_string(buf, symbol);
+                        flecs_json_string_escape_ctrl(buf, symbol);
                     }
                 }
 

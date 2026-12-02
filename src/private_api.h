@@ -188,6 +188,10 @@ bool flecs_strstr_i(
     const char *str,
     const char *match);
 
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch);
+
 /* Test whether entity name is an entity id (starts with a #). */
 bool flecs_name_is_id(
     const char *name);

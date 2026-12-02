@@ -2838,3 +2838,67 @@ void SerializeEntityToJson_serialize_w_non_fragmenting_child_alerts(void) {
 
     ecs_fini(world);
 }
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Foo\a\v\x01\x1b" "Bar");
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\\u0007\\u000b\\u0001\\u001bBar\"}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_set_name(world, p, "Par\a\v\x01" "ent");
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Child");
+    ecs_add_pair(world, e, EcsChildOf, p);
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+    test_str(json, "{\"parent\":\"Par\\u0007\\u000b\\u0001ent\", \"name\":\"Child\"}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_new(world);
+    ecs_set_name(world, tag, "Ta\a\v\x01" "g");
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_name(world, e, "Foo");
+    ecs_add_id(world, e, tag);
+
+    char *json = ecs_entity_to_json(world, e, NULL);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\", \"tags\":[\"Ta\\u0007\\u000b\\u0001g\"]}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeEntityToJson_serialize_w_ctrl_chars_in_doc(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "Foo" });
+    ecs_doc_set_brief(world, e, "Br\a\v\x01" "ief");
+
+    ecs_entity_to_json_desc_t desc = ECS_ENTITY_TO_JSON_INIT;
+    desc.serialize_doc = true;
+    char *json = ecs_entity_to_json(world, e, &desc);
+    test_assert(json != NULL);
+    test_str(json, "{\"name\":\"Foo\", \"doc\":{\"label\":\"Foo\", \"brief\":\"Br\\u0007\\u000b\\u0001ief\"}, \"components\":{\"(flecs.doc.Description,flecs.doc.Brief)\":{\"value\":\"Br\\u0007\\u000b\\u0001ief\"}}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
