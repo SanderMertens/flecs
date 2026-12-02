@@ -4582,6 +4582,7 @@ void Command_multi_command_help(void);
 void Command_query_sparse(void);
 void Command_script_reload_parse_error(void);
 void Command_cd_from_script(void);
+void Command_session_not_writable_from_script(void);
 void Command_keyboard_event_var_arg(void);
 
 // Testsuite 'CommandResource'
@@ -22941,6 +22942,10 @@ bake_test_case Command_testcases[] = {
         Command_cd_from_script
     },
     {
+        "session_not_writable_from_script",
+        Command_session_not_writable_from_script
+    },
+    {
         "keyboard_event_var_arg",
         Command_keyboard_event_var_arg
     }
@@ -24738,7 +24743,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        151,
+        152,
         Command_testcases
     },
     {

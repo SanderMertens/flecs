@@ -124226,16 +124226,6 @@ void FlecsScriptShellImport(
         .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
     });
 
-    ecs_struct(world, {
-        .entity = ecs_id(EcsCommandSession),
-        .members = {
-            { .name = "scope", .type = ecs_id(ecs_entity_t) },
-            { .name = "history", .type = flecs_script_vector_type(
-                world, ecs_id(ecs_string_t)) },
-            { .name = "history_size", .type = ecs_id(ecs_i32_t) }
-        }
-    });
-
     ecs_add_pair(world, ecs_id(EcsCommandSession), EcsOnInstantiate,
         EcsDontInherit);
 

@@ -122,7 +122,7 @@ typedef struct ecs_shell_resource_t {
  * @endcode
  *
  * The type and result members are omitted when the command did not return a
- * value. The results and resources members are not reflected.
+ * value. The component is not reflected.
  */
 typedef struct EcsCommandSession {
     ecs_entity_t scope;      /**< Current scope, 0 for the root. */
