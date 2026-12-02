@@ -503,3 +503,32 @@ void Http_cached_reply_status(void) {
 
     ecs_http_server_fini(srv);
 }
+
+void Http_invalid_send_queue_wait(void) {
+    ecs_set_os_api_impl();
+
+    ecs_log_set_level(-4);
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27794,
+        .callback = OnRequest,
+        .send_queue_wait_ms = -1
+    });
+
+    test_assert(srv == NULL);
+}
+
+void Http_send_queue_wait_over_1s(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27795,
+        .callback = OnRequest,
+        .send_queue_wait_ms = 3000
+    });
+
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_sleepf(0.1);
+    ecs_http_server_stop(srv);
+    ecs_http_server_fini(srv);
+}
