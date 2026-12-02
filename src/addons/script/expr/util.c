@@ -126,7 +126,7 @@ bool flecs_expr_is_type_collection(
         t->kind == EcsMapType);
 }
 
-static bool flecs_value_collection_elems(
+bool flecs_value_collection_get(
     const ecs_world_t *world,
     ecs_entity_t type,
     const void *ptr,
@@ -168,7 +168,7 @@ bool flecs_value_array_count_mismatch(
 
     ecs_entity_t elem_type;
     const void *elems;
-    if (!flecs_value_collection_elems(
+    if (!flecs_value_collection_get(
         world, src->type, src->ptr, &elem_type, &elems, src_count))
     {
         return false;
@@ -263,7 +263,7 @@ static int flecs_value_copy_collection(
     ecs_entity_t elem_type;
     const void *elems;
     int32_t i, count;
-    if (!flecs_value_collection_elems(
+    if (!flecs_value_collection_get(
         world, src->type, src->ptr, &elem_type, &elems, &count))
     {
         return -1;
