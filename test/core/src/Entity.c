@@ -2327,3 +2327,14 @@ void Entity_toggle_component_before_add(void) {
 
     ecs_fini(world);
 }
+
+void Entity_init_w_name_of_unnamed_alias(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_alias(world, e, "Foo");
+    test_assert(ecs_entity(world, { .name = "Foo" }) == e);
+    test_assert(ecs_get_name(world, e) == NULL);
+
+    ecs_fini(world);
+}
