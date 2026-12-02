@@ -1070,6 +1070,7 @@ void SerializeEntityToJson_serialize_from_core(void);
 void SerializeEntityToJson_serialize_w_1_alert(void);
 void SerializeEntityToJson_serialize_w_2_alerts(void);
 void SerializeEntityToJson_serialize_w_child_alerts(void);
+void SerializeEntityToJson_serialize_w_non_fragmenting_child_alerts(void);
 void SerializeEntityToJson_serialize_w_severity_filter_alert(void);
 void SerializeEntityToJson_serialize_w_alerts_not_imported(void);
 void SerializeEntityToJson_serialize_w_alerts_no_message(void);
@@ -5868,6 +5869,10 @@ bake_test_case SerializeEntityToJson_testcases[] = {
         SerializeEntityToJson_serialize_w_child_alerts
     },
     {
+        "serialize_w_non_fragmenting_child_alerts",
+        SerializeEntityToJson_serialize_w_non_fragmenting_child_alerts
+    },
+    {
         "serialize_w_severity_filter_alert",
         SerializeEntityToJson_serialize_w_severity_filter_alert
     },
@@ -8396,7 +8401,7 @@ static bake_test_suite suites[] = {
         "SerializeEntityToJson",
         NULL,
         NULL,
-        100,
+        101,
         SerializeEntityToJson_testcases
     },
     {
