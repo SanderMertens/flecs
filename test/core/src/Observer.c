@@ -1,4 +1,5 @@
 #include <core.h>
+#include "../../../src/private_api.h"
 
 static ECS_COMPONENT_DECLARE(Position);
 static ECS_COMPONENT_DECLARE(Velocity);
@@ -16698,6 +16699,41 @@ void Observer_on_add_dont_fragment_rel_w_var_target(void) {
     test_assert(p != NULL);
     test_int(p->x, 10);
     test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+static int up_other_rel_invoked = 0;
+
+static void up_other_rel_observer(ecs_iter_t *it) {
+    up_other_rel_invoked += it->count;
+}
+
+void Observer_up_observer_propagated_other_rel_restores_state(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT_DEFINE(world, Position);
+
+    ecs_entity_t R1 = ecs_new_w_id(world, EcsTraversable);
+    ecs_entity_t R2 = ecs_new_w_id(world, EcsTraversable);
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(Position), .src.id = EcsUp, .trav = R1 }},
+        .events = { EcsOnSet },
+        .callback = up_other_rel_observer
+    });
+    test_assert(o != 0);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new(world);
+    ecs_add_pair(world, child, R2, parent);
+
+    test_assert(world->stages[0]->system == 0);
+
+    ecs_set(world, parent, Position, {10, 20});
+
+    test_int(up_other_rel_invoked, 0);
+    test_assert(world->stages[0]->system == 0);
 
     ecs_fini(world);
 }
