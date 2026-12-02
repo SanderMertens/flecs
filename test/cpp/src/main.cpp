@@ -1784,6 +1784,9 @@ void Table_lock(void);
 void Table_unlock(void);
 void Table_has_flags(void);
 void Table_clear_entities(void);
+void Table_get_T_missing(void);
+void Table_get_id_missing(void);
+void Table_try_get_T_missing(void);
 
 // Testsuite 'ComponentTraits'
 void ComponentTraits_dont_fragment_explicit(void);
@@ -8807,6 +8810,18 @@ bake_test_case Table_testcases[] = {
     {
         "clear_entities",
         Table_clear_entities
+    },
+    {
+        "get_T_missing",
+        Table_get_T_missing
+    },
+    {
+        "get_id_missing",
+        Table_get_id_missing
+    },
+    {
+        "try_get_T_missing",
+        Table_try_get_T_missing
     }
 };
 
@@ -9142,7 +9157,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        38,
+        41,
         Table_testcases
     },
     {

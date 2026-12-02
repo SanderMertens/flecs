@@ -1841,7 +1841,10 @@
                 "lock",
                 "unlock",
                 "has_flags",
-                "clear_entities"
+                "clear_entities",
+                "get_T_missing",
+                "get_id_missing",
+                "try_get_T_missing"
             ]
         }, {
             "id": "ComponentTraits",
