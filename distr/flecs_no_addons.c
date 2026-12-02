@@ -12520,10 +12520,7 @@ ecs_event_record_t* flecs_event_record_ensure(
         return er;
     }
 
-    er = flecs_sparse_get_t(&o->events, ecs_event_record_t, event);
-    if (!er) {
-        er = flecs_sparse_ensure_t(&o->events, ecs_event_record_t, event, NULL);
-    }
+    er = flecs_sparse_ensure_t(&o->events, ecs_event_record_t, event, NULL);
 
     er->event = event;
     return er;
@@ -14922,7 +14919,6 @@ static int flecs_multi_observer_init(
     child_desc.callback = flecs_multi_observer_builtin_run;
     child_desc.ctx = o;
     child_desc.ctx_free = NULL;
-    child_desc.query.expr = NULL;
     child_desc.callback_ctx = NULL;
     child_desc.callback_ctx_free = NULL;
     child_desc.run_ctx = NULL;
@@ -14930,7 +14926,6 @@ static int flecs_multi_observer_init(
     child_desc.yield_existing = false;
     child_desc.flags_ &= ~(EcsObserverYieldOnCreate|EcsObserverYieldOnDelete);
     ecs_os_zeromem(&child_desc.entity);
-    ecs_os_zeromem(&child_desc.query.terms);
     ecs_os_zeromem(&child_desc.query);
     ecs_os_memcpy_n(child_desc.events, o->events, ecs_entity_t, o->event_count);
 
@@ -15271,7 +15266,6 @@ ecs_observer_t* flecs_observer_init(
     o->run_ctx_free = desc->run_ctx_free;
     o->observable = flecs_get_observable(world);
     o->entity = entity;
-    o->world = world;
     impl->term_index = desc->term_index_;
     impl->flags |= desc->flags_ | 
         (query_flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled));
@@ -16474,8 +16468,6 @@ void ecs_remove_all(
 #include <unistd.h>
 #endif
 
-void ecs_os_api_impl(ecs_os_api_t *api);
-
 static bool ecs_os_api_initialized = false;
 static bool ecs_os_api_initializing = false;
 static int ecs_os_api_init_count = 0;
@@ -16604,7 +16596,6 @@ void flecs_dump_backtrace(
     (void)stream;
 }
 #endif
-#undef HAVE_EXECINFO_H
 
 static void flecs_log_msg(
     int32_t level,
