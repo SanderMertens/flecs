@@ -361,12 +361,6 @@ static bool flecs_value_equals(
     return flecs_value_cmp(a_ptr, b_ptr, ti) == 0;
 }
 
-static void flecs_value_fini_lifecycle_ctx(
-    void *ctx)
-{
-    (void)ctx;
-}
-
 void flecs_value_hooks(
     ecs_world_t *world,
     ecs_type_hooks_t *hooks)
@@ -383,7 +377,7 @@ void flecs_value_hooks(
     hooks->cmp = flecs_value_cmp;
     hooks->equals = flecs_value_equals;
     hooks->lifecycle_ctx = world;
-    hooks->lifecycle_ctx_free = flecs_value_fini_lifecycle_ctx;
+    hooks->lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
 }
 
 bool flecs_type_is_value(

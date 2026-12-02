@@ -130,9 +130,7 @@ static void* flecs_meta_cursor_get_ptr(
                             NULL, vec, elem_size, parent->elem + 1, 
                             op->type_info);
                         scope->ptr = vec->array;
-                        if (parent->elem >= parent->elem_count) {
-                            parent->elem_count = parent->elem + 1;
-                        }
+                        parent->elem_count = parent->elem + 1;
                     }
                 }
             }
@@ -365,7 +363,6 @@ static int flecs_meta_cursor_lookup(
 static struct {
     int64_t min, max;
 } ecs_meta_bounds_signed[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -383,14 +380,12 @@ static struct {
     },
     [EcsOpEntity]  = {0,          INT64_MAX},
     [EcsOpId]      = {0,          INT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
     [EcsOpBitmask] = {0,          INT32_MAX}
 };
 
 static struct {
     uint64_t min, max;
 } ecs_meta_bounds_unsigned[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {0,          INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -405,14 +400,12 @@ static struct {
     [EcsOpIPtr]    = {0, ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)},
     [EcsOpEntity]  = {0,          UINT64_MAX},
     [EcsOpId]      = {0,          UINT64_MAX},
-    [EcsOpEnum]    = {0,          INT32_MAX},
     [EcsOpBitmask] = {0,          UINT32_MAX}
 };
 
 static struct {
     double min, max;
 } ecs_meta_bounds_float[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -430,7 +423,6 @@ static struct {
     },
     [EcsOpEntity]  = {0,          (double)UINT64_MAX},
     [EcsOpId]      = {0,          (double)UINT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
     [EcsOpBitmask] = {0,          UINT32_MAX}
 };
 
@@ -582,7 +574,7 @@ static int flecs_meta_cursor_from_str(
             goto error;
         }
 
-        return 0;
+        break;
     }
     case EcsOpF32:
     case EcsOpF64: {
@@ -597,32 +589,8 @@ static int flecs_meta_cursor_from_str(
             goto error;
         }
 
-        return 0;
-    }
-    case EcsOpEnum:
-    case EcsOpBitmask:
-    case EcsOpPushStruct:
-    case EcsOpPushArray:
-    case EcsOpPushVector:
-    case EcsOpPushMap:
-    case EcsOpPushValue:
-    case EcsOpPop:
-    case EcsOpForward:
-    case EcsOpOpaqueStruct:
-    case EcsOpOpaqueArray:
-    case EcsOpOpaqueVector:
-    case EcsOpOpaqueValue:
-    case EcsOpPrimitive:
-    case EcsOpBool:
-    case EcsOpChar:
-    case EcsOpString:
-    case EcsOpEntity:
-    case EcsOpId:
-    case EcsOpScope:
         break;
     }
-
-    switch(op_kind) {
     case EcsOpBool:
         if (!ecs_os_strcmp(value, "true")) {
             flecs_meta_set_t(ecs_bool_t, ptr, true);
@@ -1049,6 +1017,7 @@ static int flecs_meta_member(
         if (!opaque->ensure_member) {
             if (!try) ecs_err("missing ensure_member for opaque type %s",
                 flecs_errstr(ecs_get_path(world, scope->type)));
+            return -1;
         }
     }
 

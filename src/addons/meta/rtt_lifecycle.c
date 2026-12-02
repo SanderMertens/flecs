@@ -158,7 +158,7 @@ static bool flecs_rtt_struct_equals(
         ECS_CONST_CAST(void*, ptr), src, 1, ti, FlecsRttEquals);
 }
 
-static void flecs_rtt_free_lifecycle_nop(
+void flecs_meta_lifecycle_ctx_free_nop(
     void *ctx)
 {
     (void)ctx;
@@ -622,7 +622,7 @@ static void flecs_rtt_collection_hooks(
     }
 
     hooks->lifecycle_ctx = ECS_CONST_CAST(ecs_type_info_t*, ti);
-    hooks->lifecycle_ctx_free = flecs_rtt_free_lifecycle_nop;
+    hooks->lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
     hooks->ctor = map ? flecs_default_ctor : flecs_rtt_vector_ctor;
     hooks->dtor = map ? flecs_rtt_map_dtor : flecs_rtt_vector_dtor;
     hooks->move = map ? flecs_rtt_map_move : flecs_rtt_vector_move;
@@ -734,7 +734,7 @@ static int flecs_rtt_gen_collection_hook(
     }
 
     hooks.lifecycle_ctx = ECS_CONST_CAST(ecs_type_info_t*, element_ti);
-    hooks.lifecycle_ctx_free = flecs_rtt_free_lifecycle_nop;
+    hooks.lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
     flecs_rtt_set_hook(&hooks, equals, cmp, eq);
     ecs_set_hooks_id(world, component, &hooks);
     return 0;
