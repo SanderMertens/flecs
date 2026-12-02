@@ -2699,6 +2699,7 @@ void Observer_not_term_on_add_batched_w_add(void);
 void Observer_not_term_on_remove_other_entity_matches_up_parent(void);
 void Observer_not_term_on_remove_other_entity_matches_dont_fragment(void);
 void Observer_on_add_dont_fragment_rel_w_var_target(void);
+void Observer_up_observer_propagated_other_rel_restores_state(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -14415,6 +14416,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_add_dont_fragment_rel_w_var_target",
         Observer_on_add_dont_fragment_rel_w_var_target
+    },
+    {
+        "up_observer_propagated_other_rel_restores_state",
+        Observer_up_observer_propagated_other_rel_restores_state
     }
 };
 
@@ -19039,7 +19044,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        436,
+        437,
         Observer_testcases
     },
     {
