@@ -601,6 +601,7 @@ void Rest_put_component_size_in_use(void);
 void Rest_request_commands_nested_sync(void);
 void Rest_script_save_file(void);
 void Rest_script_save_file_open_fails(void);
+void Rest_get_world_stats_missing_period(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2920,6 +2921,10 @@ bake_test_case Rest_testcases[] = {
     {
         "script_save_file_open_fails",
         Rest_script_save_file_open_fails
+    },
+    {
+        "get_world_stats_missing_period",
+        Rest_get_world_stats_missing_period
     }
 };
 
@@ -3384,7 +3389,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        83,
+        84,
         Rest_testcases
     },
     {
