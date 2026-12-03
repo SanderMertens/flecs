@@ -240,7 +240,8 @@
                 "each_dont_fragment_empty",
                 "each_rel_wildcard_w_dont_fragment_component_tgt",
                 "each_rel_wildcard_w_dont_fragment_component_tgt_mixed",
-                "each_dont_fragment_rel_wildcard_w_component_tgt_mixed"
+                "each_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+                "each_any_pair"
             ]
         }, {
             "id": "Iter",
