@@ -5403,3 +5403,37 @@ void Transitive_written_src_unknown_tgt_first_leaf(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Transitive_transitive_cycle(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, T);
+    ecs_add_id(world, T, EcsTransitive);
+    ecs_remove_id(world, T, EcsTraversable);
+    ecs_entity_t x = ecs_entity(world, { .name = "x" });
+    ecs_entity_t y = ecs_entity(world, { .name = "y" });
+    ecs_add_pair(world, x, T, y);
+    ecs_add_pair(world, y, T, x);
+    test_assert(ecs_has_pair(world, x, T, y));
+    test_assert(ecs_has_pair(world, y, T, x));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "T(x, $y)"
+    });
+    test_assert(q != NULL);
+
+    int32_t y_var = ecs_query_find_var(q, "y");
+    test_assert(y_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(ecs_iter_get_var(&it, y_var), y);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(ecs_iter_get_var(&it, y_var), x);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
