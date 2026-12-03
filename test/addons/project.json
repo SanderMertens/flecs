@@ -133,7 +133,10 @@
                 "write_wildcard_w_fixed_src_term",
                 "write_wildcard_w_var_src_term",
                 "write_id_w_fixed_src_read_term",
-                "write_wildcard_w_fixed_src_term_merge_next_system"
+                "write_wildcard_w_fixed_src_term_merge_next_system",
+                "system_tag_wo_poly",
+                "system_init_fail_w_entity",
+                "custom_pipeline_optional_system_term"
             ]
         }, {
             "id": "SystemMisc",
