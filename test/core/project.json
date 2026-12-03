@@ -1664,6 +1664,7 @@
                 "delete_parent_w_on_remove_removing_other_from_child",
                 "delete_parent_w_on_remove_removing_other_from_child_w_stage",
                 "delete_rel_w_dont_fragment_component_tgt",
+                "dont_fragment_delete_target_w_child",
                 "delete_builtin_childof",
                 "delete_builtin_any"
             ]
