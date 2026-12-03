@@ -1401,7 +1401,8 @@
                 "isa_prefab_match_prefab_flag",
                 "isa_prefab_match_prefab_term",
                 "isa_disabled_match_disabled_flag",
-                "isa_disabled_match_disabled_term"
+                "isa_disabled_match_disabled_term",
+                "transitive_cycle"
             ]
         }, {
             "id": "ComponentInheritance",
