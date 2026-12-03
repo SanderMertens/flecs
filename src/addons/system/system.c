@@ -330,6 +330,7 @@ ecs_entity_t ecs_system_init(
     if (!query) {
         if (desc->entity) {
             ecs_remove_pair(world, entity, ecs_id(EcsPoly), EcsSystem);
+            ecs_remove_id(world, entity, EcsSystem);
         } else {
             ecs_delete(world, entity);
         }
