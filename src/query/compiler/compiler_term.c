@@ -1514,6 +1514,7 @@ int flecs_query_compile_term(
     /* Handle closing of Not, Optional and Or operators */
     if (is_not) {
         flecs_query_end_block(ctx, true);
+        ctx->written = write_state;
     } else if (is_optional) {
         flecs_query_end_block(ctx, true);
     }

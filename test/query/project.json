@@ -1330,7 +1330,10 @@
                 "or_w_two_entity_vars",
                 "or_singleton_pair",
                 "or_w_trivial_terms",
-                "or_w_trivial_terms_and_up_term"
+                "or_w_trivial_terms_and_up_term",
+                "not_this_tgt_before_and",
+                "not_var_src_before_optional",
+                "not_var_first_before_name_match"
             ]
         }, {
             "id": "Transitive",

@@ -82710,7 +82710,9 @@ static int flecs_query_discover_vars(
         bool second_is_this = 
             (ECS_TERM_REF_ID(second) == EcsThis) && (second->id & EcsIsVariable);
 
-        if (first_is_this || second_is_this) {
+        if ((first_is_this || second_is_this) &&
+            term->oper != EcsNot && term->oper != EcsOptional)
+        {
             if (!table_this) {
                 entity_before_table_this = true;
             }
@@ -85323,6 +85325,7 @@ int flecs_query_compile_term(
     /* Handle closing of Not, Optional and Or operators */
     if (is_not) {
         flecs_query_end_block(ctx, true);
+        ctx->written = write_state;
     } else if (is_optional) {
         flecs_query_end_block(ctx, true);
     }
