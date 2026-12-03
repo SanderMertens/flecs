@@ -176,6 +176,7 @@ void Validator_query_for_relationship_trait_as_component_2_terms(void);
 void Validator_from_op_w_pair(void);
 void Validator_validate_scope_close_w_this_src(void);
 void Validator_validate_too_many_vars(void);
+void Validator_validate_terms_and_expr_too_many_terms(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -3711,6 +3712,10 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_too_many_vars",
         Validator_validate_too_many_vars
+    },
+    {
+        "validate_terms_and_expr_too_many_terms",
+        Validator_validate_terms_and_expr_too_many_terms
     }
 };
 
@@ -15076,7 +15081,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        167,
+        168,
         Validator_testcases
     },
     {
