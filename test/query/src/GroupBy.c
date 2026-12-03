@@ -2152,3 +2152,48 @@ void GroupBy_group_by_parent_depth_ordered(void) {
 
     ecs_fini(world);
 }
+
+void GroupBy_set_this_var_w_op_before_cache(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Tag);
+    ecs_entity_t g1 = ecs_new(world);
+
+    ecs_add_id(world, Tag, EcsCanToggle);
+    ecs_add_id(world, Foo, Bar);
+    ecs_add_id(world, Foo, Rel);
+
+    ecs_entity_t a = ecs_new_w(world, Tag);
+    ecs_add_pair(world, a, Rel, g1);
+
+    ecs_new_w(world, Tag);
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_enable_id(world, e, Tag, true);
+
+    ecs_entity_t tmp = ecs_new_w(world, Tag);
+    ecs_add(world, tmp, Bar);
+    ecs_delete(world, tmp);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "$x(Foo), Tag",
+        .group_by = Rel
+    });
+    test_assert(q != NULL);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, 0, e);
+    while (ecs_query_next(&it)) {
+        test_int(1, it.count);
+        test_uint(e, it.entities[0]);
+        test_uint(e, ecs_iter_get_var(&it, 0));
+        count ++;
+    }
+    test_assert(count > 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
