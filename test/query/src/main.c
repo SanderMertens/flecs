@@ -1298,6 +1298,7 @@ void Operators_or_w_trivial_terms(void);
 void Operators_or_w_trivial_terms_and_up_term(void);
 void Operators_not_var_not_written_after_not(void);
 void Operators_or_3_up_w_vars(void);
+void Operators_or_inherited_and_self_column(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -8161,6 +8162,10 @@ bake_test_case Operators_testcases[] = {
     {
         "or_3_up_w_vars",
         Operators_or_3_up_w_vars
+    },
+    {
+        "or_inherited_and_self_column",
+        Operators_or_inherited_and_self_column
     }
 };
 
@@ -15218,7 +15223,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        170,
+        171,
         Operators_testcases,
         1,
         Operators_params

@@ -1332,7 +1332,8 @@
                 "or_w_trivial_terms",
                 "or_w_trivial_terms_and_up_term",
                 "not_var_not_written_after_not",
-                "or_3_up_w_vars"
+                "or_3_up_w_vars",
+                "or_inherited_and_self_column"
             ]
         }, {
             "id": "Transitive",
