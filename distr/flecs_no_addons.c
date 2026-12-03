@@ -4186,6 +4186,14 @@ bool flecs_defer_cmd(
     if (deferred) {
         return true;
     }
+
+    if (stage->world->flags & EcsWorldReadonly) {
+        ecs_throw(ECS_INVALID_WHILE_READONLY,
+            "cannot mutate world while readonly, use a stage");
+error:
+        return true;
+    }
+
     flecs_check_exclusive_world_access_write(stage->world);
     flecs_commands_begin(stage->world, stage);
     return false;
@@ -7884,7 +7892,8 @@ const ecs_entity_t* ecs_bulk_init(
     const ecs_bulk_desc_t *desc)
 {
     flecs_poly_assert(world, ecs_world_t);
-    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INTERNAL_ERROR, NULL);
+    ecs_check(!(world->flags & EcsWorldReadonly), ECS_INVALID_WHILE_READONLY,
+        "cannot call bulk_init() while world is readonly");
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(desc->_canary == 0, ECS_INVALID_PARAMETER,
         "ecs_bulk_desc_t is uninitialized, set to {0} before using");
