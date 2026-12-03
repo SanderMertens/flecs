@@ -1336,7 +1336,8 @@
                 "not_this_tgt_before_and",
                 "not_var_src_before_optional",
                 "not_var_first_before_name_match",
-                "or_3_up_w_vars"
+                "or_3_up_w_vars",
+                "or_inherited_and_self_column"
             ]
         }, {
             "id": "Transitive",
