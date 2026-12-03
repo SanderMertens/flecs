@@ -8105,3 +8105,30 @@ void DontFragment_self_up_isa_2_bases_2_lvl(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_cached_wildcard_w_dont_fragment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, DF);
+    ecs_add_id(world, DF, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, DF);
+    ecs_new_w(world, Bar);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_assert(it.ids[0] != DF);
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
