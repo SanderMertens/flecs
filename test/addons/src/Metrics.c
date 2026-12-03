@@ -2509,3 +2509,82 @@ void Metrics_add_internal_components(void) {
 
     ecs_fini(world);
 }
+
+typedef struct {
+    uint8_t pad[70000];
+    float x;
+} LargeOffset;
+
+void Metrics_member_gauge_large_offset(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsMetrics);
+
+    ECS_COMPONENT(world, LargeOffset);
+
+    ecs_struct(world, {
+        .entity = ecs_id(LargeOffset),
+        .members = {
+            { "pad", ecs_id(ecs_u8_t), .count = 70000 },
+            { "x", ecs_id(ecs_f32_t) }
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t m = ecs_metric(world, {
+        .member = ecs_lookup(world, "LargeOffset.x"),
+        .kind = EcsGauge
+    });
+    test_assert(m != 0);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_ensure(world, e1, LargeOffset)->x = 30;
+
+    ecs_progress(world, 0);
+
+    ecs_iter_t it = ecs_children(world, m);
+    test_bool(true, ecs_children_next(&it));
+    test_uint(it.count, 1);
+    const EcsMetricValue *inst = ecs_get(world, it.entities[0], EcsMetricValue);
+    test_assert(inst != NULL);
+    test_int(inst->value, 30);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}
+
+void Metrics_delete_metric_w_sibling_metrics(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsMetrics);
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Rel);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) },
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t x = ecs_lookup(world, "Position.x");
+    ecs_entity_t m1 = ecs_metric(world, { .member = x, .kind = EcsGauge });
+    ecs_entity_t m2 = ecs_metric(world, { .member = x, .kind = EcsGauge });
+    ecs_entity_t i1 = ecs_metric(world, { .id = ecs_id(Position), .kind = EcsGauge });
+    ecs_entity_t i2 = ecs_metric(world, { .id = ecs_id(Position), .kind = EcsGauge });
+    ecs_entity_t t1 = ecs_metric(world, { 
+        .id = ecs_pair(Rel, EcsWildcard), .targets = true, .kind = EcsCounterId });
+    ecs_entity_t t2 = ecs_metric(world, { 
+        .id = ecs_pair(Rel, EcsWildcard), .targets = true, .kind = EcsCounterId });
+    test_assert(m1 && m2 && i1 && i2 && t1 && t2);
+
+    ecs_delete(world, m1);
+    ecs_delete(world, i1);
+    ecs_delete(world, t1);
+    test_assert(ecs_is_alive(world, m2));
+    test_assert(ecs_is_alive(world, i2));
+    test_assert(ecs_is_alive(world, t2));
+
+    ecs_fini(world);
+}

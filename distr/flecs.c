@@ -26672,7 +26672,7 @@ typedef struct {
 typedef struct {
     ecs_metric_ctx_t metric;
     ecs_primitive_kind_t type_kind;  /**< Primitive type kind of member */
-    uint16_t offset;                 /**< Offset of member in component */
+    ecs_size_t offset;               /**< Offset of member in component */
 } ecs_member_metric_ctx_t;
 
 /** Context for metric that monitors whether entity has id */
@@ -26747,6 +26747,7 @@ static ECS_DTOR(EcsMetricMember, ptr, {
 })
 
 static ECS_MOVE(EcsMetricMember, dst, src, {
+    ecs_dtor(EcsMetricMember)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -26756,6 +26757,7 @@ static ECS_DTOR(EcsMetricId, ptr, {
 })
 
 static ECS_MOVE(EcsMetricId, dst, src, {
+    ecs_dtor(EcsMetricId)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -26768,6 +26770,7 @@ static ECS_DTOR(EcsMetricOneOf, ptr, {
 })
 
 static ECS_MOVE(EcsMetricOneOf, dst, src, {
+    ecs_dtor(EcsMetricOneOf)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -26780,6 +26783,7 @@ static ECS_DTOR(EcsMetricCountTargets, ptr, {
 })
 
 static ECS_MOVE(EcsMetricCountTargets, dst, src, {
+    ecs_dtor(EcsMetricCountTargets)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -27181,7 +27185,7 @@ static int flecs_member_metric_init(
     ctx->metric.metric = metric;
     ctx->metric.kind = desc->kind;
     ctx->type_kind = p->kind;
-    ctx->offset = flecs_uto(uint16_t, offset);
+    ctx->offset = flecs_uto(ecs_size_t, offset);
 
     ecs_observer(world, {
         .entity = metric,
