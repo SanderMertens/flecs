@@ -13,8 +13,11 @@
 #if defined(ECS_TARGET_WINDOWS)
 #include <ws2tcpip.h>
 typedef SOCKET ecs_http_socket_t;
+#define poll(fds, n, timeout) WSAPoll(fds, (ULONG)(n), timeout)
+#define HTTP_WOULD_BLOCK() (WSAGetLastError() == WSAEWOULDBLOCK)
 #else
 #include <unistd.h>
+#include <poll.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -31,18 +34,16 @@ typedef int ecs_http_socket_t;
 #define MSG_NOSIGNAL (0)
 #endif
 
+#define HTTP_WOULD_BLOCK() (errno == EAGAIN || errno == EWOULDBLOCK)
+
 #endif
 
 /* Max length of request method */
 
-/* Timeout (s) before connection purge */
-#define ECS_HTTP_CONNECTION_PURGE_TIMEOUT (1.0)
+/* Time (ns) a connection may take to send a request or to accept reply data */
+#define ECS_HTTP_CONNECTION_TIMEOUT (1000 * 1000 * 1000)
 
-/* Number of dequeues before purging */
-#define ECS_HTTP_CONNECTION_PURGE_RETRY_COUNT (5)
-
-/* Number of retries receiving request */
-#define ECS_HTTP_REQUEST_RECV_RETRY (10)
+#define ECS_HTTP_CONNECTION_MAX (64)
 
 /* Minimum interval between dequeueing requests (ms) */
 #define ECS_HTTP_MIN_DEQUEUE_INTERVAL (50)
@@ -55,26 +56,6 @@ typedef int ecs_http_socket_t;
 
 /* Max length of request (path + query + headers + body) */
 #define ECS_HTTP_REQUEST_LEN_MAX (10 * 1024 * 1024)
-
-/* Total number of outstanding send requests */
-#define ECS_HTTP_SEND_QUEUE_MAX (256)
-
-/* Send request queue */
-typedef struct ecs_http_send_request_t {
-    ecs_http_socket_t sock;
-    char *headers;
-    int32_t header_length;
-    char *content;
-    int32_t content_length;
-} ecs_http_send_request_t;
-
-typedef struct ecs_http_send_queue_t {
-    ecs_http_send_request_t requests[ECS_HTTP_SEND_QUEUE_MAX];
-    int32_t head;
-    int32_t tail;
-    ecs_os_thread_t thread;
-    int32_t wait_ms;
-} ecs_http_send_queue_t;
 
 typedef struct ecs_http_request_key_t {
     const char *array;
@@ -113,7 +94,7 @@ struct ecs_http_server_t {
     double request_time; /* time spent on requests in last stats interval */
     int32_t requests_processed; /* requests processed in last stats interval */
     int32_t dequeue_count; /* number of dequeues in last stats interval */ 
-    ecs_http_send_queue_t send_queue;
+    int32_t wait_ms;
 
     ecs_hashmap_t request_cache;
     int32_t dispatch_depth;
@@ -140,12 +121,11 @@ typedef struct {
     ecs_http_connection_t pub;
     ecs_http_socket_t sock;
     ecs_http_request_impl_t request;
-
-    /* Connection is purged after both the timeout expires and the connection has
-     * exceeded the retry count. This ensures that a connection does not
-     * immediately timeout when a frame takes longer than usual */
-    double dequeue_timeout;
-    int32_t dequeue_retries;    
+    ecs_http_fragment_t frag;
+    char *reply;
+    int32_t reply_len;
+    int32_t reply_sent;
+    uint64_t deadline;
 } ecs_http_connection_impl_t;
 
 #endif

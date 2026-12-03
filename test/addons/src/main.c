@@ -533,6 +533,8 @@ void Http_invalid_send_queue_wait(void);
 void Http_send_queue_wait_over_1s(void);
 void Http_cached_reply_status_after_purge(void);
 void Http_in_process_request_locks_cache(void);
+void Http_slow_client_does_not_block_others(void);
+void Http_unread_reply_does_not_block_others(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2691,6 +2693,14 @@ bake_test_case Http_testcases[] = {
     {
         "in_process_request_locks_cache",
         Http_in_process_request_locks_cache
+    },
+    {
+        "slow_client_does_not_block_others",
+        Http_slow_client_does_not_block_others
+    },
+    {
+        "unread_reply_does_not_block_others",
+        Http_unread_reply_does_not_block_others
     }
 };
 
@@ -3547,7 +3557,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        19,
+        21,
         Http_testcases
     },
     {

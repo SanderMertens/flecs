@@ -580,7 +580,9 @@
                 "invalid_send_queue_wait",
                 "send_queue_wait_over_1s",
                 "cached_reply_status_after_purge",
-                "in_process_request_locks_cache"
+                "in_process_request_locks_cache",
+                "slow_client_does_not_block_others",
+                "unread_reply_does_not_block_others"
             ]
         }, {
             "id": "Rest",

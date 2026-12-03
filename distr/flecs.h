@@ -13486,7 +13486,7 @@ typedef struct {
     void *ctx;                        /**< Passed to callback (optional). */
     uint16_t port;                    /**< HTTP port. */
     const char *ipaddr;               /**< Interface to listen on (optional). */
-    int32_t send_queue_wait_ms;       /**< Send queue wait time when empty. */
+    int32_t send_queue_wait_ms;       /**< Max time (ms) the server thread waits for socket activity. */
     double cache_timeout;             /**< Cache invalidation timeout (0 disables caching). */
     double cache_purge_timeout;       /**< Cache purge timeout (for purging cache entries). */
 } ecs_http_server_desc_t;
