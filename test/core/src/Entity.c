@@ -2341,3 +2341,22 @@ void Entity_entity_init_w_name_of_deleted_id(void) {
 
     ecs_fini(world);
 }
+
+void Entity_entity_init_w_invalid_id_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_vec_t errors;
+    ecs_vec_init_t(NULL, &errors, char*, 0);
+
+    int prev = ecs_log_set_level(-4);
+    ecs_log_start_collect_errors(&errors);
+    test_assert(ecs_entity(world, { .name = "#0" }) == 0);
+    ecs_log_stop_collect_errors();
+    ecs_log_set_level(prev);
+
+    test_int(ecs_vec_count(&errors), 1);
+    ecs_os_free(ecs_vec_get_t(&errors, char*, 0)[0]);
+    ecs_vec_fini_t(NULL, &errors, char*);
+
+    ecs_fini(world);
+}

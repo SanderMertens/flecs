@@ -209,6 +209,7 @@ void Entity_entity_w_large_id_name(void);
 void Entity_toggle_component(void);
 void Entity_toggle_component_before_add(void);
 void Entity_entity_init_w_name_of_deleted_id(void);
+void Entity_entity_init_w_invalid_id_name(void);
 
 // Testsuite 'Each'
 void Each_each_tag(void);
@@ -4690,6 +4691,10 @@ bake_test_case Entity_testcases[] = {
     {
         "entity_init_w_name_of_deleted_id",
         Entity_entity_init_w_name_of_deleted_id
+    },
+    {
+        "entity_init_w_invalid_id_name",
+        Entity_entity_init_w_invalid_id_name
     }
 };
 
@@ -19156,7 +19161,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        117,
+        118,
         Entity_testcases
     },
     {
