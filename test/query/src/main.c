@@ -1293,6 +1293,7 @@ void Operators_or_w_two_entity_vars(void);
 void Operators_or_singleton_pair(void);
 void Operators_or_w_trivial_terms(void);
 void Operators_or_w_trivial_terms_and_up_term(void);
+void Operators_not_var_not_written_after_not(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -8132,6 +8133,10 @@ bake_test_case Operators_testcases[] = {
     {
         "or_w_trivial_terms_and_up_term",
         Operators_or_w_trivial_terms_and_up_term
+    },
+    {
+        "not_var_not_written_after_not",
+        Operators_not_var_not_written_after_not
     }
 };
 
@@ -15173,7 +15178,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        168,
+        169,
         Operators_testcases,
         1,
         Operators_params
