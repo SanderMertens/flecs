@@ -66461,12 +66461,6 @@ void EcsTreeSpawner_free(EcsTreeSpawner *ptr) {
     }
 }
 
-static ECS_COPY(EcsTreeSpawner, dst, src, {
-    (void)dst;
-    (void)src;
-    ecs_abort(ECS_INVALID_OPERATION, "TreeSpawner component cannot be copied");
-})
-
 static ECS_MOVE(EcsTreeSpawner, dst, src, {
     EcsTreeSpawner_free(dst);
     *dst = *src;
@@ -66591,7 +66585,7 @@ void flecs_bootstrap_prefab(
 
     flecs_type_info_init(world, EcsTreeSpawner, {
         .ctor = flecs_default_ctor,
-        .copy = ecs_copy(EcsTreeSpawner),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL,
         .move = ecs_move(EcsTreeSpawner),
         .dtor = ecs_dtor(EcsTreeSpawner)
     });
@@ -77637,12 +77631,6 @@ static ECS_CTOR(EcsPipelineStats, ptr, {
     ecs_map_init(&ptr->stats, NULL);
 })
 
-static ECS_COPY(EcsPipelineStats, dst, src, {
-    (void)dst;
-    (void)src;
-    ecs_abort(ECS_INVALID_OPERATION, "cannot copy pipeline stats component");
-})
-
 static ECS_MOVE(EcsPipelineStats, dst, src, {
     flecs_stats_map_fini(&dst->stats, flecs_pipeline_stats_fini);
     ecs_os_memcpy_t(dst, src, EcsPipelineStats);
@@ -77670,7 +77658,7 @@ void FlecsPipelineMonitorImport(
 
     ecs_set_hooks(world, EcsPipelineStats, {
         .ctor = ecs_ctor(EcsPipelineStats),
-        .copy = ecs_copy(EcsPipelineStats),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL,
         .move = ecs_move(EcsPipelineStats),
         .dtor = ecs_dtor(EcsPipelineStats)
     });
@@ -77688,6 +77676,7 @@ void FlecsPipelineMonitorImport(
         .query_component_id = ecs_id(EcsPipeline)
     };
 
+    ecs_add_pair(world, ecs_id(EcsPipelineStats), EcsOnInstantiate, EcsDontInherit);
     flecs_stats_api_import(world, &api);
 }
 
@@ -78434,12 +78423,6 @@ static ECS_CTOR(EcsSystemStats, ptr, {
     ecs_map_init(&ptr->stats, NULL);
 })
 
-static ECS_COPY(EcsSystemStats, dst, src, {
-    (void)dst;
-    (void)src;
-    ecs_abort(ECS_INVALID_OPERATION, "cannot copy system stats component");
-})
-
 static ECS_MOVE(EcsSystemStats, dst, src, {
     flecs_stats_map_fini(&dst->stats, NULL);
     ecs_os_memcpy_t(dst, src, EcsSystemStats);
@@ -78467,7 +78450,7 @@ void FlecsSystemMonitorImport(
 
     ecs_set_hooks(world, EcsSystemStats, {
         .ctor = ecs_ctor(EcsSystemStats),
-        .copy = ecs_copy(EcsSystemStats),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL,
         .move = ecs_move(EcsSystemStats),
         .dtor = ecs_dtor(EcsSystemStats)
     });
@@ -78484,6 +78467,7 @@ void FlecsSystemMonitorImport(
         .query_component_id = EcsSystem
     };
 
+    ecs_add_pair(world, ecs_id(EcsSystemStats), EcsOnInstantiate, EcsDontInherit);
     flecs_stats_api_import(world, &api);
 }
 

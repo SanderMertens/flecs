@@ -377,6 +377,7 @@ void Stats_get_pipeline_stats_after_disable_systems(void);
 void Stats_get_pipeline_stats_wo_state(void);
 void Stats_monitor_w_huge_time_scale(void);
 void Stats_set_invalid_frame_settings(void);
+void Stats_instantiate_prefab_w_stats_components(void);
 
 // Testsuite 'Memory'
 void Memory_query_memory_no_cache(void);
@@ -2109,6 +2110,10 @@ bake_test_case Stats_testcases[] = {
     {
         "set_invalid_frame_settings",
         Stats_set_invalid_frame_settings
+    },
+    {
+        "instantiate_prefab_w_stats_components",
+        Stats_instantiate_prefab_w_stats_components
     }
 };
 
@@ -3449,7 +3454,7 @@ static bake_test_suite suites[] = {
         "Stats",
         NULL,
         NULL,
-        21,
+        22,
         Stats_testcases
     },
     {

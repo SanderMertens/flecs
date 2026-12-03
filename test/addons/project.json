@@ -404,7 +404,8 @@
                 "get_pipeline_stats_after_disable_systems",
                 "get_pipeline_stats_wo_state",
                 "monitor_w_huge_time_scale",
-                "set_invalid_frame_settings"
+                "set_invalid_frame_settings",
+                "instantiate_prefab_w_stats_components"
             ]
         }, {
             "id": "Memory",
