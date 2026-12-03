@@ -6235,3 +6235,105 @@ void Toggle_this_toggle_after_or_chain(void) {
 
     ecs_fini(world);
 }
+
+void Toggle_toggle_var_src(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ecs_add_id(world, Tog, EcsCanToggle);
+
+    ecs_entity_t e1 = ecs_new_w(world, Tog);
+    ecs_entity_t e2 = ecs_new_w(world, Tog);
+    ecs_entity_t e3 = ecs_new_w(world, Tog);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tog($x)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e1, ecs_field_src(&it, 0));
+        test_uint(e1, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e2, ecs_field_src(&it, 0));
+        test_uint(e2, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e3, ecs_field_src(&it, 0));
+        test_uint(e3, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_enable_id(world, e2, Tog, false);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e1, ecs_field_src(&it, 0));
+        test_uint(e1, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e3, ecs_field_src(&it, 0));
+        test_uint(e3, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_enable_id(world, e2, Tog, true);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e1, ecs_field_src(&it, 0));
+        test_uint(e1, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e2, ecs_field_src(&it, 0));
+        test_uint(e2, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(0, it.count);
+        test_uint(Tog, ecs_field_id(&it, 0));
+        test_uint(e3, ecs_field_src(&it, 0));
+        test_uint(e3, ecs_iter_get_var(&it, x_var));
+        test_bool(true, ecs_field_is_set(&it, 0));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
