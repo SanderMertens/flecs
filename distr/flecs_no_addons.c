@@ -2037,12 +2037,6 @@ void flecs_add_id(
     ecs_entity_t entity,
     ecs_id_t id);
 
-/* Remove single component id. */
-void flecs_remove_id(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_id_t id);
-
 /* Run on delete action. */
 void flecs_on_delete(
     ecs_world_t *world,
@@ -7242,21 +7236,6 @@ void flecs_remove_id_now(
     flecs_commit(world, entity, r, dst_table, &diff, 0, 0);
 }
 
-void flecs_remove_id(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_id_t component)
-{
-    bool deferred = ecs_is_stage(world);
-    ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_remove(stage, deferred, entity, component)) {
-        return;
-    }
-
-    flecs_remove_id_now(world, entity, component);
-    flecs_commands_end(world, stage);
-}
-
 void flecs_add_ids(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -8224,7 +8203,14 @@ void ecs_remove_id(
                 flecs_errstr_1(ecs_get_path(world, entity)),
                 flecs_id_invalid_reason(world, component));
 
-    flecs_remove_id(world, entity, component);
+    bool deferred = ecs_is_stage(world);
+    ecs_stage_t *stage = flecs_stage_from_world(&world);
+    if (flecs_defer_remove(stage, deferred, entity, component)) {
+        return;
+    }
+
+    flecs_remove_id_now(world, entity, component);
+    flecs_commands_end(world, stage);
 error:
     return;
 }
@@ -13290,14 +13276,6 @@ static void flecs_emit_forward(
                 const ecs_table_record_t *tr = elem->tr;
                 ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
                 ecs_component_record_t *rc_cr = tr->hdr.cr;
-                ecs_record_t *r = elem->record;
-
-                ecs_assert(rc_cr->id == elem->id, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(flecs_entities_get(world, elem->src) == r,
-                    ECS_INTERNAL_ERROR, NULL);
-                ecs_dbg_assert(r->table == elem->table, ECS_INTERNAL_ERROR, NULL);
-                (void)r;
 
                 /* If entities already have the component, don't propagate */
                 if (flecs_component_get_table(rc_cr, it->table)) {
@@ -17293,20 +17271,12 @@ void flecs_poly_modified_(
     ecs_modified_pair(world, entity, ecs_id(EcsPoly), tag);
 }
 
-static const EcsPoly* flecs_poly_bind_get_(
-    const ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_entity_t tag)
-{
-    return ecs_get_pair(world, entity, EcsPoly, tag);
-}
-
 ecs_poly_t* flecs_poly_get_(
     const ecs_world_t *world,
     ecs_entity_t entity,
     ecs_entity_t tag)
 {
-    const EcsPoly *p = flecs_poly_bind_get_(world, entity, tag);
+    const EcsPoly *p = ecs_get_pair(world, entity, EcsPoly, tag);
     if (p) {
         return p->poly;
     }
