@@ -3376,7 +3376,8 @@
                 "delete_empty_tables_w_offset_wrap_around",
                 "delete_empty_tables_return_value",
                 "set_stage_count_0",
-                "add_to_world_while_readonly"
+                "add_to_world_while_readonly",
+                "range_make_alive_recycled_id_of_inactive_range"
             ]
         }, {
             "id": "ExclusiveAccess",
