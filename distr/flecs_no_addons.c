@@ -25648,8 +25648,14 @@ int flecs_term_finalize(
         if (cr_flags & EcsIdCanToggle) {
             /* If the term isn't matched on a #0 source */
             if (term->src.id != EcsIsEntity) {
+                if ((term->src.id & EcsIsVariable) &&
+                    ECS_TERM_REF_ID(&term->src) != EcsThis)
+                {
+                    flecs_query_validator_error(ctx, "toggleable component "
+                        "must be matched on $this or an entity");
+                    return -1;
+                }
                 term->flags_ |= EcsTermIsToggle;
-
             }
         }
 

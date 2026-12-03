@@ -6235,3 +6235,17 @@ void Toggle_this_toggle_after_or_chain(void) {
 
     ecs_fini(world);
 }
+
+void Toggle_toggle_var_or_wildcard_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ecs_add_id(world, Tog, EcsCanToggle);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "Tog($x)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "Tog(*)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "Tog(_)" }));
+
+    ecs_fini(world);
+}
