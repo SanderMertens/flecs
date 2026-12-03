@@ -7742,10 +7742,6 @@ ecs_entity_t ecs_entity_init(
             }
 
             new_entity = true;
-            ecs_assert(ecs_get_type(world, result) != NULL,
-                ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(ecs_get_type(world, result)->count == 0,
-                ECS_INTERNAL_ERROR, NULL);
         }
     } else {
         /* Make sure provided id is either alive or revivable */

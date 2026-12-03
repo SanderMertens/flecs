@@ -1313,3 +1313,35 @@ void Monitor_not_only_w_run_bypass_query(void) {
 
     ecs_fini(world);
 }
+
+static void Monitor_add_tag_on_new(ecs_iter_t *it) {
+    if (it->event != EcsOnAdd) {
+        return;
+    }
+
+    ecs_entity_t tag = *(ecs_entity_t*)it->ctx;
+    ecs_world_t *stage = ecs_get_stage(it->world, 0);
+    for (int i = 0; i < it->count; i ++) {
+        ecs_add_id(stage, it->entities[i], tag);
+    }
+}
+
+void Monitor_monitor_adds_to_entity_from_entity_init(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_observer(world, {
+        .query.terms = {{ Tag, .oper = EcsNot }},
+        .events = { EcsMonitor },
+        .callback = Monitor_add_tag_on_new,
+        .ctx = &Tag
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "Foo" });
+    test_assert(e != 0);
+    test_assert(ecs_has(world, e, Tag));
+    test_str(ecs_get_name(world, e), "Foo");
+
+    ecs_fini(world);
+}
