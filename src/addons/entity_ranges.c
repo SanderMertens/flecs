@@ -122,13 +122,18 @@ void flecs_entity_index_set_range(
         alive_count + recycled_count);
     ids = ecs_vec_first_t(&index->dense, uint64_t);
     uint64_t *src = ecs_vec_first_t(&range->recycled, uint64_t);
+    int32_t dense = alive_count;
     for (i = 0; i < recycled_count; i ++) {
-        uint32_t id = (uint32_t)(ids[alive_count + i] = src[i]);
+        uint32_t id = (uint32_t)src[i];
         ecs_record_t *r = &flecs_entity_index_ensure_page(index, id)->records[
             id & FLECS_ENTITY_PAGE_MASK];
-        ecs_assert(r->table == NULL, ECS_INTERNAL_ERROR, NULL);
-        r->dense = alive_count + i;
+        if (!r->dense) {
+            ids[dense] = src[i];
+            r->dense = dense ++;
+        }
     }
+
+    ecs_vec_set_count_t(a, &index->dense, uint64_t, dense);
 
     ecs_vec_clear(&range->recycled);
 

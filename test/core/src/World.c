@@ -4808,3 +4808,28 @@ void World_add_to_world_while_readonly(void) {
     test_expect_abort_code(ECS_INVALID_WHILE_READONLY);
     ecs_add(world, e, Tag);
 }
+
+void World_range_make_alive_recycled_id_of_inactive_range(void) {
+    ecs_world_t *world = ecs_mini();
+
+    const ecs_entity_range_t *a = ecs_entity_range_new(world, 5000, 5999);
+    const ecs_entity_range_t *b = ecs_entity_range_new(world, 6000, 6999);
+
+    ecs_entity_range_set(world, a);
+    ecs_entity_t e = ecs_new(world);
+    ecs_delete(world, e);
+
+    ecs_entity_range_set(world, b);
+    ecs_make_alive(world, e);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_entity_range_set(world, a);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_entity_t e2 = ecs_new(world);
+    test_assert(e2 != e);
+    test_assert((uint32_t)e2 != (uint32_t)e);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
