@@ -2480,3 +2480,32 @@ void Metrics_pair_member_counter_increment(void) {
 
     ecs_fini(world);
 }
+
+void Metrics_add_internal_components(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsMetrics);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_add_id(world, e1, ecs_lookup(world, "flecs.metrics.CountTargets"));
+
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_id(world, e2, ecs_lookup(world, "flecs.metrics.CountIds"));
+    ecs_add(world, e2, EcsMetricValue);
+
+    ecs_entity_t e3 = ecs_new(world);
+    ecs_add_id(world, e3, ecs_lookup(world, "flecs.metrics.IdInstance"));
+    ecs_add(world, e3, EcsMetricValue);
+
+    ecs_entity_t e4 = ecs_new(world);
+    ecs_add_id(world, e4, ecs_lookup(world, "flecs.metrics.MemberInstance"));
+    ecs_add(world, e4, EcsMetricValue);
+
+    ecs_progress(world, 1);
+
+    test_assert(ecs_is_alive(world, e1));
+    test_assert(ecs_is_alive(world, e2));
+    test_assert(ecs_is_alive(world, e3));
+    test_assert(ecs_is_alive(world, e4));
+
+    ecs_fini(world);
+}
