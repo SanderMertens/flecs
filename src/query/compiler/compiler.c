@@ -820,7 +820,7 @@ static int flecs_query_insert_toggle(
         if (term->flags_ & EcsTermIsToggle) {
             ecs_query_op_t cur = {0};
             flecs_query_compile_term_ref(NULL, impl, &cur, &term->src, 
-                &cur.src, EcsQuerySrc, EcsVarAny, ctx, false);
+                &cur.src, EcsQuerySrc, EcsVarTable, ctx, false);
 
             ecs_flags64_t and_toggles = 0;
             ecs_flags64_t not_toggles = 0;
@@ -837,7 +837,7 @@ static int flecs_query_insert_toggle(
                 /* If term is not for the same src, skip */
                 ecs_query_op_t next = {0};
                 flecs_query_compile_term_ref(NULL, impl, &next, &term->src,
-                    &next.src, EcsQuerySrc, EcsVarAny, ctx, false);
+                    &next.src, EcsQuerySrc, EcsVarTable, ctx, false);
                 if (next.src.entity != cur.src.entity || 
                     next.flags != cur.flags) 
                 {

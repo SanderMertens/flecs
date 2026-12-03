@@ -2339,6 +2339,8 @@ void Toggle_toggle_0_src_only_term(void);
 void Toggle_toggle_0_src(void);
 void Toggle_remove_toggle_from_table_w_other_toggle_and_entity(void);
 void Toggle_this_toggle_after_or_chain(void);
+void Toggle_this_toggle_w_not_this_target(void);
+void Toggle_this_toggle_w_not_this_target_set_var(void);
 
 // Testsuite 'Sparse'
 void Sparse_setup(void);
@@ -12248,6 +12250,14 @@ bake_test_case Toggle_testcases[] = {
     {
         "this_toggle_after_or_chain",
         Toggle_this_toggle_after_or_chain
+    },
+    {
+        "this_toggle_w_not_this_target",
+        Toggle_this_toggle_w_not_this_target
+    },
+    {
+        "this_toggle_w_not_this_target_set_var",
+        Toggle_this_toggle_w_not_this_target_set_var
     }
 };
 
@@ -15317,7 +15327,7 @@ static bake_test_suite suites[] = {
         "Toggle",
         Toggle_setup,
         NULL,
-        165,
+        167,
         Toggle_testcases,
         1,
         Toggle_params
