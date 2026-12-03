@@ -754,3 +754,18 @@ void Timer_randomize_timers(void) {
 
     ecs_fini(world);
 }
+
+void Timer_rate_filter_wo_rate(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t f1 = ecs_set_rate(world, 0, 0, 0);
+    ecs_entity_t f2 = ecs_new_w(world, EcsRateFilter);
+
+    ecs_progress(world, 0);
+
+    test_bool(ecs_get(world, f1, EcsTickSource)->tick, false);
+    test_bool(ecs_get(world, f2, EcsTickSource)->tick, false);
+    test_int(ecs_get(world, f2, EcsRateFilter)->src, 0);
+
+    ecs_fini(world);
+}
