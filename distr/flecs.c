@@ -1407,11 +1407,14 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #ifdef FLECS_QUERY_PLANS
 
+#if FLECS_QUERY_VARIABLE_COUNT_MAX > 64
+#error "FLECS_QUERY_VARIABLE_COUNT_MAX must not exceed 64"
+#endif
+
 typedef uint8_t ecs_var_id_t;
 typedef int16_t ecs_query_lbl_t;
 typedef ecs_flags64_t ecs_write_flags_t;
 
-#define EcsQueryMaxVarCount     (64)
 #define EcsVarNone              ((ecs_var_id_t)-1)
 #define EcsThisName             "this"
 
@@ -36367,7 +36370,7 @@ bool flecs_query_is_written(
         return true;
     }
 
-    ecs_assert(var_id < EcsQueryMaxVarCount, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INTERNAL_ERROR, NULL);
     return (written & (1ull << var_id)) != 0;
 }
 
@@ -36375,7 +36378,7 @@ void flecs_query_write(
     ecs_var_id_t var_id,
     uint64_t *written)
 {
-    ecs_assert(var_id < EcsQueryMaxVarCount, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INTERNAL_ERROR, NULL);
     *written |= (1ull << var_id);
 }
 
@@ -82741,6 +82744,12 @@ static int flecs_query_discover_vars(
     /* Always include spot for This variable, even if query doesn't use it */
     var_count ++;
 
+    if ((var_count + anonymous_count) > FLECS_QUERY_VARIABLE_COUNT_MAX) {
+        ecs_err("query has too many (%d) variables (maximum is %d)",
+            var_count + anonymous_count, FLECS_QUERY_VARIABLE_COUNT_MAX);
+        goto error;
+    }
+
     ecs_query_var_t *query_vars = &flecs_this_array;
     if ((var_count + anonymous_count) > 1) {
         query_vars = flecs_alloc(&stage->allocator,
@@ -82754,13 +82763,6 @@ static int flecs_query_discover_vars(
     ECS_BIT_COND(query->pub.flags, EcsQueryHasTableThisVar,
         !entity_before_table_this);
     query->var_size = var_count + anonymous_count;
-
-    if (query->var_size > EcsQueryMaxVarCount) {
-        ecs_err(
-            "query has too many (%d) variables (maximum is %d)",
-            query->var_size, EcsQueryMaxVarCount);
-        goto error;
-    }
 
     char **var_names;
     if (query_vars != &flecs_this_array) {

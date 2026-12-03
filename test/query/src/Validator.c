@@ -4303,3 +4303,21 @@ void Validator_validate_scope_close_w_this_src(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_too_many_vars(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 32; i ++) {
+        ecs_strbuf_appendstr(&buf, i ? ", " : "");
+        ecs_strbuf_append(&buf, "$a%d($b%d, $c%d)", i, i, i);
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    test_assert(NULL == ecs_query(world, { .expr = expr }));
+
+    ecs_os_free(expr);
+    ecs_fini(world);
+}

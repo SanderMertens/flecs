@@ -181,7 +181,7 @@ bool flecs_query_is_written(
         return true;
     }
 
-    ecs_assert(var_id < EcsQueryMaxVarCount, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INTERNAL_ERROR, NULL);
     return (written & (1ull << var_id)) != 0;
 }
 
@@ -189,7 +189,7 @@ void flecs_query_write(
     ecs_var_id_t var_id,
     uint64_t *written)
 {
-    ecs_assert(var_id < EcsQueryMaxVarCount, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INTERNAL_ERROR, NULL);
     *written |= (1ull << var_id);
 }
 
