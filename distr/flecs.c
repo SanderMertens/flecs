@@ -79804,7 +79804,9 @@ static int flecs_query_cache_order_by(
             const ecs_term_t *term = &query->terms[i];
             
             /* Only And terms are supported */
-            if (term->id == order_by && term->oper == EcsAnd) {
+            if (term->id == order_by && term->oper == EcsAnd &&
+                !(term->flags_ & EcsTermIsOr))
+            {
                 order_by_term = i;
                 break;
             }

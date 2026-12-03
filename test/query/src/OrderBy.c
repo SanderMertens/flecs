@@ -2415,3 +2415,23 @@ void OrderBy_sort_w_scope_term(void) {
 
     ecs_fini(world);
 }
+
+void OrderBy_order_by_or_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_insert(world, ecs_value(Position, {1, 2}));
+    ecs_insert(world, ecs_value(Velocity, {1, 2}));
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Velocity || Position",
+        .order_by = ecs_id(Position),
+        .order_by_callback = compare_position
+    });
+    test_assert(q == NULL);
+
+    ecs_fini(world);
+}
