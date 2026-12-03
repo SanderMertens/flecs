@@ -578,10 +578,10 @@ flecs_component_ptr_t flecs_ensure(
         int16_t column_index = table->component_map[component];
         if (column_index > 0) {
             ecs_column_t *column = &table->data.columns[column_index - 1];
-            ecs_assert(column->ti->size == size, ECS_INTERNAL_ERROR, NULL);
-            dst.ptr = ECS_ELEM(column->data, size, ECS_RECORD_TO_ROW(r->row));
             dst.ti = column->ti;
-            return dst;
+            dst.ptr = ECS_ELEM(
+                column->data, dst.ti->size, ECS_RECORD_TO_ROW(r->row));
+            goto done;
         } else if (column_index < 0) {
             column_index = flecs_ito(int16_t, -column_index - 1);
             const ecs_table_record_t *tr = &table->_->records[column_index];
@@ -590,8 +590,7 @@ flecs_component_ptr_t flecs_ensure(
                 dst.ptr = flecs_component_sparse_get(
                     world, cr, r->table, entity);
                 dst.ti = cr->type_info;
-                ecs_assert(dst.ti->size == size, ECS_INTERNAL_ERROR, NULL);
-                return dst;
+                goto done;
             }
         }
     } else {
@@ -609,8 +608,7 @@ flecs_component_ptr_t flecs_ensure(
         }
 
         if (dst.ptr) {
-            ecs_assert(dst.ti->size == size, ECS_INTERNAL_ERROR, NULL);
-            return dst;
+            goto done;
         }
     }
 
@@ -627,8 +625,17 @@ flecs_component_ptr_t flecs_ensure(
     }
 
     ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-    return flecs_get_component_ptr(
+    dst = flecs_get_component_ptr(
         world, r->table, ECS_RECORD_TO_ROW(r->row), cr);
+done:
+    if (dst.ti && dst.ti->size != size) {
+        ecs_throw(ECS_INVALID_PARAMETER, "invalid size %d for component '%s'",
+            size, flecs_errstr(ecs_id_str(world, component)));
+error:
+        return (flecs_component_ptr_t){0};
+    }
+
+    return dst;
 }
 
 flecs_component_ptr_t flecs_get_mut(
@@ -639,7 +646,6 @@ flecs_component_ptr_t flecs_get_mut(
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);    
-    ecs_assert(size != 0, ECS_INTERNAL_ERROR, NULL);
 
     world = ecs_get_world(world);
 
@@ -657,7 +663,7 @@ flecs_component_ptr_t flecs_get_mut(
                 ecs_column_t *column = &table->data.columns[column_index - 1];
                 ecs_check(column->ti->size == size, 
                     ECS_INVALID_PARAMETER, "invalid component size");
-                result.ptr = ECS_ELEM(column->data, size, 
+                result.ptr = ECS_ELEM(column->data, column->ti->size,
                     ECS_RECORD_TO_ROW(r->row));
                 result.ti = column->ti;
                 return result;
@@ -2007,7 +2013,9 @@ void flecs_set_id_move(
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t dst = flecs_ensure(
         world, entity, component, r, flecs_uto(int32_t, size));
-    ecs_check(dst.ptr != NULL, ECS_INVALID_PARAMETER, NULL);
+    if (!dst.ptr) {
+        return;
+    }
 
     const ecs_type_info_t *ti = dst.ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -2082,7 +2090,9 @@ void ecs_set_id(
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t dst = flecs_ensure(world, entity, component, r, 
         flecs_uto(int32_t, size));
-    ecs_check(dst.ptr != NULL, ECS_INVALID_PARAMETER, NULL);
+    if (!dst.ptr) {
+        goto done;
+    }
 
     if (component < FLECS_HI_COMPONENT_ID) {
         if (!world->non_trivial_set[component]) {

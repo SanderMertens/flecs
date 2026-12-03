@@ -546,18 +546,16 @@ void* flecs_defer_ensure(
     ecs_id_t id,
     ecs_size_t size)
 {
-    ecs_assert(size != 0, ECS_INTERNAL_ERROR, NULL);
-
     ecs_record_t *r = flecs_entities_get(world, entity);
     flecs_component_ptr_t ptr = flecs_defer_get_existing(
         world, r, id, size);
     bool removed = flecs_defer_skip_removed(stage, entity, id, &ptr);
 
     const ecs_type_info_t *ti = ptr.ti;
-    ecs_check(ti != NULL, ECS_INVALID_PARAMETER,
-        "provided component is not a type");
-    ecs_assert(size == ti->size, ECS_INVALID_PARAMETER,
-        "bad size for component in ensure");
+    if (!ti || size != ti->size) {
+        ecs_throw(ECS_INVALID_PARAMETER, "invalid size or not a type");
+        goto error;
+    }
 
     bool use_cmd_storage = !ptr.ptr || ti->hooks.on_replace != NULL;
 
