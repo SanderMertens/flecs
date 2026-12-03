@@ -1977,6 +1977,7 @@ void Cached_create_cached_query_while_readonly(void);
 void Cached_create_uncached_query_while_readonly(void);
 void Cached_up_fields_w_this_constrained(void);
 void Cached_value_pair_wildcard(void);
+void Cached_or_w_uncacheable_term(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -10824,6 +10825,10 @@ bake_test_case Cached_testcases[] = {
     {
         "value_pair_wildcard",
         Cached_value_pair_wildcard
+    },
+    {
+        "or_w_uncacheable_term",
+        Cached_or_w_uncacheable_term
     }
 };
 
@@ -15267,7 +15272,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        173,
+        174,
         Cached_testcases
     },
     {
