@@ -64972,6 +64972,11 @@ void ecs_run_pipeline(
     ecs_entity_t pipeline,
     ecs_ftime_t delta_time)
 {
+    if (world->flags & EcsWorldReadonly) {
+        ecs_err("cannot run pipeline while world is in readonly mode");
+        return;
+    }
+
     if (!pipeline) {
         pipeline = world->pipeline;
     }

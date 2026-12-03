@@ -3774,3 +3774,25 @@ void Pipeline_run_pipeline_after_update_invalid_query(void) {
 
     ecs_fini(world);
 }
+
+static int nested_run_pipeline_invoked = 0;
+
+static void Pipeline_run_nested(ecs_iter_t *it) {
+    nested_run_pipeline_invoked ++;
+    ecs_run_pipeline(ECS_CONST_CAST(ecs_world_t*, ecs_get_world(it->world)), 0, 0);
+}
+
+void Pipeline_run_pipeline_from_system_w_task_threads(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_set_task_threads(world, 2);
+
+    ecs_entity_t s = ecs_new_w_pair(world, EcsDependsOn, EcsOnUpdate);
+    ecs_system(world, { .entity = s, .callback = Pipeline_run_nested });
+
+    ecs_log_set_level(-4);
+    ecs_progress(world, 0);
+    test_int(nested_run_pipeline_invoked, 1);
+
+    ecs_fini(world);
+}
