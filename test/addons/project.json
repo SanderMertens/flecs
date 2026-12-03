@@ -758,7 +758,9 @@
                 "member_range_from_var_after_remove",
                 "retained_alert_w_dead_source",
                 "alert_counts",
-                "init_error_keeps_existing_entity"
+                "init_error_keeps_existing_entity",
+                "instance_w_non_alert_parent",
+                "alert_component_wo_severity"
             ]
         }]
     }

@@ -238,7 +238,7 @@ static void MonitorAlerts(ecs_iter_t *it) {
         ecs_entity_t default_severity = ecs_get_target(
             world, a, ecs_id(EcsAlert), 0);
         ecs_query_t *q = poly[i].poly;
-        if (!q) {
+        if (!q || !default_severity) {
             continue;
         }
 
@@ -354,19 +354,13 @@ static void MonitorAlertInstances(ecs_iter_t *it) {
     }
 
     ecs_entity_t parent = ecs_pair_second(world, childof_pair);
-    ecs_assert(parent != 0, ECS_INTERNAL_ERROR, NULL);
     EcsAlert *alert = ecs_get_mut(world, parent, EcsAlert);
-    ecs_assert(alert != NULL, ECS_INVALID_OPERATION,
-        "alert entity does not have Alert component");
-
     const EcsPoly *poly = ecs_get_pair(world, parent, EcsPoly, EcsQuery);
-    ecs_assert(poly != NULL, ECS_INVALID_OPERATION, 
-        "alert entity does not have (Poly, Query) component");
-
-    ecs_query_t *query = poly->poly;
-    if (!query) {
+    if (!alert || !poly || !poly->poly) {
         return;
     }
+
+    ecs_query_t *query = poly->poly;
 
     flecs_poly_assert(query, ecs_query_t);
 

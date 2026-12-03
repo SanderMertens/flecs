@@ -705,6 +705,8 @@ void Alerts_member_range_from_var_after_remove(void);
 void Alerts_retained_alert_w_dead_source(void);
 void Alerts_alert_counts(void);
 void Alerts_init_error_keeps_existing_entity(void);
+void Alerts_instance_w_non_alert_parent(void);
+void Alerts_alert_component_wo_severity(void);
 
 bake_test_case Doc_testcases[] = {
     {
@@ -3352,6 +3354,14 @@ bake_test_case Alerts_testcases[] = {
     {
         "init_error_keeps_existing_entity",
         Alerts_init_error_keeps_existing_entity
+    },
+    {
+        "instance_w_non_alert_parent",
+        Alerts_instance_w_non_alert_parent
+    },
+    {
+        "alert_component_wo_severity",
+        Alerts_alert_component_wo_severity
     }
 };
 
@@ -3528,7 +3538,7 @@ static bake_test_suite suites[] = {
         "Alerts",
         NULL,
         NULL,
-        37,
+        39,
         Alerts_testcases
     }
 };
