@@ -3052,7 +3052,7 @@ extern "C" {
 #define ECS_STRBUF_SMALL_STRING_SIZE (512)
 
 /** Maximum nesting depth for list operations. */
-#define ECS_STRBUF_MAX_LIST_DEPTH (32)
+#define ECS_STRBUF_MAX_LIST_DEPTH (64)
 
 /** Element tracking for nested list appends. */
 typedef struct ecs_strbuf_list_elem {

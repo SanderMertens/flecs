@@ -115,7 +115,8 @@
                 "append_int64_min",
                 "append_flt_2_pow_63",
                 "grow_alloc_fails",
-                "grow_past_1gb"
+                "grow_past_1gb",
+                "list_push_deeper_than_32"
             ]
         }, {
             "id": "Allocator",
