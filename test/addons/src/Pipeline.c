@@ -3686,3 +3686,57 @@ void Pipeline_write_wildcard_w_fixed_src_term_merge_next_system(void) {
 
     ecs_fini(world);
 }
+
+void Pipeline_system_tag_wo_poly(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, 0);
+
+    ecs_entity_t e1 = ecs_new_w_id(world, EcsSystem);
+    ecs_add_pair(world, e1, EcsDependsOn, EcsOnUpdate);
+
+    ecs_entity_t e2 = ecs_new_w_id(world, EcsSystem);
+    ecs_add_pair(world, e2, ecs_id(EcsPoly), EcsSystem);
+    ecs_add_pair(world, e2, EcsDependsOn, EcsOnUpdate);
+
+    ecs_progress(world, 0);
+    test_int(sys_a_invoked, 1);
+
+    ecs_fini(world);
+}
+
+void Pipeline_system_init_fail_w_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new_w_pair(world, EcsDependsOn, EcsOnUpdate);
+
+    ecs_log_set_level(-4);
+    test_assert(0 == ecs_system(world, {
+        .entity = e,
+        .query.expr = "Foo(",
+        .callback = SysA
+    }));
+    test_assert(!ecs_has_id(world, e, EcsSystem));
+
+    ecs_progress(world, 0);
+    test_int(sys_a_invoked, 0);
+
+    ecs_fini(world);
+}
+
+void Pipeline_custom_pipeline_optional_system_term(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t p = ecs_pipeline(world, {
+        .query.terms = {{ EcsSystem, .oper = EcsOptional }, { Tag }}
+    });
+    test_assert(p != 0);
+
+    ecs_new_w(world, Tag);
+    ecs_set_pipeline(world, p);
+    ecs_progress(world, 0);
+
+    ecs_fini(world);
+}
