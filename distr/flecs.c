@@ -65816,7 +65816,7 @@ void flecs_instantiate_sparse(
             continue;
         }
 
-        if (cr->flags & EcsIdOnInstantiateDontInherit) {
+        if (!flecs_component_get_table(cr, instance_table)) {
             continue;
         }
 

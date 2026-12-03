@@ -8347,3 +8347,33 @@ void Sparse_field_at_no_data_field(void) {
     test_expect_abort_code(ECS_INVALID_PARAMETER);
     ecs_field_at(&it, Position, 0, 0);
 }
+
+void Sparse_instantiate_parent_child_w_inherited(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    if (!fragment) ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c = ecs_new(world);
+    ecs_set(world, c, EcsParent, {p});
+    ecs_set(world, c, Position, {10, 20});
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_iter_t it = ecs_children(world, i);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    ecs_entity_t ic = it.entities[0];
+    test_bool(false, ecs_children_next(&it));
+
+    test_bool(false, ecs_owns(world, ic, Position));
+    const Position *ptr = ecs_get(world, ic, Position);
+    test_assert(ptr != NULL);
+    test_int(ptr->x, 10);
+    test_int(ptr->y, 20);
+
+    ecs_fini(world);
+}
