@@ -9,6 +9,7 @@
 #include "../script.h"
 #include "../../meta/meta.h"
 #include <inttypes.h>
+#include <math.h>
 
 #define flecs_ir_error(vm, node, ...)\
     flecs_script_eval_error_(&(vm)->v, (const ecs_script_node_t*)(node), __VA_ARGS__)
@@ -1372,7 +1373,13 @@ static int flecs_ir_binary(
     case EcsTokShiftLeft: *(T*)out = (T)(l << r); return 0;\
     case EcsTokShiftRight: *(T*)out = (T)(l >> r); return 0;
 
-#define FLECS_IR_FLOAT_OPS(T)
+#define FLECS_IR_FLOAT_OPS(T)\
+    case EcsTokMod:\
+        if (ECS_EQZERO(r)) {\
+            flecs_ir_expr_error(vm, node, "division by zero");\
+            return -1;\
+        }\
+        *(T*)out = (T)fmod((double)l, (double)r); return 0;
 
 #define FLECS_IR_BINARY_TYPED(NAME, T, W, CMP_ONLY_FLOAT, INT_OPS)\
 static int NAME(\

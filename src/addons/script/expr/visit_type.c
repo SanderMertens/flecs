@@ -462,12 +462,19 @@ static int flecs_expr_type_for_operator(
 
         return 0;
     case EcsTokMod:
-        /* Mod only accepts integer operands, and results in an integer. We 
-         * could disallow doing mod on floating point types, but in practice
-         * that would likely just result in code having to do a manual 
-         * conversion to an integer. */
-        *operand_type = ecs_id(ecs_i64_t);
-        *result_type = ecs_id(ecs_i64_t);
+        /* Mod of integers results in an integer. Mod with a floating point
+         * operand results in a float with the sign of the left operand, like
+         * fmod. */
+        if (flecs_expr_is_type_float(left->type)) {
+            *operand_type = left->type;
+            *result_type = left->type;
+        } else if (flecs_expr_is_type_float(right->type)) {
+            *operand_type = ecs_id(ecs_f64_t);
+            *result_type = ecs_id(ecs_f64_t);
+        } else {
+            *operand_type = ecs_id(ecs_i64_t);
+            *result_type = ecs_id(ecs_i64_t);
+        }
         return 0;
     case EcsTokAnd:
     case EcsTokOr:

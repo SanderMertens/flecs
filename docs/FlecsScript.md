@@ -798,7 +798,7 @@ Binary expressions have two operands. The following table shows the different bi
 | `/`        | `f64`                | Numbers              |
 | `+`        | other (see below)    | Numbers              |
 | `-`        | other (see below)    | Numbers              |
-| `%`        | `i64`                | `i64`                |
+| `%`        | `i64`, or a float when an operand is a float | Numbers |
 | `<<`       | other (see below)    | Integers             |
 | `>>`       | other (see below)    | Integers             |
 | `>`        | `bool`               | Numbers              |

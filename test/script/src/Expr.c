@@ -205,10 +205,113 @@ void Expr_mod_2_flt_literals(void) {
     ecs_value_t v = {0};
     ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
     test_assert(ecs_expr_run(world, "10.5 % 3.5", &v, &desc) != NULL);
-    test_assert(v.type == ecs_id(ecs_i64_t));
+    test_assert(v.type == ecs_id(ecs_f64_t));
     test_assert(v.ptr != NULL);
-    test_flt(*(ecs_i64_t*)v.ptr, 1);
+    test_flt(*(ecs_f64_t*)v.ptr, 0);
     ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
+void Expr_mod_flt_by_int_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "7.5 % 2", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_f64_t));
+    test_assert(v.ptr != NULL);
+    test_flt(*(ecs_f64_t*)v.ptr, 1.5);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
+void Expr_mod_int_by_flt_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "7 % 2.5", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_f64_t));
+    test_assert(v.ptr != NULL);
+    test_flt(*(ecs_f64_t*)v.ptr, 2.0);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
+void Expr_mod_negative_flt(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "-7.5 % 2", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_f64_t));
+    test_assert(v.ptr != NULL);
+    test_flt(*(ecs_f64_t*)v.ptr, -1.5);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
+void Expr_mod_f32_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "foo", ecs_f32_t);
+    *(ecs_f32_t*)var->value.ptr = 7.25f;
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "foo % 1", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_f32_t));
+    test_assert(v.ptr != NULL);
+    test_flt(*(ecs_f32_t*)v.ptr, 0.25f);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_mod_flt_by_0_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "foo", ecs_f64_t);
+    *(ecs_f64_t*)var->value.ptr = 0;
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+
+    ecs_value_t v = {0};
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, "7.5 % foo", &v, &desc) == NULL);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_mod_flt_component_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Value(v: f32)"
+    LINE "struct Result(v: f32)"
+    LINE "a { Value: {7.75} }"
+    LINE "b { Result: {a[Value].v % 2} }";
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t b = ecs_lookup(world, "b");
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    const void *ptr = ecs_get_id(world, b, result);
+    test_assert(ptr != NULL);
+    char *str = ecs_ptr_to_expr(world, result, ptr);
+    test_str(str, "{v: 1.75}");
+    ecs_os_free(str);
 
     ecs_fini(world);
 }

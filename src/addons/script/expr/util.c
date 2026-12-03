@@ -9,6 +9,7 @@
 #include "../script.h"
 #include "../../meta/meta.h"
 #include <inttypes.h>
+#include <math.h>
 
 void flecs_expr_visit_error_(
     const ecs_script_t *script,
@@ -433,6 +434,9 @@ int flecs_value_unary(
 
 #define FLECS_VALUE_FLOAT(T)
 
+#define FLECS_VALUE_FLOAT_MOD(T)\
+    case EcsTokMod: *(T*)out = (T)fmod((double)l, (double)r); return 0;
+
 #define FLECS_VALUE_ARITHMETIC(T)\
     case EcsTokAdd: *(T*)out = (T)(l + r); return 0;\
     case EcsTokSub: *(T*)out = (T)(l - r); return 0;\
@@ -467,8 +471,8 @@ FLECS_VALUE_BINARY(ecs_uptr_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wfloat-equal"
 #endif
-FLECS_VALUE_BINARY(ecs_f32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_f64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_f32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT_MOD)
+FLECS_VALUE_BINARY(ecs_f64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT_MOD)
 #if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
 #pragma GCC diagnostic pop
 #endif
@@ -482,6 +486,7 @@ FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
 #undef FLECS_VALUE_ARITHMETIC
 #undef FLECS_VALUE_INTEGER
 #undef FLECS_VALUE_FLOAT
+#undef FLECS_VALUE_FLOAT_MOD
 #undef FLECS_VALUE_COMPARE
 
 int flecs_value_binary(
