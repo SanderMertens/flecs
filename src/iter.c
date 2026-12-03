@@ -746,9 +746,13 @@ void ecs_iter_set_var(
     ecs_check(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INVALID_PARAMETER, NULL);
     ecs_check(var_id < ecs_iter_get_var_count(it), ECS_INVALID_PARAMETER,
         "variable index %d out of bounds", var_id);
-    ecs_check(ecs_iter_get_vars(it) != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_var_t *var = ecs_iter_get_vars(it);
+    if (!var) {
+        ecs_err("cannot set variable of query without terms");
+        goto error;
+    }
 
-    ecs_var_t *var = &ecs_iter_get_vars(it)[var_id];
+    var = &var[var_id];
     var->entity = entity;
 
     ecs_record_t *r = flecs_entities_get(it->world, entity);
