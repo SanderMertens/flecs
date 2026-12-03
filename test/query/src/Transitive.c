@@ -5403,3 +5403,28 @@ void Transitive_written_src_unknown_tgt_first_leaf(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Transitive_reflexive_component_field(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t TR = ecs_new_w_id(world, EcsTransitive);
+    ecs_add_id(world, TR, EcsReflexive);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_pair(TR, ecs_id(Velocity)) }}
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(1, it.count);
+    test_uint(ecs_id(Velocity), it.entities[0]);
+    test_bool(false, ecs_field_is_set(&it, 0));
+    test_assert(ecs_field(&it, Velocity, 0) == NULL);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
