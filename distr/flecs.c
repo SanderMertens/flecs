@@ -8118,7 +8118,7 @@ static bool flecs_each_component_record(
     ecs_id_t id)
 {
     ecs_check(id != 0, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(id == cr->id, ECS_INTERNAL_ERROR, NULL);
+    id = cr->id;
 
     ecs_each_iter_t *each_iter = &it->priv_.iter.each;
     each_iter->ids = id;
