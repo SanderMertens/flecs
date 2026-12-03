@@ -669,6 +669,8 @@ void Metrics_pair_dotmember_rel_type(void);
 void Metrics_pair_dotmember_tgt_type(void);
 void Metrics_pair_member_counter_increment(void);
 void Metrics_add_internal_components(void);
+void Metrics_member_gauge_large_offset(void);
+void Metrics_delete_metric_w_sibling_metrics(void);
 
 // Testsuite 'Alerts'
 void Alerts_one_active_alert(void);
@@ -3218,6 +3220,14 @@ bake_test_case Metrics_testcases[] = {
     {
         "add_internal_components",
         Metrics_add_internal_components
+    },
+    {
+        "member_gauge_large_offset",
+        Metrics_member_gauge_large_offset
+    },
+    {
+        "delete_metric_w_sibling_metrics",
+        Metrics_delete_metric_w_sibling_metrics
     }
 };
 
@@ -3546,7 +3556,7 @@ static bake_test_suite suites[] = {
         "Metrics",
         NULL,
         NULL,
-        38,
+        40,
         Metrics_testcases
     },
     {
