@@ -216,7 +216,8 @@
                 "toggle_component",
                 "toggle_component_before_add",
                 "init_w_name_of_unnamed_alias",
-                "entity_init_w_name_of_deleted_id"
+                "entity_init_w_name_of_deleted_id",
+                "entity_init_w_invalid_id_name"
             ]
         }, {
             "id": "Each",

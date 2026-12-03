@@ -449,6 +449,7 @@ void Entity_children_w_lvalue_functor_2_tables(void);
 void Entity_children_w_rel_lvalue_functor_2_tables(void);
 void Entity_insert_w_observer_that_removes(void);
 void Entity_insert_w_observer_that_deletes(void);
+void Entity_entity_type_w_invalid_id_name(void);
 
 // Testsuite 'OrderedChildren'
 void OrderedChildren_iter_no_children(void);
@@ -1746,6 +1747,7 @@ void Meta_ecs_bitmask_macro(void);
 void Meta_ecs_struct_macro_no_reflection_for_plain_struct(void);
 void Meta_entity_to_json_w_pretty(void);
 void Meta_query_to_json_w_pretty(void);
+void Meta_untyped_constant_w_invalid_id_name(void);
 
 // Testsuite 'Table'
 void Table_each(void);
@@ -3583,6 +3585,10 @@ bake_test_case Entity_testcases[] = {
     {
         "insert_w_observer_that_deletes",
         Entity_insert_w_observer_that_deletes
+    },
+    {
+        "entity_type_w_invalid_id_name",
+        Entity_entity_type_w_invalid_id_name
     }
 };
 
@@ -8667,6 +8673,10 @@ bake_test_case Meta_testcases[] = {
     {
         "query_to_json_w_pretty",
         Meta_query_to_json_w_pretty
+    },
+    {
+        "untyped_constant_w_invalid_id_name",
+        Meta_untyped_constant_w_invalid_id_name
     }
 };
 
@@ -9028,7 +9038,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        421,
+        422,
         Entity_testcases
     },
     {
@@ -9170,7 +9180,7 @@ static bake_test_suite suites[] = {
         "Meta",
         NULL,
         NULL,
-        78,
+        79,
         Meta_testcases
     },
     {

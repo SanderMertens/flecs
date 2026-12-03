@@ -414,10 +414,10 @@ ecs_entity_t ecs_cpp_component_register(
         .use_low_id = true
     });
 
-    if (desc->is_component || desc->size != 0) {
-        ecs_assert(c != 0, ECS_INVALID_OPERATION, 
-            "registration failed for component %s", name);
+    ecs_assert(c != 0, ECS_INVALID_OPERATION,
+        "registration failed for component %s", name);
 
+    if (desc->is_component || desc->size != 0) {
         c = ecs_component_init(world, &(ecs_component_desc_t){
             .entity = c,
             .type.size = flecs_uto(int32_t, desc->size),
@@ -428,7 +428,6 @@ ecs_entity_t ecs_cpp_component_register(
             "registration failed for component %s", name);
     }
 
-    ecs_assert(c != 0, ECS_INTERNAL_ERROR, NULL);
     ecs_os_free(existing_name);
 
     ecs_set_scope(world, prev_scope);
