@@ -107,6 +107,7 @@ void Strbuf_append_int64_min(void);
 void Strbuf_append_flt_2_pow_63(void);
 void Strbuf_grow_alloc_fails(void);
 void Strbuf_grow_past_1gb(void);
+void Strbuf_list_push_deeper_than_32(void);
 
 // Testsuite 'Allocator'
 void Allocator_setup(void);
@@ -487,6 +488,10 @@ bake_test_case Strbuf_testcases[] = {
     {
         "grow_past_1gb",
         Strbuf_grow_past_1gb
+    },
+    {
+        "list_push_deeper_than_32",
+        Strbuf_list_push_deeper_than_32
     }
 };
 
@@ -527,7 +532,7 @@ static bake_test_suite suites[] = {
         "Strbuf",
         Strbuf_setup,
         NULL,
-        40,
+        41,
         Strbuf_testcases
     },
     {
