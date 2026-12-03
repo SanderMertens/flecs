@@ -1186,7 +1186,8 @@
                 "instantiate_children_dont_inherit_nested",
                 "delete_parent_after_remove_all_wildcard_target",
                 "on_remove_add_isa_to_deleted_parent",
-                "on_remove_add_isa_to_deleted_parent_w_stage"
+                "on_remove_add_isa_to_deleted_parent_w_stage",
+                "prefab_get_target_after_delete_instance_children"
             ]
         }, {
             "id": "Hierarchies",
