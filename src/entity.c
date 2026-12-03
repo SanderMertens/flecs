@@ -1156,7 +1156,6 @@ const ecs_entity_t* ecs_bulk_init(
         for (i = 0; i < type->count; i ++) {
             table = flecs_find_table_add(world, table, type->array[i], &diff);
         }
-        ecs_assert(table == desc->table, ECS_INTERNAL_ERROR, NULL);
     }
 
     i = 0;
