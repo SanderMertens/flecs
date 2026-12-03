@@ -2166,7 +2166,8 @@
                 "group_by_recreate_group_after_rematch_ordered",
                 "group_by_recreate_one_group_after_rematch_ordered",
                 "recreate_after_remove_all_ordered",
-                "group_by_parent_depth_ordered"
+                "group_by_parent_depth_ordered",
+                "set_this_var_w_op_before_cache"
             ]
         }, {
             "id": "MemberTarget",

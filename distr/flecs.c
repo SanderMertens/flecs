@@ -80098,7 +80098,7 @@ static ecs_query_cache_match_t* flecs_query_test(
         ecs_query_iter_t *qit = &it->priv_.iter.query;
         ecs_assert(qt->group != NULL, ECS_INTERNAL_ERROR, NULL);
         qit->group = qt->group;
-        qit->tables = &qt->group->tables;
+        qit->all_tables = qit->tables = &qt->group->tables;
         qit->cur = qt->index;
     }
 
@@ -80112,6 +80112,9 @@ static ecs_query_cache_match_t* flecs_query_test(
     ecs_query_cache_match_t *qm = flecs_query_cache_next(ctx, true /* always match empty */);
     if (redo && qm) {
         if (qm->base.table != it->table) {
+#ifdef FLECS_QUERY_PLANS
+            ctx->vars[0].range.table = it->table;
+#endif
             return NULL;
         }
     }
