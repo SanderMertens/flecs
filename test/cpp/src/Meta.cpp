@@ -1775,3 +1775,14 @@ void Meta_ecs_struct_macro_no_reflection_for_plain_struct(void) {
     test_assert(c != 0);
     test_assert(!ecs.entity(c).has<flecs::Struct>());
 }
+
+void Meta_untyped_constant_w_invalid_id_name(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    flecs::untyped_component c = ecs.component("MyEnum");
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    c.constant("#0", 1);
+}

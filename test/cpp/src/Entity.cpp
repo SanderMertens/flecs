@@ -7887,3 +7887,14 @@ void Entity_insert_w_observer_that_deletes(void) {
         p.x = 10;
     });
 }
+
+struct InvalidIdNameTag { };
+
+void Entity_entity_type_w_invalid_id_name(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs.entity<InvalidIdNameTag>("#0");
+}
