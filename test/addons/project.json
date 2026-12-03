@@ -402,7 +402,8 @@
                 "system_time_spent_change_threads",
                 "progress_stats_w_threads",
                 "get_pipeline_stats_wo_state",
-                "monitor_w_huge_time_scale"
+                "monitor_w_huge_time_scale",
+                "instantiate_prefab_w_stats_components"
             ]
         }, {
             "id": "Memory",
