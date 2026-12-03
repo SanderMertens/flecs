@@ -1743,6 +1743,7 @@ void Lookup_duplicate_names_different_scopes(void);
 void Lookup_set_duplicate_name_via_explicit_id(void);
 void Lookup_set_duplicate_name_then_reparent_owner(void);
 void Lookup_set_duplicate_name_resets_to_self(void);
+void Lookup_lookup_name_w_trailing_backslash(void);
 void Lookup_lookup_id_w_trailing_name(void);
 
 // Testsuite 'Singleton'
@@ -10662,6 +10663,10 @@ bake_test_case Lookup_testcases[] = {
         Lookup_set_duplicate_name_resets_to_self
     },
     {
+        "lookup_name_w_trailing_backslash",
+        Lookup_lookup_name_w_trailing_backslash
+    },
+    {
         "lookup_id_w_trailing_name",
         Lookup_lookup_id_w_trailing_name
     }
@@ -19172,7 +19177,7 @@ static bake_test_suite suites[] = {
         "Lookup",
         Lookup_setup,
         NULL,
-        88,
+        89,
         Lookup_testcases
     },
     {
