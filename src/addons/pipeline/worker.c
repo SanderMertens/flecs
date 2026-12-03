@@ -11,7 +11,8 @@
 
 /* Synchronize workers */
 static void flecs_sync_worker(
-    ecs_world_t* world)
+    ecs_world_t* world,
+    int32_t *counter)
 {
     int32_t stage_count = ecs_get_stage_count(world);
     if (stage_count <= 1) {
@@ -20,13 +21,16 @@ static void flecs_sync_worker(
 
     /* Signal that thread is waiting */
     ecs_os_mutex_lock(world->sync_mutex);
-    if (++world->workers_waiting == (stage_count - 1)) {
+    int32_t signal = world->workers_signal;
+    if (++(*counter) == (stage_count - 1)) {
         /* Only signal main thread when all threads are waiting */
         ecs_os_cond_signal(world->sync_cond);
     }
 
     /* Wait until main thread signals that thread can continue */
-    ecs_os_cond_wait(world->worker_cond, world->sync_mutex);
+    while (signal == world->workers_signal) {
+        ecs_os_cond_wait(world->worker_cond, world->sync_mutex);
+    }
     ecs_os_mutex_unlock(world->sync_mutex);
 }
 
@@ -42,14 +46,7 @@ static void* flecs_worker(void *arg) {
 
     /* Start worker, increase counter so main thread knows how many
      * workers are ready */
-    ecs_os_mutex_lock(world->sync_mutex);
-    world->workers_running ++;
-
-    if (!(world->flags & EcsWorldQuitWorkers)) {
-        ecs_os_cond_wait(world->worker_cond, world->sync_mutex);
-    }
-
-    ecs_os_mutex_unlock(world->sync_mutex);
+    flecs_sync_worker(world, &world->workers_running);
 
     while (!(world->flags & EcsWorldQuitWorkers)) {
         ecs_entity_t old_scope = ecs_set_scope((ecs_world_t*)stage, 0);
@@ -60,7 +57,7 @@ static void* flecs_worker(void *arg) {
 
         ecs_set_scope((ecs_world_t*)stage, old_scope);
 
-        flecs_sync_worker(world);
+        flecs_sync_worker(world, &world->workers_waiting);
     }
 
     ecs_dbg_2("worker %d: finalizing", stage->id);
@@ -125,15 +122,11 @@ static void flecs_wait_for_workers(
         return;
     }
 
-    bool wait = true;
-    do {
-        ecs_os_mutex_lock(world->sync_mutex);
-        if (world->workers_running == (stage_count - 1)) {
-            wait = false;
-        }
-
-        ecs_os_mutex_unlock(world->sync_mutex);
-    } while (wait);
+    ecs_os_mutex_lock(world->sync_mutex);
+    while (world->workers_running != (stage_count - 1)) {
+        ecs_os_cond_wait(world->sync_cond, world->sync_mutex);
+    }
+    ecs_os_mutex_unlock(world->sync_mutex);
 }
 
 /* Wait until all threads are waiting on sync point */
@@ -148,13 +141,9 @@ void flecs_wait_for_sync(
     ecs_dbg_3("#[bold]pipeline: waiting for worker sync");
 
     ecs_os_mutex_lock(world->sync_mutex);
-    if (world->workers_waiting != (stage_count - 1)) {
+    while (world->workers_waiting != (stage_count - 1)) {
         ecs_os_cond_wait(world->sync_cond, world->sync_mutex);
     }
-
-    /* We shouldn't have been signalled unless all workers are waiting on sync */
-    ecs_assert(world->workers_waiting == (stage_count - 1), 
-        ECS_INTERNAL_ERROR, NULL);
 
     world->workers_waiting = 0;
     ecs_os_mutex_unlock(world->sync_mutex);
@@ -173,6 +162,7 @@ void flecs_signal_workers(
 
     ecs_dbg_3("#[bold]pipeline: signal workers");
     ecs_os_mutex_lock(world->sync_mutex);
+    world->workers_signal ++;
     ecs_os_cond_broadcast(world->worker_cond);
     ecs_os_mutex_unlock(world->sync_mutex);
 }

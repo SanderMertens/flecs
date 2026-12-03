@@ -1433,3 +1433,37 @@ void MultiThread_run_pipeline_worker_delta_time(void) {
 
     ecs_fini(world);
 }
+
+static void spurious_cond_wait(ecs_os_cond_t cond, ecs_os_mutex_t mutex) {
+    (void)cond;
+    ecs_os_mutex_unlock(mutex);
+    ecs_os_mutex_lock(mutex);
+}
+
+void MultiThread_spurious_cond_wakeup(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    os_api.cond_wait_ = spurious_cond_wait;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = init_world();
+
+    int i, ENTITIES = 10, THREADS = 4;
+    ecs_entity_t handles[10];
+
+    for (i = 0; i < ENTITIES; i ++) {
+        handles[i] = ecs_insert(world, ecs_value(Position, {0}));
+    }
+
+    set_worker_kind(world, THREADS);
+
+    int f;
+    for (f = 1; f <= 10; f ++) {
+        ecs_progress(world, 0);
+        for (i = 0; i < ENTITIES; i ++) {
+            test_int(ecs_get(world, handles[i], Position)->x, f);
+        }
+    }
+
+    ecs_fini(world);
+}

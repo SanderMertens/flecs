@@ -2678,6 +2678,7 @@ struct ecs_world_t {
     int32_t workers_running;         /* Number of threads running */
     ecs_ftime_t worker_delta_time;   /* Delta time workers use for current pipeline run */
     int32_t workers_waiting;         /* Number of workers waiting on sync */
+    int32_t workers_signal;
     ecs_pipeline_state_t* pq;        /* Pointer to the pipeline for the workers to execute */
     bool workers_use_task_api;       /* Workers are short-lived tasks, not long-running threads */
 

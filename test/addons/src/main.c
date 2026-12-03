@@ -462,6 +462,7 @@ void MultiThread_bulk_new_in_no_readonly_w_multithread_2(void);
 void MultiThread_run_first_worker_on_main(void);
 void MultiThread_run_single_thread_on_main(void);
 void MultiThread_run_pipeline_worker_delta_time(void);
+void MultiThread_spurious_cond_wakeup(void);
 
 // Testsuite 'MultiThreadStaging'
 void MultiThreadStaging_setup(void);
@@ -2434,6 +2435,10 @@ bake_test_case MultiThread_testcases[] = {
     {
         "run_pipeline_worker_delta_time",
         MultiThread_run_pipeline_worker_delta_time
+    },
+    {
+        "spurious_cond_wakeup",
+        MultiThread_spurious_cond_wakeup
     }
 };
 
@@ -3510,7 +3515,7 @@ static bake_test_suite suites[] = {
         "MultiThread",
         MultiThread_setup,
         NULL,
-        52,
+        53,
         MultiThread_testcases,
         1,
         MultiThread_params
