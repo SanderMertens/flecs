@@ -517,12 +517,11 @@ bool ecs_pipeline_stats_get(
 
     const ecs_world_t *world = ecs_get_world(stage);
     const EcsPipeline *pqc = ecs_get(world, pipeline, EcsPipeline);
-    if (!pqc) {
+    if (!pqc || !pqc->state) {
         return false;
     }
 
     ecs_pipeline_state_t *pq = pqc->state;
-    ecs_assert(pq != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (!ecs_query_is_true(pq->query)) {
         return false;

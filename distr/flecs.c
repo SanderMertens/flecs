@@ -4415,7 +4415,7 @@ int32_t flecs_run_pipeline_ops(
 
 void flecs_workers_progress(
     ecs_world_t *world,
-    ecs_pipeline_state_t *pq,
+    ecs_entity_t pipeline,
     ecs_ftime_t delta_time);
 
 void flecs_create_worker_threads(
@@ -64966,9 +64966,7 @@ void ecs_run_pipeline(
         flecs_create_worker_threads(world);
     }
 
-    EcsPipeline *p = 
-        ECS_CONST_CAST(EcsPipeline*, ecs_get(world, pipeline, EcsPipeline));
-    flecs_workers_progress(world, p->state, delta_time);
+    flecs_workers_progress(world, pipeline, delta_time);
 
     if (ecs_using_task_threads(world)) {
         /* task threads were temporary and may now be joined */
@@ -65150,10 +65148,7 @@ static void flecs_run_startup_systems(
     ecs_dbg_2("#[bold]run startup systems#[reset]");
     ecs_log_push_2();
     ecs_assert(start_pip != 0, ECS_INTERNAL_ERROR, NULL);
-    const EcsPipeline *p = ecs_get(world, start_pip, EcsPipeline);
-    ecs_check(p != NULL, ECS_INVALID_OPERATION, 
-        "pipeline entity is missing flecs.pipeline.Pipeline component");
-    flecs_workers_progress(world, p->state, 0);
+    flecs_workers_progress(world, start_pip, 0);
     ecs_log_pop_2();
 
     ecs_dbg_2("#[bold]delete startup pipeline#[reset]");
@@ -65163,9 +65158,6 @@ static void flecs_run_startup_systems(
 
     world->stage_count = stage_count;
     ecs_log_pop_2();
-
-error:
-    return;
 }
 
 bool ecs_progress(
@@ -65186,10 +65178,7 @@ bool ecs_progress(
 
     ecs_dbg_3("#[bold]progress#[reset](dt = %.2f)", (double)delta_time);
     ecs_log_push_3();
-    const EcsPipeline *p = ecs_get(world, world->pipeline, EcsPipeline);
-    ecs_check(p != NULL, ECS_INVALID_OPERATION,
-        "pipeline entity is missing flecs.pipeline.Pipeline component");
-    flecs_workers_progress(world, p->state, delta_time);
+    flecs_workers_progress(world, world->pipeline, delta_time);
     ecs_log_pop_3();
 
     ecs_frame_end(world);
@@ -65200,8 +65189,6 @@ bool ecs_progress(
     }
 
     return !ECS_BIT_IS_SET(world->flags, EcsWorldQuit);
-error:
-    return false;
 }
 
 void ecs_set_pipeline(
@@ -65209,8 +65196,8 @@ void ecs_set_pipeline(
     ecs_entity_t pipeline)
 {
     flecs_poly_assert(world, ecs_world_t);
-    ecs_check( ecs_get(world, pipeline, EcsPipeline) != NULL, 
-        ECS_INVALID_PARAMETER, "not a pipeline");
+    const EcsPipeline *p = ecs_get(world, pipeline, EcsPipeline);
+    ecs_check(p && p->state, ECS_INVALID_PARAMETER, "not a pipeline");
 
     world->pipeline = pipeline;
 error:
@@ -65255,7 +65242,8 @@ static ecs_entity_t flecs_pipeline_init(
     ecs_pipeline_state_t *pq = ecs_os_calloc_t(ecs_pipeline_state_t);
     pq->query = query;
     pq->match_count = -1;
-    ecs_set(world, entity, EcsPipeline, { pq });
+    ecs_ensure(world, entity, EcsPipeline)->state = pq;
+    ecs_modified(world, entity, EcsPipeline);
 
     return entity;
 error:
@@ -65397,8 +65385,10 @@ void FlecsPipelineImport(
     ecs_set_hooks(world, EcsPipeline, {
         .ctor = flecs_default_ctor,
         .dtor = ecs_dtor(EcsPipeline),
-        .move = ecs_move(EcsPipeline)
+        .move = ecs_move(EcsPipeline),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
     });
+    ecs_add_pair(world, ecs_id(EcsPipeline), EcsOnInstantiate, EcsDontInherit);
 
     world->pipeline = ecs_pipeline(world, {
         .entity = ecs_entity(world, { .name = "BuiltinPipeline" }),
@@ -65638,12 +65628,18 @@ void flecs_join_worker_threads(
 /* -- Private functions -- */
 void flecs_workers_progress(
     ecs_world_t *world,
-    ecs_pipeline_state_t *pq,
+    ecs_entity_t pipeline,
     ecs_ftime_t delta_time)
 {
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!ecs_is_stage(world), ECS_INVALID_OPERATION, 
         "cannot call progress while world is deferred");
+
+    const EcsPipeline *p = ecs_get(world, pipeline, EcsPipeline);
+    if (!p || !p->state) {
+        ecs_err("cannot run pipeline: entity is not a pipeline");
+        return;
+    }
 
     /* Delta time for workers, set before they are signaled */
     world->worker_delta_time = delta_time;
@@ -65654,7 +65650,7 @@ void flecs_workers_progress(
     /* Run pipeline on main thread */
     ecs_world_t *stage = ecs_get_stage(world, 0);
     ecs_entity_t old_scope = ecs_set_scope((ecs_world_t*)stage, 0);
-    flecs_run_pipeline(stage, pq, delta_time);
+    flecs_run_pipeline(stage, p->state, delta_time);
     ecs_set_scope((ecs_world_t*)stage, old_scope);
 }
 
@@ -78184,12 +78180,11 @@ bool ecs_pipeline_stats_get(
 
     const ecs_world_t *world = ecs_get_world(stage);
     const EcsPipeline *pqc = ecs_get(world, pipeline, EcsPipeline);
-    if (!pqc) {
+    if (!pqc || !pqc->state) {
         return false;
     }
 
     ecs_pipeline_state_t *pq = pqc->state;
-    ecs_assert(pq != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (!ecs_query_is_true(pq->query)) {
         return false;
