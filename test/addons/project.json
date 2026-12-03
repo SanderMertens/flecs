@@ -305,7 +305,8 @@
                 "naked_tick_entity",
                 "stop_timer_w_rate",
                 "stop_timer_w_rate_same_src",
-                "randomize_timers"
+                "randomize_timers",
+                "rate_filter_wo_rate"
             ]
         }, {
             "id": "SystemCascade",
