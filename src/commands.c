@@ -127,6 +127,14 @@ bool flecs_defer_cmd(
     if (deferred) {
         return true;
     }
+
+    if (stage->world->flags & EcsWorldReadonly) {
+        ecs_throw(ECS_INVALID_WHILE_READONLY,
+            "cannot mutate world while readonly, use a stage");
+error:
+        return true;
+    }
+
     flecs_check_exclusive_world_access_write(stage->world);
     flecs_commands_begin(stage->world, stage);
     return false;

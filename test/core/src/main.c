@@ -3279,6 +3279,7 @@ void World_delete_empty_tables_w_offset(void);
 void World_delete_empty_tables_w_offset_out_of_range(void);
 void World_delete_empty_tables_w_offset_wrap_around(void);
 void World_delete_empty_tables_return_value(void);
+void World_add_to_world_while_readonly(void);
 
 // Testsuite 'ExclusiveAccess'
 void ExclusiveAccess_self(void);
@@ -16712,6 +16713,10 @@ bake_test_case World_testcases[] = {
     {
         "delete_empty_tables_return_value",
         World_delete_empty_tables_return_value
+    },
+    {
+        "add_to_world_while_readonly",
+        World_add_to_world_while_readonly
     }
 };
 
@@ -19208,7 +19213,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        192,
+        193,
         World_testcases
     },
     {

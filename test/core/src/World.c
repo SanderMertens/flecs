@@ -4784,3 +4784,18 @@ void World_delete_empty_tables_return_value(void) {
 
     ecs_fini(world);
 }
+
+void World_add_to_world_while_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+    ecs_new_w(world, Tag);
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_WHILE_READONLY);
+    ecs_add(world, e, Tag);
+}
