@@ -3177,7 +3177,8 @@
                 "instantiate_children_dont_inherit_nested",
                 "instantiate_children_dont_inherit_prefab_variant",
                 "instantiate_children_change_policy",
-                "add_override_after_base_remove"
+                "add_override_after_base_remove",
+                "instantiate_child_id_w_deleted_slot"
             ]
         }, {
             "id": "World",
