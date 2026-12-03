@@ -9247,3 +9247,29 @@ void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent(void) {
     test_expect_abort_code(ECS_INVALID_OPERATION);
     ecs_delete(world, ents[1]);
 }
+
+void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    os_api.abort_ = prefab_get_target_abort;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c1 = ecs_new_w_parent(world, p, NULL);
+    ecs_entity_t c2 = ecs_new_w_parent(world, p, NULL);
+    ecs_entity_t c3 = ecs_new_w_parent(world, p, NULL);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+
+    ecs_entity_t ic2 = ecs_get_target(world, i, c2, 0);
+    ecs_entity_t ic3 = ecs_get_target(world, i, c3, 0);
+    ecs_delete(world, ic2);
+    ecs_delete(world, ic3);
+    test_assert(ecs_get_target(world, i, c1, 0) != 0);
+
+    test_expect_abort();
+    ecs_get_target(world, i, c3, 0);
+}
