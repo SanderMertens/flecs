@@ -77318,6 +77318,22 @@ typedef struct {
     int32_t interval;
 } ecs_monitor_stats_ctx_t;
 
+static void flecs_stats_map_prune(
+    const ecs_world_t *world,
+    ecs_map_t *map,
+    void (*fini)(void *stats))
+{
+    ecs_map_iter_t mit = ecs_map_iter(map);
+    while (ecs_map_next(&mit)) {
+        if (!ecs_is_alive(world, ecs_map_key(&mit))) {
+            if (fini) {
+                fini(ecs_map_ptr(&mit));
+            }
+            ecs_map_remove_free(map, ecs_map_key(&mit));
+        }
+    }
+}
+
 static void MonitorStats(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     ecs_monitor_stats_ctx_t *ctx = it->ctx;
@@ -77346,6 +77362,7 @@ static void MonitorStats(ecs_iter_t *it) {
         /* Query results are stored in a map */
         qit = ecs_query_iter(it->stage, ctx->query);
         stats_map = ECS_OFFSET_T(hdr, EcsStatsHeader);
+        flecs_stats_map_prune(world, stats_map, ctx->api.fini);
     } else {
         /* No query, so tracking stats for single element */
         stats = ECS_OFFSET_T(hdr, EcsStatsHeader);
@@ -77440,6 +77457,7 @@ static void ReduceStats(ecs_iter_t *it) {
 
     ecs_map_iter_t mit;
     if (src_map) {
+        flecs_stats_map_prune(it->world, dst_map, ctx->api.fini);
         mit = ecs_map_iter(src_map);
     }
 
