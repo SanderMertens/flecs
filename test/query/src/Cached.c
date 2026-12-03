@@ -8936,3 +8936,19 @@ void Cached_up_fields_w_this_constrained(void) {
 
     ecs_fini(world);
 }
+
+void Cached_value_pair_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    }));
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @_)" }));
+
+    ecs_fini(world);
+}
