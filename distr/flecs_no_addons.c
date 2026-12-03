@@ -25519,6 +25519,13 @@ int flecs_term_finalize(
         return -1;
     }
 
+    if (ctx->query && ECS_IS_VALUE_PAIR(term->id) &&
+        (second->id & EcsIsVariable))
+    {
+        flecs_query_validator_error(ctx, "value pair target must be a constant");
+        return -1;
+    }
+
     ecs_entity_t first_id = ECS_TERM_REF_ID(first);
     ecs_entity_t second_id = ECS_TERM_REF_ID(second);
     ecs_entity_t src_id = ECS_TERM_REF_ID(src);

@@ -178,6 +178,8 @@ void Validator_validate_scope_close_w_this_src(void);
 void Validator_validate_too_many_vars(void);
 void Validator_validate_terms_and_expr_too_many_terms(void);
 void Validator_validate_oneof_invalid_target_w_terms(void);
+void Validator_validate_value_pair_wildcard_target(void);
+void Validator_validate_value_pair_any_target(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -1973,6 +1975,10 @@ void Cached_delete_table_w_on_table_delete_observer_creating_tables(void);
 void Cached_create_cached_query_while_readonly(void);
 void Cached_create_uncached_query_while_readonly(void);
 void Cached_up_fields_w_this_constrained(void);
+void Cached_value_pair_wildcard(void);
+void Cached_value_pair_wildcard_no_detect_changes(void);
+void Cached_value_pair_any_no_detect_changes(void);
+void Cached_value_pair_wildcard_cache_all_no_detect_changes(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -3729,6 +3735,14 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_oneof_invalid_target_w_terms",
         Validator_validate_oneof_invalid_target_w_terms
+    },
+    {
+        "validate_value_pair_wildcard_target",
+        Validator_validate_value_pair_wildcard_target
+    },
+    {
+        "validate_value_pair_any_target",
+        Validator_validate_value_pair_any_target
     }
 };
 
@@ -10803,6 +10817,22 @@ bake_test_case Cached_testcases[] = {
     {
         "up_fields_w_this_constrained",
         Cached_up_fields_w_this_constrained
+    },
+    {
+        "value_pair_wildcard",
+        Cached_value_pair_wildcard
+    },
+    {
+        "value_pair_wildcard_no_detect_changes",
+        Cached_value_pair_wildcard_no_detect_changes
+    },
+    {
+        "value_pair_any_no_detect_changes",
+        Cached_value_pair_any_no_detect_changes
+    },
+    {
+        "value_pair_wildcard_cache_all_no_detect_changes",
+        Cached_value_pair_wildcard_cache_all_no_detect_changes
     }
 };
 
@@ -15126,7 +15156,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        169,
+        171,
         Validator_testcases
     },
     {
@@ -15242,7 +15272,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        172,
+        176,
         Cached_testcases
     },
     {

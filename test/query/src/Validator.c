@@ -4361,3 +4361,43 @@ void Validator_validate_oneof_invalid_target_w_terms(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_value_pair_wildcard_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @*)" }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheNone
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheNone,
+        .flags = EcsQueryDetectChanges
+    }));
+
+    ecs_fini(world);
+}
+
+void Validator_validate_value_pair_any_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @_)" }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @_)",
+        .cache_kind = EcsQueryCacheNone
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @_)",
+        .cache_kind = EcsQueryCacheNone,
+        .flags = EcsQueryDetectChanges
+    }));
+
+    ecs_fini(world);
+}
