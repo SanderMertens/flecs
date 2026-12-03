@@ -1123,6 +1123,7 @@ void Variables_same_src_tgt_var_w_fixed_first_id_matching_var_id(void);
 void Variables_same_this_src_tgt_w_fixed_first_id_matching_var_id(void);
 void Variables_pair_w_var_tgt_after_tgt_delete(void);
 void Variables_var_first_any_src_skips_id_flags(void);
+void Variables_set_var_on_query_without_terms(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -7466,6 +7467,10 @@ bake_test_case Variables_testcases[] = {
     {
         "var_first_any_src_skips_id_flags",
         Variables_var_first_any_src_skips_id_flags
+    },
+    {
+        "set_var_on_query_without_terms",
+        Variables_set_var_on_query_without_terms
     }
 };
 
@@ -15189,7 +15194,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        235,
+        236,
         Variables_testcases,
         1,
         Variables_params
