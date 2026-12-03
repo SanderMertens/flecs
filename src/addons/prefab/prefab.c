@@ -50,7 +50,7 @@ static void flecs_on_add_prefab(ecs_iter_t *it) {
 
         ecs_component_record_t *cr = flecs_components_get(
             world, ecs_childof(p));
-        if (cr && (cr->flags & EcsIdOrderedChildren)) {
+        if (cr) {
             flecs_ordered_children_set_prefab(world, cr);
         }
 

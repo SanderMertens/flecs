@@ -1367,7 +1367,8 @@
                 "clone_child_delete_clone",
                 "clone_child_delete_parent",
                 "clone_child_fini",
-                "clone_child_w_parent_component_sibling_remove_parent"
+                "clone_child_w_parent_component_sibling_remove_parent",
+                "add_ordered_children_after_prefab_w_children"
             ]
         }, {
             "id": "Has",
