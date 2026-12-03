@@ -7055,13 +7055,18 @@ const ecs_entity_t* flecs_bulk_new(
             /* Find component in storage type */
             ecs_entity_t id = component_ids->array[c_i];
             ecs_component_record_t *cr = flecs_components_get(world, id);
-            ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-            const ecs_type_info_t *ti = cr->type_info;
-            if (!ti) {
-                ecs_assert(ti != NULL, ECS_INVALID_PARAMETER, 
-                    "component '%s' passed to bulk_new() at index %d is a "
-                        "tag/zero sized",
-                            flecs_errstr(ecs_id_str(world, id)), c_i);
+            const ecs_table_record_t *tr = cr ?
+                flecs_component_get_table(cr, table) : NULL;
+            const ecs_type_info_t *ti = cr ? cr->type_info : NULL;
+            if (!ti || (!tr && !(cr->flags & EcsIdDontFragment)) ||
+                (!(cr->flags & EcsIdSparse) &&
+                    (tr->column == -1 || tr->count != 1)))
+            {
+                ecs_throw(ECS_INVALID_PARAMETER, "component '%s' passed to "
+                    "bulk_new() at index %d is not a component of the table",
+                        flecs_errstr(ecs_id_str(world, id)), c_i);
+error:
+                continue;
             }
 
             int32_t size = ti->size;
@@ -7087,21 +7092,7 @@ const ecs_entity_t* flecs_bulk_new(
                 }
 
             } else {
-                const ecs_table_record_t *tr = 
-                    flecs_component_get_table(cr, table);
-                ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(tr->column != -1, ECS_INVALID_PARAMETER, 
-                    "component '%s' passed to bulk_new() at index %d is a "
-                        "tag/zero sized",
-                            flecs_errstr(ecs_id_str(world, id)), c_i);
-                ecs_assert(tr->count == 1, ECS_INVALID_PARAMETER,
-                    "component '%s' passed to bulk_new() at index %d is "
-                    "invalid/a wildcard",
-                        flecs_errstr(ecs_id_str(world, id)), c_i);
-
-                int32_t index = tr->column;
-                ecs_column_t *column = &table->data.columns[index];
-                ecs_assert(size != 0, ECS_INTERNAL_ERROR, NULL);
+                ecs_column_t *column = &table->data.columns[tr->column];
                 ptr = ECS_ELEM(column->data, size, row);
 
                 ECS_TABLE_LOCK(world, table);

@@ -485,6 +485,7 @@ void New_w_Count_bulk_init_w_cmd_in_on_add_observer(void);
 void New_w_Count_bulk_init_tag_w_data(void);
 void New_w_Count_bulk_init_w_table_on_add_observer(void);
 void New_w_Count_bulk_init_w_table_sparse(void);
+void New_w_Count_bulk_init_w_data_for_id_not_in_table(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -5717,6 +5718,10 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_init_w_table_sparse",
         New_w_Count_bulk_init_w_table_sparse
+    },
+    {
+        "bulk_init_w_data_for_id_not_in_table",
+        New_w_Count_bulk_init_w_data_for_id_not_in_table
     }
 };
 
@@ -19015,7 +19020,7 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-        28,
+        29,
         New_w_Count_testcases
     },
     {

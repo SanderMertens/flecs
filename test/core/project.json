@@ -505,7 +505,8 @@
                 "bulk_init_w_cmd_in_on_add_observer",
                 "bulk_init_tag_w_data",
                 "bulk_init_w_table_on_add_observer",
-                "bulk_init_w_table_sparse"
+                "bulk_init_w_table_sparse",
+                "bulk_init_w_data_for_id_not_in_table"
             ]
         }, {
             "id": "Add",
