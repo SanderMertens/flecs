@@ -197,9 +197,10 @@ void ecs_set_stage_count(
 {
     flecs_poly_assert(world, ecs_world_t);
 
-    /* World must have at least one default stage */
-    ecs_assert(stage_count >= 1 || (world->flags & EcsWorldFini), 
-        ECS_INTERNAL_ERROR, NULL);
+    if (stage_count < 1 && !(world->flags & EcsWorldFini)) {
+        ecs_throw(ECS_INVALID_PARAMETER, "stage count must be at least 1");
+        return;
+    }
 
     const ecs_entity_t *lookup_path = NULL;
     if (world->stage_count >= 1) {
