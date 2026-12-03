@@ -1410,6 +1410,8 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #define flecs_query_impl(query) (ECS_CONST_CAST(ecs_query_impl_t*, query))
 
+#define EcsThisName             "this"
+
 #ifdef FLECS_QUERY_PLANS
 
 #if FLECS_QUERY_VARIABLE_COUNT_MAX > 64
@@ -1421,7 +1423,6 @@ typedef int16_t ecs_query_lbl_t;
 typedef ecs_flags64_t ecs_write_flags_t;
 
 #define EcsVarNone              ((ecs_var_id_t)-1)
-#define EcsThisName             "this"
 
 /* -- Variable types -- */
 typedef enum {

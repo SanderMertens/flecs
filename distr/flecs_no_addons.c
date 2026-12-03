@@ -1379,6 +1379,8 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #define flecs_query_impl(query) (ECS_CONST_CAST(ecs_query_impl_t*, query))
 
+#define EcsThisName             "this"
+
 /* Query run state */
 typedef struct {
     ecs_iter_t *it;                    /* Iterator */
