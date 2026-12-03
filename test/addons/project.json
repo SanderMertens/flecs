@@ -405,7 +405,8 @@
                 "get_pipeline_stats_wo_state",
                 "monitor_w_huge_time_scale",
                 "set_invalid_frame_settings",
-                "instantiate_prefab_w_stats_components"
+                "instantiate_prefab_w_stats_components",
+                "prune_stats_of_deleted_system"
             ]
         }, {
             "id": "Memory",
