@@ -11510,7 +11510,8 @@ void* ecs_field_at_w_size(
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,
         "use ecs_field to access fields for non-sparse components");
-    ecs_assert(it->row_fields & (1ull << index), ECS_INTERNAL_ERROR, NULL);
+    ecs_check(it->row_fields & (1ull << index), ECS_INVALID_PARAMETER,
+        "field %d has no data", index);
 
     ecs_entity_t src = it->sources[index];
     if (!src) {
