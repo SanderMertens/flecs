@@ -8307,3 +8307,24 @@ void Sparse_dont_fragment_emplace_exclusive_pair(void) {
 
     ecs_fini(world);
 }
+
+void Sparse_field_at_no_data_field(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .inout = EcsInOutNone }}
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_field_at(&it, Position, 0, 0);
+}
