@@ -116,8 +116,8 @@ static ecs_entity_t flecs_json_ensure_entity(
     ecs_entity_t e = 0;
     ecs_map_t *anonymous_ids = ctx;
 
-    if (flecs_name_is_id(name)) {
-        ecs_entity_t ser_id = strtoull(&name[1], NULL, 10);
+    ecs_entity_t ser_id;
+    if (flecs_name_to_id(name, ecs_os_strlen(name), &ser_id)) {
         if (!(uint32_t)ser_id ||
             (ser_id & ~(ECS_ENTITY_MASK | ECS_GENERATION_MASK)))
         {
