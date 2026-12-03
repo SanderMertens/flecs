@@ -86025,7 +86025,7 @@ static bool flecs_query_idsall_match(
     }
 
     if (!want_pair) {
-        return !ecs_id_is_wildcard(id);
+        return !(id & ECS_ID_FLAGS_MASK) && !ecs_id_is_wildcard(id);
     }
 
     if (id == ecs_pair(EcsChildOf, 0)) {
