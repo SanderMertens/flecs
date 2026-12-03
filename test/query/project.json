@@ -2246,7 +2246,8 @@
                 "var_written_member_neq_no_matches",
                 "var_written_member_neq_all_matches",
                 "invalid_member_src_and_from",
-                "this_member_var_zero_value_and_empty_table"
+                "this_member_var_zero_value_and_empty_table",
+                "scope_member_var_src_detect_changes"
             ]
         }, {
             "id": "Toggle",
