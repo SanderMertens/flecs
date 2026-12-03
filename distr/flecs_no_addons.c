@@ -23854,6 +23854,11 @@ static void* flecs_vec_alloc(
     const char *type_name)
 {
     (void)type_name;
+    int64_t bytes = (int64_t)size * elem_count;
+    if (bytes < 0 || bytes > INT32_MAX) {
+        ecs_abort(ECS_OUT_OF_RANGE, "vector allocation too large");
+    }
+
     if (elem_count) {
         if (allocator) {
             return flecs_alloc_w_dbg_info(
@@ -24007,10 +24012,11 @@ void ecs_vec_set_size(
         }
 
         int32_t max_count = size ? (INT32_MAX / size) : INT32_MAX;
-        ecs_assert(elem_count >= 0 && elem_count <= max_count,
-            ECS_OUT_OF_RANGE,
-            "vector with element size %d cannot hold %d elements",
-            size, elem_count);
+        if (elem_count < 0 || elem_count > max_count) {
+            ecs_abort(ECS_OUT_OF_RANGE,
+                "vector with element size %d cannot hold %d elements",
+                size, elem_count);
+        }
 
         int32_t new_count = flecs_next_pow_of_2(elem_count);
         if (new_count < 2) {
@@ -24139,16 +24145,18 @@ void ecs_vec_set_count_w_type_info(
             old_count - elem_count, ti);
     } else {
         if (elem_count > v->size) {
-            int32_t new_size = flecs_next_pow_of_2(elem_count);
-            const char *type_name = NULL;
-            void *array = flecs_vec_alloc(allocator, size, new_size, type_name);
+            ecs_vec_t dst = *v;
+            dst.array = NULL;
+            dst.count = dst.size = 0;
+            ecs_vec_set_size(allocator, &dst, size, elem_count);
             if (old_count) {
-                flecs_type_info_ctor_move_dtor(array, v->array, old_count, ti);
+                flecs_type_info_ctor_move_dtor(
+                    dst.array, v->array, old_count, ti);
             }
 
             flecs_vec_free(allocator, size, v->size, v->array);
-            v->array = array;
-            v->size = new_size;
+            v->array = dst.array;
+            v->size = dst.size;
         }
 
         flecs_type_info_ctor(ECS_ELEM(v->array, size, old_count),
