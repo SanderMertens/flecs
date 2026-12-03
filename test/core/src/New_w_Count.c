@@ -880,3 +880,27 @@ void New_w_Count_bulk_init_w_table_sparse(void) {
 
     ecs_fini(world);
 }
+
+void New_w_Count_bulk_init_w_data_for_id_not_in_table(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+    ecs_add_id(world, ecs_id(Position), EcsExclusive);
+
+    Position a[] = {{1, 2}, {3, 4}};
+    Position b[] = {{5, 6}, {7, 8}};
+
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 2,
+        .ids = {
+            ecs_pair(ecs_id(Position), TgtA),
+            ecs_pair(ecs_id(Position), TgtB)
+        },
+        .data = (void*[]){ a, b }
+    });
+}
