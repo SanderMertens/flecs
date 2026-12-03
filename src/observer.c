@@ -1515,6 +1515,7 @@ ecs_entity_t ecs_observer_init(
             "entity %s already is an observer, use ecs_observer_update() "
                 "to modify",
                     flecs_errstr(ecs_get_path(world, entity)));
+        (void)poly;
 
         ecs_observer_t *o = flecs_observer_init(world, entity, desc);
         if (!o) {

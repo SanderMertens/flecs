@@ -10433,11 +10433,11 @@ void Operators_or_inherited_and_self_column(void) {
 
     ECS_COMPONENT(world, Position);
     ECS_COMPONENT(world, Velocity);
-    ECS_TAG(world, Inh);
-    ecs_add_pair(world, Inh, EcsOnInstantiate, EcsInherit);
+    ECS_TAG(world, Shared);
+    ecs_add_pair(world, Shared, EcsOnInstantiate, EcsInherit);
 
     ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
-    ecs_add_id(world, base, Inh);
+    ecs_add_id(world, base, Shared);
     ecs_new_w_pair(world, EcsIsA, base);
 
     ecs_entity_t e = ecs_new(world);
@@ -10445,7 +10445,7 @@ void Operators_or_inherited_and_self_column(void) {
     ecs_set(world, e, Position, {3, 4});
 
     ecs_query_t *q = ecs_query(world, {
-        .expr = "Inh || Position",
+        .expr = "Shared || Position",
         .cache_kind = cache_kind
     });
     test_assert(q != NULL);
