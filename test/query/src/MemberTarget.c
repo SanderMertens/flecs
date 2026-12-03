@@ -4004,3 +4004,35 @@ void MemberTarget_this_member_var_zero_value_and_empty_table(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void MemberTarget_scope_member_var_src_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    ecs_entity_t C = ecs_component(world, {
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    register_types(world);
+
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!Foo, { Movement.value($z) }",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+
+    ecs_add(world, ecs_new(world), Movement);
+    ecs_entity_t z = ecs_new_w_id(world, C);
+    ecs_add(world, z, Movement);
+
+    ecs_query_changed(q);
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) { }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

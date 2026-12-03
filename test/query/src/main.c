@@ -2169,6 +2169,7 @@ void MemberTarget_var_written_member_neq_no_matches(void);
 void MemberTarget_var_written_member_neq_all_matches(void);
 void MemberTarget_invalid_member_src_and_from(void);
 void MemberTarget_this_member_var_zero_value_and_empty_table(void);
+void MemberTarget_scope_member_var_src_detect_changes(void);
 
 // Testsuite 'Toggle'
 void Toggle_setup(void);
@@ -11576,6 +11577,10 @@ bake_test_case MemberTarget_testcases[] = {
     {
         "this_member_var_zero_value_and_empty_table",
         MemberTarget_this_member_var_zero_value_and_empty_table
+    },
+    {
+        "scope_member_var_src_detect_changes",
+        MemberTarget_scope_member_var_src_detect_changes
     }
 };
 
@@ -15303,7 +15308,7 @@ static bake_test_suite suites[] = {
         "MemberTarget",
         MemberTarget_setup,
         NULL,
-        65,
+        66,
         MemberTarget_testcases,
         1,
         MemberTarget_params
