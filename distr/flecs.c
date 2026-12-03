@@ -25281,6 +25281,8 @@ ecs_entity_t ecs_cpp_new(
 
 #endif
 
+#include <math.h>
+
 #ifdef FLECS_FRAME
 
 static ecs_ftime_t flecs_insert_sleep(
@@ -25526,6 +25528,10 @@ void ecs_set_target_fps(
 {
     flecs_poly_assert(world, ecs_world_t);
     ecs_check(ecs_os_has_time(), ECS_MISSING_OS_API, NULL);
+    if (!(fps >= 0)) {
+        ecs_err("invalid target fps %f", (double)fps);
+        return;
+    }
 
     ecs_measure_frame_time(world, true);
     world->info.target_fps = fps;
@@ -25540,6 +25546,11 @@ void ecs_set_time_scale(
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
         "cannot set time scale while world is in readonly mode");
+    if (!(scale >= 0) || ecs_os_isinf((double)scale)) {
+        ecs_err("invalid time scale %f", (double)scale);
+        return;
+    }
+
     world->info.time_scale = scale;
 }
 
@@ -34346,8 +34357,6 @@ void flecs_stack_fini(
         } while ((cur = next));
     }
 }
-
-#include <math.h> // isnan, isinf
 
 /**
  *  stm32tpl --  STM32 C++ Template Peripheral Library
@@ -77607,7 +77616,7 @@ static void MonitorStats(ecs_iter_t *it) {
     EcsStatsHeader *hdr = ecs_field_w_size(it, ecs_field_size(it, 0), 0);
 
     ecs_ftime_t elapsed = hdr->elapsed;
-    hdr->elapsed += it->delta_time;
+    hdr->elapsed += it->delta_time < 1 ? it->delta_time : 1;
 
     int32_t t_last = (int32_t)(elapsed * 60);
     int32_t t_next = (int32_t)(hdr->elapsed * 60);

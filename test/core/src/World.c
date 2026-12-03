@@ -4824,3 +4824,17 @@ void World_bulk_init_while_readonly(void) {
         .ids = { Tag }
     });
 }
+
+void World_set_invalid_frame_settings(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_set_target_fps(world, -1);
+    ecs_set_time_scale(world, -1);
+
+    const ecs_world_info_t *info = ecs_get_world_info(world);
+    test_flt(info->target_fps, 0);
+    test_flt(info->time_scale, 1);
+
+    ecs_fini(world);
+}

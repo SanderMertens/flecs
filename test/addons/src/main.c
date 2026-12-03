@@ -373,6 +373,7 @@ void Stats_system_time_spent_reset_each_frame(void);
 void Stats_system_time_spent_change_threads(void);
 void Stats_progress_stats_w_threads(void);
 void Stats_get_pipeline_stats_wo_state(void);
+void Stats_monitor_w_huge_time_scale(void);
 
 // Testsuite 'Memory'
 void Memory_query_memory_no_cache(void);
@@ -2087,6 +2088,10 @@ bake_test_case Stats_testcases[] = {
     {
         "get_pipeline_stats_wo_state",
         Stats_get_pipeline_stats_wo_state
+    },
+    {
+        "monitor_w_huge_time_scale",
+        Stats_monitor_w_huge_time_scale
     }
 };
 
@@ -3419,7 +3424,7 @@ static bake_test_suite suites[] = {
         "Stats",
         NULL,
         NULL,
-        18,
+        19,
         Stats_testcases
     },
     {
