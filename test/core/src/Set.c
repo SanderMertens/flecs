@@ -909,3 +909,23 @@ void Set_set_w_on_add_adding_other_w_stage(void) {
 
     ecs_fini(world);
 }
+
+static void Set_on_set_noop(ecs_iter_t *it) {
+    (void)it;
+}
+
+void Set_modified_inherited_component(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_set_hooks(world, Position, { .on_set = Set_on_set_noop });
+
+    ecs_entity_t base = ecs_insert(world, ecs_value(Position, {1, 2}));
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_modified(world, inst, Position);
+}
