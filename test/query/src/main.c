@@ -1365,6 +1365,7 @@ void Transitive_isa_prefab_match_prefab_flag(void);
 void Transitive_isa_prefab_match_prefab_term(void);
 void Transitive_isa_disabled_match_disabled_flag(void);
 void Transitive_isa_disabled_match_disabled_term(void);
+void Transitive_transitive_cycle(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_setup(void);
@@ -8404,6 +8405,10 @@ bake_test_case Transitive_testcases[] = {
     {
         "isa_disabled_match_disabled_term",
         Transitive_isa_disabled_match_disabled_term
+    },
+    {
+        "transitive_cycle",
+        Transitive_transitive_cycle
     }
 };
 
@@ -15127,7 +15132,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        73,
+        74,
         Transitive_testcases
     },
     {
