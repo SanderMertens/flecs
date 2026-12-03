@@ -12,11 +12,14 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #ifdef FLECS_QUERY_PLANS
 
+#if FLECS_QUERY_VARIABLE_COUNT_MAX > 64
+#error "FLECS_QUERY_VARIABLE_COUNT_MAX must not exceed 64"
+#endif
+
 typedef uint8_t ecs_var_id_t;
 typedef int16_t ecs_query_lbl_t;
 typedef ecs_flags64_t ecs_write_flags_t;
 
-#define EcsQueryMaxVarCount     (64)
 #define EcsVarNone              ((ecs_var_id_t)-1)
 #define EcsThisName             "this"
 

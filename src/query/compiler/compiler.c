@@ -369,6 +369,12 @@ static int flecs_query_discover_vars(
     /* Always include spot for This variable, even if query doesn't use it */
     var_count ++;
 
+    if ((var_count + anonymous_count) > FLECS_QUERY_VARIABLE_COUNT_MAX) {
+        ecs_err("query has too many (%d) variables (maximum is %d)",
+            var_count + anonymous_count, FLECS_QUERY_VARIABLE_COUNT_MAX);
+        goto error;
+    }
+
     ecs_query_var_t *query_vars = &flecs_this_array;
     if ((var_count + anonymous_count) > 1) {
         query_vars = flecs_alloc(&stage->allocator,
@@ -382,13 +388,6 @@ static int flecs_query_discover_vars(
     ECS_BIT_COND(query->pub.flags, EcsQueryHasTableThisVar,
         !entity_before_table_this);
     query->var_size = var_count + anonymous_count;
-
-    if (query->var_size > EcsQueryMaxVarCount) {
-        ecs_err(
-            "query has too many (%d) variables (maximum is %d)",
-            query->var_size, EcsQueryMaxVarCount);
-        goto error;
-    }
 
     char **var_names;
     if (query_vars != &flecs_this_array) {

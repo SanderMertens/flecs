@@ -638,7 +638,7 @@
 
 #ifdef FLECS_QUERY_PLANS
 /** @def FLECS_QUERY_VARIABLE_COUNT_MAX
- * Maximum number of query variables per query. Should not exceed 128. */
+ * Maximum number of query variables per query. Should not exceed 64. */
 #ifndef FLECS_QUERY_VARIABLE_COUNT_MAX
 #define FLECS_QUERY_VARIABLE_COUNT_MAX 64
 #endif
