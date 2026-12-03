@@ -1295,3 +1295,45 @@ void Table_empty_flag_on_delete_delete_children(void) {
 
     ecs_fini(world);
 }
+
+void Table_add_id_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_table_add_id(world, NULL, Foo);
+}
+
+void Table_remove_id_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_table_t *table = ecs_table_add_id(world, NULL, Foo);
+    test_assert(table != NULL);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_table_remove_id(world, table, Foo);
+}
+
+void Table_find_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_table_find(world, &Foo, 1);
+}

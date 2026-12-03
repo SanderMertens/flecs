@@ -45946,6 +45946,10 @@ ecs_table_t* ecs_table_add_id(
     ecs_table_t *table,
     ecs_id_t id)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_table_diff_t diff;
     table = table ? table : &world->store.root;
     return flecs_table_traverse_add(world, table, &id, &diff);
@@ -45956,6 +45960,10 @@ ecs_table_t* ecs_table_remove_id(
     ecs_table_t *table,
     ecs_id_t id)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_table_diff_t diff;
     table = table ? table : &world->store.root;
     return flecs_table_traverse_remove(world, table, &id, &diff);
@@ -45966,6 +45974,10 @@ ecs_table_t* ecs_table_find(
     const ecs_id_t *ids,
     int32_t id_count)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_type_t type = {
         .array = ECS_CONST_CAST(ecs_id_t*, ids),
         .count = id_count
