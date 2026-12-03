@@ -31,11 +31,9 @@ static ecs_size_t flecs_ballocator_memory_get(
     (void)allocator;
 
 #ifndef FLECS_USE_OS_ALLOC
-    ecs_block_allocator_chunk_header_t *chunk = allocator->head;
-
-    while (chunk) {
-        result += allocator->chunk_size;
-        chunk = chunk->next;
+    ecs_block_allocator_block_t *block = allocator->block_head;
+    for (; block; block = block->next) {
+        result += allocator->block_size;
     }
 #endif
 

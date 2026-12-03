@@ -426,7 +426,8 @@
                 "toggle_bitset_memory",
                 "wildcard_observer_memory",
                 "entity_range_memory",
-                "world_memory_collection_time"
+                "world_memory_collection_time",
+                "allocator_memory_counts_used_blocks"
             ]
         }, {
             "id": "Run",

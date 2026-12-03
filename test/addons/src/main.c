@@ -397,6 +397,7 @@ void Memory_toggle_bitset_memory(void);
 void Memory_wildcard_observer_memory(void);
 void Memory_entity_range_memory(void);
 void Memory_world_memory_collection_time(void);
+void Memory_allocator_memory_counts_used_blocks(void);
 
 // Testsuite 'Run'
 void Run_setup(void);
@@ -2189,6 +2190,10 @@ bake_test_case Memory_testcases[] = {
     {
         "world_memory_collection_time",
         Memory_world_memory_collection_time
+    },
+    {
+        "allocator_memory_counts_used_blocks",
+        Memory_allocator_memory_counts_used_blocks
     }
 };
 
@@ -3481,7 +3486,7 @@ static bake_test_suite suites[] = {
         "Memory",
         NULL,
         NULL,
-        15,
+        16,
         Memory_testcases
     },
     {
