@@ -881,6 +881,27 @@ void New_w_Count_bulk_init_w_table_sparse(void) {
     ecs_fini(world);
 }
 
+void New_w_Count_bulk_init_w_table_from_table_find_w_with(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ecs_add_pair(world, TagA, EcsWith, TagB);
+
+    ecs_table_t *table = ecs_table_find(world, &TagA, 1);
+    test_assert(table != NULL);
+
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 1,
+        .table = table
+    });
+    test_assert(ids != NULL);
+    test_assert(ecs_has(world, ids[0], TagA));
+    test_assert(ecs_has(world, ids[0], TagB));
+
+    ecs_fini(world);
+}
+
 void New_w_Count_bulk_init_w_data_for_id_not_in_table(void) {
     install_test_abort();
 
