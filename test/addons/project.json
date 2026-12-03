@@ -138,7 +138,8 @@
                 "system_init_fail_w_entity",
                 "custom_pipeline_optional_system_term",
                 "run_pipeline_wo_state",
-                "run_pipeline_after_update_invalid_query"
+                "run_pipeline_after_update_invalid_query",
+                "run_pipeline_from_system_w_task_threads"
             ]
         }, {
             "id": "SystemMisc",
