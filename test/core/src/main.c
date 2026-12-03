@@ -810,6 +810,7 @@ void Sparse_dont_fragment_tag_w_cyclic_with(void);
 void Sparse_dont_fragment_pair_w_cyclic_with(void);
 void Sparse_dont_fragment_emplace_pair_get_target(void);
 void Sparse_dont_fragment_emplace_exclusive_pair(void);
+void Sparse_dont_fragment_exclusive_remove_stale_tgt(void);
 void Sparse_field_at_no_data_field(void);
 
 // Testsuite 'NonFragmentingChildOf'
@@ -7003,6 +7004,10 @@ bake_test_case Sparse_testcases[] = {
     {
         "dont_fragment_emplace_exclusive_pair",
         Sparse_dont_fragment_emplace_exclusive_pair
+    },
+    {
+        "dont_fragment_exclusive_remove_stale_tgt",
+        Sparse_dont_fragment_exclusive_remove_stale_tgt
     },
     {
         "field_at_no_data_field",
@@ -19093,7 +19098,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        257,
+        258,
         Sparse_testcases,
         1,
         Sparse_params
