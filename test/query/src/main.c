@@ -177,6 +177,7 @@ void Validator_from_op_w_pair(void);
 void Validator_validate_scope_close_w_this_src(void);
 void Validator_validate_too_many_vars(void);
 void Validator_validate_terms_and_expr_too_many_terms(void);
+void Validator_validate_unresolved_by_name_not_pred(void);
 void Validator_validate_oneof_invalid_target_w_terms(void);
 void Validator_validate_value_pair_wildcard_target(void);
 void Validator_validate_value_pair_any_target(void);
@@ -3737,6 +3738,10 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_terms_and_expr_too_many_terms",
         Validator_validate_terms_and_expr_too_many_terms
+    },
+    {
+        "validate_unresolved_by_name_not_pred",
+        Validator_validate_unresolved_by_name_not_pred
     },
     {
         "validate_oneof_invalid_target_w_terms",
@@ -15186,7 +15191,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        171,
+        172,
         Validator_testcases
     },
     {
