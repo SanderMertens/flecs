@@ -33886,16 +33886,15 @@ static bool flecs_sparse_remove_id(
         uint64_t *ids = ecs_vec_first_t(&sparse->dense, uint64_t);
         ecs_assert(ids[dense] == id, ECS_INVALID_PARAMETER, NULL);
         ids[dense] = ECS_GENERATION_INC(id);
-        if (dense >= sparse->count) {
-            return false;
-        }
     }
 
-    if (dense < sparse->count) {
-        int32_t last = -- sparse->count;
-        if (dense != last) {
-            flecs_sparse_swap_dense(sparse, page, dense, last);
-        }
+    if (dense >= sparse->count) {
+        return false;
+    }
+
+    int32_t last = -- sparse->count;
+    if (dense != last) {
+        flecs_sparse_swap_dense(sparse, page, dense, last);
     }
 
     if (sparse->size) {
