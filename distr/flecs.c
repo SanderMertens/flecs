@@ -88363,16 +88363,16 @@ bool flecs_query_pred_eq(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    uint64_t written = ctx->written[ctx->op_index]; (void)written;
-    ecs_assert(flecs_ref_is_written(op, &op->second, EcsQuerySecond, written),
-        ECS_INTERNAL_ERROR, 
-            "invalid instruction sequence: uninitialized eq operand");
-
     if ((flecs_query_ref_flags(op->flags, EcsQuerySecond) & EcsQueryIsEntity) &&
         !flecs_entities_is_alive(ctx->world, op->second.entity))
     {
         return false;
     }
+
+    uint64_t written = ctx->written[ctx->op_index]; (void)written;
+    ecs_assert(flecs_ref_is_written(op, &op->second, EcsQuerySecond, written),
+        ECS_INTERNAL_ERROR, 
+            "invalid instruction sequence: uninitialized eq operand");
 
     ecs_table_range_t r = flecs_query_get_range(
         op, &op->second, EcsQuerySecond, ctx);
@@ -88578,16 +88578,16 @@ bool flecs_query_pred_neq(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    uint64_t written = ctx->written[ctx->op_index]; (void)written;
-    ecs_assert(flecs_ref_is_written(op, &op->second, EcsQuerySecond, written),
-        ECS_INTERNAL_ERROR, 
-            "invalid instruction sequence: uninitialized neq operand");
-
     if ((flecs_query_ref_flags(op->flags, EcsQuerySecond) & EcsQueryIsEntity) &&
         !flecs_entities_is_alive(ctx->world, op->second.entity))
     {
         return !redo;
     }
+
+    uint64_t written = ctx->written[ctx->op_index]; (void)written;
+    ecs_assert(flecs_ref_is_written(op, &op->second, EcsQuerySecond, written),
+        ECS_INTERNAL_ERROR, 
+            "invalid instruction sequence: uninitialized neq operand");
 
     ecs_table_range_t r = flecs_query_get_range(
         op, &op->second, EcsQuerySecond, ctx);
