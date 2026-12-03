@@ -181,7 +181,8 @@
                 "from_op_w_pair",
                 "validate_scope_close_w_this_src",
                 "validate_too_many_vars",
-                "validate_terms_and_expr_too_many_terms"
+                "validate_terms_and_expr_too_many_terms",
+                "validate_unresolved_by_name_not_pred"
             ]
         }, {
             "id": "Parser",

@@ -4343,3 +4343,33 @@ void Validator_validate_terms_and_expr_too_many_terms(void) {
     ecs_os_free(expr);
     ecs_fini(world);
 }
+
+void Validator_validate_unresolved_by_name_not_pred(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Foo(Unknown|up)",
+        .flags = EcsQueryAllowUnresolvedByName
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Rel(Unknown, _)",
+        .flags = EcsQueryAllowUnresolvedByName
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "ChildOf(x, p)",
+        .flags = EcsQueryAllowUnresolvedByName
+    }));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "$this == Unknown",
+        .flags = EcsQueryAllowUnresolvedByName
+    });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
