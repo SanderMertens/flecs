@@ -532,6 +532,15 @@ void Http_invalid_send_queue_wait(void);
 void Http_send_queue_wait_over_1s(void);
 void Http_cached_reply_status_after_purge(void);
 void Http_in_process_request_locks_cache(void);
+void Http_slow_client_does_not_block_others(void);
+void Http_unread_reply_does_not_block_others(void);
+void Http_invalid_request_closes_connection(void);
+void Http_unsupported_method_closes_connection(void);
+void Http_half_closed_request_closes_connection(void);
+void Http_slow_client_closed_after_deadline(void);
+void Http_unread_reply_closed_after_deadline(void);
+void Http_stop_closes_connection_with_pending_request(void);
+void Http_connections_over_cap_are_served(void);
 void Http_fini_in_request(void);
 
 // Testsuite 'Rest'
@@ -2686,6 +2695,42 @@ bake_test_case Http_testcases[] = {
         Http_in_process_request_locks_cache
     },
     {
+        "slow_client_does_not_block_others",
+        Http_slow_client_does_not_block_others
+    },
+    {
+        "unread_reply_does_not_block_others",
+        Http_unread_reply_does_not_block_others
+    },
+    {
+        "invalid_request_closes_connection",
+        Http_invalid_request_closes_connection
+    },
+    {
+        "unsupported_method_closes_connection",
+        Http_unsupported_method_closes_connection
+    },
+    {
+        "half_closed_request_closes_connection",
+        Http_half_closed_request_closes_connection
+    },
+    {
+        "slow_client_closed_after_deadline",
+        Http_slow_client_closed_after_deadline
+    },
+    {
+        "unread_reply_closed_after_deadline",
+        Http_unread_reply_closed_after_deadline
+    },
+    {
+        "stop_closes_connection_with_pending_request",
+        Http_stop_closes_connection_with_pending_request
+    },
+    {
+        "connections_over_cap_are_served",
+        Http_connections_over_cap_are_served
+    },
+    {
         "fini_in_request",
         Http_fini_in_request
     }
@@ -3532,7 +3577,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        20,
+        29,
         Http_testcases
     },
     {
