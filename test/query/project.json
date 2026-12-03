@@ -3048,7 +3048,8 @@
                 "order_empty_table_only_2_tables",
                 "sort_w_or_term_before_order_by_term",
                 "sort_after_set_shared_component",
-                "sort_w_scope_term"
+                "sort_w_scope_term",
+                "order_by_or_term"
             ]
         }, {
             "id": "OrderByEntireTable",
