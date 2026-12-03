@@ -250,8 +250,9 @@ FLECS_SCRIPT_SMOOTHSTEP(double)
         double max = *(double*)argv[2].ptr;\
         type *r = result->ptr;\
         for (int i = 0; i < elem_count; i ++) {\
-            r[i] = (v[i] < min) ? (min >= hi ? hi : (type)min)\
-                 : (v[i] > max) ? (max <= lo ? lo : (type)max)\
+            double x = (double)v[i];\
+            r[i] = (x < min) ? (min >= (double)(hi) ? (type)(hi) : (type)min)\
+                 : (x > max) ? (max <= (double)(lo) ? (type)(lo) : (type)max)\
                  : v[i];\
         }\
     }

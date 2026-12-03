@@ -269,7 +269,7 @@ void ecs_set_time_scale(
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
         "cannot set time scale while world is in readonly mode");
-    if (!(scale >= 0) || ecs_os_isinf(scale)) {
+    if (!(scale >= 0) || ecs_os_isinf((double)scale)) {
         ecs_err("invalid time scale %f", (double)scale);
         return;
     }
