@@ -464,3 +464,21 @@ void Stats_progress_stats_w_threads(void) {
 
     ecs_fini(world);
 }
+
+void Stats_get_pipeline_stats_wo_state(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_entity_t e = ecs_new_w(world, EcsPipeline);
+
+    ecs_pipeline_stats_t stats = {0};
+    test_bool(ecs_pipeline_stats_get(world, e, &stats), false);
+
+    ecs_progress(world, 1);
+    ecs_progress(world, 1);
+
+    ecs_fini(world);
+}

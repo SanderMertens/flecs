@@ -3740,3 +3740,41 @@ void Pipeline_custom_pipeline_optional_system_term(void) {
 
     ecs_fini(world);
 }
+
+void Pipeline_run_pipeline_wo_state(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, 0);
+
+    ecs_entity_t e = ecs_new_w(world, EcsPipeline);
+
+    ecs_log_set_level(-4);
+    ecs_run_pipeline(world, e, 0);
+    test_int(sys_a_invoked, 0);
+
+    ecs_fini(world);
+}
+
+void Pipeline_run_pipeline_after_update_invalid_query(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, 0);
+
+    ecs_entity_t p = ecs_pipeline(world, {
+        .query.terms = {{ EcsSystem }}
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(0 == ecs_pipeline_update(world, p, &(ecs_pipeline_desc_t){
+        .query.expr = "Foo("
+    }));
+
+    ecs_run_pipeline(world, p, 0);
+    test_int(sys_a_invoked, 0);
+
+    ecs_fini(world);
+}
