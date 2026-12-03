@@ -10347,3 +10347,51 @@ void Operators_or_w_trivial_terms_and_up_term(void) {
 
     ecs_fini(world);
 }
+
+void Operators_not_var_not_written_after_not(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t e1 = ecs_entity(world, { .name = "e1" });
+    ecs_add(world, e1, Foo);
+    ecs_entity_t e2 = ecs_entity(world, { .name = "e2" });
+    ecs_add(world, e2, Foo);
+    ecs_add_pair(world, e2, Rel, e2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!(Rel, $this), Foo",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_assert(it.count > 0);
+    }
+    ecs_query_fini(q);
+
+    q = ecs_query(world, {
+        .expr = "!Rel($x, $this), ?Foo",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+    it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) { }
+    ecs_query_fini(q);
+
+    q = ecs_query(world, {
+        .expr = "!$y, $y ~= \"e\"",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+    int32_t y = ecs_query_find_var(q, "y");
+    it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_assert(ecs_is_alive(world, ecs_iter_get_var(&it, y)));
+    }
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
