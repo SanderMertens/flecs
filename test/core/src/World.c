@@ -4785,6 +4785,15 @@ void World_delete_empty_tables_return_value(void) {
     ecs_fini(world);
 }
 
+void World_set_stage_count_0(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_set_stage_count(world, 0);
+}
+
 void World_add_to_world_while_readonly(void) {
     install_test_abort();
 

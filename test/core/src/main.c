@@ -3297,6 +3297,7 @@ void World_delete_empty_tables_w_offset(void);
 void World_delete_empty_tables_w_offset_out_of_range(void);
 void World_delete_empty_tables_w_offset_wrap_around(void);
 void World_delete_empty_tables_return_value(void);
+void World_set_stage_count_0(void);
 void World_add_to_world_while_readonly(void);
 void World_bulk_init_while_readonly(void);
 
@@ -16809,6 +16810,10 @@ bake_test_case World_testcases[] = {
         World_delete_empty_tables_return_value
     },
     {
+        "set_stage_count_0",
+        World_set_stage_count_0
+    },
+    {
         "add_to_world_while_readonly",
         World_add_to_world_while_readonly
     },
@@ -19323,7 +19328,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        194,
+        195,
         World_testcases
     },
     {
