@@ -544,3 +544,17 @@ void Memory_world_memory_collection_time(void) {
 
     ecs_fini(world);
 }
+
+void Memory_allocator_memory_counts_used_blocks(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    for (int i = 0; i < 1000; i ++) {
+        ecs_add_id(world, e, ecs_new(world));
+    }
+
+    ecs_allocator_memory_t mem = ecs_allocator_memory_get(world);
+    test_assert(mem.bytes_component_record >= 1000 * 8);
+
+    ecs_fini(world);
+}
