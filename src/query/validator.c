@@ -1456,7 +1456,7 @@ static int flecs_query_query_populate_terms(
             &flecs_query_impl(q)->stage->allocator, token_buffer_size);
 
         if (flecs_terms_parse_at(world, name, expr, expr, NULL, token_buffer,
-            token_buffer_size, &q->terms[term_count], &term_count))
+            token_buffer_size, q->terms, &term_count))
         {
             flecs_free(&stage->allocator, token_buffer_size, token_buffer);
             goto error;
