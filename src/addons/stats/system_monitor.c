@@ -17,12 +17,6 @@ static ECS_CTOR(EcsSystemStats, ptr, {
     ecs_map_init(&ptr->stats, NULL);
 })
 
-static ECS_COPY(EcsSystemStats, dst, src, {
-    (void)dst;
-    (void)src;
-    ecs_abort(ECS_INVALID_OPERATION, "cannot copy system stats component");
-})
-
 static ECS_MOVE(EcsSystemStats, dst, src, {
     flecs_stats_map_fini(&dst->stats, NULL);
     ecs_os_memcpy_t(dst, src, EcsSystemStats);
@@ -50,7 +44,7 @@ void FlecsSystemMonitorImport(
 
     ecs_set_hooks(world, EcsSystemStats, {
         .ctor = ecs_ctor(EcsSystemStats),
-        .copy = ecs_copy(EcsSystemStats),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL,
         .move = ecs_move(EcsSystemStats),
         .dtor = ecs_dtor(EcsSystemStats)
     });
@@ -67,6 +61,7 @@ void FlecsSystemMonitorImport(
         .query_component_id = EcsSystem
     };
 
+    ecs_add_pair(world, ecs_id(EcsSystemStats), EcsOnInstantiate, EcsDontInherit);
     flecs_stats_api_import(world, &api);
 }
 

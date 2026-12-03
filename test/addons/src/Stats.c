@@ -496,3 +496,24 @@ void Stats_monitor_w_huge_time_scale(void) {
 
     ecs_fini(world);
 }
+
+void Stats_instantiate_prefab_w_stats_components(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_entity_t system_stats = ecs_lookup(world, "flecs.stats.SystemStats");
+    ecs_entity_t pipeline_stats = ecs_lookup(world, "flecs.stats.PipelineStats");
+    test_assert(system_stats != 0);
+    test_assert(pipeline_stats != 0);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_id(world, p, system_stats);
+    ecs_add_id(world, p, pipeline_stats);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    test_bool(false, ecs_has_id(world, i, system_stats));
+    test_bool(false, ecs_has_id(world, i, pipeline_stats));
+
+    ecs_fini(world);
+}
