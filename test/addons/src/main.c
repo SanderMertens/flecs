@@ -131,6 +131,8 @@ void Pipeline_write_wildcard_w_fixed_src_term_merge_next_system(void);
 void Pipeline_system_tag_wo_poly(void);
 void Pipeline_system_init_fail_w_entity(void);
 void Pipeline_custom_pipeline_optional_system_term(void);
+void Pipeline_run_pipeline_wo_state(void);
+void Pipeline_run_pipeline_after_update_invalid_query(void);
 
 // Testsuite 'SystemMisc'
 void SystemMisc_invalid_not_without_id(void);
@@ -370,6 +372,7 @@ void Stats_system_time_spent_single_threaded_w_threads(void);
 void Stats_system_time_spent_reset_each_frame(void);
 void Stats_system_time_spent_change_threads(void);
 void Stats_progress_stats_w_threads(void);
+void Stats_get_pipeline_stats_wo_state(void);
 
 // Testsuite 'Memory'
 void Memory_query_memory_no_cache(void);
@@ -1178,6 +1181,14 @@ bake_test_case Pipeline_testcases[] = {
     {
         "custom_pipeline_optional_system_term",
         Pipeline_custom_pipeline_optional_system_term
+    },
+    {
+        "run_pipeline_wo_state",
+        Pipeline_run_pipeline_wo_state
+    },
+    {
+        "run_pipeline_after_update_invalid_query",
+        Pipeline_run_pipeline_after_update_invalid_query
     }
 };
 
@@ -2071,6 +2082,10 @@ bake_test_case Stats_testcases[] = {
     {
         "progress_stats_w_threads",
         Stats_progress_stats_w_threads
+    },
+    {
+        "get_pipeline_stats_wo_state",
+        Stats_get_pipeline_stats_wo_state
     }
 };
 
@@ -3322,7 +3337,7 @@ static bake_test_suite suites[] = {
         "Pipeline",
         NULL,
         NULL,
-        100,
+        102,
         Pipeline_testcases
     },
     {
@@ -3399,7 +3414,7 @@ static bake_test_suite suites[] = {
         "Stats",
         NULL,
         NULL,
-        17,
+        18,
         Stats_testcases
     },
     {

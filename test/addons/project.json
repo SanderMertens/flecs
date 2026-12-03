@@ -136,7 +136,9 @@
                 "write_wildcard_w_fixed_src_term_merge_next_system",
                 "system_tag_wo_poly",
                 "system_init_fail_w_entity",
-                "custom_pipeline_optional_system_term"
+                "custom_pipeline_optional_system_term",
+                "run_pipeline_wo_state",
+                "run_pipeline_after_update_invalid_query"
             ]
         }, {
             "id": "SystemMisc",
@@ -397,7 +399,8 @@
                 "system_time_spent_single_threaded_w_threads",
                 "system_time_spent_reset_each_frame",
                 "system_time_spent_change_threads",
-                "progress_stats_w_threads"
+                "progress_stats_w_threads",
+                "get_pipeline_stats_wo_state"
             ]
         }, {
             "id": "Memory",
