@@ -1393,6 +1393,10 @@ void Input_emit_result(void);
 void Input_emit_result_stopped(void);
 void Input_click_not_lost_when_template_input_changes(void);
 void Input_click_not_lost_after_native_mut_var_modified(void);
+void Input_keyboard_event_set_copies_key(void);
+void Input_key_down_event_owns_key(void);
+void Input_keyboard_event_component_no_leak(void);
+void Input_keyboard_event_var_no_leak(void);
 
 // Testsuite 'TryCatch'
 void TryCatch_setup(void);
@@ -10452,6 +10456,22 @@ bake_test_case Input_testcases[] = {
     {
         "click_not_lost_after_native_mut_var_modified",
         Input_click_not_lost_after_native_mut_var_modified
+    },
+    {
+        "keyboard_event_set_copies_key",
+        Input_keyboard_event_set_copies_key
+    },
+    {
+        "key_down_event_owns_key",
+        Input_key_down_event_owns_key
+    },
+    {
+        "keyboard_event_component_no_leak",
+        Input_keyboard_event_component_no_leak
+    },
+    {
+        "keyboard_event_var_no_leak",
+        Input_keyboard_event_var_no_leak
     }
 };
 
@@ -24617,7 +24637,7 @@ static bake_test_suite suites[] = {
         "Input",
         Input_setup,
         NULL,
-        81,
+        85,
         Input_testcases,
         1,
         Input_params

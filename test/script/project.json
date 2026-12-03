@@ -1419,7 +1419,11 @@
                 "emit_result",
                 "emit_result_stopped",
                 "click_not_lost_when_template_input_changes",
-                "click_not_lost_after_native_mut_var_modified"
+                "click_not_lost_after_native_mut_var_modified",
+                "keyboard_event_set_copies_key",
+                "key_down_event_owns_key",
+                "keyboard_event_component_no_leak",
+                "keyboard_event_var_no_leak"
             ]
         }, {
             "id": "TryCatch",

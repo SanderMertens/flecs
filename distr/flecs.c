@@ -127970,6 +127970,26 @@ typedef struct EcsScriptInputState {
 
 static ECS_COMPONENT_DECLARE(EcsScriptInputState);
 
+static ECS_CTOR(EcsScriptKeyboardEvent, ptr, {
+    ecs_os_zeromem(ptr);
+})
+
+static ECS_DTOR(EcsScriptKeyboardEvent, ptr, {
+    ecs_os_free(ptr->key);
+})
+
+static ECS_COPY(EcsScriptKeyboardEvent, dst, src, {
+    ecs_os_free(dst->key);
+    *dst = *src;
+    dst->key = ecs_os_strdup(src->key);
+})
+
+static ECS_MOVE(EcsScriptKeyboardEvent, dst, src, {
+    ecs_os_free(dst->key);
+    *dst = *src;
+    src->key = NULL;
+})
+
 static ECS_CTOR(EcsScriptInputState, state, {
     ecs_os_zeromem(state);
     ecs_vec_init_t(NULL, &state->waiters, flecs_script_input_waiter_t, 0);
@@ -128602,6 +128622,13 @@ void FlecsScriptInputImport(
     ECS_COMPONENT_DEFINE(world, EcsScriptFocusEvent);
     ECS_COMPONENT_DEFINE(world, EcsScriptActivateEvent);
     ECS_COMPONENT_DEFINE(world, EcsScriptInputState);
+
+    ecs_set_hooks(world, EcsScriptKeyboardEvent, {
+        .ctor = ecs_ctor(EcsScriptKeyboardEvent),
+        .dtor = ecs_dtor(EcsScriptKeyboardEvent),
+        .copy = ecs_copy(EcsScriptKeyboardEvent),
+        .move = ecs_move(EcsScriptKeyboardEvent)
+    });
 
     ecs_set_hooks(world, EcsScriptInputState, {
         .ctor = ecs_ctor(EcsScriptInputState),
