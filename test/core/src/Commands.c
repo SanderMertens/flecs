@@ -6164,6 +6164,24 @@ void Commands_defer_remove_two_set_other_get_before_merge(void) {
     ecs_fini(world);
 }
 
+void Commands_stage_free_w_pending_commands(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_world_t *stage = ecs_stage_new(world);
+    ecs_add(stage, e, Tag);
+    ecs_set(stage, e, Position, {10, 20});
+    ecs_stage_free(stage);
+
+    test_assert(!ecs_has(world, e, Tag));
+    test_assert(!ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
+
 static void Commands_set_name_on_stage(ecs_iter_t *it) {
     ecs_world_t *stage = ecs_get_stage(it->world, 0);
     for (int i = 0; i < it->count; i ++) {
