@@ -658,6 +658,7 @@ void Metrics_pair_member_tgt_type(void);
 void Metrics_pair_dotmember_rel_type(void);
 void Metrics_pair_dotmember_tgt_type(void);
 void Metrics_pair_member_counter_increment(void);
+void Metrics_add_internal_components(void);
 
 // Testsuite 'Alerts'
 void Alerts_one_active_alert(void);
@@ -3161,6 +3162,10 @@ bake_test_case Metrics_testcases[] = {
     {
         "pair_member_counter_increment",
         Metrics_pair_member_counter_increment
+    },
+    {
+        "add_internal_components",
+        Metrics_add_internal_components
     }
 };
 
@@ -3481,7 +3486,7 @@ static bake_test_suite suites[] = {
         "Metrics",
         NULL,
         NULL,
-        37,
+        38,
         Metrics_testcases
     },
     {

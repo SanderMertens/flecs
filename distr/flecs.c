@@ -27054,6 +27054,10 @@ static void UpdateCountTargets(ecs_iter_t *it) {
     int32_t i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_count_targets_metric_ctx_t *ctx = m[i].ctx;
+        if (!ctx) {
+            continue;
+        }
+
         ecs_component_record_t *cur = ctx->cr;
         while ((cur = flecs_component_first_next(cur))) {
             ecs_id_t id = cur->id;
@@ -27545,6 +27549,11 @@ void FlecsMetricsImport(ecs_world_t *world) {
         .dtor = ecs_dtor(EcsMetricOneOf),
         .move = ecs_move(EcsMetricOneOf)
     });
+
+    ecs_set_hooks(world, EcsMetricMemberInstance, { .ctor = flecs_default_ctor });
+    ecs_set_hooks(world, EcsMetricIdInstance, { .ctor = flecs_default_ctor });
+    ecs_set_hooks(world, EcsMetricOneOfInstance, { .ctor = flecs_default_ctor });
+    ecs_set_hooks(world, EcsMetricCountIds, { .ctor = flecs_default_ctor });
 
     ecs_set_hooks(world, EcsMetricCountTargets, {
         .ctor = flecs_default_ctor,
