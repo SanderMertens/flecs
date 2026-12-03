@@ -3969,7 +3969,9 @@
                 "cond_timedwait_timeout",
                 "cond_timedwait_zero_timeout",
                 "cond_timedwait_signal",
-                "cond_timedwait_broadcast"
+                "cond_timedwait_broadcast",
+                "thread_join_returns_result",
+                "task_join_returns_result"
 
             ]
         }, {

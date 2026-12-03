@@ -1355,3 +1355,29 @@ void Internals_cond_timedwait_broadcast(void) {
     ecs_os_cond_free(ctx.cond);
     ecs_os_mutex_free(ctx.mutex);
 }
+
+static void* thread_return_arg(void *arg) {
+    return arg;
+}
+
+void Internals_thread_join_returns_result(void) {
+    ecs_os_set_api_defaults();
+
+    int32_t value = 10;
+    ecs_os_thread_t thr = ecs_os_thread_new(thread_return_arg, &value);
+    test_assert(thr != 0);
+
+    void *result = ecs_os_thread_join(thr);
+    test_assert(result == &value);
+}
+
+void Internals_task_join_returns_result(void) {
+    ecs_os_set_api_defaults();
+
+    int32_t value = 10;
+    ecs_os_thread_t thr = ecs_os_task_new(thread_return_arg, &value);
+    test_assert(thr != 0);
+
+    void *result = ecs_os_task_join(thr);
+    test_assert(result == &value);
+}

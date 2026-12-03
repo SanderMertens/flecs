@@ -3871,6 +3871,8 @@ void Internals_cond_timedwait_timeout(void);
 void Internals_cond_timedwait_zero_timeout(void);
 void Internals_cond_timedwait_signal(void);
 void Internals_cond_timedwait_broadcast(void);
+void Internals_thread_join_returns_result(void);
+void Internals_task_join_returns_result(void);
 
 // Testsuite 'Error'
 void Error_setup(void);
@@ -19062,6 +19064,14 @@ bake_test_case Internals_testcases[] = {
     {
         "cond_timedwait_broadcast",
         Internals_cond_timedwait_broadcast
+    },
+    {
+        "thread_join_returns_result",
+        Internals_thread_join_returns_result
+    },
+    {
+        "task_join_returns_result",
+        Internals_task_join_returns_result
     }
 };
 
@@ -19486,7 +19496,7 @@ static bake_test_suite suites[] = {
         "Internals",
         Internals_setup,
         NULL,
-        52,
+        54,
         Internals_testcases
     },
     {
