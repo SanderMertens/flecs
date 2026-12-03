@@ -4717,11 +4717,12 @@ void Await_await_future_status_resolved(void) {
 
 void Await_serialize_task_after_state_type_renamed(void) {
     ecs_world_t *world = ecs_init();
+    await_future_count = 0;
 
     ecs_async_function(world, {
         .name = "fetch",
         .return_type = ecs_id(ecs_i32_t),
-        .callback = Await_callback
+        .callback = Await_store_callback
     });
 
     ecs_script_t *script = ecs_script_parse(world, NULL,
@@ -4744,7 +4745,9 @@ void Await_serialize_task_after_state_type_renamed(void) {
     test_assert(json != NULL);
     ecs_os_free(json);
 
+    test_int(await_future_count, 1);
     ecs_script_task_free(task);
+    ecs_script_future_release(await_futures[0]);
     ecs_script_free(script);
     ecs_fini(world);
 }
