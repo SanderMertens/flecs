@@ -1295,3 +1295,20 @@ void Table_empty_flag_on_delete_delete_children(void) {
 
     ecs_fini(world);
 }
+
+void Table_add_id_readonly(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_readonly_begin(world, false);
+    test_assert(NULL == ecs_table_add_id(world, NULL, Foo));
+    test_assert(NULL == ecs_table_find(world, &Foo, 1));
+    ecs_readonly_end(world);
+
+    test_assert(NULL != ecs_table_add_id(world, NULL, Foo));
+
+    ecs_fini(world);
+}
