@@ -2045,7 +2045,8 @@
                 "value_pair_wildcard",
                 "value_pair_wildcard_no_detect_changes",
                 "value_pair_any_no_detect_changes",
-                "value_pair_wildcard_cache_all_no_detect_changes"
+                "value_pair_wildcard_cache_all_no_detect_changes",
+                "or_w_uncacheable_term"
             ]
         }, {
             "id": "ChangeDetection",
