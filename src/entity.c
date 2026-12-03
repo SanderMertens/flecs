@@ -955,6 +955,7 @@ ecs_entity_t ecs_entity_init(
 
     const char *name = desc->name;
     const char *sep = desc->sep;
+    ecs_entity_t id;
     if (!sep) {
         sep = ".";
     }
@@ -962,9 +963,10 @@ ecs_entity_t ecs_entity_init(
     if (name) {
         if (!name[0]) {
             name = NULL;
-        } else if (flecs_name_is_id(name)){
-            ecs_entity_t id = flecs_name_to_id(name);
-            if (!id) {
+        } else if (flecs_name_to_id(name, ecs_os_strlen(name), &id)) {
+            if (!id || id >= UINT32_MAX || (flecs_entities_exists(world, id) &&
+                !(id = flecs_entities_get_alive(world, id))))
+            {
                 return 0;
             }
 

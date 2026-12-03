@@ -3017,13 +3017,10 @@ void flecs_json_append_escaped_ch(
     ecs_strbuf_t *buf,
     char ch);
 
-/* Test whether entity name is an entity id (starts with a #). */
-bool flecs_name_is_id(
-    const char *name);
-
-/* Convert entity name to entity id. */
-ecs_entity_t flecs_name_to_id(
-    const char *name);
+bool flecs_name_to_id(
+    const char *name,
+    ecs_size_t len,
+    uint64_t *id_out);
 
 /* Replace #[color] tokens with terminal color symbols. */
 void flecs_colorize_buf(
@@ -7685,6 +7682,7 @@ ecs_entity_t ecs_entity_init(
 
     const char *name = desc->name;
     const char *sep = desc->sep;
+    ecs_entity_t id;
     if (!sep) {
         sep = ".";
     }
@@ -7692,9 +7690,10 @@ ecs_entity_t ecs_entity_init(
     if (name) {
         if (!name[0]) {
             name = NULL;
-        } else if (flecs_name_is_id(name)){
-            ecs_entity_t id = flecs_name_to_id(name);
-            if (!id) {
+        } else if (flecs_name_to_id(name, ecs_os_strlen(name), &id)) {
+            if (!id || id >= UINT32_MAX || (flecs_entities_exists(world, id) &&
+                !(id = flecs_entities_get_alive(world, id))))
+            {
                 return 0;
             }
 
@@ -9917,42 +9916,28 @@ static bool flecs_path_append(
     return cur != 0;
 }
 
-bool flecs_name_is_id(
-    const char *name)
+bool flecs_name_to_id(
+    const char *name,
+    ecs_size_t len,
+    uint64_t *id_out)
 {
-    ecs_assert(name != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (name[0] == '#') {
-        /* If name is not just digits it's not an id */
-        const char *ptr;
-        char ch;
-        for (ptr = name + 1; (ch = ptr[0]); ptr ++) {
-            if (!isdigit(ch)) {
-                return false;
-            }
+    if (name[0] != '#' || len < 2) {
+        return false;
+    }
+
+    uint64_t value = 0;
+    ecs_size_t i;
+    for (i = 1; i < len; i ++) {
+        uint64_t digit = (uint64_t)(name[i] - '0');
+        if (name[i] < '0' || digit > 9 || value > (UINT64_MAX - digit) / 10) {
+            return false;
         }
 
-        return true;
+        value = value * 10 + digit;
     }
 
-    return false;
-}
-
-ecs_entity_t flecs_name_to_id(
-    const char *name)
-{
-    ecs_assert(name != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(name[0] == '#', ECS_INVALID_PARAMETER, NULL);
-    int64_t value = atoll(name + 1);
-    if (value < 0) {
-        return 0; /* Invalid id */
-    }
-
-    ecs_entity_t res = flecs_ito(uint64_t, value);
-    if (res >= UINT32_MAX) {
-        return 0; /* Invalid id */
-    }
-
-    return res;
+    *id_out = value;
+    return true;
 }
 
 static ecs_entity_t flecs_get_builtin(
@@ -10084,30 +10069,15 @@ static ecs_entity_t flecs_lookup_child_n(
     ecs_size_t length,
     uint64_t hash)
 {
-    if (name[0] == '#') {
-        uint64_t value = 0;
-        ecs_size_t i;
-        for (i = 1; i < length; i ++) {
-            char ch = name[i];
-            if (ch < '0' || ch > '9') {
-                break;
+    uint64_t value;
+    if (flecs_name_to_id(name, length, &value) && value < UINT32_MAX) {
+        ecs_entity_t e = flecs_entities_get_alive(world, value);
+        if (e) {
+            if (parent && !ecs_has_pair(world, e, EcsChildOf, parent)) {
+                return 0;
             }
 
-            if (value < UINT32_MAX) {
-                value = value * 10 + flecs_ito(uint64_t, ch - '0');
-            }
-        }
-
-        if (i == length && value && value < UINT32_MAX) {
-            /* Resolve current generation for recycled ids */
-            ecs_entity_t e = flecs_entities_get_alive(world, value);
-            if (e) {
-                if (parent && !ecs_has_pair(world, e, EcsChildOf, parent)) {
-                    return 0;
-                }
-
-                return e;
-            }
+            return e;
         }
     }
 
@@ -10155,24 +10125,18 @@ static ecs_entity_t flecs_get_parent_from_path(
     }
 
     if (path[0] == '#') {
-        parent = flecs_name_to_id(path);
-        if (!parent && ecs_os_strncmp(path, "#0", 2)) {
+        ecs_size_t len;
+        const char *next = flecs_path_elem_n(
+            path, sep, ecs_os_strlen(sep), &len);
+        if (!flecs_name_to_id(path, len, &parent) || parent >= UINT32_MAX ||
+            (parent && flecs_entities_exists(world, parent) &&
+                !(parent = flecs_entities_get_alive(world, parent))))
+        {
             *error = true;
             return 0;
         }
 
-        path ++;
-        while (path[0] && isdigit(path[0])) {
-            path ++; /* Skip id part of path */
-        }
-
-        /* Skip next separator so that the returned path points to the next
-         * name element. */
-        ecs_size_t sep_len = ecs_os_strlen(sep);
-        if (!ecs_os_strncmp(path, sep, ecs_os_strlen(sep))) {
-            path += sep_len;
-        }
-
+        path = next ? next : path + len;
         start_from_root = true;
     }
     
