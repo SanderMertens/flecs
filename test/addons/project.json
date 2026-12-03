@@ -580,6 +580,15 @@
                 "send_queue_wait_over_1s",
                 "cached_reply_status_after_purge",
                 "in_process_request_locks_cache",
+                "slow_client_does_not_block_others",
+                "unread_reply_does_not_block_others",
+                "invalid_request_closes_connection",
+                "unsupported_method_closes_connection",
+                "half_closed_request_closes_connection",
+                "slow_client_closed_after_deadline",
+                "unread_reply_closed_after_deadline",
+                "stop_closes_connection_with_pending_request",
+                "connections_over_cap_are_served",
                 "fini_in_request"
             ]
         }, {
