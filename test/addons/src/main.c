@@ -133,6 +133,7 @@ void Pipeline_system_init_fail_w_entity(void);
 void Pipeline_custom_pipeline_optional_system_term(void);
 void Pipeline_run_pipeline_wo_state(void);
 void Pipeline_run_pipeline_after_update_invalid_query(void);
+void Pipeline_run_pipeline_from_system_w_task_threads(void);
 
 // Testsuite 'SystemMisc'
 void SystemMisc_invalid_not_without_id(void);
@@ -1196,6 +1197,10 @@ bake_test_case Pipeline_testcases[] = {
     {
         "run_pipeline_after_update_invalid_query",
         Pipeline_run_pipeline_after_update_invalid_query
+    },
+    {
+        "run_pipeline_from_system_w_task_threads",
+        Pipeline_run_pipeline_from_system_w_task_threads
     }
 };
 
@@ -3372,7 +3377,7 @@ static bake_test_suite suites[] = {
         "Pipeline",
         NULL,
         NULL,
-        102,
+        103,
         Pipeline_testcases
     },
     {
