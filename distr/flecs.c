@@ -86829,17 +86829,23 @@ static bool flecs_query_select_or(
 
             ctx->written[prev] = ctx->written[last];
 
+            int32_t i, ctx_count = cur - first;
+            ecs_allocator_t *a = flecs_query_get_allocator(it);
             ecs_query_op_ctx_t *op_ctx_ptr = &ctx->op_ctx[first];
-            ecs_query_op_ctx_t tmp_op_ctx = *op_ctx_ptr;
-
-            ecs_os_zeromem(op_ctx_ptr);
+            ecs_query_op_ctx_t *tmp_op_ctx = flecs_alloc_n(
+                a, ecs_query_op_ctx_t, ctx_count);
+            ecs_os_memcpy_n(tmp_op_ctx, op_ctx_ptr, ecs_query_op_ctx_t, ctx_count);
+            ecs_os_memset_n(op_ctx_ptr, 0, ecs_query_op_ctx_t, ctx_count);
 
             flecs_query_run_until(false, ctx, ops, flecs_itolbl(first - 1), 
                 prev, cur);
 
-            flecs_query_op_ctx_fini(ctx->it, &ops[first], op_ctx_ptr);
+            for (i = 0; i < ctx_count; i ++) {
+                flecs_query_op_ctx_fini(it, &ops[first + i], &op_ctx_ptr[i]);
+            }
 
-            ecs_os_memcpy_t(op_ctx_ptr, &tmp_op_ctx, ecs_query_op_ctx_t);
+            ecs_os_memcpy_n(op_ctx_ptr, tmp_op_ctx, ecs_query_op_ctx_t, ctx_count);
+            flecs_free_n(a, ecs_query_op_ctx_t, ctx_count, tmp_op_ctx);
 
             if (ctx->op_index == last) {
                 /* Duplicate match was found, find next result */
