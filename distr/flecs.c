@@ -43882,6 +43882,12 @@ void ecs_table_swap_rows(
     int32_t row_1,
     int32_t row_2)
 {
+    uint32_t count = (uint32_t)ecs_table_count(table);
+    if ((uint32_t)row_1 >= count || (uint32_t)row_2 >= count) {
+        ecs_err("ecs_table_swap_rows: row out of range");
+        return;
+    }
+
     flecs_table_swap(world, table, row_1, row_2);
 }
 
