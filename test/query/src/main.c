@@ -1550,6 +1550,7 @@ void BuiltinPredicates_this_neq_id_written_after_eq(void);
 void BuiltinPredicates_this_neq_id_written_same_table_twice(void);
 void BuiltinPredicates_2_or_w_eq_wildcard(void);
 void BuiltinPredicates_eq_neq_0_iter(void);
+void BuiltinPredicates_var_only_wildcard_pred(void);
 
 // Testsuite 'Scopes'
 void Scopes_setup(void);
@@ -9137,6 +9138,10 @@ bake_test_case BuiltinPredicates_testcases[] = {
     {
         "eq_neq_0_iter",
         BuiltinPredicates_eq_neq_0_iter
+    },
+    {
+        "var_only_wildcard_pred",
+        BuiltinPredicates_var_only_wildcard_pred
     }
 };
 
@@ -15198,7 +15203,7 @@ static bake_test_suite suites[] = {
         "BuiltinPredicates",
         BuiltinPredicates_setup,
         NULL,
-        97,
+        98,
         BuiltinPredicates_testcases,
         1,
         BuiltinPredicates_params

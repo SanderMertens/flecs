@@ -1596,7 +1596,8 @@
                 "this_neq_id_written_after_eq",
                 "this_neq_id_written_same_table_twice",
                 "2_or_w_eq_wildcard",
-                "eq_neq_0_iter"
+                "eq_neq_0_iter",
+                "var_only_wildcard_pred"
             ]
         }, {
             "id": "Scopes",
