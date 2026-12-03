@@ -13487,8 +13487,6 @@ ecs_entity_t ecs_iter_get_var(
                 e = ecs_table_entities(table)[var->range.offset];
             }
         }
-    } else {
-        ecs_assert(ecs_is_valid(it->world, e), ECS_INTERNAL_ERROR, NULL);
     }
 
     return e;

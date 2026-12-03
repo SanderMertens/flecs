@@ -307,6 +307,7 @@
                 "rule_page_iter_w_fini",
                 "rule_worker_iter_w_fini",
                 "uncached_query_w_many_vars_no_leak",
+                "get_var_deleted_entity",
                 "field_column_dont_fragment"
             ]
         }, {

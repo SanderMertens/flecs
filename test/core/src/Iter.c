@@ -3102,6 +3102,30 @@ void Iter_uncached_query_w_many_vars_no_leak(void) {
     ecs_fini(world);
 }
 
+void Iter_get_var_deleted_entity(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t x = ecs_new_w(world, Tag);
+    ecs_new_w(world, Position);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Position, Tag($x)" });
+    test_assert(q != NULL);
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    ecs_delete(world, x);
+    test_uint(ecs_iter_get_var(&it, x_var), x);
+    ecs_iter_fini(&it);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
 void Iter_field_column_dont_fragment(void) {
     ecs_world_t *world = ecs_mini();
 
