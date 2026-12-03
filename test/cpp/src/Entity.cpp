@@ -7853,3 +7853,39 @@ void Entity_children_w_rel_lvalue_functor_2_tables(void) {
     test_int(total, 6);
     test_int(static_cast<int32_t>(f.v.size()), 3);
 }
+
+void Entity_insert_w_observer_that_removes(void) {
+    flecs::world world;
+
+    world.observer<Position>().event(flecs::OnAdd).each([](flecs::entity e, Position&) {
+        e.remove<Position>();
+    });
+
+    flecs::log::set_level(-4);
+    int invoked = 0;
+    flecs::entity e = world.entity().insert([&](Position& p) {
+        p.x = 10;
+        invoked ++;
+    });
+
+    test_int(invoked, 0);
+    test_assert(!e.has<Position>());
+}
+
+void Entity_insert_w_observer_that_deletes(void) {
+    flecs::world world;
+
+    world.observer<Position>().event(flecs::OnAdd).each([](flecs::entity e, Position&) {
+        e.destruct();
+    });
+
+    flecs::log::set_level(-4);
+    int invoked = 0;
+    flecs::entity e = world.entity().insert([&](Position& p) {
+        p.x = 10;
+        invoked ++;
+    });
+
+    test_int(invoked, 0);
+    test_assert(!e.is_alive());
+}
