@@ -2612,7 +2612,8 @@
                 "fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed",
                 "this_dont_fragment_rel_wildcard_w_component_tgt_mixed",
                 "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag",
-                "self_up_isa_2_bases_2_lvl"
+                "self_up_isa_2_bases_2_lvl",
+                "cached_wildcard_w_dont_fragment"
             ]
         }, {
             "id": "NonFragmentingChildOf",

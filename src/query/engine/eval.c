@@ -388,8 +388,8 @@ bool flecs_query_and(
             }
 
             ecs_id_t id = flecs_query_op_get_id(op, ctx);
-            if (ECS_IS_PAIR(id) || !ecs_id_is_wildcard(id) ||
-                !ctx->world->cr_non_fragmenting_head)
+            if (id != EcsWildcard || !ctx->world->cr_non_fragmenting_head ||
+                (ctx->query->pub.flags & EcsQueryNested))
             {
                 return false;
             }
