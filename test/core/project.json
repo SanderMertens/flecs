@@ -3878,7 +3878,8 @@
                 "empty_flag_bulk_init",
                 "empty_flag_table_clear",
                 "empty_flag_on_delete_delete_children",
-                "add_id_readonly"
+                "add_id_readonly",
+                "swap_rows_out_of_range"
             ]
         }, {
             "id": "Poly",
