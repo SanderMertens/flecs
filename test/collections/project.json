@@ -129,7 +129,8 @@
             "setup": true,
             "testcases": [
                 "set_size_large_elem_count",
-                "set_size_elem_count_out_of_range"
+                "set_size_elem_count_out_of_range",
+                "set_count_w_type_info_size_overflow"
             ]
         }]
     }
