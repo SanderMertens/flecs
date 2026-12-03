@@ -9042,3 +9042,63 @@ void Cached_or_w_uncacheable_term(void) {
 
     ecs_fini(world);
 }
+
+void Cached_not_only_match_new_table(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Tog, .oper = EcsNot }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    int32_t found = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            found += it.entities[i] == e;
+        }
+    }
+    test_int(found, 1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Cached_not_only_unmatch_deleted_table(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+
+    ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Tog, .oper = EcsNot }},
+        .group_by = Rel
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, Foo);
+    ecs_new_w(world, Tog);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            test_assert(!ecs_has(world, it.entities[i], Tog));
+        }
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

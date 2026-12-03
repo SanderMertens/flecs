@@ -1987,6 +1987,8 @@ void Cached_value_pair_wildcard_no_detect_changes(void);
 void Cached_value_pair_any_no_detect_changes(void);
 void Cached_value_pair_wildcard_cache_all_no_detect_changes(void);
 void Cached_or_w_uncacheable_term(void);
+void Cached_not_only_match_new_table(void);
+void Cached_not_only_unmatch_deleted_table(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -10877,6 +10879,14 @@ bake_test_case Cached_testcases[] = {
     {
         "or_w_uncacheable_term",
         Cached_or_w_uncacheable_term
+    },
+    {
+        "not_only_match_new_table",
+        Cached_not_only_match_new_table
+    },
+    {
+        "not_only_unmatch_deleted_table",
+        Cached_not_only_unmatch_deleted_table
     }
 };
 
@@ -15332,7 +15342,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        177,
+        179,
         Cached_testcases
     },
     {
