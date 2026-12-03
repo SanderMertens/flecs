@@ -3725,6 +3725,7 @@
                 "defer_set_interleaved_entities",
                 "defer_ensure_remove_wildcard_ensure_pair",
                 "defer_remove_two_set_other_get_before_merge",
+                "stage_free_w_pending_commands",
                 "discard_set_name_cmd_during_fini",
                 "merge_cmds_for_deleted_component"
             ]

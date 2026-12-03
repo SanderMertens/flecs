@@ -3636,6 +3636,7 @@ void Commands_defer_remove_wildcard_set_pair(void);
 void Commands_defer_set_interleaved_entities(void);
 void Commands_defer_ensure_remove_wildcard_ensure_pair(void);
 void Commands_defer_remove_two_set_other_get_before_merge(void);
+void Commands_stage_free_w_pending_commands(void);
 void Commands_discard_set_name_cmd_during_fini(void);
 void Commands_merge_cmds_for_deleted_component(void);
 
@@ -18127,6 +18128,10 @@ bake_test_case Commands_testcases[] = {
         Commands_defer_remove_two_set_other_get_before_merge
     },
     {
+        "stage_free_w_pending_commands",
+        Commands_stage_free_w_pending_commands
+    },
+    {
         "discard_set_name_cmd_during_fini",
         Commands_discard_set_name_cmd_during_fini
     },
@@ -19281,7 +19286,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        202,
+        203,
         Commands_testcases
     },
     {

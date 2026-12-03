@@ -111,7 +111,6 @@ static void flecs_stage_free(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
-    (void)world;
     flecs_poly_assert(world, ecs_world_t);
     flecs_poly_assert(stage, ecs_stage_t);
 
@@ -126,6 +125,10 @@ static void flecs_stage_free(
     ecs_commands_t *cmd = &stage->cmd_root;
     while (cmd) {
         ecs_commands_t *next = cmd->next;
+        if (!(world->flags & EcsWorldFini)) {
+            stage->cmd = cmd;
+            flecs_defer_purge(world, stage);
+        }
         flecs_commands_fini(stage, cmd);
         if (cmd != &stage->cmd_root) {
             ecs_os_free(cmd);
