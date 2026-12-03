@@ -1330,7 +1330,8 @@
                 "or_singleton_pair",
                 "or_w_trivial_terms",
                 "or_w_trivial_terms_and_up_term",
-                "not_var_not_written_after_not"
+                "not_var_not_written_after_not",
+                "or_3_up_w_vars"
             ]
         }, {
             "id": "Transitive",

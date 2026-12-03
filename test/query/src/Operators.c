@@ -10395,3 +10395,35 @@ void Operators_not_var_not_written_after_not(void) {
 
     ecs_fini(world);
 }
+
+void Operators_or_3_up_w_vars(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t b = ecs_new(world);
+    ecs_add_pair(world, b, Rel, ecs_new(world));
+
+    ecs_entity_t t = ecs_new(world);
+    ecs_entity_t p = ecs_new(world);
+    ecs_add_pair(world, p, Rel, t);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_entity_t g = ecs_new_w_pair(world, EcsChildOf, c);
+    ecs_add_pair(world, g, Rel, c);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Rel(self|up) || Rel($this|self|up, $x) || Rel($this|self|up, $y)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        count += it.count;
+    }
+    test_assert(count > 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
