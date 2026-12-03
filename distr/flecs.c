@@ -8718,7 +8718,7 @@ const ecs_entity_t* flecs_bulk_new(
             const ecs_type_info_t *ti = cr ? cr->type_info : NULL;
             if (!ti || (!tr && !(cr->flags & EcsIdDontFragment)) ||
                 (!(cr->flags & EcsIdSparse) &&
-                    (tr->column == -1 || tr->count != 1)))
+                    (!tr || tr->column == -1 || tr->count != 1)))
             {
                 ecs_throw(ECS_INVALID_PARAMETER, "component '%s' passed to "
                     "bulk_new() at index %d is not a component of the table",
@@ -120587,7 +120587,8 @@ static int flecs_ir_load_var(
         }
     }
 
-    if (!flecs_expr_var_check(&vm->v.base.script->pub, node, var)) {
+    var = flecs_expr_var_check(&vm->v.base.script->pub, node, var);
+    if (!var) {
         return -1;
     }
 

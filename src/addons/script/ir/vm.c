@@ -1276,7 +1276,8 @@ static int flecs_ir_load_var(
         }
     }
 
-    if (!flecs_expr_var_check(&vm->v.base.script->pub, node, var)) {
+    var = flecs_expr_var_check(&vm->v.base.script->pub, node, var);
+    if (!var) {
         return -1;
     }
 
