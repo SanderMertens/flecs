@@ -1433,3 +1433,125 @@ void MultiThread_run_pipeline_worker_delta_time(void) {
 
     ecs_fini(world);
 }
+
+static void spurious_cond_wait(ecs_os_cond_t cond, ecs_os_mutex_t mutex) {
+    (void)cond;
+    ecs_os_mutex_unlock(mutex);
+    ecs_os_mutex_lock(mutex);
+}
+
+void MultiThread_spurious_cond_wakeup(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    os_api.cond_wait_ = spurious_cond_wait;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = init_world();
+
+    int i, ENTITIES = 10, THREADS = 4;
+    ecs_entity_t handles[10];
+
+    for (i = 0; i < ENTITIES; i ++) {
+        handles[i] = ecs_insert(world, ecs_value(Position, {0}));
+    }
+
+    set_worker_kind(world, THREADS);
+
+    int f;
+    for (f = 1; f <= 10; f ++) {
+        ecs_progress(world, 0);
+        for (i = 0; i < ENTITIES; i ++) {
+            test_int(ecs_get(world, handles[i], Position)->x, f);
+        }
+    }
+
+    ecs_fini(world);
+}
+
+static ecs_os_api_cond_wait_t real_cond_wait;
+
+static void spurious_worker_cond_wait(ecs_os_cond_t cond, ecs_os_mutex_t mutex) {
+    if (ecs_os_thread_self() == main_thread) {
+        real_cond_wait(cond, mutex);
+    } else {
+        ecs_os_mutex_unlock(mutex);
+        ecs_os_mutex_lock(mutex);
+    }
+}
+
+static void spurious_main_cond_wait(ecs_os_cond_t cond, ecs_os_mutex_t mutex) {
+    if (ecs_os_thread_self() == main_thread) {
+        ecs_os_mutex_unlock(mutex);
+        ecs_os_mutex_lock(mutex);
+    } else {
+        real_cond_wait(cond, mutex);
+    }
+}
+
+void MultiThread_spurious_worker_cond_wakeup(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    real_cond_wait = os_api.cond_wait_;
+    os_api.cond_wait_ = spurious_worker_cond_wait;
+    ecs_os_set_api(&os_api);
+
+    main_thread = ecs_os_thread_self();
+
+    ecs_world_t *world = init_world();
+
+    int i, ENTITIES = 10, THREADS = 4;
+    ecs_entity_t handles[10];
+
+    for (i = 0; i < ENTITIES; i ++) {
+        handles[i] = ecs_insert(world, ecs_value(Position, {0}));
+    }
+
+    set_worker_kind(world, THREADS);
+
+    int f;
+    for (f = 1; f <= 10; f ++) {
+        ecs_progress(world, 0);
+        for (i = 0; i < ENTITIES; i ++) {
+            test_int(ecs_get(world, handles[i], Position)->x, f);
+        }
+    }
+
+    ecs_fini(world);
+}
+
+void MultiThread_spurious_main_cond_wakeup(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    real_cond_wait = os_api.cond_wait_;
+    os_api.cond_wait_ = spurious_main_cond_wait;
+    ecs_os_set_api(&os_api);
+
+    main_thread = ecs_os_thread_self();
+
+    ecs_world_t *world = init_world();
+
+    int i, ENTITIES = 10, THREADS = 4;
+    ecs_entity_t handles[10];
+
+    for (i = 0; i < ENTITIES; i ++) {
+        handles[i] = ecs_insert(world, ecs_value(Position, {0}));
+    }
+
+    set_worker_kind(world, THREADS);
+
+    int f;
+    for (f = 1; f <= 10; f ++) {
+        ecs_progress(world, 0);
+        for (i = 0; i < ENTITIES; i ++) {
+            test_int(ecs_get(world, handles[i], Position)->x, f);
+        }
+    }
+
+    ecs_fini(world);
+}

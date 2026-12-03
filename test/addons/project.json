@@ -495,7 +495,10 @@
                 "bulk_new_in_no_readonly_w_multithread_2",
                 "run_first_worker_on_main",
                 "run_single_thread_on_main",
-                "run_pipeline_worker_delta_time"
+                "run_pipeline_worker_delta_time",
+                "spurious_cond_wakeup",
+                "spurious_worker_cond_wakeup",
+                "spurious_main_cond_wakeup"
             ]
         }, {
             "id": "MultiThreadStaging",
