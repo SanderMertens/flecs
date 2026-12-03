@@ -811,6 +811,7 @@ void Sparse_dont_fragment_emplace_pair_get_target(void);
 void Sparse_dont_fragment_emplace_exclusive_pair(void);
 void Sparse_dont_fragment_exclusive_remove_stale_tgt(void);
 void Sparse_field_at_no_data_field(void);
+void Sparse_instantiate_parent_child_w_inherited(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_convert_storage_childof_observer(void);
@@ -965,6 +966,7 @@ void NonFragmentingChildOf_instantiate_tree_3_children(void);
 void NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash(void);
 void NonFragmentingChildOf_instantiate_w_dont_inherit(void);
 void NonFragmentingChildOf_instantiate_w_inherit(void);
+void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void);
 void NonFragmentingChildOf_instantiate_w_auto_override(void);
 void NonFragmentingChildOf_instantiate_w_isa(void);
 void NonFragmentingChildOf_instantiate_tree_twice(void);
@@ -7031,6 +7033,10 @@ bake_test_case Sparse_testcases[] = {
     {
         "field_at_no_data_field",
         Sparse_field_at_no_data_field
+    },
+    {
+        "instantiate_parent_child_w_inherited",
+        Sparse_instantiate_parent_child_w_inherited
     }
 };
 
@@ -7642,6 +7648,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_w_inherit",
         NonFragmentingChildOf_instantiate_w_inherit
+    },
+    {
+        "instantiate_w_inherit_on_set_hook",
+        NonFragmentingChildOf_instantiate_w_inherit_on_set_hook
     },
     {
         "instantiate_w_auto_override",
@@ -19213,7 +19223,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        258,
+        259,
         Sparse_testcases,
         1,
         Sparse_params
@@ -19222,7 +19232,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        337,
+        338,
         NonFragmentingChildOf_testcases
     },
     {

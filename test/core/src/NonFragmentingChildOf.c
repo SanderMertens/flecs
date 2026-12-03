@@ -9271,3 +9271,57 @@ void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage(void) {
 
     ecs_fini(world);
 }
+
+static int velocity_on_set_invoked = 0;
+
+static void Velocity_on_set(ecs_iter_t *it) {
+    velocity_on_set_invoked += it->count;
+}
+
+void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_set_hooks(world, Velocity, {
+        .on_set = Velocity_on_set
+    });
+
+    velocity_on_set_invoked = 0;
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+        ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+        ecs_set(world, p_c, Position, {11, 21});
+        ecs_set(world, p_c, Velocity, {1, 2});
+
+    test_int(velocity_on_set_invoked, 1);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i);
+    test_int(entities.count, 1);
+
+    ecs_entity_t i_c = entities.ids[0];
+    test_assert(ecs_has_pair(world, i_c, EcsIsA, p_c));
+    test_assert(ecs_get_parent(world, i_c) == i);
+    test_assert(ecs_has(world, i_c, Velocity));
+    test_assert(!ecs_owns(world, i_c, Velocity));
+    test_int(velocity_on_set_invoked, 1);
+    {
+        const Position *p = ecs_get(world, i_c, Position);
+        test_assert(p != NULL);
+        test_int(p->x, 11);
+        test_int(p->y, 21);
+    } {
+        const Velocity *v = ecs_get(world, i_c, Velocity);
+        test_assert(v != NULL);
+        test_int(v->x, 1);
+        test_int(v->y, 2);
+    }
+
+    ecs_fini(world);
+}
