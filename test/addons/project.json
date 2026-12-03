@@ -401,7 +401,9 @@
                 "system_time_spent_change_threads",
                 "progress_stats_w_threads",
                 "get_pipeline_stats_after_disable_systems",
-                "get_pipeline_stats_wo_state"
+                "get_pipeline_stats_wo_state",
+                "monitor_w_huge_time_scale",
+                "set_invalid_frame_settings"
             ]
         }, {
             "id": "Memory",
