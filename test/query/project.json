@@ -2417,7 +2417,9 @@
                 "toggle_0_src",
                 "remove_toggle_from_table_w_other_toggle_and_entity",
                 "this_toggle_after_or_chain",
-                "toggle_var_or_wildcard_src"
+                "toggle_var_or_wildcard_src",
+                "this_toggle_w_not_this_target",
+                "this_toggle_w_not_this_target_set_var"
             ]
         }, {
             "id": "Sparse",
