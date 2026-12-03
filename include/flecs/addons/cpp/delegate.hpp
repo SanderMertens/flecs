@@ -448,8 +448,10 @@ struct entity_with_delegate_impl<arg_list<Args...>> {
             ecs_assert(record != nullptr, ECS_INVALID_PARAMETER, nullptr);
             flecs_add_ids(world, entity, ids.ptr(), static_cast<int32_t>(sizeof...(Args)));
             table = record->table;
-            if (!get_ptrs(world, entity, record, table, ids, ptrs)) {
-                ecs_abort(ECS_INTERNAL_ERROR, nullptr);
+            if (!table || !get_ptrs(world, entity, record, table, ids, ptrs)) {
+                ecs_err("components inserted on entity were removed during the "
+                    "operation, make sure not to remove them in hooks/observers");
+                return false;
             }
             ECS_TABLE_LOCK(world, table);
         } else {
