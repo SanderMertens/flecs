@@ -60,7 +60,7 @@ int32_t flecs_run_pipeline_ops(
 
 void flecs_workers_progress(
     ecs_world_t *world,
-    ecs_pipeline_state_t *pq,
+    ecs_entity_t pipeline,
     ecs_ftime_t delta_time);
 
 void flecs_create_worker_threads(

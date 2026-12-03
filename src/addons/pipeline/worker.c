@@ -225,12 +225,18 @@ void flecs_join_worker_threads(
 /* -- Private functions -- */
 void flecs_workers_progress(
     ecs_world_t *world,
-    ecs_pipeline_state_t *pq,
+    ecs_entity_t pipeline,
     ecs_ftime_t delta_time)
 {
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!ecs_is_stage(world), ECS_INVALID_OPERATION, 
         "cannot call progress while world is deferred");
+
+    const EcsPipeline *p = ecs_get(world, pipeline, EcsPipeline);
+    if (!p || !p->state) {
+        ecs_err("cannot run pipeline: entity is not a pipeline");
+        return;
+    }
 
     /* Delta time for workers, set before they are signaled */
     world->worker_delta_time = delta_time;
@@ -241,7 +247,7 @@ void flecs_workers_progress(
     /* Run pipeline on main thread */
     ecs_world_t *stage = ecs_get_stage(world, 0);
     ecs_entity_t old_scope = ecs_set_scope((ecs_world_t*)stage, 0);
-    flecs_run_pipeline(stage, pq, delta_time);
+    flecs_run_pipeline(stage, p->state, delta_time);
     ecs_set_scope((ecs_world_t*)stage, old_scope);
 }
 
