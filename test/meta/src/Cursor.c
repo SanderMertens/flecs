@@ -1,4 +1,5 @@
 #include <meta.h>
+#include <math.h>
 
 typedef struct {
     int32_t x;
@@ -10002,7 +10003,7 @@ void Cursor_set_float_out_of_range_64bit(void) {
     ecs_log_set_level(-4);
     test_fail(ecs_meta_set_float(&ci, 9223372036854775808.0));
     test_fail(ecs_meta_set_float(&cu, 18446744073709551616.0));
-    test_fail(ecs_meta_set_float(&ci, 0.0 / 0.0));
+    test_fail(ecs_meta_set_float(&ci, (double)NAN));
     test_ok(ecs_meta_set_float(&ci, -9223372036854775808.0));
     test_assert(i == INT64_MIN);
     test_ok(ecs_meta_set_float(&cu, 18446744073709549568.0));
