@@ -16773,3 +16773,107 @@ void Observer_emit_parent_component_whole_table(void) {
 
     ecs_fini(world);
 }
+
+void Observer_deferred_parent_w_observed_component_one_childof_on_add(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    /* An OnAdd observer on a co-added component used to cause a second
+     * forwarded OnAdd(ChildOf) from OnSet(Parent) in the same batch. */
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = Observer
+    });
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_entity_t child = ecs_new_w_parent(stage, parent, NULL);
+    ecs_set(stage, child, Position, {1, 2});
+    ecs_merge(stage);
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_int(ctx.event, EcsOnAdd);
+    test_uint(ctx.e[0], child);
+    test_uint(ctx.c[0][0], ecs_childof(parent));
+
+    ecs_fini(world);
+}
+
+void Observer_deferred_parent_no_component_observer_one_childof_on_add(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_entity_t child = ecs_new_w_parent(stage, parent, NULL);
+    ecs_set(stage, child, Position, {1, 2});
+    ecs_merge(stage);
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_int(ctx.event, EcsOnAdd);
+    test_uint(ctx.e[0], child);
+    test_uint(ctx.c[0][0], ecs_childof(parent));
+
+    ecs_fini(world);
+}
+
+void Observer_deferred_reparent_w_observed_component_one_childof_on_add(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = Observer
+    });
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, p1, NULL);
+    ecs_set(world, child, Position, {1, 2});
+    ecs_os_zeromem(&ctx);
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_set(stage, child, EcsParent, {p2});
+    ecs_merge(stage);
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_int(ctx.event, EcsOnAdd);
+    test_uint(ctx.e[0], child);
+    test_uint(ctx.c[0][0], ecs_childof(p2));
+
+    ecs_fini(world);
+}

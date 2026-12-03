@@ -2709,6 +2709,9 @@ void Observer_not_term_on_remove_other_entity_matches_dont_fragment(void);
 void Observer_on_add_dont_fragment_rel_w_var_target(void);
 void Observer_up_observer_propagated_other_rel_restores_state(void);
 void Observer_emit_parent_component_whole_table(void);
+void Observer_deferred_parent_w_observed_component_one_childof_on_add(void);
+void Observer_deferred_parent_no_component_observer_one_childof_on_add(void);
+void Observer_deferred_reparent_w_observed_component_one_childof_on_add(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -2838,6 +2841,8 @@ void Monitor_delete_pair_target_in_use(void);
 void Monitor_dont_keep_alive_delete_pair_target(void);
 void Monitor_dont_keep_alive_single_term_delete_target(void);
 void Monitor_not_only_w_run_bypass_query(void);
+void Monitor_deferred_parent_w_observed_component_one_childof_monitor(void);
+void Monitor_deferred_parent_monitor_w_component_one_on_add(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -14465,6 +14470,18 @@ bake_test_case Observer_testcases[] = {
     {
         "emit_parent_component_whole_table",
         Observer_emit_parent_component_whole_table
+    },
+    {
+        "deferred_parent_w_observed_component_one_childof_on_add",
+        Observer_deferred_parent_w_observed_component_one_childof_on_add
+    },
+    {
+        "deferred_parent_no_component_observer_one_childof_on_add",
+        Observer_deferred_parent_no_component_observer_one_childof_on_add
+    },
+    {
+        "deferred_reparent_w_observed_component_one_childof_on_add",
+        Observer_deferred_reparent_w_observed_component_one_childof_on_add
     }
 };
 
@@ -14952,6 +14969,14 @@ bake_test_case Monitor_testcases[] = {
     {
         "not_only_w_run_bypass_query",
         Monitor_not_only_w_run_bypass_query
+    },
+    {
+        "deferred_parent_w_observed_component_one_childof_monitor",
+        Monitor_deferred_parent_w_observed_component_one_childof_monitor
+    },
+    {
+        "deferred_parent_monitor_w_component_one_on_add",
+        Monitor_deferred_parent_monitor_w_component_one_on_add
     }
 };
 
@@ -19089,7 +19114,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        438,
+        441,
         Observer_testcases
     },
     {
@@ -19124,7 +19149,7 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        35,
+        37,
         Monitor_testcases
     },
     {

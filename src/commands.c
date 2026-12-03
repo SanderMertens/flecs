@@ -1010,6 +1010,7 @@ static void flecs_cmd_batch_for_entity(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     world->info.cmd.batched_entity_count ++;
+    world->stages[0]->no_parent_onset_fwd = 0;
 
     ecs_vec_clear(set_ids);
 
@@ -1318,6 +1319,27 @@ static void flecs_cmd_batch_for_entity(
         flecs_actions_move_add(world, r->table, start_table,
             ECS_RECORD_TO_ROW(r->row), 1, &add_diff, 0, false, 0);
         flecs_commands_end(world, world->stages[0]);
+
+        /* If OnAdd already included Parent, ChildOf was forwarded. The
+         * Set->Modified that follows would emit OnSet(Parent) and forward
+         * OnAdd(ChildOf) again (#2465). */
+        bool has_parent = false;
+        int32_t pi;
+        for (pi = 0; pi < added.count; pi ++) {
+            if (added.array[pi] == ecs_id(EcsParent)) {
+                has_parent = true;
+                break;
+            }
+        }
+        if (has_parent) {
+            ecs_flags32_t df = table_diff.added_flags;
+            if ((df & EcsTableHasOnAdd) ||
+                ((df & EcsTableHasUpNotify) &&
+                 (r->table->flags & EcsTableHasTraversable)))
+            {
+                world->stages[0]->no_parent_onset_fwd = entity;
+            }
+        }
     }
 
 done:
@@ -1344,6 +1366,7 @@ bool flecs_commands_flush(
     flecs_check_exclusive_world_access_write(world);
     world->flush_depth ++;
     ecs_stage_t *dst_stage = world->stages[0];
+    ecs_entity_t prev_no_parent_onset_fwd = dst_stage->no_parent_onset_fwd;
     ecs_commands_t *root = commands;
     ecs_vec_t *queue;
     ecs_cmd_t *cmds;
@@ -1608,6 +1631,7 @@ next:
     }
 #endif
 
+    dst_stage->no_parent_onset_fwd = prev_no_parent_onset_fwd;
     return true;
 }
 
