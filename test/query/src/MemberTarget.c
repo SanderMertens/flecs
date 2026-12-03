@@ -3968,3 +3968,39 @@ void MemberTarget_invalid_member_src_and_from(void) {
 
     ecs_fini(world);
 }
+
+void MemberTarget_this_member_var_zero_value_and_empty_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t e1 = ecs_new_w(world, Movement);
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+    ecs_add_pair(world, e2, Rel, Running);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Movement.value, $x), (Rel, $x)",
+        .flags = EcsQueryMatchEmptyTables,
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_delete(world, e1);
+    ecs_delete(world, e2);
+
+    it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
