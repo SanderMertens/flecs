@@ -986,7 +986,7 @@ void flecs_table_clear_edges_for_base(
 }
 
 typedef struct ecs_table_override_base_t {
-    const ecs_pair_record_t *pair;
+    ecs_component_record_t *cr;
     int32_t generation;
 } ecs_table_override_base_t;
 
@@ -29758,7 +29758,7 @@ static void flecs_table_init_overrides(
     o->refs = ECS_OFFSET(o, bases_size);
     ecs_os_memset_n(o->refs, 0, ecs_ref_t, table->column_count);
     for (int32_t i = 0; i < o->count; i ++) {
-        o->bases[i].pair = table->_->records[tr->index + i].hdr.cr->pair;
+        o->bases[i].cr = table->_->records[tr->index + i].hdr.cr;
         o->bases[i].generation = -1;
     }
 
@@ -29787,7 +29787,7 @@ static void flecs_table_update_overrides(
     int32_t base_index = 0;
     for (; base_index < o->count; base_index ++) {
         ecs_table_override_base_t *base = &o->bases[base_index];
-        if (base->generation != base->pair->reachable.generation) {
+        if (base->generation != base->cr->pair->reachable.generation) {
             break;
         }
     }
@@ -29798,7 +29798,8 @@ static void flecs_table_update_overrides(
 
     for (; base_index < o->count; base_index ++) {
         ecs_table_override_base_t *base = &o->bases[base_index];
-        base->generation = base->pair->reachable.generation;
+        flecs_reachable_cache_get(world, base->cr);
+        base->generation = base->cr->pair->reachable.generation;
     }
 
     int16_t *map = &table->column_map[table->type.count];
