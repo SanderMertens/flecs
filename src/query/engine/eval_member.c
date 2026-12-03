@@ -34,11 +34,7 @@ static bool flecs_query_member_cmp(
         range.count = ecs_table_count(range.table); 
     }
 
-    int32_t row, end = range.count;
-    if (end) {
-        end += range.offset;
-    }
-
+    int32_t row, end = range.offset + range.count;
     void *data;
     if (!redo) {
         row = op_ctx->each.row = range.offset;
@@ -54,10 +50,6 @@ static bool flecs_query_member_cmp(
         it->ids[field_index] = ctx->query->pub.terms[op->term_index].id;
     } else {
         row = ++ op_ctx->each.row;
-        if (op_ctx->each.row >= end) {
-            return false;
-        }
-
         data = op_ctx->data;
     }
 
@@ -67,8 +59,6 @@ static bool flecs_query_member_cmp(
     ecs_entity_t e = 0;
     ecs_entity_t *val;
 
-    ecs_assert(row < ecs_table_count(table), ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(data != NULL, ECS_INTERNAL_ERROR, NULL); /* Must be written */
     ecs_assert(entities != NULL, ECS_INTERNAL_ERROR, NULL);
 
     bool second_written = true;
@@ -77,37 +67,29 @@ static bool flecs_query_member_cmp(
         second_written = written & (1ull << op->second.var);
     }
 
+    ecs_entity_t second = 0;
     if (second_written) {
         ecs_flags16_t second_flags = flecs_query_ref_flags(
             op->flags, EcsQuerySecond);
-        ecs_entity_t second = flecs_get_ref_entity(
-            &op->second, second_flags, ctx);
+        second = flecs_get_ref_entity(&op->second, second_flags, ctx);
+    }
 
-        do {
-            e = entities[row];
-
-            val = ECS_OFFSET(ECS_ELEM(data, size, row), offset);
-            if (val[0] == second || second == EcsWildcard) {
-                if (!neq) {
-                    goto match;
-                }
-            } else {
-                if (neq) {
-                    goto match;
-                }
-            }
-
-            row ++;
-        } while (row < end);
-
-        return false;
-    } else {
+    for (; row < end; row ++) {
         e = entities[row];
         val = ECS_OFFSET(ECS_ELEM(data, size, row), offset);
+        if (second_written ? ((val[0] == second || second == EcsWildcard) != neq)
+            : (val[0] != 0))
+        {
+            goto match;
+        }
+    }
+
+    return false;
+match:
+    if (!second_written) {
         flecs_query_var_set_entity(op, op->second.var, val[0], ctx);
     }
 
-match:
     if (op->other) {
         ecs_assert(e != 0, ECS_INTERNAL_ERROR, NULL);
         flecs_query_var_set_entity(op, op->src.var, e, ctx);
