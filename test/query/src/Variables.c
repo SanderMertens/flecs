@@ -13873,3 +13873,20 @@ void Variables_var_first_any_src_skips_id_flags(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Variables_set_var_on_query_without_terms(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "" });
+    test_assert(q != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, 0, e);
+    while (ecs_query_next(&it)) { }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
