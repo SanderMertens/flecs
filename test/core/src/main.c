@@ -3801,6 +3801,7 @@ void Table_empty_flag_on_delete_delete_children(void);
 void Table_add_id_readonly(void);
 void Table_remove_id_readonly(void);
 void Table_find_readonly(void);
+void Table_swap_rows_out_of_range(void);
 
 // Testsuite 'Poly'
 void Poly_on_set_poly_observer(void);
@@ -18786,6 +18787,10 @@ bake_test_case Table_testcases[] = {
     {
         "find_readonly",
         Table_find_readonly
+    },
+    {
+        "swap_rows_out_of_range",
+        Table_swap_rows_out_of_range
     }
 };
 
@@ -19422,7 +19427,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        53,
+        54,
         Table_testcases
     },
     {

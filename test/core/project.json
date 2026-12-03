@@ -3895,7 +3895,8 @@
                 "empty_flag_on_delete_delete_children",
                 "add_id_readonly",
                 "remove_id_readonly",
-                "find_readonly"
+                "find_readonly",
+                "swap_rows_out_of_range"
             ]
         }, {
             "id": "Poly",
