@@ -3947,3 +3947,19 @@ void BuiltinPredicates_eq_neq_0_iter(void) {
 
     ecs_fini(world);
 }
+
+void BuiltinPredicates_var_only_wildcard_pred(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "$x != *",
+        .cache_kind = cache_kind
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "$x == _",
+        .cache_kind = cache_kind
+    }));
+
+    ecs_fini(world);
+}
