@@ -20682,6 +20682,8 @@ bool flecs_component_is_delete_locked(
 
 /* Utilities for C++ API */
 
+#include <math.h>
+
 /* Empty bodies for when logging is disabled */
 
 void ecs_log_(
@@ -23283,8 +23285,6 @@ void flecs_stack_fini(
         } while ((cur = next));
     }
 }
-
-#include <math.h> // isnan, isinf
 
 /**
  *  stm32tpl --  STM32 C++ Template Peripheral Library

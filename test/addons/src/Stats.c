@@ -482,3 +482,17 @@ void Stats_get_pipeline_stats_wo_state(void) {
 
     ecs_fini(world);
 }
+
+void Stats_monitor_w_huge_time_scale(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_set_time_scale(world, 1e30);
+    ecs_progress(world, 1);
+    ecs_progress(world, 1);
+
+    test_assert(ecs_get_world_info(world)->frame_count_total == 2);
+
+    ecs_fini(world);
+}

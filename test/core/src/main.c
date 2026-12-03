@@ -3308,6 +3308,7 @@ void World_delete_empty_tables_return_value(void);
 void World_set_stage_count_0(void);
 void World_add_to_world_while_readonly(void);
 void World_bulk_init_while_readonly(void);
+void World_set_invalid_frame_settings(void);
 
 // Testsuite 'ExclusiveAccess'
 void ExclusiveAccess_self(void);
@@ -16865,6 +16866,10 @@ bake_test_case World_testcases[] = {
     {
         "bulk_init_while_readonly",
         World_bulk_init_while_readonly
+    },
+    {
+        "set_invalid_frame_settings",
+        World_set_invalid_frame_settings
     }
 };
 
@@ -19393,7 +19398,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        195,
+        196,
         World_testcases
     },
     {
