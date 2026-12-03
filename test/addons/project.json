@@ -715,7 +715,9 @@
                 "pair_dotmember_rel_type",
                 "pair_dotmember_tgt_type",
                 "pair_member_counter_increment",
-                "add_internal_components"
+                "add_internal_components",
+                "member_gauge_large_offset",
+                "delete_metric_w_sibling_metrics"
             ]
         }, {
             "id": "Alerts",
