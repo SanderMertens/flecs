@@ -2034,7 +2034,8 @@
                 "delete_table_w_on_table_delete_observer_creating_tables",
                 "create_cached_query_while_readonly",
                 "create_uncached_query_while_readonly",
-                "up_fields_w_this_constrained"
+                "up_fields_w_this_constrained",
+                "value_pair_wildcard"
             ]
         }, {
             "id": "ChangeDetection",
