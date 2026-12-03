@@ -58,3 +58,23 @@ void Vec_set_size_elem_count_out_of_range(void) {
     test_expect_abort();
     ecs_vec_set_size(NULL, &v, 1 << 22, 1024);
 }
+
+static void vec_noop_ctor(void *ptr, int32_t count, const ecs_type_info_t *ti) {
+    (void)ptr; (void)count; (void)ti;
+}
+
+void Vec_set_count_w_type_info_size_overflow(void) {
+    vec_install_test_alloc();
+    ecs_os_api.abort_ = test_abort;
+    ecs_log_set_level(-5);
+
+    ecs_type_info_t ti = {
+        .size = 16, .alignment = 8, .hooks.ctor = vec_noop_ctor
+    };
+
+    ecs_vec_t v;
+    ecs_vec_init(NULL, &v, 16, 0);
+
+    test_expect_abort();
+    ecs_vec_set_count_w_type_info(NULL, &v, 16, 1 << 28, &ti);
+}
