@@ -2857,6 +2857,7 @@ void Monitor_delete_pair_target_in_use(void);
 void Monitor_dont_keep_alive_delete_pair_target(void);
 void Monitor_dont_keep_alive_single_term_delete_target(void);
 void Monitor_not_only_w_run_bypass_query(void);
+void Monitor_monitor_adds_to_entity_from_entity_init(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -15052,6 +15053,10 @@ bake_test_case Monitor_testcases[] = {
     {
         "not_only_w_run_bypass_query",
         Monitor_not_only_w_run_bypass_query
+    },
+    {
+        "monitor_adds_to_entity_from_entity_init",
+        Monitor_monitor_adds_to_entity_from_entity_init
     }
 };
 
@@ -19244,7 +19249,7 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        35,
+        36,
         Monitor_testcases
     },
     {
