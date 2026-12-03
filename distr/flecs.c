@@ -16684,8 +16684,7 @@ bool flecs_default_next_callback(ecs_iter_t *it) {
         return false;
     } else {
         /* Use interrupted_by to signal the next iteration must return false */
-        ecs_assert(it->system != 0, ECS_INTERNAL_ERROR, NULL);
-        it->interrupted_by = it->system;
+        it->interrupted_by = it->system ? it->system : EcsWildcard;
         return true;
     }
 }
