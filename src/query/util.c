@@ -94,20 +94,6 @@ ecs_var_id_t flecs_itovar(int64_t val) {
     return flecs_ito(uint8_t, val);
 }
 
-const char* flecs_term_ref_var_name(
-    ecs_term_ref_t *ref)
-{
-    if (!(ref->id & EcsIsVariable)) {
-        return NULL;
-    }
-
-    if (ECS_TERM_REF_ID(ref) == EcsThis) {
-        return EcsThisName;
-    }
-
-    return ref->name;
-}
-
 bool flecs_term_ref_is_wildcard(
     ecs_term_ref_t *ref)
 {
@@ -505,6 +491,20 @@ char* ecs_query_plans(
 }
 
 #endif // FLECS_QUERY_PLANS
+
+const char* flecs_term_ref_var_name(
+    ecs_term_ref_t *ref)
+{
+    if (!(ref->id & EcsIsVariable)) {
+        return NULL;
+    }
+
+    if (ECS_TERM_REF_ID(ref) == EcsThis) {
+        return EcsThisName;
+    }
+
+    return ref->name;
+}
 
 bool flecs_query_is_builtin_pred(
     ecs_entity_t e)

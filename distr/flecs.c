@@ -1405,6 +1405,8 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #define flecs_query_impl(query) (ECS_CONST_CAST(ecs_query_impl_t*, query))
 
+#define EcsThisName             "this"
+
 #ifdef FLECS_QUERY_PLANS
 
 #if FLECS_QUERY_VARIABLE_COUNT_MAX > 64
@@ -1416,7 +1418,6 @@ typedef int16_t ecs_query_lbl_t;
 typedef ecs_flags64_t ecs_write_flags_t;
 
 #define EcsVarNone              ((ecs_var_id_t)-1)
-#define EcsThisName             "this"
 
 /* -- Variable types -- */
 typedef enum {
@@ -2777,6 +2778,10 @@ int flecs_term_finalize(
     ecs_term_t *term,
     ecs_query_validator_ctx_t *ctx);
 
+/* Get name for term ref */
+const char* flecs_term_ref_var_name(
+    ecs_term_ref_t *ref);
+
 #ifdef FLECS_QUERY_PLANS
 
 /* Convert unsigned integer to variable id */
@@ -2790,10 +2795,6 @@ ecs_query_lbl_t flecs_itolbl(
 /* Convert integer to variable id */
 ecs_var_id_t flecs_itovar(
     int64_t val);
-
-/* Get name for term ref */
-const char* flecs_term_ref_var_name(
-    ecs_term_ref_t *ref);
 
 /* Is term ref wildcard */
 bool flecs_term_ref_is_wildcard(
@@ -36308,20 +36309,6 @@ ecs_var_id_t flecs_itovar(int64_t val) {
     return flecs_ito(uint8_t, val);
 }
 
-const char* flecs_term_ref_var_name(
-    ecs_term_ref_t *ref)
-{
-    if (!(ref->id & EcsIsVariable)) {
-        return NULL;
-    }
-
-    if (ECS_TERM_REF_ID(ref) == EcsThis) {
-        return EcsThisName;
-    }
-
-    return ref->name;
-}
-
 bool flecs_term_ref_is_wildcard(
     ecs_term_ref_t *ref)
 {
@@ -36719,6 +36706,20 @@ char* ecs_query_plans(
 }
 
 #endif // FLECS_QUERY_PLANS
+
+const char* flecs_term_ref_var_name(
+    ecs_term_ref_t *ref)
+{
+    if (!(ref->id & EcsIsVariable)) {
+        return NULL;
+    }
+
+    if (ECS_TERM_REF_ID(ref) == EcsThis) {
+        return EcsThisName;
+    }
+
+    return ref->name;
+}
 
 bool flecs_query_is_builtin_pred(
     ecs_entity_t e)
