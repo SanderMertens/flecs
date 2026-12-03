@@ -4289,3 +4289,17 @@ void Validator_from_op_w_pair(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_scope_close_w_this_src(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    test_assert(NULL == ecs_query(world, {
+        .expr = "ScopeOpen, Foo, ScopeClose(#0)"
+    }));
+
+    ecs_fini(world);
+}

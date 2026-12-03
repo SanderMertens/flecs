@@ -178,7 +178,8 @@
                 "exceed_max_var_count",
                 "query_for_relationship_trait_as_component",
                 "query_for_relationship_trait_as_component_2_terms",
-                "from_op_w_pair"
+                "from_op_w_pair",
+                "validate_scope_close_w_this_src"
             ]
         }, {
             "id": "Parser",

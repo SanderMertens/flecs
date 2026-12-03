@@ -26018,14 +26018,20 @@ static int flecs_query_finalize_terms(
             }
         }
 
-        if (first_id == EcsScopeOpen) {
-            if (term->oper != EcsAnd && term->oper != EcsNot) {
-                flecs_query_validator_error(&ctx,
-                    "invalid operator for scope");
+        if (first_id == EcsScopeOpen || first_id == EcsScopeClose) {
+            if (!ecs_term_match_0(term) ||
+                ecs_term_ref_is_set(&term->second) ||
+                (term->oper != EcsAnd &&
+                    (term->oper != EcsNot || first_id == EcsScopeClose)))
+            {
+                flecs_query_validator_error(&ctx, "invalid scope term");
                 return -1;
             }
 
             q->flags |= EcsQueryHasScopes;
+        }
+
+        if (first_id == EcsScopeOpen) {
             scope_nesting ++;
             if (scope_nesting >= FLECS_QUERY_SCOPE_NESTING_MAX) {
                 flecs_query_validator_error(&ctx,
@@ -26046,7 +26052,6 @@ static int flecs_query_finalize_terms(
                 return -1;
             }
 
-            q->flags |= EcsQueryHasScopes;
             scope_nesting --;
         }
 
