@@ -4343,3 +4343,21 @@ void Validator_validate_terms_and_expr_too_many_terms(void) {
     ecs_os_free(expr);
     ecs_fini(world);
 }
+
+void Validator_validate_oneof_invalid_target_w_terms(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Parent);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Obj);
+    ecs_add_pair(world, Rel, EcsOneOf, Parent);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .terms = {{ ecs_pair(Rel, Obj) }}
+    }));
+
+    ecs_fini(world);
+}
