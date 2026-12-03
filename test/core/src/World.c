@@ -4825,6 +4825,76 @@ void World_bulk_init_while_readonly(void) {
     });
 }
 
+void World_range_make_alive_recycled_id_of_inactive_range(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    const ecs_entity_range_t *a = ecs_entity_range_new(world, 5000, 5999);
+    const ecs_entity_range_t *b = ecs_entity_range_new(world, 6000, 6999);
+
+    ecs_entity_range_set(world, a);
+    ecs_entity_t e = ecs_new(world);
+    ecs_delete(world, e);
+
+    ecs_entity_range_set(world, b);
+    ecs_make_alive(world, e);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_entity_range_set(world, a);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_entity_t e2 = ecs_new(world);
+    test_assert(e2 != e);
+    test_assert((uint32_t)e2 != (uint32_t)e);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    const ecs_entity_range_t *a = ecs_entity_range_new(world, 5000, 5999);
+    const ecs_entity_range_t *b = ecs_entity_range_new(world, 6000, 6999);
+
+    ecs_entity_range_set(world, a);
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_entity_t e3 = ecs_new(world);
+    test_uint(e1, 5000);
+    test_uint(e2, 5001);
+    test_uint(e3, 5002);
+    ecs_delete(world, e1);
+    ecs_delete(world, e2);
+    ecs_delete(world, e3);
+
+    ecs_entity_range_set(world, b);
+    ecs_make_alive(world, e2);
+    test_assert(ecs_is_alive(world, e2));
+
+    ecs_entity_range_set(world, a);
+    test_assert(ecs_is_alive(world, e2));
+    test_assert(!ecs_is_alive(world, e1));
+    test_assert(!ecs_is_alive(world, e3));
+
+    ecs_entity_t n1 = ecs_new(world);
+    ecs_entity_t n2 = ecs_new(world);
+    ecs_entity_t n3 = ecs_new(world);
+    test_uint(n1, ((uint64_t)1 << 32) | 5002);
+    test_uint(n2, ((uint64_t)1 << 32) | 5000);
+    test_uint(n3, 5003);
+
+    test_assert(ecs_is_alive(world, e2));
+    test_assert(ecs_is_alive(world, n1));
+    test_assert(ecs_is_alive(world, n2));
+    test_assert(ecs_is_alive(world, n3));
+
+    ecs_fini(world);
+}
+
 void World_set_invalid_frame_settings(void) {
     ecs_world_t *world = ecs_init();
 

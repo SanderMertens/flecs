@@ -3391,6 +3391,8 @@
                 "set_stage_count_0",
                 "add_to_world_while_readonly",
                 "bulk_init_while_readonly",
+                "range_make_alive_recycled_id_of_inactive_range",
+                "range_make_alive_one_of_multiple_recycled_ids_of_inactive_range",
                 "set_invalid_frame_settings"
             ]
         }, {
