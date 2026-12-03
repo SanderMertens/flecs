@@ -301,7 +301,7 @@ const char* flecs_json_skip_value(
     const char *json,
     char *token)
 {
-    ecs_json_token_t kind;
+    ecs_json_token_t kind = JsonInvalid;
     uint64_t objects = 0;
     int32_t depth = 0;
     do {
