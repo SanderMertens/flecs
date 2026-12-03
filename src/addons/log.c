@@ -511,9 +511,8 @@ void ecs_log_push_(
 void ecs_log_pop_(
     int32_t level)
 {
-    if (level <= ecs_os_api.log_level_) {
+    if (level <= ecs_os_api.log_level_ && ecs_os_api.log_indent_ > 0) {
         ecs_os_api.log_indent_ --;
-        ecs_assert(ecs_os_api.log_indent_ >= 0, ECS_INTERNAL_ERROR, NULL);
     }
 }
 
