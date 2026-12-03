@@ -7454,3 +7454,26 @@ void Prefab_instantiate_children_change_policy(void) {
 
     ecs_fini(world);
 }
+
+void Prefab_add_override_after_base_remove(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t base = ecs_new(world);
+    ecs_set(world, base, Velocity, {1, 2});
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add(world, base, Tag);
+    ecs_set(world, inst, Position, {1, 2});
+
+    ecs_remove(world, inst, Velocity);
+    ecs_remove(world, base, Velocity);
+    ecs_add(world, inst, Velocity);
+
+    test_assert(ecs_owns(world, inst, Velocity));
+    test_assert(!ecs_has(world, base, Velocity));
+
+    ecs_fini(world);
+}
