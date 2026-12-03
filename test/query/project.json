@@ -2228,7 +2228,8 @@
                 "var_written_member_wildcard",
                 "var_written_member_neq",
                 "var_written_member_neq_no_matches",
-                "var_written_member_neq_all_matches"
+                "var_written_member_neq_all_matches",
+                "invalid_member_src_and_from"
             ]
         }, {
             "id": "Toggle",
