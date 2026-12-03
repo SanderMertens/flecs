@@ -2964,6 +2964,7 @@ void OrderBy_order_empty_table_only_2_tables(void);
 void OrderBy_sort_w_or_term_before_order_by_term(void);
 void OrderBy_sort_after_set_shared_component(void);
 void OrderBy_sort_w_scope_term(void);
+void OrderBy_order_by_or_term(void);
 
 // Testsuite 'OrderByEntireTable'
 void OrderByEntireTable_sort_by_component(void);
@@ -14717,6 +14718,10 @@ bake_test_case OrderBy_testcases[] = {
     {
         "sort_w_scope_term",
         OrderBy_sort_w_scope_term
+    },
+    {
+        "order_by_or_term",
+        OrderBy_order_by_or_term
     }
 };
 
@@ -15358,7 +15363,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        48,
+        49,
         OrderBy_testcases
     },
     {
