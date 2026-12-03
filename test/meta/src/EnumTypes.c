@@ -1512,17 +1512,31 @@ void EnumTypes_set_enum_w_non_integer_underlying_type(void) {
 void EnumTypes_set_value_from_uptr_enum(void) {
     ecs_world_t *world = ecs_init();
 
+#if UINTPTR_MAX > 0xFFFFFFFFu
     ecs_entity_t e = ecs_enum(world, {
         .underlying_type = ecs_id(ecs_uptr_t),
         .constants = {{ .name = "A", .value = 0x100000001 }}
     });
     test_assert(e != 0);
 
-    uintptr_t in = 0x100000001;
+    uintptr_t in = (uintptr_t)0x100000001ull;
     uint64_t out = 0;
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &out);
     test_int(0, ecs_meta_set_value(&cur, &(ecs_value_t){ e, &in }));
     test_assert(out == 0x100000001);
+#else
+    ecs_entity_t e = ecs_enum(world, {
+        .underlying_type = ecs_id(ecs_uptr_t),
+        .constants = {{ .name = "A", .value = 0x80000001 }}
+    });
+    test_assert(e != 0);
+
+    uintptr_t in = (uintptr_t)0x80000001u;
+    uint64_t out = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &out);
+    test_int(0, ecs_meta_set_value(&cur, &(ecs_value_t){ e, &in }));
+    test_assert(out == 0x80000001);
+#endif
 
     ecs_fini(world);
 }
