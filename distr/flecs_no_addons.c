@@ -11722,16 +11722,12 @@ int32_t ecs_field_column(
     }
 
     ecs_entity_t src = it->sources[index];
-    ecs_assert(src != 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_record_t *r = flecs_entities_get(it->world, src);
-    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_record_t *r = src ? flecs_entities_get(it->world, src) : NULL;
     ecs_component_record_t *cr = flecs_components_get(
         it->world, it->ids[index]);
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-    const ecs_table_record_t *tr = flecs_component_get_table(cr, r->table);
-    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-    return tr->index;
+    const ecs_table_record_t *tr = (r && r->table && cr) ?
+        flecs_component_get_table(cr, r->table) : NULL;
+    return tr ? tr->index : -1;
 error:
     return 0;
 }
