@@ -147,12 +147,6 @@ void flecs_add_id(
     ecs_entity_t entity,
     ecs_id_t id);
 
-/* Remove single component id. */
-void flecs_remove_id(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_id_t id);
-
 /* Run on delete action. */
 void flecs_on_delete(
     ecs_world_t *world,

@@ -495,21 +495,6 @@ void flecs_remove_id_now(
     flecs_commit(world, entity, r, dst_table, &diff, 0, 0);
 }
 
-void flecs_remove_id(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_id_t component)
-{
-    bool deferred = ecs_is_stage(world);
-    ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_remove(stage, deferred, entity, component)) {
-        return;
-    }
-
-    flecs_remove_id_now(world, entity, component);
-    flecs_commands_end(world, stage);
-}
-
 void flecs_add_ids(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -1476,7 +1461,14 @@ void ecs_remove_id(
                 flecs_errstr_1(ecs_get_path(world, entity)),
                 flecs_id_invalid_reason(world, component));
 
-    flecs_remove_id(world, entity, component);
+    bool deferred = ecs_is_stage(world);
+    ecs_stage_t *stage = flecs_stage_from_world(&world);
+    if (flecs_defer_remove(stage, deferred, entity, component)) {
+        return;
+    }
+
+    flecs_remove_id_now(world, entity, component);
+    flecs_commands_end(world, stage);
 error:
     return;
 }
