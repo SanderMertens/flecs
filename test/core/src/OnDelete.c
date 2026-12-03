@@ -3682,6 +3682,25 @@ void OnDelete_delete_rel_w_dont_fragment_component_tgt(void) {
     ecs_fini(world);
 }
 
+void OnDelete_dont_fragment_delete_target_w_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Rel = ecs_new(world);
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_pair(world, Rel, EcsOnDeleteTarget, EcsDelete);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t parent = ecs_new(world);
+    ecs_add_pair(world, parent, Rel, tgt);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_delete(world, tgt);
+
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}
+
 void OnDelete_delete_builtin_childof(void) {
     test_quarantine("8 Dec 2026");
 
