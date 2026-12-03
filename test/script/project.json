@@ -7,11 +7,7 @@
         "public": false,
         "use": [
             "flecs"
-        ],
-        "standalone": true
-    },
-    "lang.c": {
-        "defines": ["FLECS_SCRIPT_MATH"]
+        ]
     },
     "test": {
         "testsuites": [{

@@ -18,7 +18,7 @@
 #define SCRIPT_BAKE_CONFIG_H
 
 /* Headers of public dependencies */
-#include "../../deps/flecs.h"
+#include <flecs.h>
 #include <bake_test.h>
 
 #endif
