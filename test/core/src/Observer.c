@@ -16774,6 +16774,34 @@ void Observer_emit_parent_component_whole_table(void) {
     ecs_fini(world);
 }
 
+static void Observer_run_w_iter_next(ecs_iter_t *it) {
+    int32_t *count = it->ctx;
+    while (ecs_iter_next(it)) {
+        (*count) += it->count;
+    }
+}
+
+void Observer_global_observer_run_w_iter_next(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .run = Observer_run_w_iter_next,
+        .ctx = &count,
+        .global_observer = true
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, Position);
+    test_int(count, 1);
+
+    ecs_fini(world);
+}
+
 static void Observer_add_tag_to_base(ecs_iter_t *it) {
     ecs_entity_t *ents = it->ctx;
     ecs_add_id(it->world, ents[0], ents[1]);
