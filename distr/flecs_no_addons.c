@@ -23730,11 +23730,9 @@ void ecs_strbuf_list_push(
     ecs_assert(b->list_sp >= 0, ECS_INVALID_OPERATION, 
         "strbuf list is corrupt");
     b->list_sp ++;
-    ecs_assert(b->list_sp < ECS_STRBUF_MAX_LIST_DEPTH, 
-        ECS_INVALID_OPERATION, "max depth for strbuf list stack exceeded");
-
-    b->list_stack[b->list_sp].count = 0;
-    b->list_stack[b->list_sp].separator = separator;
+    int32_t sp = ECS_MIN(b->list_sp, ECS_STRBUF_MAX_LIST_DEPTH - 1);
+    b->list_stack[sp].count = 0;
+    b->list_stack[sp].separator = separator;
 
     if (list_open) {
         char ch = list_open[0];
@@ -23772,7 +23770,7 @@ void ecs_strbuf_list_next(
 {
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    int32_t list_sp = b->list_sp;
+    int32_t list_sp = ECS_MIN(b->list_sp, ECS_STRBUF_MAX_LIST_DEPTH - 1);
     if (b->list_stack[list_sp].count != 0) {
         const char *sep = b->list_stack[list_sp].separator;
         if (sep && !sep[1]) {
