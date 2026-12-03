@@ -102,29 +102,24 @@ ecs_entity_t flecs_get_prefab_instance_child(
 
     ecs_component_record_t *childof_cr = flecs_components_get(
         world, ecs_childof(entity));
-    ecs_check(childof_cr != NULL, ECS_INVALID_OPERATION, 
-        "cannot get target for '%s': children of '%s' have changed since "
-        "prefab instantiation",
-            flecs_errstr(ecs_id_str(world, prefab_child)),
-            flecs_errstr_1(ecs_id_str(world, entity)));
-
-    ecs_vec_t *v = &childof_cr->pair->ordered_children;
     int32_t index = flecs_uto(int32_t, *index_ptr);
-    ecs_check(ecs_vec_count(v) > index, ECS_INVALID_OPERATION,
-        "cannot get target for '%s': children of '%s' have changed since "
-        "prefab instantiation",
-            flecs_errstr(ecs_id_str(world, prefab_child)),
-            flecs_errstr_1(ecs_id_str(world, entity)));
+    ecs_entity_t tgt = 0;
+    if (childof_cr && ecs_vec_count(&childof_cr->pair->ordered_children) > index) {
+        tgt = ecs_vec_get_t(
+            &childof_cr->pair->ordered_children, ecs_entity_t, index)[0];
+    }
 
-    ecs_entity_t tgt = ecs_vec_get_t(v, ecs_entity_t, index)[0];
-    ecs_check(ecs_has_pair(world, tgt, EcsIsA, prefab_child) ||
+    if (!tgt || !(ecs_has_pair(world, tgt, EcsIsA, prefab_child) ||
         flecs_get_on_instantiate_children(world, 
-            ecs_get_table(world, ecs_get_parent(world, prefab_child))) == EcsCopy,
-        ECS_INVALID_OPERATION,
-        "cannot get target for '%s': children of '%s' have changed since "
-        "prefab instantiation",
-            flecs_errstr(ecs_id_str(world, prefab_child)),
-            flecs_errstr_1(ecs_id_str(world, entity)));
+            ecs_get_table(world, ecs_get_parent(world, prefab_child))) == EcsCopy))
+    {
+        ecs_throw(ECS_INVALID_OPERATION,
+            "cannot get target for '%s': children of '%s' have changed since "
+            "prefab instantiation",
+                flecs_errstr(ecs_id_str(world, prefab_child)),
+                flecs_errstr_1(ecs_id_str(world, entity)));
+        goto error;
+    }
 
     return tgt;
 error:
