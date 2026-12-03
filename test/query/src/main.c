@@ -1368,6 +1368,7 @@ void Transitive_isa_prefab_match_prefab_flag(void);
 void Transitive_isa_prefab_match_prefab_term(void);
 void Transitive_isa_disabled_match_disabled_flag(void);
 void Transitive_isa_disabled_match_disabled_term(void);
+void Transitive_reflexive_component_field(void);
 void Transitive_transitive_cycle(void);
 
 // Testsuite 'ComponentInheritance'
@@ -8423,6 +8424,10 @@ bake_test_case Transitive_testcases[] = {
         Transitive_isa_disabled_match_disabled_term
     },
     {
+        "reflexive_component_field",
+        Transitive_reflexive_component_field
+    },
+    {
         "transitive_cycle",
         Transitive_transitive_cycle
     }
@@ -15152,7 +15157,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        74,
+        75,
         Transitive_testcases
     },
     {

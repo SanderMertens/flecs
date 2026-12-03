@@ -412,8 +412,9 @@ void flecs_query_set_trav_match(
 
     ecs_iter_t *it = ctx->it;
     ecs_id_t matched = ecs_pair(trav, second);
-    it->ids[op->field_index] = matched;
-    flecs_query_it_set_tr(it, op->field_index, tr);
+    it->ids[field_index] = matched;
+    flecs_query_it_set_tr(it, field_index, tr);
+    ECS_TERMSET_COND(it->set_fields, 1llu << field_index, tr != NULL);
     flecs_query_set_vars(op, matched, ctx);
 }
 
