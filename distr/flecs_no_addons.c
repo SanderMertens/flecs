@@ -1374,6 +1374,8 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #define flecs_query_impl(query) (ECS_CONST_CAST(ecs_query_impl_t*, query))
 
+#define EcsThisName             "this"
+
 /* Query run state */
 typedef struct {
     ecs_iter_t *it;                    /* Iterator */
@@ -1467,6 +1469,10 @@ int flecs_term_finalize(
     const ecs_world_t *world,
     ecs_term_t *term,
     ecs_query_validator_ctx_t *ctx);
+
+/* Get name for term ref */
+const char* flecs_term_ref_var_name(
+    ecs_term_ref_t *ref);
 
 /* Does term use builtin predicates (eq, neq, ...) */
 bool flecs_term_is_builtin_pred(
@@ -24733,6 +24739,20 @@ const ecs_query_t* ecs_query_get(
         flecs_poly_assert(poly_comp->poly, ecs_query_t);
         return poly_comp->poly;
     }
+}
+
+const char* flecs_term_ref_var_name(
+    ecs_term_ref_t *ref)
+{
+    if (!(ref->id & EcsIsVariable)) {
+        return NULL;
+    }
+
+    if (ECS_TERM_REF_ID(ref) == EcsThis) {
+        return EcsThisName;
+    }
+
+    return ref->name;
 }
 
 bool flecs_query_is_builtin_pred(
