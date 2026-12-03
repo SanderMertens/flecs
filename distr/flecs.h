@@ -638,7 +638,7 @@
 
 #ifdef FLECS_QUERY_PLANS
 /** @def FLECS_QUERY_VARIABLE_COUNT_MAX
- * Maximum number of query variables per query. Should not exceed 128. */
+ * Maximum number of query variables per query. Should not exceed 64. */
 #ifndef FLECS_QUERY_VARIABLE_COUNT_MAX
 #define FLECS_QUERY_VARIABLE_COUNT_MAX 64
 #endif
@@ -794,9 +794,7 @@ extern "C" {
 
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
-#define EcsIterNoResults               (1u << 2u)  /* Iterator has no results. */
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
-#define EcsIterIgnoreThis              (1u << 4u)  /* Only evaluate non-this terms. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
 #define EcsIterHasCondSet              (1u << 6u)  /* Does the iterator have conditionally set fields. */
 #define EcsIterProfile                 (1u << 7u)  /* Profile iterator performance. */
@@ -816,7 +814,6 @@ extern "C" {
 #define EcsIterOpCtxSplit              (1u << 22u) /* Query op contexts were allocated separately from other iterator data. */
 
 /* Same as event flags. */
-#define EcsIterTableOnly               (1u << 20u)  /* Result only populates the table. */
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Event flags (used by ecs_event_desc_t::flags)
@@ -907,7 +904,6 @@ extern "C" {
 #define EcsTableNotQueryable           (1u << 10u)  /* Table should never be returned by queries. */
 #define EcsTableHasCtors               (1u << 11u)
 #define EcsTableHasDtors               (1u << 12u)
-#define EcsTableHasCopy                (1u << 13u)
 #define EcsTableHasMove                (1u << 14u)
 #define EcsTableHasToggle              (1u << 15u)
 
@@ -932,9 +928,6 @@ extern "C" {
 /* Composite table flags */
 #define EcsTableHasLifecycle     (EcsTableHasCtors | EcsTableHasDtors)
 #define EcsTableIsComplex        (EcsTableHasLifecycle | EcsTableHasToggle | EcsTableHasSparse)
-#define EcsTableHasAddActions    (EcsTableHasIsA | EcsTableHasCtors | EcsTableHasOnAdd | EcsTableHasOnSet)
-#define EcsTableHasRemoveActions (EcsTableHasIsA | EcsTableHasDtors | EcsTableHasOnRemove)
-#define EcsTableEdgeFlags        (EcsTableHasOnAdd | EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableAddEdgeFlags     (EcsTableHasOnAdd | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableRemoveEdgeFlags  (EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasOrderedChildren | EcsTableHasUpNotify)
 #define EcsTableRemoveActionFlags (EcsTableHasParent | EcsTableHasOrderedChildren | EcsTableHasTraversable | EcsTableHasBuiltins)
@@ -3286,7 +3279,7 @@ extern "C" {
 #define ECS_STRBUF_SMALL_STRING_SIZE (512)
 
 /** Maximum nesting depth for list operations. */
-#define ECS_STRBUF_MAX_LIST_DEPTH (32)
+#define ECS_STRBUF_MAX_LIST_DEPTH (64)
 
 /** Element tracking for nested list appends. */
 typedef struct ecs_strbuf_list_elem {
@@ -5475,19 +5468,6 @@ void flecs_commands_end(
     ecs_world_t *world,
     ecs_stage_t *stage);
 
-#ifdef FLECS_JOURNAL
-/** Get the current value of the operation counter.
- * The journaling addon keeps track of an operation counter, which is incremented
- * for each operation. Applications can use this counter to run up to the point
- * where an error occurs for easier debugging.
- * This value is not thread-safe.
- * 
- * @return The operation counter.
- */
-FLECS_API
-int flecs_journal_get_counter(void);
-#endif
-
 /** Calculate an offset from an address. */
 #ifdef __cplusplus
 #define ECS_OFFSET(o, offset) reinterpret_cast<void*>((reinterpret_cast<uintptr_t>(o)) + (static_cast<uintptr_t>(offset)))
@@ -6931,9 +6911,6 @@ FLECS_API extern const ecs_entity_t EcsPredEq;
 
 /** Marker used to indicate `$var == "name"` matching in queries. */
 FLECS_API extern const ecs_entity_t EcsPredMatch;
-
-/** Marker used to indicate `$var ~= "pattern"` matching in queries. */
-FLECS_API extern const ecs_entity_t EcsPredLookup;
 
 /** Marker used to indicate the start of a scope (`{`) in queries. */
 FLECS_API extern const ecs_entity_t EcsScopeOpen;
@@ -14478,9 +14455,6 @@ typedef struct ecs_system_t {
      * index is the stage id. */
     ecs_vec_t time_spent;
 
-    /** Time passed since the last invocation. */
-    ecs_ftime_t time_passed;
-
     /** Last frame for which the system was considered. */
     int64_t last_frame;
 
@@ -17221,7 +17195,7 @@ typedef struct ecs_shell_resource_t {
  * @endcode
  *
  * The type and result members are omitted when the command did not return a
- * value. The results and resources members are not reflected.
+ * value. The component is not reflected.
  */
 typedef struct EcsCommandSession {
     ecs_entity_t scope;      /**< Current scope, 0 for the root. */
@@ -18253,7 +18227,6 @@ ecs_script_future_t* ecs_async_function_call(
  */
 typedef struct EcsScriptConstVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptConstVar;
 
 /** Mut component.
@@ -18263,7 +18236,6 @@ typedef struct EcsScriptConstVar {
  */
 typedef struct EcsScriptMutVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptMutVar;
 
 struct ecs_script_function_t {
@@ -22797,8 +22769,6 @@ static const flecs::entity_t DontFragment = EcsDontFragment;
 static const flecs::entity_t PredEq = EcsPredEq;
 /** PredMatch query predicate. */
 static const flecs::entity_t PredMatch = EcsPredMatch;
-/** PredLookup query predicate. */
-static const flecs::entity_t PredLookup = EcsPredLookup;
 
 /** ScopeOpen query scope marker. */
 static const flecs::entity_t ScopeOpen = EcsScopeOpen;
@@ -32043,8 +32013,10 @@ struct entity_with_delegate_impl<arg_list<Args...>> {
             ecs_assert(record != nullptr, ECS_INVALID_PARAMETER, nullptr);
             flecs_add_ids(world, entity, ids.ptr(), static_cast<int32_t>(sizeof...(Args)));
             table = record->table;
-            if (!get_ptrs(world, entity, record, table, ids, ptrs)) {
-                ecs_abort(ECS_INTERNAL_ERROR, nullptr);
+            if (!table || !get_ptrs(world, entity, record, table, ids, ptrs)) {
+                ecs_err("components inserted on entity were removed during the "
+                    "operation, make sure not to remove them in hooks/observers");
+                return false;
             }
             ECS_TABLE_LOCK(world, table);
         } else {
@@ -32696,7 +32668,7 @@ untyped_component& constant(
     desc.name = name;
     desc.parent = id_;
     ecs_entity_t eid = ecs_entity_init(world_, &desc);
-    ecs_assert(eid != 0, ECS_INTERNAL_ERROR, nullptr);
+    ecs_assert(eid != 0, ECS_INVALID_OPERATION, "%s", name);
 
     ecs_set_id(world_, eid, 
         ecs_pair(flecs::Constant, _::type<T>::id(world_)), sizeof(T),
@@ -32717,7 +32689,7 @@ untyped_component& bit(
     desc.name = name;
     desc.parent = id_;
     ecs_entity_t eid = ecs_entity_init(world_, &desc);
-    ecs_assert(eid != 0, ECS_INTERNAL_ERROR, nullptr);
+    ecs_assert(eid != 0, ECS_INVALID_OPERATION, "%s", name);
 
     ecs_set_id(world_, eid, 
         ecs_pair(flecs::Constant, _::type<T>::id(world_)), sizeof(T),
@@ -33029,7 +33001,7 @@ component<T>& constant(const char *name, T value) {
     desc.name = name;
     desc.parent = id_;
     ecs_entity_t eid = ecs_entity_init(world_, &desc);
-    ecs_assert(eid != 0, ECS_INTERNAL_ERROR, nullptr);
+    ecs_assert(eid != 0, ECS_INVALID_OPERATION, "%s", name);
 
     flecs::id_t pair = ecs_pair(flecs::Constant, _::type<U>::id(world_));
     U *ptr = static_cast<U*>(ecs_ensure_id(world_, eid, pair, sizeof(U)));
