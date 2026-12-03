@@ -5209,3 +5209,170 @@ void Input_click_not_lost_after_native_mut_var_modified(void) {
 
     ecs_fini(world);
 }
+
+void Input_keyboard_event_set_copies_key(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ECS_TAG(world, Foo);
+
+    char key[] = "a";
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, EcsScriptKeyboardEvent, { .key = key, .down = true });
+    key[0] = 'z';
+
+    const EcsScriptKeyboardEvent *ev = ecs_get(world, e, EcsScriptKeyboardEvent);
+    test_assert(ev != NULL);
+    test_assert(ev->key != key);
+    test_str(ev->key, "a");
+    test_bool(ev->down, true);
+
+    ecs_add(world, e, Foo);
+
+    ev = ecs_get(world, e, EcsScriptKeyboardEvent);
+    test_assert(ev != NULL);
+    test_str(ev->key, "a");
+    test_bool(ev->down, true);
+
+    ecs_entity_t c = ecs_clone(world, 0, e, true);
+    test_assert(c != 0);
+
+    const EcsScriptKeyboardEvent *cev = ecs_get(world, c, EcsScriptKeyboardEvent);
+    ev = ecs_get(world, e, EcsScriptKeyboardEvent);
+    test_assert(cev != NULL);
+    test_assert(ev != NULL);
+    test_assert(cev->key != ev->key);
+    test_str(cev->key, "a");
+    test_str(ev->key, "a");
+    test_bool(cev->down, true);
+
+    ecs_delete(world, e);
+
+    cev = ecs_get(world, c, EcsScriptKeyboardEvent);
+    test_assert(cev != NULL);
+    test_str(cev->key, "a");
+
+    ecs_fini(world);
+}
+
+void Input_key_down_event_owns_key(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.script"
+            LINE "template Widget {"
+            LINE "  mut key = \"\""
+            LINE "  async {"
+            LINE "    const e = await on.key_down(this)"
+            LINE "    await on.key_up(this)"
+            LINE "    key = e.key"
+            LINE "  }"
+            LINE "}"
+            LINE "Widget e",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t mut = ecs_lookup(world, "Widget.mut");
+    test_assert(mut != 0);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+
+    ecs_script_set_focus(world, e);
+
+    char key[] = "a";
+    ecs_script_keyboard_event(world, &(EcsScriptKeyboardEvent){
+        .key = key, .down = true
+    });
+
+    key[0] = 'z';
+
+    ecs_script_keyboard_event(world, &(EcsScriptKeyboardEvent){
+        .key = key, .down = false
+    });
+
+    const ecs_string_t *m = ecs_get_id(world, e, mut);
+    test_assert(m != NULL);
+    test_str(*m, "a");
+
+    ecs_fini(world);
+}
+
+void Input_keyboard_event_component_no_leak(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    const char *expr =
+        HEAD "using flecs.script.input"
+        LINE "e { KeyboardEvent: {key: \"Enter\", down: true} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr,
+        &(ecs_script_eval_desc_t){ .ir = ir_enabled }, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_delete(world, e);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr,
+        &(ecs_script_eval_desc_t){ .ir = ir_enabled }, NULL) == 0);
+
+    int64_t balance_before = (ecs_os_api_malloc_count +
+        ecs_os_api_calloc_count) - ecs_os_api_free_count;
+
+    int32_t i;
+    for (i = 0; i < 10; i ++) {
+        e = ecs_lookup(world, "e");
+        test_assert(e != 0);
+        ecs_delete(world, e);
+        test_assert(ecs_script_run_w_desc(world, NULL, expr,
+            &(ecs_script_eval_desc_t){ .ir = ir_enabled }, NULL) == 0);
+    }
+
+    int64_t balance_after = (ecs_os_api_malloc_count +
+        ecs_os_api_calloc_count) - ecs_os_api_free_count;
+    test_int(0, balance_after - balance_before);
+
+    e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const EcsScriptKeyboardEvent *ev = ecs_get(world, e, EcsScriptKeyboardEvent);
+    test_assert(ev != NULL);
+    test_str(ev->key, "Enter");
+    test_bool(ev->down, true);
+
+    ecs_fini(world);
+}
+
+void Input_keyboard_event_var_no_leak(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    const char *expr =
+        HEAD "using flecs.script.input"
+        LINE "const ev: KeyboardEvent = {key: \"Enter\", down: true}"
+        LINE "const copy = ev";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr,
+        &(ecs_script_eval_desc_t){ .ir = ir_enabled }, NULL) == 0);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr,
+        &(ecs_script_eval_desc_t){ .ir = ir_enabled }, NULL) == 0);
+
+    int64_t balance_before = (ecs_os_api_malloc_count +
+        ecs_os_api_calloc_count) - ecs_os_api_free_count;
+
+    int32_t i;
+    for (i = 0; i < 10; i ++) {
+        test_assert(ecs_script_run_w_desc(world, NULL, expr,
+            &(ecs_script_eval_desc_t){ .ir = ir_enabled }, NULL) == 0);
+    }
+
+    int64_t balance_after = (ecs_os_api_malloc_count +
+        ecs_os_api_calloc_count) - ecs_os_api_free_count;
+    test_int(0, balance_after - balance_before);
+
+    ecs_fini(world);
+}
