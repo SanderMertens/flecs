@@ -810,6 +810,13 @@ int flecs_term_finalize(
         if (ecs_id(EcsMember) != 0) {
             if (first_entity) {
                 if (ecs_has(world, first_entity, EcsMember)) {
+                    if (!flecs_term_ref_var_name(&term->src) ||
+                        term->oper >= EcsAndFrom)
+                    {
+                        flecs_query_validator_error(ctx, "member terms "
+                            "require a variable source and no *From operator");
+                        return -1;
+                    }
                     term->flags_ |= EcsTermIsMember;
                 }
             }

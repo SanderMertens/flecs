@@ -3952,3 +3952,19 @@ void MemberTarget_var_written_member_neq_all_matches(void) {
 
     ecs_fini(world);
 }
+
+void MemberTarget_invalid_member_src_and_from(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "Movement.value(Running)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "Movement.value(*)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "and|Movement.value" }));
+    test_assert(NULL == ecs_query(world, { .expr = "not|TwoMembers.b" }));
+
+    ecs_fini(world);
+}
