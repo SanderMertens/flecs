@@ -2327,3 +2327,17 @@ void Entity_toggle_component_before_add(void) {
 
     ecs_fini(world);
 }
+
+void Entity_entity_init_w_name_of_deleted_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_delete(world, e);
+
+    char *name = flecs_asprintf("#%u", (uint32_t)e);
+    test_uint(ecs_entity(world, { .name = name }), 0);
+    test_assert(!ecs_is_alive(world, e));
+    ecs_os_free(name);
+
+    ecs_fini(world);
+}
