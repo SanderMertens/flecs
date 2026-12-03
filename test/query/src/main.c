@@ -2158,6 +2158,7 @@ void MemberTarget_var_written_member_wildcard(void);
 void MemberTarget_var_written_member_neq(void);
 void MemberTarget_var_written_member_neq_no_matches(void);
 void MemberTarget_var_written_member_neq_all_matches(void);
+void MemberTarget_invalid_member_src_and_from(void);
 
 // Testsuite 'Toggle'
 void Toggle_setup(void);
@@ -11518,6 +11519,10 @@ bake_test_case MemberTarget_testcases[] = {
     {
         "var_written_member_neq_all_matches",
         MemberTarget_var_written_member_neq_all_matches
+    },
+    {
+        "invalid_member_src_and_from",
+        MemberTarget_invalid_member_src_and_from
     }
 };
 
@@ -15233,7 +15238,7 @@ static bake_test_suite suites[] = {
         "MemberTarget",
         MemberTarget_setup,
         NULL,
-        63,
+        64,
         MemberTarget_testcases,
         1,
         MemberTarget_params
