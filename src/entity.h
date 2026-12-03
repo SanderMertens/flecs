@@ -101,6 +101,7 @@ int32_t flecs_relation_depth(
 bool flecs_table_inherits_from(
     const ecs_world_t *world,
     const ecs_table_t *table,
+    ecs_component_record_t *cr_wc,
     ecs_entity_t base,
     int32_t depth);
 

@@ -242,12 +242,19 @@ void flecs_commit(
         return;
     }
 
-    if (((diff->added_flags & EcsTableEdgeReparent) && is_trav &&
+    bool cycle = false;
+    for (int32_t i = 0; is_trav && !cycle && i < diff->added.count; i ++) {
+        ecs_component_record_t *cr = flecs_components_get(
+            world, diff->added.array[i]);
+        cycle = cr && (cr->flags & EcsIdTraversable) && ECS_IS_PAIR(cr->id) &&
+            flecs_table_inherits_from(
+                world, dst_table, cr->pair->parent, entity, 0);
+    }
+
+    if (cycle || ((diff->added_flags & EcsTableEdgeReparent) && is_trav &&
         (dst_table->flags & EcsTableHasChildOf) &&
         !flecs_childof_ensure(world, entity, flecs_entities_get_alive(world,
-            ECS_PAIR_SECOND(flecs_table_get_childof_cr(world, dst_table)->id)))) ||
-        ((record->row & EcsEntityIsBase) &&
-            flecs_table_inherits_from(world, dst_table, entity, 0)))
+            ECS_PAIR_SECOND(flecs_table_get_childof_cr(world, dst_table)->id)))))
     {
         ecs_throw(ECS_INVALID_OPERATION, "cannot add cycle or hierarchy "
             "deeper than %d", FLECS_DAG_DEPTH_MAX);

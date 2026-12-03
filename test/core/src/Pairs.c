@@ -4408,3 +4408,16 @@ void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void) {
 
     ecs_fini(world);
 }
+
+void Pairs_add_traversable_pair_cycle(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new_w_id(world, EcsTraversable);
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new_w_pair(world, rel, a);
+
+    test_expect_abort();
+    ecs_add_pair(world, a, rel, b);
+}

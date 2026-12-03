@@ -70,6 +70,7 @@ int32_t flecs_table_offset_search(
 bool flecs_table_inherits_from(
     const ecs_world_t *world,
     const ecs_table_t *table,
+    ecs_component_record_t *cr_wc,
     ecs_entity_t base,
     int32_t depth)
 {
@@ -77,16 +78,14 @@ bool flecs_table_inherits_from(
         return true;
     }
 
-    if (!table || !(table->flags & EcsTableHasIsA)) {
+    const ecs_table_record_t *tr = table ?
+        flecs_component_get_table(cr_wc, table) : NULL;
+    if (!tr) {
         return false;
     }
 
-    const ecs_table_record_t *tr_isa = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
-    ecs_assert(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
     ecs_id_t *ids = table->type.array;
-    int32_t i = tr_isa->index, end = i + tr_isa->count;
+    int32_t i = tr->index, end = i + tr->count;
     for (; i < end; i ++) {
         ecs_entity_t b = ECS_PAIR_SECOND(ids[i]);
         if (b == (uint32_t)base) {
@@ -95,7 +94,7 @@ bool flecs_table_inherits_from(
 
         ecs_record_t *r = flecs_entities_get_any(world, b);
         if (flecs_table_inherits_from(
-            world, r ? r->table : NULL, base, depth + 1))
+            world, r ? r->table : NULL, cr_wc, base, depth + 1))
         {
             return true;
         }
@@ -129,7 +128,8 @@ static bool flecs_id_match_inherited(
     }
 
     ecs_record_t *r = flecs_entities_get_any(world, type_id);
-    return flecs_table_inherits_from(world, r ? r->table : NULL, id, 0);
+    return flecs_table_inherits_from(
+        world, r ? r->table : NULL, world->cr_isa_wildcard, id, 0);
 }
 
 int32_t flecs_table_offset_search_w_inherited(

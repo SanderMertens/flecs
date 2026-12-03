@@ -1985,6 +1985,7 @@ int32_t flecs_relation_depth(
 bool flecs_table_inherits_from(
     const ecs_world_t *world,
     const ecs_table_t *table,
+    ecs_component_record_t *cr_wc,
     ecs_entity_t base,
     int32_t depth);
 
@@ -6969,12 +6970,19 @@ void flecs_commit(
         return;
     }
 
-    if (((diff->added_flags & EcsTableEdgeReparent) && is_trav &&
+    bool cycle = false;
+    for (int32_t i = 0; is_trav && !cycle && i < diff->added.count; i ++) {
+        ecs_component_record_t *cr = flecs_components_get(
+            world, diff->added.array[i]);
+        cycle = cr && (cr->flags & EcsIdTraversable) && ECS_IS_PAIR(cr->id) &&
+            flecs_table_inherits_from(
+                world, dst_table, cr->pair->parent, entity, 0);
+    }
+
+    if (cycle || ((diff->added_flags & EcsTableEdgeReparent) && is_trav &&
         (dst_table->flags & EcsTableHasChildOf) &&
         !flecs_childof_ensure(world, entity, flecs_entities_get_alive(world,
-            ECS_PAIR_SECOND(flecs_table_get_childof_cr(world, dst_table)->id)))) ||
-        ((record->row & EcsEntityIsBase) &&
-            flecs_table_inherits_from(world, dst_table, entity, 0)))
+            ECS_PAIR_SECOND(flecs_table_get_childof_cr(world, dst_table)->id)))))
     {
         ecs_throw(ECS_INVALID_OPERATION, "cannot add cycle or hierarchy "
             "deeper than %d", FLECS_DAG_DEPTH_MAX);
@@ -17602,6 +17610,7 @@ int32_t flecs_table_offset_search(
 bool flecs_table_inherits_from(
     const ecs_world_t *world,
     const ecs_table_t *table,
+    ecs_component_record_t *cr_wc,
     ecs_entity_t base,
     int32_t depth)
 {
@@ -17609,16 +17618,14 @@ bool flecs_table_inherits_from(
         return true;
     }
 
-    if (!table || !(table->flags & EcsTableHasIsA)) {
+    const ecs_table_record_t *tr = table ?
+        flecs_component_get_table(cr_wc, table) : NULL;
+    if (!tr) {
         return false;
     }
 
-    const ecs_table_record_t *tr_isa = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
-    ecs_assert(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
     ecs_id_t *ids = table->type.array;
-    int32_t i = tr_isa->index, end = i + tr_isa->count;
+    int32_t i = tr->index, end = i + tr->count;
     for (; i < end; i ++) {
         ecs_entity_t b = ECS_PAIR_SECOND(ids[i]);
         if (b == (uint32_t)base) {
@@ -17627,7 +17634,7 @@ bool flecs_table_inherits_from(
 
         ecs_record_t *r = flecs_entities_get_any(world, b);
         if (flecs_table_inherits_from(
-            world, r ? r->table : NULL, base, depth + 1))
+            world, r ? r->table : NULL, cr_wc, base, depth + 1))
         {
             return true;
         }
@@ -17661,7 +17668,8 @@ static bool flecs_id_match_inherited(
     }
 
     ecs_record_t *r = flecs_entities_get_any(world, type_id);
-    return flecs_table_inherits_from(world, r ? r->table : NULL, id, 0);
+    return flecs_table_inherits_from(
+        world, r ? r->table : NULL, world->cr_isa_wildcard, id, 0);
 }
 
 int32_t flecs_table_offset_search_w_inherited(
