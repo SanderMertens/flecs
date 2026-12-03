@@ -2039,7 +2039,9 @@
                 "create_uncached_query_while_readonly",
                 "up_fields_w_this_constrained",
                 "value_pair_wildcard",
-                "or_w_uncacheable_term"
+                "or_w_uncacheable_term",
+                "not_only_match_new_table",
+                "not_only_unmatch_deleted_table"
             ]
         }, {
             "id": "ChangeDetection",

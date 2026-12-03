@@ -827,8 +827,19 @@ ecs_query_cache_t* flecs_query_cache_init(
 
         /* ecs_query_init could have moved away resources from the terms array
          * in the descriptor, so use the terms array from the query. */
-        ecs_os_memcpy_n(observer_desc.query.terms, q->terms, 
-            ecs_term_t, q->term_count);
+        bool match_any = true;
+        for (int32_t t = 0; t < q->term_count; t ++) {
+            match_any &= !ecs_term_match_this(&q->terms[t]) ||
+                q->terms[t].oper == EcsNot || q->terms[t].oper == EcsOptional;
+        }
+
+        if (match_any) {
+            ecs_os_zeromem(&observer_desc.query.terms);
+            observer_desc.query.terms[0].id = EcsAny;
+        } else {
+            ecs_os_memcpy_n(observer_desc.query.terms, q->terms,
+                ecs_term_t, q->term_count);
+        }
         observer_desc.query.expr = NULL; /* Already parsed */
         observer_desc.query.flags |= EcsQueryTableOnly;
 
