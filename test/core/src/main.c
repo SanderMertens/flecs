@@ -209,6 +209,7 @@ void Entity_entity_w_large_id_name(void);
 void Entity_toggle_component(void);
 void Entity_toggle_component_before_add(void);
 void Entity_init_w_name_of_unnamed_alias(void);
+void Entity_entity_init_w_name_of_deleted_id(void);
 
 // Testsuite 'Each'
 void Each_each_tag(void);
@@ -1742,6 +1743,7 @@ void Lookup_duplicate_names_different_scopes(void);
 void Lookup_set_duplicate_name_via_explicit_id(void);
 void Lookup_set_duplicate_name_then_reparent_owner(void);
 void Lookup_set_duplicate_name_resets_to_self(void);
+void Lookup_lookup_id_w_trailing_name(void);
 
 // Testsuite 'Singleton'
 void Singleton_add_singleton(void);
@@ -4647,6 +4649,10 @@ bake_test_case Entity_testcases[] = {
     {
         "init_w_name_of_unnamed_alias",
         Entity_init_w_name_of_unnamed_alias
+    },
+    {
+        "entity_init_w_name_of_deleted_id",
+        Entity_entity_init_w_name_of_deleted_id
     }
 };
 
@@ -10641,6 +10647,10 @@ bake_test_case Lookup_testcases[] = {
     {
         "set_duplicate_name_resets_to_self",
         Lookup_set_duplicate_name_resets_to_self
+    },
+    {
+        "lookup_id_w_trailing_name",
+        Lookup_lookup_id_w_trailing_name
     }
 };
 
@@ -18941,7 +18951,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        117,
+        118,
         Entity_testcases
     },
     {
@@ -19097,7 +19107,7 @@ static bake_test_suite suites[] = {
         "Lookup",
         Lookup_setup,
         NULL,
-        87,
+        88,
         Lookup_testcases
     },
     {
