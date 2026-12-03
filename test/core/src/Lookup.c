@@ -1332,6 +1332,19 @@ void Lookup_set_duplicate_name_resets_to_self(void) {
     ecs_fini(world);
 }
 
+void Lookup_lookup_name_w_trailing_backslash(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t foo = ecs_set_name(world, 0, "foo");
+    ecs_entity_t foo_bs = ecs_set_name(world, 0, "foo\\");
+    test_assert(foo != foo_bs);
+
+    test_uint(ecs_lookup(world, "foo"), foo);
+    test_uint(ecs_lookup(world, "foo\\"), foo_bs);
+
+    ecs_fini(world);
+}
+
 void Lookup_lookup_id_w_trailing_name(void) {
     ecs_world_t *world = ecs_mini();
 
