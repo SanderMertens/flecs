@@ -956,6 +956,7 @@ ecs_entity_t ecs_entity_init(
             if (!id || id >= UINT32_MAX || (flecs_entities_exists(world, id) &&
                 !(id = flecs_entities_get_alive(world, id))))
             {
+                ecs_err("invalid entity id '%s' in ecs_entity_desc_t::name", name);
                 return 0;
             }
 
