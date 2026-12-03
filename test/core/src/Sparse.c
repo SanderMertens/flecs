@@ -8308,6 +8308,25 @@ void Sparse_dont_fragment_emplace_exclusive_pair(void) {
     ecs_fini(world);
 }
 
+void Sparse_dont_fragment_exclusive_remove_stale_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Rel = ecs_new(world);
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_id(world, Rel, EcsExclusive);
+    ecs_entity_t t1 = ecs_new(world), t2 = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_add_pair(world, e, Rel, t1);
+    ecs_add_pair(world, e, Rel, t2);
+    ecs_remove_pair(world, e, Rel, t1);
+
+    test_assert(ecs_has_pair(world, e, Rel, t2));
+    test_uint(t2, ecs_get_target(world, e, Rel, 0));
+
+    ecs_fini(world);
+}
+
 void Sparse_field_at_no_data_field(void) {
     install_test_abort();
 
