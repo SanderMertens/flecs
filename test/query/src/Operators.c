@@ -10555,3 +10555,42 @@ void Operators_or_3_up_w_vars(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Operators_or_inherited_and_self_column(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Shared);
+    ecs_add_pair(world, Shared, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_id(world, base, Shared);
+    ecs_new_w_pair(world, EcsIsA, base);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Velocity, {1, 2});
+    ecs_set(world, e, Position, {3, 4});
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Shared || Position",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    bool found = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        if (it.entities[0] == e) {
+            test_uint(ecs_id(Position), ecs_field_id(&it, 0));
+            Position *p = ecs_field(&it, Position, 0);
+            test_assert(p != NULL);
+            test_int(p->x, 3);
+            found = true;
+        }
+    }
+    test_assert(found);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

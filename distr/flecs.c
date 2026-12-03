@@ -86784,6 +86784,9 @@ static bool flecs_query_select_or(
         ecs_query_lbl_t cur = op_ctx->op_index;
         ctx->op_index = cur;
         ctx->written[cur] = ctx->written[first - 1] | op->written;
+        if (!redo) {
+            flecs_reset_source_set_flag(it, op->field_index);
+        }
 
         result = flecs_query_run_until_for_select_or(
             redo, ctx, ops, flecs_itolbl(first - 1), cur, last);
@@ -86826,6 +86829,7 @@ static bool flecs_query_select_or(
             ecs_id_t prev_id = it->ids[field_index];
             const ecs_table_record_t *prev_tr = it->trs[field_index];
             int16_t prev_column = it->columns[field_index];
+            ecs_termset_t prev_up_fields = it->up_fields;
 
             ctx->written[prev] = ctx->written[last];
 
@@ -86866,6 +86870,7 @@ static bool flecs_query_select_or(
             it->ids[field_index] = prev_id;
             it->trs[field_index] = prev_tr;
             ECS_CONST_CAST(int16_t*, it->columns)[field_index] = prev_column;
+            it->up_fields = prev_up_fields;
             break;
         }
 
