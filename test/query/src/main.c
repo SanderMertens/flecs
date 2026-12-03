@@ -2099,6 +2099,7 @@ void GroupBy_group_by_recreate_group_after_rematch_ordered(void);
 void GroupBy_group_by_recreate_one_group_after_rematch_ordered(void);
 void GroupBy_recreate_after_remove_all_ordered(void);
 void GroupBy_group_by_parent_depth_ordered(void);
+void GroupBy_set_this_var_w_op_before_cache(void);
 
 // Testsuite 'MemberTarget'
 void MemberTarget_setup(void);
@@ -11303,6 +11304,10 @@ bake_test_case GroupBy_testcases[] = {
     {
         "group_by_parent_depth_ordered",
         GroupBy_group_by_parent_depth_ordered
+    },
+    {
+        "set_this_var_w_op_before_cache",
+        GroupBy_set_this_var_w_op_before_cache
     }
 };
 
@@ -15286,7 +15291,7 @@ static bake_test_suite suites[] = {
         "GroupBy",
         NULL,
         NULL,
-        35,
+        36,
         GroupBy_testcases
     },
     {
