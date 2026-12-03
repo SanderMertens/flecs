@@ -3101,3 +3101,31 @@ void Iter_uncached_query_w_many_vars_no_leak(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Iter_field_column_dont_fragment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Position" });
+    test_assert(q != NULL);
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(ecs_field_column(&it, 0), -1);
+    ecs_iter_fini(&it);
+    ecs_query_fini(q);
+
+    q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .src.id = e }}
+    });
+    test_assert(q != NULL);
+    it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(ecs_field_column(&it, 0), -1);
+    ecs_iter_fini(&it);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

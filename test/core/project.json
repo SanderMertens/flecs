@@ -305,7 +305,8 @@
                 "worker_iter_w_fini",
                 "rule_page_iter_w_fini",
                 "rule_worker_iter_w_fini",
-                "uncached_query_w_many_vars_no_leak"
+                "uncached_query_w_many_vars_no_leak",
+                "field_column_dont_fragment"
             ]
         }, {
             "id": "ComponentInheritance",
