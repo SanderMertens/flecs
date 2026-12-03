@@ -283,17 +283,6 @@ static bool flecs_pipeline_check_terms(
     return needs_merge;
 }
 
-static EcsPoly* flecs_pipeline_term_system(
-    ecs_iter_t *it)
-{
-    int32_t index = ecs_table_get_column_index(
-        it->world, it->table, flecs_poly_id(EcsSystem));
-    ecs_assert(index != -1, ECS_INTERNAL_ERROR, NULL);
-    EcsPoly *poly = ecs_table_get_column(it->table, index, it->offset);
-    ecs_assert(poly != NULL, ECS_INTERNAL_ERROR, NULL);
-    return poly;
-}
-
 static bool flecs_pipeline_build(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq)
@@ -326,15 +315,25 @@ static bool flecs_pipeline_build(
 
     /* Iterate systems in pipeline, add ops for running / merging */
     while (ecs_query_next(&it)) {
-        EcsPoly *poly = flecs_pipeline_term_system(&it);
+        int32_t column = ecs_table_get_column_index(
+            world, it.table, flecs_poly_id(EcsSystem));
+        if (column == -1) {
+            continue;
+        }
+
+        EcsPoly *poly = ecs_table_get_column(it.table, column, it.offset);
         bool is_active = ecs_table_get_type_index(
             world, it.table, EcsEmpty) == -1;
         system_count += it.count;
 
         int32_t i;
         for (i = 0; i < it.count; i ++) {
-            flecs_poly_assert(poly[i].poly, ecs_system_t);
-            ecs_system_t *sys = (ecs_system_t*)poly[i].poly;
+            ecs_system_t *sys = poly[i].poly;
+            if (!sys) {
+                continue;
+            }
+
+            flecs_poly_assert(sys, ecs_system_t);
             ecs_query_t *q = sys->query;
 
             bool needs_merge = false;

@@ -128,6 +128,9 @@ void Pipeline_write_wildcard_w_fixed_src_term(void);
 void Pipeline_write_wildcard_w_var_src_term(void);
 void Pipeline_write_id_w_fixed_src_read_term(void);
 void Pipeline_write_wildcard_w_fixed_src_term_merge_next_system(void);
+void Pipeline_system_tag_wo_poly(void);
+void Pipeline_system_init_fail_w_entity(void);
+void Pipeline_custom_pipeline_optional_system_term(void);
 
 // Testsuite 'SystemMisc'
 void SystemMisc_invalid_not_without_id(void);
@@ -1163,6 +1166,18 @@ bake_test_case Pipeline_testcases[] = {
     {
         "write_wildcard_w_fixed_src_term_merge_next_system",
         Pipeline_write_wildcard_w_fixed_src_term_merge_next_system
+    },
+    {
+        "system_tag_wo_poly",
+        Pipeline_system_tag_wo_poly
+    },
+    {
+        "system_init_fail_w_entity",
+        Pipeline_system_init_fail_w_entity
+    },
+    {
+        "custom_pipeline_optional_system_term",
+        Pipeline_custom_pipeline_optional_system_term
     }
 };
 
@@ -3307,7 +3322,7 @@ static bake_test_suite suites[] = {
         "Pipeline",
         NULL,
         NULL,
-        97,
+        100,
         Pipeline_testcases
     },
     {
