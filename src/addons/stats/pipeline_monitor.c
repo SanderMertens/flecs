@@ -23,12 +23,6 @@ static ECS_CTOR(EcsPipelineStats, ptr, {
     ecs_map_init(&ptr->stats, NULL);
 })
 
-static ECS_COPY(EcsPipelineStats, dst, src, {
-    (void)dst;
-    (void)src;
-    ecs_abort(ECS_INVALID_OPERATION, "cannot copy pipeline stats component");
-})
-
 static ECS_MOVE(EcsPipelineStats, dst, src, {
     flecs_stats_map_fini(&dst->stats, flecs_pipeline_stats_fini);
     ecs_os_memcpy_t(dst, src, EcsPipelineStats);
@@ -56,7 +50,7 @@ void FlecsPipelineMonitorImport(
 
     ecs_set_hooks(world, EcsPipelineStats, {
         .ctor = ecs_ctor(EcsPipelineStats),
-        .copy = ecs_copy(EcsPipelineStats),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL,
         .move = ecs_move(EcsPipelineStats),
         .dtor = ecs_dtor(EcsPipelineStats)
     });
@@ -74,6 +68,7 @@ void FlecsPipelineMonitorImport(
         .query_component_id = ecs_id(EcsPipeline)
     };
 
+    ecs_add_pair(world, ecs_id(EcsPipelineStats), EcsOnInstantiate, EcsDontInherit);
     flecs_stats_api_import(world, &api);
 }
 
