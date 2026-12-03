@@ -629,6 +629,7 @@ flecs_component_ptr_t flecs_get_mut(
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);    
+    (void)size;
 
     world = ecs_get_world(world);
 
@@ -2031,9 +2032,6 @@ void flecs_set_id_move(
             world, r->table, ECS_RECORD_TO_ROW(r->row), component, true,
             dst.ptr);
     }
-
-error:
-    return;
 }
 
 void ecs_set_id(

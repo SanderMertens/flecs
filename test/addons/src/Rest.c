@@ -3119,7 +3119,7 @@ void Rest_put_component_name_wo_value(void) {
     test_int(reply.code, 200);
     ecs_strbuf_reset(&reply.body);
 
-    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    reply = ECS_HTTP_REPLY_INIT;
     test_int(0, ecs_http_server_request(srv, "GET",
         "/query?expr=(flecs.core.Identifier,flecs.core.Name)%2C%20!ChildOf(self%7Cup%2Cflecs)",
         NULL, &reply));
@@ -3149,12 +3149,12 @@ void Rest_put_component_parent_wo_value(void) {
         "/component/e?component=flecs.core.Parent", NULL, &reply));
     ecs_strbuf_reset(&reply.body);
 
-    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    reply = ECS_HTTP_REPLY_INIT;
     test_int(0, ecs_http_server_request(srv, "GET", "/entity/e", NULL, &reply));
     test_int(reply.code, 200);
     ecs_strbuf_reset(&reply.body);
 
-    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    reply = ECS_HTTP_REPLY_INIT;
     test_int(0, ecs_http_server_request(srv, "GET",
         "/query?expr=flecs.core.Parent", NULL, &reply));
     test_int(reply.code, 200);
@@ -3219,7 +3219,7 @@ void Rest_component_endpoint_errors(void) {
     test_str(reply_str, "{\"error\":\"missing 'component' parameter\"}");
     ecs_os_free(reply_str);
 
-    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    reply = ECS_HTTP_REPLY_INIT;
     test_int(-1, ecs_http_server_request(srv, "PUT",
         "/component/foo/bar", NULL, &reply));
     test_int(reply.code, 400);
@@ -3227,7 +3227,7 @@ void Rest_component_endpoint_errors(void) {
     test_str(reply_str, "{\"error\":\"missing 'component' parameter\"}");
     ecs_os_free(reply_str);
 
-    reply = (ecs_http_reply_t)ECS_HTTP_REPLY_INIT;
+    reply = ECS_HTTP_REPLY_INIT;
     test_int(-1, ecs_http_server_request(srv, "GET",
         "/component/foo.bar?component=flecs.core.Identifier", NULL, &reply));
     test_int(reply.code, 404);

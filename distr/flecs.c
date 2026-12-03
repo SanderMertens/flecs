@@ -9013,6 +9013,7 @@ flecs_component_ptr_t flecs_get_mut(
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);    
+    (void)size;
 
     world = ecs_get_world(world);
 
@@ -10415,9 +10416,6 @@ void flecs_set_id_move(
             world, r->table, ECS_RECORD_TO_ROW(r->row), component, true,
             dst.ptr);
     }
-
-error:
-    return;
 }
 
 void ecs_set_id(
@@ -17357,6 +17355,7 @@ ecs_entity_t ecs_observer_init(
             "entity %s already is an observer, use ecs_observer_update() "
                 "to modify",
                     flecs_errstr(ecs_get_path(world, entity)));
+        (void)poly;
 
         ecs_observer_t *o = flecs_observer_init(world, entity, desc);
         if (!o) {
@@ -29212,7 +29211,6 @@ static void flecs_rest_shrink_memory(
 
 static bool flecs_rest_action(
     ecs_world_t *world,
-    const ecs_http_request_t* req,
     ecs_http_reply_t *reply,
     const char *action)
 {
@@ -30679,7 +30677,7 @@ static bool flecs_rest_reply(
 
         /* Action endpoint */
         } else if (!ecs_os_strncmp(req->path, "action/", 7)) {
-            return flecs_rest_action(world, req, reply, &req->path[7]);
+            return flecs_rest_action(world, reply, &req->path[7]);
 
 #ifdef FLECS_SCRIPT_SHELL
         } else if (!ecs_os_strcmp(req->path, "shell/session")) {
@@ -46131,7 +46129,7 @@ static void http_sock_nonblock(ecs_http_socket_t sock) {
     if (flags == -1 || fcntl(sock, F_SETFL, flags | O_NONBLOCK) == -1) {
 #else
     u_long mode = 1;
-    if (ioctlsocket(sock, FIONBIO, &mode)) {
+    if (ioctlsocket(sock, (long)FIONBIO, &mode)) {
 #endif
         ecs_warn("http: failed to set socket NONBLOCK: %s",
             ecs_os_strerror(errno));
@@ -46844,7 +46842,7 @@ static int http_accept_connections(
         }
         ecs_os_mutex_unlock(srv->lock);
 
-        if (poll(fds, n, srv->wait_ms) > 0) {
+        if (poll(fds, flecs_ito(uint32_t, n), srv->wait_ms) > 0) {
             ecs_os_mutex_lock(srv->lock);
             for (i = 0; i < n; i ++) {
                 if (!fds[i].revents) {
@@ -52127,7 +52125,10 @@ const char* flecs_json_parse(
         token_kind[0] = JsonNumber;
         const char *result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE);
         char *end = NULL;
-        if (!result || (strtod(token, &end), end != &token[result - json])) {
+        if (result) {
+            strtod(token, &end);
+        }
+        if (!result || end != &token[result - json]) {
             token_kind[0] = JsonInvalid;
             return NULL;
         }
@@ -64452,7 +64453,6 @@ static void flecs_pipeline_write_term(
 }
 
 static bool flecs_pipeline_check_terms(
-    ecs_world_t *world,
     ecs_query_t *query,
     bool is_active,
     ecs_write_state_t *ws)
@@ -64533,7 +64533,7 @@ static bool flecs_pipeline_build(
 
             bool needs_merge = false;
             needs_merge = flecs_pipeline_check_terms(
-                world, q, is_active, &ws);
+                q, is_active, &ws);
 
             if (is_active) {
                 if (first) {
@@ -64576,7 +64576,7 @@ static bool flecs_pipeline_build(
                 needs_merge = false;
                 if (is_active) {
                     needs_merge = flecs_pipeline_check_terms(
-                        world, q, true, &ws);
+                        q, true, &ws);
                 }
 
                 /* The component states were just reset, so if we conclude that
@@ -65000,6 +65000,7 @@ void ecs_set_pipeline(
     flecs_poly_assert(world, ecs_world_t);
     const EcsPipeline *p = ecs_get(world, pipeline, EcsPipeline);
     ecs_check(p && p->state, ECS_INVALID_PARAMETER, "not a pipeline");
+    (void)p;
 
     world->pipeline = pipeline;
 error:

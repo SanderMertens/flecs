@@ -248,7 +248,6 @@ static void flecs_pipeline_write_term(
 }
 
 static bool flecs_pipeline_check_terms(
-    ecs_world_t *world,
     ecs_query_t *query,
     bool is_active,
     ecs_write_state_t *ws)
@@ -329,7 +328,7 @@ static bool flecs_pipeline_build(
 
             bool needs_merge = false;
             needs_merge = flecs_pipeline_check_terms(
-                world, q, is_active, &ws);
+                q, is_active, &ws);
 
             if (is_active) {
                 if (first) {
@@ -372,7 +371,7 @@ static bool flecs_pipeline_build(
                 needs_merge = false;
                 if (is_active) {
                     needs_merge = flecs_pipeline_check_terms(
-                        world, q, true, &ws);
+                        q, true, &ws);
                 }
 
                 /* The component states were just reset, so if we conclude that
@@ -796,6 +795,7 @@ void ecs_set_pipeline(
     flecs_poly_assert(world, ecs_world_t);
     const EcsPipeline *p = ecs_get(world, pipeline, EcsPipeline);
     ecs_check(p && p->state, ECS_INVALID_PARAMETER, "not a pipeline");
+    (void)p;
 
     world->pipeline = pipeline;
 error:

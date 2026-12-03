@@ -94,7 +94,10 @@ const char* flecs_json_parse(
         token_kind[0] = JsonNumber;
         const char *result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE);
         char *end = NULL;
-        if (!result || (strtod(token, &end), end != &token[result - json])) {
+        if (result) {
+            strtod(token, &end);
+        }
+        if (!result || end != &token[result - json]) {
             token_kind[0] = JsonInvalid;
             return NULL;
         }

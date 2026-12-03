@@ -1066,7 +1066,6 @@ static void flecs_rest_shrink_memory(
 
 static bool flecs_rest_action(
     ecs_world_t *world,
-    const ecs_http_request_t* req,
     ecs_http_reply_t *reply,
     const char *action)
 {
@@ -2533,7 +2532,7 @@ static bool flecs_rest_reply(
 
         /* Action endpoint */
         } else if (!ecs_os_strncmp(req->path, "action/", 7)) {
-            return flecs_rest_action(world, req, reply, &req->path[7]);
+            return flecs_rest_action(world, reply, &req->path[7]);
 
 #ifdef FLECS_SCRIPT_SHELL
         } else if (!ecs_os_strcmp(req->path, "shell/session")) {

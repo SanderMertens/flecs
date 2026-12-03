@@ -2907,7 +2907,7 @@ void SerializeEntityToJson_serialize_w_quote_in_tag_and_base_name_short_paths(vo
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t tag = ecs_entity(world, { .name = "Ta\"g" });
-    ecs_entity_t base = ecs_entity(world, { .name = "Ba\"se" });
+    ecs_entity_t base = ecs_entity(world, { .name = "Base\"Name" });
     ecs_add_id(world, base, tag);
     ecs_entity_t e = ecs_entity(world, { .name = "Foo" });
     ecs_add_id(world, e, tag);
@@ -2919,7 +2919,7 @@ void SerializeEntityToJson_serialize_w_quote_in_tag_and_base_name_short_paths(vo
     char *json = ecs_entity_to_json(world, e, &desc);
     test_assert(json != NULL);
     test_str(json, "{\"name\":\"Foo\", \"tags\":[\"Ta\\\"g\"], "
-        "\"pairs\":{\"IsA\":\"Ba\\\"se\"}, \"inherited\":{\"Ba\\\"se\":{}}}");
+        "\"pairs\":{\"IsA\":\"Base\\\"Name\"}, \"inherited\":{\"Base\\\"Name\":{}}}");
     ecs_os_free(json);
 
     ecs_fini(world);

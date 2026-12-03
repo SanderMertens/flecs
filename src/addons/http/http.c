@@ -119,7 +119,7 @@ static void http_sock_nonblock(ecs_http_socket_t sock) {
     if (flags == -1 || fcntl(sock, F_SETFL, flags | O_NONBLOCK) == -1) {
 #else
     u_long mode = 1;
-    if (ioctlsocket(sock, FIONBIO, &mode)) {
+    if (ioctlsocket(sock, (long)FIONBIO, &mode)) {
 #endif
         ecs_warn("http: failed to set socket NONBLOCK: %s",
             ecs_os_strerror(errno));
@@ -832,7 +832,7 @@ static int http_accept_connections(
         }
         ecs_os_mutex_unlock(srv->lock);
 
-        if (poll(fds, n, srv->wait_ms) > 0) {
+        if (poll(fds, flecs_ito(uint32_t, n), srv->wait_ms) > 0) {
             ecs_os_mutex_lock(srv->lock);
             for (i = 0; i < n; i ++) {
                 if (!fds[i].revents) {
