@@ -2629,3 +2629,43 @@ void Alerts_init_error_keeps_existing_entity(void) {
 
     ecs_fini(world);
 }
+
+void Alerts_instance_w_non_alert_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsAlerts);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t ai = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_add(world, ai, EcsAlertInstance);
+    ecs_set(world, ai, EcsMetricSource, { .entity = e });
+    ecs_add(world, ai, EcsMetricValue);
+
+    ecs_progress(world, 1.0);
+
+    test_assert(!ecs_has(world, parent, EcsAlert));
+
+    ecs_fini(world);
+}
+
+void Alerts_alert_component_wo_severity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsAlerts);
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t q = ecs_entity(world, { .name = "q" });
+    test_assert(ecs_query(world, { .entity = q, .expr = "Position" }) != NULL);
+    ecs_add(world, q, EcsAlert);
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+
+    ecs_progress(world, 1.0);
+
+    test_int(ecs_get_alert_count(world, e, q), 0);
+    test_int(ecs_count(world, EcsAlertInstance), 0);
+
+    ecs_fini(world);
+}
