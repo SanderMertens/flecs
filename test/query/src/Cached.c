@@ -8936,3 +8936,61 @@ void Cached_up_fields_w_this_constrained(void) {
 
     ecs_fini(world);
 }
+
+void Cached_value_pair_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    }));
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @_)" }));
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_wildcard_no_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAuto
+    }));
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_any_no_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @_)",
+        .cache_kind = EcsQueryCacheAuto
+    }));
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_wildcard_cache_all_no_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAll
+    }));
+
+    ecs_fini(world);
+}
