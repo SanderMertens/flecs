@@ -10347,3 +10347,179 @@ void Operators_or_w_trivial_terms_and_up_term(void) {
 
     ecs_fini(world);
 }
+
+void Operators_not_this_tgt_before_and(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t e1 = ecs_entity(world, { .name = "e1" });
+    ecs_add(world, e1, Foo);
+    ecs_entity_t e2 = ecs_entity(world, { .name = "e2" });
+    ecs_add(world, e2, Foo);
+    ecs_add_pair(world, e2, Rel, e2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!(Rel, $this), Foo",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e1, it.entities[0]);
+        test_uint(cache_kind == EcsQueryCacheDefault
+            ? ecs_pair(Rel, EcsWildcard)
+            : ecs_pair(Rel, e1), ecs_field_id(&it, 0));
+        test_uint(Foo, ecs_field_id(&it, 1));
+        test_uint(0, ecs_field_src(&it, 0));
+        test_uint(0, ecs_field_src(&it, 1));
+        test_bool(false, ecs_field_is_set(&it, 0));
+        test_bool(true, ecs_field_is_set(&it, 1));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Operators_not_var_src_before_optional(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Baz);
+
+    ecs_entity_t e1 = ecs_new_w(world, Bar);
+    ecs_add(world, e1, Foo);
+    ecs_entity_t e2 = ecs_new_w(world, Bar);
+    ecs_entity_t x1 = ecs_new_w(world, Baz);
+    ecs_entity_t x2 = ecs_new_w(world, Baz);
+    ecs_add_pair(world, x2, Rel, e1);
+    ecs_add_pair(world, x2, Rel, e2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!Rel($x, $this), ?Foo, Bar, Baz($x)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(cache_kind == EcsQueryCacheDefault
+            ? ecs_pair(Rel, EcsWildcard)
+            : ecs_pair(Rel, e2), ecs_field_id(&it, 0));
+        test_uint(Foo, ecs_field_id(&it, 1));
+        test_uint(Bar, ecs_field_id(&it, 2));
+        test_uint(Baz, ecs_field_id(&it, 3));
+        test_uint(x1, ecs_field_src(&it, 0));
+        test_uint(0, ecs_field_src(&it, 1));
+        test_uint(0, ecs_field_src(&it, 2));
+        test_uint(x1, ecs_field_src(&it, 3));
+        test_bool(false, ecs_field_is_set(&it, 0));
+        test_bool(false, ecs_field_is_set(&it, 1));
+        test_bool(true, ecs_field_is_set(&it, 2));
+        test_bool(true, ecs_field_is_set(&it, 3));
+        test_uint(x1, ecs_iter_get_var(&it, x_var));
+
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e1, it.entities[0]);
+        test_uint(cache_kind == EcsQueryCacheDefault
+            ? ecs_pair(Rel, EcsWildcard)
+            : ecs_pair(Rel, e1), ecs_field_id(&it, 0));
+        test_uint(Foo, ecs_field_id(&it, 1));
+        test_uint(Bar, ecs_field_id(&it, 2));
+        test_uint(Baz, ecs_field_id(&it, 3));
+        test_uint(x1, ecs_field_src(&it, 0));
+        test_uint(0, ecs_field_src(&it, 1));
+        test_uint(0, ecs_field_src(&it, 2));
+        test_uint(x1, ecs_field_src(&it, 3));
+        test_bool(false, ecs_field_is_set(&it, 0));
+        test_bool(true, ecs_field_is_set(&it, 1));
+        test_bool(true, ecs_field_is_set(&it, 2));
+        test_bool(true, ecs_field_is_set(&it, 3));
+        test_uint(x1, ecs_iter_get_var(&it, x_var));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Operators_not_var_first_before_name_match(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t e1 = ecs_entity(world, { .name = "e1" });
+    ecs_add(world, e1, Foo);
+    ecs_entity_t e2 = ecs_entity(world, { .name = "e2" });
+    ecs_add_pair(world, e2, Rel, Tgt);
+    ecs_entity_t e3 = ecs_entity(world, { .name = "e3" });
+    ecs_add_pair(world, e3, Rel, Tgt);
+    ecs_add(world, e3, Foo);
+    ecs_entity_t e4 = ecs_new_w_pair(world, Rel, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!$y, $y ~= \"e1\", (Rel, Tgt)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t y_var = ecs_query_find_var(q, "y");
+    test_assert(y_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(EcsWildcard, ecs_field_id(&it, 0));
+        test_uint(EcsPredMatch, ecs_field_id(&it, 1));
+        test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 2));
+        test_uint(0, ecs_field_src(&it, 0));
+        test_uint(e1, ecs_field_src(&it, 1));
+        test_uint(0, ecs_field_src(&it, 2));
+        test_bool(false, ecs_field_is_set(&it, 0));
+        test_bool(false, ecs_field_is_set(&it, 1));
+        test_bool(true, ecs_field_is_set(&it, 2));
+        test_uint(e1, ecs_iter_get_var(&it, y_var));
+
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e4, it.entities[0]);
+        test_uint(EcsWildcard, ecs_field_id(&it, 0));
+        test_uint(EcsPredMatch, ecs_field_id(&it, 1));
+        test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 2));
+        test_uint(0, ecs_field_src(&it, 0));
+        test_uint(e1, ecs_field_src(&it, 1));
+        test_uint(0, ecs_field_src(&it, 2));
+        test_bool(false, ecs_field_is_set(&it, 0));
+        test_bool(false, ecs_field_is_set(&it, 1));
+        test_bool(true, ecs_field_is_set(&it, 2));
+        test_uint(e1, ecs_iter_get_var(&it, y_var));
+
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
