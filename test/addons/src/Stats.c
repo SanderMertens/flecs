@@ -464,3 +464,32 @@ void Stats_progress_stats_w_threads(void) {
 
     ecs_fini(world);
 }
+
+void Stats_get_pipeline_stats_after_disable_systems(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_new_w_pair(world, EcsDependsOn, EcsOnUpdate);
+    ecs_system(world, { .entity = a, .callback = FooSys, .immediate = true });
+    ecs_entity_t b = ecs_new_w_pair(world, EcsDependsOn, EcsOnUpdate);
+    ecs_system(world, { .entity = b, .callback = BarSys });
+
+    ecs_entity_t pipeline = ecs_get_pipeline(world);
+    ecs_progress(world, 0);
+
+    ecs_enable(world, a, false);
+    ecs_enable(world, b, false);
+
+    ecs_pipeline_stats_t stats = {0};
+    test_bool(ecs_pipeline_stats_get(world, pipeline, &stats), true);
+
+    ecs_progress(world, 0);
+
+    test_bool(ecs_pipeline_stats_get(world, pipeline, &stats), true);
+    test_int(ecs_vec_count(&stats.systems), 2);
+    test_int(ecs_vec_get_t(&stats.systems, ecs_entity_t, 0)[0], ecs_lookup(world, "flecs.script.ProgressTasks"));
+    test_int(ecs_vec_get_t(&stats.systems, ecs_entity_t, 0)[1], 0);
+
+    ecs_pipeline_stats_fini(&stats);
+
+    ecs_fini(world);
+}
