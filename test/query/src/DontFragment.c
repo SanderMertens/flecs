@@ -8067,3 +8067,41 @@ void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_tag(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_self_up_isa_2_bases_2_lvl(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position(self|up IsA)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t base = ecs_new(world);
+    ecs_set(world, base, Position, {10, 20});
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, ecs_new(world));
+    ecs_entity_t mid = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add_pair(world, inst, EcsIsA, mid);
+
+    ecs_entity_t found_inst = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == inst) {
+                found_inst = inst;
+                test_uint(base, ecs_field_src(&it, 0));
+            }
+        }
+    }
+
+    test_uint(inst, found_inst);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
