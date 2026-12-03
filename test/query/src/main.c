@@ -1301,6 +1301,7 @@ void Operators_or_w_trivial_terms_and_up_term(void);
 void Operators_not_this_tgt_before_and(void);
 void Operators_not_var_src_before_optional(void);
 void Operators_not_var_first_before_name_match(void);
+void Operators_or_3_up_w_vars(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -8180,6 +8181,10 @@ bake_test_case Operators_testcases[] = {
     {
         "not_var_first_before_name_match",
         Operators_not_var_first_before_name_match
+    },
+    {
+        "or_3_up_w_vars",
+        Operators_or_3_up_w_vars
     }
 };
 
@@ -15253,7 +15258,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        171,
+        172,
         Operators_testcases,
         1,
         Operators_params
