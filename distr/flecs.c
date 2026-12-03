@@ -11631,83 +11631,6 @@ static ecs_entity_t flecs_get_builtin(
     return 0;
 }
 
-static const char* flecs_path_elem(
-    const char *path,
-    const char *sep,
-    char **buffer_out,
-    ecs_size_t *size_out)
-{
-    char *buffer = NULL;
-    if (buffer_out) {
-        buffer = *buffer_out;
-    }
-
-    const char *ptr;
-    char ch;
-    char sep0 = sep[0];
-    ecs_size_t sep_len = ecs_os_strlen(sep);
-    int32_t template_nesting = 0;
-    int32_t pos = 0;
-    ecs_size_t size = size_out ? *size_out : 0;
-
-    for (ptr = path; (ch = *ptr); ptr ++) {
-        bool escaped = false;
-        if (ch == '<') {
-            template_nesting ++;
-        } else if (ch == '>') {
-            if (template_nesting > 0) {
-                template_nesting --;
-            }
-        } else if (ch == '\\') {
-            ptr ++;
-            ch = ptr[0];
-            if (!ch) {
-                break;
-            }
-
-            escaped = true;
-        }
-
-        if (!escaped && !template_nesting && ch == sep0) {
-            if (sep_len == 1 || !ecs_os_strncmp(ptr, sep, sep_len)) {
-                ptr += sep_len;
-                break;
-            }
-        }
-
-        if (buffer) {
-            ecs_assert(size > 0, ECS_INTERNAL_ERROR, NULL);
-            if (pos >= (size - 1)) {
-                if (size == ECS_NAME_BUFFER_LENGTH) { /* stack buffer */
-                    char *new_buffer = ecs_os_malloc(size * 2 + 1);
-                    ecs_os_memcpy(new_buffer, buffer, size);
-                    buffer = new_buffer;
-                } else { /* heap buffer */
-                    buffer = ecs_os_realloc(buffer, size * 2 + 1);
-                }
-
-                size *= 2;
-            }
-
-            buffer[pos] = ch;
-        }
-
-        pos ++;
-    }
-
-    if (buffer) {
-        buffer[pos] = '\0';
-        *buffer_out = buffer;
-        *size_out = size;
-    }
-
-    if (pos || ptr[0]) {
-        return ptr;
-    } else {
-        return NULL;
-    }
-}
-
 static const char* flecs_path_elem_n(
     const char *path,
     const char *sep,
@@ -11725,6 +11648,8 @@ static const char* flecs_path_elem_n(
             if (template_nesting > 0) {
                 template_nesting --;
             }
+        } else if (ch == '\\' && ptr[1]) {
+            ptr ++;
         } else if (!template_nesting && ch == sep0) {
             if (sep_len == 1 || !ecs_os_strncmp(ptr, sep, sep_len)) {
                 *len_out = flecs_ito(ecs_size_t, ptr - path);
@@ -11735,6 +11660,35 @@ static const char* flecs_path_elem_n(
 
     *len_out = flecs_ito(ecs_size_t, ptr - path);
     return NULL;
+}
+
+static const char* flecs_path_elem(
+    const char *path,
+    const char *sep,
+    char **buffer_out,
+    ecs_size_t *size_out)
+{
+    ecs_size_t i, len, pos = 0;
+    const char *next = flecs_path_elem_n(path, sep, ecs_os_strlen(sep), &len);
+    char *buffer = *buffer_out;
+    if (len >= *size_out) {
+        buffer = (*size_out == ECS_NAME_BUFFER_LENGTH) ?
+            ecs_os_malloc(len + 1) : ecs_os_realloc(buffer, len + 1);
+        *size_out = len + 1;
+    }
+
+    for (i = 0; i < len; i ++) {
+        if (path[i] == '\\' && (i + 1) < len) {
+            i ++;
+        }
+
+        buffer[pos ++] = path[i];
+    }
+
+    buffer[pos] = '\0';
+    *buffer_out = buffer;
+    next = next ? next : &path[len];
+    return (len || next[0]) ? next : NULL;
 }
 
 static ecs_entity_t flecs_lookup_child_n(
@@ -12215,46 +12169,34 @@ ecs_entity_t ecs_lookup_path_w_sep(
     }
 
     ecs_size_t sep_len = ecs_os_strlen(sep);
-    char sep0 = sep[0];
-    bool has_escape = strchr(path, '\\') != NULL;
-    ecs_size_t path_len = 0;
     uint64_t path_hash = 0;
-    if (!has_escape && !strchr(path, sep0)) {
-        path_len = ecs_os_strlen(path);
-        path_hash = flecs_hash(path, path_len);
+    if (!strchr(path, '\\') && !strchr(path, sep[0])) {
+        path_hash = flecs_hash(path, ecs_os_strlen(path));
     }
 
 retry:
     cur = parent;
     ptr = path;
 
-    if (path_len) {
-        cur = flecs_lookup_child_n(world, cur, path, path_len, path_hash);
+    while (ptr) {
+        ecs_size_t len;
+        const char *next = flecs_path_elem_n(ptr, sep, sep_len, &len);
+        if (!len && !next) {
+            break;
+        }
+
+        if (memchr(ptr, '\\', flecs_ito(size_t, len))) {
+            flecs_path_elem(ptr, sep, &elem, &size);
+            cur = ecs_lookup_child(world, cur, elem);
+        } else {
+            cur = flecs_lookup_child_n(world, cur, ptr, len, path_hash);
+        }
+
         if (!cur) {
             goto tail;
         }
-    } else if (!has_escape) {
-        while (ptr) {
-            ecs_size_t len;
-            const char *next = flecs_path_elem_n(ptr, sep, sep_len, &len);
-            if (!len && !next) {
-                break;
-            }
 
-            cur = flecs_lookup_child_n(world, cur, ptr, len, 0);
-            if (!cur) {
-                goto tail;
-            }
-
-            ptr = next;
-        }
-    } else {
-        while ((ptr = flecs_path_elem(ptr, sep, &elem, &size))) {
-            cur = ecs_lookup_child(world, cur, elem);
-            if (!cur) {
-                goto tail;
-            }
-        }
+        ptr = next;
     }
 
 tail:
@@ -12452,10 +12394,11 @@ ecs_entity_t ecs_add_path_w_sep(
 
             if (!e) {
                 /* If this is the last entity in the path, use the provided id */
-                bool last_elem = false;
-                if (!flecs_path_elem(ptr, sep, NULL, NULL)) {
+                ecs_size_t len;
+                bool last_elem = !flecs_path_elem_n(
+                    ptr, sep, ecs_os_strlen(sep), &len) && !len;
+                if (last_elem) {
                     e = entity;
-                    last_elem = true;
                 }
 
                 if (!e) {
