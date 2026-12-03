@@ -2036,7 +2036,8 @@
                 "create_cached_query_while_readonly",
                 "create_uncached_query_while_readonly",
                 "up_fields_w_this_constrained",
-                "value_pair_wildcard"
+                "value_pair_wildcard",
+                "or_w_uncacheable_term"
             ]
         }, {
             "id": "ChangeDetection",
