@@ -62729,11 +62729,12 @@ typedef struct ecs_win_thread_t {
     HANDLE thread;
     ecs_os_thread_callback_t callback;
     void *arg;
+    void *result;
 } ecs_win_thread_t;
 
 static DWORD flecs_win_thread(void *ptr) {
     ecs_win_thread_t *thread = ptr;
-    thread->callback(thread->arg);
+    thread->result = thread->callback(thread->arg);
     return 0;
 }
 
@@ -62746,6 +62747,9 @@ static ecs_os_thread_t win_thread_new(
     thread->callback = callback;
     thread->thread = CreateThread(
         NULL, 0, (LPTHREAD_START_ROUTINE)flecs_win_thread, thread, 0, NULL);
+    if (!thread->thread) {
+        ecs_os_abort();
+    }
     return (ecs_os_thread_t)(uintptr_t)thread;
 }
 
@@ -62757,8 +62761,10 @@ static void* win_thread_join(
     if (r == WAIT_FAILED) {
         ecs_err("win_thread_join: WaitForSingleObject failed");
     }
+    void *result = thread->result;
+    CloseHandle(thread->thread);
     ecs_os_free(thread);
-    return NULL;
+    return result;
 }
 
 static ecs_os_thread_id_t win_thread_self(void)
