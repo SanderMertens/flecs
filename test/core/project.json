@@ -1707,6 +1707,7 @@
                 "emplace_pair",
                 "set_w_on_add_adding_other",
                 "set_w_on_add_adding_other_w_stage",
+                "modified_inherited_component",
                 "set_id_w_wrong_size"
 
             ]

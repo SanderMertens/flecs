@@ -10366,17 +10366,12 @@ void ecs_modified_id(
      * invalid. The assert needs to happen after the defer statement, as the
      * entity may not have the component when this function is called while
      * operations are being deferred. */
-    ecs_check(ecs_has_id(world, entity, component), ECS_INVALID_PARAMETER, 
-        "invalid call to modified(), entity '%s' does not have component '%s'",
+    ecs_check(ecs_owns_id(world, entity, component), ECS_INVALID_PARAMETER, 
+        "invalid call to modified(), entity '%s' does not own component '%s'",
             flecs_errstr(ecs_get_path(world, entity)),
             flecs_errstr_2(ecs_id_str(world, component)));
 
-    ecs_record_t *r = flecs_entities_get(world, entity);
-    ecs_table_t *table = r->table;
-    flecs_notify_on_set(
-        world, table, ECS_RECORD_TO_ROW(r->row), component, true, NULL);
-
-    flecs_table_mark_dirty(world, table, component);
+    flecs_modified_id_if(world, entity, component);
     flecs_commands_end(world, stage);
 error:
     return;

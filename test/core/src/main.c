@@ -1655,6 +1655,7 @@ void Set_emplace_existing_w_check(void);
 void Set_emplace_pair(void);
 void Set_set_w_on_add_adding_other(void);
 void Set_set_w_on_add_adding_other_w_stage(void);
+void Set_modified_inherited_component(void);
 void Set_set_id_w_wrong_size(void);
 
 // Testsuite 'Lookup'
@@ -10309,6 +10310,10 @@ bake_test_case Set_testcases[] = {
     {
         "set_w_on_add_adding_other_w_stage",
         Set_set_w_on_add_adding_other_w_stage
+    },
+    {
+        "modified_inherited_component",
+        Set_modified_inherited_component
     },
     {
         "set_id_w_wrong_size",
@@ -19125,7 +19130,7 @@ static bake_test_suite suites[] = {
         "Set",
         NULL,
         NULL,
-        43,
+        44,
         Set_testcases
     },
     {
