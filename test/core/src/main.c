@@ -3785,6 +3785,7 @@ void Table_empty_flag_clear(void);
 void Table_empty_flag_bulk_init(void);
 void Table_empty_flag_table_clear(void);
 void Table_empty_flag_on_delete_delete_children(void);
+void Table_add_id_readonly(void);
 
 // Testsuite 'Poly'
 void Poly_on_set_poly_observer(void);
@@ -18706,6 +18707,10 @@ bake_test_case Table_testcases[] = {
     {
         "empty_flag_on_delete_delete_children",
         Table_empty_flag_on_delete_delete_children
+    },
+    {
+        "add_id_readonly",
+        Table_add_id_readonly
     }
 };
 
@@ -19342,7 +19347,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        50,
+        51,
         Table_testcases
     },
     {
