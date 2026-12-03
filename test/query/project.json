@@ -1405,6 +1405,7 @@
                 "isa_prefab_match_prefab_term",
                 "isa_disabled_match_disabled_flag",
                 "isa_disabled_match_disabled_term",
+                "reflexive_component_field",
                 "transitive_cycle"
             ]
         }, {
