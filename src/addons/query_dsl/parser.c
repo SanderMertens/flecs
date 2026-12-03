@@ -318,7 +318,6 @@ int flecs_terms_parse_at(
     int32_t *term_count_out)
 {
     if (!ecs_os_strcmp(expr, "0")) {
-        *term_count_out = 0;
         return 0;
     }
 
@@ -333,7 +332,7 @@ int flecs_terms_parse_at(
     parser.token_cur = token_buffer;
     parser.token_end = &token_buffer[token_buffer_size];
 
-    int32_t term_count = 0;
+    int32_t term_count = *term_count_out;
     const char *ptr = expr;
     ecs_term_ref_t extra_args[FLECS_TERM_ARG_COUNT_MAX];
 
@@ -400,7 +399,7 @@ int flecs_terms_parse_at(
 
     } while (ptr[0]);
 
-    (*term_count_out) += term_count;
+    *term_count_out = term_count;
 
     return 0;
 error:

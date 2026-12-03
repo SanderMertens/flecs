@@ -38422,7 +38422,7 @@ static int flecs_query_query_populate_terms(
             &flecs_query_impl(q)->stage->allocator, token_buffer_size);
 
         if (flecs_terms_parse_at(world, name, expr, expr, token_buffer,
-            token_buffer_size, &q->terms[term_count], &term_count))
+            token_buffer_size, q->terms, &term_count))
         {
             flecs_free(&stage->allocator, token_buffer_size, token_buffer);
             goto error;
@@ -67624,7 +67624,6 @@ int flecs_terms_parse_at(
     int32_t *term_count_out)
 {
     if (!ecs_os_strcmp(expr, "0")) {
-        *term_count_out = 0;
         return 0;
     }
 
@@ -67639,7 +67638,7 @@ int flecs_terms_parse_at(
     parser.token_cur = token_buffer;
     parser.token_end = &token_buffer[token_buffer_size];
 
-    int32_t term_count = 0;
+    int32_t term_count = *term_count_out;
     const char *ptr = expr;
     ecs_term_ref_t extra_args[FLECS_TERM_ARG_COUNT_MAX];
 
@@ -67706,7 +67705,7 @@ int flecs_terms_parse_at(
 
     } while (ptr[0]);
 
-    (*term_count_out) += term_count;
+    *term_count_out = term_count;
 
     return 0;
 error:
