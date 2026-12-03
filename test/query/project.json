@@ -182,6 +182,7 @@
                 "validate_scope_close_w_this_src",
                 "validate_too_many_vars",
                 "validate_terms_and_expr_too_many_terms",
+                "validate_unresolved_by_name_not_pred",
                 "validate_oneof_invalid_target_w_terms"
             ]
         }, {

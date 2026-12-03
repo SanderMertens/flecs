@@ -36954,7 +36954,9 @@ static int flecs_term_ref_lookup(
     }
 
     if (!e) {
-        if (ctx->query && (ctx->query->flags & EcsQueryAllowUnresolvedByName)) {
+        if (ctx->query && (ctx->query->flags & EcsQueryAllowUnresolvedByName) &&
+            ref == &ctx->term->second && flecs_term_is_builtin_pred(ctx->term))
+        {
             ref->id |= EcsIsName;
             ref->id &= ~EcsIsEntity;
             return 0;
