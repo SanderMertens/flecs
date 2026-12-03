@@ -2242,7 +2242,8 @@
                 "dont_fragment_rel_w_component_tgt",
                 "dont_fragment_rel_w_component_tgt_mixed",
                 "exclusive_rel_w_dont_fragment_component_tgt",
-                "exclusive_dont_fragment_rel_w_component_tgt"
+                "exclusive_dont_fragment_rel_w_component_tgt",
+                "add_traversable_pair_cycle"
             ]
         }, {
            "id": "Trigger",
