@@ -447,6 +447,8 @@ void Entity_set_auto_override_w_implicit_conversion(void);
 void Entity_children_w_captured_vector_2_tables(void);
 void Entity_children_w_lvalue_functor_2_tables(void);
 void Entity_children_w_rel_lvalue_functor_2_tables(void);
+void Entity_insert_w_observer_that_removes(void);
+void Entity_insert_w_observer_that_deletes(void);
 
 // Testsuite 'OrderedChildren'
 void OrderedChildren_iter_no_children(void);
@@ -3573,6 +3575,14 @@ bake_test_case Entity_testcases[] = {
     {
         "children_w_rel_lvalue_functor_2_tables",
         Entity_children_w_rel_lvalue_functor_2_tables
+    },
+    {
+        "insert_w_observer_that_removes",
+        Entity_insert_w_observer_that_removes
+    },
+    {
+        "insert_w_observer_that_deletes",
+        Entity_insert_w_observer_that_deletes
     }
 };
 
@@ -9018,7 +9028,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        419,
+        421,
         Entity_testcases
     },
     {
