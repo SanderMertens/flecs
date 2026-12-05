@@ -5023,6 +5023,7 @@
                 "slice_vector",
                 "slice_array",
                 "slice_var_bounds",
+                "slice_enum_bounds",
                 "slice_w_method",
                 "slice_out_of_range",
                 "slice_negative",

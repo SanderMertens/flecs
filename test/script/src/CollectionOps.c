@@ -401,6 +401,30 @@ void CollectionOps_slice_var_bounds(void) {
     ecs_fini(world);
 }
 
+void CollectionOps_slice_enum_bounds(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "enum Color(Red, Green, Blue, Yellow)"
+    LINE "struct Result(v: vector(i32))"
+    LINE "const v = [10, 20, 30, 40]"
+    LINE "const from: Color = Green"
+    LINE "const to: Color = Yellow"
+    LINE "e { Result: {v[from..to]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    const void *ptr = ecs_get_id(world, e, result);
+    test_assert(ptr != NULL);
+    char *str = ecs_ptr_to_expr(world, result, ptr);
+    test_str(str, "{v: [20, 30]}");
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}
+
 void CollectionOps_slice_w_method(void) {
     ecs_world_t *world = ecs_init();
 

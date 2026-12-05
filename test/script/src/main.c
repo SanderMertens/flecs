@@ -4845,6 +4845,7 @@ void CollectionOps_subtract_vectors(void);
 void CollectionOps_slice_vector(void);
 void CollectionOps_slice_array(void);
 void CollectionOps_slice_var_bounds(void);
+void CollectionOps_slice_enum_bounds(void);
 void CollectionOps_slice_w_method(void);
 void CollectionOps_slice_out_of_range(void);
 void CollectionOps_slice_negative(void);
@@ -23947,6 +23948,10 @@ bake_test_case CollectionOps_testcases[] = {
         CollectionOps_slice_var_bounds
     },
     {
+        "slice_enum_bounds",
+        CollectionOps_slice_enum_bounds
+    },
+    {
         "slice_w_method",
         CollectionOps_slice_w_method
     },
@@ -24806,7 +24811,7 @@ static bake_test_suite suites[] = {
         "CollectionOps",
         CollectionOps_setup,
         NULL,
-        108,
+        109,
         CollectionOps_testcases,
         1,
         CollectionOps_params
