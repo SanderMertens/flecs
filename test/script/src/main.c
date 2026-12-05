@@ -4463,6 +4463,12 @@ void Reload_dependency_dropped_after_update(void);
 void Reload_template_body_refs_entity_of_other_script(void);
 void Reload_template_instance_refs_entity_of_instantiating_script(void);
 void Reload_failed_dependent_evaluated_once_after_fix(void);
+void Reload_recreate_deleted_script_w_function(void);
+void Reload_redefine_function_of_deleted_script(void);
+void Reload_function_of_deleted_script_stays_callable(void);
+void Reload_redefine_function_of_other_script(void);
+void Reload_recreate_deleted_script_w_template(void);
+void Reload_redefine_template_of_deleted_script(void);
 
 // Testsuite 'Command'
 void Command_setup(void);
@@ -22508,6 +22514,30 @@ bake_test_case Reload_testcases[] = {
     {
         "failed_dependent_evaluated_once_after_fix",
         Reload_failed_dependent_evaluated_once_after_fix
+    },
+    {
+        "recreate_deleted_script_w_function",
+        Reload_recreate_deleted_script_w_function
+    },
+    {
+        "redefine_function_of_deleted_script",
+        Reload_redefine_function_of_deleted_script
+    },
+    {
+        "function_of_deleted_script_stays_callable",
+        Reload_function_of_deleted_script_stays_callable
+    },
+    {
+        "redefine_function_of_other_script",
+        Reload_redefine_function_of_other_script
+    },
+    {
+        "recreate_deleted_script_w_template",
+        Reload_recreate_deleted_script_w_template
+    },
+    {
+        "redefine_template_of_deleted_script",
+        Reload_redefine_template_of_deleted_script
     }
 };
 
@@ -24911,7 +24941,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        35,
+        41,
         Reload_testcases
     },
     {

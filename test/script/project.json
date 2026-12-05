@@ -4614,7 +4614,13 @@
                 "dependency_dropped_after_update",
                 "template_body_refs_entity_of_other_script",
                 "template_instance_refs_entity_of_instantiating_script",
-                "failed_dependent_evaluated_once_after_fix"
+                "failed_dependent_evaluated_once_after_fix",
+                "recreate_deleted_script_w_function",
+                "redefine_function_of_deleted_script",
+                "function_of_deleted_script_stays_callable",
+                "redefine_function_of_other_script",
+                "recreate_deleted_script_w_template",
+                "redefine_template_of_deleted_script"
             ]
         },{
             "id": "Command",
