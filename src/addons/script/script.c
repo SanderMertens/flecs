@@ -574,6 +574,7 @@ static int flecs_script_update_impl(
     ecs_script_t *parsed = s->script;
     ecs_script_impl_t *parsed_impl = flecs_script_impl(parsed);
     parsed_impl->evaluating = true;
+    parsed_impl->eval_chain = 0;
     parsed_impl->refcount ++;
 
     ecs_script_eval_result_t eval_result = {0};

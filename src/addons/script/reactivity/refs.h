@@ -27,6 +27,7 @@ typedef struct ecs_script_pending_t {
     ecs_entity_t script;
     ecs_entity_t instance;
     uint64_t input;
+    uint64_t chain;
     int32_t depth;
     bool instantiate;
 } ecs_script_pending_t;

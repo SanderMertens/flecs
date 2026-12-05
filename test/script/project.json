@@ -3840,7 +3840,13 @@
                 "for_range_grow_keeps_external_value",
                 "for_removed_component_is_reapplied",
                 "template_for_unchanged_component_keeps_external_value",
-                "with_interpolated_name_unchanged_component_keeps_external_value"
+                "with_interpolated_name_unchanged_component_keeps_external_value",
+                "external_set_on_entity_declared_in_same_script",
+                "external_set_on_entity_declared_in_same_script_component_value",
+                "external_set_on_entity_declared_in_same_script_loop",
+                "external_set_on_entity_declared_in_same_script_deferred",
+                "external_set_on_entity_declared_in_same_script_with_input",
+                "external_set_on_entity_declared_in_same_script_self_ref"
             ]
         }, {
             "id": "ConstVar",

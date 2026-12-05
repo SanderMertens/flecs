@@ -143,10 +143,6 @@ bool flecs_script_template_base_declares(
     const ecs_script_template_t *template,
     const char *name);
 
-bool flecs_script_template_is_mut_type(
-    const ecs_world_t *world,
-    ecs_id_t component);
-
 char* flecs_script_template_expected_str(
     const ecs_world_t *world,
     ecs_entity_t interface);

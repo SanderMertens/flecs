@@ -49017,6 +49017,7 @@ struct ecs_script_impl_t {
     const char *line_index_code; /* Code the line index was built for */
     int32_t line_index_len; /* Length of the code the line index was built for */
     int32_t input_count;
+    uint64_t eval_chain;
     bool evaluating;
     bool compiled;
     bool skip_unknown;
@@ -51521,6 +51522,7 @@ typedef struct ecs_script_pending_t {
     ecs_entity_t script;
     ecs_entity_t instance;
     uint64_t input;
+    uint64_t chain;
     int32_t depth;
     bool instantiate;
 } ecs_script_pending_t;
@@ -51755,10 +51757,6 @@ bool flecs_script_template_base_declares(
     const ecs_world_t *world,
     const ecs_script_template_t *template,
     const char *name);
-
-bool flecs_script_template_is_mut_type(
-    const ecs_world_t *world,
-    ecs_id_t component);
 
 char* flecs_script_template_expected_str(
     const ecs_world_t *world,
@@ -74453,6 +74451,7 @@ static int flecs_script_update_impl(
     ecs_script_t *parsed = s->script;
     ecs_script_impl_t *parsed_impl = flecs_script_impl(parsed);
     parsed_impl->evaluating = true;
+    parsed_impl->eval_chain = 0;
     parsed_impl->refcount ++;
 
     ecs_script_eval_result_t eval_result = {0};
@@ -132448,7 +132447,8 @@ ecs_script_ref_t* flecs_script_ref_ensure(
 static void flecs_script_ref_eval(
     ecs_world_t *world,
     ecs_entity_t script,
-    uint64_t input)
+    uint64_t input,
+    uint64_t chain)
 {
     EcsScript *s = ecs_ensure(world, script, EcsScript);
     if (!s || !s->script || !input) {
@@ -132460,6 +132460,7 @@ static void flecs_script_ref_eval(
     ecs_script_runtime_t *pool = flecs_script_runtime_get(world);
     impl->refcount ++;
     impl->evaluating = true;
+    impl->eval_chain = chain | input;
 
     ecs_script_runtime_t *runtime = flecs_script_runtime_acquire_call(pool);
     ecs_script_eval_desc_t desc = { .runtime = runtime };
@@ -132482,17 +132483,6 @@ static void flecs_script_ref_eval(
         world, script, impl->pub.name, rc != 0, result.error);
     flecs_script_runtime_release_call(pool, runtime);
     ecs_script_free(&impl->pub);
-}
-
-static bool flecs_script_ref_is_owned(
-    const ecs_world_t *world,
-    ecs_entity_t script,
-    const ecs_script_ref_t *ref)
-{
-    return ref->entity && ecs_is_alive(world, ref->entity) &&
-        ref->component != ecs_id(EcsScriptMutVar) &&
-        !flecs_script_template_is_mut_type(world, ref->component) &&
-        ecs_has_pair(world, ref->entity, ecs_id(EcsScript), script);
 }
 
 const char* flecs_script_name_leaf(
@@ -132804,12 +132794,79 @@ void flecs_script_run_pending_resolves(
     runtime->resolving = false;
 }
 
+static void flecs_script_pending_push(
+    ecs_world_t *world,
+    ecs_world_t *stage,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    uint64_t input,
+    uint64_t chain,
+    bool instantiate)
+{
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+    ecs_script_pending_t entry = {
+        .script = script,
+        .instance = instance,
+        .input = input,
+        .chain = chain,
+        .depth = rt->template_depth,
+        .instantiate = instantiate
+    };
+
+    uint64_t key_data[3] = {
+        script, instance, ((uint64_t)(uint32_t)entry.depth << 1) | (input != 0)
+    };
+    uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
+    ecs_map_val_t *index = ecs_map_get(&rt->pending_index, key);
+    if (index) {
+        int32_t i = (int32_t)index[0];
+        ecs_script_pending_t *cur = ecs_vec_get_t(
+            &rt->pending, ecs_script_pending_t, i);
+        if (i >= rt->pending_next && cur->script == script &&
+            cur->instance == instance && cur->depth == entry.depth &&
+            (cur->input != 0) == (input != 0))
+        {
+            cur->input |= input;
+            cur->chain &= chain;
+            cur->instantiate |= instantiate;
+            return;
+        }
+    }
+
+    ecs_map_ensure(&rt->pending_index, key)[0] =
+        (ecs_map_val_t)ecs_vec_count(&rt->pending);
+    ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
+
+    if (rt->pending_marker || world->flush_depth) {
+        return;
+    }
+
+    rt->pending_marker = true;
+    ecs_enqueue(stage, &(ecs_event_desc_t){
+        .event = EcsScriptUpdateEvent,
+        .entity = EcsAny
+    });
+}
+
+void flecs_script_ref_enqueue(
+    ecs_world_t *world,
+    ecs_world_t *stage,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    uint64_t input,
+    bool instantiate)
+{
+    flecs_script_pending_push(
+        world, stage, script, instance, input, 0, instantiate);
+}
+
 static void flecs_script_ref_dispatch(
     ecs_world_t *world,
     ecs_world_t *stage,
     ecs_entity_t script,
     ecs_entity_t instance,
-    uint64_t input)
+    uint64_t input,
+    uint64_t chain)
 {
     if (ecs_get_world(world)->flags & EcsWorldQuit) {
         return;
@@ -132832,8 +132889,20 @@ static void flecs_script_ref_dispatch(
         }
 
         if (ecs_is_stage(stage)) {
-            flecs_script_ref_enqueue(
-                world, stage, script, instance, input, false);
+            if (input && !s->template_ && s->script) {
+                ecs_script_impl_t *impl = flecs_script_impl(s->script);
+                if (impl->evaluating) {
+                    input &= ~impl->eval_chain;
+                    if (!input) {
+                        return;
+                    }
+
+                    chain = impl->eval_chain;
+                }
+            }
+
+            flecs_script_pending_push(
+                world, stage, script, instance, input, chain, false);
             return;
         }
     }
@@ -132843,7 +132912,7 @@ static void flecs_script_ref_dispatch(
     } else if (s->script && flecs_script_impl(s->script)->evaluating) {
         return;
     } else if (input) {
-        flecs_script_ref_eval(world, script, input);
+        flecs_script_ref_eval(world, script, input, chain);
     } else {
         flecs_script_resolve_run(world, script);
     }
@@ -132854,7 +132923,7 @@ static void flecs_script_ref_on_set(
 {
     ecs_script_ref_ctx_t *ctx = it->ctx;
     flecs_script_ref_dispatch(
-        it->world, it->stage, ctx->script, ctx->instance, ctx->input);
+        it->world, it->stage, ctx->script, ctx->instance, ctx->input, 0);
 }
 
 static void flecs_script_resolve_on_set(
@@ -132875,58 +132944,7 @@ static void flecs_script_resolve_on_set(
         }
     }
 
-    flecs_script_ref_dispatch(it->world, it->stage, ctx->script, 0, 0);
-}
-
-void flecs_script_ref_enqueue(
-    ecs_world_t *world,
-    ecs_world_t *stage,
-    ecs_entity_t script,
-    ecs_entity_t instance,
-    uint64_t input,
-    bool instantiate)
-{
-    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
-    ecs_script_pending_t entry = {
-        .script = script,
-        .instance = instance,
-        .input = input,
-        .depth = rt->template_depth,
-        .instantiate = instantiate
-    };
-
-    uint64_t key_data[3] = {
-        script, instance, ((uint64_t)(uint32_t)entry.depth << 1) | (input != 0)
-    };
-    uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
-    ecs_map_val_t *index = ecs_map_get(&rt->pending_index, key);
-    if (index) {
-        int32_t i = (int32_t)index[0];
-        ecs_script_pending_t *cur = ecs_vec_get_t(
-            &rt->pending, ecs_script_pending_t, i);
-        if (i >= rt->pending_next && cur->script == script &&
-            cur->instance == instance && cur->depth == entry.depth &&
-            (cur->input != 0) == (input != 0))
-        {
-            cur->input |= input;
-            cur->instantiate |= instantiate;
-            return;
-        }
-    }
-
-    ecs_map_ensure(&rt->pending_index, key)[0] =
-        (ecs_map_val_t)ecs_vec_count(&rt->pending);
-    ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
-
-    if (rt->pending_marker || world->flush_depth) {
-        return;
-    }
-
-    rt->pending_marker = true;
-    ecs_enqueue(stage, &(ecs_event_desc_t){
-        .event = EcsScriptUpdateEvent,
-        .entity = EcsAny
-    });
+    flecs_script_ref_dispatch(it->world, it->stage, ctx->script, 0, 0, 0);
 }
 
 static void flecs_script_on_update_event(
@@ -132960,7 +132978,8 @@ static void flecs_script_pending_run(
         rt->template_depth = p.depth;
         rt->pending_next = i + 1;
         rt->pending_start = ecs_vec_count(&rt->pending);
-        flecs_script_ref_dispatch(world, NULL, p.script, p.instance, p.input);
+        flecs_script_ref_dispatch(
+            world, NULL, p.script, p.instance, p.input, p.chain);
     }
 
     rt->pending_next = prev_next;
@@ -133148,14 +133167,6 @@ void flecs_script_observe_refs(
     ecs_vec_t *refs,
     ecs_vec_t *observers)
 {
-    ecs_script_ref_t *array = ecs_vec_first(refs);
-    int32_t i;
-    for (i = ecs_vec_count(refs) - 1; i >= 0; i --) {
-        if (flecs_script_ref_is_owned(world, script, &array[i])) {
-            ecs_vec_remove_t(refs, ecs_script_ref_t, i);
-        }
-    }
-
     flecs_script_ref_observers_clear(world, observers);
     flecs_script_update_ref_observers(world, script, 0, refs, observers);
 }
@@ -133219,10 +133230,6 @@ void flecs_script_update_dyn_observers(
 
     for (i = 0; i < new_count; i ++) {
         if (!ecs_is_alive(world, new_refs[i].entity)) {
-            continue;
-        }
-
-        if (flecs_script_ref_is_owned(world, script, &new_refs[i])) {
             continue;
         }
 
@@ -135725,21 +135732,6 @@ bool flecs_script_template_base_declares(
     }
 
     return false;
-}
-
-bool flecs_script_template_is_mut_type(
-    const ecs_world_t *world,
-    ecs_id_t component)
-{
-    if (!component || ECS_IS_PAIR(component) ||
-        !ecs_is_alive(world, component))
-    {
-        return false;
-    }
-
-    const ecs_script_template_t *template = flecs_script_template_get(
-        world, ecs_get_parent(world, component));
-    return template && template->muts.type == component;
 }
 
 char* flecs_script_template_expected_str(

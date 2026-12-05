@@ -3739,6 +3739,12 @@ void Reactivity_for_range_grow_keeps_external_value(void);
 void Reactivity_for_removed_component_is_reapplied(void);
 void Reactivity_template_for_unchanged_component_keeps_external_value(void);
 void Reactivity_with_interpolated_name_unchanged_component_keeps_external_value(void);
+void Reactivity_external_set_on_entity_declared_in_same_script(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_component_value(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_loop(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19705,6 +19711,30 @@ bake_test_case Reactivity_testcases[] = {
     {
         "with_interpolated_name_unchanged_component_keeps_external_value",
         Reactivity_with_interpolated_name_unchanged_component_keeps_external_value
+    },
+    {
+        "external_set_on_entity_declared_in_same_script",
+        Reactivity_external_set_on_entity_declared_in_same_script
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_component_value",
+        Reactivity_external_set_on_entity_declared_in_same_script_component_value
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_loop",
+        Reactivity_external_set_on_entity_declared_in_same_script_loop
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_deferred",
+        Reactivity_external_set_on_entity_declared_in_same_script_deferred
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_with_input",
+        Reactivity_external_set_on_entity_declared_in_same_script_with_input
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_self_ref",
+        Reactivity_external_set_on_entity_declared_in_same_script_self_ref
     }
 };
 
@@ -24782,7 +24812,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        241,
+        247,
         Reactivity_testcases,
         1,
         Reactivity_params

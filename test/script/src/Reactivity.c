@@ -12617,3 +12617,220 @@ void Reactivity_with_interpolated_name_unchanged_component_keeps_external_value(
 
     ecs_fini(world);
 }
+
+void Reactivity_external_set_on_entity_declared_in_same_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {{"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "src { Position: {0, 0} }"
+            LINE "if src[Position].x > 1 {"
+            LINE "  dst { Position: {1, 0} }"
+            LINE "}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t src = ecs_lookup(world, "src");
+    test_assert(src != 0);
+    test_assert(ecs_lookup(world, "dst") == 0);
+
+    ecs_set(world, src, Position, {5, 0});
+    test_int(ecs_get(world, src, Position)->x, 5);
+
+    ecs_entity_t dst = ecs_lookup(world, "dst");
+    test_assert(dst != 0);
+    test_int(ecs_get(world, dst, Position)->x, 1);
+
+    ecs_set(world, src, Position, {0, 0});
+    test_int(ecs_get(world, src, Position)->x, 0);
+    test_assert(ecs_lookup(world, "dst") == 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_external_set_on_entity_declared_in_same_script_component_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {{"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "src { Position: {0, 0} }"
+            LINE "dst { Position: {src[Position].x, 0} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t src = ecs_lookup(world, "src");
+    test_assert(src != 0);
+    ecs_entity_t dst = ecs_lookup(world, "dst");
+    test_assert(dst != 0);
+    test_int(ecs_get(world, dst, Position)->x, 0);
+
+    ecs_set(world, src, Position, {5, 0});
+    test_int(ecs_get(world, src, Position)->x, 5);
+    test_uint(ecs_lookup(world, "dst"), dst);
+    test_int(ecs_get(world, dst, Position)->x, 5);
+
+    ecs_set(world, src, Position, {7, 0});
+    test_int(ecs_get(world, src, Position)->x, 7);
+    test_int(ecs_get(world, dst, Position)->x, 7);
+
+    ecs_fini(world);
+}
+
+void Reactivity_external_set_on_entity_declared_in_same_script_loop(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {{"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "src { Position: {0, 0} }"
+            LINE "for i in 0..3 {"
+            LINE "  if src[Position].x >= i {"
+            LINE "    \"e_{i}\" {}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t src = ecs_lookup(world, "src");
+    test_assert(src != 0);
+    test_assert(ecs_lookup(world, "e_0") != 0);
+    test_assert(ecs_lookup(world, "e_1") == 0);
+    test_assert(ecs_lookup(world, "e_2") == 0);
+
+    ecs_set(world, src, Position, {2, 0});
+    test_int(ecs_get(world, src, Position)->x, 2);
+    test_assert(ecs_lookup(world, "e_0") != 0);
+    test_assert(ecs_lookup(world, "e_1") != 0);
+    test_assert(ecs_lookup(world, "e_2") != 0);
+
+    ecs_set(world, src, Position, {1, 0});
+    test_int(ecs_get(world, src, Position)->x, 1);
+    test_assert(ecs_lookup(world, "e_0") != 0);
+    test_assert(ecs_lookup(world, "e_1") != 0);
+    test_assert(ecs_lookup(world, "e_2") == 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {{"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "src { Position: {0, 0} }"
+            LINE "dst { Position: {src[Position].x, 0} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t src = ecs_lookup(world, "src");
+    test_assert(src != 0);
+    ecs_entity_t dst = ecs_lookup(world, "dst");
+    test_assert(dst != 0);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_set(stage, src, Position, {5, 0});
+    ecs_readonly_end(world);
+
+    test_int(ecs_get(world, src, Position)->x, 5);
+    test_int(ecs_get(world, dst, Position)->x, 5);
+
+    ecs_fini(world);
+}
+
+void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Mass) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {{"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t game = ecs_entity(world, { .name = "game" });
+    ecs_set(world, game, Mass, {1});
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "src { Position: {game[Mass].value, 0} }"
+            LINE "dst { Position: {src[Position].x * 2, 0} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t src = ecs_lookup(world, "src");
+    test_assert(src != 0);
+    ecs_entity_t dst = ecs_lookup(world, "dst");
+    test_assert(dst != 0);
+    test_int(ecs_get(world, dst, Position)->x, 2);
+
+    ecs_set(world, game, Mass, {3});
+    test_int(ecs_get(world, src, Position)->x, 3);
+    test_int(ecs_get(world, dst, Position)->x, 6);
+
+    ecs_set(world, src, Position, {5, 0});
+    test_int(ecs_get(world, src, Position)->x, 5);
+    test_int(ecs_get(world, dst, Position)->x, 10);
+
+    ecs_set(world, game, Mass, {4});
+    test_int(ecs_get(world, src, Position)->x, 4);
+    test_int(ecs_get(world, dst, Position)->x, 8);
+
+    ecs_fini(world);
+}
+
+void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Mass) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "x { Mass: {1} }"
+            LINE "x { Mass = {value: x[Mass].value + 1} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t x = ecs_lookup(world, "x");
+    test_assert(x != 0);
+    test_int(ecs_get(world, x, Mass)->value, 2);
+
+    ecs_set(world, x, Mass, {50});
+    test_int(ecs_get(world, x, Mass)->value, 51);
+
+    ecs_set(world, x, Mass, {60});
+    test_int(ecs_get(world, x, Mass)->value, 61);
+
+    ecs_fini(world);
+}
