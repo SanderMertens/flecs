@@ -3225,3 +3225,57 @@ void Include_include_managed_reload_parent_keeps_loaded_include(void) {
 
     ecs_fini(world);
 }
+
+void Include_include_managed_reload_include_restores_children_of_sibling(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+
+    test_files[0] = (test_file_t){ "main.flecs",
+        "include gate\ninclude structures\n", 0 };
+    test_files[1] = (test_file_t){ "gate.flecs",
+        "gate {}\n", 0 };
+    test_files[2] = (test_file_t){ "structures.flecs",
+        "gate {\n  pylon_0 {}\n  pylon_1 {}\n}\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t main_script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "main.flecs"
+    });
+    test_assert(main_script != 0);
+
+    ecs_entity_t gate_script = ecs_lookup_path_w_sep(
+        world, 0, "gate.flecs", "/", NULL, false);
+    test_assert(gate_script != 0);
+
+    ecs_entity_t gate = ecs_lookup(world, "gate");
+    test_assert(gate != 0);
+    test_assert(ecs_lookup(world, "gate.pylon_0") != 0);
+
+    test_int(0, ecs_script_reload(world, gate_script, NULL));
+
+    ecs_entity_t gate_2 = ecs_lookup(world, "gate");
+    test_assert(gate_2 != 0);
+    test_assert(gate_2 != gate);
+
+    ecs_entity_t pylon_0 = ecs_lookup(world, "gate.pylon_0");
+    ecs_entity_t pylon_1 = ecs_lookup(world, "gate.pylon_1");
+    test_assert(pylon_0 != 0);
+    test_assert(pylon_1 != 0);
+    test_assert(ecs_has_pair(world, pylon_0, EcsChildOf, gate_2));
+    test_assert(ecs_has_pair(world, pylon_1, EcsChildOf, gate_2));
+
+    ecs_fini(world);
+}

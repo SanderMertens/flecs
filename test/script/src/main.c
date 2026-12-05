@@ -3135,6 +3135,7 @@ void Include_include_waits_for_component_on_entity(void);
 void Include_include_error_not_masked_by_forward_ref(void);
 void Include_include_managed_reload_include_reevaluates_sibling(void);
 void Include_include_managed_reload_parent_keeps_loaded_include(void);
+void Include_include_managed_reload_include_restores_children_of_sibling(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -4442,12 +4443,14 @@ void Reload_prefab_inherited_by_entity_of_other_script(void);
 void Reload_prefab_inherited_by_entity_of_other_script_same_code(void);
 void Reload_conditional_isa_of_other_script(void);
 void Reload_entity_in_component_value_of_other_script(void);
+void Reload_children_of_entity_of_other_script(void);
 void Reload_using_scope_of_other_script(void);
 void Reload_template_of_other_script(void);
 void Reload_exported_const_of_other_script(void);
 void Reload_function_of_other_script(void);
 void Reload_transitive_dependents(void);
 void Reload_dependent_evaluated_once(void);
+void Reload_cyclic_dependents(void);
 void Reload_deleted_script_keeps_dependents(void);
 void Reload_dependency_dropped_after_update(void);
 void Reload_template_body_refs_entity_of_other_script(void);
@@ -17320,6 +17323,10 @@ bake_test_case Include_testcases[] = {
     {
         "include_managed_reload_parent_keeps_loaded_include",
         Include_include_managed_reload_parent_keeps_loaded_include
+    },
+    {
+        "include_managed_reload_include_restores_children_of_sibling",
+        Include_include_managed_reload_include_restores_children_of_sibling
     }
 };
 
@@ -22415,6 +22422,10 @@ bake_test_case Reload_testcases[] = {
         Reload_entity_in_component_value_of_other_script
     },
     {
+        "children_of_entity_of_other_script",
+        Reload_children_of_entity_of_other_script
+    },
+    {
         "using_scope_of_other_script",
         Reload_using_scope_of_other_script
     },
@@ -22437,6 +22448,10 @@ bake_test_case Reload_testcases[] = {
     {
         "dependent_evaluated_once",
         Reload_dependent_evaluated_once
+    },
+    {
+        "cyclic_dependents",
+        Reload_cyclic_dependents
     },
     {
         "deleted_script_keeps_dependents",
@@ -24721,7 +24736,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        72,
+        73,
         Include_testcases,
         1,
         Include_params
@@ -24856,7 +24871,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        31,
+        33,
         Reload_testcases
     },
     {

@@ -99208,8 +99208,10 @@ int flecs_script_symbol_lookup(
         return -1;
     }
 
-    flecs_script_dependency_add(flecs_script_impl(
-        ECS_CONST_CAST(ecs_script_t*, script)), result);
+    if (!v || !v->template_instance) {
+        flecs_script_dependency_add(flecs_script_impl(
+            ECS_CONST_CAST(ecs_script_t*, script)), result);
+    }
 
     symbol->entity = result;
     if (flecs_script_global_var_get(world, result, NULL).ptr) {
@@ -99411,6 +99413,10 @@ ecs_entity_t flecs_script_new_entity(
         v->world, v->script_entity, result))
     {
         ecs_add_id(v->world, result, v->script_tag);
+    }
+
+    if (result && !v->template_instance) {
+        flecs_script_dependency_add(v->base.script, result);
     }
 
     return result;

@@ -705,6 +705,66 @@ void Reload_entity_in_component_value_of_other_script(void) {
     ecs_fini(world);
 }
 
+void Reload_children_of_entity_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *gate_code = "gate {\n  Position: {x: 1, y: 2}\n}\n";
+
+    ecs_entity_t gate_script = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "gate_script" }),
+        .code = gate_code
+    });
+    test_assert(gate_script != 0);
+
+    ecs_entity_t structures = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "structures_script" }),
+        .code =
+            "gate {\n"
+            "  pylon_0 { Position: {x: 10, y: 0} }\n"
+            "  pylon_1 { Position: {x: 20, y: 0} }\n"
+            "}\n"
+    });
+    test_assert(structures != 0);
+
+    ecs_entity_t gate = ecs_lookup(world, "gate");
+    test_assert(gate != 0);
+    test_assert(ecs_lookup(world, "gate.pylon_0") != 0);
+    test_assert(ecs_lookup(world, "gate.pylon_1") != 0);
+
+    test_int(0, ecs_script_reload(world, gate_script, gate_code));
+
+    ecs_entity_t gate_2 = ecs_lookup(world, "gate");
+    test_assert(gate_2 != 0);
+    test_assert(gate_2 != gate);
+
+    ecs_entity_t pylon_0 = ecs_lookup(world, "gate.pylon_0");
+    ecs_entity_t pylon_1 = ecs_lookup(world, "gate.pylon_1");
+    test_assert(pylon_0 != 0);
+    test_assert(pylon_1 != 0);
+    test_assert(ecs_has_pair(world, pylon_0, EcsChildOf, gate_2));
+    test_assert(ecs_has_pair(world, pylon_1, EcsChildOf, gate_2));
+
+    const Position *p = ecs_get(world, pylon_1, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 20);
+
+    p = ecs_get(world, gate_2, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+
+    ecs_fini(world);
+}
+
 void Reload_using_scope_of_other_script(void) {
     ecs_world_t *world = ecs_init();
 
@@ -1016,6 +1076,86 @@ void Reload_dependent_evaluated_once(void) {
     r = ecs_get(world, ecs_lookup(world, "leaf_2"), ReloadRef);
     test_assert(r != NULL);
     test_uint(r->target, base);
+
+    ecs_fini(world);
+}
+
+void Reload_cyclic_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Velocity),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnSet },
+        .callback = Reload_count_set,
+        .ctx = &count
+    });
+
+    ecs_entity_t a = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "a_script" }),
+        .code = "a_ent {}\n"
+    });
+    test_assert(a != 0);
+
+    ecs_entity_t b = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "b_script" }),
+        .code =
+            "b_ent { Velocity: {x: 1, y: 2} }\n"
+            "a_ent {\n"
+            "  from_b {}\n"
+            "}\n"
+    });
+    test_assert(b != 0);
+
+    const char *a_code =
+        "a_ent {}\n"
+        "a_ref { ReloadRef: {target: b_ent} }\n";
+
+    test_int(0, ecs_script_update(world, a, 0, a_code));
+    test_assert(ecs_lookup(world, "a_ent.from_b") != 0);
+
+    count = 0;
+    test_int(0, ecs_script_reload(world, a, a_code));
+    test_int(count, 1);
+
+    ecs_entity_t a_ent = ecs_lookup(world, "a_ent");
+    ecs_entity_t from_b = ecs_lookup(world, "a_ent.from_b");
+    test_assert(a_ent != 0);
+    test_assert(from_b != 0);
+    test_assert(ecs_has_pair(world, from_b, EcsChildOf, a_ent));
+    test_assert(ecs_lookup(world, "b_ent") != 0);
+
+    count = 0;
+    test_int(0, ecs_script_reload(world, b,
+        "b_ent { Velocity: {x: 1, y: 2} }\n"
+        "a_ent {\n"
+        "  from_b {}\n"
+        "}\n"));
+    test_int(count, 1);
+
+    ecs_entity_t b_ent = ecs_lookup(world, "b_ent");
+    test_assert(b_ent != 0);
+    const ReloadRef *r = ecs_get(world, ecs_lookup(world, "a_ref"), ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, b_ent);
 
     ecs_fini(world);
 }
