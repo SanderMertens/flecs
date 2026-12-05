@@ -3847,7 +3847,11 @@
                 "external_set_on_entity_declared_in_same_script_deferred",
                 "external_set_on_entity_declared_in_same_script_with_input",
                 "external_set_on_entity_declared_in_same_script_self_ref",
-                "for_var_change_skips_unrelated_dependents"
+                "for_var_change_skips_unrelated_dependents",
+                "script_update_keeps_export_mut_value",
+                "script_update_keeps_export_mut_value_used_in_same_script",
+                "script_update_w_changed_initializer_resets_export_mut_value",
+                "script_update_w_changed_type_resets_export_mut_value"
             ]
         }, {
             "id": "ConstVar",

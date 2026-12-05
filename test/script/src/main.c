@@ -3746,6 +3746,10 @@ void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
 void Reactivity_for_var_change_skips_unrelated_dependents(void);
+void Reactivity_script_update_keeps_export_mut_value(void);
+void Reactivity_script_update_keeps_export_mut_value_used_in_same_script(void);
+void Reactivity_script_update_w_changed_initializer_resets_export_mut_value(void);
+void Reactivity_script_update_w_changed_type_resets_export_mut_value(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19746,6 +19750,22 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_var_change_skips_unrelated_dependents",
         Reactivity_for_var_change_skips_unrelated_dependents
+    },
+    {
+        "script_update_keeps_export_mut_value",
+        Reactivity_script_update_keeps_export_mut_value
+    },
+    {
+        "script_update_keeps_export_mut_value_used_in_same_script",
+        Reactivity_script_update_keeps_export_mut_value_used_in_same_script
+    },
+    {
+        "script_update_w_changed_initializer_resets_export_mut_value",
+        Reactivity_script_update_w_changed_initializer_resets_export_mut_value
+    },
+    {
+        "script_update_w_changed_type_resets_export_mut_value",
+        Reactivity_script_update_w_changed_type_resets_export_mut_value
     }
 };
 
@@ -24847,7 +24867,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        248,
+        252,
         Reactivity_testcases,
         1,
         Reactivity_params

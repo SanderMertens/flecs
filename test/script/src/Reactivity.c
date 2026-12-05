@@ -12986,3 +12986,172 @@ void Reactivity_for_var_change_skips_unrelated_dependents(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_script_update_keeps_export_mut_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t state = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "state" }),
+        .code =
+            HEAD "colony {"
+            LINE "  export mut age: f32 = 0"
+            LINE "  export mut hour: f32 = 14"
+            LINE "}"
+    });
+    test_assert(state != 0);
+
+    ecs_entity_t main = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "using colony"
+            LINE "if age >= 100 {"
+            LINE "  old { Position: {age, hour} }"
+            LINE "}"
+    });
+    test_assert(main != 0);
+    test_assert(ecs_lookup(world, "old") == 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age", ecs_f32_t, {500}));
+
+    {
+        ecs_entity_t old = ecs_lookup(world, "old");
+        test_assert(old != 0);
+        const Position *p = ecs_get(world, old, Position);
+        test_assert(p != NULL);
+        test_int(p->x, 500);
+        test_int(p->y, 14);
+    }
+
+    test_int(0, ecs_script_update(world, state, 0,
+        HEAD "colony {"
+        LINE "  export mut age: f32 = 0"
+        LINE "  export mut hour: f32 = 14"
+        LINE "  export mut dust: f32 = 0.3"
+        LINE "}"));
+
+    test_int(ecs_mut_var_get_t(world, "colony.age", ecs_f32_t), 500);
+    test_int(ecs_mut_var_get_t(world, "colony.hour", ecs_f32_t), 14);
+    test_flt(ecs_mut_var_get_t(world, "colony.dust", ecs_f32_t), 0.3f);
+
+    {
+        ecs_entity_t old = ecs_lookup(world, "old");
+        test_assert(old != 0);
+        const Position *p = ecs_get(world, old, Position);
+        test_assert(p != NULL);
+        test_int(p->x, 500);
+        test_int(p->y, 14);
+    }
+
+    ecs_fini(world);
+}
+
+void Reactivity_script_update_keeps_export_mut_value_used_in_same_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t state = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "state" }),
+        .code =
+            HEAD "colony {"
+            LINE "  export mut age: f32 = 0"
+            LINE "}"
+            LINE "foo { Position: {colony.age, 0} }"
+    });
+    test_assert(state != 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age", ecs_f32_t, {500}));
+
+    {
+        const Position *p = ecs_get(world, ecs_lookup(world, "foo"), Position);
+        test_assert(p != NULL);
+        test_int(p->x, 500);
+    }
+
+    test_int(0, ecs_script_update(world, state, 0,
+        HEAD "colony {"
+        LINE "  export mut age: f32 = 0"
+        LINE "}"
+        LINE "foo { Position: {colony.age, 1} }"));
+
+    test_int(ecs_mut_var_get_t(world, "colony.age", ecs_f32_t), 500);
+
+    {
+        const Position *p = ecs_get(world, ecs_lookup(world, "foo"), Position);
+        test_assert(p != NULL);
+        test_int(p->x, 500);
+        test_int(p->y, 1);
+    }
+
+    ecs_fini(world);
+}
+
+void Reactivity_script_update_w_changed_initializer_resets_export_mut_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t state = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "state" }),
+        .code =
+            HEAD "colony {"
+            LINE "  export mut age: f32 = 0"
+            LINE "  export mut hour: f32 = 14"
+            LINE "}"
+    });
+    test_assert(state != 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age", ecs_f32_t, {500}));
+    test_int(0, ecs_mut_var_set_t(world, "colony.hour", ecs_f32_t, {20}));
+
+    test_int(0, ecs_script_update(world, state, 0,
+        HEAD "colony {"
+        LINE "  export mut age: f32 = 50"
+        LINE "  export mut hour: f32 = 14"
+        LINE "}"));
+
+    test_int(ecs_mut_var_get_t(world, "colony.age", ecs_f32_t), 50);
+    test_int(ecs_mut_var_get_t(world, "colony.hour", ecs_f32_t), 20);
+
+    ecs_fini(world);
+}
+
+void Reactivity_script_update_w_changed_type_resets_export_mut_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t state = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "state" }),
+        .code =
+            HEAD "colony {"
+            LINE "  export mut age: f32 = 10"
+            LINE "}"
+    });
+    test_assert(state != 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age", ecs_f32_t, {500}));
+
+    test_int(0, ecs_script_update(world, state, 0,
+        HEAD "colony {"
+        LINE "  export mut age: i32 = 10"
+        LINE "}"));
+
+    ecs_entity_t age = ecs_lookup(world, "colony.age");
+    test_assert(age != 0);
+    ecs_value_t value = ecs_mut_var_get(world, age);
+    test_uint(value.type, ecs_id(ecs_i32_t));
+    test_int(*(ecs_i32_t*)value.ptr, 10);
+
+    ecs_fini(world);
+}

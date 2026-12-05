@@ -242,6 +242,24 @@ int32_t flecs_script_function_required_params(
 void flecs_function_import(
     ecs_world_t *world);
 
+typedef EcsScriptConstVar EcsScriptMutVarInit;
+
+extern ECS_COMPONENT_DECLARE(EcsScriptMutVarInit);
+
+void flecs_script_mut_vars_save(
+    ecs_world_t *world,
+    ecs_entity_t script);
+
+void flecs_script_mut_vars_release(
+    ecs_world_t *world,
+    ecs_entity_t script);
+
+const ecs_script_mut_var_saved_t* flecs_script_mut_var_saved(
+    ecs_world_t *world,
+    ecs_id_t tag,
+    ecs_entity_t parent,
+    const char *name);
+
 /* Returns the value of a global variable, which is either a const or a mut
  * variable. When component is provided it is set to the component that stores
  * the value, which tells const and mut variables apart. */

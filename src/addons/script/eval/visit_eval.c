@@ -1965,12 +1965,24 @@ int flecs_script_eval_const(
         goto done;
     }
 
+    void *value = result.ptr;
+    if (node->node.kind == EcsAstExportMut) {
+        const ecs_script_mut_var_saved_t *saved = flecs_script_mut_var_saved(
+            v->world, v->script_tag,
+            v->parent ? v->parent : ecs_get_scope(v->world), node->name);
+        if (saved && saved->value.type == type && saved->init.type == type &&
+            flecs_script_computed_equals(ti, saved->init.ptr, result.ptr))
+        {
+            value = saved->value.ptr;
+        }
+    }
+
     ecs_entity_t const_var = node->node.kind == EcsAstExportMut
         ? ecs_mut_var(v->world, {
             .parent = v->parent,
             .name = node->name,
             .type = type,
-            .value = result.ptr
+            .value = value
         })
         : ecs_const_var(v->world, {
             .parent = v->parent,
@@ -1987,6 +1999,12 @@ int flecs_script_eval_const(
 
     if (v->script_tag) {
         ecs_add_id(v->world, const_var, v->script_tag);
+        if (node->node.kind == EcsAstExportMut) {
+            ecs_set(v->world, const_var, EcsScriptMutVarInit, {
+                .value = result,
+                .type_info = ti
+            });
+        }
     }
 
     if (node->symbol != -1) {

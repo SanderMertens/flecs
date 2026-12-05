@@ -8,6 +8,8 @@
 #ifdef FLECS_SCRIPT
 #include "script.h"
 
+ECS_COMPONENT_DECLARE(EcsScriptMutVarInit);
+
 static void ecs_script_params_free(ecs_vec_t *params) {
     int32_t i, count = ecs_vec_count(params);
     ecs_script_parameter_t *array = ecs_vec_first(params);
@@ -433,6 +435,106 @@ void ecs_mut_var_modified(
     ecs_modified(world, entity, EcsScriptMutVar);
 }
 
+void flecs_script_mut_vars_save(
+    ecs_world_t *world,
+    ecs_entity_t script)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    ecs_id_t tag = ecs_pair_t(EcsScript, script);
+
+    ecs_iter_t it = ecs_each_pair_t(world, EcsScript, script);
+    while (ecs_each_next(&it)) {
+        if (it.table && !ecs_table_has_id(
+            world, it.table, ecs_id(EcsScriptMutVarInit)))
+        {
+            continue;
+        }
+
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i];
+            const EcsScriptMutVar *var = ecs_get(world, e, EcsScriptMutVar);
+            const EcsScriptMutVarInit *init = ecs_get(
+                world, e, EcsScriptMutVarInit);
+            if (!var || !init || !var->value.ptr || !init->value.ptr) {
+                continue;
+            }
+
+            ecs_entity_t parent = ecs_get_parent(world, e);
+            ecs_script_mut_var_saved_t *saved = ecs_vec_append_t(
+                NULL, &r->mut_vars_saved, ecs_script_mut_var_saved_t);
+            saved->tag = tag;
+            saved->parent = parent ? ecs_get_path(world, parent) : NULL;
+            saved->name = ecs_os_strdup(ecs_get_name(world, e));
+            saved->value = ecs_value_init(
+                world, var->value.type, var->value.ptr);
+            saved->init = ecs_value_init(
+                world, init->value.type, init->value.ptr);
+        }
+    }
+}
+
+void flecs_script_mut_vars_release(
+    ecs_world_t *world,
+    ecs_entity_t script)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    ecs_id_t tag = ecs_pair_t(EcsScript, script);
+
+    int32_t i = 0;
+    while (i < ecs_vec_count(&r->mut_vars_saved)) {
+        ecs_script_mut_var_saved_t *saved = ecs_vec_get_t(
+            &r->mut_vars_saved, ecs_script_mut_var_saved_t, i);
+        if (saved->tag != tag) {
+            i ++;
+            continue;
+        }
+
+        ecs_os_free(saved->parent);
+        ecs_os_free(saved->name);
+        ecs_value_fini(world, &saved->value);
+        ecs_value_fini(world, &saved->init);
+        ecs_vec_remove_t(&r->mut_vars_saved, ecs_script_mut_var_saved_t, i);
+    }
+}
+
+const ecs_script_mut_var_saved_t* flecs_script_mut_var_saved(
+    ecs_world_t *world,
+    ecs_id_t tag,
+    ecs_entity_t parent,
+    const char *name)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    int32_t i, count = ecs_vec_count(&r->mut_vars_saved);
+    if (!tag || !count) {
+        return NULL;
+    }
+
+    ecs_script_mut_var_saved_t *elems = ecs_vec_first(&r->mut_vars_saved);
+    char *parent_path = parent ? ecs_get_path(world, parent) : NULL;
+    const ecs_script_mut_var_saved_t *result = NULL;
+    for (i = 0; i < count; i ++) {
+        ecs_script_mut_var_saved_t *saved = &elems[i];
+        if (saved->tag != tag || ecs_os_strcmp(saved->name, name)) {
+            continue;
+        }
+
+        if ((saved->parent == NULL) != (parent_path == NULL)) {
+            continue;
+        }
+
+        if (parent_path && ecs_os_strcmp(saved->parent, parent_path)) {
+            continue;
+        }
+
+        result = saved;
+        break;
+    }
+
+    ecs_os_free(parent_path);
+    return result;
+}
+
 #ifdef FLECS_DEBUG
 static bool flecs_script_function_has_vector_args(
     const ecs_function_desc_t *desc)
@@ -850,6 +952,7 @@ void flecs_function_import(
     ecs_set_name_prefix(world, "EcsScript");
     ECS_COMPONENT_DEFINE(world, EcsScriptConstVar);
     ECS_COMPONENT_DEFINE(world, EcsScriptMutVar);
+    ECS_COMPONENT_DEFINE(world, EcsScriptMutVarInit);
     ECS_COMPONENT_DEFINE(world, EcsScriptFunction);
     ECS_COMPONENT_DEFINE(world, EcsScriptMethod);
 
@@ -895,6 +998,14 @@ void flecs_function_import(
         .copy = ecs_copy(EcsScriptConstVar),
         .move = ecs_move(EcsScriptConstVar),
         .on_set = flecs_script_mut_var_on_set,
+        .lifecycle_ctx = world
+    });
+
+    ecs_set_hooks(world, EcsScriptMutVarInit, {
+        .ctor = flecs_default_ctor,
+        .dtor = ecs_dtor(EcsScriptConstVar),
+        .copy = ecs_copy(EcsScriptConstVar),
+        .move = ecs_move(EcsScriptConstVar),
         .lifecycle_ctx = world
     });
 

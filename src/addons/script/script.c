@@ -558,6 +558,7 @@ static int flecs_script_update_impl(
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
     if (!instance) {
         runtime->update_depth ++;
+        flecs_script_mut_vars_save(world, e);
     }
 
     ecs_script_clear(world, e, instance);
@@ -611,6 +612,10 @@ static int flecs_script_update_impl(
 
 done_free:
     ecs_script_free(parsed);
+
+    if (!instance) {
+        flecs_script_mut_vars_release(world, e);
+    }
 
     if (!instance && !--runtime->update_depth && !runtime->include_depth) {
         flecs_script_run_pending_resolves(world);

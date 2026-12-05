@@ -11,6 +11,14 @@ typedef struct ecs_script_with_value_t {
     const ecs_type_info_t *ti;
 } ecs_script_with_value_t;
 
+typedef struct ecs_script_mut_var_saved_t {
+    ecs_id_t tag;
+    char *parent;
+    char *name;
+    ecs_value_t value;
+    ecs_value_t init;
+} ecs_script_mut_var_saved_t;
+
 struct ecs_script_runtime_t {
     ecs_script_runtime_t *parent;
     ecs_allocator_t *allocator;
@@ -22,6 +30,7 @@ struct ecs_script_runtime_t {
     ecs_vec_t pending_resolves;
     ecs_vec_t missing_component_refs;
     int32_t missing_component_depth;
+    ecs_vec_t mut_vars_saved;
     ecs_vec_t ir_vms;
     ecs_vec_t call_runtimes;
 
