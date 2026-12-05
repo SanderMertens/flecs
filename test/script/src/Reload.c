@@ -504,3 +504,702 @@ void Reload_prefab_inherited_by_entity_of_other_script(void) {
 
     ecs_fini(world);
 }
+
+typedef struct {
+    ecs_entity_t target;
+} ReloadRef;
+
+static void Reload_count_set(ecs_iter_t *it) {
+    int32_t *count = it->ctx;
+    count[0] += it->count;
+}
+
+void Reload_prefab_inherited_by_entity_of_other_script_same_code(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *mats_code =
+        "mats {\n"
+        "  prefab Hull { Position: {x: 10, y: 20} }\n"
+        "}\n";
+
+    ecs_entity_t mats = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "mats_script" }),
+        .code = mats_code
+    });
+    test_assert(mats != 0);
+
+    ecs_entity_t gate = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "gate_script" }),
+        .code = "core : mats.Hull {}\n"
+    });
+    test_assert(gate != 0);
+
+    ecs_entity_t hull = ecs_lookup(world, "mats.Hull");
+    test_assert(hull != 0);
+    test_assert(ecs_has_pair(world, ecs_lookup(world, "core"), EcsIsA, hull));
+
+    test_int(0, ecs_script_reload(world, mats, mats_code));
+
+    ecs_entity_t hull_2 = ecs_lookup(world, "mats.Hull");
+    test_assert(hull_2 != 0);
+    test_assert(hull_2 != hull);
+
+    ecs_entity_t core = ecs_lookup(world, "core");
+    test_assert(core != 0);
+    test_assert(ecs_has_pair(world, core, EcsIsA, hull_2));
+
+    const Position *p = ecs_get(world, core, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Reload_conditional_isa_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_COMPONENT(world, Mass);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Velocity),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Mass),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t game = ecs_entity(world, { .name = "game" });
+    ecs_set(world, game, Mass, {5});
+
+    const char *mats_code =
+        "mats {\n"
+        "  prefab Hull { Position: {x: 10, y: 20} }\n"
+        "  prefab Dead { Velocity: {x: 1, y: 2} }\n"
+        "}\n";
+
+    ecs_entity_t mats = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "mats_script" }),
+        .code = mats_code
+    });
+    test_assert(mats != 0);
+
+    ecs_entity_t gate = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "gate_script" }),
+        .code =
+            "core : mats.Hull {\n"
+            "  if game[Mass].value < 10 {\n"
+            "    (IsA, mats.Dead)\n"
+            "  }\n"
+            "}\n"
+    });
+    test_assert(gate != 0);
+
+    ecs_entity_t core = ecs_lookup(world, "core");
+    test_assert(core != 0);
+    test_assert(ecs_has_pair(world, core, EcsIsA, ecs_lookup(world, "mats.Hull")));
+    test_assert(ecs_has_pair(world, core, EcsIsA, ecs_lookup(world, "mats.Dead")));
+
+    ecs_entity_t dead = ecs_lookup(world, "mats.Dead");
+
+    test_int(0, ecs_script_reload(world, mats, mats_code));
+
+    ecs_entity_t hull_2 = ecs_lookup(world, "mats.Hull");
+    ecs_entity_t dead_2 = ecs_lookup(world, "mats.Dead");
+    test_assert(hull_2 != 0);
+    test_assert(dead_2 != 0);
+    test_assert(dead_2 != dead);
+
+    core = ecs_lookup(world, "core");
+    test_assert(core != 0);
+    test_assert(ecs_has_pair(world, core, EcsIsA, hull_2));
+    test_assert(ecs_has_pair(world, core, EcsIsA, dead_2));
+
+    ecs_set(world, game, Mass, {20});
+    test_assert(ecs_has_pair(world, core, EcsIsA, hull_2));
+    test_assert(!ecs_has_pair(world, core, EcsIsA, dead_2));
+
+    ecs_set(world, game, Mass, {5});
+    test_assert(ecs_has_pair(world, core, EcsIsA, hull_2));
+    test_assert(ecs_has_pair(world, core, EcsIsA, dead_2));
+
+    ecs_fini(world);
+}
+
+void Reload_entity_in_component_value_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t hud = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "hud_script" }),
+        .code =
+            "hud {\n"
+            "  screen {\n"
+            "    ReloadRef: {target: window}\n"
+            "  }\n"
+            "}\n"
+    });
+    test_assert(hud != 0);
+
+    ecs_entity_t window = ecs_lookup(world, "window");
+    test_assert(window != 0);
+    {
+        const ReloadRef *r = ecs_get(world, ecs_lookup(world, "hud.screen"), ReloadRef);
+        test_assert(r != NULL);
+        test_uint(r->target, window);
+    }
+
+    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
+
+    ecs_entity_t window_2 = ecs_lookup(world, "window");
+    test_assert(window_2 != 0);
+    test_assert(window_2 != window);
+
+    ecs_entity_t screen = ecs_lookup(world, "hud.screen");
+    test_assert(screen != 0);
+    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window_2);
+
+    ecs_fini(world);
+}
+
+void Reload_using_scope_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t mats = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "mats_script" }),
+        .code = "mats {\n  prefab Hull { Position: {x: 10, y: 20} }\n}\n"
+    });
+    test_assert(mats != 0);
+
+    ecs_entity_t gate = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "gate_script" }),
+        .code = "using mats\n\ncore : Hull {}\n"
+    });
+    test_assert(gate != 0);
+
+    test_int(0, ecs_script_reload(world, mats,
+        "mats {\n  prefab Hull { Position: {x: 30, y: 40} }\n}\n"));
+
+    ecs_entity_t hull = ecs_lookup(world, "mats.Hull");
+    ecs_entity_t core = ecs_lookup(world, "core");
+    test_assert(hull != 0);
+    test_assert(core != 0);
+    test_assert(ecs_has_pair(world, core, EcsIsA, hull));
+
+    const Position *p = ecs_get(world, core, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
+    test_int(p->y, 40);
+
+    ecs_fini(world);
+}
+
+void Reload_template_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib_script" }),
+        .code =
+            "template Tower {\n"
+            "  prop height: f32 = 1\n"
+            "  top { Position: {x: height, y: 0} }\n"
+            "}\n"
+    });
+    test_assert(lib != 0);
+
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code = "tower { Tower: {height: 5} }\n"
+    });
+    test_assert(scene != 0);
+
+    {
+        ecs_entity_t top = ecs_lookup(world, "tower.top");
+        test_assert(top != 0);
+        const Position *p = ecs_get(world, top, Position);
+        test_assert(p != NULL);
+        test_int(p->x, 5);
+    }
+
+    test_int(0, ecs_script_reload(world, lib,
+        "template Tower {\n"
+        "  prop height: f32 = 1\n"
+        "  top { Position: {x: height * 2, y: 0} }\n"
+        "}\n"));
+
+    ecs_entity_t tower_template = ecs_lookup(world, "Tower");
+    test_assert(tower_template != 0);
+
+    ecs_entity_t tower = ecs_lookup(world, "tower");
+    test_assert(tower != 0);
+    test_assert(ecs_has_id(world, tower, tower_template));
+
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    test_assert(top != 0);
+    const Position *p = ecs_get(world, top, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+
+    ecs_fini(world);
+}
+
+void Reload_exported_const_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t config = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "config_script" }),
+        .code = "config {\n  export const speed = 10\n}\n"
+    });
+    test_assert(config != 0);
+
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code = "e { Position: {x: config.speed, y: 0} }\n"
+    });
+    test_assert(scene != 0);
+
+    {
+        const Position *p = ecs_get(world, ecs_lookup(world, "e"), Position);
+        test_assert(p != NULL);
+        test_int(p->x, 10);
+    }
+
+    test_int(0, ecs_script_reload(world, config,
+        "config {\n  export const speed = 20\n}\n"));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 20);
+
+    ecs_fini(world);
+}
+
+void Reload_function_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib_script" }),
+        .code = "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
+    });
+    test_assert(lib != 0);
+
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code = "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    test_assert(scene != 0);
+
+    {
+        const Position *p = ecs_get(world, ecs_lookup(world, "e"), Position);
+        test_assert(p != NULL);
+        test_int(p->x, 6);
+    }
+
+    test_int(0, ecs_script_reload(world, lib,
+        "fn scale(v: f32) -> f32 {\n  v * 3\n}\n"));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 9);
+
+    ecs_fini(world);
+}
+
+void Reload_transitive_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t a = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "a_script" }),
+        .code = "prefab Base { Position: {x: 1, y: 2} }\n"
+    });
+    test_assert(a != 0);
+
+    ecs_entity_t b = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "b_script" }),
+        .code = "prefab Mid : Base {}\n"
+    });
+    test_assert(b != 0);
+
+    ecs_entity_t c = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "c_script" }),
+        .code = "leaf : Mid {}\n"
+    });
+    test_assert(c != 0);
+
+    test_int(0, ecs_script_reload(world, a,
+        "prefab Base { Position: {x: 3, y: 4} }\n"));
+
+    ecs_entity_t base = ecs_lookup(world, "Base");
+    ecs_entity_t mid = ecs_lookup(world, "Mid");
+    ecs_entity_t leaf = ecs_lookup(world, "leaf");
+    test_assert(base != 0);
+    test_assert(mid != 0);
+    test_assert(leaf != 0);
+    test_assert(ecs_has_pair(world, mid, EcsIsA, base));
+    test_assert(ecs_has_pair(world, leaf, EcsIsA, mid));
+
+    const Position *p = ecs_get(world, leaf, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reload_dependent_evaluated_once(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Velocity),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnSet },
+        .callback = Reload_count_set,
+        .ctx = &count
+    });
+
+    ecs_entity_t a = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "a_script" }),
+        .code = "base {}\n"
+    });
+    test_assert(a != 0);
+
+    ecs_entity_t b = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "b_script" }),
+        .code = "mid { ReloadRef: {target: base} }\n"
+    });
+    test_assert(b != 0);
+
+    ecs_entity_t c = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "c_script" }),
+        .code =
+            "leaf {\n"
+            "  Velocity: {x: 1, y: 2}\n"
+            "  ReloadRef: {target: mid}\n"
+            "}\n"
+            "leaf_2 { ReloadRef: {target: base} }\n"
+    });
+    test_assert(c != 0);
+    test_int(count, 1);
+
+    count = 0;
+    test_int(0, ecs_script_reload(world, a, "base {}\n"));
+    test_int(count, 1);
+
+    ecs_entity_t base = ecs_lookup(world, "base");
+    ecs_entity_t mid = ecs_lookup(world, "mid");
+    test_assert(base != 0);
+    test_assert(mid != 0);
+
+    const ReloadRef *r = ecs_get(world, mid, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, base);
+
+    r = ecs_get(world, ecs_lookup(world, "leaf"), ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, mid);
+
+    r = ecs_get(world, ecs_lookup(world, "leaf_2"), ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, base);
+
+    ecs_fini(world);
+}
+
+void Reload_deleted_script_keeps_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t hud = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "hud_script" }),
+        .code = "screen { ReloadRef: {target: window} }\n"
+    });
+    test_assert(hud != 0);
+
+    ecs_entity_t window = ecs_lookup(world, "window");
+    ecs_entity_t screen = ecs_lookup(world, "screen");
+    test_assert(window != 0);
+    test_assert(screen != 0);
+
+    ecs_delete(world, stage);
+
+    test_assert(ecs_is_alive(world, window));
+    test_assert(ecs_lookup(world, "screen") == screen);
+    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window);
+
+    test_int(0, ecs_script_reload(world, hud,
+        "screen { ReloadRef: {target: window} }\n"));
+    screen = ecs_lookup(world, "screen");
+    test_assert(screen != 0);
+    r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window);
+
+    ecs_fini(world);
+}
+
+void Reload_dependency_dropped_after_update(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t hud = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "hud_script" }),
+        .code = "screen { ReloadRef: {target: window} }\n"
+    });
+    test_assert(hud != 0);
+
+    test_int(0, ecs_script_update(world, hud, 0, "screen {}\n"));
+    ecs_entity_t screen = ecs_lookup(world, "screen");
+    test_assert(screen != 0);
+
+    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
+    test_assert(ecs_lookup(world, "screen") == screen);
+
+    ecs_fini(world);
+}
+
+void Reload_template_body_refs_entity_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t mats = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "mats_script" }),
+        .code = "mats {\n  prefab Hull { Position: {x: 10, y: 20} }\n}\n"
+    });
+    test_assert(mats != 0);
+
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code =
+            "template Tower {\n"
+            "  top : mats.Hull {}\n"
+            "}\n"
+            "tower { Tower: {} }\n"
+    });
+    test_assert(scene != 0);
+
+    test_assert(ecs_has_pair(world, ecs_lookup(world, "tower.top"), EcsIsA,
+        ecs_lookup(world, "mats.Hull")));
+
+    test_int(0, ecs_script_reload(world, mats,
+        "mats {\n  prefab Hull { Position: {x: 30, y: 40} }\n}\n"));
+
+    ecs_entity_t hull = ecs_lookup(world, "mats.Hull");
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    test_assert(hull != 0);
+    test_assert(top != 0);
+    test_assert(ecs_has_pair(world, top, EcsIsA, hull));
+
+    const Position *p = ecs_get(world, top, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
+
+    ecs_fini(world);
+}
+
+void Reload_template_instance_refs_entity_of_instantiating_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib_script" }),
+        .code =
+            "template Tower {\n"
+            "  prop anchor: entity = 0\n"
+            "  top { ReloadRef: {target: anchor} }\n"
+            "}\n"
+    });
+    test_assert(lib != 0);
+
+    const char *scene_code =
+        "anchor_ent {}\n"
+        "tower { Tower: {anchor: anchor_ent} }\n";
+
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code = scene_code
+    });
+    test_assert(scene != 0);
+
+    ecs_entity_t tower_template = ecs_lookup(world, "Tower");
+    test_assert(tower_template != 0);
+
+    test_int(0, ecs_script_reload(world, scene, scene_code));
+
+    test_assert(ecs_lookup(world, "Tower") == tower_template);
+
+    ecs_entity_t anchor = ecs_lookup(world, "anchor_ent");
+    ecs_entity_t tower = ecs_lookup(world, "tower");
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    test_assert(anchor != 0);
+    test_assert(tower != 0);
+    test_assert(top != 0);
+    test_assert(ecs_has_id(world, tower, tower_template));
+
+    const ReloadRef *r = ecs_get(world, top, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, anchor);
+
+    ecs_fini(world);
+}

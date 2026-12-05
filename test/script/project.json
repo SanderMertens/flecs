@@ -3214,7 +3214,9 @@
                 "include_managed_same_relative_path_different_dir",
                 "include_template_waits_for_component_on_entity",
                 "include_waits_for_component_on_entity",
-                "include_error_not_masked_by_forward_ref"
+                "include_error_not_masked_by_forward_ref",
+                "include_managed_reload_include_reevaluates_sibling",
+                "include_managed_reload_parent_keeps_loaded_include"
             ]
         }, {
             "id": "Fuzzing",
@@ -4588,7 +4590,20 @@
                 "undo",
                 "undo_same_code",
                 "undo_bounded",
-                "prefab_inherited_by_entity_of_other_script"
+                "prefab_inherited_by_entity_of_other_script",
+                "prefab_inherited_by_entity_of_other_script_same_code",
+                "conditional_isa_of_other_script",
+                "entity_in_component_value_of_other_script",
+                "using_scope_of_other_script",
+                "template_of_other_script",
+                "exported_const_of_other_script",
+                "function_of_other_script",
+                "transitive_dependents",
+                "dependent_evaluated_once",
+                "deleted_script_keeps_dependents",
+                "dependency_dropped_after_update",
+                "template_body_refs_entity_of_other_script",
+                "template_instance_refs_entity_of_instantiating_script"
             ]
         },{
             "id": "Command",

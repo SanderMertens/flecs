@@ -3133,6 +3133,8 @@ void Include_include_managed_same_relative_path_different_dir(void);
 void Include_include_template_waits_for_component_on_entity(void);
 void Include_include_waits_for_component_on_entity(void);
 void Include_include_error_not_masked_by_forward_ref(void);
+void Include_include_managed_reload_include_reevaluates_sibling(void);
+void Include_include_managed_reload_parent_keeps_loaded_include(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -4437,6 +4439,19 @@ void Reload_undo(void);
 void Reload_undo_same_code(void);
 void Reload_undo_bounded(void);
 void Reload_prefab_inherited_by_entity_of_other_script(void);
+void Reload_prefab_inherited_by_entity_of_other_script_same_code(void);
+void Reload_conditional_isa_of_other_script(void);
+void Reload_entity_in_component_value_of_other_script(void);
+void Reload_using_scope_of_other_script(void);
+void Reload_template_of_other_script(void);
+void Reload_exported_const_of_other_script(void);
+void Reload_function_of_other_script(void);
+void Reload_transitive_dependents(void);
+void Reload_dependent_evaluated_once(void);
+void Reload_deleted_script_keeps_dependents(void);
+void Reload_dependency_dropped_after_update(void);
+void Reload_template_body_refs_entity_of_other_script(void);
+void Reload_template_instance_refs_entity_of_instantiating_script(void);
 
 // Testsuite 'Command'
 void Command_setup(void);
@@ -17297,6 +17312,14 @@ bake_test_case Include_testcases[] = {
     {
         "include_error_not_masked_by_forward_ref",
         Include_include_error_not_masked_by_forward_ref
+    },
+    {
+        "include_managed_reload_include_reevaluates_sibling",
+        Include_include_managed_reload_include_reevaluates_sibling
+    },
+    {
+        "include_managed_reload_parent_keeps_loaded_include",
+        Include_include_managed_reload_parent_keeps_loaded_include
     }
 };
 
@@ -22378,6 +22401,58 @@ bake_test_case Reload_testcases[] = {
     {
         "prefab_inherited_by_entity_of_other_script",
         Reload_prefab_inherited_by_entity_of_other_script
+    },
+    {
+        "prefab_inherited_by_entity_of_other_script_same_code",
+        Reload_prefab_inherited_by_entity_of_other_script_same_code
+    },
+    {
+        "conditional_isa_of_other_script",
+        Reload_conditional_isa_of_other_script
+    },
+    {
+        "entity_in_component_value_of_other_script",
+        Reload_entity_in_component_value_of_other_script
+    },
+    {
+        "using_scope_of_other_script",
+        Reload_using_scope_of_other_script
+    },
+    {
+        "template_of_other_script",
+        Reload_template_of_other_script
+    },
+    {
+        "exported_const_of_other_script",
+        Reload_exported_const_of_other_script
+    },
+    {
+        "function_of_other_script",
+        Reload_function_of_other_script
+    },
+    {
+        "transitive_dependents",
+        Reload_transitive_dependents
+    },
+    {
+        "dependent_evaluated_once",
+        Reload_dependent_evaluated_once
+    },
+    {
+        "deleted_script_keeps_dependents",
+        Reload_deleted_script_keeps_dependents
+    },
+    {
+        "dependency_dropped_after_update",
+        Reload_dependency_dropped_after_update
+    },
+    {
+        "template_body_refs_entity_of_other_script",
+        Reload_template_body_refs_entity_of_other_script
+    },
+    {
+        "template_instance_refs_entity_of_instantiating_script",
+        Reload_template_instance_refs_entity_of_instantiating_script
     }
 };
 
@@ -24646,7 +24721,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        70,
+        72,
         Include_testcases,
         1,
         Include_params
@@ -24781,7 +24856,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        18,
+        31,
         Reload_testcases
     },
     {
