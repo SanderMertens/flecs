@@ -4602,7 +4602,24 @@ int flecs_expr_visit_type(
         cur = ecs_meta_cursor(script->world, desc->type, NULL);
     }
 
-    return flecs_expr_visit_type_priv(script, node_ptr, &cur, desc);
+    if (flecs_expr_visit_type_priv(script, node_ptr, &cur, desc)) {
+        return -1;
+    }
+
+    node = *node_ptr;
+    if (desc->type && node->type && node->type != desc->type &&
+        ecs_has(script->world, node->type, EcsPrimitive) &&
+        ecs_has(script->world, desc->type, EcsPrimitive) &&
+        !flecs_expr_explicit_cast_allowed(
+            script->world, node->type, desc->type))
+    {
+        flecs_expr_visit_error(script, node, "invalid cast from %s to %s",
+            flecs_errstr(ecs_id_str(script->world, node->type)),
+            flecs_errstr_1(ecs_id_str(script->world, desc->type)));
+        return -1;
+    }
+
+    return 0;
 }
 
 #endif

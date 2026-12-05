@@ -1077,6 +1077,43 @@ void Command_cat(void) {
     ecs_fini(world);
 }
 
+void Command_cat_exported_var(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script_run(world, NULL,
+        HEAD "state {"
+        LINE "  export mut power: bool = true"
+        LINE "  export mut age: f32 = 0"
+        LINE "}", NULL);
+    ecs_entity_t power = ecs_lookup(world, "state.power");
+    ecs_entity_t age = ecs_lookup(world, "state.age");
+    test_assert(power != 0);
+    test_assert(age != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    {
+        ecs_shell_result_t r = ecs_shell_run(world, session, "cat state.power");
+        test_int(ecs_vec_count(&r.errors), 0);
+        test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_lookup(world, "flecs.script.shell.EntityInfo"));
+        ecs_shell_entity_info_t *info = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+        test_uint(info->entity, power);
+        ecs_shell_result_fini(world, &r);
+    }
+
+    {
+        ecs_shell_result_t r = ecs_shell_run(world, session, "cat state.age");
+        test_int(ecs_vec_count(&r.errors), 0);
+        test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_lookup(world, "flecs.script.shell.EntityInfo"));
+        ecs_shell_entity_info_t *info = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+        test_uint(info->entity, age);
+        ecs_shell_result_fini(world, &r);
+    }
+
+    ecs_fini(world);
+}
+
 void Command_schema(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

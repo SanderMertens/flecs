@@ -734,6 +734,18 @@ static int flecs_command_parse_args(
             }
         }
 
+        if (type == ecs_id(ecs_entity_t) || type == ecs_id(ecs_id_t)) {
+            ecs_entity_t e = flecs_command_lookup(world, text);
+            if (e) {
+                if (type == ecs_id(ecs_entity_t)) {
+                    *(ecs_entity_t*)argv[i].ptr = e;
+                } else {
+                    *(ecs_id_t*)argv[i].ptr = e;
+                }
+                continue;
+            }
+        }
+
         if (flecs_command_parse_value(world, text, &argv[i], false)) {
             ecs_err("invalid argument '%s' for parameter '%s' of command '%s'",
                 text, params[i].name, name);

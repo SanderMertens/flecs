@@ -2334,6 +2334,8 @@ void Expr_mod_by_0_var(void);
 void Expr_int_to_bool(void);
 void Expr_bool_to_int(void);
 void Expr_bool_to_uint(void);
+void Expr_bool_to_entity(void);
+void Expr_float_to_entity(void);
 void Expr_char(void);
 void Expr_char_to_int(void);
 void Expr_add_mul_3_int_literals(void);
@@ -4478,6 +4480,7 @@ void Command_invalid_entity(void);
 void Command_tree(void);
 void Command_tree_root_skips_flecs(void);
 void Command_cat(void);
+void Command_cat_exported_var(void);
 void Command_schema(void);
 void Command_schema_not_a_type(void);
 void Command_schema_value(void);
@@ -14135,6 +14138,14 @@ bake_test_case Expr_testcases[] = {
         Expr_bool_to_uint
     },
     {
+        "bool_to_entity",
+        Expr_bool_to_entity
+    },
+    {
+        "float_to_entity",
+        Expr_float_to_entity
+    },
+    {
         "char",
         Expr_char
     },
@@ -22530,6 +22541,10 @@ bake_test_case Command_testcases[] = {
         Command_cat
     },
     {
+        "cat_exported_var",
+        Command_cat_exported_var
+    },
+    {
         "schema",
         Command_schema
     },
@@ -24580,7 +24595,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        480,
+        482,
         Expr_testcases,
         2,
         Expr_params
@@ -24763,7 +24778,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        148,
+        149,
         Command_testcases
     },
     {

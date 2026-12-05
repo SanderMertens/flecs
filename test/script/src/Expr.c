@@ -704,6 +704,32 @@ void Expr_bool_to_uint(void) {
     ecs_fini(world);
 }
 
+void Expr_bool_to_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = 0;
+    ecs_value_t v = { .type = ecs_id(ecs_entity_t), .ptr = &e };
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, "true", &v, &desc) == NULL);
+    test_uint(e, 0);
+
+    ecs_fini(world);
+}
+
+void Expr_float_to_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = 0;
+    ecs_value_t v = { .type = ecs_id(ecs_entity_t), .ptr = &e };
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, "2.5", &v, &desc) == NULL);
+    test_uint(e, 0);
+
+    ecs_fini(world);
+}
+
 void Expr_char(void) {
     ecs_world_t *world = ecs_init();
 

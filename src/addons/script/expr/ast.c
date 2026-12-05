@@ -518,17 +518,20 @@ bool flecs_expr_explicit_cast_allowed(
     ecs_assert(to_type != NULL, ECS_INTERNAL_ERROR, NULL);
 
     /* Treat opaque types as the types that they're pretending to be */
+    ecs_entity_t from_as = from, to_as = to;
     if (from_type->kind == EcsOpaqueType) {
         const EcsOpaque *o = ecs_get(world, from, EcsOpaque);
         ecs_assert(o != NULL, ECS_INTERNAL_ERROR, NULL);
-        from_type = ecs_get(world, o->as_type, EcsType);
+        from_as = o->as_type;
+        from_type = ecs_get(world, from_as, EcsType);
         ecs_assert(from_type != NULL, ECS_INTERNAL_ERROR, NULL);
     }
 
     if (to_type->kind == EcsOpaqueType) {
         const EcsOpaque *o = ecs_get(world, to, EcsOpaque);
         ecs_assert(o != NULL, ECS_INTERNAL_ERROR, NULL);
-        to_type = ecs_get(world, o->as_type, EcsType);
+        to_as = o->as_type;
+        to_type = ecs_get(world, to_as, EcsType);
         ecs_assert(to_type != NULL, ECS_INTERNAL_ERROR, NULL);
     }
 
@@ -573,6 +576,19 @@ bool flecs_expr_explicit_cast_allowed(
 
         /* Cannot cast complex types that are not the same */
         return false;
+    }
+
+    const EcsPrimitive *from_prim = ecs_get(world, from_as, EcsPrimitive);
+    const EcsPrimitive *to_prim = ecs_get(world, to_as, EcsPrimitive);
+    ecs_assert(from_prim != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(to_prim != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    if (to_prim->kind == EcsEntity || to_prim->kind == EcsId) {
+        if (from_prim->kind == EcsBool || from_prim->kind == EcsF32 ||
+            from_prim->kind == EcsF64)
+        {
+            return false;
+        }
     }
 
     return true;
