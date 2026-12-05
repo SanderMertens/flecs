@@ -1483,6 +1483,28 @@ void Command_get_not_present(void) {
     ecs_fini(world);
 }
 
+void Command_get_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "e {}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "get s flecs.script.Script");
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "the value of 'flecs.script.Script' cannot be copied");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
 void Command_set(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
@@ -1671,6 +1693,29 @@ static void Command_on_emit(ecs_iter_t *it) {
     if (it->param) {
         command_emit_x = ((float*)it->param)[0];
     }
+}
+
+void Command_modified_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "e {}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "modified s flecs.script.Script");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_id(ecs_value_t));
+    ecs_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->type, 0);
+    test_assert(v->ptr == NULL);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
 }
 
 void Command_emit(void) {

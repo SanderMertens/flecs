@@ -388,6 +388,13 @@ static void flecs_command_get(
         return;
     }
 
+    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
+    if (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
+        flecs_command_err(ctx, "the value of '%s' cannot be copied",
+            flecs_errstr(ecs_id_str(world, id)));
+        return;
+    }
+
     *(ecs_value_t*)result->ptr = ecs_value_init(world, type, ptr);
 }
 
@@ -445,6 +452,11 @@ static void flecs_command_modified(
     }
 
     ecs_modified_id(world, e, id);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
+    if (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
+        return;
+    }
 
     const void *ptr = ecs_get_id(world, e, id);
     if (ptr) {
