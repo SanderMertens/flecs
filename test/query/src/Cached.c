@@ -4344,6 +4344,55 @@ void Cached_no_rematch_after_delete_with(void) {
     ecs_fini(world);
 }
 
+void Cached_delete_with_isa_target_w_up_match(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, Foo, EcsOnInstantiate, EcsDontInherit);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .src.id = EcsUp, .trav = EcsIsA }},
+        .flags = EcsQueryDetectChanges,
+        .cache_kind = EcsQueryCacheAuto
+    });
+
+    test_assert(q != NULL);
+
+    ecs_entity_t base = ecs_new_w(world, Foo);
+    ecs_set(world, base, Position, {10, 20});
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(inst, it.entities[0]);
+        test_uint(base, ecs_field_src(&it, 0));
+        test_bool(true, ecs_iter_changed(&it));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_delete_with(world, Foo);
+    test_assert(!ecs_is_alive(world, base));
+    test_assert(ecs_is_alive(world, inst));
+    test_assert(!ecs_has_pair(world, inst, EcsIsA, EcsWildcard));
+
+    ecs_entity_t recycled = ecs_new(world);
+    test_assert((uint32_t)recycled == (uint32_t)base);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void Cached_match_parent_component_before_query(void) {
     ecs_world_t *world = ecs_mini();
     

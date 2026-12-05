@@ -631,6 +631,13 @@ static void flecs_on_delete_clear_entities(
             /* User code (from observers) could have enqueued more ids to delete,
              * reobtain the array in case it got reallocated */
             ids = ecs_vec_first(&world->store.marked_ids);
+
+            if (ids[i].delete_id && ECS_IS_PAIR(cr->id) &&
+                ECS_PAIR_FIRST(cr->id) == EcsWildcard &&
+                ECS_PAIR_SECOND(cr->id) != EcsWildcard)
+            {
+                flecs_component_release_tables(world, cr);
+            }
         }
 
         /* Check if new ids were marked since we started */
