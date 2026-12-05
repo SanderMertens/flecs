@@ -445,3 +445,62 @@ void Reload_undo_bounded(void) {
 
     ecs_fini(world);
 }
+
+void Reload_prefab_inherited_by_entity_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t mats = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "mats_script" }),
+        .code =
+            "mats {\n"
+            "  helper {}\n"
+            "  prefab Iron { Position: {x: 10, y: 20} }\n"
+            "}\n"
+    });
+    test_assert(mats != 0);
+
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code = "e : mats.Iron {}\n"
+    });
+    test_assert(scene != 0);
+
+    {
+        ecs_entity_t e = ecs_lookup(world, "e");
+        ecs_entity_t iron = ecs_lookup(world, "mats.Iron");
+        test_assert(e != 0);
+        test_assert(iron != 0);
+        test_assert(ecs_has_pair(world, e, EcsIsA, iron));
+    }
+
+    test_int(0, ecs_script_reload(world, mats,
+        "mats {\n"
+        "  prefab Iron { Position: {x: 30, y: 40} }\n"
+        "  helper {}\n"
+        "}\n"));
+
+    {
+        ecs_entity_t e = ecs_lookup(world, "e");
+        ecs_entity_t iron = ecs_lookup(world, "mats.Iron");
+        test_assert(e != 0);
+        test_assert(iron != 0);
+        test_assert(ecs_has_pair(world, e, EcsIsA, iron));
+        test_assert(ecs_get_target(world, e, EcsIsA, 1) == 0);
+        const Position *p = ecs_get(world, e, Position);
+        test_assert(p != NULL);
+        test_int(p->x, 30);
+        test_int(p->y, 40);
+    }
+
+    ecs_fini(world);
+}

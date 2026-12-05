@@ -4436,6 +4436,7 @@ void Reload_saved_code_from_code(void);
 void Reload_undo(void);
 void Reload_undo_same_code(void);
 void Reload_undo_bounded(void);
+void Reload_prefab_inherited_by_entity_of_other_script(void);
 
 // Testsuite 'Command'
 void Command_setup(void);
@@ -22373,6 +22374,10 @@ bake_test_case Reload_testcases[] = {
     {
         "undo_bounded",
         Reload_undo_bounded
+    },
+    {
+        "prefab_inherited_by_entity_of_other_script",
+        Reload_prefab_inherited_by_entity_of_other_script
     }
 };
 
@@ -24776,7 +24781,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        17,
+        18,
         Reload_testcases
     },
     {

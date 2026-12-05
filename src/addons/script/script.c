@@ -114,6 +114,7 @@ ecs_script_t* flecs_script_new(
     ecs_vec_init_t(NULL, &result->unresolved_component_refs,
         ecs_script_unresolved_component_ref_t, 0);
     ecs_vec_init_t(NULL, &result->failed_includes, ecs_entity_t, 0);
+    ecs_vec_init_t(NULL, &result->script_deps, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->skip_unknown_warned, char*, 0);
     return &result->pub;
 }
@@ -322,6 +323,7 @@ void ecs_script_free(
         ecs_vec_fini_t(NULL, &impl->unresolved_component_refs,
             ecs_script_unresolved_component_ref_t);
         ecs_vec_fini_t(NULL, &impl->failed_includes, ecs_entity_t);
+        ecs_vec_fini_t(NULL, &impl->script_deps, ecs_entity_t);
         {
             char **warned = ecs_vec_first(&impl->skip_unknown_warned);
             int32_t wi, wcount = ecs_vec_count(&impl->skip_unknown_warned);
@@ -594,6 +596,7 @@ static int flecs_script_update_impl(
         if (!instance) {
             flecs_script_pending_resolve_remove(world, e);
             flecs_script_update_observers(world, e, parsed);
+            flecs_script_update_dependents(world, e);
         }
     }
 

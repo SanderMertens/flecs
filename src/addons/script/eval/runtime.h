@@ -34,6 +34,7 @@ struct ecs_script_runtime_t {
     int32_t pending_start;
     bool pending_marker;
     bool pending_active;
+    bool updating_dependents;
 
     /* Tasks created by async blocks. Only used by the world runtime, and
      * advanced by ecs_script_tasks_progress(). */

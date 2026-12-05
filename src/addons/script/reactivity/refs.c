@@ -177,6 +177,134 @@ void flecs_script_pending_resolve_remove(
     }
 }
 
+void flecs_script_dependency_add(
+    ecs_script_impl_t *impl,
+    ecs_entity_t entity)
+{
+    ecs_entity_t script = impl->entity;
+    if (!script) {
+        return;
+    }
+
+    const ecs_world_t *world = ecs_get_world(impl->pub.world);
+    ecs_entity_t owner = ecs_get_target(world, entity, ecs_id(EcsScript), 0);
+    if (!owner || owner == script) {
+        return;
+    }
+
+    ecs_entity_t *deps = ecs_vec_first(&impl->script_deps);
+    int32_t i, count = ecs_vec_count(&impl->script_deps);
+    for (i = 0; i < count; i ++) {
+        if (deps[i] == owner) {
+            return;
+        }
+    }
+
+    ecs_vec_append_t(NULL, &impl->script_deps, ecs_entity_t)[0] = owner;
+}
+
+static bool flecs_script_depends_on(
+    const ecs_world_t *world,
+    ecs_entity_t script,
+    const ecs_entity_t *scripts,
+    int32_t script_count)
+{
+    const EcsScript *s = ecs_get(world, script, EcsScript);
+    if (!s || !s->script || s->template_) {
+        return false;
+    }
+
+    ecs_script_impl_t *impl = flecs_script_impl(s->script);
+    ecs_entity_t *deps = ecs_vec_first(&impl->script_deps);
+    int32_t i, j, count = ecs_vec_count(&impl->script_deps);
+    for (i = 0; i < count; i ++) {
+        for (j = 0; j < script_count; j ++) {
+            if (deps[i] == scripts[j] && scripts[j] != script) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+void flecs_script_update_dependents(
+    ecs_world_t *world,
+    ecs_entity_t script)
+{
+    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
+    if (runtime->updating_dependents) {
+        return;
+    }
+
+    ecs_vec_t closure;
+    ecs_vec_init_t(NULL, &closure, ecs_entity_t, 0);
+    ecs_vec_append_t(NULL, &closure, ecs_entity_t)[0] = script;
+
+    bool added;
+    do {
+        added = false;
+        ecs_iter_t it = ecs_each(world, EcsScript);
+        while (ecs_each_next(&it)) {
+            int32_t i;
+            for (i = 0; i < it.count; i ++) {
+                ecs_entity_t e = it.entities[i];
+                ecs_entity_t *elems = ecs_vec_first(&closure);
+                int32_t j, count = ecs_vec_count(&closure);
+                for (j = 0; j < count; j ++) {
+                    if (elems[j] == e) {
+                        break;
+                    }
+                }
+
+                if (j != count) {
+                    continue;
+                }
+
+                if (flecs_script_depends_on(world, e, elems, count)) {
+                    ecs_vec_append_t(NULL, &closure, ecs_entity_t)[0] = e;
+                    added = true;
+                }
+            }
+        }
+    } while (added);
+
+    runtime->updating_dependents = true;
+
+    int32_t remaining = ecs_vec_count(&closure) - 1;
+    while (remaining > 0) {
+        ecs_entity_t *elems = ecs_vec_first(&closure);
+        int32_t i, next = 0, count = ecs_vec_count(&closure);
+        for (i = 1; i < count; i ++) {
+            if (!elems[i]) {
+                continue;
+            }
+
+            if (!next) {
+                next = i;
+            }
+
+            if (!ecs_is_alive(world, elems[i]) || !flecs_script_depends_on(
+                world, elems[i], &elems[1], count - 1))
+            {
+                next = i;
+                break;
+            }
+        }
+
+        ecs_entity_t dependent = elems[next];
+        elems[next] = 0;
+        remaining --;
+
+        if (ecs_is_alive(world, dependent)) {
+            flecs_script_resolve_run(world, dependent);
+        }
+    }
+
+    runtime->updating_dependents = false;
+    ecs_vec_fini_t(NULL, &closure, ecs_entity_t);
+}
+
 void flecs_script_missing_component_ref(
     ecs_world_t *world,
     ecs_entity_t entity,

@@ -4587,7 +4587,8 @@
                 "saved_code_from_code",
                 "undo",
                 "undo_same_code",
-                "undo_bounded"
+                "undo_bounded",
+                "prefab_inherited_by_entity_of_other_script"
             ]
         },{
             "id": "Command",

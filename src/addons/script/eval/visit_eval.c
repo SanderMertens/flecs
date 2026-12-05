@@ -272,6 +272,9 @@ int flecs_script_symbol_lookup(
         return -1;
     }
 
+    flecs_script_dependency_add(flecs_script_impl(
+        ECS_CONST_CAST(ecs_script_t*, script)), result);
+
     symbol->entity = result;
     if (flecs_script_global_var_get(world, result, NULL).ptr) {
         symbol->kind = FlecsScriptSymbolGlobalVariable;
