@@ -50457,6 +50457,7 @@ struct ecs_script_runtime_t {
     int32_t eval_depth;
     int32_t fn_depth;
 
+    int32_t update_depth;
     bool resolving;
     bool error;
 };
@@ -74433,6 +74434,11 @@ static int flecs_script_update_impl(
         goto done;
     }
 
+    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
+    if (!instance) {
+        runtime->update_depth ++;
+    }
+
     ecs_script_clear(world, e, instance);
 
 #ifdef FLECS_DEBUG
@@ -74468,6 +74474,9 @@ static int flecs_script_update_impl(
     if (eval_result_code) {
         flecs_script_update_error(world, e, instance, parsed, name,
             eval_result.error);
+        if (!instance) {
+            flecs_script_update_dependents(world, e);
+        }
         result = -1;
     } else {
         parsed_impl->evaluating = false;
@@ -74480,6 +74489,10 @@ static int flecs_script_update_impl(
 
 done_free:
     ecs_script_free(parsed);
+
+    if (!instance && !--runtime->update_depth && !runtime->include_depth) {
+        flecs_script_run_pending_resolves(world);
+    }
 
 done:
     if (is_defer) {
@@ -132525,7 +132538,9 @@ static bool flecs_script_defer_resolve(
     ecs_entity_t script)
 {
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    if (!runtime->include_depth && !runtime->resolving) {
+    if (!runtime->include_depth && !runtime->resolving &&
+        !runtime->update_depth)
+    {
         return false;
     }
 

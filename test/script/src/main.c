@@ -4451,10 +4451,12 @@ void Reload_function_of_other_script(void);
 void Reload_transitive_dependents(void);
 void Reload_dependent_evaluated_once(void);
 void Reload_cyclic_dependents(void);
+void Reload_failed_update_reevaluates_dependents(void);
 void Reload_deleted_script_keeps_dependents(void);
 void Reload_dependency_dropped_after_update(void);
 void Reload_template_body_refs_entity_of_other_script(void);
 void Reload_template_instance_refs_entity_of_instantiating_script(void);
+void Reload_failed_dependent_evaluated_once_after_fix(void);
 
 // Testsuite 'Command'
 void Command_setup(void);
@@ -22454,6 +22456,10 @@ bake_test_case Reload_testcases[] = {
         Reload_cyclic_dependents
     },
     {
+        "failed_update_reevaluates_dependents",
+        Reload_failed_update_reevaluates_dependents
+    },
+    {
         "deleted_script_keeps_dependents",
         Reload_deleted_script_keeps_dependents
     },
@@ -22468,6 +22474,10 @@ bake_test_case Reload_testcases[] = {
     {
         "template_instance_refs_entity_of_instantiating_script",
         Reload_template_instance_refs_entity_of_instantiating_script
+    },
+    {
+        "failed_dependent_evaluated_once_after_fix",
+        Reload_failed_dependent_evaluated_once_after_fix
     }
 };
 
@@ -24871,7 +24881,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        33,
+        35,
         Reload_testcases
     },
     {

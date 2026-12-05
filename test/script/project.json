@@ -4603,10 +4603,12 @@
                 "transitive_dependents",
                 "dependent_evaluated_once",
                 "cyclic_dependents",
+                "failed_update_reevaluates_dependents",
                 "deleted_script_keeps_dependents",
                 "dependency_dropped_after_update",
                 "template_body_refs_entity_of_other_script",
-                "template_instance_refs_entity_of_instantiating_script"
+                "template_instance_refs_entity_of_instantiating_script",
+                "failed_dependent_evaluated_once_after_fix"
             ]
         },{
             "id": "Command",

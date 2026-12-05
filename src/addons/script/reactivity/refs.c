@@ -143,7 +143,9 @@ static bool flecs_script_defer_resolve(
     ecs_entity_t script)
 {
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    if (!runtime->include_depth && !runtime->resolving) {
+    if (!runtime->include_depth && !runtime->resolving &&
+        !runtime->update_depth)
+    {
         return false;
     }
 

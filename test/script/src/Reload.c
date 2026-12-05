@@ -1160,6 +1160,62 @@ void Reload_cyclic_dependents(void) {
     ecs_fini(world);
 }
 
+void Reload_failed_update_reevaluates_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t hud = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "hud_script" }),
+        .code = "screen { ReloadRef: {target: window} }\n"
+    });
+    test_assert(hud != 0);
+
+    ecs_entity_t window = ecs_lookup(world, "window");
+    test_assert(window != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_reload(world, stage,
+        "window {}\nwindow { ReloadRef: {target: missing_entity} }\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(!ecs_is_alive(world, window));
+    ecs_entity_t screen = ecs_lookup(world, "screen");
+    if (screen) {
+        const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+        test_assert(r == NULL || ecs_is_alive(world, r->target));
+    }
+
+    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
+
+    ecs_entity_t window_2 = ecs_lookup(world, "window");
+    test_assert(window_2 != 0);
+    screen = ecs_lookup(world, "screen");
+    test_assert(screen != 0);
+    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window_2);
+
+    const EcsScript *s = ecs_get(world, hud, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_fini(world);
+}
+
 void Reload_deleted_script_keeps_dependents(void) {
     ecs_world_t *world = ecs_init();
 
@@ -1340,6 +1396,89 @@ void Reload_template_instance_refs_entity_of_instantiating_script(void) {
     const ReloadRef *r = ecs_get(world, top, ReloadRef);
     test_assert(r != NULL);
     test_uint(r->target, anchor);
+
+    ecs_fini(world);
+}
+
+void Reload_failed_dependent_evaluated_once_after_fix(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Velocity),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnSet },
+        .callback = Reload_count_set,
+        .ctx = &count
+    });
+
+    ecs_entity_t stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t hud = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "hud_script" }),
+        .code =
+            "screen {\n"
+            "  Velocity: {x: 1, y: 2}\n"
+            "  ReloadRef: {target: window}\n"
+            "}\n"
+    });
+    test_assert(hud != 0);
+    test_int(count, 1);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_reload(world, stage,
+        "window {}\nwindow { ReloadRef: {target: missing_entity} }\n") != 0);
+    ecs_log_set_level(-1);
+
+    count = 0;
+    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
+    test_int(count, 1);
+
+    const EcsScript *s = ecs_get(world, hud, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_entity_t window = ecs_lookup(world, "window");
+    ecs_entity_t screen = ecs_lookup(world, "screen");
+    test_assert(window != 0);
+    test_assert(screen != 0);
+    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window);
+
+    count = 0;
+    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
+    test_int(count, 1);
+
+    ecs_entity_t window_2 = ecs_lookup(world, "window");
+    test_assert(window_2 != 0);
+    test_assert(window_2 != window);
+    screen = ecs_lookup(world, "screen");
+    test_assert(screen != 0);
+    r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window_2);
 
     ecs_fini(world);
 }
