@@ -4635,6 +4635,7 @@
                 "tree_root_skips_flecs",
                 "cat",
                 "cat_exported_var",
+                "set_exported_mut_var_value_of_other_type",
                 "schema",
                 "schema_not_a_type",
                 "schema_value",

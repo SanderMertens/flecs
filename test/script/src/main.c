@@ -4481,6 +4481,7 @@ void Command_tree(void);
 void Command_tree_root_skips_flecs(void);
 void Command_cat(void);
 void Command_cat_exported_var(void);
+void Command_set_exported_mut_var_value_of_other_type(void);
 void Command_schema(void);
 void Command_schema_not_a_type(void);
 void Command_schema_value(void);
@@ -22545,6 +22546,10 @@ bake_test_case Command_testcases[] = {
         Command_cat_exported_var
     },
     {
+        "set_exported_mut_var_value_of_other_type",
+        Command_set_exported_mut_var_value_of_other_type
+    },
+    {
         "schema",
         Command_schema
     },
@@ -24778,7 +24783,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        149,
+        150,
         Command_testcases
     },
     {

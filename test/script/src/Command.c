@@ -1114,6 +1114,48 @@ void Command_cat_exported_var(void) {
     ecs_fini(world);
 }
 
+void Command_set_exported_mut_var_value_of_other_type(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script_run(world, NULL,
+        HEAD "struct Age(value: f32)"
+        LINE "state {"
+        LINE "  export mut age: f32 = 0"
+        LINE "}", NULL);
+    ecs_entity_t age = ecs_lookup(world, "state.age");
+    test_assert(age != 0);
+
+    ecs_entity_t script = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "e { Age: {state.age} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t age_comp = ecs_lookup(world, "Age");
+    test_assert(e != 0);
+    test_assert(age_comp != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "set state.age flecs.script.MutVar {value: 0.5}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_value_t value = ecs_mut_var_get(world, age);
+    test_uint(value.type, ecs_id(ecs_f32_t));
+    test_assert(value.ptr != NULL);
+    test_flt(*(ecs_f32_t*)value.ptr, 0.5);
+
+    const ecs_f32_t *ptr = ecs_get_id(world, e, age_comp);
+    test_assert(ptr != NULL);
+    test_flt(*ptr, 0.5);
+
+    ecs_fini(world);
+}
+
 void Command_schema(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

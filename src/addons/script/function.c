@@ -43,15 +43,35 @@ static void ecs_script_params_copy(
     }
 }
 
+static const ecs_type_info_t* flecs_script_var_value_type_info(
+    const ecs_type_info_t *hook_ti,
+    const EcsScriptConstVar *ptr)
+{
+    const ecs_type_info_t *ti = ptr->type_info;
+    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (ptr->value.type == ti->component) {
+        return ti;
+    }
+
+    /* A generic write to the value member replaced the value with a value of
+     * another type. */
+    ecs_world_t *world = hook_ti->hooks.lifecycle_ctx;
+    ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
+    ti = ecs_get_type_info(world, ptr->value.type);
+    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+    return ti;
+}
+
 static void ecs_script_const_var_fini(
+    const ecs_type_info_t *hook_ti,
     EcsScriptConstVar *ptr)
 {
     if (!ptr->value.ptr) {
         return;
     }
 
-    ecs_assert(ptr->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_type_info_dtor(ptr->value.ptr, 1, ptr->type_info);
+    flecs_type_info_dtor(ptr->value.ptr, 1,
+        flecs_script_var_value_type_info(hook_ti, ptr));
 
     ecs_os_free(ptr->value.ptr);
     ptr->value.ptr = NULL;
@@ -60,20 +80,21 @@ static void ecs_script_const_var_fini(
 }
 
 static ECS_COPY(EcsScriptConstVar, dst, src, {
-    ecs_script_const_var_fini(dst);
+    ecs_script_const_var_fini(type_info, dst);
     dst->value.type = src->value.type;
     dst->type_info = src->type_info;
 
     if (src->value.ptr) {
-        ecs_assert(src->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-        dst->value.ptr = ecs_os_malloc(src->type_info->size);
-        flecs_type_info_copy(
-            dst->value.ptr, src->value.ptr, 1, src->type_info);
+        const ecs_type_info_t *value_ti = flecs_script_var_value_type_info(
+            type_info, src);
+        dst->value.ptr = ecs_os_calloc(value_ti->size);
+        flecs_type_info_ctor(dst->value.ptr, 1, value_ti);
+        flecs_type_info_copy(dst->value.ptr, src->value.ptr, 1, value_ti);
     }
 })
 
 static ECS_MOVE(EcsScriptConstVar, dst, src, {
-    ecs_script_const_var_fini(dst);
+    ecs_script_const_var_fini(type_info, dst);
     
     *dst = *src;
 
@@ -83,8 +104,43 @@ static ECS_MOVE(EcsScriptConstVar, dst, src, {
 })
 
 static ECS_DTOR(EcsScriptConstVar, ptr, {
-    ecs_script_const_var_fini(ptr);
+    ecs_script_const_var_fini(type_info, ptr);
 })
+
+static void flecs_script_mut_var_on_set(
+    ecs_iter_t *it)
+{
+    ecs_world_t *world = it->world;
+    EcsScriptMutVar *vars = ecs_field(it, EcsScriptMutVar, 0);
+
+    int32_t i, count = it->count;
+    for (i = 0; i < count; i ++) {
+        EcsScriptMutVar *var = &vars[i];
+        const ecs_type_info_t *ti = var->type_info;
+        if (!ti || var->value.type == ti->component) {
+            continue;
+        }
+
+        ecs_value_t src = var->value;
+        var->value.type = ti->component;
+        var->value.ptr = ecs_os_calloc(ti->size);
+        flecs_type_info_ctor(var->value.ptr, 1, ti);
+
+        if (src.ptr && src.type) {
+            ecs_meta_cursor_t cur = ecs_meta_cursor(
+                world, var->value.type, var->value.ptr);
+            if (ecs_meta_set_value(&cur, &src)) {
+                ecs_err("cannot assign value of type '%s' to mut variable "
+                    "'%s' of type '%s'",
+                    flecs_errstr(ecs_get_path(world, src.type)),
+                    flecs_errstr_1(ecs_get_path(world, it->entities[i])),
+                    flecs_errstr_2(ecs_get_path(world, ti->component)));
+            }
+        }
+
+        ecs_value_fini(world, &src);
+    }
+}
 
 static void flecs_script_function_fini(
     EcsScriptFunction *ptr)
@@ -830,6 +886,7 @@ void flecs_function_import(
         .dtor = ecs_dtor(EcsScriptConstVar),
         .copy = ecs_copy(EcsScriptConstVar),
         .move = ecs_move(EcsScriptConstVar),
+        .lifecycle_ctx = world
     });
 
     ecs_set_hooks(world, EcsScriptMutVar, {
@@ -837,6 +894,8 @@ void flecs_function_import(
         .dtor = ecs_dtor(EcsScriptConstVar),
         .copy = ecs_copy(EcsScriptConstVar),
         .move = ecs_move(EcsScriptConstVar),
+        .on_set = flecs_script_mut_var_on_set,
+        .lifecycle_ctx = world
     });
 
     ecs_set_hooks(world, EcsScriptFunction, {
