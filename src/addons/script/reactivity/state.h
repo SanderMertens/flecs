@@ -15,14 +15,22 @@ typedef struct ecs_script_slot_counts_t {
 } ecs_script_slot_counts_t;
 
 /* Storage for slots inside of for loops */
+typedef struct ecs_script_for_dep_t {
+    const void *node;
+    uint64_t input;
+    uint64_t internal;
+    int32_t visit;
+} ecs_script_for_dep_t;
+
 typedef struct ecs_script_for_component_t {
     ecs_id_t component;
-    int32_t visit;
+    ecs_script_for_dep_t dep;
 } ecs_script_for_component_t;
 
 typedef struct ecs_script_for_entry_t {
     int32_t visit;
     uint64_t key;
+    ecs_vec_t producers; /* vec<ecs_script_for_dep_t> */
     ecs_vec_t components; /* vec<ecs_script_for_component_t> */
 } ecs_script_for_entry_t;
 
@@ -31,6 +39,9 @@ typedef struct ecs_script_for_slot_t {
     ecs_map_t keys;
     ecs_entity_t cache_entity;
     ecs_script_for_entry_t *cache_entry;
+    uint64_t input;
+    uint64_t internal;
+    int32_t visit;
     int32_t scope_slot;
 } ecs_script_for_slot_t;
 
@@ -126,7 +137,9 @@ void flecs_script_for_slot_remove_key(
 void flecs_script_for_slot_purge(
     ecs_world_t *world,
     ecs_script_for_slot_t *slot,
-    int32_t visit);
+    int32_t visit,
+    uint64_t input,
+    uint64_t internal);
 
 uint64_t flecs_script_for_key(
     uint64_t outer,
@@ -144,13 +157,13 @@ bool flecs_script_for_slot_track(
     ecs_script_for_slot_t *slot,
     ecs_entity_t entity,
     uint64_t key,
-    int32_t visit);
+    const ecs_script_for_dep_t *producer);
 
 void flecs_script_for_slot_track_component(
     ecs_script_for_slot_t *slot,
     ecs_entity_t entity,
     ecs_id_t component,
-    int32_t visit);
+    const ecs_script_for_dep_t *dep);
 
 bool flecs_script_for_slot_tracked(
     ecs_script_for_slot_t *slot,
@@ -160,9 +173,10 @@ bool flecs_script_for_slot_retain_component(
     ecs_script_for_slot_t *slot,
     ecs_entity_t entity,
     ecs_id_t component,
+    const void *node,
     int32_t visit);
 
-void flecs_script_for_slot_sync_components(
+bool flecs_script_for_slot_sync_components(
     const ecs_world_t *world,
     ecs_script_for_slot_t *slot,
     ecs_entity_t entity);

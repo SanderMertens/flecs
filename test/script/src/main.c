@@ -3745,6 +3745,7 @@ void Reactivity_external_set_on_entity_declared_in_same_script_loop(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
+void Reactivity_for_var_change_skips_unrelated_dependents(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19741,6 +19742,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "external_set_on_entity_declared_in_same_script_self_ref",
         Reactivity_external_set_on_entity_declared_in_same_script_self_ref
+    },
+    {
+        "for_var_change_skips_unrelated_dependents",
+        Reactivity_for_var_change_skips_unrelated_dependents
     }
 };
 
@@ -24842,7 +24847,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        247,
+        248,
         Reactivity_testcases,
         1,
         Reactivity_params

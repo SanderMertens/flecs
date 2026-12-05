@@ -37,6 +37,8 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t scope_slot;
     int32_t for_slot;
     uint64_t for_key;
+    uint64_t for_input;
+    uint64_t for_internal;
     bool force;
     bool run_all;
     const ecs_value_t *id_ref;
@@ -66,6 +68,7 @@ struct flecs_script_entity_state_t {
     flecs_script_entity_state_t *prev_entity;
     ecs_entity_t prev_template_entity;
     bool prev_force;
+    bool prev_run_all;
     bool prev_is_with_scope;
     int32_t symbol;
     int32_t for_slot;
@@ -165,6 +168,8 @@ typedef struct flecs_script_for_state_t {
     int32_t for_slot;
     uint64_t outer_key;
     uint64_t key;
+    uint64_t for_input;
+    uint64_t for_internal;
     bool force;
     bool run_all;
 } flecs_script_for_state_t;
@@ -519,6 +524,10 @@ void flecs_script_for_prepare(
     ecs_script_for_t *node,
     flecs_script_for_state_t *state);
 
+void flecs_script_for_begin(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_for_t *node);
+
 int flecs_script_for_init(
     ecs_script_eval_visitor_t *v,
     ecs_script_for_t *node,
@@ -562,8 +571,22 @@ bool flecs_script_can_default_ctor(
     ecs_world_t *world,
     ecs_id_t component);
 
+static inline ecs_script_for_dep_t flecs_script_for_dep(
+    const ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node)
+{
+    return (ecs_script_for_dep_t){
+        .node = node,
+        .input = node->input | node->enclosing_input | v->for_input,
+        .internal = node->internal | node->enclosing_internal |
+            v->for_internal,
+        .visit = v->visit
+    };
+}
+
 void flecs_script_track_component(
     ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node,
     int32_t component_slot,
     ecs_id_t component);
 

@@ -53,6 +53,9 @@ typedef struct ecs_script_node_t {
     uint64_t internal;
     uint64_t direct_internal;
 
+    uint64_t enclosing_input;
+    uint64_t enclosing_internal;
+
     bool skip;
     int32_t region;
 } ecs_script_node_t;
@@ -357,6 +360,7 @@ typedef struct ecs_script_for_t {
     ecs_expr_node_t *expr;
     ecs_script_scope_t *scope;
     int32_t for_slot;
+    bool sequential;
 } ecs_script_for_t;
 
 typedef struct ecs_script_include_t {

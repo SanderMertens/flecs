@@ -12834,3 +12834,155 @@ void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void) {
 
     ecs_fini(world);
 }
+
+static int32_t reactivity_age_check_invoked = 0;
+
+static void reactivity_age_check(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    reactivity_age_check_invoked ++;
+    *(ecs_f32_t*)result->ptr = *(ecs_f32_t*)argv[0].ptr;
+}
+
+void Reactivity_for_var_change_skips_unrelated_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_function(world, {
+        .name = "age_check",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "v", .type = ecs_id(ecs_f32_t) }},
+        .callback = reactivity_age_check
+    });
+
+    reactivity_age_check_invoked = 0;
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "colony_script" }),
+        .code = "colony { export mut age_q: f32 = 100 }"
+    }) != 0);
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "comms_script" }),
+        .code = "comms { export mut sweep: f32 = 0 }"
+    }) != 0);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "for bx in 0..2 {"
+            LINE "  \"b_{bx}\" {"
+            LINE "    for li in 0..3 {"
+            LINE "      if li != 1 {"
+            LINE "        \"lot_{li}\" {"
+            LINE "          Position: {0, 0}"
+            LINE "          if age_check(colony.age_q) >= li * 10 {"
+            LINE "            a { Position: {colony.age_q, 0} }"
+            LINE "          }"
+            LINE "          for q in 0..2 {"
+            LINE "            if age_check(colony.age_q) >= q * 30 {"
+            LINE "              \"c_{q}\" { Position: {colony.age_q + q, 0} }"
+            LINE "            }"
+            LINE "          }"
+            LINE "        }"
+            LINE "      } else {"
+            LINE "        \"site_{li}\" {"
+            LINE "          Position: {0, 0}"
+            LINE "          jib { Position: {comms.sweep * (bx + 1), 0} }"
+            LINE "        }"
+            LINE "      }"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_int(reactivity_age_check_invoked, 12);
+
+    ecs_entity_t lot_0 = ecs_lookup(world, "b_0.lot_0");
+    ecs_entity_t lot_0_a = ecs_lookup(world, "b_0.lot_0.a");
+    ecs_entity_t lot_2_a = ecs_lookup(world, "b_1.lot_2.a");
+    ecs_entity_t lot_2_c_1 = ecs_lookup(world, "b_1.lot_2.c_1");
+    ecs_entity_t jib_0 = ecs_lookup(world, "b_0.site_1.jib");
+    ecs_entity_t jib_1 = ecs_lookup(world, "b_1.site_1.jib");
+    test_assert(lot_0 != 0);
+    test_assert(lot_0_a != 0);
+    test_assert(lot_2_a != 0);
+    test_assert(lot_2_c_1 != 0);
+    test_assert(jib_0 != 0);
+    test_assert(jib_1 != 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "comms.sweep", ecs_f32_t, {2}));
+    test_int(reactivity_age_check_invoked, 12);
+
+    const Position *p = ecs_get_id(world, jib_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 2);
+    p = ecs_get_id(world, jib_1, position);
+    test_assert(p != NULL);
+    test_int(p->x, 4);
+
+    test_uint(ecs_lookup(world, "b_0.lot_0"), lot_0);
+    test_uint(ecs_lookup(world, "b_0.lot_0.a"), lot_0_a);
+    test_uint(ecs_lookup(world, "b_1.lot_2.a"), lot_2_a);
+    test_uint(ecs_lookup(world, "b_1.lot_2.c_1"), lot_2_c_1);
+    p = ecs_get_id(world, lot_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 0);
+    p = ecs_get_id(world, lot_0_a, position);
+    test_assert(p != NULL);
+    test_int(p->x, 100);
+    p = ecs_get_id(world, lot_2_c_1, position);
+    test_assert(p != NULL);
+    test_int(p->x, 101);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age_q", ecs_f32_t, {15}));
+    test_int(reactivity_age_check_invoked, 24);
+
+    test_uint(ecs_lookup(world, "b_0.lot_0.a"), lot_0_a);
+    test_assert(ecs_lookup(world, "b_1.lot_2.a") == 0);
+    test_assert(ecs_lookup(world, "b_1.lot_2.c_1") == 0);
+    test_assert(!ecs_is_alive(world, lot_2_a));
+    test_assert(!ecs_is_alive(world, lot_2_c_1));
+    p = ecs_get_id(world, lot_0_a, position);
+    test_assert(p != NULL);
+    test_int(p->x, 15);
+    ecs_entity_t lot_2_c_0 = ecs_lookup(world, "b_1.lot_2.c_0");
+    test_assert(lot_2_c_0 != 0);
+    p = ecs_get_id(world, lot_2_c_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 15);
+    p = ecs_get_id(world, jib_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 2);
+
+    test_int(0, ecs_mut_var_set_t(world, "comms.sweep", ecs_f32_t, {3}));
+    test_int(reactivity_age_check_invoked, 24);
+
+    p = ecs_get_id(world, jib_0, position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    p = ecs_get_id(world, jib_1, position);
+    test_assert(p != NULL);
+    test_int(p->x, 6);
+    test_uint(ecs_lookup(world, "b_0.lot_0.a"), lot_0_a);
+    test_uint(ecs_lookup(world, "b_1.lot_2.c_0"), lot_2_c_0);
+    test_assert(ecs_lookup(world, "b_1.lot_2.a") == 0);
+    test_assert(ecs_lookup(world, "b_1.lot_2.c_1") == 0);
+    p = ecs_get_id(world, lot_0_a, position);
+    test_assert(p != NULL);
+    test_int(p->x, 15);
+
+    ecs_fini(world);
+}

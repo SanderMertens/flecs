@@ -16,6 +16,8 @@ void flecs_script_for_prepare(
     ecs_os_zeromem(state);
     state->for_slot = v->for_slot;
     state->outer_key = v->for_key;
+    state->for_input = v->for_input;
+    state->for_internal = v->for_internal;
     state->force = v->force;
     state->run_all = v->run_all;
 
@@ -25,6 +27,20 @@ void flecs_script_for_prepare(
         ecs_script_for_slot_t *slot = ecs_vec_get_t(
             &v->state->for_slots, ecs_script_for_slot_t, node->for_slot);
         slot->scope_slot = node->scope->scope_slot;
+    }
+}
+
+void flecs_script_for_begin(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_for_t *node)
+{
+    v->for_slot = node->for_slot;
+    if (node->sequential) {
+        v->run_all = true;
+        v->for_input |= node->node.input;
+        v->for_internal |= node->node.internal;
+    } else if (flecs_script_eval_force(v, &node->node, false)) {
+        v->run_all = true;
     }
 }
 
@@ -336,8 +352,7 @@ static int flecs_script_for_enter(
         return -1;
     }
 
-    v->for_slot = node->for_slot;
-    v->run_all = true;
+    flecs_script_for_begin(v, node);
     return 0;
 }
 
@@ -494,6 +509,8 @@ void flecs_script_eval_for_leave(
     v->vars = ecs_script_vars_pop(v->vars);
     v->for_slot = state->for_slot;
     v->for_key = state->outer_key;
+    v->for_input = state->for_input;
+    v->for_internal = state->for_internal;
     v->force = state->force;
     v->run_all = state->run_all;
     flecs_script_for_fini(v, state);

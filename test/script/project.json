@@ -3846,7 +3846,8 @@
                 "external_set_on_entity_declared_in_same_script_loop",
                 "external_set_on_entity_declared_in_same_script_deferred",
                 "external_set_on_entity_declared_in_same_script_with_input",
-                "external_set_on_entity_declared_in_same_script_self_ref"
+                "external_set_on_entity_declared_in_same_script_self_ref",
+                "for_var_change_skips_unrelated_dependents"
             ]
         }, {
             "id": "ConstVar",

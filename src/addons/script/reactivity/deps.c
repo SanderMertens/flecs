@@ -40,6 +40,7 @@ typedef struct flecs_script_dep_ctx_t {
     bool reactive;
     bool no_deps;
     int32_t conditional;
+    int32_t sequential;
     uint64_t enclosing_input;
     uint64_t enclosing_internal;
     uint64_t async_enclosing_input;
@@ -1142,6 +1143,8 @@ static int flecs_script_dep_node_impl(
     node->direct_input = 0;
     node->internal = 0;
     node->direct_internal = 0;
+    node->enclosing_input = ctx->enclosing_input;
+    node->enclosing_internal = ctx->enclosing_internal;
     int32_t scope_slot = ctx->scope ? ctx->scope->scope_slot : -1;
 
     switch(node->kind) {
@@ -1213,8 +1216,10 @@ static int flecs_script_dep_node_impl(
     case EcsAstUsing:
     case EcsAstAnnotation:
     case EcsAstInclude:
+        break;
     case EcsAstContinue:
     case EcsAstBreak:
+        ctx->sequential ++;
         break;
     case EcsAstModule:
         flecs_script_dep_symbol_scope(ctx,
@@ -1273,6 +1278,10 @@ static int flecs_script_dep_node_impl(
         n->computed = 0;
         if (node->skip) {
             break;
+        }
+
+        if (n->is_await) {
+            ctx->sequential ++;
         }
 
         bool no_deps = ctx->no_deps;
@@ -1385,9 +1394,12 @@ static int flecs_script_dep_node_impl(
                 n->loop_var_sp[0])->positive = true;
         }
 
+        int32_t sequential = ctx->sequential;
         if (flecs_script_dep_child(ctx, node, n->scope, true)) {
             return -1;
         }
+
+        n->sequential = ctx->sequential != sequential;
 
         for (i = 0; i < n->loop_var_count; i ++) {
             if (n->loop_var_sp[i] >= 0 &&
@@ -1400,6 +1412,7 @@ static int flecs_script_dep_node_impl(
         break;
     }
     case EcsAstAwait:
+        ctx->sequential ++;
         if (flecs_script_dep_expr(ctx,
             ((ecs_script_await_t*)node)->expr, node))
         {
@@ -1457,6 +1470,7 @@ static int flecs_script_dep_node_impl(
         }
         break;
     case EcsAstReturn:
+        ctx->sequential ++;
         if (flecs_script_dep_expr(ctx,
             ((ecs_script_return_t*)node)->expr, node))
         {
@@ -1465,6 +1479,7 @@ static int flecs_script_dep_node_impl(
         break;
     case EcsAstAssign: {
         ecs_script_assign_t *n = (ecs_script_assign_t*)node;
+        ctx->sequential ++;
         if (flecs_script_dep_expr(ctx, n->entity, node)) {
             return -1;
         }
@@ -1519,6 +1534,7 @@ static int flecs_script_dep_node_impl(
     }
     case EcsAstTry: {
         ecs_script_try_t *n = (ecs_script_try_t*)node;
+        ctx->sequential ++;
         if (flecs_script_dep_child(ctx, node, n->try_scope, true)) {
             return -1;
         }

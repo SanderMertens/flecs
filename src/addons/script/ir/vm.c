@@ -397,6 +397,8 @@ static void flecs_ir_for_leave(
         frame->u.for_.vscratch_top, frame->u.for_.vheap_count);
     vm->v.for_slot = state->for_slot;
     vm->v.for_key = state->outer_key;
+    vm->v.for_input = state->for_input;
+    vm->v.for_internal = state->for_internal;
     vm->v.force = state->force;
     vm->v.run_all = state->run_all;
     flecs_script_for_fini(&vm->v, state);
@@ -846,7 +848,7 @@ static int flecs_ir_component_end(
         ecs_modified_id(v->world, src, id);
     }
 
-    flecs_script_track_component(v, desc->component_slot, id);
+    flecs_script_track_component(v, &node->node, desc->component_slot, id);
     return 0;
 }
 
@@ -1000,8 +1002,7 @@ static int flecs_ir_for_enter(
         }
     }
 
-    v->for_slot = node->for_slot;
-    v->run_all = true;
+    flecs_script_for_begin(v, node);
     return 0;
 }
 

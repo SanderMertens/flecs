@@ -1022,9 +1022,7 @@ static void flecs_irc_compile_for(
     flecs_irc_emit(c, EcsIrForEnter, from, to, 0, node);
     int32_t next = flecs_irc_emit(c, EcsIrForNext, 0, 0, 0, node);
 
-    c->force_depth ++;
     flecs_irc_compile_body(c, node->scope, 0);
-    c->force_depth --;
 
     flecs_irc_emit(c, EcsIrJump, next, 0, 0, node);
     flecs_irc_op(c, next)->a = flecs_irc_pc(c);
