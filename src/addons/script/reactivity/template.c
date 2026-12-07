@@ -438,10 +438,14 @@ static void flecs_script_template_for_slot_release(
             continue;
         }
 
+        /* When the instance is deleted with its children, the children can
+         * be deleted before the template root is removed from the instance. */
+        bool alive = ecs_is_alive(stage, entity);
+
         ecs_script_for_entry_t *entry = ecs_map_ptr(&it);
         const ecs_script_for_component_t *comps = ecs_vec_first(
             &entry->components);
-        int32_t c, count = ecs_vec_count(&entry->components);
+        int32_t c, count = alive ? ecs_vec_count(&entry->components) : 0;
         for (c = 0; c < count; c ++) {
             if (!flecs_script_template_claims_component(
                 claims, entity, comps[c].component))
