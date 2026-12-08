@@ -19270,11 +19270,7 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-<<<<<<< HEAD
-        35,
-=======
-        30,
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
+        37,
         New_w_Count_testcases
     },
     {
