@@ -578,6 +578,9 @@ void Cursor_opaque_set_entity(void);
 void Cursor_opaque_set_id(void);
 void Cursor_opaque_set_int_vec(void);
 void Cursor_opaque_set_int_vec_empty(void);
+void Cursor_opaque_set_int_vec_wo_ensure_element(void);
+void Cursor_opaque_set_char_vec_wo_ensure_element(void);
+void Cursor_opaque_set_struct_value_vec_wo_ensure_element(void);
 void Cursor_opaque_set_int_vec_resize_smaller(void);
 void Cursor_opaque_set_int_vec_resize_larger(void);
 void Cursor_opaque_set_int_vec_resize_empty(void);
@@ -3993,6 +3996,18 @@ bake_test_case Cursor_testcases[] = {
     {
         "opaque_set_int_vec_empty",
         Cursor_opaque_set_int_vec_empty
+    },
+    {
+        "opaque_set_int_vec_wo_ensure_element",
+        Cursor_opaque_set_int_vec_wo_ensure_element
+    },
+    {
+        "opaque_set_char_vec_wo_ensure_element",
+        Cursor_opaque_set_char_vec_wo_ensure_element
+    },
+    {
+        "opaque_set_struct_value_vec_wo_ensure_element",
+        Cursor_opaque_set_struct_value_vec_wo_ensure_element
     },
     {
         "opaque_set_int_vec_resize_smaller",
@@ -8775,7 +8790,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        314,
+        317,
         Cursor_testcases
     },
     {

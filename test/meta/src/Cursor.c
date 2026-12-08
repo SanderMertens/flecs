@@ -4632,6 +4632,94 @@ void Cursor_opaque_set_int_vec_empty(void) {
     ecs_fini(world);
 }
 
+void Cursor_opaque_set_int_vec_wo_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, IntVec);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(IntVec),
+        .type.as_type = ecs_vector(world, { .type = ecs_id(ecs_i32_t) }),
+        .type.count = IntVec_count,
+        .type.resize = IntVec_resize
+    });
+
+    IntVec v = { 0 };
+
+    ecs_log_set_level(-4);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(IntVec), &v);
+    test_int(0, ecs_meta_push(&cur));
+    test_fail(ecs_meta_set_int(&cur, 10));
+    test_fail(ecs_meta_set_uint(&cur, 10));
+    test_fail(ecs_meta_set_float(&cur, 10));
+    test_fail(ecs_meta_set_bool(&cur, true));
+    test_fail(ecs_meta_set_char(&cur, 'a'));
+    test_fail(ecs_meta_set_entity(&cur, ecs_id(IntVec)));
+
+    test_int(v.count, 0);
+    test_assert(v.array == NULL);
+
+    ecs_fini(world);
+}
+
+void Cursor_opaque_set_char_vec_wo_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, IntVec);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(IntVec),
+        .type.as_type = ecs_vector(world, { .type = ecs_id(ecs_char_t) }),
+        .type.count = IntVec_count,
+        .type.resize = IntVec_resize
+    });
+
+    IntVec v = { 0 };
+
+    ecs_log_set_level(-4);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(IntVec), &v);
+    test_int(0, ecs_meta_push(&cur));
+    test_fail(ecs_meta_set_string_literal(&cur, "\"a\""));
+
+    test_int(v.count, 0);
+    test_assert(v.array == NULL);
+
+    ecs_fini(world);
+}
+
+void Cursor_opaque_set_struct_value_vec_wo_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, IntVec);
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "CurBaseA" }),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_opaque(world, {
+        .entity = ecs_id(IntVec),
+        .type.as_type = ecs_vector(world, { .type = s }),
+        .type.count = IntVec_count,
+        .type.resize = IntVec_resize
+    });
+
+    IntVec v = { 0 };
+    CurBaseA src = {10};
+
+    ecs_log_set_level(-4);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(IntVec), &v);
+    test_int(0, ecs_meta_push(&cur));
+    test_fail(ecs_meta_set_value(&cur, &(ecs_value_t){s, &src}));
+
+    test_int(v.count, 0);
+    test_assert(v.array == NULL);
+
+    ecs_fini(world);
+}
+
 void Cursor_opaque_set_int_vec_resize_smaller(void) {
     ecs_world_t *world = ecs_init();
 
