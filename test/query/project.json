@@ -189,7 +189,8 @@
                 "validate_or_different_types_component_tag",
                 "validate_and_from_component",
                 "validate_or_from_component",
-                "validate_not_from_component"
+                "validate_not_from_component",
+                "validate_auto_override_pair"
             ]
         }, {
             "id": "Parser",

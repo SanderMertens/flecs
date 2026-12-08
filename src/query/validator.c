@@ -506,7 +506,7 @@ static int flecs_term_verify(
     }
 
 #ifdef FLECS_CONSTRAINT_TRAITS
-    if (!ECS_IS_PAIR(id) && !ecs_id_is_wildcard(id) &&
+    if (!ECS_HAS_ID_FLAG(id, PAIR) && !ecs_id_is_wildcard(id) &&
         ecs_has_id(world, id & ECS_COMPONENT_MASK, EcsRelationship))
     {
         flecs_query_validator_error(ctx,

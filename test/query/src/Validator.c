@@ -4532,3 +4532,22 @@ void Validator_validate_not_from_component(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_auto_override_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_entity_t tgt = ecs_entity(world, { .name = "tgt" });
+
+    ecs_query_t *q = ecs_query_init(world, &(ecs_query_desc_t){
+        .expr = "auto_override | Rel($this, tgt)"
+    });
+
+    test_assert(q != NULL);
+    test_int(q->term_count, 1);
+    test_uint(q->terms[0].id, ECS_AUTO_OVERRIDE | ecs_pair(Rel, tgt));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
