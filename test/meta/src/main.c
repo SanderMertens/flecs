@@ -1774,6 +1774,14 @@ void ValueType_set_value_empty(void);
 void ValueType_set_value_empty_to_entity(void);
 void ValueType_struct_set_string_zero(void);
 void ValueType_struct_set_string_lookup_action(void);
+void ValueType_accepts_copy_illegal(void);
+void ValueType_accepts_ctor_illegal(void);
+void ValueType_init_w_copy_illegal_constraint(void);
+void ValueType_unconstrained_set_string_copy_illegal(void);
+void ValueType_struct_w_value_member_copy_illegal(void);
+void ValueType_struct_w_value_member_try_unresolved(void);
+void ValueType_deser_json_member_copy_illegal(void);
+void ValueType_deser_json_member_unresolved(void);
 
 bake_test_case PrimitiveTypes_testcases[] = {
     {
@@ -8705,6 +8713,38 @@ bake_test_case ValueType_testcases[] = {
     {
         "struct_set_string_lookup_action",
         ValueType_struct_set_string_lookup_action
+    },
+    {
+        "accepts_copy_illegal",
+        ValueType_accepts_copy_illegal
+    },
+    {
+        "accepts_ctor_illegal",
+        ValueType_accepts_ctor_illegal
+    },
+    {
+        "init_w_copy_illegal_constraint",
+        ValueType_init_w_copy_illegal_constraint
+    },
+    {
+        "unconstrained_set_string_copy_illegal",
+        ValueType_unconstrained_set_string_copy_illegal
+    },
+    {
+        "struct_w_value_member_copy_illegal",
+        ValueType_struct_w_value_member_copy_illegal
+    },
+    {
+        "struct_w_value_member_try_unresolved",
+        ValueType_struct_w_value_member_try_unresolved
+    },
+    {
+        "deser_json_member_copy_illegal",
+        ValueType_deser_json_member_copy_illegal
+    },
+    {
+        "deser_json_member_unresolved",
+        ValueType_deser_json_member_unresolved
     }
 };
 
@@ -8895,7 +8935,7 @@ static bake_test_suite suites[] = {
         "ValueType",
         NULL,
         NULL,
-        79,
+        87,
         ValueType_testcases
     }
 };

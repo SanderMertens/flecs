@@ -1990,3 +1990,213 @@ void ValueType_struct_set_string_lookup_action(void) {
 
     ecs_fini(world);
 }
+
+void ValueType_accepts_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_COPY_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    test_bool(false, ecs_value_type_accepts(world, t, c));
+    test_bool(false, ecs_value_type_accepts(world, 0, c));
+
+    ecs_fini(world);
+}
+
+void ValueType_accepts_ctor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_CTOR_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    test_bool(false, ecs_value_type_accepts(world, t, c));
+    test_bool(false, ecs_value_type_accepts(world, 0, c));
+
+    ecs_fini(world);
+}
+
+void ValueType_init_w_copy_illegal_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_COPY_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_log_set_level(-4);
+    ecs_entity_t t = ecs_value_type(world, { .type = c });
+    test_assert(t == 0);
+
+    ecs_fini(world);
+}
+
+void ValueType_unconstrained_set_string_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_COPY_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    ecs_value_t v = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &v);
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_meta_set_string(&cur, "C"));
+
+    test_uint(v.type, 0);
+    test_assert(v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_struct_w_value_member_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_COPY_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_int(0, ecs_meta_push(&cur));
+    test_int(0, ecs_meta_push(&cur));
+
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_meta_member(&cur, "C"));
+    test_int(-1, ecs_meta_try_dotmember(&cur, "C"));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_struct_w_value_member_try_unresolved(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_int(0, ecs_meta_push(&cur));
+    test_int(0, ecs_meta_push(&cur));
+    test_int(1, ecs_meta_try_dotmember(&cur, "Unknown"));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_deser_json_member_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_COPY_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_log_set_level(-4);
+    const char *r = ecs_ptr_from_json(world, s, &value,
+        "{\"v\":{\"C\":{\"x\":10}}}", &(ecs_from_json_desc_t){
+            .strict = false
+        });
+    test_assert(r == NULL);
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_deser_json_member_unresolved(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    const char *r = ecs_ptr_from_json(world, s, &value,
+        "{\"v\":{\"Unknown\":{\"x\":10}}}", &(ecs_from_json_desc_t){
+            .strict = false
+        });
+    test_assert(r != NULL);
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}

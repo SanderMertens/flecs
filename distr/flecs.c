@@ -52490,17 +52490,16 @@ const char* ecs_ptr_from_json(
                 /* Member assignment */
                 json = lah;
                 sep = false;
-                if (strict) {
-                    if (ecs_meta_dotmember(&cur, token) != 0) {
+                int res = strict ? ecs_meta_dotmember(&cur, token)
+                    : ecs_meta_try_dotmember(&cur, token);
+                if (res < 0 || (res && strict)) {
+                    goto error;
+                }
+                if (res) {
+                    json = flecs_json_skip_value(json, t_lah);
+                    sep = true;
+                    if (!json) {
                         goto error;
-                    }
-                } else {
-                    if (ecs_meta_try_dotmember(&cur, token) != 0) {
-                        json = flecs_json_skip_value(json, t_lah);
-                        sep = true;
-                        if (!json) {
-                            goto error;
-                        }
                     }
                 }
             } else {
@@ -57355,17 +57354,11 @@ static int flecs_meta_value_member(
     ecs_entity_t type = ecs_lookup_symbol(world, name, true, true);
     if (!type) {
         if (!try) ecs_err("unresolved type identifier '%s' for value", name);
-        return -1;
-    }
-
-    if (flecs_type_is_value(world, type)) {
-        if (!try) ecs_err("value cannot be assigned a value");
-        return -1;
+        return 1;
     }
 
     if (!ecs_value_type_accepts(world, scope->type, type)) {
-        if (!try) flecs_meta_value_type_error(world, scope->type, type);
-        return -1;
+        return flecs_meta_value_type_error(world, scope->type, type);
     }
 
     const EcsTypeSerializer *ts = ecs_get(world, type, EcsTypeSerializer);
@@ -57585,7 +57578,8 @@ static int flecs_meta_dotmember(
             }
 
             if (flecs_meta_member(cursor, token, try)) {
-                goto error;
+                cursor->depth = prev_depth;
+                return 1;
             }
 
             moved = true;
@@ -62587,12 +62581,15 @@ bool ecs_value_type_accepts(
         return false;
     }
 
-    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
-    if (!constraint) {
-        return ecs_get_type_info(world, type) != NULL;
+    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
+    if (!ti || (ti->hooks.flags & (ECS_TYPE_HOOK_CTOR_ILLEGAL|
+        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL)))
+    {
+        return false;
     }
 
-    if (type == constraint) {
+    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
+    if (!constraint || type == constraint) {
         return true;
     }
 
@@ -62608,25 +62605,10 @@ static void flecs_set_value_type(ecs_iter_t *it) {
         ecs_entity_t e = it->entities[i];
         ecs_entity_t type = value[i].type;
 
-        if (type) {
-            if (!ecs_is_alive(world, type)) {
-                ecs_err("value type '%s' has invalid type constraint",
-                    ecs_get_name(world, e));
-                continue;
-            }
-
-            if (!ecs_get_type_info(world, type)) {
-                ecs_err("type constraint '%s' of value type '%s' is not a type",
-                    flecs_errstr(ecs_get_path(world, type)),
-                    ecs_get_name(world, e));
-                continue;
-            }
-
-            if (flecs_type_is_value(world, type)) {
-                ecs_err("type constraint of value type '%s' cannot be a "
-                    "value type", ecs_get_name(world, e));
-                continue;
-            }
+        if (type && !ecs_value_type_accepts(world, 0, type)) {
+            ecs_err("invalid type constraint for value type '%s'",
+                ecs_get_name(world, e));
+            continue;
         }
 
         if (flecs_init_type_t(it->stage, e, EcsValueType, ecs_value_t)) {

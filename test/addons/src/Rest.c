@@ -3746,6 +3746,49 @@ void Rest_put_component_opaque_collection_without_ensure_element(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_value_copy_illegal_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t value = ecs_value_type(world, {
+        .entity = ecs_entity(world, { .name = "V" })
+    });
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ "v", value }}
+    });
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        ecs_http_server_request(srv, "PUT",
+            "/component/e?component=T&value="
+            "%7B%22v%22%3A%7B%22flecs.script.Script%22%3A%7B%7D%7D%7D",
+            NULL, &reply);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=T&value="
+            "%7B%22v%22%3A%7B%22flecs.script.Script%22%3A%7B%7D%7D%7D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has_id(world, e, t));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 

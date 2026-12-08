@@ -423,12 +423,15 @@ bool ecs_value_type_accepts(
         return false;
     }
 
-    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
-    if (!constraint) {
-        return ecs_get_type_info(world, type) != NULL;
+    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
+    if (!ti || (ti->hooks.flags & (ECS_TYPE_HOOK_CTOR_ILLEGAL|
+        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL)))
+    {
+        return false;
     }
 
-    if (type == constraint) {
+    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
+    if (!constraint || type == constraint) {
         return true;
     }
 
@@ -444,25 +447,10 @@ static void flecs_set_value_type(ecs_iter_t *it) {
         ecs_entity_t e = it->entities[i];
         ecs_entity_t type = value[i].type;
 
-        if (type) {
-            if (!ecs_is_alive(world, type)) {
-                ecs_err("value type '%s' has invalid type constraint",
-                    ecs_get_name(world, e));
-                continue;
-            }
-
-            if (!ecs_get_type_info(world, type)) {
-                ecs_err("type constraint '%s' of value type '%s' is not a type",
-                    flecs_errstr(ecs_get_path(world, type)),
-                    ecs_get_name(world, e));
-                continue;
-            }
-
-            if (flecs_type_is_value(world, type)) {
-                ecs_err("type constraint of value type '%s' cannot be a "
-                    "value type", ecs_get_name(world, e));
-                continue;
-            }
+        if (type && !ecs_value_type_accepts(world, 0, type)) {
+            ecs_err("invalid type constraint for value type '%s'",
+                ecs_get_name(world, e));
+            continue;
         }
 
         if (flecs_init_type_t(it->stage, e, EcsValueType, ecs_value_t)) {
