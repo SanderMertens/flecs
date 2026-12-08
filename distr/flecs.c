@@ -49629,6 +49629,7 @@ struct ecs_script_impl_t {
     ecs_vec_t unresolved_refs;
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;
+    ecs_vec_t includes; /* vec<ecs_entity_t>, managed scripts the last eval included */
     ecs_vec_t script_deps;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
     ecs_script_ir_t *ir;
@@ -53033,6 +53034,10 @@ void flecs_function_import(
 typedef EcsScriptConstVar EcsScriptMutVarInit;
 
 extern ECS_COMPONENT_DECLARE(EcsScriptMutVarInit);
+
+/* Relationship from a managed script that an include loaded to each managed
+ * script that includes it. The script is unloaded once no script includes it. */
+extern ECS_DECLARE(EcsScriptIncludedBy);
 
 void flecs_script_mut_vars_save(
     ecs_world_t *world,
@@ -75552,6 +75557,7 @@ ECS_COMPONENT_DECLARE(EcsScriptMutVar);
 ECS_COMPONENT_DECLARE(EcsScriptFunction);
 ECS_COMPONENT_DECLARE(EcsScriptMethod);
 ECS_DECLARE(EcsScriptVectorType);
+ECS_DECLARE(EcsScriptIncludedBy);
 
 static void flecs_script_undo_fini(
     ecs_vec_t *undo)
@@ -75652,6 +75658,7 @@ ecs_script_t* flecs_script_new(
     ecs_vec_init_t(NULL, &result->unresolved_component_refs,
         ecs_script_unresolved_component_ref_t, 0);
     ecs_vec_init_t(NULL, &result->failed_includes, ecs_entity_t, 0);
+    ecs_vec_init_t(NULL, &result->includes, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->script_deps, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->skip_unknown_warned, char*, 0);
     return &result->pub;
@@ -75870,6 +75877,7 @@ void ecs_script_free(
         ecs_vec_fini_t(NULL, &impl->unresolved_component_refs,
             ecs_script_unresolved_component_ref_t);
         ecs_vec_fini_t(NULL, &impl->failed_includes, ecs_entity_t);
+        ecs_vec_fini_t(NULL, &impl->includes, ecs_entity_t);
         ecs_vec_fini_t(NULL, &impl->script_deps, ecs_entity_t);
         {
             char **warned = ecs_vec_first(&impl->skip_unknown_warned);
@@ -76061,6 +76069,54 @@ static void flecs_script_update_observers(
     ecs_vec_clear(&flecs_script_impl(parsed)->run_refs);
 }
 
+/* Find the managed scripts that an include loaded for a script. */
+static void flecs_script_includes_get(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_vec_t *out)
+{
+    ecs_iter_t it = ecs_each_id(world, ecs_pair(EcsScriptIncludedBy, e));
+    while (ecs_each_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            ecs_vec_append_t(NULL, out, ecs_entity_t)[0] = it.entities[i];
+        }
+    }
+}
+
+/* Unload the managed scripts that an include loaded for a script when its last
+ * evaluation no longer included them, and no other script includes them. */
+static void flecs_script_includes_release(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const ecs_vec_t *prev,
+    const ecs_vec_t *cur)
+{
+    const ecs_entity_t *prev_elems = ecs_vec_first(prev);
+    const ecs_entity_t *cur_elems = ecs_vec_first(cur);
+    int32_t i, j, prev_count = ecs_vec_count(prev);
+    int32_t cur_count = ecs_vec_count(cur);
+
+    for (i = 0; i < prev_count; i ++) {
+        ecs_entity_t included = prev_elems[i];
+        for (j = 0; j < cur_count; j ++) {
+            if (cur_elems[j] == included) {
+                break;
+            }
+        }
+
+        if (j != cur_count || !ecs_is_alive(world, included)) {
+            continue;
+        }
+
+        ecs_remove_pair(world, included, EcsScriptIncludedBy, e);
+        if (!ecs_get_target(world, included, EcsScriptIncludedBy, 0)) {
+            ecs_script_update(world, included, 0, "");
+            ecs_delete(world, included);
+        }
+    }
+}
+
 static int flecs_script_update_impl(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -76110,6 +76166,12 @@ static int flecs_script_update_impl(
 
     ecs_script_clear(world, e, instance);
 
+    ecs_vec_t prev_includes;
+    ecs_vec_init_t(NULL, &prev_includes, ecs_entity_t, 0);
+    if (!instance) {
+        flecs_script_includes_get(world, e, &prev_includes);
+    }
+
 #ifdef FLECS_DEBUG
     {
         ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
@@ -76141,6 +76203,11 @@ static int flecs_script_update_impl(
         goto done_free;
     }
 
+    if (!instance) {
+        flecs_script_includes_release(
+            world, e, &prev_includes, &parsed_impl->includes);
+    }
+
     if (eval_result_code) {
         flecs_script_update_error(world, e, instance, parsed, name,
             eval_result.error);
@@ -76158,6 +76225,7 @@ static int flecs_script_update_impl(
     }
 
 done_free:
+    ecs_vec_fini_t(NULL, &prev_includes, ecs_entity_t);
     ecs_script_free(parsed);
 
     if (!instance) {
@@ -76362,6 +76430,8 @@ void FlecsScriptImport(
     ECS_COMPONENT_DEFINE(world, EcsScript);
     ECS_COMPONENT_DEFINE(world, EcsScriptVisitor);
     ECS_TAG_DEFINE(world, EcsScriptVectorType);
+    ECS_TAG_DEFINE(world, EcsScriptIncludedBy);
+    ecs_add_id(world, EcsScriptIncludedBy, EcsPairIsTag);
     ecs_add_pair(world, ecs_id(EcsScriptVisitor), EcsOnInstantiate,
         EcsDontInherit);
 
@@ -106188,6 +106258,22 @@ static void flecs_script_include_failed(
     ecs_vec_append_t(NULL, &impl->failed_includes, ecs_entity_t)[0] = include;
 }
 
+/* Record that the script includes a managed script. The included script is
+ * owned by its includes when an include loaded it, which unloads it once no
+ * script includes it anymore. */
+static void flecs_script_include_record(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t included,
+    bool loaded)
+{
+    ecs_vec_append_t(NULL, &v->base.script->includes, ecs_entity_t)[0] =
+        included;
+
+    if (loaded || ecs_get_target(v->world, included, EcsScriptIncludedBy, 0)) {
+        ecs_add_pair(v->world, included, EcsScriptIncludedBy, v->script_entity);
+    }
+}
+
 static int flecs_script_include_node(
     ecs_script_eval_visitor_t *v,
     ecs_script_include_t *node)
@@ -106254,6 +106340,7 @@ static int flecs_script_include_node(
 
         if (existing_script && !existing_script->error) {
             ecs_os_free(entity_path);
+            flecs_script_include_record(v, existing, false);
             goto done;
         }
 
@@ -106284,6 +106371,8 @@ static int flecs_script_include_node(
             result = -1;
             goto done;
         }
+
+        flecs_script_include_record(v, e, !existing);
 
         const EcsScript *sc = ecs_get(v->world, e, EcsScript);
         if (sc && sc->error) {
@@ -106359,6 +106448,7 @@ int flecs_script_visit_include(
     int32_t i, count = ecs_vec_count(&scope->stmts);
 
     ecs_vec_clear(&v->base.script->failed_includes);
+    ecs_vec_clear(&v->base.script->includes);
 
     ecs_vec_t pending;
     ecs_vec_init_t(NULL, &pending, ecs_script_include_t*, 0);

@@ -3087,6 +3087,11 @@ void Include_include_nested(void);
 void Include_include_managed_creates_script_entity(void);
 void Include_include_managed_skips_existing(void);
 void Include_include_managed_nested(void);
+void Include_include_managed_unloaded_when_no_longer_included(void);
+void Include_include_managed_nested_unloaded_when_no_longer_included(void);
+void Include_include_managed_removed_include_of_two(void);
+void Include_include_managed_shared_kept_while_included(void);
+void Include_include_managed_loaded_directly_kept(void);
 void Include_include_inline_does_not_create_script_entity(void);
 void Include_include_rejects_absolute_unix_path(void);
 void Include_include_rejects_windows_drive_letter(void);
@@ -17211,6 +17216,26 @@ bake_test_case Include_testcases[] = {
         Include_include_managed_nested
     },
     {
+        "include_managed_unloaded_when_no_longer_included",
+        Include_include_managed_unloaded_when_no_longer_included
+    },
+    {
+        "include_managed_nested_unloaded_when_no_longer_included",
+        Include_include_managed_nested_unloaded_when_no_longer_included
+    },
+    {
+        "include_managed_removed_include_of_two",
+        Include_include_managed_removed_include_of_two
+    },
+    {
+        "include_managed_shared_kept_while_included",
+        Include_include_managed_shared_kept_while_included
+    },
+    {
+        "include_managed_loaded_directly_kept",
+        Include_include_managed_loaded_directly_kept
+    },
+    {
         "include_inline_does_not_create_script_entity",
         Include_include_inline_does_not_create_script_entity
     },
@@ -25121,7 +25146,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        73,
+        78,
         Include_testcases,
         1,
         Include_params

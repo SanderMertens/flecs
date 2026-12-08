@@ -124,6 +124,7 @@ struct ecs_script_impl_t {
     ecs_vec_t unresolved_refs;
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;
+    ecs_vec_t includes; /* vec<ecs_entity_t>, managed scripts the last eval included */
     ecs_vec_t script_deps;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
     ecs_script_ir_t *ir;
@@ -246,6 +247,10 @@ void flecs_function_import(
 typedef EcsScriptConstVar EcsScriptMutVarInit;
 
 extern ECS_COMPONENT_DECLARE(EcsScriptMutVarInit);
+
+/* Relationship from a managed script that an include loaded to each managed
+ * script that includes it. The script is unloaded once no script includes it. */
+extern ECS_DECLARE(EcsScriptIncludedBy);
 
 void flecs_script_mut_vars_save(
     ecs_world_t *world,
