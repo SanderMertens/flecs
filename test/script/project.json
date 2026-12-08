@@ -2878,7 +2878,8 @@
                 "swizzle_string_members_no_initializer",
                 "swizzle_string_members_component",
                 "swizzle_string_members_array",
-                "error_assign_value_to_unreflected_component"
+                "error_assign_value_to_unreflected_component",
+                "error_copy_non_copyable_component"
             ]
         }, {
             "id": "ExprAst",

@@ -15634,3 +15634,16 @@ void Expr_error_assign_value_to_unreflected_component(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_copy_non_copyable_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const s = script { }"
+    LINE "const r = s[flecs.script.Script]";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
