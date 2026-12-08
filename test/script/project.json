@@ -3174,6 +3174,7 @@
                 "include_managed_removed_include_of_two",
                 "include_managed_shared_kept_while_included",
                 "include_managed_loaded_directly_kept",
+                "include_managed_released_last_first",
                 "include_inline_does_not_create_script_entity",
                 "include_rejects_absolute_unix_path",
                 "include_rejects_windows_drive_letter",

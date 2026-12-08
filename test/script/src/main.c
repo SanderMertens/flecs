@@ -3092,6 +3092,7 @@ void Include_include_managed_nested_unloaded_when_no_longer_included(void);
 void Include_include_managed_removed_include_of_two(void);
 void Include_include_managed_shared_kept_while_included(void);
 void Include_include_managed_loaded_directly_kept(void);
+void Include_include_managed_released_last_first(void);
 void Include_include_inline_does_not_create_script_entity(void);
 void Include_include_rejects_absolute_unix_path(void);
 void Include_include_rejects_windows_drive_letter(void);
@@ -17236,6 +17237,10 @@ bake_test_case Include_testcases[] = {
         Include_include_managed_loaded_directly_kept
     },
     {
+        "include_managed_released_last_first",
+        Include_include_managed_released_last_first
+    },
+    {
         "include_inline_does_not_create_script_entity",
         Include_include_inline_does_not_create_script_entity
     },
@@ -25146,7 +25151,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        78,
+        79,
         Include_testcases,
         1,
         Include_params

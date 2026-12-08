@@ -3494,3 +3494,50 @@ void Include_include_managed_loaded_directly_kept(void) {
 
     ecs_fini(world);
 }
+
+void Include_include_managed_released_last_first(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+    test_files[0] = (test_file_t){ "base.flecs",
+        "template Base {\n  mut x: i32 = 0\n}\n", 0 };
+    test_files[1] = (test_file_t){ "derived.flecs",
+        "template Derived : Base {}\nd { Derived }\n", 0 };
+    test_files[2] = (test_file_t){ "parent.flecs",
+        "include base.flecs\ninclude derived.flecs\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScript);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "parent.flecs"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t base_script = ecs_lookup_path_w_sep(world, 0, "base.flecs", "/", NULL, false);
+    ecs_entity_t derived_script = ecs_lookup_path_w_sep(world, 0, "derived.flecs", "/", NULL, false);
+    test_assert(base_script != 0);
+    test_assert(derived_script != 0);
+    test_assert(ecs_lookup(world, "d") != 0);
+
+    test_assert(ecs_script_update(world, script, 0, "") == 0);
+
+    test_assert(!ecs_is_alive(world, base_script));
+    test_assert(!ecs_is_alive(world, derived_script));
+    test_assert(ecs_lookup(world, "d") == 0);
+    test_assert(ecs_lookup(world, "Base") == 0);
+    test_assert(ecs_lookup(world, "Derived") == 0);
+
+    ecs_fini(world);
+}

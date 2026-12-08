@@ -76069,23 +76069,60 @@ static void flecs_script_update_observers(
     ecs_vec_clear(&flecs_script_impl(parsed)->run_refs);
 }
 
-/* Find the managed scripts that an include loaded for a script. */
+/* Check whether a list of scripts contains a script. */
+static bool flecs_script_includes_has(
+    const ecs_vec_t *list,
+    ecs_entity_t script)
+{
+    const ecs_entity_t *elems = ecs_vec_first(list);
+    int32_t i, count = ecs_vec_count(list);
+    for (i = 0; i < count; i ++) {
+        if (elems[i] == script) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Find the managed scripts that an include loaded for a script: those its last
+ * evaluation included, in the order it included them, then any others. */
 static void flecs_script_includes_get(
     ecs_world_t *world,
     ecs_entity_t e,
     ecs_vec_t *out)
 {
+    const EcsScript *s = ecs_get(world, e, EcsScript);
+    if (s && s->script) {
+        const ecs_vec_t *order = &flecs_script_impl(s->script)->includes;
+        const ecs_entity_t *elems = ecs_vec_first(order);
+        int32_t i, count = ecs_vec_count(order);
+        for (i = 0; i < count; i ++) {
+            ecs_entity_t included = elems[i];
+            if (ecs_is_alive(world, included) &&
+                ecs_has_pair(world, included, EcsScriptIncludedBy, e) &&
+                !flecs_script_includes_has(out, included))
+            {
+                ecs_vec_append_t(NULL, out, ecs_entity_t)[0] = included;
+            }
+        }
+    }
+
     ecs_iter_t it = ecs_each_id(world, ecs_pair(EcsScriptIncludedBy, e));
     while (ecs_each_next(&it)) {
         int32_t i;
         for (i = 0; i < it.count; i ++) {
-            ecs_vec_append_t(NULL, out, ecs_entity_t)[0] = it.entities[i];
+            if (!flecs_script_includes_has(out, it.entities[i])) {
+                ecs_vec_append_t(NULL, out, ecs_entity_t)[0] = it.entities[i];
+            }
         }
     }
 }
 
 /* Unload the managed scripts that an include loaded for a script when its last
- * evaluation no longer included them, and no other script includes them. */
+ * evaluation no longer included them, and no other script includes them. The
+ * last included is unloaded first, as a script may use what an earlier include
+ * of the same script declares. */
 static void flecs_script_includes_release(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -76093,19 +76130,13 @@ static void flecs_script_includes_release(
     const ecs_vec_t *cur)
 {
     const ecs_entity_t *prev_elems = ecs_vec_first(prev);
-    const ecs_entity_t *cur_elems = ecs_vec_first(cur);
-    int32_t i, j, prev_count = ecs_vec_count(prev);
-    int32_t cur_count = ecs_vec_count(cur);
+    int32_t i;
 
-    for (i = 0; i < prev_count; i ++) {
+    for (i = ecs_vec_count(prev) - 1; i >= 0; i --) {
         ecs_entity_t included = prev_elems[i];
-        for (j = 0; j < cur_count; j ++) {
-            if (cur_elems[j] == included) {
-                break;
-            }
-        }
-
-        if (j != cur_count || !ecs_is_alive(world, included)) {
+        if (flecs_script_includes_has(cur, included) ||
+            !ecs_is_alive(world, included))
+        {
             continue;
         }
 
@@ -76139,6 +76170,12 @@ static int flecs_script_update_impl(
         world = real_world;
     }
 
+    ecs_vec_t prev_includes;
+    ecs_vec_init_t(NULL, &prev_includes, ecs_entity_t, 0);
+    if (!instance) {
+        flecs_script_includes_get(world, e, &prev_includes);
+    }
+
     /* Parse the new version before anything in the world is deleted, so a
      * script that does not parse leaves the previous version in place. */
     ecs_script_t *preparsed = NULL;
@@ -76165,12 +76202,6 @@ static int flecs_script_update_impl(
     }
 
     ecs_script_clear(world, e, instance);
-
-    ecs_vec_t prev_includes;
-    ecs_vec_init_t(NULL, &prev_includes, ecs_entity_t, 0);
-    if (!instance) {
-        flecs_script_includes_get(world, e, &prev_includes);
-    }
 
 #ifdef FLECS_DEBUG
     {
@@ -76225,7 +76256,6 @@ static int flecs_script_update_impl(
     }
 
 done_free:
-    ecs_vec_fini_t(NULL, &prev_includes, ecs_entity_t);
     ecs_script_free(parsed);
 
     if (!instance) {
@@ -76237,6 +76267,7 @@ done_free:
     }
 
 done:
+    ecs_vec_fini_t(NULL, &prev_includes, ecs_entity_t);
     if (is_defer) {
         flecs_resume_readonly(real_world, &srs);
     }
