@@ -14381,3 +14381,41 @@ void Reactivity_if_branch_keeps_declaration_order(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_pair_component_read(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *value;
+    } Label;
+
+    ecs_entity_t ecs_id(Label) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t target = ecs_entity(world, { .name = "target" });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Row {"
+            LINE "  prop e: entity = 0"
+            LINE "  Label: {e[(flecs.core.Identifier, flecs.core.Name)].value}"
+            LINE "}"
+            LINE "Row row(e: target)"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t row = ecs_lookup(world, "row");
+    test_assert(row != 0);
+    test_str(ecs_get(world, row, Label)->value, "target");
+
+    ecs_set_name(world, target, "renamed");
+    test_str(ecs_get(world, row, Label)->value, "renamed");
+
+    ecs_fini(world);
+}

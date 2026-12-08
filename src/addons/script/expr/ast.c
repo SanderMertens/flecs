@@ -737,7 +737,9 @@ int flecs_expr_visit_children(
     case EcsExprElement: {
         ecs_expr_element_t *n = (ecs_expr_element_t*)node;
         if (action(&n->left, ctx) ||
-            action(&n->index, ctx))
+            action(&n->index, ctx) ||
+            action(&n->first, ctx) ||
+            action(&n->second, ctx))
         {
             return -1;
         }

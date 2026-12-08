@@ -14609,3 +14609,48 @@ void Expr_entity_target_func_childof(void) {
 
     ecs_fini(world);
 }
+
+void Expr_component_expr_pair(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *value;
+    } String;
+
+    ecs_entity_t ecs_id(String) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "String" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_set_pair(world, e, String, tgt, { "Hello World" });
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "e[(String, Tgt)]", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(String));
+    test_assert(v.ptr != NULL);
+    {
+        String *ptr = v.ptr;
+        test_str(ptr->value, "Hello World");
+        ecs_ptr_free(world, v.type, v.ptr);
+    }
+
+    ecs_os_zeromem(&v);
+    test_assert(ecs_expr_run(world, "e[(String, Tgt)].value", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_string_t));
+    test_str(*(char**)v.ptr, "Hello World");
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_os_zeromem(&v);
+    test_assert(ecs_expr_run(world,
+        "e[(flecs.core.Identifier, flecs.core.Name)].value", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_string_t));
+    test_str(*(char**)v.ptr, "e");
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}

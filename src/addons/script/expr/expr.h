@@ -233,7 +233,7 @@ const void* flecs_expr_component_get(
     struct ecs_script_eval_visitor_t *v,
     const ecs_expr_element_t *node,
     ecs_entity_t entity,
-    ecs_entity_t component);
+    ecs_id_t component);
 
 bool flecs_expr_has_eval(
     const ecs_script_t *script,

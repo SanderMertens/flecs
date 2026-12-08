@@ -376,6 +376,42 @@ static ecs_expr_node_t* flecs_script_parse_number(
     return (ecs_expr_node_t*)flecs_expr_int(parser, (int64_t)(0 - v));
 }
 
+/* An index that starts with '(', an identifier and a ',' is a pair, as in
+ * e[(Rel, Tgt)]. A parenthesized expression has no top level ','. */
+static bool flecs_script_is_pair_index(
+    const char *pos)
+{
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    if (pos[0] != '(') {
+        return false;
+    }
+
+    pos ++;
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    const char *start = pos;
+    while (isalnum((unsigned char)pos[0]) || pos[0] == '_' || pos[0] == '.' ||
+        pos[0] == '$' || pos[0] == '*')
+    {
+        pos ++;
+    }
+
+    if (pos == start) {
+        return false;
+    }
+
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    return pos[0] == ',';
+}
+
 /* A '?' followed by a '[' is only a conditional expression if the closing ']'
  * is followed by a ':'. If it isn't the expression ends before the '?'. */
 static bool flecs_script_is_conditional(
@@ -575,6 +611,31 @@ static const char* flecs_script_parse_rhs(
                     result->node.pos = node_pos;
                     result->left = *out;
                     *out = (ecs_expr_node_t*)result;
+                    break;
+                }
+
+                if (flecs_script_is_pair_index(pos)) {
+                    ecs_expr_element_t *result = flecs_expr_element(parser);
+                    result->node.pos = node_pos;
+                    result->left = *out;
+                    *out = (ecs_expr_node_t*)result;
+
+                    Parse_1('(', {});
+
+                    Parse_1(EcsTokIdentifier, {
+                        result->first = (ecs_expr_node_t*)
+                            flecs_expr_identifier(parser, t->value);
+                    });
+
+                    Parse_1(',', {});
+
+                    Parse_1(EcsTokIdentifier, {
+                        result->second = (ecs_expr_node_t*)
+                            flecs_expr_identifier(parser, t->value);
+                    });
+
+                    Parse_1(')', {});
+                    Parse_1(']', {});
                     break;
                 }
 

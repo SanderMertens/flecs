@@ -1995,6 +1995,7 @@ static int flecs_expr_parent_member_visit_type(
     ref->node.pos = node->node.pos;
     ref->node.end = node->node.end;
     ref->node.type = component;
+    ref->id = component;
     ref->left = &parent->node;
     ecs_expr_value_node_t *index = flecs_expr_value_from(
         script, &node->node, ecs_id(ecs_entity_t));
@@ -3124,6 +3125,12 @@ static int flecs_expr_mutate_target(
     case EcsExprComponent: {
         ecs_expr_element_t *elem = (ecs_expr_element_t*)expr;
         const char *name = NULL;
+        if (elem->first) {
+            flecs_expr_visit_error(script, node,
+                "cannot assign to a pair component expression");
+            return -1;
+        }
+
         if (elem->left->kind == EcsExprIdentifier) {
             name = ((ecs_expr_identifier_t*)elem->left)->value;
         } else if (elem->left->kind == EcsExprVariable) {
@@ -3949,6 +3956,72 @@ static int flecs_expr_type_shorthand_visit_type(
     return 0;
 }
 
+static int flecs_expr_pair_component_visit_type(
+    ecs_script_t *script,
+    ecs_expr_element_t *node,
+    const ecs_expr_eval_desc_t *desc)
+{
+    ecs_world_t *world = script->world;
+    if (node->first->kind != EcsExprIdentifier ||
+        node->second->kind != EcsExprIdentifier)
+    {
+        flecs_expr_visit_error(script, node,
+            "expected identifiers in pair component expression");
+        goto error;
+    }
+
+    const char *first_name = ((ecs_expr_identifier_t*)node->first)->value;
+    const char *second_name = ((ecs_expr_identifier_t*)node->second)->value;
+    ecs_entity_t first = 0;
+    const char *unresolved = NULL;
+    if (flecs_script_id_lookup(script, desc, first_name, second_name,
+        FlecsScriptLookupEntity, &first, &node->id, &unresolved))
+    {
+        if (!flecs_expr_unresolved_ref(script, desc,
+            (ecs_expr_node_t*)node, unresolved,
+            FlecsScriptUnresolvedEntity))
+        {
+            flecs_expr_visit_error(script, node,
+                "unresolved component identifier '%s'", unresolved);
+        }
+
+        goto error;
+    }
+
+    ecs_meta_cursor_t left_cur = {0};
+    if (flecs_expr_visit_type_priv(script, &node->left, &left_cur, desc)) {
+        goto error;
+    }
+
+    bool is_opaque = false;
+    if (!flecs_expr_is_entity_type(world, node->left->type, &is_opaque) ||
+        is_opaque)
+    {
+        flecs_expr_visit_error(script, node,
+            "cannot use [] on value of type '%s'",
+            flecs_errstr(ecs_get_path(world, node->left->type)));
+        goto error;
+    }
+
+    ecs_entity_t type = ecs_get_typeid(world, node->id);
+    if (!type || !ecs_get_type_info(world, type)) {
+        flecs_expr_visit_error(script, node,
+            "cannot use [] with pair '%s' (missing reflection data)",
+            flecs_errstr(ecs_id_str(world, node->id)));
+        goto error;
+    }
+
+    node->node.kind = EcsExprComponent;
+    node->node.type = type;
+
+    flecs_expr_unresolved_component_ref(script, desc, &node->node,
+        node->left, node->id, false);
+
+    return 0;
+error:
+    return -1;
+}
+
 static int flecs_expr_element_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
@@ -3956,6 +4029,11 @@ static int flecs_expr_element_visit_type(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
+
+    if (((ecs_expr_element_t*)*node_ptr)->first) {
+        return flecs_expr_pair_component_visit_type(
+            script, (ecs_expr_element_t*)*node_ptr, desc);
+    }
 
     int shorthand = flecs_expr_type_shorthand_visit_type(
         script, node_ptr, desc);
@@ -4027,6 +4105,7 @@ static int flecs_expr_element_visit_type(
             }
 
             node->node.kind = EcsExprComponent;
+            node->id = node->node.type;
 
             flecs_expr_unresolved_component_ref(script, desc, &node->node,
                 node->left, node->node.type, false);

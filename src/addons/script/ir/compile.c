@@ -620,8 +620,10 @@ static void flecs_irc_compile_expr(
             index = ((ecs_expr_identifier_t*)index)->expr;
         }
 
-        ecs_entity_t component;
-        if (index) {
+        ecs_id_t component;
+        if (n->id) {
+            component = n->id;
+        } else if (index) {
             ecs_assert(index->kind == EcsExprValue, ECS_INTERNAL_ERROR, NULL);
             component = ((ecs_expr_value_node_t*)index)->storage.entity;
         } else {
@@ -629,7 +631,7 @@ static void flecs_irc_compile_expr(
         }
 
         op = flecs_irc_emit(c, EcsIrComponentGet, dst, left, 0, node);
-        flecs_irc_op(c, op)->imm.entity = component;
+        flecs_irc_op(c, op)->imm.id = component;
         return;
     }
     case EcsExprHas: {

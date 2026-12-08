@@ -50357,6 +50357,9 @@ typedef struct ecs_expr_element_t {
     ecs_expr_node_t node;
     ecs_expr_node_t *left;
     ecs_expr_node_t *index;
+    ecs_expr_node_t *first;  /* First element of a pair component */
+    ecs_expr_node_t *second; /* Second element of a pair component */
+    ecs_id_t id;             /* Component (or pair) of a component expr */
     uint64_t dyn_input;
     ecs_size_t elem_size;
     int32_t elem_count;
@@ -50906,7 +50909,7 @@ const void* flecs_expr_component_get(
     struct ecs_script_eval_visitor_t *v,
     const ecs_expr_element_t *node,
     ecs_entity_t entity,
-    ecs_entity_t component);
+    ecs_id_t component);
 
 bool flecs_expr_has_eval(
     const ecs_script_t *script,
@@ -110866,7 +110869,9 @@ int flecs_expr_visit_children(
     case EcsExprElement: {
         ecs_expr_element_t *n = (ecs_expr_element_t*)node;
         if (action(&n->left, ctx) ||
-            action(&n->index, ctx))
+            action(&n->index, ctx) ||
+            action(&n->first, ctx) ||
+            action(&n->second, ctx))
         {
             return -1;
         }
@@ -111689,6 +111694,42 @@ static ecs_expr_node_t* flecs_script_parse_number(
     return (ecs_expr_node_t*)flecs_expr_int(parser, (int64_t)(0 - v));
 }
 
+/* An index that starts with '(', an identifier and a ',' is a pair, as in
+ * e[(Rel, Tgt)]. A parenthesized expression has no top level ','. */
+static bool flecs_script_is_pair_index(
+    const char *pos)
+{
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    if (pos[0] != '(') {
+        return false;
+    }
+
+    pos ++;
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    const char *start = pos;
+    while (isalnum((unsigned char)pos[0]) || pos[0] == '_' || pos[0] == '.' ||
+        pos[0] == '$' || pos[0] == '*')
+    {
+        pos ++;
+    }
+
+    if (pos == start) {
+        return false;
+    }
+
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    return pos[0] == ',';
+}
+
 /* A '?' followed by a '[' is only a conditional expression if the closing ']'
  * is followed by a ':'. If it isn't the expression ends before the '?'. */
 static bool flecs_script_is_conditional(
@@ -111888,6 +111929,31 @@ static const char* flecs_script_parse_rhs(
                     result->node.pos = node_pos;
                     result->left = *out;
                     *out = (ecs_expr_node_t*)result;
+                    break;
+                }
+
+                if (flecs_script_is_pair_index(pos)) {
+                    ecs_expr_element_t *result = flecs_expr_element(parser);
+                    result->node.pos = node_pos;
+                    result->left = *out;
+                    *out = (ecs_expr_node_t*)result;
+
+                    Parse_1('(', {});
+
+                    Parse_1(EcsTokIdentifier, {
+                        result->first = (ecs_expr_node_t*)
+                            flecs_expr_identifier(parser, t->value);
+                    });
+
+                    Parse_1(',', {});
+
+                    Parse_1(EcsTokIdentifier, {
+                        result->second = (ecs_expr_node_t*)
+                            flecs_expr_identifier(parser, t->value);
+                    });
+
+                    Parse_1(')', {});
+                    Parse_1(']', {});
                     break;
                 }
 
@@ -113413,13 +113479,13 @@ const void* flecs_expr_component_get(
     struct ecs_script_eval_visitor_t *v,
     const ecs_expr_element_t *node,
     ecs_entity_t entity,
-    ecs_entity_t component)
+    ecs_id_t component)
 {
     ecs_world_t *world = script->world;
     if (!entity || !ecs_is_alive(world, entity)) {
         flecs_expr_visit_error(script, node,
             "cannot read component '%s' from invalid entity",
-            flecs_errstr(ecs_get_path(world, component)));
+            flecs_errstr(ecs_id_str(world, component)));
         return NULL;
     }
 
@@ -113434,7 +113500,7 @@ const void* flecs_expr_component_get(
         flecs_expr_visit_error(script, node,
             "entity '%s' does not have component '%s'",
             flecs_errstr(ecs_get_path(world, entity)),
-            flecs_errstr_1(ecs_get_path(world, component)));
+            flecs_errstr_1(ecs_id_str(world, component)));
     }
 
     return ptr;
@@ -115503,13 +115569,15 @@ static int flecs_expr_component_visit_eval(
 
     /* Component must be resolvable at parse time */
     ecs_expr_node_t *index = node->index;
-    if (index->kind == EcsExprIdentifier) {
+    if (index && index->kind == EcsExprIdentifier) {
         index = ((ecs_expr_identifier_t*)index)->expr;
     }
 
     ecs_entity_t entity = *(ecs_entity_t*)left->value.ptr;
-    ecs_entity_t component;
-    if (index) {
+    ecs_id_t component;
+    if (node->id) {
+        component = node->id;
+    } else if (index) {
         ecs_assert(index->kind == EcsExprValue, ECS_INTERNAL_ERROR, NULL);
         component = ((ecs_expr_value_node_t*)index)->storage.entity;
     } else {
@@ -116540,7 +116608,9 @@ static int flecs_expr_ref_visit(
             : ((ecs_expr_element_t*)node)->left;
         ecs_script_ref_t ref = {
             .entity = flecs_expr_ref_entity(script, left),
-            .component = is_has ? ((ecs_expr_has_t*)node)->id : node->type,
+            .component = is_has ? ((ecs_expr_has_t*)node)->id :
+                ((ecs_expr_element_t*)node)->id
+                    ? ((ecs_expr_element_t*)node)->id : node->type,
             .is_has = is_has
         };
         if (ref.component) {
@@ -116993,7 +117063,14 @@ static void flecs_expr_node_to_str(
     case EcsExprComponent:
         flecs_expr_node_to_str(v, ((const ecs_expr_element_t*)node)->left);
         ecs_strbuf_appendlit(v->buf, "[");
-        if (((const ecs_expr_element_t*)node)->index) {
+        if (((const ecs_expr_element_t*)node)->first) {
+            ecs_strbuf_appendlit(v->buf, "(");
+            flecs_expr_node_to_str(v, ((const ecs_expr_element_t*)node)->first);
+            ecs_strbuf_appendlit(v->buf, ", ");
+            flecs_expr_node_to_str(v,
+                ((const ecs_expr_element_t*)node)->second);
+            ecs_strbuf_appendlit(v->buf, ")");
+        } else if (((const ecs_expr_element_t*)node)->index) {
             flecs_expr_node_to_str(v, ((const ecs_expr_element_t*)node)->index);
         }
         suffix = "]";
@@ -119073,6 +119150,7 @@ static int flecs_expr_parent_member_visit_type(
     ref->node.pos = node->node.pos;
     ref->node.end = node->node.end;
     ref->node.type = component;
+    ref->id = component;
     ref->left = &parent->node;
     ecs_expr_value_node_t *index = flecs_expr_value_from(
         script, &node->node, ecs_id(ecs_entity_t));
@@ -120202,6 +120280,12 @@ static int flecs_expr_mutate_target(
     case EcsExprComponent: {
         ecs_expr_element_t *elem = (ecs_expr_element_t*)expr;
         const char *name = NULL;
+        if (elem->first) {
+            flecs_expr_visit_error(script, node,
+                "cannot assign to a pair component expression");
+            return -1;
+        }
+
         if (elem->left->kind == EcsExprIdentifier) {
             name = ((ecs_expr_identifier_t*)elem->left)->value;
         } else if (elem->left->kind == EcsExprVariable) {
@@ -121027,6 +121111,72 @@ static int flecs_expr_type_shorthand_visit_type(
     return 0;
 }
 
+static int flecs_expr_pair_component_visit_type(
+    ecs_script_t *script,
+    ecs_expr_element_t *node,
+    const ecs_expr_eval_desc_t *desc)
+{
+    ecs_world_t *world = script->world;
+    if (node->first->kind != EcsExprIdentifier ||
+        node->second->kind != EcsExprIdentifier)
+    {
+        flecs_expr_visit_error(script, node,
+            "expected identifiers in pair component expression");
+        goto error;
+    }
+
+    const char *first_name = ((ecs_expr_identifier_t*)node->first)->value;
+    const char *second_name = ((ecs_expr_identifier_t*)node->second)->value;
+    ecs_entity_t first = 0;
+    const char *unresolved = NULL;
+    if (flecs_script_id_lookup(script, desc, first_name, second_name,
+        FlecsScriptLookupEntity, &first, &node->id, &unresolved))
+    {
+        if (!flecs_expr_unresolved_ref(script, desc,
+            (ecs_expr_node_t*)node, unresolved,
+            FlecsScriptUnresolvedEntity))
+        {
+            flecs_expr_visit_error(script, node,
+                "unresolved component identifier '%s'", unresolved);
+        }
+
+        goto error;
+    }
+
+    ecs_meta_cursor_t left_cur = {0};
+    if (flecs_expr_visit_type_priv(script, &node->left, &left_cur, desc)) {
+        goto error;
+    }
+
+    bool is_opaque = false;
+    if (!flecs_expr_is_entity_type(world, node->left->type, &is_opaque) ||
+        is_opaque)
+    {
+        flecs_expr_visit_error(script, node,
+            "cannot use [] on value of type '%s'",
+            flecs_errstr(ecs_get_path(world, node->left->type)));
+        goto error;
+    }
+
+    ecs_entity_t type = ecs_get_typeid(world, node->id);
+    if (!type || !ecs_get_type_info(world, type)) {
+        flecs_expr_visit_error(script, node,
+            "cannot use [] with pair '%s' (missing reflection data)",
+            flecs_errstr(ecs_id_str(world, node->id)));
+        goto error;
+    }
+
+    node->node.kind = EcsExprComponent;
+    node->node.type = type;
+
+    flecs_expr_unresolved_component_ref(script, desc, &node->node,
+        node->left, node->id, false);
+
+    return 0;
+error:
+    return -1;
+}
+
 static int flecs_expr_element_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
@@ -121034,6 +121184,11 @@ static int flecs_expr_element_visit_type(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
+
+    if (((ecs_expr_element_t*)*node_ptr)->first) {
+        return flecs_expr_pair_component_visit_type(
+            script, (ecs_expr_element_t*)*node_ptr, desc);
+    }
 
     int shorthand = flecs_expr_type_shorthand_visit_type(
         script, node_ptr, desc);
@@ -121105,6 +121260,7 @@ static int flecs_expr_element_visit_type(
             }
 
             node->node.kind = EcsExprComponent;
+            node->id = node->node.type;
 
             flecs_expr_unresolved_component_ref(script, desc, &node->node,
                 node->left, node->node.type, false);
@@ -122315,8 +122471,10 @@ static void flecs_irc_compile_expr(
             index = ((ecs_expr_identifier_t*)index)->expr;
         }
 
-        ecs_entity_t component;
-        if (index) {
+        ecs_id_t component;
+        if (n->id) {
+            component = n->id;
+        } else if (index) {
             ecs_assert(index->kind == EcsExprValue, ECS_INTERNAL_ERROR, NULL);
             component = ((ecs_expr_value_node_t*)index)->storage.entity;
         } else {
@@ -122324,7 +122482,7 @@ static void flecs_irc_compile_expr(
         }
 
         op = flecs_irc_emit(c, EcsIrComponentGet, dst, left, 0, node);
-        flecs_irc_op(c, op)->imm.entity = component;
+        flecs_irc_op(c, op)->imm.id = component;
         return;
     }
     case EcsExprHas: {
@@ -125787,7 +125945,7 @@ static int flecs_ir_component_get(
     const ecs_expr_element_t *node = op->node;
     const void *ptr = flecs_expr_component_get(&vm->v.base.script->pub,
         &vm->v, node, *(ecs_entity_t*)flecs_ir_reg(vm, op->b)->value.ptr,
-        op->imm.entity);
+        op->imm.id);
     if (!ptr) {
         return -1;
     }

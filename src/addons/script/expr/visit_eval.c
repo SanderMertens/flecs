@@ -1701,13 +1701,15 @@ static int flecs_expr_component_visit_eval(
 
     /* Component must be resolvable at parse time */
     ecs_expr_node_t *index = node->index;
-    if (index->kind == EcsExprIdentifier) {
+    if (index && index->kind == EcsExprIdentifier) {
         index = ((ecs_expr_identifier_t*)index)->expr;
     }
 
     ecs_entity_t entity = *(ecs_entity_t*)left->value.ptr;
-    ecs_entity_t component;
-    if (index) {
+    ecs_id_t component;
+    if (node->id) {
+        component = node->id;
+    } else if (index) {
         ecs_assert(index->kind == EcsExprValue, ECS_INTERNAL_ERROR, NULL);
         component = ((ecs_expr_value_node_t*)index)->storage.entity;
     } else {

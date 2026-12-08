@@ -4486,8 +4486,13 @@ void Error_doc_detail_not_readable_from_script(void) {
 
     const EcsScript *s2 = ecs_get(world, script_2, EcsScript);
     test_assert(s2 != NULL);
-    test_assert(s2->error != NULL);
-    test_assert(ecs_lookup(world, "e") == 0);
+    test_assert(s2->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const char **text = ecs_get_id(world, e, ecs_lookup(world, "Text"));
+    test_assert(text != NULL);
+    test_str(*text, "Mines the deposit under it.");
 
     ecs_fini(world);
 }

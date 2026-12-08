@@ -2676,6 +2676,7 @@
                 "component_member_expr",
                 "component_elem_expr",
                 "component_expr_string",
+                "component_expr_pair",
                 "component_member_expr_string",
                 "component_elem_expr_string",
                 "component_inline_elem_expr_string",
@@ -3874,6 +3875,7 @@
                 "for_swap_wo_ordered_children",
                 "for_from_empty_keeps_declaration_order",
                 "if_branch_keeps_declaration_order",
+                "pair_component_read",
                 "template_more_than_64_consts_memoized",
                 "template_more_than_64_consts_chain",
                 "more_than_64_consts_memoized"

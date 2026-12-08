@@ -161,6 +161,9 @@ typedef struct ecs_expr_element_t {
     ecs_expr_node_t node;
     ecs_expr_node_t *left;
     ecs_expr_node_t *index;
+    ecs_expr_node_t *first;  /* First element of a pair component */
+    ecs_expr_node_t *second; /* Second element of a pair component */
+    ecs_id_t id;             /* Component (or pair) of a component expr */
     uint64_t dyn_input;
     ecs_size_t elem_size;
     int32_t elem_count;

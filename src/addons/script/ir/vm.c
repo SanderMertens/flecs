@@ -1939,7 +1939,7 @@ static int flecs_ir_component_get(
     const ecs_expr_element_t *node = op->node;
     const void *ptr = flecs_expr_component_get(&vm->v.base.script->pub,
         &vm->v, node, *(ecs_entity_t*)flecs_ir_reg(vm, op->b)->value.ptr,
-        op->imm.entity);
+        op->imm.id);
     if (!ptr) {
         return -1;
     }
