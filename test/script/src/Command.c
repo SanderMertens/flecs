@@ -5085,3 +5085,30 @@ void Command_script_set_member_error(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_where_template(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "template Tree {"
+        LINE "  trunk {}"
+        LINE "}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_where Tree");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_location_t *loc = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(loc->script, s);
+    test_int(loc->line, 1);
+    test_int(loc->column, 1);
+    test_uint(loc->template_, 0);
+    test_str(loc->statement, "template Tree {");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}

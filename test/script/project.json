@@ -4609,7 +4609,10 @@
                 "delete_body_entity_recorded_before_delete",
                 "clear_delete_body_entity",
                 "clear_set_body_entity",
-                "apply_update_delete_body_entity_recorded_before_delete"
+                "apply_update_delete_body_entity_recorded_before_delete",
+                "source_template",
+                "source_template_other_script",
+                "entity_owner_template"
             ]
         }, {
             "id": "Reload",
@@ -4767,6 +4770,7 @@
                 "script_grep",
                 "script_where",
                 "script_where_not_declared",
+                "script_where_template",
                 "script_get",
                 "script_get_not_declared",
                 "script_get_member",

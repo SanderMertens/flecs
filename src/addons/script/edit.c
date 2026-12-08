@@ -404,6 +404,29 @@ static ecs_script_entity_t* flecs_script_edit_find_w_template(
     return node;
 }
 
+/* Find the template statement of a script that declared a template entity. */
+static ecs_script_template_node_t* flecs_script_edit_find_template(
+    ecs_script_impl_t *impl,
+    ecs_entity_t entity)
+{
+    ecs_world_t *world = impl->pub.world;
+    if (!world || !entity || !ecs_is_alive(world, entity)) {
+        return NULL;
+    }
+
+    const EcsScript *sc = ecs_get(world, entity, EcsScript);
+    if (!sc || !sc->template_ || sc->script != &impl->pub) {
+        return NULL;
+    }
+
+    ecs_script_template_node_t *node = sc->template_->node;
+    if (!node || !node->node.pos || !node->node.end) {
+        return NULL;
+    }
+
+    return node;
+}
+
 static ecs_script_node_t* flecs_script_edit_find_stmt(
     ecs_script_entity_t *entity,
     ecs_id_t component);
@@ -417,6 +440,22 @@ bool ecs_script_entity_source(
 
     ecs_script_impl_t *impl = flecs_script_impl(
         ECS_CONST_CAST(ecs_script_t*, script));
+
+    ecs_script_template_node_t *template_node =
+        flecs_script_edit_find_template(impl, entity);
+    if (template_node) {
+        if (source) {
+            const char *pos = template_node->node.pos;
+            source->offset = flecs_ito(int32_t, pos - script->code);
+            source->length = flecs_ito(int32_t, template_node->node.end - pos);
+            source->has_scope = template_node->scope != NULL &&
+                template_node->scope->open != NULL;
+            source->template_ = 0;
+            flecs_script_edit_line_col(impl, pos, &source->line, &source->column);
+        }
+
+        return true;
+    }
 
     ecs_entity_t template_entity = 0;
     ecs_script_entity_t *node = flecs_script_edit_find_w_template(

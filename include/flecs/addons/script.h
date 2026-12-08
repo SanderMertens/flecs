@@ -512,8 +512,11 @@ typedef struct ecs_script_source_t {
  * the body entities are reported by the script that declares the template, not
  * by the script that instantiates it.
  *
- * The operation returns false when the entity was not created by an entity
- * statement of this script. This is the case for:
+ * A template entity is declared by its `template` statement, which is returned
+ * with ecs_script_source_t::template_ set to zero.
+ *
+ * The operation returns false when the entity was not created by an entity or
+ * template statement of this script. This is the case for:
  *
  * - entities that were not created by a script
  * - entities created by a different script (an `include` statement evaluates
@@ -619,7 +622,8 @@ bool ecs_script_member_source(
  * For entities that were created by a regular entity statement this is the
  * script that created the entity. For entities that were created by a template
  * body this is the script that *declares* the template, which is not
- * necessarily the script that instantiates it.
+ * necessarily the script that instantiates it. For a template entity this is
+ * the script with its `template` statement.
  *
  * The operation returns 0 when the entity is not editable, which is the case
  * when the entity was not created by a script, when the script that created it
