@@ -866,7 +866,8 @@
                 "script_update_not_alive_instance",
                 "script_init_wo_code",
                 "component_larger_than_stack",
-                "set_component_size_in_use"
+                "set_component_size_in_use",
+                "add_relationship_as_tag"
             ]
         }, {
             "id": "Collection",

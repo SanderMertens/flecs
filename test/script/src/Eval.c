@@ -27032,3 +27032,15 @@ void Eval_set_component_size_in_use(void) {
 
     ecs_fini(world);
 }
+
+void Eval_add_relationship_as_tag(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "e { ChildOf }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

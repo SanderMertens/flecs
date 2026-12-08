@@ -163,33 +163,34 @@ ecs_entity_t flecs_get_oneof(
 }
 
 #ifdef FLECS_DEBUG
-int flecs_check_constraint_traits(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_entity_t rel,
-    ecs_entity_t tgt)
+char* flecs_constraint_traits_violation(
+    const ecs_world_t *world,
+    ecs_id_t id)
 {
-    if (ECS_IS_PAIR(cr->id)) {
+    if (ECS_IS_PAIR(id)) {
+        ecs_entity_t rel = ecs_pair_first(world, id);
+        ecs_entity_t tgt = ECS_IS_VALUE_PAIR(id) ? 0 :
+            ecs_pair_second(world, id);
         if (tgt) {
             /* Can't use relationship as target */
             if (ecs_has_id(world, tgt, EcsRelationship)) {
                 if (!ecs_id_is_wildcard(rel) &&
                     !ecs_has_id(world, rel, EcsTrait))
                 {
-                    ecs_throw(ECS_CONSTRAINT_VIOLATED, "cannot use '%s' as target"
+                    return flecs_asprintf("cannot use '%s' as target"
                         " in pair '%s': '%s' has the Relationship trait",
                             flecs_errstr(ecs_get_path(world, tgt)),
-                            flecs_errstr_1(ecs_id_str(world, cr->id)),
+                            flecs_errstr_1(ecs_id_str(world, id)),
                             flecs_errstr_2(ecs_get_path(world, tgt)));
                 }
             }
         }
 
         if (ecs_has_id(world, rel, EcsTarget)) {
-            ecs_throw(ECS_CONSTRAINT_VIOLATED, "cannot use '%s' as relationship "
+            return flecs_asprintf("cannot use '%s' as relationship "
                 "in pair '%s': '%s' has the Target trait",
                     flecs_errstr(ecs_get_path(world, rel)),
-                    flecs_errstr_1(ecs_id_str(world, cr->id)),
+                    flecs_errstr_1(ecs_id_str(world, id)),
                     flecs_errstr_2(ecs_get_path(world, rel)));
         }
 
@@ -199,22 +200,22 @@ int flecs_check_constraint_traits(
             if (oneof) {
                 if (!ecs_has_pair(world, tgt, EcsChildOf, oneof)) {
                     if (oneof == rel) {
-                        ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                        return flecs_asprintf(
                             "cannot use '%s' as target in pair '%s': "
                             "relationship '%s' has the OneOf trait and '%s' "
                             "is not a child of '%s'",
                                 flecs_errstr(ecs_get_path(world, tgt)),
-                                flecs_errstr_1(ecs_id_str(world, cr->id)),
+                                flecs_errstr_1(ecs_id_str(world, id)),
                                 flecs_errstr_2(ecs_get_path(world, rel)),
                                 flecs_errstr_3(ecs_get_path(world, tgt)),
                                 flecs_errstr_4(ecs_get_path(world, rel)));
                     } else {
-                        ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                        return flecs_asprintf(
                             "cannot use '%s' as target in pair '%s': "
                             "relationship '%s' has (OneOf, %s) and '%s' "
                             "is not a child of '%s'",
                                 flecs_errstr(ecs_get_path(world, tgt)),
-                                flecs_errstr_1(ecs_id_str(world, cr->id)),
+                                flecs_errstr_1(ecs_id_str(world, id)),
                                 flecs_errstr_2(ecs_get_path(world, rel)),
                                 flecs_errstr_3(ecs_get_path(world, oneof)),
                                 flecs_errstr_4(ecs_get_path(world, tgt)),
@@ -225,34 +226,28 @@ int flecs_check_constraint_traits(
 
             /* Check if we're not trying to inherit from a final target */
             if (rel == EcsIsA && ecs_has_id(world, tgt, EcsFinal)) {
-                ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                return flecs_asprintf(
                     "cannot add '(IsA, %s)': '%s' has the Final trait",
                         flecs_errstr(ecs_get_path(world, tgt)),
                         flecs_errstr_1(ecs_get_path(world, tgt)));
             }
         }
-    } else {
-        bool is_tgt = false;
-        if (ecs_has_id(world, rel, EcsRelationship) ||
-            (is_tgt = ecs_has_id(world, rel, EcsTarget)))
-        {
-            if (is_tgt) {
-                ecs_throw(ECS_CONSTRAINT_VIOLATED,
-                    "cannot use '%s' by itself: it has the Target trait and "
-                    "must be used in pair with relationship",
-                        flecs_errstr(ecs_get_path(world, rel)));
-            } else {
-                ecs_throw(ECS_CONSTRAINT_VIOLATED,
-                    "cannot use '%s' by itself: it has the Relationship trait "
-                    "and must be used in pair with target",
-                        flecs_errstr(ecs_get_path(world, rel)));
-            }
+    } else if (!ECS_HAS_ID_FLAG(id, PAIR)) {
+        ecs_entity_t rel = id & ECS_COMPONENT_MASK;
+        if (ecs_has_id(world, rel, EcsRelationship)) {
+            return flecs_asprintf(
+                "cannot use '%s' by itself: it has the Relationship trait "
+                "and must be used in pair with target",
+                    flecs_errstr(ecs_get_path(world, rel)));
+        } else if (ecs_has_id(world, rel, EcsTarget)) {
+            return flecs_asprintf(
+                "cannot use '%s' by itself: it has the Target trait and "
+                "must be used in pair with relationship",
+                    flecs_errstr(ecs_get_path(world, rel)));
         }
     }
 
-    return 0;
-error:
-    return -1;
+    return NULL;
 }
 #endif
 
