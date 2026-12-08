@@ -1628,3 +1628,82 @@ void Sparse_ecs_field_on_sparse_up(void) {
     test_expect_abort();
     ecs_field(&it, Position, 0);
 }
+
+void Sparse_cached_wildcard_w_dont_fragment_2_tables(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Frag);
+    ecs_add_id(world, Frag, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, Frag);
+    ecs_entity_t e2 = ecs_new_w(world, Bar);
+    ecs_add(world, e2, Frag);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*",
+        .cache_kind = EcsQueryCacheAll
+    });
+    test_assert(q != NULL);
+
+    int32_t e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_assert(ecs_field_id(&it, 0) != Frag);
+        for (int32_t i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) {
+                test_uint(Foo, ecs_field_id(&it, 0));
+                e1_count ++;
+            }
+            if (it.entities[i] == e2) {
+                test_uint(Bar, ecs_field_id(&it, 0));
+                e2_count ++;
+            }
+        }
+    }
+    test_int(e1_count, 1);
+    test_int(e2_count, 1);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Sparse_wildcard_w_dont_fragment_table_only(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Frag);
+    ecs_add_id(world, Frag, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, Frag);
+    ecs_entity_t e2 = ecs_new_w(world, Bar);
+    ecs_add(world, e2, Frag);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*",
+        .flags = EcsQueryTableOnly,
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_assert(ecs_field_id(&it, 0) != Frag);
+        for (int32_t i = 0; i < it.count; i ++) {
+            e1_count += it.entities[i] == e1;
+            e2_count += it.entities[i] == e2;
+        }
+    }
+    test_int(e1_count, 1);
+    test_int(e2_count, 1);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
