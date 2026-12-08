@@ -3953,6 +3953,28 @@ void MemberTarget_var_written_member_neq_all_matches(void) {
     ecs_fini(world);
 }
 
+void MemberTarget_invalid_member_no_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+
+    ECS_TAG(world, Foo);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Movement.value", .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Foo, Movement.value", .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "?Movement.value", .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Movement.value($x)", .cache_kind = cache_kind }));
+
+    ecs_fini(world);
+}
+
 void MemberTarget_invalid_member_src_and_from(void) {
     ecs_world_t *world = ecs_mini();
 

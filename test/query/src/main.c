@@ -2185,6 +2185,7 @@ void MemberTarget_var_written_member_eq_all_matches(void);
 void MemberTarget_var_written_member_wildcard(void);
 void MemberTarget_var_written_member_neq(void);
 void MemberTarget_var_written_member_neq_no_matches(void);
+void MemberTarget_invalid_member_no_target(void);
 void MemberTarget_var_written_member_neq_all_matches(void);
 void MemberTarget_invalid_member_src_and_from(void);
 void MemberTarget_this_member_var_zero_value_and_empty_table(void);
@@ -11666,6 +11667,10 @@ bake_test_case MemberTarget_testcases[] = {
     {
         "var_written_member_neq_no_matches",
         MemberTarget_var_written_member_neq_no_matches
+    },
+    {
+        "invalid_member_no_target",
+        MemberTarget_invalid_member_no_target
     },
     {
         "var_written_member_neq_all_matches",

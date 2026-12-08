@@ -3537,6 +3537,45 @@ void Rest_query_member_term_without_struct_parent(void) {
     ecs_fini(world);
 }
 
+void Rest_query_member_term_without_target(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    typedef struct {
+        ecs_entity_t tgt;
+        float v;
+    } RefC;
+
+    ECS_COMPONENT(world, RefC);
+
+    ecs_struct(world, {
+        .entity = ecs_id(RefC),
+        .members = {
+            { "tgt", ecs_id(ecs_entity_t) },
+            { "v", ecs_id(ecs_f32_t) }
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t t = ecs_entity(world, { .name = "t" });
+    ecs_entity_t e1 = ecs_entity(world, { .name = "e1" });
+    ecs_set(world, e1, RefC, {t, 1.5f});
+    ecs_entity_t e2 = ecs_entity(world, { .name = "e2" });
+    ecs_set(world, e2, RefC, {0, 0});
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/query?expr=RefC.tgt", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
