@@ -746,7 +746,8 @@
                 "query_value_pair_oneof_relationship",
                 "query_info_value_pair_target",
                 "shell_query_none_sparse_field",
-                "delete_component_invalid_pair"
+                "delete_component_invalid_pair",
+                "query_toggle_non_this_src"
             ]
         }, {
             "id": "Metrics",

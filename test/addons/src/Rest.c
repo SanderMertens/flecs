@@ -4987,3 +4987,40 @@ void Rest_delete_component_invalid_pair(void) {
 
     ecs_fini(world);
 }
+
+void Rest_query_toggle_non_this_src(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t tgl = ecs_entity(world, { .name = "Tgl" });
+    ecs_add_id(world, tgl, EcsCanToggle);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_id(world, e, tgl);
+    ecs_enable_id(world, e, tgl, false);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/query?expr=Tgl(*)", NULL, &reply));
+        test_int(reply.code, 200);
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_assert(reply_str != NULL);
+        ecs_os_free(reply_str);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/query?expr=Tgl(%24x)", NULL, &reply));
+        test_int(reply.code, 200);
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_assert(reply_str != NULL);
+        ecs_os_free(reply_str);
+    }
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

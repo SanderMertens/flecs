@@ -2779,6 +2779,10 @@ int flecs_term_finalize(
     ecs_term_t *term,
     ecs_query_validator_ctx_t *ctx);
 
+/* Is term ref wildcard */
+bool flecs_term_ref_is_wildcard(
+    ecs_term_ref_t *ref);
+
 /* Get name for term ref */
 const char* flecs_term_ref_var_name(
     ecs_term_ref_t *ref);
@@ -2796,10 +2800,6 @@ ecs_query_lbl_t flecs_itolbl(
 /* Convert integer to variable id */
 ecs_var_id_t flecs_itovar(
     int64_t val);
-
-/* Is term ref wildcard */
-bool flecs_term_ref_is_wildcard(
-    ecs_term_ref_t *ref);
 
 /* Does term have fixed id */
 bool flecs_term_is_fixed_id(
@@ -36405,18 +36405,6 @@ ecs_var_id_t flecs_itovar(int64_t val) {
     return flecs_ito(uint8_t, val);
 }
 
-bool flecs_term_ref_is_wildcard(
-    ecs_term_ref_t *ref)
-{
-    if ((ref->id & EcsIsVariable) && 
-        ((ECS_TERM_REF_ID(ref) == EcsWildcard) || (ECS_TERM_REF_ID(ref) == EcsAny))) 
-    {
-        return true;
-    }
-
-    return false;
-}
-
 bool flecs_term_is_fixed_id(
     ecs_query_t *q,
     ecs_term_t *term)
@@ -36802,6 +36790,18 @@ char* ecs_query_plans(
 }
 
 #endif // FLECS_QUERY_PLANS
+
+bool flecs_term_ref_is_wildcard(
+    ecs_term_ref_t *ref)
+{
+    if ((ref->id & EcsIsVariable) && 
+        ((ECS_TERM_REF_ID(ref) == EcsWildcard) || (ECS_TERM_REF_ID(ref) == EcsAny))) 
+    {
+        return true;
+    }
+
+    return false;
+}
 
 const char* flecs_term_ref_var_name(
     ecs_term_ref_t *ref)
@@ -37897,10 +37897,11 @@ int flecs_term_finalize(
 
         /* Check if term has toggleable component */
         if (cr_flags & EcsIdCanToggle) {
-            /* If the term isn't matched on a #0 source */
-            if (term->src.id != EcsIsEntity) {
+            /* If the term isn't matched on a #0 or wildcard source */
+            if (term->src.id != EcsIsEntity &&
+                !flecs_term_ref_is_wildcard(&term->src))
+            {
                 term->flags_ |= EcsTermIsToggle;
-
             }
         }
 
@@ -91780,7 +91781,8 @@ void flecs_query_src_set_range(
     ecs_var_t *var = &ctx->vars[src];
     
     var->entity = 0;
-    ecs_assert(var->range.table == range->table, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var->range.table == range->table ||
+        ctx->query_vars[src].kind != EcsVarTable, ECS_INTERNAL_ERROR, NULL);
     var->range = *range;
 
     if (ctx->query_vars[src].kind != EcsVarTable) {    

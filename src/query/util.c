@@ -94,18 +94,6 @@ ecs_var_id_t flecs_itovar(int64_t val) {
     return flecs_ito(uint8_t, val);
 }
 
-bool flecs_term_ref_is_wildcard(
-    ecs_term_ref_t *ref)
-{
-    if ((ref->id & EcsIsVariable) && 
-        ((ECS_TERM_REF_ID(ref) == EcsWildcard) || (ECS_TERM_REF_ID(ref) == EcsAny))) 
-    {
-        return true;
-    }
-
-    return false;
-}
-
 bool flecs_term_is_fixed_id(
     ecs_query_t *q,
     ecs_term_t *term)
@@ -491,6 +479,18 @@ char* ecs_query_plans(
 }
 
 #endif // FLECS_QUERY_PLANS
+
+bool flecs_term_ref_is_wildcard(
+    ecs_term_ref_t *ref)
+{
+    if ((ref->id & EcsIsVariable) && 
+        ((ECS_TERM_REF_ID(ref) == EcsWildcard) || (ECS_TERM_REF_ID(ref) == EcsAny))) 
+    {
+        return true;
+    }
+
+    return false;
+}
 
 const char* flecs_term_ref_var_name(
     ecs_term_ref_t *ref)

@@ -697,6 +697,7 @@ void Rest_query_value_pair_oneof_relationship(void);
 void Rest_query_info_value_pair_target(void);
 void Rest_shell_query_none_sparse_field(void);
 void Rest_delete_component_invalid_pair(void);
+void Rest_query_toggle_non_this_src(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3405,6 +3406,10 @@ bake_test_case Rest_testcases[] = {
     {
         "delete_component_invalid_pair",
         Rest_delete_component_invalid_pair
+    },
+    {
+        "query_toggle_non_this_src",
+        Rest_query_toggle_non_this_src
     }
 };
 
@@ -3889,7 +3894,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        151,
+        152,
         Rest_testcases
     },
     {
