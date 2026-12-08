@@ -238,7 +238,7 @@ void flecs_query_var_set_entity(
     var->entity = entity;
 }
 
-void flecs_query_set_vars_w_var_refs(
+bool flecs_query_set_vars_w_var_refs(
     const ecs_query_op_t *op,
     ecs_id_t id,
     const ecs_query_run_ctx_t *ctx)
@@ -261,10 +261,16 @@ void flecs_query_set_vars_w_var_refs(
     if (flags_2nd & EcsQueryIsVar) {
         ecs_var_id_t var = op->second.var;
         if (op->written & (1ull << var)) {
+            if (ECS_IS_VALUE_PAIR(id)) {
+                return false;
+            }
+
             flecs_query_var_set_entity(
                 op, var, ecs_get_alive(ctx->world, ECS_PAIR_SECOND(id)), ctx);
         }
     }
+
+    return true;
 }
 
 ecs_table_range_t flecs_get_ref_range(
@@ -379,7 +385,7 @@ static ecs_id_t flecs_query_it_set_id(
     return it->ids[field_index] = table->type.array[column];
 }
 
-void flecs_query_set_match(
+bool flecs_query_set_match(
     const ecs_query_op_t *op,
     ecs_table_t *table,
     int32_t column,
@@ -387,7 +393,7 @@ void flecs_query_set_match(
 {
     int32_t field_index = op->field_index;
     if (field_index == -1 || column == -1) {
-        return;
+        return true;
     }
 
     ecs_iter_t *it = ctx->it;
@@ -396,7 +402,7 @@ void flecs_query_set_match(
     const ecs_table_record_t *tr = &table->_->records[column];
     flecs_query_it_set_tr(it, field_index, tr);
     ecs_id_t matched = flecs_query_it_set_id(it, table, field_index, tr->index);
-    flecs_query_set_vars(op, matched, ctx);
+    return flecs_query_set_vars(op, matched, ctx);
 }
 
 void flecs_query_set_trav_match(

@@ -88,22 +88,20 @@ void flecs_query_var_set_entity(
     ecs_entity_t entity,
     const ecs_query_run_ctx_t *ctx);
 
-void flecs_query_set_vars_w_var_refs(
+bool flecs_query_set_vars_w_var_refs(
     const ecs_query_op_t *op,
     ecs_id_t id,
     const ecs_query_run_ctx_t *ctx);
 
 static inline
-void flecs_query_set_vars(
+bool flecs_query_set_vars(
     const ecs_query_op_t *op,
     ecs_id_t id,
     const ecs_query_run_ctx_t *ctx)
 {
-    if (op->flags & ((EcsQueryIsVar << EcsQueryFirst)|
-        (EcsQueryIsVar << EcsQuerySecond)))
-    {
+    return !(op->flags & ((EcsQueryIsVar << EcsQueryFirst)|
+        (EcsQueryIsVar << EcsQuerySecond))) ||
         flecs_query_set_vars_w_var_refs(op, id, ctx);
-    }
 }
 
 ecs_table_range_t flecs_get_ref_range(
@@ -135,7 +133,7 @@ void flecs_query_it_set_tr(
     int32_t field_index,
     const ecs_table_record_t *tr);
 
-void flecs_query_set_match(
+bool flecs_query_set_match(
     const ecs_query_op_t *op,
     ecs_table_t *table,
     int32_t column,
@@ -393,7 +391,7 @@ bool flecs_query_up_parent_next(
     ecs_trav_up_t *up,
     bool *found);
 
-void flecs_query_up_set_fields(
+bool flecs_query_up_set_fields(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
     const ecs_query_up_ctx_t *op_ctx,

@@ -5751,3 +5751,25 @@ void Rest_query_row_field_sparse_mismatch_derived_component(void) {
 
     ecs_fini(world);
 }
+
+void Rest_query_pair_target_var_value_pair(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, ecs_value_pair(Rel, 100000));
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=(Rel%2C%20%24x)%2C%20!Bar(%24x)", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

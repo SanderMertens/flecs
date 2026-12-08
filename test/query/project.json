@@ -1168,7 +1168,9 @@
                 "var_first_any_src_skips_id_flags",
                 "set_var_on_query_without_terms",
                 "cond_written_var_as_src_after_optional",
-                "not_scope_written_var_as_src_after_scope"
+                "not_scope_written_var_as_src_after_scope",
+                "pair_tgt_var_skip_value_pair",
+                "pair_tgt_var_skip_value_pair_written_this"
             ]
         }, {
             "id": "Operators",
@@ -1432,7 +1434,8 @@
                 "transitive_cycle",
                 "this_src_value_pair",
                 "this_src_value_pair_w_id",
-                "isa_this_src_value_pair"
+                "isa_this_src_value_pair",
+                "this_src_tgt_var_skip_value_pair"
             ]
         }, {
             "id": "ComponentInheritance",
@@ -1851,7 +1854,8 @@
                 "this_up_isa_inherited_value_pair",
                 "this_written_up_cycle",
                 "this_written_up_cycle_w_match",
-                "up_trav_and_isa_same_table"
+                "up_trav_and_isa_same_table",
+                "up_pair_tgt_var_skip_value_pair"
             ]
         }, {
             "id": "Cascade",
@@ -3075,7 +3079,9 @@
                 "wildcard_pair_childof_wildcard",
                 "not_childof_self_up_parent_wo_value",
                 "up_parent_wo_value",
-                "childof_up_grandparent_wo_value"
+                "childof_up_grandparent_wo_value",
+                "up_pair_tgt_var_skip_value_pair",
+                "optional_up_pair_tgt_var_skip_value_pair"
             ]
         }, {
             "id": "OrderBy",

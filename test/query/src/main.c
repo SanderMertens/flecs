@@ -1139,6 +1139,8 @@ void Variables_var_first_any_src_skips_id_flags(void);
 void Variables_set_var_on_query_without_terms(void);
 void Variables_cond_written_var_as_src_after_optional(void);
 void Variables_not_scope_written_var_as_src_after_scope(void);
+void Variables_pair_tgt_var_skip_value_pair(void);
+void Variables_pair_tgt_var_skip_value_pair_written_this(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -1396,6 +1398,7 @@ void Transitive_transitive_cycle(void);
 void Transitive_this_src_value_pair(void);
 void Transitive_this_src_value_pair_w_id(void);
 void Transitive_isa_this_src_value_pair(void);
+void Transitive_this_src_tgt_var_skip_value_pair(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_setup(void);
@@ -1794,6 +1797,7 @@ void Traversal_this_up_isa_inherited_value_pair(void);
 void Traversal_this_written_up_cycle(void);
 void Traversal_this_written_up_cycle_w_match(void);
 void Traversal_up_trav_and_isa_same_table(void);
+void Traversal_up_pair_tgt_var_skip_value_pair(void);
 
 // Testsuite 'Cascade'
 void Cascade_parent_cascade(void);
@@ -2985,6 +2989,8 @@ void NonFragmentingChildOf_wildcard_pair_childof_wildcard(void);
 void NonFragmentingChildOf_not_childof_self_up_parent_wo_value(void);
 void NonFragmentingChildOf_up_parent_wo_value(void);
 void NonFragmentingChildOf_childof_up_grandparent_wo_value(void);
+void NonFragmentingChildOf_up_pair_tgt_var_skip_value_pair(void);
+void NonFragmentingChildOf_optional_up_pair_tgt_var_skip_value_pair(void);
 
 // Testsuite 'OrderBy'
 void OrderBy_sort_by_component(void);
@@ -7609,6 +7615,14 @@ bake_test_case Variables_testcases[] = {
     {
         "not_scope_written_var_as_src_after_scope",
         Variables_not_scope_written_var_as_src_after_scope
+    },
+    {
+        "pair_tgt_var_skip_value_pair",
+        Variables_pair_tgt_var_skip_value_pair
+    },
+    {
+        "pair_tgt_var_skip_value_pair_written_this",
+        Variables_pair_tgt_var_skip_value_pair_written_this
     }
 };
 
@@ -8623,6 +8637,10 @@ bake_test_case Transitive_testcases[] = {
     {
         "isa_this_src_value_pair",
         Transitive_isa_this_src_value_pair
+    },
+    {
+        "this_src_tgt_var_skip_value_pair",
+        Transitive_this_src_tgt_var_skip_value_pair
     }
 };
 
@@ -10179,6 +10197,10 @@ bake_test_case Traversal_testcases[] = {
     {
         "up_trav_and_isa_same_table",
         Traversal_up_trav_and_isa_same_table
+    },
+    {
+        "up_pair_tgt_var_skip_value_pair",
+        Traversal_up_pair_tgt_var_skip_value_pair
     }
 };
 
@@ -14878,6 +14900,14 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "childof_up_grandparent_wo_value",
         NonFragmentingChildOf_childof_up_grandparent_wo_value
+    },
+    {
+        "up_pair_tgt_var_skip_value_pair",
+        NonFragmentingChildOf_up_pair_tgt_var_skip_value_pair
+    },
+    {
+        "optional_up_pair_tgt_var_skip_value_pair",
+        NonFragmentingChildOf_optional_up_pair_tgt_var_skip_value_pair
     }
 };
 
@@ -15584,7 +15614,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        240,
+        242,
         Variables_testcases,
         1,
         Variables_params
@@ -15602,7 +15632,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        78,
+        79,
         Transitive_testcases
     },
     {
@@ -15636,7 +15666,7 @@ static bake_test_suite suites[] = {
         "Traversal",
         Traversal_setup,
         NULL,
-        190,
+        191,
         Traversal_testcases,
         1,
         Traversal_params
@@ -15709,7 +15739,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        371,
+        373,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

@@ -66,6 +66,10 @@ static void flecs_query_build_up_cache(
     bool is_root = root_column == -1;
 
     for (; i < end; i ++) {
+        if (ECS_IS_VALUE_PAIR(ids[i])) {
+            continue;
+        }
+
         ecs_entity_t second = ecs_pair_second(world, ids[i]);
         if (is_root) {
             root_column = i;
