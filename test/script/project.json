@@ -1331,7 +1331,8 @@
                 "disabled_script_creates_no_template_blocks",
                 "disable_script_keeps_other_script_blocks",
                 "delete_disabled_script_cancels_block",
-                "disabled_script_keeps_app_tasks"
+                "disabled_script_keeps_app_tasks",
+                "error_assign_unresolved_entity"
             ]
         }, {
             "id": "Input",
