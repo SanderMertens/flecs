@@ -820,7 +820,7 @@ static int EcsScript_serialize(
 void FlecsScriptImport(
     ecs_world_t *world)
 {
-    ecs_assert(FLECS_SCRIPT_VECTOR_FUNCTION_COUNT == EcsPrimitiveKindLast,
+    ecs_assert(FLECS_SCRIPT_VECTOR_FUNCTION_COUNT == EcsPrimitiveKindLast + 1,
         ECS_INTERNAL_ERROR, NULL);
 
     ECS_MODULE(world, FlecsScript);

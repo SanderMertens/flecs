@@ -15714,3 +15714,31 @@ void Expr_equality_on_custom_primitive(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_vector_func_w_id_arg(void) {
+    ecs_world_t *world = ecs_init();
+
+    int32_t ctx = 0;
+    ecs_entity_t func = ecs_function(world, {
+        .name = "sum",
+        .return_type = ecs_id(ecs_f64_t),
+        .params = {
+            { "v", EcsScriptVectorType },
+        },
+        .vector_callbacks = {
+            [EcsF64] = fn_sum_f64
+        },
+        .ctx = &ctx
+    });
+
+    test_assert(func != 0);
+
+    const char *expr =
+    HEAD "const x: flecs.meta.id = flecs"
+    LINE "const r = sum(x)";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
