@@ -1177,6 +1177,10 @@ static int flecs_query_finalize_terms(
         nodata_term |= other_type;
 
         if ((term->flags_ & EcsTermIsMember) && !scope_nesting) {
+            if (!ECS_IS_PAIR(term->id)) {
+                flecs_query_validator_error(&ctx, "member term requires a target");
+                return -1;
+            }
             nodata_term = false;
         }
 
