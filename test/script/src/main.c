@@ -862,6 +862,7 @@ void Eval_component_larger_than_stack(void);
 void Eval_set_component_size_in_use(void);
 void Eval_add_relationship_as_tag(void);
 void Eval_eval_function_deleted_after_parse(void);
+void Eval_eval_module_deleted_after_parse(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8389,6 +8390,10 @@ bake_test_case Eval_testcases[] = {
     {
         "eval_function_deleted_after_parse",
         Eval_eval_function_deleted_after_parse
+    },
+    {
+        "eval_module_deleted_after_parse",
+        Eval_eval_module_deleted_after_parse
     }
 };
 
@@ -24706,7 +24711,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        852,
+        853,
         Eval_testcases,
         1,
         Eval_params
