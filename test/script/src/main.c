@@ -4680,6 +4680,7 @@ void Command_multi_command_history(void);
 void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
+void Command_query_derived_component(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23426,6 +23427,10 @@ bake_test_case Command_testcases[] = {
     {
         "query_sparse",
         Command_query_sparse
+    },
+    {
+        "query_derived_component",
+        Command_query_derived_component
     }
 };
 
@@ -25240,7 +25245,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        162,
+        163,
         Command_testcases
     },
     {

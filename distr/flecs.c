@@ -130040,13 +130040,14 @@ static void flecs_command_query(
                         continue;
                     }
                 } else {
-                    ptr = ecs_field_w_size(&it, (size_t)size, f);
+                    ptr = ecs_base_field_w_size(&it, (size_t)size, f);
                     if (!ptr) {
                         continue;
                     }
 
                     if (ecs_field_is_self(&it, f)) {
-                        ptr = ECS_ELEM(ptr, size, i);
+                        ptr = ECS_ELEM(ptr,
+                            (ecs_size_t)ecs_field_stride(&it, f), i);
                     }
                 }
 

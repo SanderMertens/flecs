@@ -4835,7 +4835,8 @@
                 "multi_command_history",
                 "multi_command_history_errors_per_command",
                 "multi_command_help",
-                "query_sparse"
+                "query_sparse",
+                "query_derived_component"
             ]
         }, {
             "id": "CommandResource",

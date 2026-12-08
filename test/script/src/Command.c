@@ -4519,6 +4519,32 @@ void Command_query_sparse(void) {
     ecs_fini(world);
 }
 
+void Command_query_derived_component(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script_run(world, NULL,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Position3 : Position(z: f32)"
+        LINE "a { Position: {1, 2} }"
+        LINE "b { Position3: {x: 3, y: 4, z: 5} }"
+        LINE "c { Position3: {x: 6, y: 7, z: 8} }", NULL);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "query Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
+    test_str(str, "[{entity: a, fields: [{id: Position, value: "
+        "{Position: {x: 1, y: 2}}}]}, {entity: b, fields: [{id: Position3, value: "
+        "{Position3: {x: 3, y: 4, z: 5}}}]}, {entity: c, fields: [{id: Position3, value: "
+        "{Position3: {x: 6, y: 7, z: 8}}}]}]");
+    ecs_os_free(str);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
 void Command_script_get(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
