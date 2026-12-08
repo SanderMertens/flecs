@@ -1822,7 +1822,10 @@ static int flecs_script_eval_module(
     ecs_script_eval_visitor_t *v,
     ecs_script_module_t *node)
 {
-    ecs_assert(node->eval != 0, ECS_INTERNAL_ERROR, NULL);
+    if (!ecs_is_alive(v->world, node->eval)) {
+        flecs_script_eval_error(v, node, "module '%s' was deleted", node->name);
+        return -1;
+    }
     v->module = node->eval;
     v->parent = node->eval;
     return 0;
