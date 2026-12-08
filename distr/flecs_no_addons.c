@@ -34219,9 +34219,6 @@ static bool posix_time_initialized;
 
 #if defined(__APPLE__) && defined(__MACH__)
 static mach_timebase_info_data_t posix_osx_timebase;
-static uint64_t posix_time_start;
-#else
-static uint64_t posix_time_start;
 #endif
 
 static void posix_time_setup(void) {
@@ -34233,11 +34230,6 @@ static void posix_time_setup(void) {
 
     #if defined(__APPLE__) && defined(__MACH__)
         mach_timebase_info(&posix_osx_timebase);
-        posix_time_start = mach_absolute_time();
-    #else
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        posix_time_start = (uint64_t)ts.tv_sec*1000000000 + (uint64_t)ts.tv_nsec; 
     #endif
 }
 
