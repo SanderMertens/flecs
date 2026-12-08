@@ -650,6 +650,7 @@ void Rest_query_cache_many_up_traversals(void);
 void Rest_query_member_term_without_struct_parent(void);
 void Rest_query_member_term_without_target(void);
 void Rest_put_component_value_dtor_illegal(void);
+void Rest_query_member_optional_any_target(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3170,6 +3171,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_value_dtor_illegal",
         Rest_put_component_value_dtor_illegal
+    },
+    {
+        "query_member_optional_any_target",
+        Rest_query_member_optional_any_target
     }
 };
 
@@ -3654,7 +3659,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        105,
+        106,
         Rest_testcases
     },
     {

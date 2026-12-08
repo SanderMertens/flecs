@@ -2191,6 +2191,8 @@ void MemberTarget_invalid_member_src_and_from(void);
 void MemberTarget_this_member_var_zero_value_and_empty_table(void);
 void MemberTarget_scope_member_var_src_detect_changes(void);
 void MemberTarget_invalid_member_no_parent(void);
+void MemberTarget_this_member_eq_optional_any(void);
+void MemberTarget_this_written_member_eq_optional_any(void);
 
 // Testsuite 'Toggle'
 void Toggle_setup(void);
@@ -11691,6 +11693,14 @@ bake_test_case MemberTarget_testcases[] = {
     {
         "invalid_member_no_parent",
         MemberTarget_invalid_member_no_parent
+    },
+    {
+        "this_member_eq_optional_any",
+        MemberTarget_this_member_eq_optional_any
+    },
+    {
+        "this_written_member_eq_optional_any",
+        MemberTarget_this_written_member_eq_optional_any
     }
 };
 
@@ -15438,7 +15448,7 @@ static bake_test_suite suites[] = {
         "MemberTarget",
         MemberTarget_setup,
         NULL,
-        67,
+        70,
         MemberTarget_testcases,
         1,
         MemberTarget_params
