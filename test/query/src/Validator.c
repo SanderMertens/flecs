@@ -4431,3 +4431,35 @@ void Validator_validate_value_pair_any_target(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_or_different_types_component_tag(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .oper = EcsOr }, { Foo }}
+    });
+
+    test_assert(q != NULL);
+    test_int(q->term_count, 2);
+    test_int(q->field_count, 1);
+
+    test_assert(q->ids[0] == 0);
+    test_int(q->sizes[0], 0);
+    test_assert(!(q->data_fields & 1));
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {10, 20});
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

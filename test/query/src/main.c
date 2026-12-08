@@ -181,6 +181,7 @@ void Validator_validate_unresolved_by_name_not_pred(void);
 void Validator_validate_oneof_invalid_target_w_terms(void);
 void Validator_validate_value_pair_wildcard_target(void);
 void Validator_validate_value_pair_any_target(void);
+void Validator_validate_or_different_types_component_tag(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -3763,6 +3764,10 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_value_pair_any_target",
         Validator_validate_value_pair_any_target
+    },
+    {
+        "validate_or_different_types_component_tag",
+        Validator_validate_or_different_types_component_tag
     }
 };
 
@@ -15236,7 +15241,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        172,
+        173,
         Validator_testcases
     },
     {
