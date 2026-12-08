@@ -523,6 +523,60 @@ jobs:
       - name: build flecs
         run: ${{ matrix.compiler }} distr/flecs.c --shared -fPIC -pedantic -Wall -Wextra -Wno-unused-parameter -Werror -Wshadow -Wconversion -Wno-missing-field-initializers
 
+  build-fedora:
+    needs: build-linux
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { cc: gcc, cxx: g++ }
+          - { cc: clang, cxx: clang++ }
+
+    env:
+      CC: ${{ matrix.target.cc }}
+      CXX: ${{ matrix.target.cxx }}
+      WARNING_FLAGS: -pedantic -Wall -Wextra -Wno-unused-parameter -Werror -Wshadow -Wconversion -Wno-missing-field-initializers
+
+    steps:
+      - name: install compiler
+        run: dnf install -y gcc gcc-c++ clang make git
+
+      - uses: actions/checkout@v4
+
+      - name: build amalgamated (shared)
+        run: |
+          $CC distr/flecs.c --shared -fPIC $WARNING_FLAGS -O0 -o libflecs.so
+          $CC distr/flecs.c --shared -fPIC $WARNING_FLAGS -O2 -o libflecs.so
+
+      - name: build amalgamated (static)
+        run: |
+          $CC -c distr/flecs.c $WARNING_FLAGS -O0 -o flecs.o
+          $CC -c distr/flecs.c $WARNING_FLAGS -O2 -o flecs.o
+          $CC -c distr/flecs.c $WARNING_FLAGS -O2 -DNDEBUG -o flecs.o
+
+      - name: install bake
+        run: |
+          git clone https://github.com/SanderMertens/bake
+          make -C bake/build-$(uname)
+          bake/bake setup
+
+      - name: build flecs (debug)
+        run: |
+          ~/bake/bake --strict --cfg debug
+
+      - name: build flecs (release)
+        run: |
+          ~/bake/bake --strict --cfg release
+
+      - name: build examples (release)
+        run: |
+          ~/bake/bake examples/c --strict --cfg release
+          ~/bake/bake examples/cpp --strict --cfg release
+          ~/bake/bake examples/os_api --strict --cfg release
+
   build-emscripten:
     needs: build-linux
     runs-on: ubuntu-latest
