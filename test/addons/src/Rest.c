@@ -3934,6 +3934,45 @@ void Rest_get_component_id_zero(void) {
     ecs_fini(world);
 }
 
+void Rest_query_named_dont_fragment_invalid_vars(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ECS_TAG(world, Frag);
+    ecs_add_id(world, Frag, EcsDontFragment);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add(world, e, Frag);
+
+    ecs_query_t *q = ecs_query(world, {
+        .entity = ecs_entity(world, { .name = "Q" }),
+        .expr = "Frag"
+    });
+    test_assert(q != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/query?name=Q", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    {
+        ecs_log_set_level(-4);
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET",
+            "/query?name=Q&vars=x:e", NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
