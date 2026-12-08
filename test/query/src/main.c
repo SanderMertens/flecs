@@ -2402,6 +2402,8 @@ void Sparse_sparse_pair_second_after_query(void);
 void Sparse_sparse_after_or(void);
 void Sparse_ecs_field_on_sparse_self(void);
 void Sparse_ecs_field_on_sparse_up(void);
+void Sparse_cached_wildcard_w_dont_fragment_2_tables(void);
+void Sparse_wildcard_w_dont_fragment_table_only(void);
 
 // Testsuite 'DontFragment'
 void DontFragment_setup(void);
@@ -12519,6 +12521,14 @@ bake_test_case Sparse_testcases[] = {
     {
         "ecs_field_on_sparse_up",
         Sparse_ecs_field_on_sparse_up
+    },
+    {
+        "cached_wildcard_w_dont_fragment_2_tables",
+        Sparse_cached_wildcard_w_dont_fragment_2_tables
+    },
+    {
+        "wildcard_w_dont_fragment_table_only",
+        Sparse_wildcard_w_dont_fragment_table_only
     }
 };
 
@@ -15466,7 +15476,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        35,
+        37,
         Sparse_testcases,
         1,
         Sparse_params

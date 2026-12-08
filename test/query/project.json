@@ -2482,7 +2482,9 @@
                 "sparse_pair_second_after_query",
                 "sparse_after_or",
                 "ecs_field_on_sparse_self",
-                "ecs_field_on_sparse_up"
+                "ecs_field_on_sparse_up",
+                "cached_wildcard_w_dont_fragment_2_tables",
+                "wildcard_w_dont_fragment_table_only"
             ]
         }, {
             "id": "DontFragment",
