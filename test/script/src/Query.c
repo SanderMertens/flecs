@@ -1456,3 +1456,29 @@ void Query_query_stmt_in_interpolated_string_w_traversal(void) {
 
     ecs_fini(world);
 }
+
+void Query_self_up_traversal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTraversable);
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_add(world, parent, Foo);
+    ecs_entity(world, { .name = "child" });
+    ecs_add_pair(world, ecs_lookup(world, "child"), Rel, parent);
+
+    const char *expr =
+    HEAD "query q { Foo(self|up Rel) }"
+    LINE "for e in q {"
+    LINE "  \"m_{e.name()}\" {}"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    test_assert(ecs_lookup(world, "m_parent") != 0);
+    test_assert(ecs_lookup(world, "m_child") != 0);
+
+    ecs_fini(world);
+}

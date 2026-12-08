@@ -2032,6 +2032,7 @@ ecs_script_t* flecs_script_parse_init(
     ecs_script_impl_t *impl = flecs_script_impl(script);
 
     *parser = (ecs_parser_t){
+        .world = world,
         .name = script->name,
         .code = script->code,
         .pos = script->code,
