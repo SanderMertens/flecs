@@ -1335,6 +1335,13 @@
             },
             "setup": true,
             "testcases": [
+                "click_count_double",
+                "click_count_other_target",
+                "click_count_moved",
+                "click_count_other_button",
+                "click_count_timeout",
+                "click_count_zero_on_move",
+                "click_count_in_script",
                 "import",
                 "press",
                 "press_other_target",

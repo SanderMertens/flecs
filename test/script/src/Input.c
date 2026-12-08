@@ -5209,3 +5209,154 @@ void Input_click_not_lost_after_native_mut_var_modified(void) {
 
     ecs_fini(world);
 }
+
+void Input_click_count_double(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+    ecs_entity_t e = ecs_new(world);
+    EcsScriptMouseEvent last;
+
+    EcsScriptMouseEvent down = { .target = e, .screen_x = 10, .screen_y = 10, .buttons = 1 };
+    EcsScriptMouseEvent up = { .target = e, .screen_x = 10, .screen_y = 10 };
+
+    ecs_script_mouse_event(world, &down);
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 1);
+    ecs_script_mouse_event(world, &up);
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 1);
+
+    down.screen_x = 12;
+    ecs_script_mouse_event(world, &down);
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 2);
+    ecs_script_mouse_event(world, &up);
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 2);
+
+    ecs_script_mouse_event(world, &down);
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 3);
+    ecs_script_mouse_event(world, &up);
+
+    ecs_fini(world);
+}
+
+void Input_click_count_other_target(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_entity_t e2 = ecs_new(world);
+    EcsScriptMouseEvent last;
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e1, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e2, .buttons = 1 });
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 1);
+
+    ecs_fini(world);
+}
+
+void Input_click_count_moved(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+    ecs_entity_t e = ecs_new(world);
+    EcsScriptMouseEvent last;
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){
+        .target = e, .screen_x = 10, .buttons = 1 });
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 1);
+
+    ecs_fini(world);
+}
+
+void Input_click_count_other_button(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+    ecs_entity_t e = ecs_new(world);
+    EcsScriptMouseEvent last;
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){
+        .target = e, .button = 2, .buttons = 4 });
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 1);
+
+    ecs_fini(world);
+}
+
+void Input_click_count_timeout(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+    ecs_entity_t e = ecs_new(world);
+    EcsScriptMouseEvent last;
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e });
+    ecs_os_sleep(0, 600 * 1000 * 1000);
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 1);
+
+    ecs_fini(world);
+}
+
+void Input_click_count_zero_on_move(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+    ecs_entity_t e = ecs_new(world);
+    EcsScriptMouseEvent last;
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .screen_x = 1 });
+    test_assert(ecs_script_get_mouse_state(world, &last, NULL));
+    test_int(last.clicks, 0);
+
+    ecs_fini(world);
+}
+
+void Input_click_count_in_script(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t s = ecs_script(world, {
+        .code =
+        HEAD "using flecs.script"
+        LINE "template Widget {"
+        LINE "  mut double = 0"
+        LINE "  async {"
+        LINE "    while true {"
+        LINE "      const e = await on.click(this)"
+        LINE "      if e.clicks == 2 {"
+        LINE "        double = double + 1"
+        LINE "      }"
+        LINE "    }"
+        LINE "  }"
+        LINE "}"
+        LINE "Widget e",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_int(ecs_script_tasks_progress(world), 1);
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e, .buttons = 1 });
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){ .target = e });
+
+    ecs_entity_t mut = ecs_lookup(world, "Widget.mut");
+    test_assert(mut != 0);
+    const int64_t *count = ecs_get_id(world, e, mut);
+    test_assert(count != NULL);
+    test_int(*count, 1);
+
+    ecs_fini(world);
+}

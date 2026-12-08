@@ -16801,6 +16801,10 @@ extern "C" {
  * between children of an entity does not leave and enter the entity. Stopping
  * propagation does not affect enter and leave.
  *
+ * A press counts as one more in a row (clicks) when it is of the same button
+ * on the same target as the press before it, within 0.5 seconds and 4 units.
+ * Press, drag, release and click events carry the count of their press.
+ *
  * When a mouse button goes down, the focus moves to the target.
  */
 typedef struct EcsScriptMouseEvent {
@@ -16817,6 +16821,8 @@ typedef struct EcsScriptMouseEvent {
 
     int32_t button;    /**< Button that changed state: 0=left, 1=middle, 2=right. */
     uint32_t buttons;  /**< Bitmask of buttons that are held down. */
+    int32_t clicks;    /**< Set by the module: presses in a row of the button,
+                        * 2 for a double click, 0 while no button is held. */
 
     bool ctrl;         /**< Control key is held down. */
     bool shift;        /**< Shift key is held down. */

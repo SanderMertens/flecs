@@ -49,6 +49,11 @@ typedef struct EcsScriptInputState {
     uint32_t pressed_mask;      /* Buttons pressed by the last event */
     uint32_t released_mask;     /* Buttons released by the last event */
     ecs_entity_t pressed;       /* Entity that received the last press */
+    ecs_time_t press_time;      /* Time of the last press */
+    ecs_entity_t press_target;  /* Target of the last press */
+    float press_x, press_y;     /* Screen position of the last press */
+    int32_t press_button;       /* Button of the last press */
+    int32_t clicks;             /* Presses in a row of the last press */
     ecs_entity_t focus;         /* Receives keyboard events */
     ecs_entity_t hover;         /* Target of the last event */
     ecs_entity_t prev_hover;    /* Target of the event before that */
@@ -339,6 +344,33 @@ static ecs_script_event_result_t flecs_script_input_result(
     return result;
 }
 
+#define FLECS_SCRIPT_INPUT_CLICK_TIME (0.5)
+#define FLECS_SCRIPT_INPUT_CLICK_DIST (4.0f)
+
+/* Count a press as one more in a row, or as the first of a new row. */
+static void flecs_script_input_count_click(
+    EcsScriptInputState *state,
+    const EcsScriptMouseEvent *e)
+{
+    ecs_time_t now = {0}, prev = state->press_time;
+    float dx = e->screen_x - state->press_x;
+    float dy = e->screen_y - state->press_y;
+    ecs_os_get_time(&now);
+    double elapsed = ecs_time_to_double(ecs_time_sub(now, prev));
+    bool again = state->clicks && e->target == state->press_target &&
+        e->button == state->press_button &&
+        elapsed <= FLECS_SCRIPT_INPUT_CLICK_TIME &&
+        (dx * dx + dy * dy) <=
+            FLECS_SCRIPT_INPUT_CLICK_DIST * FLECS_SCRIPT_INPUT_CLICK_DIST;
+
+    state->clicks = again ? state->clicks + 1 : 1;
+    state->press_time = now;
+    state->press_target = e->target;
+    state->press_x = e->screen_x;
+    state->press_y = e->screen_y;
+    state->press_button = e->button;
+}
+
 ecs_script_event_result_t ecs_script_mouse_event(
     ecs_world_t *world,
     const EcsScriptMouseEvent *evt)
@@ -371,9 +403,11 @@ ecs_script_event_result_t ecs_script_mouse_event(
     }
 
     if (state->pressed_mask) {
+        flecs_script_input_count_click(state, &e);
         state->pressed = e.target;
     }
 
+    e.clicks = (e.buttons || state->released_mask) ? state->clicks : 0;
     state->last = e;
 
     EcsScriptMouseEvent leave = e;
@@ -714,6 +748,7 @@ void FlecsScriptInputImport(
             { .name = "delta_y", .type = ecs_id(ecs_f32_t) },
             { .name = "button", .type = ecs_id(ecs_i32_t) },
             { .name = "buttons", .type = ecs_id(ecs_u32_t) },
+            { .name = "clicks", .type = ecs_id(ecs_i32_t) },
             { .name = "ctrl", .type = ecs_id(ecs_bool_t) },
             { .name = "shift", .type = ecs_id(ecs_bool_t) },
             { .name = "alt", .type = ecs_id(ecs_bool_t) },
