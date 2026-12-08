@@ -75,6 +75,21 @@ static int flecs_expr_cast_to(
     return 0;
 }
 
+static int flecs_expr_check_copyable(
+    ecs_script_t *script,
+    ecs_expr_node_t *node)
+{
+    if (node->kind == EcsExprInitializer || !node->type_info ||
+        !(node->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
+    {
+        return 0;
+    }
+
+    flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
+        flecs_errstr(ecs_get_path(script->world, node->type)));
+    return -1;
+}
+
 static bool flecs_expr_is_serialized_fragment(
     ecs_world_t *world,
     ecs_entity_t type)
@@ -1167,7 +1182,9 @@ static int flecs_expr_anonymous_collection_visit_type(
     }
 
     for (i = 0; i < count; i ++) {
-        if (flecs_expr_cast_to(script, &elems[i].value, elem_type)) {
+        if (flecs_expr_cast_to(script, &elems[i].value, elem_type) ||
+            flecs_expr_check_copyable(script, elems[i].value))
+        {
             goto error;
         }
     }
@@ -1455,6 +1472,10 @@ static int flecs_expr_initializer_visit_type(
             if (flecs_expr_cast_to(script, &elem->value, elem_type)) {
                 goto error;
             }
+        }
+
+        if (flecs_expr_check_copyable(script, elem->value)) {
+            goto error;
         }
 
         if (!is_dynamic) {
@@ -4571,7 +4592,8 @@ int flecs_expr_visit_type(
 
     bool valid = !desc->type || cur.valid;
     return (flecs_expr_visit_type_priv(script, node_ptr, &cur, desc) ||
-        (!valid && (*node_ptr)->type != desc->type)) ? -1 : 0;
+        (!valid && (*node_ptr)->type != desc->type) ||
+        flecs_expr_check_copyable(script, *node_ptr)) ? -1 : 0;
 }
 
 #endif
