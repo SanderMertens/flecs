@@ -702,6 +702,10 @@
                 "query_member_term_without_target",
                 "put_component_value_dtor_illegal",
                 "query_member_optional_any_target",
+                "put_component_exclusive_pair_on_builtin_entity",
+                "delete_component_childof_from_core_module",
+                "delete_dont_fragment_component_from_builtin_entity",
+                "delete_dont_fragment_wildcard_pair_from_builtin_entity",
                 "put_component_childof_self",
                 "put_component_isa_self",
                 "query_cached_wildcard_dont_fragment",
@@ -717,7 +721,8 @@
                 "call_param_type_ctor_illegal",
                 "get_component_id_zero",
                 "query_named_dont_fragment_invalid_vars",
-                "disable_module_rest_without_server"
+                "disable_module_rest_without_server",
+                "delete_component_from_builtin_entity"
             ]
         }, {
             "id": "Metrics",
