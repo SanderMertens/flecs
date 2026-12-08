@@ -1151,6 +1151,7 @@ static int flecs_query_finalize_terms(
         q->ids[field] = other_type ? 0 : term->id;
         if (other_type) {
             q->sizes[field] = 0;
+            q->data_fields &= (ecs_termset_t)~(1llu << field);
         } else if (ti && (!cr || !ECS_HAS_RELATION(cr->id, EcsWildcard))) {
             q->sizes[field] = ti->size;
             q->ids[field] = cr ? cr->id : term->id;
@@ -1166,10 +1167,7 @@ static int flecs_query_finalize_terms(
             }
         }
 
-        if (!nodata_term && (term->flags_ & EcsTermIsOr)) {
-            nodata_term = other_type;
-            q->data_fields &= (ecs_termset_t)~(1llu << field);
-        }
+        nodata_term |= other_type;
 
         if ((term->flags_ & EcsTermIsMember) && !scope_nesting) {
             nodata_term = false;

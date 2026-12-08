@@ -185,7 +185,8 @@
                 "validate_unresolved_by_name_not_pred",
                 "validate_oneof_invalid_target_w_terms",
                 "validate_value_pair_wildcard_target",
-                "validate_value_pair_any_target"
+                "validate_value_pair_any_target",
+                "validate_or_different_types_component_tag"
             ]
         }, {
             "id": "Parser",
