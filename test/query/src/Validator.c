@@ -4463,3 +4463,72 @@ void Validator_validate_or_different_types_component_tag(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_and_from_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, and | Position"
+    });
+
+    test_assert(q != NULL);
+    test_int(q->field_count, 2);
+    test_uint(q->ids[1], ecs_id(Position));
+    test_int(q->sizes[1], 0);
+    test_assert(!(q->data_fields & (1u << 1)));
+    test_assert(!(q->read_fields & (1u << 1)));
+    test_assert(!(q->write_fields & (1u << 1)));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_validate_or_from_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, or | Position"
+    });
+
+    test_assert(q != NULL);
+    test_int(q->field_count, 2);
+    test_uint(q->ids[1], ecs_id(Position));
+    test_int(q->sizes[1], 0);
+    test_assert(!(q->data_fields & (1u << 1)));
+    test_assert(!(q->read_fields & (1u << 1)));
+    test_assert(!(q->write_fields & (1u << 1)));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_validate_not_from_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, not | Position"
+    });
+
+    test_assert(q != NULL);
+    test_int(q->field_count, 2);
+    test_uint(q->ids[1], ecs_id(Position));
+    test_int(q->sizes[1], 0);
+    test_assert(!(q->data_fields & (1u << 1)));
+    test_assert(!(q->read_fields & (1u << 1)));
+    test_assert(!(q->write_fields & (1u << 1)));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
