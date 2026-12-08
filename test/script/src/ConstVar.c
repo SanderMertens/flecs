@@ -802,3 +802,34 @@ void ConstVar_get_struct_from_stage(void) {
 
     ecs_fini(world);
 }
+
+void ConstVar_copy_string_and_set_from_json(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_string_t str = "hello";
+    ecs_entity_t v = ecs_const_var(world, {
+        .name = "v",
+        .type = ecs_id(ecs_string_t),
+        .value = &str
+    });
+    test_assert(v != 0);
+
+    ecs_entity_t c = ecs_clone(world, 0, v, true);
+    const EcsScriptConstVar *cv = ecs_get(world, c, EcsScriptConstVar);
+    test_assert(cv != NULL);
+    test_str(*(ecs_string_t*)cv->value.ptr, "hello");
+
+    ecs_entity_t e = ecs_new(world);
+    EcsScriptMutVar mv = {0};
+    test_assert(NULL != ecs_ptr_from_json(world, ecs_id(EcsScriptMutVar),
+        &mv, "{\"value\":{\"i32\":5}}", NULL));
+    ecs_set_ptr(world, e, EcsScriptMutVar, &mv);
+    ecs_value_fini(world, &mv.value);
+
+    const EcsScriptMutVar *ptr = ecs_get(world, e, EcsScriptMutVar);
+    test_assert(ptr != NULL);
+    test_uint(ptr->value.type, ecs_id(ecs_i32_t));
+    test_int(*(int32_t*)ptr->value.ptr, 5);
+
+    ecs_fini(world);
+}

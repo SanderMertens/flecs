@@ -164,28 +164,68 @@ void flecs_script_skip_unknown_warn(
         msg, name);
 }
 
+void flecs_script_line_index_init(
+    ecs_script_impl_t *impl)
+{
+    const char *code = impl->pub.code;
+    if (!code || impl->line_index_code == code) {
+        return;
+    }
+
+    if (impl->line_index_code) {
+        ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
+    }
+
+    ecs_vec_init_t(NULL, &impl->line_index, int32_t, 0);
+    ecs_vec_append_t(NULL, &impl->line_index, int32_t)[0] = 0;
+
+    const char *ptr;
+    for (ptr = code; ptr[0]; ptr ++) {
+        if (ptr[0] == '\n') {
+            ecs_vec_append_t(NULL, &impl->line_index, int32_t)[0] =
+                flecs_ito(int32_t, (ptr + 1) - code);
+        }
+    }
+
+    impl->line_index_code = code;
+    impl->line_index_len = flecs_ito(int32_t, ptr - code);
+}
+
 void flecs_script_pos_to_line_col(
-    const char *code,
+    ecs_script_impl_t *impl,
     const char *pos,
     int32_t *line,
     int32_t *column)
 {
+    const char *code = impl->pub.code;
     line[0] = 0;
     column[0] = 0;
-    if (!code || !pos || (pos < code) || (pos > &code[ecs_os_strlen(code)])) {
+
+    if (!code || !pos || pos < code) {
         return;
     }
 
-    const char *ptr, *line_start = code;
-    line[0] = 1;
-    for (ptr = code; ptr < pos; ptr ++) {
-        if (ptr[0] == '\n') {
-            line[0] ++;
-            line_start = ptr + 1;
+    flecs_script_line_index_init(impl);
+
+    int32_t offset = flecs_ito(int32_t, pos - code);
+    if (offset > impl->line_index_len) {
+        return;
+    }
+
+    const int32_t *starts = ecs_vec_first(&impl->line_index);
+    int32_t low = 0, high = ecs_vec_count(&impl->line_index) - 1;
+
+    while (low < high) {
+        int32_t mid = low + ((high - low + 1) / 2);
+        if (starts[mid] <= offset) {
+            low = mid;
+        } else {
+            high = mid - 1;
         }
     }
 
-    column[0] = flecs_ito(int32_t, pos - line_start) + 1;
+    line[0] = low + 1;
+    column[0] = (offset - starts[low]) + 1;
 }
 
 void flecs_script_unresolved_ref_add(
@@ -198,7 +238,7 @@ void flecs_script_unresolved_ref_add(
         NULL, &impl->unresolved_refs, ecs_script_unresolved_ref_t);
     ref->name = name;
     ref->kind = kind;
-    flecs_script_pos_to_line_col(impl->pub.code, pos, &ref->line, &ref->column);
+    flecs_script_pos_to_line_col(impl, pos, &ref->line, &ref->column);
     ref->offset = ref->line ? (int32_t)(pos - impl->pub.code) : -1;
 }
 
@@ -207,10 +247,11 @@ void ecs_script_clear(
     ecs_entity_t script,
     ecs_entity_t instance)
 {
+    ecs_check(!instance || ecs_is_alive(world, instance),
+        ECS_INVALID_PARAMETER, "script instance is not alive");
     if (!instance) {
         flecs_delete_with(world, ecs_pair_t(EcsScript, script), true);
     } else {
-        ecs_assert(ecs_is_alive(world, instance), ECS_INTERNAL_ERROR, NULL);
         ecs_vec_t to_delete = {0};
         ecs_vec_init_t(&world->allocator, &to_delete, ecs_entity_t, 0);
 
@@ -245,6 +286,8 @@ void ecs_script_clear(
 
         ecs_vec_fini_t(&world->allocator, &to_delete, ecs_entity_t);
     }
+error:
+    return;
 }
 
 int ecs_script_run_w_desc(
@@ -278,7 +321,7 @@ int ecs_script_run_file_w_desc(
     const char *filename,
     const ecs_script_eval_desc_t *desc)
 {
-    char *script = flecs_load_from_file(filename);
+    char *script = flecs_load_from_file(filename, NULL);
     if (!script) {
         return -1;
     }
@@ -311,6 +354,9 @@ void ecs_script_free(
         flecs_script_ir_free(impl->ir);
         impl->ir = NULL;
         flecs_script_edit_cache_fini(impl);
+        if (impl->line_index_code) {
+            ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
+        }
         flecs_script_visit_free(script);
         flecs_expr_visit_free(script, impl->expr);
         ecs_vec_fini_t(NULL, &impl->refs, ecs_script_ref_t);
@@ -407,7 +453,6 @@ static int flecs_script_update_parse(
     ecs_entity_t e,
     ecs_entity_t instance,
     const char *code,
-    ecs_script_t *parsed,
     bool push_undo)
 {
     EcsScript *s = ecs_ensure(world, e, EcsScript);
@@ -419,9 +464,6 @@ static int flecs_script_update_parse(
                 template_name), NULL);
         ecs_err("%s", s->error);
         ecs_os_free(template_name);
-        if (parsed) {
-            ecs_script_free(parsed);
-        }
         return -1;
     }
 
@@ -434,18 +476,18 @@ static int flecs_script_update_parse(
     ecs_os_free(s->error);
     s->error = NULL;
 
-    if (s->script) {
+    ecs_script_t *old = s->script;
+    s->script = NULL;
+    if (old) {
 #ifdef FLECS_SCRIPT_ASYNC
-        flecs_script_async_tasks_free(
-            &flecs_script_impl(s->script)->async_tasks);
+        flecs_script_async_tasks_free(&flecs_script_impl(old)->async_tasks);
 #endif
-        ecs_script_free(s->script);
+        ecs_script_free(old);
+        s = ecs_ensure(world, e, EcsScript);
     }
 
     flecs_script_runtime_error_reset(flecs_script_runtime_get(world));
-    if (!parsed) {
-        parsed = flecs_script_update_parse_code(world, e, code);
-    }
+    ecs_script_t *parsed = flecs_script_update_parse_code(world, e, code);
 
     s->script = parsed;
     if (!parsed) {
@@ -518,7 +560,6 @@ static int flecs_script_update_impl(
     ecs_entity_t instance,
     const char *code,
     ecs_script_runtime_t *eval_runtime,
-    bool preparse,
     bool push_undo)
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -534,33 +575,12 @@ static int flecs_script_update_impl(
         world = real_world;
     }
 
-    /* Parse the new version before anything in the world is deleted, so a
-     * script that does not parse leaves the previous version in place. */
-    ecs_script_t *preparsed = NULL;
-    if (preparse) {
-        preparsed = flecs_script_update_parse_code(world, e, code);
-        if (!preparsed) {
-            result = -1;
-            goto done;
-        }
-    }
-
     const char *name = ecs_get_name(world, e);
-    if (flecs_script_update_parse(
-        world, e, instance, code, preparsed, push_undo))
+    if (flecs_script_update_parse(world, e, instance, code, push_undo))
     {
         result = -1;
         goto done;
     }
-
-    ecs_script_clear(world, e, instance);
-
-#ifdef FLECS_DEBUG
-    {
-        ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
-        ecs_assert(!ecs_iter_is_true(&it), ECS_INTERNAL_ERROR, NULL);
-    }
-#endif
 
     EcsScript *s = ecs_ensure(world, e, EcsScript);
 
@@ -571,6 +591,15 @@ static int flecs_script_update_impl(
 
     ecs_script_eval_result_t eval_result = {0};
     ecs_script_eval_desc_t eval_desc = { .runtime = eval_runtime, .ir = s->ir };
+
+    ecs_script_clear(world, e, instance);
+
+#ifdef FLECS_DEBUG
+    {
+        ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
+        ecs_assert(!ecs_iter_is_true(&it), ECS_INTERNAL_ERROR, NULL);
+    }
+#endif
     int32_t missing_start = flecs_script_missing_component_push(world);
     int eval_result_code = flecs_script_eval(parsed, &eval_desc,
         flecs_script_tag(e, instance), UINT64_MAX, &eval_result);
@@ -616,7 +645,7 @@ int flecs_script_update(
     ecs_script_runtime_t *eval_runtime)
 {
     return flecs_script_update_impl(
-        world, e, instance, code, eval_runtime, false, true);
+        world, e, instance, code, eval_runtime, true);
 }
 
 int ecs_script_update(
@@ -625,7 +654,12 @@ int ecs_script_update(
     ecs_entity_t instance,
     const char *code)
 {
+    ecs_check(!instance || ecs_is_alive(world, instance),
+        ECS_INVALID_PARAMETER, "script instance is not alive");
+    ecs_check(code != NULL, ECS_INVALID_PARAMETER, "script has no code");
     return flecs_script_update(world, e, instance, code, NULL);
+error:
+    return -1;
 }
 
 int ecs_script_reload(
@@ -649,7 +683,7 @@ int ecs_script_reload(
             goto error;
         }
 
-        file_code = flecs_load_from_file(s->filename);
+        file_code = flecs_load_from_file(s->filename, NULL);
         if (!file_code) {
             goto error;
         }
@@ -658,7 +692,7 @@ int ecs_script_reload(
         code = file_code;
     }
 
-    int result = flecs_script_update_impl(world, e, 0, code, NULL, true, true);
+    int result = flecs_script_update_impl(world, e, 0, code, NULL, true);
     ecs_os_free(file_code);
     return result;
 error:
@@ -687,7 +721,7 @@ int ecs_script_undo(
     ecs_vec_remove_last(&s->undo);
 
     int result = flecs_script_update_impl(
-        world, e, 0, code, NULL, false, false);
+        world, e, 0, code, NULL, false);
     s = ecs_get_mut(world, e, EcsScript);
     if (s && s->code && ecs_os_strcmp(s->code, code)) {
         ecs_vec_append_t(NULL, &s->undo, char*)[0] = code;
@@ -706,6 +740,8 @@ ecs_entity_t ecs_script_init(
 {
     ecs_check(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_check(desc != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_check(desc->code || desc->filename, ECS_INVALID_PARAMETER,
+        "script has no code or filename");
 
     ecs_entity_t e = desc->entity;
     if (!e) {
@@ -724,7 +760,7 @@ ecs_entity_t ecs_script_init(
 
     const char *script = desc->code;
     if (!script && desc->filename) {
-        script = flecs_load_from_file(desc->filename);
+        script = flecs_load_from_file(desc->filename, NULL);
         if (!script) {
             if (!desc->entity) {
                 ecs_delete(world, e);

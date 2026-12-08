@@ -2237,3 +2237,20 @@ void Hierarchies_add_parent_wo_value_add_component(void) {
 
     ecs_fini(world);
 }
+
+void Hierarchies_get_parent_parent_wo_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, EcsParent);
+    test_assert(ecs_has(world, e, EcsParent));
+
+    const EcsParent *p = ecs_get(world, e, EcsParent);
+    test_assert(p != NULL);
+    test_uint(p->value, 0);
+
+    test_uint(ecs_get_parent(world, e), 0);
+    test_uint(ecs_get_target(world, e, EcsChildOf, 0), 0);
+
+    ecs_fini(world);
+}

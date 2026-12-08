@@ -72,6 +72,11 @@ void flecs_assert_relation_unused(
     ecs_entity_t rel,
     ecs_entity_t trait);
 
+bool flecs_component_layout_locked(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const EcsComponent *c);
+
 #define flecs_bootstrap_component(world, id_)\
     ecs_component_init(world, &(ecs_component_desc_t){\
         .entity = ecs_entity(world, { .id = ecs_id(id_), .name = #id_, .symbol = #id_ }),\
@@ -146,7 +151,6 @@ uint64_t flecs_ito_(
 
 #define flecs_itosize(value) flecs_ito(size_t, (value))
 #define flecs_utosize(value) flecs_uto(ecs_size_t, (value))
-#define flecs_itoi16(value) flecs_ito(int16_t, (value))
 #define flecs_itoi32(value) flecs_ito(int32_t, (value))
 
 
@@ -182,7 +186,13 @@ int flecs_id_qsort_cmp(
 
 /* Load file contents into string */
 char* flecs_load_from_file(
-    const char *filename);
+    const char *filename,
+    ecs_size_t *size);
+
+int flecs_save_to_file(
+    const char *filename,
+    const void *data,
+    ecs_size_t size);
 
 bool flecs_strstr_i(
     const char *str,
@@ -192,13 +202,10 @@ void flecs_json_append_escaped_ch(
     ecs_strbuf_t *buf,
     char ch);
 
-/* Test whether entity name is an entity id (starts with a #). */
-bool flecs_name_is_id(
-    const char *name);
-
-/* Convert entity name to entity id. */
-ecs_entity_t flecs_name_to_id(
-    const char *name);
+bool flecs_name_to_id(
+    const char *name,
+    ecs_size_t len,
+    uint64_t *id_out);
 
 /* Replace #[color] tokens with terminal color symbols. */
 void flecs_colorize_buf(

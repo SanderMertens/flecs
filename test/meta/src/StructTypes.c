@@ -1386,3 +1386,215 @@ void StructTypes_member_size_initialized_on_layout_error(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_struct_w_explicit_offsets_out_of_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{ 
+            .name = "a",
+            .type = ecs_id(ecs_i32_t),
+            .offset = 4096,
+            .use_offset = true
+        }, { 
+            .name = "b",
+            .type = ecs_id(ecs_i32_t),
+            .offset = 0,
+            .use_offset = true
+        }}
+    });
+
+    test_assert(s != 0);
+
+    const EcsComponent *cptr = ecs_get(world, s, EcsComponent);
+    test_assert(cptr != NULL);
+    test_int(cptr->size, 4100);
+    test_int(cptr->alignment, 4);
+
+    ecs_fini(world);
+}
+
+void StructTypes_struct_w_negative_member_count(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{ 
+            .name = "a",
+            .type = ecs_id(ecs_i32_t),
+            .count = -2
+        }, { 
+            .name = "b",
+            .type = ecs_id(ecs_i32_t)
+        }}
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(s == 0);
+
+    ecs_fini(world);
+}
+
+void StructTypes_struct_w_negative_member_offset(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{ 
+            .name = "a",
+            .type = ecs_id(ecs_i32_t),
+            .offset = -8,
+            .use_offset = true
+        }}
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(s == 0);
+
+    ecs_fini(world);
+}
+
+void StructTypes_struct_w_out_of_bounds_offset_written_directly(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{ 
+            .name = "x",
+            .type = ecs_id(ecs_i32_t)
+        }}
+    });
+
+    test_assert(s != 0);
+
+    const EcsComponent *cptr = ecs_get(world, s, EcsComponent);
+    test_assert(cptr != NULL);
+    test_int(cptr->size, 4);
+
+    EcsStruct *st = ecs_get_mut(world, s, EcsStruct);
+    test_assert(st != NULL);
+    ecs_vec_first_t(&st->members, ecs_member_t)->offset = 65536;
+
+    ecs_log_set_level(-4);
+    ecs_modified(world, s, EcsType);
+    ecs_log_set_level(-1);
+
+    const EcsTypeSerializer *ser = ecs_get(world, s, EcsTypeSerializer);
+    test_assert(ser != NULL);
+    int32_t i, count = ecs_vec_count(&ser->ops);
+    ecs_meta_op_t *ops = ecs_vec_first(&ser->ops);
+    for (i = 0; i < count; i ++) {
+        test_assert(ops[i].offset < cptr->size);
+    }
+
+    ecs_fini(world);
+}
+
+void StructTypes_retype_existing_struct_member(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    typedef struct {
+        uint64_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type.size = ECS_SIZEOF(T),
+        .type.alignment = ECS_ALIGNOF(T)
+    });
+
+    test_assert(t == ecs_struct(world, {
+        .entity = t,
+        .members = {
+            { .name = "x", .type = ecs_id(ecs_u64_t) }
+        },
+        .create_member_entities = true
+    }));
+
+    ecs_entity_t x = ecs_lookup_child(world, t, "x");
+    test_assert(x != 0);
+
+    test_expect_abort();
+    ecs_set(world, x, EcsMember, { .type = ecs_id(ecs_string_t) });
+}
+
+void StructTypes_remove_struct_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsStruct);
+    test_assert(!ecs_has(world, t, EcsStruct));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void StructTypes_remove_type_unregisters_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsType);
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void StructTypes_remove_struct_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"t", t}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsStruct);
+}
+
+void StructTypes_remove_type_from_struct_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"t", t}} });
+    ecs_entity_t u = ecs_struct(world, { .members = {{"s", s}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+    test_assert(ecs_has(world, u, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsType);
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+    test_assert(!ecs_has(world, s, EcsType));
+    test_assert(!ecs_has(world, s, EcsTypeSerializer));
+    test_assert(!ecs_has(world, u, EcsType));
+    test_assert(!ecs_has(world, u, EcsTypeSerializer));
+
+    ecs_fini(world);
+}

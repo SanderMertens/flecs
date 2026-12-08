@@ -11842,3 +11842,149 @@ void Reactivity_for_range_from_var(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_delete_component_used_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){1});
+    test_assert(ecs_script(world, { .code = "struct Label(s: string, n: f32)" }));
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .code = "a { Label: {s: \"hello\", n: b[Mass].value} }" }));
+
+    ecs_delete(world, ecs_lookup(world, "Label"));
+    ecs_log_set_level(-4);
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){5});
+
+    ecs_fini(world);
+}
+
+void Reactivity_delete_tag_used_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_script_t *script = ecs_script_parse(world, NULL,
+        "a { Tag }", &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+    test_assert(ecs_has_id(world, a, tag));
+
+    ecs_delete(world, tag);
+    test_assert(!ecs_is_alive(world, tag));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_get_type(world, a) != NULL);
+    test_int(ecs_get_type(world, a)->count, 1);
+    test_assert(ecs_has_pair(world, a, ecs_id(EcsIdentifier), EcsName));
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Reactivity_delete_pair_target_used_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+
+    ecs_script_t *script = ecs_script_parse(world, NULL,
+        "a { (Rel, Tgt) }", &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+    test_assert(ecs_has_pair(world, a, rel, tgt));
+
+    ecs_delete(world, tgt);
+    test_assert(!ecs_is_alive(world, tgt));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(!ecs_has_pair(world, a, rel, EcsWildcard));
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Reactivity_delete_relationship_of_entity_pair_used_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+
+    ecs_script_t *script = ecs_script_parse(world, NULL,
+        HEAD "b {}"
+        LINE "a { (Rel, b) }", &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    test_assert(ecs_has_pair(world, a, rel, b));
+
+    ecs_delete(world, rel);
+    test_assert(!ecs_is_alive(world, rel));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_is_alive(world, b));
+    test_assert(!ecs_has_pair(world, a, EcsWildcard, b));
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Reactivity_delete_target_of_entity_pair_used_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+
+    ecs_script_t *script = ecs_script_parse(world, NULL,
+        HEAD "b {}"
+        LINE "a { (b, Tgt) }", &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    test_assert(ecs_has_pair(world, a, b, tgt));
+
+    ecs_delete(world, tgt);
+    test_assert(!ecs_is_alive(world, tgt));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_is_alive(world, b));
+    test_assert(!ecs_has_pair(world, a, b, EcsWildcard));
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}

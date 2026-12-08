@@ -3687,3 +3687,20 @@ void Function_copy_preserves_is_mut_is_event(void) {
 
     ecs_fini(world);
 }
+
+void Function_call_component_wo_callback(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t f = ecs_entity(world, { .name = "f" });
+    EcsScriptFunction *ptr = ecs_ensure(world, f, EcsScriptFunction);
+    ptr->return_type = ecs_id(ecs_i32_t);
+    ecs_modified(world, f, EcsScriptFunction);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const v = f()", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

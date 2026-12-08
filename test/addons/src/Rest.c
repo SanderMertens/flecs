@@ -2798,3 +2798,429 @@ void Rest_set_twice_releases_server(void) {
 
     ecs_fini(world);
 }
+
+void Rest_put_component_size_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    ecs_log_set_level(-4);
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/Position?component=flecs.core.Component"
+        "&value=%7B%22size%22%3A4096%2C%22alignment%22%3A8%7D",
+        NULL, &reply));
+    ecs_log_set_level(-1);
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str,
+        "{\"error\":\"cannot change size of component 'Position' while in use\"}");
+    ecs_os_free(reply_str);
+
+    const EcsComponent *c = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(Position));
+    test_int(c->alignment, ECS_ALIGNOF(Position));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Position));
+
+    ecs_set(world, e, Position, {30, 40});
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
+    test_int(p->y, 40);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+static void Rest_add_tag_on_set(ecs_iter_t *it) {
+    ecs_entity_t tag = *(ecs_entity_t*)it->ctx;
+    ecs_world_t *stage = ecs_get_stage(ecs_get_world(it->world), 0);
+    for (int i = 0; i < it->count; i ++) {
+        ecs_add_id(stage, it->entities[i], tag);
+    }
+}
+
+void Rest_request_commands_nested_sync(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Rest_add_tag_on_set,
+        .ctx = &Tag
+    });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/commands/capture", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_frame_begin(world, 0);
+    ecs_world_t *stage = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
+    ecs_set(stage, e, Position, {10, 20});
+    ecs_merge(stage);
+    ecs_frame_end(world);
+
+    test_assert(ecs_has_id(world, e, Tag));
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/commands/frame/0", NULL, &reply));
+        test_int(reply.code, 200);
+
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_assert(reply_str != NULL);
+        test_assert(strstr(reply_str, "\"Set\"") != NULL);
+        test_assert(strstr(reply_str, "\"Add\"") != NULL);
+        ecs_os_free(reply_str);
+    }
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_script_save_file(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(0, ecs_os_mkdir("scripts"));
+    FILE *f = ecs_os_fopen("scripts/main.flecs", "w");
+    test_assert(f != NULL);
+    ecs_os_fwrite("Foo {}", 6, 1, f);
+    ecs_os_fclose(f);
+
+    ecs_entity_t s = ecs_script(world, { .filename = "scripts/main.flecs" });
+    test_assert(s != 0);
+    test_assert(ecs_lookup(world, "Foo") != 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/script/scripts/main.flecs?save_file=true", "Bar {}", &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{}");
+    ecs_os_free(reply_str);
+
+    test_assert(ecs_lookup(world, "Bar") != 0);
+
+    Rest_fs_file_t *file = Rest_fs_file_find("scripts/main.flecs");
+    test_assert(file != NULL);
+    test_int(file->size, 6);
+    test_assert(!memcmp(file->data, "Bar {}", 6));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_script_save_file_open_fails(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(0, ecs_os_mkdir("scripts"));
+    FILE *f = ecs_os_fopen("scripts/main.flecs", "w");
+    test_assert(f != NULL);
+    ecs_os_fwrite("Foo {}", 6, 1, f);
+    ecs_os_fclose(f);
+
+    ecs_entity_t s = ecs_script(world, { .filename = "scripts/main.flecs" });
+    test_assert(s != 0);
+
+    test_int(0, ecs_os_remove("scripts/main.flecs"));
+    test_int(0, ecs_os_rmdir("scripts"));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/script/scripts/main.flecs?save_file=true&try=true", "Bar {}", &reply));
+    test_int(reply.code, 500);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(reply_str, "\"error\"") != NULL);
+    test_assert(strstr(reply_str, "scripts/main.flecs") != NULL);
+    ecs_os_free(reply_str);
+
+    test_assert(ecs_lookup(world, "Bar") != 0);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_get_world_stats_missing_period(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t period = ecs_entity(world, {
+        .parent = ecs_id(FlecsStats), .name = "PeriodFoo" });
+    test_assert(!ecs_has_pair(world, EcsWorld, ecs_id(EcsWorldStats), period));
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/stats/world?period=Foo", NULL, &reply));
+    test_int(reply.code, 404);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_query_invalid_offset_limit(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .entity = ecs_entity(world, { .name = "foo_q" }),
+        .expr = "Foo"
+    });
+    test_assert(q != NULL);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET",
+            "/query?expr=Foo&limit=-1", NULL, &reply));
+        test_int(reply.code, 400);
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_str(reply_str, "{\"error\":\"invalid offset/limit parameter\"}");
+        ecs_os_free(reply_str);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "GET",
+            "/query?name=foo_q&offset=-1", NULL, &reply));
+        test_int(reply.code, 400);
+        char *reply_str = ecs_strbuf_get(&reply.body);
+        test_str(reply_str, "{\"error\":\"invalid offset/limit parameter\"}");
+        ecs_os_free(reply_str);
+    }
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_error_escapes_json(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/entity/a%22%2C%22injected%22%3A%22x", NULL, &reply));
+    test_int(reply.code, 404);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str,
+        "{\"error\":\"entity 'a\\\",\\\"injected\\\":\\\"x' not found\"}");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_readonly_get_does_not_modify(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_singleton_set(world, EcsRest, { .port = 27763, .readonly = true });
+
+    const EcsRest *rest = ecs_singleton_get(world, EcsRest);
+    test_assert(rest != NULL);
+    test_assert(rest->impl != NULL);
+    ecs_http_server_t *srv = rest->impl->srv;
+    test_assert(srv != NULL);
+
+    test_assert(ecs_lookup(world, "flecs.script.shell") == 0);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(ecs_http_server_request(srv, "GET",
+            "/shell/session/1/history", NULL, &reply), -1);
+        test_int(reply.code, 404);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    test_assert(ecs_lookup(world, "flecs.script.shell") == 0);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(ecs_http_server_request(srv, "GET",
+            "/commands/capture", NULL, &reply), -1);
+        test_int(reply.code, 403);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    ecs_fini(world);
+}
+
+void Rest_put_component_name_wo_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_remove_pair(world, e, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    char url[256];
+    ecs_os_snprintf(url, 256, "/component/%%23%u?component="
+        "(flecs.core.Identifier,flecs.core.Name)", (uint32_t)e);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", url, NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=(flecs.core.Identifier,flecs.core.Name)%2C%20!ChildOf(self%7Cup%2Cflecs)",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_add_pair(world, e, EcsChildOf, ecs_new(world));
+    ecs_set_name(world, e, "e");
+    test_str(ecs_get_name(world, e), "e");
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_put_component_parent_wo_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.core.Parent", NULL, &reply));
+    ecs_strbuf_reset(&reply.body);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/entity/e", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=flecs.core.Parent", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    test_assert(ecs_get_parent(world, e) == 0);
+    test_str(ecs_get_name(world, e), "e");
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_command_history_offset_overflow(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", path, "pwd", &reply));
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_os_snprintf(path, 128,
+        "/shell/session/%llu/history?results=true&offset=2147483647&limit=10",
+        session);
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", path, NULL, &reply));
+    test_int(reply.code, 200);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str,
+        "{\"history\":[], \"results\":[], \"more\":false}");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_component_endpoint_errors(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "foo" });
+    ecs_entity(world, { .name = "bar", .parent = parent });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/component/foo/bar", NULL, &reply));
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"missing 'component' parameter\"}");
+    ecs_os_free(reply_str);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/foo/bar", NULL, &reply));
+    test_int(reply.code, 400);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"missing 'component' parameter\"}");
+    ecs_os_free(reply_str);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/component/foo.bar?component=flecs.core.Identifier", NULL, &reply));
+    test_int(reply.code, 404);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"entity 'foo.bar' not found, "
+        "did you mean '/component/foo/bar'?\"}");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

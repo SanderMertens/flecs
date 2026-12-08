@@ -7853,3 +7853,48 @@ void Entity_children_w_rel_lvalue_functor_2_tables(void) {
     test_int(total, 6);
     test_int(static_cast<int32_t>(f.v.size()), 3);
 }
+
+void Entity_insert_w_observer_that_removes(void) {
+    install_test_abort();
+
+    flecs::world world;
+
+    world.observer<Position>().event(flecs::OnAdd).each([](flecs::entity e, Position&) {
+        e.remove<Position>();
+    });
+
+    flecs::entity e = world.entity();
+
+    test_expect_abort();
+    e.insert([](Position& p) {
+        p.x = 10;
+    });
+}
+
+void Entity_insert_w_observer_that_deletes(void) {
+    install_test_abort();
+
+    flecs::world world;
+
+    world.observer<Position>().event(flecs::OnAdd).each([](flecs::entity e, Position&) {
+        e.destruct();
+    });
+
+    flecs::entity e = world.entity();
+
+    test_expect_abort();
+    e.insert([](Position& p) {
+        p.x = 10;
+    });
+}
+
+struct InvalidIdNameTag { };
+
+void Entity_entity_type_w_invalid_id_name(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs.entity<InvalidIdNameTag>("#0");
+}

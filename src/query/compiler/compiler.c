@@ -302,7 +302,9 @@ static int flecs_query_discover_vars(
         bool second_is_this = 
             (ECS_TERM_REF_ID(second) == EcsThis) && (second->id & EcsIsVariable);
 
-        if (first_is_this || second_is_this) {
+        if ((first_is_this || second_is_this) &&
+            term->oper != EcsNot && term->oper != EcsOptional)
+        {
             if (!table_this) {
                 entity_before_table_this = true;
             }
@@ -369,6 +371,12 @@ static int flecs_query_discover_vars(
     /* Always include spot for This variable, even if query doesn't use it */
     var_count ++;
 
+    if ((var_count + anonymous_count) > FLECS_QUERY_VARIABLE_COUNT_MAX) {
+        ecs_err("query has too many (%d) variables (maximum is %d)",
+            var_count + anonymous_count, FLECS_QUERY_VARIABLE_COUNT_MAX);
+        goto error;
+    }
+
     ecs_query_var_t *query_vars = &flecs_this_array;
     if ((var_count + anonymous_count) > 1) {
         query_vars = flecs_alloc(&stage->allocator,
@@ -382,13 +390,6 @@ static int flecs_query_discover_vars(
     ECS_BIT_COND(query->pub.flags, EcsQueryHasTableThisVar,
         !entity_before_table_this);
     query->var_size = var_count + anonymous_count;
-
-    if (query->var_size > EcsQueryMaxVarCount) {
-        ecs_err(
-            "query has too many (%d) variables (maximum is %d)",
-            query->var_size, EcsQueryMaxVarCount);
-        goto error;
-    }
 
     char **var_names;
     if (query_vars != &flecs_this_array) {
@@ -819,7 +820,7 @@ static int flecs_query_insert_toggle(
         if (term->flags_ & EcsTermIsToggle) {
             ecs_query_op_t cur = {0};
             flecs_query_compile_term_ref(NULL, impl, &cur, &term->src, 
-                &cur.src, EcsQuerySrc, EcsVarAny, ctx, false);
+                &cur.src, EcsQuerySrc, EcsVarTable, ctx, false);
 
             ecs_flags64_t and_toggles = 0;
             ecs_flags64_t not_toggles = 0;
@@ -836,7 +837,7 @@ static int flecs_query_insert_toggle(
                 /* If term is not for the same src, skip */
                 ecs_query_op_t next = {0};
                 flecs_query_compile_term_ref(NULL, impl, &next, &term->src,
-                    &next.src, EcsQuerySrc, EcsVarAny, ctx, false);
+                    &next.src, EcsQuerySrc, EcsVarTable, ctx, false);
                 if (next.src.entity != cur.src.entity || 
                     next.flags != cur.flags) 
                 {
@@ -1285,6 +1286,12 @@ int flecs_query_compile(
                 ecs_var_id_t var_id = flecs_query_find_var_id(query, var->name,
                     EcsVarEntity);
                 if (!flecs_query_is_written(var_id, ctx.written)) {
+                    if (!flecs_query_is_written(var->id, ctx.written)) {
+                        ecs_err("variable '%s' is not written by any term",
+                            var->name);
+                        return -1;
+                    }
+
                     /* Skip anonymous variables */
                     if (!flecs_query_var_is_anonymous(query, var_id)) {
                         flecs_query_insert_each(var->id, var_id, &ctx, false);

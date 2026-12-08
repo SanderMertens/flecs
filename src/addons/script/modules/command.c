@@ -72,6 +72,13 @@ static void flecs_command_resources_fini(
     }
 }
 
+void flecs_command_history_clear(
+    EcsCommandSession *s)
+{
+    flecs_command_strings_fini(&s->history);
+    flecs_command_strings_fini(&s->results);
+}
+
 static ECS_CTOR(EcsScriptShell, ptr, {
     ecs_vec_init_t(NULL, &ptr->command_paths, ecs_entity_t, 0);
 })
@@ -93,16 +100,14 @@ static ECS_DTOR(EcsScriptShell, ptr, {
 })
 
 static ECS_MOVE(EcsCommandSession, dst, src, {
-    flecs_command_strings_fini(&dst->history);
-    flecs_command_strings_fini(&dst->results);
+    flecs_command_history_clear(dst);
     flecs_command_resources_fini(dst);
     *dst = *src;
     ecs_os_zeromem(src);
 })
 
 static ECS_DTOR(EcsCommandSession, ptr, {
-    flecs_command_strings_fini(&ptr->history);
-    flecs_command_strings_fini(&ptr->results);
+    flecs_command_history_clear(ptr);
     flecs_command_resources_fini(ptr);
 })
 
@@ -123,6 +128,18 @@ ecs_entity_t ecs_shell_get_session(
     return state->session;
 error:
     return 0;
+}
+
+EcsCommandSession* flecs_command_session(
+    const ecs_function_ctx_t *ctx)
+{
+    ecs_entity_t session = ecs_shell_get_session(ctx->world);
+    if (!session) {
+        flecs_command_err(ctx, "command can only run in a shell session");
+        return NULL;
+    }
+
+    return ecs_get_mut(ctx->world, session, EcsCommandSession);
 }
 
 ecs_entity_t flecs_command_scope(
@@ -845,25 +862,6 @@ static void flecs_command_history_set_result(
     ptr[0] = ecs_strbuf_get(&buf);
 }
 
-void flecs_command_history_clear(
-    EcsCommandSession *s)
-{
-    char **array = ecs_vec_first(&s->history);
-    int32_t i, count = ecs_vec_count(&s->history);
-    for (i = 0; i < count; i ++) {
-        ecs_os_free(array[i]);
-    }
-
-    array = ecs_vec_first(&s->results);
-    count = ecs_vec_count(&s->results);
-    for (i = 0; i < count; i ++) {
-        ecs_os_free(array[i]);
-    }
-
-    ecs_vec_clear(&s->history);
-    ecs_vec_clear(&s->results);
-}
-
 static int flecs_command_invoke(
     ecs_world_t *world,
     const ecs_vec_t *tokens,
@@ -1121,18 +1119,7 @@ int ecs_shell_resource_create(
 
     char *name = flecs_asprintf("%d", ecs_vec_count(&s->resources) + 1);
     char *file = flecs_asprintf("%s/%s", s->resource_path, name);
-    FILE *f = ecs_os_fopen(file, "wb");
-    if (!f) {
-        ecs_err("failed to open resource file '%s'", file);
-        ecs_os_free(file);
-        ecs_os_free(name);
-        return -1;
-    }
-
-    bool written = !size || ecs_os_fwrite(data, (size_t)size, 1, f) == 1;
-    ecs_os_fclose(f);
-    if (!written) {
-        ecs_err("failed to write resource file '%s'", file);
+    if (flecs_save_to_file(file, data, size)) {
         ecs_os_remove(file);
         ecs_os_free(file);
         ecs_os_free(name);
@@ -1195,29 +1182,9 @@ void* ecs_shell_resource_read(
     }
 
     char *file = flecs_asprintf("%s/%s", s->resource_path, array[i].name);
-    FILE *f = ecs_os_fopen(file, "rb");
+    char *result = flecs_load_from_file(file, size);
     ecs_os_free(file);
-    if (!f) {
-        return NULL;
-    }
-
-    char *result = NULL;
-    ecs_size_t len = 0, cap = 0;
-    size_t read;
-    do {
-        if (len == cap) {
-            cap = cap ? cap * 2 : 4096;
-            result = ecs_os_realloc(result, cap);
-        }
-
-        read = ecs_os_fread(&result[len], 1, (size_t)(cap - len), f);
-        len += flecs_uto(ecs_size_t, read);
-    } while (read);
-
-    ecs_os_fclose(f);
-
-    *size = len;
-    if (content_type) {
+    if (result && content_type) {
         *content_type = array[i].content_type;
     }
 

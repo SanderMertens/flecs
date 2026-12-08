@@ -842,7 +842,31 @@
                 "fini_w_prefab_hierarchy_w_inherited_child",
                 "typed_var_w_multiline_binary_expr",
                 "typed_var_w_multiline_conditional",
-                "typed_var_w_newline_after_assign"
+                "typed_var_w_newline_after_assign",
+                "redefine_struct_owned_by_other_script",
+                "redefine_struct_w_scope_owned_by_other_script",
+                "redefine_enum_owned_by_other_script",
+                "redefine_bitmask_owned_by_other_script",
+                "add_tag_to_entity_owned_by_other_script",
+                "add_pair_to_entity_owned_by_other_script",
+                "set_component_on_entity_owned_by_other_script",
+                "add_component_to_entity_owned_by_other_script",
+                "add_base_to_entity_owned_by_other_script",
+                "set_kind_of_entity_owned_by_other_script",
+                "annotate_entity_owned_by_other_script",
+                "with_tag_on_entity_owned_by_other_script",
+                "add_tag_to_child_owned_by_other_script",
+                "add_tag_in_if_to_entity_owned_by_other_script",
+                "retype_member_of_struct_owned_by_other_script",
+                "retype_member_of_builtin_struct",
+                "match_on_struct_value",
+                "update_script_w_existing_entity",
+                "ir_template_mut_fn_call",
+                "script_clear_not_alive_instance",
+                "script_update_not_alive_instance",
+                "script_init_wo_code",
+                "component_larger_than_stack",
+                "set_component_size_in_use"
             ]
         }, {
             "id": "Collection",
@@ -1089,7 +1113,8 @@
                 "call_sync_w_async_function",
                 "call_async_invalid_arg_count",
                 "call_async_invalid_arg_type",
-                "await_future_status_resolved"
+                "await_future_status_resolved",
+                "serialize_task_after_state_type_renamed"
             ]
         }, {
             "id": "AsyncBlock",
@@ -1395,7 +1420,11 @@
                 "emit_result",
                 "emit_result_stopped",
                 "click_not_lost_when_template_input_changes",
-                "click_not_lost_after_native_mut_var_modified"
+                "click_not_lost_after_native_mut_var_modified",
+                "keyboard_event_set_copies_key",
+                "key_down_event_owns_key",
+                "keyboard_event_component_no_leak",
+                "keyboard_event_var_no_leak"
             ]
         }, {
             "id": "TryCatch",
@@ -1583,7 +1612,8 @@
                 "type_args_return",
                 "type_args_invalid_param_type",
                 "type_args_to_str",
-                "copy_preserves_is_mut_is_event"
+                "copy_preserves_is_mut_is_event",
+                "call_component_wo_callback"
             ]
         }, {
             "id": "Template",
@@ -1813,7 +1843,11 @@
                 "template_in_if_scope_in_entity_scope",
                 "template_prop_runtime_enum",
                 "template_prop_runtime_bitmask",
-                "read_component_of_nested_instance"
+                "read_component_of_nested_instance",
+                "define_template_used_by_other_script",
+                "define_template_w_run_used_by_other_script",
+                "define_template_w_type_error_used_by_other_script",
+                "template_in_dynamic_scope_in_for"
             ]
         }, {
             "id": "Mut",
@@ -1895,7 +1929,8 @@
                 "set_struct_from_stage",
                 "modified_from_stage",
                 "typed_mut_single_line",
-                "typed_mut_w_semicolon"
+                "typed_mut_w_semicolon",
+                "delete_global_var_read_by_async"
             ]
         }, {
             "id": "Error",
@@ -2160,7 +2195,12 @@
                 "pair_scope_unresolved_first",
                 "pair_scope_unresolved_second",
                 "compare_vector_types",
-                "divide_strings"
+                "divide_strings",
+                "invalid_char_escape",
+                "call_literal",
+                "fn_body_scope_too_deep",
+                "nested_script_too_deep",
+                "expr_freed_on_parse_error"
             ]
         }, {
             "id": "Format",
@@ -2799,7 +2839,32 @@
                 "error_match_multiple_patterns",
                 "match_multiple_patterns_to_str",
                 "conditional_vector_w_strings",
-                "bitwise_not_uptr"
+                "bitwise_not_uptr",
+                "long_binary_chain",
+                "interpolated_string_w_script_and_query",
+                "index_vector_of_interpolated_strings",
+                "string_w_escaped_single_quote",
+                "conditional_w_comment_in_vector",
+                "entity_has_func_w_0",
+                "parse_eval_var_type_changed",
+                "int_overflow_shift_and_division",
+                "cast_int_literal_to_narrower_int",
+                "cast_out_of_range_float_to_int",
+                "cast_float_literal_to_int_saturate_max",
+                "cast_float_literal_to_int_saturate_min",
+                "cast_float_literal_to_int_in_range",
+                "cast_f32_var_to_int_saturate",
+                "cast_f64_var_to_int_saturate",
+                "cast_nan_to_int",
+                "cast_float_const_to_int_saturate",
+                "cast_int_literal_to_int_limits",
+                "cast_int_literal_out_of_range_signed",
+                "cast_int_literal_out_of_range_unsigned",
+                "math_vector_var_arg",
+                "math_vector_type_arg",
+                "math_perlin2_large_coordinate",
+                "math_clamp_out_of_range_bounds",
+                "math_rng_self_copy"
             ]
         }, {
             "id": "ExprAst",
@@ -3557,7 +3622,9 @@
                 "reactive_bind_src",
                 "reactive_bind_first",
                 "comments_and_strings",
-                "nested_braces"
+                "nested_braces",
+                "update_script_w_query",
+                "update_script_w_query_template_and_child"
             ]
         }, {
             "id": "Reactivity",
@@ -3792,7 +3859,12 @@
                 "template_for_query_anonymous_kept",
                 "template_query_batch_single_update",
                 "remove_sibling_template_w_for",
-                "for_range_from_var"
+                "for_range_from_var",
+                "delete_component_used_by_script",
+                "delete_tag_used_by_script",
+                "delete_pair_target_used_by_script",
+                "delete_relationship_of_entity_pair_used_by_script",
+                "delete_target_of_entity_pair_used_by_script"
             ]
         }, {
             "id": "ConstVar",
@@ -3842,7 +3914,8 @@
                 "get_struct_as_other_struct",
                 "nested_const_shadows_export_const",
                 "get_from_stage",
-                "get_struct_from_stage"
+                "get_struct_from_stage",
+                "copy_string_and_set_from_json"
             ]
         }, {
             "id": "SkipUnknown",
@@ -4108,7 +4181,9 @@
                 "template_in_entity_scope_w_base_body",
                 "template_in_kind_entity_scope_w_base",
                 "template_in_entity_scope_w_two_bases",
-                "derived_refers_to_base_child"
+                "derived_refers_to_base_child",
+                "template_for_derived_struct_w_base_prop",
+                "redefine_template"
             ]
         }, {
             "id": "TemplateProp",
@@ -4700,7 +4775,10 @@
                 "multi_command_history",
                 "multi_command_history_errors_per_command",
                 "multi_command_help",
-                "query_sparse"
+                "query_sparse",
+                "script_reload_parse_error",
+                "cd_from_script",
+                "keyboard_event_var_arg"
             ]
         }, {
             "id": "CommandResource",
@@ -4745,7 +4823,11 @@
                 "primitive",
                 "not_a_type",
                 "opaque_dep",
-                "typecache_struct_dep"
+                "typecache_struct_dep",
+                "unnamed_parent",
+                "unnamed_type",
+                "unnamed_type_w_parent",
+                "unnamed_dep"
             ]
         }, {
             "id": "ValueType",
@@ -5071,7 +5153,8 @@
                 "push_index_eval_error",
                 "to_str",
                 "single_elem_initializer_invalid",
-                "copy_collection_elem_error"
+                "copy_collection_elem_error",
+                "contains_and_sort_type_wo_hooks"
             ]
         }]
     }

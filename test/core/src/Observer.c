@@ -16773,3 +16773,261 @@ void Observer_emit_parent_component_whole_table(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_run_w_iter_next(ecs_iter_t *it) {
+    int32_t *count = it->ctx;
+    while (ecs_iter_next(it)) {
+        (*count) += it->count;
+    }
+}
+
+void Observer_global_observer_run_w_iter_next(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .run = Observer_run_w_iter_next,
+        .ctx = &count,
+        .global_observer = true
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, Position);
+    test_int(count, 1);
+
+    ecs_fini(world);
+}
+
+static void Observer_add_tag_to_base(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_id(it->world, ents[0], ents[1]);
+}
+
+void Observer_on_add_up_isa_adds_to_base(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t ents[2] = { ecs_new(world), Tag };
+    ecs_set(world, ents[0], Position, {1, 2});
+    ecs_set(world, ents[0], Velocity, {3, 4});
+    ecs_entity_t inst = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer_add_tag_to_base,
+        .ctx = ents
+    });
+
+    ecs_add_pair(world, inst, EcsIsA, ents[0]);
+    test_assert(ecs_has(world, ents[0], Tag));
+    test_assert(ecs_get(world, inst, Position) != NULL);
+    test_assert(ecs_get(world, inst, Velocity) != NULL);
+
+    ecs_fini(world);
+}
+
+static void Observer_remove_from_base(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    if (ents[2] && it->entities[0] != ents[2]) {
+        return;
+    }
+    ecs_remove_id(it->world, ents[0], ents[1]);
+}
+
+static void Observer_add_to_base(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    if (ents[2] && it->entities[0] != ents[2]) {
+        return;
+    }
+    ecs_add_id(it->world, ents[0], ents[1]);
+}
+
+void Observer_on_add_up_isa_removes_from_base(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t ents[3] = { ecs_new(world), ecs_id(Velocity), 0 };
+    ecs_set(world, ents[0], Position, {1, 2});
+    ecs_set(world, ents[0], Velocity, {3, 4});
+    ecs_entity_t inst = ecs_new(world);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer_remove_from_base,
+        .ctx = ents
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, inst, EcsIsA, ents[0]);
+    test_assert(!ecs_has(world, ents[0], Velocity));
+    test_int(ctx.invoked, 0);
+
+    const Position *p = ecs_get(world, inst, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+    test_assert(ecs_get(world, inst, Velocity) == NULL);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_up_isa_removes_from_base_propagate(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t inst = ecs_new(world);
+    ecs_entity_t inst_2 = ecs_new_w_pair(world, EcsIsA, inst);
+    ecs_entity_t ents[3] = { ecs_new(world), ecs_id(Velocity), inst_2 };
+    ecs_set(world, ents[0], Position, {1, 2});
+    ecs_set(world, ents[0], Velocity, {3, 4});
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer_remove_from_base,
+        .ctx = ents
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, inst, EcsIsA, ents[0]);
+    test_assert(!ecs_has(world, ents[0], Velocity));
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], inst);
+    test_uint(ctx.s[0][0], ents[0]);
+
+    const Position *p = ecs_get(world, inst_2, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+    test_assert(ecs_get(world, inst, Velocity) == NULL);
+    test_assert(ecs_get(world, inst_2, Velocity) == NULL);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_up_isa_adds_to_base_propagate(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t inst = ecs_new(world);
+    ecs_entity_t inst_2 = ecs_new_w_pair(world, EcsIsA, inst);
+    ecs_entity_t ents[3] = { ecs_new(world), Tag, inst_2 };
+    ecs_set(world, ents[0], Position, {1, 2});
+    ecs_set(world, ents[0], Velocity, {3, 4});
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer_add_to_base,
+        .ctx = ents
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity), .src.id = EcsUp, .trav = EcsIsA }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, inst, EcsIsA, ents[0]);
+    test_assert(ecs_has(world, ents[0], Tag));
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
+    test_uint(ctx.e[0], inst);
+    test_uint(ctx.e[1], inst_2);
+    test_uint(ctx.s[0][0], ents[0]);
+
+    const Velocity *v = ecs_get(world, inst_2, Velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 3);
+    test_int(v->y, 4);
+
+    ecs_fini(world);
+}
+
+static void Observer_delete_other_observer(ecs_iter_t *it) {
+    ecs_entity_t *other = it->ctx;
+    if (*other) {
+        ecs_delete(it->world, *other);
+        *other = 0;
+    }
+}
+
+void Observer_yield_existing_deletes_other_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Evt);
+
+    ecs_entity_t other = ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { Evt },
+        .callback = Observer_dummy
+    });
+
+    ecs_insert(world, ecs_value(Position, {1, 2}));
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = Observer_delete_other_observer,
+        .ctx = &other,
+        .yield_existing = true
+    });
+
+    test_uint(other, 0);
+    test_assert(ecs_observer_get(world, o) != NULL);
+
+    ecs_fini(world);
+}

@@ -3952,3 +3952,87 @@ void MemberTarget_var_written_member_neq_all_matches(void) {
 
     ecs_fini(world);
 }
+
+void MemberTarget_invalid_member_src_and_from(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "Movement.value(Running)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "Movement.value(*)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "and|Movement.value" }));
+    test_assert(NULL == ecs_query(world, { .expr = "not|TwoMembers.b" }));
+
+    ecs_fini(world);
+}
+
+void MemberTarget_this_member_var_zero_value_and_empty_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t e1 = ecs_new_w(world, Movement);
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+    ecs_add_pair(world, e2, Rel, Running);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Movement.value, $x), (Rel, $x)",
+        .flags = EcsQueryMatchEmptyTables,
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_delete(world, e1);
+    ecs_delete(world, e2);
+
+    it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void MemberTarget_scope_member_var_src_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    ecs_entity_t C = ecs_component(world, {
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    register_types(world);
+
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!Foo, { Movement.value($z) }",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+
+    ecs_add(world, ecs_new(world), Movement);
+    ecs_entity_t z = ecs_new_w_id(world, C);
+    ecs_add(world, z, Movement);
+
+    ecs_query_changed(q);
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) { }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

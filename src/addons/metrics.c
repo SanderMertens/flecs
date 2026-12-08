@@ -38,7 +38,7 @@ typedef struct {
 typedef struct {
     ecs_metric_ctx_t metric;
     ecs_primitive_kind_t type_kind;  /**< Primitive type kind of member */
-    uint16_t offset;                 /**< Offset of member in component */
+    ecs_size_t offset;               /**< Offset of member in component */
 } ecs_member_metric_ctx_t;
 
 /** Context for metric that monitors whether entity has id */
@@ -113,6 +113,7 @@ static ECS_DTOR(EcsMetricMember, ptr, {
 })
 
 static ECS_MOVE(EcsMetricMember, dst, src, {
+    ecs_dtor(EcsMetricMember)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -122,6 +123,7 @@ static ECS_DTOR(EcsMetricId, ptr, {
 })
 
 static ECS_MOVE(EcsMetricId, dst, src, {
+    ecs_dtor(EcsMetricId)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -134,6 +136,7 @@ static ECS_DTOR(EcsMetricOneOf, ptr, {
 })
 
 static ECS_MOVE(EcsMetricOneOf, dst, src, {
+    ecs_dtor(EcsMetricOneOf)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -146,6 +149,7 @@ static ECS_DTOR(EcsMetricCountTargets, ptr, {
 })
 
 static ECS_MOVE(EcsMetricCountTargets, dst, src, {
+    ecs_dtor(EcsMetricCountTargets)(dst, 1, NULL);
     *dst = *src;
     src->ctx = NULL;
 })
@@ -254,7 +258,7 @@ static void ClearMetricInstance(ecs_iter_t *it) {
 }
 
 /** Update member metric */
-static void UpdateMemberInstance(ecs_iter_t *it, bool counter) {
+static void UpdateMemberInstance(ecs_iter_t *it) {
     EcsMetricValue *m = ecs_field(it, EcsMetricValue, 0);
     EcsMetricMemberInstance *mi = ecs_field(it, EcsMetricMemberInstance, 1);
     ecs_ftime_t dt = it->delta_time;
@@ -270,7 +274,7 @@ static void UpdateMemberInstance(ecs_iter_t *it, bool counter) {
         const void *ptr = ecs_ref_get_id(it->world, ref, mi[i].id);
         if (ptr) {
             ptr = ECS_OFFSET(ptr, ctx->offset);
-            if (!counter) {
+            if (ctx->metric.kind != EcsCounterIncrement) {
                 m[i].value = ecs_meta_ptr_to_float(ctx->type_kind, ptr);
             } else {
                 m[i].value += 
@@ -282,20 +286,8 @@ static void UpdateMemberInstance(ecs_iter_t *it, bool counter) {
     }
 }
 
-static void UpdateGaugeMemberInstance(ecs_iter_t *it) {
-    UpdateMemberInstance(it, false);
-}
-
-static void UpdateCounterMemberInstance(ecs_iter_t *it) {
-    UpdateMemberInstance(it, false);
-}
-
-static void UpdateCounterIncrementMemberInstance(ecs_iter_t *it) {
-    UpdateMemberInstance(it, true);
-}
-
 /** Update id metric */
-static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
+static void UpdateIdInstance(ecs_iter_t *it) {
     EcsMetricValue *m = ecs_field(it, EcsMetricValue, 0);
     EcsMetricIdInstance *mi = ecs_field(it, EcsMetricIdInstance, 1);
     ecs_ftime_t dt = it->delta_time;
@@ -314,9 +306,8 @@ static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
         }
 
         ecs_id_metric_ctx_t *ctx = mi[i].ctx;
-        ecs_component_record_t *cr = ctx->cr;
-        if (ecs_search(it->world, table, cr->id, NULL) != -1) {
-            if (!counter) {
+        if (flecs_component_get_table(ctx->cr, table)) {
+            if (ctx->metric.kind != EcsCounter) {
                 m[i].value = 1.0;
             } else {
                 m[i].value += 1.0 * (double)dt;
@@ -327,16 +318,8 @@ static void UpdateIdInstance(ecs_iter_t *it, bool counter) {
     }
 }
 
-static void UpdateGaugeIdInstance(ecs_iter_t *it) {
-    UpdateIdInstance(it, false);
-}
-
-static void UpdateCounterIdInstance(ecs_iter_t *it) {
-    UpdateIdInstance(it, true);
-}
-
 /** Update oneof metric */
-static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
+static void UpdateOneOfInstance(ecs_iter_t *it) {
     ecs_table_t *table = it->table;
     void *m = ecs_table_get_column(table, it->trs[0]->column, it->offset);
     EcsMetricOneOfInstance *mi = ecs_field(it, EcsMetricOneOfInstance, 1);
@@ -351,6 +334,7 @@ static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
         }
 
         ecs_table_t *mtable = r->table;
+        bool counter = ctx->metric.kind == EcsCounter;
 
         double *value = ECS_ELEM(m, ctx->size, i);
         if (!counter) {
@@ -362,13 +346,14 @@ static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
             continue;
         }
 
-        ecs_component_record_t *cr = ctx->cr;
-        ecs_id_t id;
-        if (ecs_search(it->world, mtable, cr->id, &id) == -1) {
+        const ecs_table_record_t *tr = flecs_component_get_table(
+            ctx->cr, mtable);
+        if (!tr) {
             ecs_delete(it->stage, it->entities[i]);
             continue;
         }
 
+        ecs_id_t id = mtable->type.array[tr->index];
         ecs_entity_t tgt = ECS_PAIR_SECOND(id);
         uint64_t *offset = ecs_map_get(&ctx->target_offset, tgt);
         if (!offset) {
@@ -386,14 +371,6 @@ static void UpdateOneOfInstance(ecs_iter_t *it, bool counter) {
     }
 }
 
-static void UpdateGaugeOneOfInstance(ecs_iter_t *it) {
-    UpdateOneOfInstance(it, false);
-}
-
-static void UpdateCounterOneOfInstance(ecs_iter_t *it) {
-    UpdateOneOfInstance(it, true);
-}
-
 static void UpdateCountTargets(ecs_iter_t *it) {
     ecs_world_t *world = it->stage;
     EcsMetricCountTargets *m = ecs_field(it, EcsMetricCountTargets, 0);
@@ -401,6 +378,10 @@ static void UpdateCountTargets(ecs_iter_t *it) {
     int32_t i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_count_targets_metric_ctx_t *ctx = m[i].ctx;
+        if (!ctx) {
+            continue;
+        }
+
         ecs_component_record_t *cur = ctx->cr;
         while ((cur = flecs_component_first_next(cur))) {
             ecs_id_t id = cur->id;
@@ -418,7 +399,11 @@ static void UpdateCountTargets(ecs_iter_t *it) {
                 source->entity = tgt;
             }
 
-            EcsMetricValue *value = ecs_ensure(world, mi[0], EcsMetricValue);
+            EcsMetricValue *value = ecs_get_mut(world, mi[0], EcsMetricValue);
+            if (!value) {
+                value = ecs_ensure(world, mi[0], EcsMetricValue);
+            }
+
             value->value += (double)ecs_count_id(world, cur->id) * 
                 (double)it->delta_system_time;
         }
@@ -566,7 +551,7 @@ static int flecs_member_metric_init(
     ctx->metric.metric = metric;
     ctx->metric.kind = desc->kind;
     ctx->type_kind = p->kind;
-    ctx->offset = flecs_uto(uint16_t, offset);
+    ctx->offset = flecs_uto(ecs_size_t, offset);
 
     ecs_observer(world, {
         .entity = metric,
@@ -889,6 +874,11 @@ void FlecsMetricsImport(ecs_world_t *world) {
         .move = ecs_move(EcsMetricOneOf)
     });
 
+    ecs_set_hooks(world, EcsMetricMemberInstance, { .ctor = flecs_default_ctor });
+    ecs_set_hooks(world, EcsMetricIdInstance, { .ctor = flecs_default_ctor });
+    ecs_set_hooks(world, EcsMetricOneOfInstance, { .ctor = flecs_default_ctor });
+    ecs_set_hooks(world, EcsMetricCountIds, { .ctor = flecs_default_ctor });
+
     ecs_set_hooks(world, EcsMetricCountTargets, {
         .ctor = flecs_default_ctor,
         .dtor = ecs_dtor(EcsMetricCountTargets),
@@ -907,40 +897,17 @@ void FlecsMetricsImport(ecs_world_t *world) {
     ECS_SYSTEM(world, ClearMetricInstance, EcsPreStore,
         [in] Source);
 
-    ECS_SYSTEM(world, UpdateGaugeMemberInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   MemberInstance,
-        [none] (Metric, Metric.Gauge));
-
-    ECS_SYSTEM(world, UpdateCounterMemberInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   MemberInstance,
-        [none] (Metric, Metric.Counter));
-
-    ECS_SYSTEM(world, UpdateCounterIncrementMemberInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   MemberInstance,
-        [none] (Metric, Metric.CounterIncrement));
-
-    ECS_SYSTEM(world, UpdateGaugeIdInstance, EcsPreStore, 
-        [out]  Value, 
-        [in]   IdInstance,
-        [none] (Metric, Metric.Gauge));
-
-    ECS_SYSTEM(world, UpdateCounterIdInstance, EcsPreStore, 
+    ECS_SYSTEM(world, UpdateMemberInstance, EcsPreStore, 
         [inout] Value, 
-        [in]    IdInstance,
-        [none]  (Metric, Metric.Counter));
+        [in]    MemberInstance);
 
-    ECS_SYSTEM(world, UpdateGaugeOneOfInstance, EcsPreStore, 
-        [none] (_, Value), 
-        [in]   OneOfInstance,
-        [none] (Metric, Metric.Gauge));
+    ECS_SYSTEM(world, UpdateIdInstance, EcsPreStore, 
+        [inout] Value, 
+        [in]    IdInstance);
 
-    ECS_SYSTEM(world, UpdateCounterOneOfInstance, EcsPreStore, 
+    ECS_SYSTEM(world, UpdateOneOfInstance, EcsPreStore, 
         [none] (_, Value), 
-        [in]   OneOfInstance,
-        [none] (Metric, Metric.Counter));
+        [in]   OneOfInstance);
 
     ECS_SYSTEM(world, UpdateCountIds, EcsPreStore, 
         [inout] CountIds, Value);

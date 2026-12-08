@@ -117,10 +117,6 @@ static ecs_flags32_t flecs_type_info_flags(
         flags |= EcsTableHasDtors;
     }
 
-    if (ti->hooks.copy) {
-        flags |= EcsTableHasCopy;
-    }
-
     if (ti->hooks.move) {
         flags |= EcsTableHasMove;
     }  
@@ -165,10 +161,9 @@ static void flecs_table_init_columns(
             continue;
         }
 
+        ecs_assert(tr->column == cur, ECS_INTERNAL_ERROR, NULL);
         t2s[i] = cur;
         s2t[cur] = i;
-        tr->column = flecs_ito(int16_t, cur);
-        flecs_table_cache_set_column(&cr->cache, table, tr->column);
 
         columns[cur].ti = ECS_CONST_CAST(ecs_type_info_t*, ti);
         
@@ -178,19 +173,6 @@ static void flecs_table_init_columns(
 
         table->flags |= flecs_type_info_flags(ti);
         cur ++;
-    }
-
-    int32_t record_count = table->_->record_count;
-    for (; i < record_count; i ++) {
-        ecs_table_record_t *tr = &records[i];
-        ecs_component_record_t *cr = tr->hdr.cr;
-        ecs_id_t id = cr->id;
-        
-        if (ecs_id_is_wildcard(id)) {
-            ecs_table_record_t *first_tr = &records[tr->index];
-            tr->column = first_tr->column;
-            flecs_table_cache_set_column(&cr->cache, table, tr->column);
-        }
     }
 
     /* For debug visualization */
@@ -449,7 +431,7 @@ static void flecs_table_init_overrides(
     o->refs = ECS_OFFSET(o, bases_size);
     ecs_os_memset_n(o->refs, 0, ecs_ref_t, table->column_count);
     for (int32_t i = 0; i < o->count; i ++) {
-        o->bases[i].pair = table->_->records[tr->index + i].hdr.cr->pair;
+        o->bases[i].cr = table->_->records[tr->index + i].hdr.cr;
         o->bases[i].generation = -1;
     }
 
@@ -478,7 +460,7 @@ static void flecs_table_update_overrides(
     int32_t base_index = 0;
     for (; base_index < o->count; base_index ++) {
         ecs_table_override_base_t *base = &o->bases[base_index];
-        if (base->generation != base->pair->reachable.generation) {
+        if (base->generation != base->cr->pair->reachable.generation) {
             break;
         }
     }
@@ -489,7 +471,8 @@ static void flecs_table_update_overrides(
 
     for (; base_index < o->count; base_index ++) {
         ecs_table_override_base_t *base = &o->bases[base_index];
-        base->generation = base->pair->reachable.generation;
+        flecs_reachable_cache_get(world, base->cr);
+        base->generation = base->cr->pair->reachable.generation;
     }
 
     int16_t *map = &table->column_map[table->type.count];
@@ -812,6 +795,19 @@ void flecs_table_init(
         cr = dst_tr[i].hdr.cr;
         ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
+        if (i < dst_count) {
+            if (cr->type_info && !(cr->flags & EcsIdSparse)) {
+                tr->column = flecs_ito(int16_t, column_count);
+                column_count ++;
+            } else {
+                tr->column = -1;
+            }
+        } else if ((i >= inherited_start) || ecs_id_is_wildcard(cr->id)) {
+            tr->column = dst_tr[tr->index].column;
+        } else {
+            tr->column = -1;
+        }
+
         ecs_table_cache_insert(&cr->cache, table, &tr->hdr);
 
         /* Claim component record so it stays alive as long as the table exists */
@@ -831,15 +827,6 @@ void flecs_table_init(
                 table->flags |= EcsTableHasOverrides;
             }
 #endif
-        }
-
-        /* Initialize column index (will be overwritten by init_data) */
-        tr->column = -1;
-
-        if ((i < table->type.count) && (cr->type_info != NULL)) {
-            if (!(cr->flags & EcsIdSparse)) {
-                column_count ++;
-            }
         }
 
         if (cr->id == ecs_pair(EcsIsA, EcsWildcard)) {
@@ -866,11 +853,7 @@ void flecs_table_init(
     flecs_table_init_data(world, table);
 
     for (i = inherited_start; i < dst_record_count; i ++) {
-        /* Base ids share the storage of the derived id they were added for */
         tr = &dst_tr[i];
-        tr->column = dst_tr[tr->index].column;
-        flecs_table_cache_set_column(&tr->hdr.cr->cache, table, tr->column);
-
         if (!ecs_id_is_wildcard(tr->hdr.cr->id)) {
             table->bloom_filter = flecs_table_bloom_filter_add(
                 table->bloom_filter, tr->hdr.cr->id);
@@ -1057,14 +1040,6 @@ static void flecs_table_invoke_remove_hooks(
     }
 }
 
-static void flecs_table_remove_dont_fragment(
-    ecs_world_t *world,
-    ecs_entity_t e)
-{
-    ecs_record_t *r = flecs_entities_get(world, e);
-    flecs_entity_remove_non_fragmenting(world, e, r);
-}
-
 /* Destruct all components and/or delete all entities in table */
 static void flecs_table_dtor_all(
     ecs_world_t *world,
@@ -1107,29 +1082,17 @@ static void flecs_table_dtor_all(
             flecs_table_invoke_dtor(&table->data.columns[c], 0, count);
         }
         ECS_TABLE_UNLOCK(world, table);
+    }
 
-        for (i = 0; i < count; i ++) {
-            /* Update entity index after invoking destructors so that entity can
-             * be safely used in destructor callbacks. */
-            ecs_entity_t e = entities[i];
-            ecs_assert(!e || ecs_is_valid(world, e), 
-                ECS_INTERNAL_ERROR, NULL);
-
-            flecs_table_remove_dont_fragment(world, e);
-            flecs_entities_remove(world, e);
-            ecs_assert(ecs_is_valid(world, e) == false, 
-                ECS_INTERNAL_ERROR, NULL);
-        }
-
-    /* If table does not have destructors, just update entity index */
-    } else {
-        for (i = 0; i < count; i ++) {
-            ecs_entity_t e = entities[i];
-            ecs_assert(!e || ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
-            flecs_table_remove_dont_fragment(world, e);
-            flecs_entities_remove(world, e);
-            ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
-        }     
+    /* Update entity index after invoking destructors so that entity can
+     * be safely used in destructor callbacks. */
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t e = entities[i];
+        ecs_assert(!e || ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
+        ecs_record_t *r = flecs_entities_get(world, e);
+        flecs_entity_remove_non_fragmenting(world, e, r);
+        flecs_entities_remove_w_record(world, e, r);
+        ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
     }
 }
 
@@ -2327,7 +2290,16 @@ const ecs_ref_t* flecs_table_get_override(
         return NULL;
     }
 
-    int32_t column_index = ecs_table_get_column_index(world, table, id);
+    int32_t column_index = -1;
+    if (id < FLECS_HI_COMPONENT_ID) {
+        column_index = ecs_table_get_column_index(world, table, id);
+    } else {
+        const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+        if (tr) {
+            column_index = tr->column;
+        }
+    }
+
     if (column_index == -1) {
         return NULL;
     }
@@ -2693,6 +2665,12 @@ void ecs_table_swap_rows(
     int32_t row_1,
     int32_t row_2)
 {
+    uint32_t count = (uint32_t)ecs_table_count(table);
+    if ((uint32_t)row_1 >= count || (uint32_t)row_2 >= count) {
+        ecs_err("ecs_table_swap_rows: row out of range");
+        return;
+    }
+
     flecs_table_swap(world, table, row_1, row_2);
 }
 

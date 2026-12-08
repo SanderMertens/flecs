@@ -9191,3 +9191,165 @@ void NonFragmentingChildOf_instantiate_children_dont_inherit_nested(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t a = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_remove_all(world, ecs_pair(EcsWildcard, p));
+    test_assert(!ecs_has_pair(world, a, EcsChildOf, p));
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, EcsParent, {p});
+    ecs_delete(world, p);
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+static void NonFragmentingChildOf_add_isa_to_parent(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_pair(it->world, ents[0], EcsIsA, ents[1]);
+}
+
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t ents[2];
+    ents[1] = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, ents[1], "child");
+    ecs_set(world, child, Position, {1, 2});
+    ents[0] = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnRemove },
+        .callback = NonFragmentingChildOf_add_isa_to_parent,
+        .ctx = ents
+    });
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_delete(world, ents[1]);
+}
+
+static void NonFragmentingChildOf_add_isa_to_parent_stage(ecs_iter_t *it) {
+    ecs_entity_t *ents = it->ctx;
+    ecs_add_pair(it->stage, ents[0], EcsIsA, ents[1]);
+}
+
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t ents[2];
+    ents[1] = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, ents[1], "child");
+    ecs_set(world, child, Position, {1, 2});
+    ents[0] = ecs_new(world);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnRemove },
+        .callback = NonFragmentingChildOf_add_isa_to_parent_stage,
+        .ctx = ents
+    });
+
+    ecs_delete(world, ents[1]);
+
+    test_assert(!ecs_is_alive(world, ents[1]));
+    test_assert(!ecs_is_alive(world, child));
+    test_assert(ecs_is_alive(world, ents[0]));
+    test_assert(!ecs_has_pair(world, ents[0], EcsIsA, ents[1]));
+
+    ecs_fini(world);
+}
+
+static int velocity_on_set_invoked = 0;
+
+static void Velocity_on_set(ecs_iter_t *it) {
+    velocity_on_set_invoked += it->count;
+}
+
+void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_pair(world, ecs_id(Velocity), EcsOnInstantiate, EcsInherit);
+
+    ecs_set_hooks(world, Velocity, {
+        .on_set = Velocity_on_set
+    });
+
+    velocity_on_set_invoked = 0;
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+        ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+        ecs_set(world, p_c, Position, {11, 21});
+        ecs_set(world, p_c, Velocity, {1, 2});
+
+    test_int(velocity_on_set_invoked, 1);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i);
+    test_int(entities.count, 1);
+
+    ecs_entity_t i_c = entities.ids[0];
+    test_assert(ecs_has_pair(world, i_c, EcsIsA, p_c));
+    test_assert(ecs_get_parent(world, i_c) == i);
+    test_assert(ecs_has(world, i_c, Velocity));
+    test_assert(!ecs_owns(world, i_c, Velocity));
+    test_int(velocity_on_set_invoked, 1);
+    {
+        const Position *p = ecs_get(world, i_c, Position);
+        test_assert(p != NULL);
+        test_int(p->x, 11);
+        test_int(p->y, 21);
+    } {
+        const Velocity *v = ecs_get(world, i_c, Velocity);
+        test_assert(v != NULL);
+        test_int(v->x, 1);
+        test_int(v->y, 2);
+    }
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    os_api.abort_ = prefab_get_target_abort;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c1 = ecs_new_w_parent(world, p, NULL);
+    ecs_entity_t c2 = ecs_new_w_parent(world, p, NULL);
+    ecs_entity_t c3 = ecs_new_w_parent(world, p, NULL);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+
+    ecs_entity_t ic2 = ecs_get_target(world, i, c2, 0);
+    ecs_entity_t ic3 = ecs_get_target(world, i, c3, 0);
+    ecs_delete(world, ic2);
+    ecs_delete(world, ic3);
+    test_assert(ecs_get_target(world, i, c1, 0) != 0);
+
+    test_expect_abort();
+    ecs_get_target(world, i, c3, 0);
+}

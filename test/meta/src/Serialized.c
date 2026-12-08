@@ -2237,3 +2237,49 @@ void Serialized_ops_struct_w_map(void) {
 
     ecs_fini(world);
 }
+
+void Serialized_ops_exponential_nested_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_id(ecs_i32_t);
+    for (int i = 0; i < 20; i ++) {
+        ecs_log_set_level(-4);
+        t = ecs_struct_init(world, &(ecs_struct_desc_t){
+            .members = {{"a", t}, {"b", t}}
+        });
+        test_assert(t != 0);
+    }
+
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+static void serialized_abort_invalid_operation(void) {
+    test_str(ecs_strerror(ecs_log_last_error()),
+        ecs_strerror(ECS_INVALID_OPERATION));
+    test_abort();
+}
+
+void Serialized_elem_count_for_struct_op(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = serialized_abort_invalid_operation;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"x", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const EcsTypeSerializer *s = ecs_get(world, t, EcsTypeSerializer);
+    test_assert(s != NULL);
+
+    int32_t v = 0;
+    test_expect_abort();
+    ecs_meta_op_get_elem_count(ecs_vec_first(&s->ops), &v);
+}

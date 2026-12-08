@@ -1295,3 +1295,65 @@ void Table_empty_flag_on_delete_delete_children(void) {
 
     ecs_fini(world);
 }
+
+void Table_add_id_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_table_add_id(world, NULL, Foo);
+}
+
+void Table_remove_id_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_table_t *table = ecs_table_add_id(world, NULL, Foo);
+    test_assert(table != NULL);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_table_remove_id(world, table, Foo);
+}
+
+void Table_find_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs_table_find(world, &Foo, 1);
+}
+
+void Table_swap_rows_out_of_range(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {1, 2}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {3, 4}));
+    ecs_table_t *table = ecs_get_table(world, e1);
+
+    ecs_table_swap_rows(world, table, -1, 0);
+    ecs_table_swap_rows(world, table, 0, 2);
+
+    test_uint(e1, ecs_table_entities(table)[0]);
+    test_uint(e2, ecs_table_entities(table)[1]);
+
+    ecs_fini(world);
+}

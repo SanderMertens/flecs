@@ -7,6 +7,42 @@
 
 #define ECS_NAME_BUFFER_LENGTH (64)
 
+static const EcsIdentifier* flecs_record_get_name(
+    const ecs_world_t *world,
+    const ecs_record_t *r)
+{
+    ecs_table_t *table = r->table;
+    if (!(table->flags & EcsTableHasName)) {
+        return NULL;
+    }
+
+    const ecs_table_record_t *tr = flecs_component_get_table(
+        world->cr_identifier_name, table);
+    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+    return ecs_table_get_column(table, tr->column, ECS_RECORD_TO_ROW(r->row));
+}
+
+static ecs_entity_t flecs_record_get_parent(
+    const ecs_world_t *world,
+    const ecs_record_t *r)
+{
+    ecs_table_t *table = r->table;
+    if (table->flags & EcsTableHasParent) {
+        int32_t column = table->component_map[ecs_id(EcsParent)];
+        ecs_assert(column > 0, ECS_INTERNAL_ERROR, NULL);
+        const EcsParent *p = ecs_table_get_column(
+            table, column - 1, ECS_RECORD_TO_ROW(r->row));
+        return p->value;
+    }
+
+    if (table->flags & EcsTableHasChildOf) {
+        ecs_component_record_t *cr = flecs_table_get_childof_cr(world, table);
+        return flecs_entities_get_alive(world, ECS_PAIR_SECOND(cr->id));
+    }
+
+    return 0;
+}
+
 static bool flecs_path_append(
     const ecs_world_t *world, 
     ecs_entity_t parent, 
@@ -29,14 +65,13 @@ static bool flecs_path_append(
     const char *name = NULL;
     ecs_size_t name_len = 0;
 
-    if (child && ecs_is_alive(world, child)) {
-        ecs_record_t *r = flecs_entities_get(world, child);
-        ecs_assert(r != NULL, ECS_INVALID_OPERATION, NULL);
+    ecs_record_t *r = child ? flecs_entities_try(world, child) : NULL;
+    if (r) {
         ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-        bool hasName = r->table->flags & EcsTableHasName;
+        const EcsIdentifier *id = flecs_record_get_name(world, r);
 
-        if (hasName) {
-            cur = ecs_get_target(world, child, EcsChildOf, 0);
+        if (id) {
+            cur = flecs_record_get_parent(world, r);
             if (cur) {
                 ecs_assert(cur != child, ECS_CYCLE_DETECTED, NULL);
                 if (cur != parent && (cur != EcsFlecsCore || prefix != NULL)) {
@@ -55,13 +90,9 @@ static bool flecs_path_append(
                 }
             }
 
-            const EcsIdentifier *id = ecs_get_pair(
-                world, child, EcsIdentifier, EcsName);
-            if (id) {
-                name = id->value;
-                name_len = id->length;
-            } 
-        }     
+            name = id->value;
+            name_len = id->length;
+        }
     }
 
     if (name) {
@@ -102,42 +133,28 @@ static bool flecs_path_append(
     return cur != 0;
 }
 
-bool flecs_name_is_id(
-    const char *name)
+bool flecs_name_to_id(
+    const char *name,
+    ecs_size_t len,
+    uint64_t *id_out)
 {
-    ecs_assert(name != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (name[0] == '#') {
-        /* If name is not just digits it's not an id */
-        const char *ptr;
-        char ch;
-        for (ptr = name + 1; (ch = ptr[0]); ptr ++) {
-            if (!isdigit(ch)) {
-                return false;
-            }
+    if (name[0] != '#' || len < 2) {
+        return false;
+    }
+
+    uint64_t value = 0;
+    ecs_size_t i;
+    for (i = 1; i < len; i ++) {
+        uint64_t digit = (uint64_t)(name[i] - '0');
+        if (name[i] < '0' || digit > 9 || value > (UINT64_MAX - digit) / 10) {
+            return false;
         }
 
-        return true;
+        value = value * 10 + digit;
     }
 
-    return false;
-}
-
-ecs_entity_t flecs_name_to_id(
-    const char *name)
-{
-    ecs_assert(name != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(name[0] == '#', ECS_INVALID_PARAMETER, NULL);
-    int64_t value = atoll(name + 1);
-    if (value < 0) {
-        return 0; /* Invalid id */
-    }
-
-    ecs_entity_t res = flecs_ito(uint64_t, value);
-    if (res >= UINT32_MAX) {
-        return 0; /* Invalid id */
-    }
-
-    return res;
+    *id_out = value;
+    return true;
 }
 
 static ecs_entity_t flecs_get_builtin(
@@ -269,30 +286,15 @@ static ecs_entity_t flecs_lookup_child_n(
     ecs_size_t length,
     uint64_t hash)
 {
-    if (name[0] == '#') {
-        uint64_t value = 0;
-        ecs_size_t i;
-        for (i = 1; i < length; i ++) {
-            char ch = name[i];
-            if (ch < '0' || ch > '9') {
-                break;
+    uint64_t value;
+    if (flecs_name_to_id(name, length, &value) && value < UINT32_MAX) {
+        ecs_entity_t e = flecs_entities_get_alive(world, value);
+        if (e) {
+            if (parent && !ecs_has_pair(world, e, EcsChildOf, parent)) {
+                return 0;
             }
 
-            if (value < UINT32_MAX) {
-                value = value * 10 + flecs_ito(uint64_t, ch - '0');
-            }
-        }
-
-        if (i == length && value && value < UINT32_MAX) {
-            /* Resolve current generation for recycled ids */
-            ecs_entity_t e = flecs_entities_get_alive(world, value);
-            if (e) {
-                if (parent && !ecs_has_pair(world, e, EcsChildOf, parent)) {
-                    return 0;
-                }
-
-                return e;
-            }
+            return e;
         }
     }
 
@@ -340,24 +342,18 @@ static ecs_entity_t flecs_get_parent_from_path(
     }
 
     if (path[0] == '#') {
-        parent = flecs_name_to_id(path);
-        if (!parent && ecs_os_strncmp(path, "#0", 2)) {
+        ecs_size_t len;
+        const char *next = flecs_path_elem_n(
+            path, sep, ecs_os_strlen(sep), &len);
+        if (!flecs_name_to_id(path, len, &parent) || parent >= UINT32_MAX ||
+            (parent && flecs_entities_exists(world, parent) &&
+                !(parent = flecs_entities_get_alive(world, parent))))
+        {
             *error = true;
             return 0;
         }
 
-        path ++;
-        while (path[0] && isdigit(path[0])) {
-            path ++; /* Skip id part of path */
-        }
-
-        /* Skip next separator so that the returned path points to the next
-         * name element. */
-        ecs_size_t sep_len = ecs_os_strlen(sep);
-        if (!ecs_os_strncmp(path, sep, ecs_os_strlen(sep))) {
-            path += sep_len;
-        }
-
+        path = next ? next : path + len;
         start_from_root = true;
     }
     
@@ -381,7 +377,6 @@ void ecs_on_set(EcsIdentifier)(
     ecs_entity_t evt = it->event;
     ecs_id_t evt_id = it->event_id;
     ecs_entity_t kind = ECS_PAIR_SECOND(evt_id); /* Name, Symbol, Alias */
-    ecs_id_t pair = ecs_childof(0);
     ecs_hashmap_t *index = NULL;
     bool has_parent = false;
     EcsParent *parents = NULL;
@@ -397,10 +392,9 @@ void ecs_on_set(EcsIdentifier)(
             has_parent = true;
             parents = ecs_table_get(world, it->table, EcsParent, it->offset);
         } else {
-            ecs_search(world, it->table, ecs_childof(EcsWildcard), &pair);
-            ecs_assert(pair != 0, ECS_INTERNAL_ERROR, NULL);
-
-            ecs_component_record_t *cr = flecs_components_get(world, pair);
+            ecs_component_record_t *cr = flecs_table_get_childof_cr(
+                world, it->table);
+            ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
             if (evt == EcsOnSet) {
                 index = flecs_component_name_index_ensure(world, cr);
             } else {
@@ -484,7 +478,8 @@ void ecs_on_set(EcsIdentifier)(
                     cur->index_hash = hash;
                     cur->index = index;
                 }
-            } else if (!flecs_name_index_update_name(index, e, hash, name) &&
+            } else if (hash &&
+                !flecs_name_index_update_name(index, e, hash, name) &&
                 kind == EcsName)
             {
                 flecs_name_index_ensure(index, e, name, len, hash);
@@ -616,6 +611,7 @@ void ecs_get_path_w_sep_buf(
     ecs_check(buf != NULL, ECS_INVALID_PARAMETER, NULL);
 
     world = ecs_get_world(world);
+    flecs_check_exclusive_world_access_read(world);
 
     if (child == EcsWildcard) {
         ecs_strbuf_appendch(buf, '*');
@@ -1064,8 +1060,14 @@ static const char* flecs_get_identifier(
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
 
-    const EcsIdentifier *ptr = ecs_get_pair(
-        world, entity, EcsIdentifier, tag);
+    const EcsIdentifier *ptr;
+    if (tag == EcsName) {
+        world = ecs_get_world(world);
+        flecs_check_exclusive_world_access_read(world);
+        ptr = flecs_record_get_name(world, flecs_entities_get(world, entity));
+    } else {
+        ptr = ecs_get_pair(world, entity, EcsIdentifier, tag);
+    }
 
     if (ptr) {
         return ptr->value;
@@ -1098,7 +1100,6 @@ const char* ecs_get_symbol(
 
 ecs_entity_t flecs_set_identifier(
     ecs_world_t *world,
-    ecs_stage_t *stage,
     ecs_entity_t entity,
     ecs_entity_t tag,
     const char *name)
@@ -1117,14 +1118,6 @@ ecs_entity_t flecs_set_identifier(
 
     EcsIdentifier *ptr = ecs_ensure_pair(world, entity, EcsIdentifier, tag);
     ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    if (tag == EcsName && stage) {
-        /* Insert command after ensure, but before the name is potentially 
-         * freed. Even though the name is a const char*, it is possible that the
-         * application passed in the existing name of the entity which could 
-         * still cause it to be freed. */
-        flecs_defer_path(stage, 0, entity, name);
-    }
 
     char *old = ptr->value;
     ptr->value = ecs_os_strdup(name);
@@ -1156,7 +1149,7 @@ ecs_entity_t ecs_set_name(
         flecs_defer_path(stage, 0, entity, name);
     } else {
         flecs_set_identifier(deferred ? (ecs_world_t*)stage : world,
-            NULL, entity, EcsName, name);
+            entity, EcsName, name);
     }
 
     return entity;
@@ -1167,7 +1160,7 @@ ecs_entity_t ecs_set_symbol(
     ecs_entity_t entity,
     const char *name)
 {
-    return flecs_set_identifier(world, NULL, entity, EcsSymbol, name);
+    return flecs_set_identifier(world, entity, EcsSymbol, name);
 }
 
 void ecs_set_alias(
@@ -1175,5 +1168,5 @@ void ecs_set_alias(
     ecs_entity_t entity,
     const char *name)
 {
-    flecs_set_identifier(world, NULL, entity, EcsAlias, name);
+    flecs_set_identifier(world, entity, EcsAlias, name);
 }

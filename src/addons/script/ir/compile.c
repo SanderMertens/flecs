@@ -549,8 +549,6 @@ static void flecs_irc_compile_expr(
         ecs_expr_variable_t *n = (ecs_expr_variable_t*)node;
         op = flecs_irc_emit(c, EcsIrLoadGlobal, dst, 0, 0, node);
         flecs_irc_op(c, op)->imm.entity = n->global;
-        flecs_irc_op(c, op)->flags =
-            n->global_component == ecs_id(EcsScriptMutVar) ? EcsIrGlobalMut : 0;
         return;
     }
     case EcsExprFunction:
@@ -1325,7 +1323,6 @@ static void flecs_irc_compile_scope(
     flecs_irc_op(c, enter)->flags = flags;
     flecs_irc_op(c, enter)->imm.ptr = ecs_vec_first(&scope->components);
 
-    scope->parent = c->scope;
     ecs_script_scope_t *prev = c->scope;
     c->scope = scope;
 
@@ -1376,7 +1373,6 @@ static void flecs_irc_compile_function(
     ecs_script_function_node_t *node)
 {
     ecs_script_scope_t *body = node->body;
-    body->parent = NULL;
     c->force_depth ++;
     flecs_irc_compile_scope(c, body, 0);
     c->force_depth --;
@@ -1435,7 +1431,6 @@ static void flecs_irc_init(
     ecs_vec_init_t(NULL, &ir->catches, int32_t, 0);
     ecs_vec_init_t(NULL, &ir->entries, ecs_script_ir_entry_t, 0);
     ecs_map_init(&ir->entry_index, NULL);
-    ir->root_entry = -1;
 }
 
 void flecs_script_ir_free(
@@ -1465,7 +1460,7 @@ ecs_script_ir_t* flecs_script_ir_compile(
         .ir = ir
     };
 
-    ir->root_entry = flecs_irc_entry_add(&c, script->root, EcsIrEntryRoot);
+    flecs_irc_entry_add(&c, script->root, EcsIrEntryRoot);
 
     int32_t i;
     for (i = 0; i < ecs_vec_count(&ir->entries); i ++) {

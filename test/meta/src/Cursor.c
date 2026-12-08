@@ -1,4 +1,5 @@
 #include <meta.h>
+#include <math.h>
 
 typedef struct {
     int32_t x;
@@ -9868,6 +9869,147 @@ void Cursor_map_bitmask_i32_invalid_constant(void) {
     test_int(ecs_map_count(&value), 0);
 
     ecs_map_fini(&value);
+
+    ecs_fini(world);
+}
+
+void Cursor_set_bitmask_long_token(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_bitmask(world, {
+        .constants = {
+            { "Bacon" },
+            { "Lettuce" }
+        }
+    });
+    test_assert(t != 0);
+
+    char str[2048 + 16];
+    ecs_os_memset(str, 'X', 2048);
+    ecs_os_strcpy(&str[2048], "|Lettuce");
+
+    uint32_t value = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &value);
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_meta_set_string(&cur, str));
+    ecs_log_set_level(-1);
+
+    cur = ecs_meta_cursor(world, t, &value);
+    test_int(0, ecs_meta_set_string(&cur, "Bacon|Lettuce"));
+    test_uint(value, 3);
+
+    ecs_fini(world);
+}
+
+void Cursor_set_enum_bitmask_invalid_value(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum(world, {
+        .constants = {{ "Red" }, { "Green" }, { "Blue" }}
+    });
+
+    ecs_entity_t b = ecs_bitmask(world, {
+        .constants = {{ "Bacon" }, { "Lettuce" }}
+    });
+
+    int32_t enum_value = 1;
+    uint32_t bitmask_value = 1;
+
+    ecs_log_set_level(-4);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &enum_value);
+    test_fail( ecs_meta_set_int(&cur, 7) );
+    test_int(enum_value, 1);
+
+    cur = ecs_meta_cursor(world, b, &bitmask_value);
+    test_fail( ecs_meta_set_uint(&cur, 7) );
+    test_uint(bitmask_value, 1);
+    test_ok( ecs_meta_set_uint(&cur, 3) );
+    test_uint(bitmask_value, 3);
+
+    ecs_fini(world);
+}
+
+void Cursor_push_exceeds_max_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_id(ecs_i32_t);
+    for (int i = 0; i < ECS_META_MAX_SCOPE_DEPTH + 2; i ++) {
+        t = ecs_struct_init(world, &(ecs_struct_desc_t){
+            .members = {{"a", t}}
+        });
+        test_assert(t != 0);
+    }
+
+    ecs_value_t v = ecs_value_new(world, t);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, v.ptr);
+    for (int i = 0; i < ECS_META_MAX_SCOPE_DEPTH - 1; i ++) {
+        test_ok(ecs_meta_push(&cur));
+    }
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_int(cur.depth, ECS_META_MAX_SCOPE_DEPTH - 1);
+
+    ecs_value_fini(world, &v);
+    ecs_fini(world);
+}
+
+void Cursor_pop_after_failed_push(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .members = {{"x", ecs_id(ecs_i32_t)}}
+    });
+
+    int32_t v = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &v);
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_ok(ecs_meta_pop(&cur));
+    test_int(cur.depth, 0);
+
+    ecs_fini(world);
+}
+
+void Cursor_vector_elem_out_of_range(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t v = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
+    ecs_entity_t t = ecs_struct(world, { .members = {{"v", v}} });
+
+    ecs_vec_t value = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &value);
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_dotmember(&cur, "v[4294967295]"));
+    test_fail(ecs_meta_dotmember(&cur, "v[1073741824]"));
+    test_ok(ecs_meta_member(&cur, "v"));
+    test_ok(ecs_meta_push(&cur));
+    test_fail(ecs_meta_elem(&cur, -1));
+    test_int(value.count, 0);
+
+    ecs_fini(world);
+}
+
+void Cursor_set_float_out_of_range_64bit(void) {
+    ecs_world_t *world = ecs_init();
+
+    int64_t i = 0;
+    uint64_t u = 0;
+    ecs_meta_cursor_t ci = ecs_meta_cursor(world, ecs_id(ecs_i64_t), &i);
+    ecs_meta_cursor_t cu = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &u);
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_set_float(&ci, 9223372036854775808.0));
+    test_fail(ecs_meta_set_float(&cu, 18446744073709551616.0));
+    test_fail(ecs_meta_set_float(&ci, (double)NAN));
+    test_ok(ecs_meta_set_float(&ci, -9223372036854775808.0));
+    test_assert(i == INT64_MIN);
+    test_ok(ecs_meta_set_float(&cu, 18446744073709549568.0));
+    test_assert(u == 18446744073709549568u);
 
     ecs_fini(world);
 }

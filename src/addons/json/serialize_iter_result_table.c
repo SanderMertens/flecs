@@ -104,10 +104,8 @@ static void flecs_json_serialize_table_tags(
     flecs_json_array_push(buf);
     do {
         flecs_json_next(buf);
-        ecs_strbuf_appendch(buf, '"');
         flecs_json_id_member(buf, world, cr->id,
             desc ? desc->serialize_full_paths : true);
-        ecs_strbuf_appendch(buf, '"');
     } while ((cr = flecs_json_type_next(&it, 0)));
     flecs_json_array_pop(buf);
 }
@@ -238,17 +236,15 @@ static int flecs_json_serialize_component_value(
 
     bool has_reflection;
     const EcsTypeSerializer *type_ser;
+    ecs_strbuf_list_next(buf);
     if (value_ctx) {
         has_reflection = flecs_json_serialize_get_value_ctx(
             world, id, value_ctx, desc);
-        flecs_json_member(buf, value_ctx->id_label);
+        ecs_strbuf_appendstr(buf, value_ctx->id_label);
         type_ser = value_ctx->ser;
     } else {
-        ecs_strbuf_list_next(buf);
-        ecs_strbuf_appendlit(buf, "\"");
         flecs_json_id_member(buf, world, id,
             desc ? desc->serialize_full_paths : true);
-        ecs_strbuf_appendlit(buf, "\":");
         type_ser = NULL;
         if (!desc || desc->serialize_values) {
             ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -258,6 +254,7 @@ static int flecs_json_serialize_component_value(
         has_reflection = type_ser != NULL;
     }
 
+    ecs_strbuf_appendch(buf, ':');
     component_count[0] ++;
 
     if (has_reflection && (!desc || desc->serialize_values)) {
@@ -444,9 +441,8 @@ int flecs_json_serialize_iter_result_table(
         ecs_entity_t e = entities[i];
 
         if (has_this) {
-            ecs_json_this_data_t this_data_cpy = *this_data;
             if (!flecs_json_serialize_iter_this(it, parent_path,
-                &this_data_cpy, i - it->offset, buf, desc, ser_ctx))
+                this_data, i - it->offset, buf, desc, ser_ctx))
             {
                 continue;
             }

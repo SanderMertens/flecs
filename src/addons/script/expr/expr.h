@@ -19,6 +19,14 @@ bool flecs_expr_is_type_collection(
     const ecs_world_t *world,
     ecs_entity_t type);
 
+bool flecs_value_collection_get(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    const void *ptr,
+    ecs_entity_t *elem_type,
+    const void **elems,
+    int32_t *count);
+
 bool flecs_value_array_count_mismatch(
     const ecs_world_t *world,
     ecs_entity_t dst_type,
@@ -42,17 +50,28 @@ int flecs_value_unary(
 
 int flecs_value_concat(
     const ecs_script_t *script,
+    const ecs_expr_binary_t *node,
     const ecs_value_t *left,
     const ecs_value_t *right,
-    ecs_value_t *out);
+    void *out);
 
-bool flecs_value_collection_get(
-    const ecs_world_t *world,
-    ecs_entity_t type,
+static inline
+void flecs_value_collection_elems_get(
+    ecs_type_kind_t kind,
+    int32_t array_count,
     const void *ptr,
-    ecs_entity_t *elem_type,
     const void **elems,
-    int32_t *count);
+    int32_t *count)
+{
+    if (kind == EcsArrayType) {
+        *elems = ptr;
+        *count = array_count;
+    } else {
+        const ecs_vec_t *vec = ptr;
+        *elems = vec ? vec->array : NULL;
+        *count = vec ? vec->count : 0;
+    }
+}
 
 void flecs_value_vec_splice(
     const ecs_type_info_t *elem_ti,
@@ -61,17 +80,6 @@ void flecs_value_vec_splice(
     int32_t to,
     const void *src,
     int32_t src_count);
-
-void flecs_value_map_insert(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const void *value);
-
-bool flecs_value_map_remove(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key);
 
 const char* flecs_script_parse_expr(
     ecs_parser_t *parser,
@@ -162,8 +170,7 @@ int flecs_expr_binary_eval(
     ecs_token_kind_t operator)
 {
     if (node->concat) {
-        ecs_value_t out_value = { .type = node->node.type, .ptr = out };
-        return flecs_value_concat(script, left, right, &out_value);
+        return flecs_value_concat(script, node, left, right, out);
     }
 
     if (!node->vector_count) {

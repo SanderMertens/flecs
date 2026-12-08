@@ -84,8 +84,8 @@ static void flecs_set_map(ecs_iter_t *it) {
             continue;
         }
 
-        if (!ecs_get_type_info(world, value_type)) {
-            ecs_err("map '%s' value type has no type info",
+        if (!ecs_has(world, value_type, EcsTypeSerializer)) {
+            ecs_err("map '%s' value type has no reflection data",
                 ecs_get_name(world, e));
             continue;
         }

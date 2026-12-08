@@ -1492,3 +1492,155 @@ void EnumTypes_serialize_invalid_negative_constant(void) {
 
     ecs_fini(world);
 }
+
+void EnumTypes_set_enum_w_non_integer_underlying_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_log_set_level(-4);
+    ecs_set(world, e, EcsEnum, { .underlying_type = ecs_id(ecs_f32_t) });
+    test_assert(!ecs_has(world, e, EcsEnum));
+    test_assert(!ecs_has(world, e, EcsType));
+
+    ecs_set(world, e, EcsEnum, { .underlying_type = ecs_id(EcsComponent) });
+    test_assert(!ecs_has(world, e, EcsEnum));
+    test_assert(!ecs_has(world, e, EcsType));
+
+    ecs_fini(world);
+}
+
+void EnumTypes_set_value_from_uptr_enum(void) {
+    ecs_world_t *world = ecs_init();
+
+#if UINTPTR_MAX > 0xFFFFFFFFu
+    ecs_entity_t e = ecs_enum(world, {
+        .underlying_type = ecs_id(ecs_uptr_t),
+        .constants = {{ .name = "A", .value = 0x100000001 }}
+    });
+    test_assert(e != 0);
+
+    uintptr_t in = (uintptr_t)0x100000001ull;
+    uint64_t out = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &out);
+    test_int(0, ecs_meta_set_value(&cur, &(ecs_value_t){ e, &in }));
+    test_assert(out == 0x100000001);
+#else
+    ecs_entity_t e = ecs_enum(world, {
+        .underlying_type = ecs_id(ecs_uptr_t),
+        .constants = {{ .name = "A", .value = 0x80000001 }}
+    });
+    test_assert(e != 0);
+
+    uintptr_t in = (uintptr_t)0x80000001u;
+    uint64_t out = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_u64_t), &out);
+    test_int(0, ecs_meta_set_value(&cur, &(ecs_value_t){ e, &in }));
+    test_assert(out == 0x80000001);
+#endif
+
+    ecs_fini(world);
+}
+
+void EnumTypes_remove_constants_from_enum_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"c", c}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, c, EcsConstants);
+}
+
+void EnumTypes_remove_constants_unregisters_enum(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsConstants);
+    test_assert(!ecs_has(world, t, EcsConstants));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void EnumTypes_remove_constants_from_enum_after_struct_deleted(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"c", c}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    ecs_delete(world, s);
+
+    ecs_remove(world, c, EcsConstants);
+    test_assert(!ecs_has(world, c, EcsType));
+    test_assert(!ecs_has(world, c, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void EnumTypes_delete_enum_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"c", c}} });
+    ecs_entity_t t = ecs_struct(world, { .members = {{"s", s}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_delete(world, c);
+    test_assert(!ecs_is_alive(world, c));
+    test_assert(!ecs_has(world, s, EcsType));
+    test_assert(!ecs_has(world, s, EcsTypeSerializer));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, s, &v) == NULL);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void EnumTypes_delete_scope_w_enum_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_entity_t c = ecs_enum(world, {
+        .entity = ecs_entity(world, { .name = "c", .parent = p }),
+        .constants = {{"Red"}, {"Green"}}
+    });
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "s", .parent = p }),
+        .members = {{"c", c}}
+    });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    ecs_delete(world, p);
+    test_assert(!ecs_is_alive(world, p));
+    test_assert(!ecs_is_alive(world, c));
+    test_assert(!ecs_is_alive(world, s));
+
+    ecs_fini(world);
+}

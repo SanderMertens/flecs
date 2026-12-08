@@ -66,6 +66,9 @@ void PrimitiveTypes_struct_w_id(void);
 void PrimitiveTypes_primitive_init(void);
 void PrimitiveTypes_primitive_w_short_notation(void);
 void PrimitiveTypes_bulk_init_different_kinds(void);
+void PrimitiveTypes_redefine_existing_primitive_kind(void);
+void PrimitiveTypes_remove_primitive_unregisters_type(void);
+void PrimitiveTypes_remove_primitive_used_in_struct(void);
 
 // Testsuite 'EnumTypes'
 void EnumTypes_enum_1_constant(void);
@@ -102,6 +105,13 @@ void EnumTypes_constant_to_entity_w_bitmask(void);
 void EnumTypes_unsigned_enum_duplicate_constant_value(void);
 void EnumTypes_constant_out_of_range_for_underlying_type(void);
 void EnumTypes_serialize_invalid_negative_constant(void);
+void EnumTypes_set_enum_w_non_integer_underlying_type(void);
+void EnumTypes_set_value_from_uptr_enum(void);
+void EnumTypes_remove_constants_from_enum_used_in_struct(void);
+void EnumTypes_remove_constants_unregisters_enum(void);
+void EnumTypes_remove_constants_from_enum_after_struct_deleted(void);
+void EnumTypes_delete_enum_used_in_struct(void);
+void EnumTypes_delete_scope_w_enum_used_in_struct(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -112,6 +122,8 @@ void BitmaskTypes_bitmask_4_constants(void);
 void BitmaskTypes_bitmask_4_constants_manual_values(void);
 void BitmaskTypes_struct_w_bitmask(void);
 void BitmaskTypes_bitmask_w_short_notation(void);
+void BitmaskTypes_remove_constants_unregisters_bitmask(void);
+void BitmaskTypes_remove_constants_from_bitmask_used_in_struct(void);
 
 // Testsuite 'RuntimeTypes'
 void RuntimeTypes_trivial_struct(void);
@@ -217,6 +229,15 @@ void StructTypes_redefine_same_members_in_use(void);
 void StructTypes_redefine_member_after_nested_type_changed(void);
 void StructTypes_struct_wo_members(void);
 void StructTypes_struct_wo_members_add_member(void);
+void StructTypes_struct_w_explicit_offsets_out_of_order(void);
+void StructTypes_struct_w_negative_member_count(void);
+void StructTypes_struct_w_negative_member_offset(void);
+void StructTypes_struct_w_out_of_bounds_offset_written_directly(void);
+void StructTypes_retype_existing_struct_member(void);
+void StructTypes_remove_struct_unregisters_type(void);
+void StructTypes_remove_type_unregisters_struct(void);
+void StructTypes_remove_struct_used_in_struct(void);
+void StructTypes_remove_type_from_struct_used_in_struct(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -267,12 +288,20 @@ void ArrayTypes_array_of_standaline_array_bool_3(void);
 void ArrayTypes_array_w_short_notation(void);
 void ArrayTypes_direct_cycle(void);
 void ArrayTypes_indirect_cycle(void);
+void ArrayTypes_array_count_overflow(void);
+void ArrayTypes_array_negative_count(void);
+void ArrayTypes_array_of_type_wo_reflection(void);
+void ArrayTypes_remove_array_unregisters_type(void);
+void ArrayTypes_remove_struct_used_in_array(void);
+void ArrayTypes_remove_array_used_in_struct(void);
 
 // Testsuite 'VectorTypes'
 void VectorTypes_vector_bool(void);
 void VectorTypes_vector_i32(void);
 void VectorTypes_vector_struct(void);
 void VectorTypes_vector_w_short_notation(void);
+void VectorTypes_remove_vector_unregisters_type(void);
+void VectorTypes_remove_struct_used_in_vector(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -287,6 +316,11 @@ void MapTypes_map_invalid_key_type_f64(void);
 void MapTypes_map_invalid_key_type_struct(void);
 void MapTypes_map_enum_i32(void);
 void MapTypes_map_bitmask_i32(void);
+void MapTypes_push_without_key(void);
+void MapTypes_remove_map_unregisters_type(void);
+void MapTypes_remove_constants_from_enum_used_as_map_key(void);
+void MapTypes_remove_struct_used_as_map_value(void);
+void MapTypes_delete_enum_used_as_map_key(void);
 
 // Testsuite 'Units'
 void Units_member_w_unit(void);
@@ -384,6 +418,8 @@ void Serialized_ops_struct_w_enum(void);
 void Serialized_ops_missing_metatype(void);
 void Serialized_ops_map(void);
 void Serialized_ops_struct_w_map(void);
+void Serialized_ops_exponential_nested_struct(void);
+void Serialized_elem_count_for_struct_op(void);
 
 // Testsuite 'Cursor'
 void Cursor_set_value_enum_u8_underlying(void);
@@ -688,6 +724,12 @@ void Cursor_value_api_copy_ctor(void);
 void Cursor_value_api_move(void);
 void Cursor_value_api_move_ctor(void);
 void Cursor_value_component_lifecycle(void);
+void Cursor_set_bitmask_long_token(void);
+void Cursor_set_enum_bitmask_invalid_value(void);
+void Cursor_push_exceeds_max_depth(void);
+void Cursor_pop_after_failed_push(void);
+void Cursor_vector_elem_out_of_range(void);
+void Cursor_set_float_out_of_range_64bit(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -921,6 +963,18 @@ void DeserializeFromJson_large_string_unterminated_no_leak(void);
 void DeserializeFromJson_large_string_to_int_no_leak(void);
 void DeserializeFromJson_large_member_name_strict_no_leak(void);
 void DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak(void);
+void DeserializeFromJson_entity_pair_key_w_value_target(void);
+void DeserializeFromJson_entity_value_pair_component(void);
+void DeserializeFromJson_entity_value_pair_tag(void);
+void DeserializeFromJson_ser_deser_value_pair_component(void);
+void DeserializeFromJson_entity_replace_components_of_component_in_use(void);
+void DeserializeFromJson_entity_remove_components_from_builtin_entity(void);
+void DeserializeFromJson_entity_skip_identifier_name_component(void);
+void DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity(void);
+void DeserializeFromJson_entity_skip_component_wo_reflection(void);
+void DeserializeFromJson_entity_tag_w_invalid_id_bits(void);
+void DeserializeFromJson_struct_malformed_json(void);
+void DeserializeFromJson_error_position_in_desc_expr(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -1122,6 +1176,7 @@ void SerializeEntityToJson_serialize_w_blacklist(void);
 void SerializeEntityToJson_serialize_w_allow_blacklist(void);
 void SerializeEntityToJson_serialize_w_partial_blacklist(void);
 void SerializeEntityToJson_serialize_value_pair(void);
+void SerializeEntityToJson_serialize_value_pair_component(void);
 void SerializeEntityToJson_serialize_parent_component(void);
 void SerializeEntityToJson_serialize_w_quote_in_name(void);
 void SerializeEntityToJson_serialize_w_backslash_in_name(void);
@@ -1133,6 +1188,7 @@ void SerializeEntityToJson_serialize_w_ctrl_chars_in_name(void);
 void SerializeEntityToJson_serialize_w_ctrl_chars_in_parent_name(void);
 void SerializeEntityToJson_serialize_w_ctrl_chars_in_tag_name(void);
 void SerializeEntityToJson_serialize_w_ctrl_chars_in_doc(void);
+void SerializeEntityToJson_serialize_w_quote_in_tag_and_base_name_short_paths(void);
 
 // Testsuite 'SerializeIterToJson'
 void SerializeIterToJson_table_different_dont_fragment_components(void);
@@ -1226,6 +1282,7 @@ void SerializeIterToJson_serialize_childof_wildcard_w_parent(void);
 void SerializeIterToJson_serialize_table_dont_fragment_no_leak(void);
 void SerializeIterToJson_serialize_sparse_each(void);
 void SerializeIterToJson_serialize_w_pretty(void);
+void SerializeIterToJson_serialize_parent_error_no_leak(void);
 
 // Testsuite 'SerializeIterToRowJson'
 void SerializeIterToRowJson_serialize_this_w_1_tag(void);
@@ -1435,6 +1492,10 @@ void OpaqueTypes_const_string(void);
 void OpaqueTypes_anonymous_opaque_as_type_parent(void);
 void OpaqueTypes_named_opaque_as_type_parent(void);
 void OpaqueTypes_parented_opaque_as_type_parent(void);
+void OpaqueTypes_opaque_wo_serialize_or_reflection(void);
+void OpaqueTypes_remove_opaque_unregisters_type(void);
+void OpaqueTypes_remove_struct_used_as_opaque_type(void);
+void OpaqueTypes_delete_struct_used_as_opaque_type(void);
 
 // Testsuite 'StructInheritance'
 void StructInheritance_base_1_derived_1(void);
@@ -1927,6 +1988,18 @@ bake_test_case PrimitiveTypes_testcases[] = {
     {
         "bulk_init_different_kinds",
         PrimitiveTypes_bulk_init_different_kinds
+    },
+    {
+        "redefine_existing_primitive_kind",
+        PrimitiveTypes_redefine_existing_primitive_kind
+    },
+    {
+        "remove_primitive_unregisters_type",
+        PrimitiveTypes_remove_primitive_unregisters_type
+    },
+    {
+        "remove_primitive_used_in_struct",
+        PrimitiveTypes_remove_primitive_used_in_struct
     }
 };
 
@@ -2066,6 +2139,34 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "serialize_invalid_negative_constant",
         EnumTypes_serialize_invalid_negative_constant
+    },
+    {
+        "set_enum_w_non_integer_underlying_type",
+        EnumTypes_set_enum_w_non_integer_underlying_type
+    },
+    {
+        "set_value_from_uptr_enum",
+        EnumTypes_set_value_from_uptr_enum
+    },
+    {
+        "remove_constants_from_enum_used_in_struct",
+        EnumTypes_remove_constants_from_enum_used_in_struct
+    },
+    {
+        "remove_constants_unregisters_enum",
+        EnumTypes_remove_constants_unregisters_enum
+    },
+    {
+        "remove_constants_from_enum_after_struct_deleted",
+        EnumTypes_remove_constants_from_enum_after_struct_deleted
+    },
+    {
+        "delete_enum_used_in_struct",
+        EnumTypes_delete_enum_used_in_struct
+    },
+    {
+        "delete_scope_w_enum_used_in_struct",
+        EnumTypes_delete_scope_w_enum_used_in_struct
     }
 };
 
@@ -2101,6 +2202,14 @@ bake_test_case BitmaskTypes_testcases[] = {
     {
         "bitmask_w_short_notation",
         BitmaskTypes_bitmask_w_short_notation
+    },
+    {
+        "remove_constants_unregisters_bitmask",
+        BitmaskTypes_remove_constants_unregisters_bitmask
+    },
+    {
+        "remove_constants_from_bitmask_used_in_struct",
+        BitmaskTypes_remove_constants_from_bitmask_used_in_struct
     }
 };
 
@@ -2511,6 +2620,42 @@ bake_test_case StructTypes_testcases[] = {
     {
         "struct_wo_members_add_member",
         StructTypes_struct_wo_members_add_member
+    },
+    {
+        "struct_w_explicit_offsets_out_of_order",
+        StructTypes_struct_w_explicit_offsets_out_of_order
+    },
+    {
+        "struct_w_negative_member_count",
+        StructTypes_struct_w_negative_member_count
+    },
+    {
+        "struct_w_negative_member_offset",
+        StructTypes_struct_w_negative_member_offset
+    },
+    {
+        "struct_w_out_of_bounds_offset_written_directly",
+        StructTypes_struct_w_out_of_bounds_offset_written_directly
+    },
+    {
+        "retype_existing_struct_member",
+        StructTypes_retype_existing_struct_member
+    },
+    {
+        "remove_struct_unregisters_type",
+        StructTypes_remove_struct_unregisters_type
+    },
+    {
+        "remove_type_unregisters_struct",
+        StructTypes_remove_type_unregisters_struct
+    },
+    {
+        "remove_struct_used_in_struct",
+        StructTypes_remove_struct_used_in_struct
+    },
+    {
+        "remove_type_from_struct_used_in_struct",
+        StructTypes_remove_type_from_struct_used_in_struct
     }
 };
 
@@ -2701,6 +2846,30 @@ bake_test_case ArrayTypes_testcases[] = {
     {
         "indirect_cycle",
         ArrayTypes_indirect_cycle
+    },
+    {
+        "array_count_overflow",
+        ArrayTypes_array_count_overflow
+    },
+    {
+        "array_negative_count",
+        ArrayTypes_array_negative_count
+    },
+    {
+        "array_of_type_wo_reflection",
+        ArrayTypes_array_of_type_wo_reflection
+    },
+    {
+        "remove_array_unregisters_type",
+        ArrayTypes_remove_array_unregisters_type
+    },
+    {
+        "remove_struct_used_in_array",
+        ArrayTypes_remove_struct_used_in_array
+    },
+    {
+        "remove_array_used_in_struct",
+        ArrayTypes_remove_array_used_in_struct
     }
 };
 
@@ -2720,6 +2889,14 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "vector_w_short_notation",
         VectorTypes_vector_w_short_notation
+    },
+    {
+        "remove_vector_unregisters_type",
+        VectorTypes_remove_vector_unregisters_type
+    },
+    {
+        "remove_struct_used_in_vector",
+        VectorTypes_remove_struct_used_in_vector
     }
 };
 
@@ -2771,6 +2948,26 @@ bake_test_case MapTypes_testcases[] = {
     {
         "map_bitmask_i32",
         MapTypes_map_bitmask_i32
+    },
+    {
+        "push_without_key",
+        MapTypes_push_without_key
+    },
+    {
+        "remove_map_unregisters_type",
+        MapTypes_remove_map_unregisters_type
+    },
+    {
+        "remove_constants_from_enum_used_as_map_key",
+        MapTypes_remove_constants_from_enum_used_as_map_key
+    },
+    {
+        "remove_struct_used_as_map_value",
+        MapTypes_remove_struct_used_as_map_value
+    },
+    {
+        "delete_enum_used_as_map_key",
+        MapTypes_delete_enum_used_as_map_key
     }
 };
 
@@ -3149,6 +3346,14 @@ bake_test_case Serialized_testcases[] = {
     {
         "ops_struct_w_map",
         Serialized_ops_struct_w_map
+    },
+    {
+        "ops_exponential_nested_struct",
+        Serialized_ops_exponential_nested_struct
+    },
+    {
+        "elem_count_for_struct_op",
+        Serialized_elem_count_for_struct_op
     }
 };
 
@@ -4360,6 +4565,30 @@ bake_test_case Cursor_testcases[] = {
     {
         "value_component_lifecycle",
         Cursor_value_component_lifecycle
+    },
+    {
+        "set_bitmask_long_token",
+        Cursor_set_bitmask_long_token
+    },
+    {
+        "set_enum_bitmask_invalid_value",
+        Cursor_set_enum_bitmask_invalid_value
+    },
+    {
+        "push_exceeds_max_depth",
+        Cursor_push_exceeds_max_depth
+    },
+    {
+        "pop_after_failed_push",
+        Cursor_pop_after_failed_push
+    },
+    {
+        "vector_elem_out_of_range",
+        Cursor_vector_elem_out_of_range
+    },
+    {
+        "set_float_out_of_range_64bit",
+        Cursor_set_float_out_of_range_64bit
     }
 };
 
@@ -5287,6 +5516,54 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_large_name_w_unknown_escape_no_leak",
         DeserializeFromJson_entity_large_name_w_unknown_escape_no_leak
+    },
+    {
+        "entity_pair_key_w_value_target",
+        DeserializeFromJson_entity_pair_key_w_value_target
+    },
+    {
+        "entity_value_pair_component",
+        DeserializeFromJson_entity_value_pair_component
+    },
+    {
+        "entity_value_pair_tag",
+        DeserializeFromJson_entity_value_pair_tag
+    },
+    {
+        "ser_deser_value_pair_component",
+        DeserializeFromJson_ser_deser_value_pair_component
+    },
+    {
+        "entity_replace_components_of_component_in_use",
+        DeserializeFromJson_entity_replace_components_of_component_in_use
+    },
+    {
+        "entity_remove_components_from_builtin_entity",
+        DeserializeFromJson_entity_remove_components_from_builtin_entity
+    },
+    {
+        "entity_skip_identifier_name_component",
+        DeserializeFromJson_entity_skip_identifier_name_component
+    },
+    {
+        "entity_tag_w_id_of_next_recycled_entity",
+        DeserializeFromJson_entity_tag_w_id_of_next_recycled_entity
+    },
+    {
+        "entity_skip_component_wo_reflection",
+        DeserializeFromJson_entity_skip_component_wo_reflection
+    },
+    {
+        "entity_tag_w_invalid_id_bits",
+        DeserializeFromJson_entity_tag_w_invalid_id_bits
+    },
+    {
+        "struct_malformed_json",
+        DeserializeFromJson_struct_malformed_json
+    },
+    {
+        "error_position_in_desc_expr",
+        DeserializeFromJson_error_position_in_desc_expr
     }
 };
 
@@ -6083,6 +6360,10 @@ bake_test_case SerializeEntityToJson_testcases[] = {
         SerializeEntityToJson_serialize_value_pair
     },
     {
+        "serialize_value_pair_component",
+        SerializeEntityToJson_serialize_value_pair_component
+    },
+    {
         "serialize_parent_component",
         SerializeEntityToJson_serialize_parent_component
     },
@@ -6125,6 +6406,10 @@ bake_test_case SerializeEntityToJson_testcases[] = {
     {
         "serialize_w_ctrl_chars_in_doc",
         SerializeEntityToJson_serialize_w_ctrl_chars_in_doc
+    },
+    {
+        "serialize_w_quote_in_tag_and_base_name_short_paths",
+        SerializeEntityToJson_serialize_w_quote_in_tag_and_base_name_short_paths
     }
 };
 
@@ -6492,6 +6777,10 @@ bake_test_case SerializeIterToJson_testcases[] = {
     {
         "serialize_w_pretty",
         SerializeIterToJson_serialize_w_pretty
+    },
+    {
+        "serialize_parent_error_no_leak",
+        SerializeIterToJson_serialize_parent_error_no_leak
     }
 };
 
@@ -7303,6 +7592,22 @@ bake_test_case OpaqueTypes_testcases[] = {
     {
         "parented_opaque_as_type_parent",
         OpaqueTypes_parented_opaque_as_type_parent
+    },
+    {
+        "opaque_wo_serialize_or_reflection",
+        OpaqueTypes_opaque_wo_serialize_or_reflection
+    },
+    {
+        "remove_opaque_unregisters_type",
+        OpaqueTypes_remove_opaque_unregisters_type
+    },
+    {
+        "remove_struct_used_as_opaque_type",
+        OpaqueTypes_remove_struct_used_as_opaque_type
+    },
+    {
+        "delete_struct_used_as_opaque_type",
+        OpaqueTypes_delete_struct_used_as_opaque_type
     }
 };
 
@@ -8333,21 +8638,21 @@ static bake_test_suite suites[] = {
         "PrimitiveTypes",
         NULL,
         NULL,
-        57,
+        60,
         PrimitiveTypes_testcases
     },
     {
         "EnumTypes",
         NULL,
         NULL,
-        34,
+        41,
         EnumTypes_testcases
     },
     {
         "BitmaskTypes",
         NULL,
         NULL,
-        8,
+        10,
         BitmaskTypes_testcases
     },
     {
@@ -8361,7 +8666,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        43,
+        52,
         StructTypes_testcases
     },
     {
@@ -8375,21 +8680,21 @@ static bake_test_suite suites[] = {
         "ArrayTypes",
         NULL,
         NULL,
-        24,
+        30,
         ArrayTypes_testcases
     },
     {
         "VectorTypes",
         NULL,
         NULL,
-        4,
+        6,
         VectorTypes_testcases
     },
     {
         "MapTypes",
         NULL,
         NULL,
-        12,
+        17,
         MapTypes_testcases
     },
     {
@@ -8403,21 +8708,21 @@ static bake_test_suite suites[] = {
         "Serialized",
         NULL,
         NULL,
-        64,
+        66,
         Serialized_testcases
     },
     {
         "Cursor",
         NULL,
         NULL,
-        302,
+        308,
         Cursor_testcases
     },
     {
         "DeserializeFromJson",
         NULL,
         NULL,
-        231,
+        243,
         DeserializeFromJson_testcases
     },
     {
@@ -8431,14 +8736,14 @@ static bake_test_suite suites[] = {
         "SerializeEntityToJson",
         NULL,
         NULL,
-        105,
+        107,
         SerializeEntityToJson_testcases
     },
     {
         "SerializeIterToJson",
         NULL,
         NULL,
-        91,
+        92,
         SerializeIterToJson_testcases
     },
     {
@@ -8473,7 +8778,7 @@ static bake_test_suite suites[] = {
         "OpaqueTypes",
         NULL,
         NULL,
-        31,
+        35,
         OpaqueTypes_testcases
     },
     {

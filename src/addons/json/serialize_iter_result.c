@@ -68,7 +68,7 @@ int flecs_json_serialize_matches(
 
     if (cr) {
         ecs_table_cache_iter_t it;
-        if (cr && flecs_table_cache_iter((ecs_table_cache_t*)cr, &it, EcsTableNotEmpty)) {
+        if (flecs_table_cache_iter((ecs_table_cache_t*)cr, &it, EcsTableNotEmpty)) {
             const ecs_table_cache_elem_t *elem;
             while ((elem = flecs_table_cache_next(&it))) {
                 ecs_table_t *table = elem->table;
@@ -335,22 +335,16 @@ bool flecs_json_serialize_iter_this(
     ecs_assert(e != 0, ECS_INTERNAL_ERROR, NULL);
 
     /* Skip entity if it already has been serialized */
-    if (!flecs_json_should_serialize(e, it, ser_ctx)) {
+    if (!flecs_json_mark_serialized(e, ser_ctx)) {
         return false;
     }
-
-    flecs_json_mark_serialized(e, ser_ctx);
 
     /* Serialize parent first. Only necessary if this is a table with Parent
      * component, as this will have been done at the table level for fragmenting
      * relationships. */
-    ecs_entity_t parent = 0;
-    if (this_data->parents) {
-        parent = this_data->parents[row].value;
-        ecs_assert(parent != 0, ECS_INTERNAL_ERROR, NULL);
-        if (ecs_map_is_init(&ser_ctx->serialized)) {
-            flecs_entity_to_json_buf(world, parent, buf, desc, ser_ctx);
-        }
+    ecs_entity_t parent = this_data->parents ? this_data->parents[row].value : 0;
+    if (parent && ecs_map_is_init(&ser_ctx->serialized)) {
+        flecs_entity_to_json_buf(world, parent, buf, desc, ser_ctx);
     }
 
     flecs_json_next(buf);
@@ -369,8 +363,6 @@ bool flecs_json_serialize_iter_this(
     flecs_json_memberl(buf, "name");
     if (this_data->names) {
         if (this_data->table) {
-            ecs_assert(this_data->names[row].value != NULL, 
-                ECS_INTERNAL_ERROR, NULL);
             flecs_json_string_escape_ctrl(buf, this_data->names[row].value);
         }
     } else {
@@ -410,8 +402,6 @@ bool flecs_json_serialize_iter_this(
         } else {
             flecs_json_memberl(buf, "label");
             if (this_data->names) {
-                ecs_assert(this_data->names[row].value != NULL, 
-                    ECS_INTERNAL_ERROR, NULL);
                 flecs_json_string_escape_ctrl(buf, this_data->names[row].value);
             } else {
                 ecs_strbuf_appendlit(buf, "\"#");
@@ -493,7 +483,7 @@ int flecs_json_serialize_iter_result(
                         if (flecs_entity_to_json_buf(
                             world, parent, buf, desc, ser_ctx)) 
                         {
-                            return -1;
+                            goto error;
                         }
 
                         flecs_json_mark_serialized(parent, ser_ctx);

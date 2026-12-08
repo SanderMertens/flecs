@@ -17,12 +17,8 @@ ecs_size_t ecs_meta_op_get_elem_count(
     const ecs_meta_op_t *op,
     const void *ptr)
 {
-    ecs_assert(op->kind == EcsOpPushArray || op->kind == EcsOpPushVector ||
-        op->kind == EcsOpPushMap, ECS_INTERNAL_ERROR, NULL);
     if (op->kind == EcsOpPushArray) {
-        const ecs_meta_op_t *pop = &op[op->op_count - 1];
-        ecs_assert(pop != NULL, ECS_INTERNAL_ERROR, NULL);
-        return pop->elem_size;
+        return op[op->op_count - 1].elem_size;
     } else if (op->kind == EcsOpPushVector) {
         return ((const ecs_vec_t*)ptr)->count;
     } else if (op->kind == EcsOpPushMap) {
@@ -130,9 +126,7 @@ static void* flecs_meta_cursor_get_ptr(
                             NULL, vec, elem_size, parent->elem + 1, 
                             op->type_info);
                         scope->ptr = vec->array;
-                        if (parent->elem >= parent->elem_count) {
-                            parent->elem_count = parent->elem + 1;
-                        }
+                        parent->elem_count = parent->elem + 1;
                     }
                 }
             }
@@ -259,14 +253,15 @@ static int flecs_meta_array_bounds_check(
     ecs_assert(cursor->scope != scope, ECS_INTERNAL_ERROR, NULL);
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_meta_op_kind_t kind = flecs_cursor_get_collection_kind(scope);
-    if (parent->ptr && kind != EcsOpPushVector) {
-        if (parent->elem >= parent->elem_count || parent->elem < 0) {
-            char *str = ecs_get_path(cursor->world, parent->type);
-            ecs_err("out of collection bounds for type '%s' (%d elements vs. size %d)", 
-                str, parent->elem + 1, parent->elem_count);
-            ecs_os_free(str);
-            return -1;
-        }
+    if (parent->elem < 0 || (parent->ptr && !scope->opaque &&
+        parent->elem >= (kind == EcsOpPushVector ? INT32_MAX /
+            flecs_cursor_get_elem_size(scope) : parent->elem_count)))
+    {
+        char *str = ecs_get_path(cursor->world, parent->type);
+        ecs_err("out of collection bounds for type '%s' (%d elements vs. size %d)", 
+            str, parent->elem + 1, parent->elem_count);
+        ecs_os_free(str);
+        return -1;
     }
 
     return 0;
@@ -365,7 +360,6 @@ static int flecs_meta_cursor_lookup(
 static struct {
     int64_t min, max;
 } ecs_meta_bounds_signed[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -383,14 +377,12 @@ static struct {
     },
     [EcsOpEntity]  = {0,          INT64_MAX},
     [EcsOpId]      = {0,          INT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
     [EcsOpBitmask] = {0,          INT32_MAX}
 };
 
 static struct {
     uint64_t min, max;
 } ecs_meta_bounds_unsigned[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {0,          INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
@@ -405,32 +397,29 @@ static struct {
     [EcsOpIPtr]    = {0, ((sizeof(void*) == 4) ? INT32_MAX : INT64_MAX)},
     [EcsOpEntity]  = {0,          UINT64_MAX},
     [EcsOpId]      = {0,          UINT64_MAX},
-    [EcsOpEnum]    = {0,          INT32_MAX},
     [EcsOpBitmask] = {0,          UINT32_MAX}
 };
 
 static struct {
     double min, max;
 } ecs_meta_bounds_float[EcsMetaTypeOpKindLast + 1] = {
-    [EcsOpBool]    = {false,      true},
     [EcsOpChar]    = {INT8_MIN,   INT8_MAX},
     [EcsOpByte]    = {0,          UINT8_MAX},
     [EcsOpU8]      = {0,          UINT8_MAX},
     [EcsOpU16]     = {0,          UINT16_MAX},
     [EcsOpU32]     = {0,          UINT32_MAX},
-    [EcsOpU64]     = {0,          (double)UINT64_MAX},
+    [EcsOpU64]     = {0,          (double)UINT64_MAX - 2048},
     [EcsOpI8]      = {INT8_MIN,   INT8_MAX},
     [EcsOpI16]     = {INT16_MIN,  INT16_MAX},
     [EcsOpI32]     = {INT32_MIN,  INT32_MAX},
-    [EcsOpI64]     = {INT64_MIN,  (double)INT64_MAX},
-    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : (double)UINT64_MAX)},
+    [EcsOpI64]     = {INT64_MIN,  (double)INT64_MAX - 1024},
+    [EcsOpUPtr]    = {0, ((sizeof(void*) == 4) ? UINT32_MAX : (double)UINT64_MAX - 2048)},
     [EcsOpIPtr]    = {
         ((sizeof(void*) == 4) ? INT32_MIN : (double)INT64_MIN), 
-        ((sizeof(void*) == 4) ? INT32_MAX : (double)INT64_MAX)
+        ((sizeof(void*) == 4) ? INT32_MAX : (double)INT64_MAX - 1024)
     },
-    [EcsOpEntity]  = {0,          (double)UINT64_MAX},
-    [EcsOpId]      = {0,          (double)UINT64_MAX},
-    [EcsOpEnum]    = {INT32_MIN,  INT32_MAX},
+    [EcsOpEntity]  = {0,          (double)UINT64_MAX - 2048},
+    [EcsOpId]      = {0,          (double)UINT64_MAX - 2048},
     [EcsOpBitmask] = {0,          UINT32_MAX}
 };
 
@@ -441,7 +430,7 @@ case kind:\
 
 #define case_T_checked(kind, T, dst, src, bounds)\
 case kind:\
-    if ((src < bounds[kind].min) || (src > bounds[kind].max)){\
+    if (!((src >= bounds[kind].min) && (src <= bounds[kind].max))){\
         ecs_err("value %.0f is out of bounds for type %s", (double)src,\
             flecs_meta_op_kind_str(kind));\
         return -1;\
@@ -582,7 +571,7 @@ static int flecs_meta_cursor_from_str(
             goto error;
         }
 
-        return 0;
+        break;
     }
     case EcsOpF32:
     case EcsOpF64: {
@@ -597,32 +586,8 @@ static int flecs_meta_cursor_from_str(
             goto error;
         }
 
-        return 0;
-    }
-    case EcsOpEnum:
-    case EcsOpBitmask:
-    case EcsOpPushStruct:
-    case EcsOpPushArray:
-    case EcsOpPushVector:
-    case EcsOpPushMap:
-    case EcsOpPushValue:
-    case EcsOpPop:
-    case EcsOpForward:
-    case EcsOpOpaqueStruct:
-    case EcsOpOpaqueArray:
-    case EcsOpOpaqueVector:
-    case EcsOpOpaqueValue:
-    case EcsOpPrimitive:
-    case EcsOpBool:
-    case EcsOpChar:
-    case EcsOpString:
-    case EcsOpEntity:
-    case EcsOpId:
-    case EcsOpScope:
         break;
     }
-
-    switch(op_kind) {
     case EcsOpBool:
         if (!ecs_os_strcmp(value, "true")) {
             flecs_meta_set_t(ecs_bool_t, ptr, true);
@@ -793,32 +758,9 @@ static int flecs_meta_map_ensure_key(
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_map_t *map = flecs_meta_cursor_get_ptr(cursor->world, cursor, parent);
     ecs_assert(map != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_map_init_if(map, NULL);
-
     const ecs_type_info_t *vti = scope->ops[0].type_info;
     ecs_assert(vti != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    void *ptr;
-    if (vti->size <= ECS_SIZEOF(ecs_map_val_t)) {
-        ptr = val;
-    } else {
-        if (!*val) {
-            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(vti->size);
-        }
-
-        ptr = (void*)(uintptr_t)*val;
-    }
-
-    if (count != ecs_map_count(map)) {
-        if (vti->hooks.ctor) {
-            vti->hooks.ctor(ptr, 1, vti);
-        }
-    }
-
-    scope->ptr = ptr;
-
+    scope->ptr = flecs_meta_map_ensure(map, key, vti);
     return 0;
 }
 
@@ -1049,6 +991,7 @@ static int flecs_meta_member(
         if (!opaque->ensure_member) {
             if (!try) ecs_err("missing ensure_member for opaque type %s",
                 flecs_errstr(ecs_get_path(world, scope->type)));
+            return -1;
         }
     }
 
@@ -1146,17 +1089,16 @@ static const char* flecs_meta_parse_elem(
         return NULL;
     }
 
-    int32_t elem = 0;
+    int64_t elem = 0;
     const char *ptr = start;
     char ch;
     while ((ch = ptr[0]) && ch != ']') {
-        if (!isdigit((unsigned char)ch)) {
+        elem = elem * 10 + ch - '0';
+        if (!isdigit((unsigned char)ch) || elem > INT32_MAX) {
             ecs_err("invalid array index in member expression");
             return NULL;
         }
 
-        elem *= 10;
-        elem += ch - '0';
         ptr ++;
     }
 
@@ -1165,7 +1107,7 @@ static const char* flecs_meta_parse_elem(
         return NULL;
     }
 
-    elem_out[0] = elem;
+    elem_out[0] = flecs_ito(int32_t, elem);
     return ptr + 1;
 }
 
@@ -1269,26 +1211,70 @@ void flecs_meta_map_clear(
         return;
     }
 
-    bool is_alloc = value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     ecs_map_iter_t it = ecs_map_iter(map);
     while (ecs_map_next(&it)) {
-        void *ptr;
-        if (is_alloc) {
-            ptr = ecs_map_ptr(&it);
-        } else {
-            ptr = &it.res[1];
-        }
-
+        void *ptr = flecs_meta_map_elem_ptr(value_ti->size, &it.res[1]);
         if (value_ti->hooks.dtor) {
             value_ti->hooks.dtor(ptr, 1, value_ti);
         }
 
-        if (is_alloc) {
+        if (ptr != &it.res[1]) {
             ecs_os_free(ptr);
         }
     }
 
     ecs_map_clear(map);
+}
+
+void* flecs_meta_map_elem_ptr(
+    ecs_size_t size,
+    ecs_map_val_t *val)
+{
+    return size > ECS_SIZEOF(ecs_map_val_t) ? (void*)(uintptr_t)*val : val;
+}
+
+void* flecs_meta_map_ensure(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti)
+{
+    ecs_map_init_if(map, NULL);
+    int32_t count = ecs_map_count(map);
+    ecs_map_val_t *val = ecs_map_ensure(map, key);
+    if (count != ecs_map_count(map)) {
+        if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
+            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(value_ti->size);
+        }
+
+        if (value_ti->hooks.ctor) {
+            value_ti->hooks.ctor(
+                flecs_meta_map_elem_ptr(value_ti->size, val), 1, value_ti);
+        }
+    }
+
+    return flecs_meta_map_elem_ptr(value_ti->size, val);
+}
+
+void flecs_meta_map_remove(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti)
+{
+    ecs_map_val_t *val = ecs_map_is_init(map) ? ecs_map_get(map, key) : NULL;
+    if (!val) {
+        return;
+    }
+
+    void *ptr = flecs_meta_map_elem_ptr(value_ti->size, val);
+    if (value_ti->hooks.dtor) {
+        value_ti->hooks.dtor(ptr, 1, value_ti);
+    }
+
+    if (ptr != val) {
+        ecs_os_free(ptr);
+    }
+
+    ecs_map_remove(map, key);
 }
 
 int ecs_meta_push(
@@ -1308,9 +1294,11 @@ int ecs_meta_push(
     }
 
     void *ptr = flecs_meta_cursor_get_ptr(world, cursor, scope);
-    cursor->depth ++;
-    ecs_check(cursor->depth < ECS_META_MAX_SCOPE_DEPTH,
-        ECS_INVALID_PARAMETER, NULL);
+    if (++ cursor->depth >= ECS_META_MAX_SCOPE_DEPTH ||
+        (scope->is_map && !scope->ptr && cursor->scope[0].ptr))
+    {
+        goto error;
+    }
 
     ecs_meta_scope_t *next_scope = flecs_cursor_get_scope(cursor);
     *next_scope = (ecs_meta_scope_t) {0};
@@ -1403,6 +1391,7 @@ int ecs_meta_push(
 
     return 0;
 error: {
+    cursor->depth --;
     char *path = ecs_get_path(world, scope->type);
     ecs_err("cannot open scope for type '%s'", path);
     ecs_os_free(path);
@@ -1720,6 +1709,103 @@ static int flecs_meta_assign_opaque_number(
     return -1;
 }
 
+static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_to_number(
+    ecs_meta_op_kind_t kind,
+    const void *ptr,
+    ecs_primitive_kind_t to)
+{
+    flecs_meta_number_t value = {0};
+    ecs_primitive_kind_t from = EcsI64;
+    const char *name = to == EcsBool ? "bool" : to == EcsI64 ? "int" :
+        to == EcsU64 ? "uint" : to == EcsF64 ? "float" :
+        to == EcsChar ? "char" : "entity";
+    (void)name;
+    if ((to == EcsChar && kind != EcsOpChar) ||
+        (to == EcsEntity && kind != EcsOpEntity) ||
+        (to == EcsId && kind != EcsOpEntity && kind != EcsOpId))
+    {
+        ecs_throw(ECS_INVALID_PARAMETER, "invalid element for %s", name);
+    }
+
+    if ((kind == EcsOpEntity || kind == EcsOpId) &&
+        (to == EcsI64 || to == EcsF64))
+    {
+        ecs_throw(ECS_INVALID_PARAMETER, "invalid conversion from %s to %s",
+            kind == EcsOpEntity ? "entity" : "id", name);
+    }
+
+    switch (kind) {
+    case EcsOpBool: value.i = *(const ecs_bool_t*)ptr; break;
+    case EcsOpChar: value.i = *(const ecs_char_t*)ptr; break;
+    case EcsOpI8: value.i = *(const ecs_i8_t*)ptr; break;
+    case EcsOpByte:
+    case EcsOpU8: value.i = *(const ecs_u8_t*)ptr; break;
+    case EcsOpI16: value.i = *(const ecs_i16_t*)ptr; break;
+    case EcsOpU16: value.i = *(const ecs_u16_t*)ptr; break;
+    case EcsOpI32: value.i = *(const ecs_i32_t*)ptr; break;
+    case EcsOpBitmask:
+    case EcsOpU32: value.i = *(const ecs_u32_t*)ptr; break;
+    case EcsOpI64: value.i = *(const ecs_i64_t*)ptr; break;
+    case EcsOpIPtr: value.i = *(const ecs_iptr_t*)ptr; break;
+    case EcsOpEntity:
+    case EcsOpId:
+    case EcsOpU64:
+        value.u = *(const ecs_u64_t*)ptr;
+        from = EcsU64;
+        break;
+    case EcsOpUPtr:
+        value.u = *(const ecs_uptr_t*)ptr;
+        from = EcsU64;
+        break;
+    case EcsOpF32:
+        value.f = (double)*(const ecs_f32_t*)ptr;
+        from = EcsF64;
+        break;
+    case EcsOpF64:
+        value.f = *(const ecs_f64_t*)ptr;
+        from = EcsF64;
+        break;
+    case EcsOpString:
+        if (to == EcsBool) {
+            value.i = *(const char*const*)ptr != NULL;
+        } else if (to == EcsF64) {
+            value.f = atof(*(const char*const*)ptr);
+            from = EcsF64;
+        } else {
+            value.i = atoi(*(const char*const*)ptr);
+        }
+
+        break;
+    default:
+        ecs_throw(ECS_INVALID_PARAMETER, "invalid element for %s", name);
+    }
+    switch (to) {
+    case EcsBool:
+        value.i = from == EcsF64 ? ECS_NEQZERO(value.f) : value.u != 0;
+        break;
+    case EcsChar:
+    case EcsI64:
+        value.i = from == EcsF64 ? (int64_t)value.f : from == EcsU64
+            ? flecs_uto(int64_t, value.u) : value.i;
+        break;
+    case EcsEntity:
+    case EcsId:
+    case EcsU64:
+        value.u = from == EcsF64 ? flecs_ito(uint64_t, value.f) : from == EcsI64
+            ? flecs_ito(uint64_t, value.i) : value.u;
+        break;
+    case EcsF64:
+        value.f = from == EcsI64 ? (double)value.i : from == EcsU64
+            ? (double)value.u : value.f;
+        break;
+    default:
+        ecs_abort(ECS_INTERNAL_ERROR, NULL);
+    }
+    return value;
+error:
+    return (flecs_meta_number_t){0};
+}
+
 static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
     ecs_meta_cursor_t *cursor,
     ecs_primitive_kind_t from,
@@ -1989,69 +2075,29 @@ int ecs_meta_set_value(
         return ecs_meta_set_value(cursor, inner);
     }
 
-    if (mt->kind == EcsPrimitiveType) {
-        const EcsPrimitive *prim = ecs_get(cursor->world, type, EcsPrimitive);
-        ecs_check(prim != NULL, ECS_INTERNAL_ERROR, NULL);
-        switch(prim->kind) {
-        case EcsBool: return ecs_meta_set_bool(cursor, *(bool*)value->ptr);
-        case EcsChar: return ecs_meta_set_char(cursor, *(char*)value->ptr);
-        case EcsByte: return ecs_meta_set_uint(cursor, *(uint8_t*)value->ptr);
-        case EcsU8:   return ecs_meta_set_uint(cursor, *(uint8_t*)value->ptr);
-        case EcsU16:  return ecs_meta_set_uint(cursor, *(uint16_t*)value->ptr);
-        case EcsU32:  return ecs_meta_set_uint(cursor, *(uint32_t*)value->ptr);
-        case EcsU64:  return ecs_meta_set_uint(cursor, *(uint64_t*)value->ptr);
-        case EcsI8:   return ecs_meta_set_int(cursor, *(int8_t*)value->ptr);
-        case EcsI16:  return ecs_meta_set_int(cursor, *(int16_t*)value->ptr);
-        case EcsI32:  return ecs_meta_set_int(cursor, *(int32_t*)value->ptr);
-        case EcsI64:  return ecs_meta_set_int(cursor, *(int64_t*)value->ptr);
-        case EcsF32:  return ecs_meta_set_float(cursor, (double)*(float*)value->ptr);
-        case EcsF64:  return ecs_meta_set_float(cursor, *(double*)value->ptr);
-        case EcsUPtr: return ecs_meta_set_uint(cursor, *(uintptr_t*)value->ptr);
-        case EcsIPtr: return ecs_meta_set_int(cursor, *(intptr_t*)value->ptr);
-        case EcsString: {
+    const EcsEnum *et = ecs_get(cursor->world, type, EcsEnum);
+    const EcsPrimitive *prim = ecs_get(cursor->world,
+        mt->kind == EcsBitmaskType ? ecs_id(ecs_u32_t) :
+        mt->kind == EcsEnumType && et ? et->underlying_type : type,
+        EcsPrimitive);
+    ecs_check(mt->kind != EcsPrimitiveType || prim != NULL,
+        ECS_INTERNAL_ERROR, NULL);
+    if ((mt->kind == EcsPrimitiveType || mt->kind == EcsEnumType ||
+        mt->kind == EcsBitmaskType) && prim)
+    {
+        ecs_primitive_kind_t k = prim->kind;
+        if (k == EcsString) {
             char *str = *(char**)value->ptr;
-            if (!str) {
-                return ecs_meta_set_null(cursor);
-            }
+            return str ? ecs_meta_set_string(cursor, str) :
+                ecs_meta_set_null(cursor);
+        }
 
-            return ecs_meta_set_string(cursor, str);
-        }
-        case EcsEntity: return ecs_meta_set_entity(cursor, *(ecs_entity_t*)value->ptr);
-        case EcsId: return ecs_meta_set_id(cursor, *(ecs_id_t*)value->ptr);
-        default:
-            ecs_throw(ECS_INTERNAL_ERROR, "invalid type kind");
-            goto error;
-        }
-    } else if (mt->kind == EcsEnumType) {
-        const EcsEnum *et = ecs_get(cursor->world, type, EcsEnum);
-        ecs_entity_t ut = et ? et->underlying_type : 0;
-        const EcsPrimitive *prim = ut
-            ? ecs_get(cursor->world, ut, EcsPrimitive)
-            : NULL;
-        ecs_primitive_kind_t kind = prim ? prim->kind : EcsI32;
-        switch(kind) {
-        case EcsU8:  return ecs_meta_set_uint(cursor, *(uint8_t*)value->ptr);
-        case EcsU16: return ecs_meta_set_uint(cursor, *(uint16_t*)value->ptr);
-        case EcsU32: return ecs_meta_set_uint(cursor, *(uint32_t*)value->ptr);
-        case EcsU64: return ecs_meta_set_uint(cursor, *(uint64_t*)value->ptr);
-        case EcsI8:  return ecs_meta_set_int(cursor, *(int8_t*)value->ptr);
-        case EcsI16: return ecs_meta_set_int(cursor, *(int16_t*)value->ptr);
-        case EcsI64: return ecs_meta_set_int(cursor, *(int64_t*)value->ptr);
-        case EcsI32:
-        case EcsBool:
-        case EcsChar:
-        case EcsByte:
-        case EcsF32:
-        case EcsF64:
-        case EcsUPtr:
-        case EcsIPtr:
-        case EcsString:
-        case EcsEntity:
-        case EcsId:
-        default:     return ecs_meta_set_int(cursor, *(int32_t*)value->ptr);
-        }
-    } else if (mt->kind == EcsBitmaskType) {
-        return ecs_meta_set_int(cursor, *(uint32_t*)value->ptr);
+        ecs_primitive_kind_t to = (k == EcsBool || k == EcsChar ||
+            k == EcsEntity || k == EcsId) ? k :
+            (k == EcsF32 || k == EcsF64) ? EcsF64 :
+            ((k >= EcsI8 && k <= EcsI64) || k == EcsIPtr) ? EcsI64 : EcsU64;
+        return flecs_meta_set_number(cursor, to, flecs_meta_to_number(
+            flecs_meta_primitive_to_op_kind(k), value->ptr, to));
     } else {
         void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
         if (op->type != value->type) {
@@ -2226,103 +2272,6 @@ int ecs_meta_set_null(
     flecs_meta_conversion_error(cursor, op, "null");
 error:
     return -1;
-}
-
-static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_to_number(
-    ecs_meta_op_kind_t kind,
-    const void *ptr,
-    ecs_primitive_kind_t to)
-{
-    flecs_meta_number_t value = {0};
-    ecs_primitive_kind_t from = EcsI64;
-    const char *name = to == EcsBool ? "bool" : to == EcsI64 ? "int" :
-        to == EcsU64 ? "uint" : to == EcsF64 ? "float" :
-        to == EcsChar ? "char" : "entity";
-    (void)name;
-    if ((to == EcsChar && kind != EcsOpChar) ||
-        (to == EcsEntity && kind != EcsOpEntity) ||
-        (to == EcsId && kind != EcsOpEntity && kind != EcsOpId))
-    {
-        ecs_throw(ECS_INVALID_PARAMETER, "invalid element for %s", name);
-    }
-
-    if ((kind == EcsOpEntity || kind == EcsOpId) &&
-        (to == EcsI64 || to == EcsF64))
-    {
-        ecs_throw(ECS_INVALID_PARAMETER, "invalid conversion from %s to %s",
-            kind == EcsOpEntity ? "entity" : "id", name);
-    }
-
-    switch (kind) {
-    case EcsOpBool: value.i = *(const ecs_bool_t*)ptr; break;
-    case EcsOpChar: value.i = *(const ecs_char_t*)ptr; break;
-    case EcsOpI8: value.i = *(const ecs_i8_t*)ptr; break;
-    case EcsOpByte:
-    case EcsOpU8: value.i = *(const ecs_u8_t*)ptr; break;
-    case EcsOpI16: value.i = *(const ecs_i16_t*)ptr; break;
-    case EcsOpU16: value.i = *(const ecs_u16_t*)ptr; break;
-    case EcsOpI32: value.i = *(const ecs_i32_t*)ptr; break;
-    case EcsOpBitmask:
-    case EcsOpU32: value.i = *(const ecs_u32_t*)ptr; break;
-    case EcsOpI64: value.i = *(const ecs_i64_t*)ptr; break;
-    case EcsOpIPtr: value.i = *(const ecs_iptr_t*)ptr; break;
-    case EcsOpEntity:
-    case EcsOpId:
-    case EcsOpU64:
-        value.u = *(const ecs_u64_t*)ptr;
-        from = EcsU64;
-        break;
-    case EcsOpUPtr:
-        value.u = *(const ecs_uptr_t*)ptr;
-        from = EcsU64;
-        break;
-    case EcsOpF32:
-        value.f = (double)*(const ecs_f32_t*)ptr;
-        from = EcsF64;
-        break;
-    case EcsOpF64:
-        value.f = *(const ecs_f64_t*)ptr;
-        from = EcsF64;
-        break;
-    case EcsOpString:
-        if (to == EcsBool) {
-            value.i = *(const char*const*)ptr != NULL;
-        } else if (to == EcsF64) {
-            value.f = atof(*(const char*const*)ptr);
-            from = EcsF64;
-        } else {
-            value.i = atoi(*(const char*const*)ptr);
-        }
-
-        break;
-    default:
-        ecs_throw(ECS_INVALID_PARAMETER, "invalid element for %s", name);
-    }
-    switch (to) {
-    case EcsBool:
-        value.i = from == EcsF64 ? ECS_NEQZERO(value.f) : value.u != 0;
-        break;
-    case EcsChar:
-    case EcsI64:
-        value.i = from == EcsF64 ? (int64_t)value.f : from == EcsU64
-            ? flecs_uto(int64_t, value.u) : value.i;
-        break;
-    case EcsEntity:
-    case EcsId:
-    case EcsU64:
-        value.u = from == EcsF64 ? flecs_ito(uint64_t, value.f) : from == EcsI64
-            ? flecs_ito(uint64_t, value.i) : value.u;
-        break;
-    case EcsF64:
-        value.f = from == EcsI64 ? (double)value.i : from == EcsU64
-            ? (double)value.u : value.f;
-        break;
-    default:
-        ecs_abort(ECS_INTERNAL_ERROR, NULL);
-    }
-    return value;
-error:
-    return (flecs_meta_number_t){0};
 }
 
 static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_get_number(

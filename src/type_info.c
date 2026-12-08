@@ -5,16 +5,12 @@
 
 #include "private_api.h"
 
-#ifdef FLECS_DEBUG
 static void flecs_type_info_mark_in_use(
     const ecs_type_info_t *ti)
 {
     ecs_type_info_t *ti_mut = ECS_CONST_CAST(ecs_type_info_t*, ti);
     ti_mut->hooks.flags |= ECS_TYPE_HOOK_IN_USE;
 }
-#else
-#define flecs_type_info_mark_in_use(ti) ((void)ti)
-#endif
 
 void flecs_default_ctor(
     void *ptr, 
@@ -169,7 +165,8 @@ int flecs_type_info_cmp(
         ECS_INVALID_OPERATION, "%s", ti->name);
     flecs_type_info_mark_in_use(ti);
     ecs_cmp_t cmp = ti->hooks.cmp;
-    ecs_assert(cmp != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cmp != NULL, ECS_INVALID_OPERATION, "%s has no compare hook",
+        ti->name);
     return cmp(a_ptr, b_ptr, ti);
 }
 
@@ -182,7 +179,8 @@ bool flecs_type_info_equals(
         ECS_INVALID_OPERATION, "%s", ti->name);
     flecs_type_info_mark_in_use(ti);
     ecs_equals_t equals = ti->hooks.equals;
-    ecs_assert(equals != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(equals != NULL, ECS_INVALID_OPERATION, "%s has no equals hook",
+        ti->name);
     return equals(a_ptr, b_ptr, ti);
 }
 

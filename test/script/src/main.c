@@ -836,6 +836,30 @@ void Eval_fini_w_prefab_hierarchy_w_inherited_child(void);
 void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
+void Eval_redefine_struct_owned_by_other_script(void);
+void Eval_redefine_struct_w_scope_owned_by_other_script(void);
+void Eval_redefine_enum_owned_by_other_script(void);
+void Eval_redefine_bitmask_owned_by_other_script(void);
+void Eval_add_tag_to_entity_owned_by_other_script(void);
+void Eval_add_pair_to_entity_owned_by_other_script(void);
+void Eval_set_component_on_entity_owned_by_other_script(void);
+void Eval_add_component_to_entity_owned_by_other_script(void);
+void Eval_add_base_to_entity_owned_by_other_script(void);
+void Eval_set_kind_of_entity_owned_by_other_script(void);
+void Eval_annotate_entity_owned_by_other_script(void);
+void Eval_with_tag_on_entity_owned_by_other_script(void);
+void Eval_add_tag_to_child_owned_by_other_script(void);
+void Eval_add_tag_in_if_to_entity_owned_by_other_script(void);
+void Eval_retype_member_of_struct_owned_by_other_script(void);
+void Eval_retype_member_of_builtin_struct(void);
+void Eval_match_on_struct_value(void);
+void Eval_update_script_w_existing_entity(void);
+void Eval_ir_template_mut_fn_call(void);
+void Eval_script_clear_not_alive_instance(void);
+void Eval_script_update_not_alive_instance(void);
+void Eval_script_init_wo_code(void);
+void Eval_component_larger_than_stack(void);
+void Eval_set_component_size_in_use(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1073,6 +1097,7 @@ void Await_call_sync_w_async_function(void);
 void Await_call_async_invalid_arg_count(void);
 void Await_call_async_invalid_arg_type(void);
 void Await_await_future_status_resolved(void);
+void Await_serialize_task_after_state_type_renamed(void);
 
 // Testsuite 'AsyncBlock'
 void AsyncBlock_setup(void);
@@ -1369,6 +1394,10 @@ void Input_emit_result(void);
 void Input_emit_result_stopped(void);
 void Input_click_not_lost_when_template_input_changes(void);
 void Input_click_not_lost_after_native_mut_var_modified(void);
+void Input_keyboard_event_set_copies_key(void);
+void Input_key_down_event_owns_key(void);
+void Input_keyboard_event_component_no_leak(void);
+void Input_keyboard_event_var_no_leak(void);
 
 // Testsuite 'TryCatch'
 void TryCatch_setup(void);
@@ -1547,6 +1576,7 @@ void Function_type_args_return(void);
 void Function_type_args_invalid_param_type(void);
 void Function_type_args_to_str(void);
 void Function_copy_preserves_is_mut_is_event(void);
+void Function_call_component_wo_callback(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -1772,6 +1802,10 @@ void Template_template_in_if_scope_in_entity_scope(void);
 void Template_template_prop_runtime_enum(void);
 void Template_template_prop_runtime_bitmask(void);
 void Template_read_component_of_nested_instance(void);
+void Template_define_template_used_by_other_script(void);
+void Template_define_template_w_run_used_by_other_script(void);
+void Template_define_template_w_type_error_used_by_other_script(void);
+void Template_template_in_dynamic_scope_in_for(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -1849,6 +1883,7 @@ void Mut_set_struct_from_stage(void);
 void Mut_modified_from_stage(void);
 void Mut_typed_mut_single_line(void);
 void Mut_typed_mut_w_semicolon(void);
+void Mut_delete_global_var_read_by_async(void);
 
 // Testsuite 'Error'
 void Error_setup(void);
@@ -2109,6 +2144,11 @@ void Error_pair_scope_unresolved_first(void);
 void Error_pair_scope_unresolved_second(void);
 void Error_compare_vector_types(void);
 void Error_divide_strings(void);
+void Error_invalid_char_escape(void);
+void Error_call_literal(void);
+void Error_fn_body_scope_too_deep(void);
+void Error_nested_script_too_deep(void);
+void Error_expr_freed_on_parse_error(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -2737,6 +2777,31 @@ void Expr_error_match_multiple_patterns(void);
 void Expr_match_multiple_patterns_to_str(void);
 void Expr_conditional_vector_w_strings(void);
 void Expr_bitwise_not_uptr(void);
+void Expr_long_binary_chain(void);
+void Expr_interpolated_string_w_script_and_query(void);
+void Expr_index_vector_of_interpolated_strings(void);
+void Expr_string_w_escaped_single_quote(void);
+void Expr_conditional_w_comment_in_vector(void);
+void Expr_entity_has_func_w_0(void);
+void Expr_parse_eval_var_type_changed(void);
+void Expr_int_overflow_shift_and_division(void);
+void Expr_cast_int_literal_to_narrower_int(void);
+void Expr_cast_out_of_range_float_to_int(void);
+void Expr_cast_float_literal_to_int_saturate_max(void);
+void Expr_cast_float_literal_to_int_saturate_min(void);
+void Expr_cast_float_literal_to_int_in_range(void);
+void Expr_cast_f32_var_to_int_saturate(void);
+void Expr_cast_f64_var_to_int_saturate(void);
+void Expr_cast_nan_to_int(void);
+void Expr_cast_float_const_to_int_saturate(void);
+void Expr_cast_int_literal_to_int_limits(void);
+void Expr_cast_int_literal_out_of_range_signed(void);
+void Expr_cast_int_literal_out_of_range_unsigned(void);
+void Expr_math_vector_var_arg(void);
+void Expr_math_vector_type_arg(void);
+void Expr_math_perlin2_large_coordinate(void);
+void Expr_math_clamp_out_of_range_bounds(void);
+void Expr_math_rng_self_copy(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -3461,6 +3526,8 @@ void Query_reactive_bind_src(void);
 void Query_reactive_bind_first(void);
 void Query_comments_and_strings(void);
 void Query_nested_braces(void);
+void Query_update_script_w_query(void);
+void Query_update_script_w_query_template_and_child(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
@@ -3691,6 +3758,11 @@ void Reactivity_template_for_query_anonymous_kept(void);
 void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
+void Reactivity_delete_component_used_by_script(void);
+void Reactivity_delete_tag_used_by_script(void);
+void Reactivity_delete_pair_target_used_by_script(void);
+void Reactivity_delete_relationship_of_entity_pair_used_by_script(void);
+void Reactivity_delete_target_of_entity_pair_used_by_script(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -3736,6 +3808,7 @@ void ConstVar_get_struct_as_other_struct(void);
 void ConstVar_nested_const_shadows_export_const(void);
 void ConstVar_get_from_stage(void);
 void ConstVar_get_struct_from_stage(void);
+void ConstVar_copy_string_and_set_from_json(void);
 
 // Testsuite 'SkipUnknown'
 void SkipUnknown_setup(void);
@@ -3984,6 +4057,8 @@ void TemplateInheritance_template_in_entity_scope_w_base_body(void);
 void TemplateInheritance_template_in_kind_entity_scope_w_base(void);
 void TemplateInheritance_template_in_entity_scope_w_two_bases(void);
 void TemplateInheritance_derived_refers_to_base_child(void);
+void TemplateInheritance_template_for_derived_struct_w_base_prop(void);
+void TemplateInheritance_redefine_template(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -4547,6 +4622,9 @@ void Command_multi_command_history(void);
 void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
+void Command_script_reload_parse_error(void);
+void Command_cd_from_script(void);
+void Command_keyboard_event_var_arg(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -4588,6 +4666,10 @@ void SerializeType_primitive(void);
 void SerializeType_not_a_type(void);
 void SerializeType_opaque_dep(void);
 void SerializeType_typecache_struct_dep(void);
+void SerializeType_unnamed_parent(void);
+void SerializeType_unnamed_type(void);
+void SerializeType_unnamed_type_w_parent(void);
+void SerializeType_unnamed_dep(void);
 
 // Testsuite 'ValueType'
 void ValueType_setup(void);
@@ -4894,6 +4976,7 @@ void CollectionOps_push_index_eval_error(void);
 void CollectionOps_to_str(void);
 void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
+void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
 bake_test_case Eval_testcases[] = {
     {
@@ -8199,6 +8282,102 @@ bake_test_case Eval_testcases[] = {
     {
         "typed_var_w_newline_after_assign",
         Eval_typed_var_w_newline_after_assign
+    },
+    {
+        "redefine_struct_owned_by_other_script",
+        Eval_redefine_struct_owned_by_other_script
+    },
+    {
+        "redefine_struct_w_scope_owned_by_other_script",
+        Eval_redefine_struct_w_scope_owned_by_other_script
+    },
+    {
+        "redefine_enum_owned_by_other_script",
+        Eval_redefine_enum_owned_by_other_script
+    },
+    {
+        "redefine_bitmask_owned_by_other_script",
+        Eval_redefine_bitmask_owned_by_other_script
+    },
+    {
+        "add_tag_to_entity_owned_by_other_script",
+        Eval_add_tag_to_entity_owned_by_other_script
+    },
+    {
+        "add_pair_to_entity_owned_by_other_script",
+        Eval_add_pair_to_entity_owned_by_other_script
+    },
+    {
+        "set_component_on_entity_owned_by_other_script",
+        Eval_set_component_on_entity_owned_by_other_script
+    },
+    {
+        "add_component_to_entity_owned_by_other_script",
+        Eval_add_component_to_entity_owned_by_other_script
+    },
+    {
+        "add_base_to_entity_owned_by_other_script",
+        Eval_add_base_to_entity_owned_by_other_script
+    },
+    {
+        "set_kind_of_entity_owned_by_other_script",
+        Eval_set_kind_of_entity_owned_by_other_script
+    },
+    {
+        "annotate_entity_owned_by_other_script",
+        Eval_annotate_entity_owned_by_other_script
+    },
+    {
+        "with_tag_on_entity_owned_by_other_script",
+        Eval_with_tag_on_entity_owned_by_other_script
+    },
+    {
+        "add_tag_to_child_owned_by_other_script",
+        Eval_add_tag_to_child_owned_by_other_script
+    },
+    {
+        "add_tag_in_if_to_entity_owned_by_other_script",
+        Eval_add_tag_in_if_to_entity_owned_by_other_script
+    },
+    {
+        "retype_member_of_struct_owned_by_other_script",
+        Eval_retype_member_of_struct_owned_by_other_script
+    },
+    {
+        "retype_member_of_builtin_struct",
+        Eval_retype_member_of_builtin_struct
+    },
+    {
+        "match_on_struct_value",
+        Eval_match_on_struct_value
+    },
+    {
+        "update_script_w_existing_entity",
+        Eval_update_script_w_existing_entity
+    },
+    {
+        "ir_template_mut_fn_call",
+        Eval_ir_template_mut_fn_call
+    },
+    {
+        "script_clear_not_alive_instance",
+        Eval_script_clear_not_alive_instance
+    },
+    {
+        "script_update_not_alive_instance",
+        Eval_script_update_not_alive_instance
+    },
+    {
+        "script_init_wo_code",
+        Eval_script_init_wo_code
+    },
+    {
+        "component_larger_than_stack",
+        Eval_component_larger_than_stack
+    },
+    {
+        "set_component_size_in_use",
+        Eval_set_component_size_in_use
     }
 };
 
@@ -9129,6 +9308,10 @@ bake_test_case Await_testcases[] = {
     {
         "await_future_status_resolved",
         Await_await_future_status_resolved
+    },
+    {
+        "serialize_task_after_state_type_renamed",
+        Await_serialize_task_after_state_type_renamed
     }
 };
 
@@ -10295,6 +10478,22 @@ bake_test_case Input_testcases[] = {
     {
         "click_not_lost_after_native_mut_var_modified",
         Input_click_not_lost_after_native_mut_var_modified
+    },
+    {
+        "keyboard_event_set_copies_key",
+        Input_keyboard_event_set_copies_key
+    },
+    {
+        "key_down_event_owns_key",
+        Input_key_down_event_owns_key
+    },
+    {
+        "keyboard_event_component_no_leak",
+        Input_keyboard_event_component_no_leak
+    },
+    {
+        "keyboard_event_var_no_leak",
+        Input_keyboard_event_var_no_leak
     }
 };
 
@@ -10989,6 +11188,10 @@ bake_test_case Function_testcases[] = {
     {
         "copy_preserves_is_mut_is_event",
         Function_copy_preserves_is_mut_is_event
+    },
+    {
+        "call_component_wo_callback",
+        Function_call_component_wo_callback
     }
 };
 
@@ -11880,6 +12083,22 @@ bake_test_case Template_testcases[] = {
     {
         "read_component_of_nested_instance",
         Template_read_component_of_nested_instance
+    },
+    {
+        "define_template_used_by_other_script",
+        Template_define_template_used_by_other_script
+    },
+    {
+        "define_template_w_run_used_by_other_script",
+        Template_define_template_w_run_used_by_other_script
+    },
+    {
+        "define_template_w_type_error_used_by_other_script",
+        Template_define_template_w_type_error_used_by_other_script
+    },
+    {
+        "template_in_dynamic_scope_in_for",
+        Template_template_in_dynamic_scope_in_for
     }
 };
 
@@ -12179,6 +12398,10 @@ bake_test_case Mut_testcases[] = {
     {
         "typed_mut_w_semicolon",
         Mut_typed_mut_w_semicolon
+    },
+    {
+        "delete_global_var_read_by_async",
+        Mut_delete_global_var_read_by_async
     }
 };
 
@@ -13210,6 +13433,26 @@ bake_test_case Error_testcases[] = {
     {
         "divide_strings",
         Error_divide_strings
+    },
+    {
+        "invalid_char_escape",
+        Error_invalid_char_escape
+    },
+    {
+        "call_literal",
+        Error_call_literal
+    },
+    {
+        "fn_body_scope_too_deep",
+        Error_fn_body_scope_too_deep
+    },
+    {
+        "nested_script_too_deep",
+        Error_nested_script_too_deep
+    },
+    {
+        "expr_freed_on_parse_error",
+        Error_expr_freed_on_parse_error
     }
 };
 
@@ -15704,6 +15947,106 @@ bake_test_case Expr_testcases[] = {
     {
         "bitwise_not_uptr",
         Expr_bitwise_not_uptr
+    },
+    {
+        "long_binary_chain",
+        Expr_long_binary_chain
+    },
+    {
+        "interpolated_string_w_script_and_query",
+        Expr_interpolated_string_w_script_and_query
+    },
+    {
+        "index_vector_of_interpolated_strings",
+        Expr_index_vector_of_interpolated_strings
+    },
+    {
+        "string_w_escaped_single_quote",
+        Expr_string_w_escaped_single_quote
+    },
+    {
+        "conditional_w_comment_in_vector",
+        Expr_conditional_w_comment_in_vector
+    },
+    {
+        "entity_has_func_w_0",
+        Expr_entity_has_func_w_0
+    },
+    {
+        "parse_eval_var_type_changed",
+        Expr_parse_eval_var_type_changed
+    },
+    {
+        "int_overflow_shift_and_division",
+        Expr_int_overflow_shift_and_division
+    },
+    {
+        "cast_int_literal_to_narrower_int",
+        Expr_cast_int_literal_to_narrower_int
+    },
+    {
+        "cast_out_of_range_float_to_int",
+        Expr_cast_out_of_range_float_to_int
+    },
+    {
+        "cast_float_literal_to_int_saturate_max",
+        Expr_cast_float_literal_to_int_saturate_max
+    },
+    {
+        "cast_float_literal_to_int_saturate_min",
+        Expr_cast_float_literal_to_int_saturate_min
+    },
+    {
+        "cast_float_literal_to_int_in_range",
+        Expr_cast_float_literal_to_int_in_range
+    },
+    {
+        "cast_f32_var_to_int_saturate",
+        Expr_cast_f32_var_to_int_saturate
+    },
+    {
+        "cast_f64_var_to_int_saturate",
+        Expr_cast_f64_var_to_int_saturate
+    },
+    {
+        "cast_nan_to_int",
+        Expr_cast_nan_to_int
+    },
+    {
+        "cast_float_const_to_int_saturate",
+        Expr_cast_float_const_to_int_saturate
+    },
+    {
+        "cast_int_literal_to_int_limits",
+        Expr_cast_int_literal_to_int_limits
+    },
+    {
+        "cast_int_literal_out_of_range_signed",
+        Expr_cast_int_literal_out_of_range_signed
+    },
+    {
+        "cast_int_literal_out_of_range_unsigned",
+        Expr_cast_int_literal_out_of_range_unsigned
+    },
+    {
+        "math_vector_var_arg",
+        Expr_math_vector_var_arg
+    },
+    {
+        "math_vector_type_arg",
+        Expr_math_vector_type_arg
+    },
+    {
+        "math_perlin2_large_coordinate",
+        Expr_math_perlin2_large_coordinate
+    },
+    {
+        "math_clamp_out_of_range_bounds",
+        Expr_math_clamp_out_of_range_bounds
+    },
+    {
+        "math_rng_self_copy",
+        Expr_math_rng_self_copy
     }
 };
 
@@ -18536,6 +18879,14 @@ bake_test_case Query_testcases[] = {
     {
         "nested_braces",
         Query_nested_braces
+    },
+    {
+        "update_script_w_query",
+        Query_update_script_w_query
+    },
+    {
+        "update_script_w_query_template_and_child",
+        Query_update_script_w_query_template_and_child
     }
 };
 
@@ -19447,6 +19798,26 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_range_from_var",
         Reactivity_for_range_from_var
+    },
+    {
+        "delete_component_used_by_script",
+        Reactivity_delete_component_used_by_script
+    },
+    {
+        "delete_tag_used_by_script",
+        Reactivity_delete_tag_used_by_script
+    },
+    {
+        "delete_pair_target_used_by_script",
+        Reactivity_delete_pair_target_used_by_script
+    },
+    {
+        "delete_relationship_of_entity_pair_used_by_script",
+        Reactivity_delete_relationship_of_entity_pair_used_by_script
+    },
+    {
+        "delete_target_of_entity_pair_used_by_script",
+        Reactivity_delete_target_of_entity_pair_used_by_script
     }
 };
 
@@ -19618,6 +19989,10 @@ bake_test_case ConstVar_testcases[] = {
     {
         "get_struct_from_stage",
         ConstVar_get_struct_from_stage
+    },
+    {
+        "copy_string_and_set_from_json",
+        ConstVar_copy_string_and_set_from_json
     }
 };
 
@@ -20574,6 +20949,14 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "derived_refers_to_base_child",
         TemplateInheritance_derived_refers_to_base_child
+    },
+    {
+        "template_for_derived_struct_w_base_prop",
+        TemplateInheritance_template_for_derived_struct_w_base_prop
+    },
+    {
+        "redefine_template",
+        TemplateInheritance_redefine_template
     }
 };
 
@@ -22763,6 +23146,18 @@ bake_test_case Command_testcases[] = {
     {
         "query_sparse",
         Command_query_sparse
+    },
+    {
+        "script_reload_parse_error",
+        Command_script_reload_parse_error
+    },
+    {
+        "cd_from_script",
+        Command_cd_from_script
+    },
+    {
+        "keyboard_event_var_arg",
+        Command_keyboard_event_var_arg
     }
 };
 
@@ -22913,6 +23308,22 @@ bake_test_case SerializeType_testcases[] = {
     {
         "typecache_struct_dep",
         SerializeType_typecache_struct_dep
+    },
+    {
+        "unnamed_parent",
+        SerializeType_unnamed_parent
+    },
+    {
+        "unnamed_type",
+        SerializeType_unnamed_type
+    },
+    {
+        "unnamed_type_w_parent",
+        SerializeType_unnamed_type_w_parent
+    },
+    {
+        "unnamed_dep",
+        SerializeType_unnamed_dep
     }
 };
 
@@ -24101,6 +24512,10 @@ bake_test_case CollectionOps_testcases[] = {
     {
         "copy_collection_elem_error",
         CollectionOps_copy_collection_elem_error
+    },
+    {
+        "contains_and_sort_type_wo_hooks",
+        CollectionOps_contains_and_sort_type_wo_hooks
     }
 };
 
@@ -24244,7 +24659,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        826,
+        850,
         Eval_testcases,
         1,
         Eval_params
@@ -24262,7 +24677,7 @@ static bake_test_suite suites[] = {
         "Await",
         Await_setup,
         NULL,
-        77,
+        78,
         Await_testcases,
         1,
         Await_params
@@ -24280,7 +24695,7 @@ static bake_test_suite suites[] = {
         "Input",
         Input_setup,
         NULL,
-        81,
+        85,
         Input_testcases,
         1,
         Input_params
@@ -24298,7 +24713,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        134,
+        135,
         Function_testcases,
         1,
         Function_params
@@ -24307,7 +24722,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        222,
+        226,
         Template_testcases,
         1,
         Template_params
@@ -24316,7 +24731,7 @@ static bake_test_suite suites[] = {
         "Mut",
         Mut_setup,
         NULL,
-        74,
+        75,
         Mut_testcases,
         1,
         Mut_params
@@ -24325,7 +24740,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        257,
+        262,
         Error_testcases,
         1,
         Error_params
@@ -24343,7 +24758,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        474,
+        499,
         Expr_testcases,
         2,
         Expr_params
@@ -24411,7 +24826,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        52,
+        54,
         Query_testcases,
         1,
         Query_params
@@ -24420,7 +24835,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        227,
+        232,
         Reactivity_testcases,
         1,
         Reactivity_params
@@ -24429,7 +24844,7 @@ static bake_test_suite suites[] = {
         "ConstVar",
         ConstVar_setup,
         NULL,
-        42,
+        43,
         ConstVar_testcases,
         1,
         ConstVar_params
@@ -24465,7 +24880,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        89,
+        91,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params
@@ -24526,7 +24941,11 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
+<<<<<<< HEAD
         153,
+=======
+        151,
+>>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
         Command_testcases
     },
     {
@@ -24540,7 +24959,7 @@ static bake_test_suite suites[] = {
         "SerializeType",
         NULL,
         NULL,
-        19,
+        23,
         SerializeType_testcases
     },
     {
@@ -24574,7 +24993,7 @@ static bake_test_suite suites[] = {
         "CollectionOps",
         CollectionOps_setup,
         NULL,
-        106,
+        107,
         CollectionOps_testcases,
         1,
         CollectionOps_params

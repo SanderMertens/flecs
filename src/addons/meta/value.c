@@ -72,10 +72,11 @@ void ecs_value_set(
     if (v->type != type || !v->ptr) {
         ecs_value_fini(world, v);
         v->type = type;
-        v->ptr = flecs_value_alloc(ti);
+        v->ptr = ecs_os_calloc(ti->size);
+        flecs_type_info_copy_ctor(v->ptr, ptr, 1, ti);
+    } else {
+        flecs_type_info_copy(v->ptr, ptr, 1, ti);
     }
-
-    flecs_type_info_copy(v->ptr, ptr, 1, ti);
 }
 
 ecs_value_t ecs_value_new(
@@ -105,14 +106,19 @@ ecs_value_t ecs_value_init(
 {
     ecs_assert(ptr != NULL, ECS_INVALID_PARAMETER,
         "value must be assigned a valid value");
+    ecs_assert(type != 0, ECS_INVALID_PARAMETER,
+        "value must be assigned a valid type");
 
-    ecs_value_t result = ecs_value_new(world, type);
-    if (!result.ptr) {
+    ecs_value_t result = {0};
+
+    const ecs_type_info_t *ti = flecs_value_type_info(world, type);
+    if (!ti) {
         return result;
     }
 
-    const ecs_type_info_t *ti = flecs_value_type_info(world, type);
-    flecs_type_info_copy(result.ptr, ptr, 1, ti);
+    result.type = type;
+    result.ptr = ecs_os_calloc(ti->size);
+    flecs_type_info_copy_ctor(result.ptr, ptr, 1, ti);
 
     return result;
 }
@@ -141,7 +147,7 @@ void ecs_value_fini(
     ecs_assert(v->type != 0, ECS_INVALID_PARAMETER,
         "value has a value but no type");
 
-    const ecs_type_info_t *ti = flecs_value_type_info(world, v->type);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, v->type);
     if (ti) {
         flecs_type_info_dtor(v->ptr, 1, ti);
     }
@@ -355,12 +361,6 @@ static bool flecs_value_equals(
     return flecs_value_cmp(a_ptr, b_ptr, ti) == 0;
 }
 
-static void flecs_value_fini_lifecycle_ctx(
-    void *ctx)
-{
-    (void)ctx;
-}
-
 void flecs_value_hooks(
     ecs_world_t *world,
     ecs_type_hooks_t *hooks)
@@ -377,7 +377,7 @@ void flecs_value_hooks(
     hooks->cmp = flecs_value_cmp;
     hooks->equals = flecs_value_equals;
     hooks->lifecycle_ctx = world;
-    hooks->lifecycle_ctx_free = flecs_value_fini_lifecycle_ctx;
+    hooks->lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
 }
 
 bool flecs_type_is_value(

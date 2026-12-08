@@ -15,11 +15,13 @@ typedef struct {
     void (*reduce)(void *stats, void *src);
     void (*reduce_last)(void *stats, void *last, int32_t reduce_count);
     void (*repeat_last)(void* stats);
-    void (*set_t)(void *stats, int32_t t);
     void (*fini)(void *stats);
 
     /* Size of statistics type */
     ecs_size_t stats_size;
+
+    /* Offset of ring buffer position in statistics type */
+    ecs_size_t t_offset;
 
     /* Id of component that contains the statistics */
     ecs_entity_t monitor_component_id;
@@ -30,6 +32,26 @@ typedef struct {
     /* Is the stats object inlined or a pointer */
     bool is_pointer;
 } ecs_stats_api_t;
+
+#define FLECS_STATS_API_FORWARD(name)\
+    static void flecs_##name##_stats_copy_last(void *stats, void *src) {\
+        ecs_##name##_stats_copy_last(stats, src);\
+    }\
+    static void flecs_##name##_stats_reduce(void *stats, void *src) {\
+        ecs_##name##_stats_reduce(stats, src);\
+    }\
+    static void flecs_##name##_stats_reduce_last(\
+        void *stats, void *last, int32_t reduce_count)\
+    {\
+        ecs_##name##_stats_reduce_last(stats, last, reduce_count);\
+    }\
+    static void flecs_##name##_stats_repeat_last(void *stats) {\
+        ecs_##name##_stats_repeat_last(stats);\
+    }
+
+void flecs_stats_map_fini(
+    ecs_map_t *stats,
+    void (*fini)(void *stats));
 
 void flecs_stats_api_import(
     ecs_world_t *world,

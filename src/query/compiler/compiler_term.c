@@ -267,15 +267,9 @@ static void flecs_query_begin_block_or(
         }
     }
 
-    if (op->flags & (EcsQueryIsVar << EcsQuerySrc)) {
-        if (add_src) {
-            or_op->flags = (EcsQueryIsVar << EcsQuerySrc);
-            or_op->src = op->src;
-            ctx->cur->src_or = op->src;
-        }
-
-        ctx->cur->src_written_or = flecs_query_is_written(
-            op->src.var, ctx->written);
+    if ((op->flags & (EcsQueryIsVar << EcsQuerySrc)) && add_src) {
+        or_op->flags = (EcsQueryIsVar << EcsQuerySrc);
+        or_op->src = op->src;
     }
 }
 
@@ -716,7 +710,6 @@ static void flecs_query_compile_push(
     ecs_query_compile_ctx_t *ctx)
 {
     ctx->cur = &ctx->ctrlflow[++ ctx->scope];
-    ctx->cur->lbl_begin = -1;
     ctx->cur->lbl_begin = -1;
 }
 
@@ -1521,6 +1514,7 @@ int flecs_query_compile_term(
     /* Handle closing of Not, Optional and Or operators */
     if (is_not) {
         flecs_query_end_block(ctx, true);
+        ctx->written = write_state;
     } else if (is_optional) {
         flecs_query_end_block(ctx, true);
     }

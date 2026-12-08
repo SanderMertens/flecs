@@ -160,6 +160,9 @@ static bool flecs_query_trav_unknown_src_up_fixed_second(
     if (trav_ctx->index == -1) {
         redo = false; /* First result after handling reflexive relationship */
         trav_ctx->index = 0;
+        if (op->field_index != -1) {
+            ECS_TERMSET_SET(ctx->it->set_fields, 1llu << op->field_index);
+        }
     }
 
     /* Forward to select */

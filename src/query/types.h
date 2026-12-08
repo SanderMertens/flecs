@@ -10,15 +10,19 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #define flecs_query_impl(query) (ECS_CONST_CAST(ecs_query_impl_t*, query))
 
+#define EcsThisName             "this"
+
 #ifdef FLECS_QUERY_PLANS
+
+#if FLECS_QUERY_VARIABLE_COUNT_MAX > 64
+#error "FLECS_QUERY_VARIABLE_COUNT_MAX must not exceed 64"
+#endif
 
 typedef uint8_t ecs_var_id_t;
 typedef int16_t ecs_query_lbl_t;
 typedef ecs_flags64_t ecs_write_flags_t;
 
-#define EcsQueryMaxVarCount     (64)
 #define EcsVarNone              ((ecs_var_id_t)-1)
-#define EcsThisName             "this"
 
 /* -- Variable types -- */
 typedef enum {
@@ -264,13 +268,6 @@ typedef struct {
     int32_t end;
     ecs_id_t matched;
 
-    /* If the queried-for component is a ChildOf pair that uses the non-fragmenting
-     * ChildOf storage, iterate the ordered children vector instead of tables with
-     * ChildOf pairs as roots for the down cache. */
-    ecs_entity_t *entities;
-    int32_t entities_cur;
-    int32_t entities_count;
-
     ecs_trav_down_t *down;
     int32_t cache_elem;
     ecs_trav_up_cache_t cache;
@@ -372,7 +369,6 @@ typedef struct {
 /* Control flow context */
 typedef struct {
     ecs_query_lbl_t op_index;
-    ecs_id_t field_id;
     bool is_set;
 } ecs_query_ctrl_ctx_t;
 
@@ -390,7 +386,7 @@ typedef struct {
 typedef struct {
     ecs_query_table_iter_ctx_t and_;
     ecs_entity_t type_id;
-    ecs_type_t *type;
+    ecs_table_t *table;
     int32_t first_id_index;
     int32_t cur_id_index;
 } ecs_query_xfrom_ctx_t;
@@ -450,8 +446,6 @@ typedef struct {
     ecs_query_lbl_t lbl_cond_eval;
     ecs_write_flags_t written_or; /* Written flags at start of or chain */
     ecs_write_flags_t cond_written_or; /* Cond written flags at start of or chain */
-    ecs_query_ref_t src_or;  /* Source for terms in current or chain */
-    bool src_written_or; /* Was src populated before OR chain */
     bool in_or; /* Whether we're in an or chain */
 } ecs_query_compile_ctrlflow_t;
 

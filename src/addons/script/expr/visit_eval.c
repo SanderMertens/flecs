@@ -38,7 +38,8 @@ static inline ecs_expr_value_t* flecs_expr_eval_result(
     }
 
     ecs_expr_value_t *result = flecs_expr_stack_result(ctx->stack, node);
-    return flecs_expr_visit_eval_priv(ctx, node, result) ? NULL : result;
+    return !result || flecs_expr_visit_eval_priv(ctx, node, result) ? 
+        NULL : result;
 }
 
 static int flecs_expr_value_visit_eval(
@@ -389,8 +390,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_initializer_visit_eval(
 {
     out->owned = true;
 
-    const ecs_type_info_t *ti = ecs_get_type_info(
-        ctx->world, node->node.type);
+    const ecs_type_info_t *ti = node->node.type_info;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
     return flecs_expr_initializer_eval(
@@ -509,16 +509,9 @@ static int flecs_expr_variable_visit_eval(
     if (ctx->desc->disable_dynamic_variable_binding) {
         var = ecs_script_vars_from_sp(ctx->desc->vars, node->sp);
     } else {
-        flecs_script_symbol_t symbol;
-        if (flecs_script_symbol_lookup(ctx->script, ctx->desc, 0,
-            node->name, FlecsScriptLookupVariable | FlecsScriptLookupDynamic,
-            &symbol))
-        {
-            symbol.sp = -1;
-        }
-
-        var = symbol.sp == -1 ? NULL : ecs_script_vars_from_sp(
-            ctx->desc->vars, symbol.sp);
+        const char *name = node->name;
+        var = ecs_script_vars_lookup(
+            ctx->desc->vars, name[0] == '$' ? &name[1] : name);
     }
 
     var = flecs_expr_var_check(ctx->script, node, var);
@@ -540,8 +533,12 @@ static int flecs_expr_global_variable_visit_eval(
         "variables available at parse time are not provided");
     ecs_value_t value = flecs_script_global_var_get(
         ctx->world, node->global, NULL);
-    ecs_assert(value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (value.type != node->node.type || !value.ptr) {
+        flecs_expr_visit_error(ctx->script, node,
+            "type of global variable '%s' changed", node->name);
+        return -1;
+    }
+
     out->value = value;
     out->owned = false;
 
@@ -783,10 +780,7 @@ static int flecs_expr_element_visit_eval(
         return -1;
     }
 
-    const EcsType *type = ecs_get(ctx->world, expr->value.type, EcsType);
-    ecs_assert(type != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    if (flecs_expr_element_get(ctx->script, node, type->kind,
+    if (flecs_expr_element_get(ctx->script, node, node->collection_kind,
         &expr->value, &index->value, &out->value.ptr))
     {
         return -1;
@@ -823,6 +817,18 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_range_visit_eval(
 
     out->owned = true;
     return 0;
+}
+
+static void flecs_expr_iterate_assign(
+    void *dst,
+    ecs_expr_value_t *src,
+    const ecs_type_info_t *ti)
+{
+    if (src->owned) {
+        flecs_expr_value_move(dst, src->value.ptr, ti);
+    } else {
+        flecs_type_info_copy(dst, src->value.ptr, 1, ti);
+    }
 }
 
 static FLECS_SCRIPT_NOINLINE int flecs_expr_match_visit_eval(
@@ -885,13 +891,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_match_visit_eval(
     }
 
     ecs_assert(out->value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (result->owned) {
-        flecs_expr_value_move(out->value.ptr, result->value.ptr,
-            node->node.type_info);
-    } else {
-        flecs_type_info_copy(out->value.ptr, result->value.ptr, 1,
-            node->node.type_info);
-    }
+    flecs_expr_iterate_assign(out->value.ptr, result, node->node.type_info);
 
     return 0;
 }
@@ -940,18 +940,6 @@ static int flecs_expr_script_visit_eval(
     return 0;
 }
 
-static void flecs_expr_iterate_assign(
-    void *dst,
-    ecs_expr_value_t *src,
-    const ecs_type_info_t *ti)
-{
-    if (src->owned) {
-        flecs_expr_value_move(dst, src->value.ptr, ti);
-    } else {
-        flecs_type_info_copy(dst, src->value.ptr, 1, ti);
-    }
-}
-
 static void* flecs_expr_iterate_append(
     bool is_map,
     void *result,
@@ -966,26 +954,7 @@ static void* flecs_expr_iterate_append(
         return ecs_vec_get(vec, ti->size, count);
     }
 
-    ecs_map_t *map = result;
-    ecs_map_init_if(map, NULL);
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    void *ptr;
-    if (ti->size <= ECS_SIZEOF(ecs_map_val_t)) {
-        ptr = val;
-    } else {
-        if (!*val) {
-            *val = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(ti->size);
-        }
-
-        ptr = (void*)(uintptr_t)*val;
-    }
-
-    if (count != ecs_map_count(map) && ti->hooks.ctor) {
-        ti->hooks.ctor(ptr, 1, ti);
-    }
-
-    return ptr;
+    return flecs_meta_map_ensure(result, key, ti);
 }
 
 static int flecs_expr_iterate_step(
@@ -1182,16 +1151,12 @@ static int flecs_expr_iterate_collection_eval(
         return 0;
     }
 
-    ecs_entity_t elem_type;
     const void *elems;
     int32_t i, count;
-    if (!flecs_value_collection_get(world, left->value.type, left->value.ptr,
-        &elem_type, &elems, &count))
-    {
-        return -1;
-    }
+    flecs_value_collection_elems_get(node->collection_kind, node->array_count,
+        left->value.ptr, &elems, &count);
 
-    const ecs_type_info_t *elem_ti = ecs_get_type_info(world, elem_type);
+    const ecs_type_info_t *elem_ti = node->elem_ti;
     ecs_assert(elem_ti != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_size_t size = elem_ti->size;
 
@@ -1280,7 +1245,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
         return flecs_expr_iterate_collection_eval(ctx, node, left, out);
     }
 
-    const ecs_type_info_t *elem_ti = ecs_get_type_info(world, node->elem_type);
+    const ecs_type_info_t *elem_ti = node->elem_ti;
     ecs_assert(elem_ti != NULL, ECS_INTERNAL_ERROR, NULL);
     bool is_map = node->collection_kind == EcsMapType;
     bool to_map = node->kind == EcsExprIterateMapValues ||
@@ -1337,10 +1302,8 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
     void *elems = NULL;
 
     if (node->collection_kind == EcsArrayType) {
-        const EcsArray *array = ecs_get(world, left->value.type, EcsArray);
-        ecs_assert(array != NULL, ECS_INTERNAL_ERROR, NULL);
         elems = left->value.ptr;
-        count = array->count;
+        count = node->array_count;
     } else if (node->collection_kind == EcsVectorType) {
         ecs_vec_t *vec = left->value.ptr;
         if (vec) {
@@ -1369,9 +1332,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
             }
 
             key = ecs_map_key(&it);
-            elem = elem_ti->size > ECS_SIZEOF(ecs_map_val_t)
-                ? ecs_map_ptr(&it)
-                : (void*)&it.res[1];
+            elem = flecs_meta_map_elem_ptr(elem_ti->size, &it.res[1]);
         } else {
             if (index >= count) {
                 break;
@@ -1447,22 +1408,16 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_slice_visit_eval(
     ecs_expr_slice_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_world_t *world = ctx->world;
     ecs_expr_value_t *left = flecs_expr_eval_result(
         ctx, node->left, &(ecs_expr_value_t){0});
     if (!left) {
         return -1;
     }
 
-    ecs_entity_t elem_type;
     const void *elems;
     int32_t count;
-    if (!flecs_value_collection_get(world, left->value.type, left->value.ptr,
-        &elem_type, &elems, &count))
-    {
-        flecs_expr_visit_error(ctx->script, node, "cannot slice value");
-        return -1;
-    }
+    flecs_value_collection_elems_get(node->collection_kind, node->array_count,
+        left->value.ptr, &elems, &count);
 
     int64_t from = 0, to = count;
     if (node->from) {
@@ -1492,7 +1447,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_slice_visit_eval(
         return -1;
     }
 
-    const ecs_type_info_t *elem_ti = ecs_get_type_info(world, elem_type);
+    const ecs_type_info_t *elem_ti = node->elem_ti;
     ecs_assert(elem_ti != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_vec_t *vec = out->value.ptr;
     ecs_vec_init_if(vec, elem_ti->size);
@@ -1521,7 +1476,7 @@ static int flecs_expr_mutate_action(
     flecs_expr_mutate_ctx_t *c = ptr;
     const ecs_expr_mutate_t *node = c->node;
     ecs_world_t *world = v->world;
-    const ecs_type_info_t *elem_ti = ecs_get_type_info(world, node->elem_type);
+    const ecs_type_info_t *elem_ti = node->elem_ti;
     ecs_assert(elem_ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (node->is_map) {
@@ -1536,7 +1491,7 @@ static int flecs_expr_mutate_action(
             return -1;
         }
 
-        flecs_value_map_remove(elem_ti, map, key);
+        flecs_meta_map_remove(map, key, elem_ti);
         return 0;
     }
 

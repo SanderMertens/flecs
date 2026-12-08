@@ -158,7 +158,7 @@ static bool flecs_rtt_struct_equals(
         ECS_CONST_CAST(void*, ptr), src, 1, ti, FlecsRttEquals);
 }
 
-static void flecs_rtt_free_lifecycle_nop(
+void flecs_meta_lifecycle_ctx_free_nop(
     void *ctx)
 {
     (void)ctx;
@@ -339,13 +339,8 @@ static void flecs_rtt_vector_copy(
             continue;
         }
 
-        if (ti->hooks.ctor) {
-            flecs_type_info_ctor(ecs_vec_first(dst), src_count, ti);
-        } else {
-            flecs_default_ctor(ecs_vec_first(dst), src_count, ti);
-        }
-
-        flecs_type_info_copy(ecs_vec_first(dst), ecs_vec_first(src), src_count, ti);
+        flecs_type_info_copy_ctor(
+            ecs_vec_first(dst), ecs_vec_first(src), src_count, ti);
     }
 }
 
@@ -429,17 +424,6 @@ static bool flecs_rtt_vector_equals(
     return true;
 }
 
-static void* flecs_rtt_map_value_ptr(
-    const ecs_type_info_t *value_ti,
-    ecs_map_val_t *val)
-{
-    if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        return (void*)(uintptr_t)val[0];
-    } else {
-        return val;
-    }
-}
-
 static void flecs_rtt_map_dtor(
     void *ptr,
     int32_t count,
@@ -477,7 +461,6 @@ static void flecs_rtt_map_copy(
     const ecs_type_info_t *type_info)
 {
     const ecs_type_info_t *value_ti = type_info->hooks.lifecycle_ctx;
-    bool is_alloc = value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     int i;
     for (i = 0; i < count; i++) {
         const ecs_map_t *src_map = ECS_ELEM(src_ptr, type_info->size, i);
@@ -492,27 +475,15 @@ static void flecs_rtt_map_copy(
         ecs_map_iter_t it = ecs_map_iter(src_map);
         while (ecs_map_next(&it)) {
             ecs_map_val_t *val = ecs_map_ensure(dst_map, ecs_map_key(&it));
-            void *dst_value;
-            const void *src_value;
-            if (is_alloc) {
+            if (value_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
                 val[0] = (ecs_map_val_t)(uintptr_t)
                     ecs_os_calloc(value_ti->size);
-                dst_value = (void*)(uintptr_t)val[0];
-                src_value = ecs_map_ptr(&it);
-            } else {
-                dst_value = val;
-                src_value = &it.res[1];
             }
 
-            if (value_ti->hooks.ctor) {
-                value_ti->hooks.ctor(dst_value, 1, value_ti);
-            }
-
-            if (value_ti->hooks.copy) {
-                value_ti->hooks.copy(dst_value, src_value, 1, value_ti);
-            } else {
-                flecs_rtt_default_copy(dst_value, src_value, 1, value_ti);
-            }
+            void *dst_value = flecs_meta_map_elem_ptr(value_ti->size, val);
+            const void *src_value = flecs_meta_map_elem_ptr(
+                value_ti->size, &it.res[1]);
+            flecs_type_info_copy_ctor(dst_value, src_value, 1, value_ti);
         }
     }
 }
@@ -560,8 +531,8 @@ static int flecs_rtt_map_cmp(
         ecs_map_key_t key = ecs_map_key(&it);
         if (key <= first_key) {
             int cmp = flecs_type_info_cmp(
-                flecs_rtt_map_value_ptr(ti, &it.res[1]),
-                flecs_rtt_map_value_ptr(ti, ecs_map_get(b, key)), ti);
+                flecs_meta_map_elem_ptr(ti->size, &it.res[1]),
+                flecs_meta_map_elem_ptr(ti->size, ecs_map_get(b, key)), ti);
             if (cmp) {
                 first_key = key;
                 result = cmp;
@@ -604,8 +575,8 @@ static bool flecs_rtt_map_equals(
         }
 
         bool eq = flecs_type_info_equals(
-            flecs_rtt_map_value_ptr(value_ti, val_a),
-            flecs_rtt_map_value_ptr(value_ti, val_b),
+            flecs_meta_map_elem_ptr(value_ti->size, val_a),
+            flecs_meta_map_elem_ptr(value_ti->size, val_b),
             value_ti);
         if (!eq) {
             return false;
@@ -635,7 +606,7 @@ static void flecs_rtt_collection_hooks(
     }
 
     hooks->lifecycle_ctx = ECS_CONST_CAST(ecs_type_info_t*, ti);
-    hooks->lifecycle_ctx_free = flecs_rtt_free_lifecycle_nop;
+    hooks->lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
     hooks->ctor = map ? flecs_default_ctor : flecs_rtt_vector_ctor;
     hooks->dtor = map ? flecs_rtt_map_dtor : flecs_rtt_vector_dtor;
     hooks->move = map ? flecs_rtt_map_move : flecs_rtt_vector_move;
@@ -747,7 +718,7 @@ static int flecs_rtt_gen_collection_hook(
     }
 
     hooks.lifecycle_ctx = ECS_CONST_CAST(ecs_type_info_t*, element_ti);
-    hooks.lifecycle_ctx_free = flecs_rtt_free_lifecycle_nop;
+    hooks.lifecycle_ctx_free = flecs_meta_lifecycle_ctx_free_nop;
     flecs_rtt_set_hook(&hooks, equals, cmp, eq);
     ecs_set_hooks_id(world, component, &hooks);
     return 0;

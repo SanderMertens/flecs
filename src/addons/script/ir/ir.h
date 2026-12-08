@@ -126,7 +126,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrElementVector   (1u << 1)
 #define EcsIrEndsExpr        (1u << 0)
 #define EcsIrVisitorStatic   (1u << 0)
-#define EcsIrGlobalMut       (1u << 0)
 #define EcsIrBinaryInPlace   (1u << 15)
 
 typedef enum ecs_script_ir_profile_stat_t {
@@ -212,7 +211,6 @@ struct ecs_script_ir_t {
     ecs_vec_t catches;
     ecs_vec_t entries;
     ecs_map_t entry_index;
-    int32_t root_entry;
 };
 
 typedef struct ecs_script_ir_reg_t {
@@ -333,15 +331,9 @@ void flecs_script_ir_vm_fini(
 void flecs_script_ir_vm_pool_fini(
     ecs_script_runtime_t *r);
 
-void flecs_script_ir_vm_abandon(
-    ecs_script_ir_vm_t *vm);
-
 flecs_script_run_status_t flecs_script_ir_vm_run(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_entry_t *entry);
-
-flecs_script_run_status_t flecs_script_ir_vm_resume(
-    ecs_script_ir_vm_t *vm);
 
 const char* flecs_script_ir_vm_stmt_pos(
     const ecs_script_ir_vm_t *vm);

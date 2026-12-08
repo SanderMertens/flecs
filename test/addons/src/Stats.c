@@ -464,3 +464,93 @@ void Stats_progress_stats_w_threads(void) {
 
     ecs_fini(world);
 }
+
+void Stats_get_pipeline_stats_wo_state(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_entity_t e = ecs_new_w(world, EcsPipeline);
+
+    ecs_pipeline_stats_t stats = {0};
+    test_bool(ecs_pipeline_stats_get(world, e, &stats), false);
+
+    ecs_progress(world, 1);
+    ecs_progress(world, 1);
+
+    ecs_fini(world);
+}
+
+void Stats_monitor_w_huge_time_scale(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_set_time_scale(world, 1e30);
+    ecs_progress(world, 1);
+    ecs_progress(world, 1);
+
+    test_assert(ecs_get_world_info(world)->frame_count_total == 2);
+
+    ecs_fini(world);
+}
+
+void Stats_instantiate_prefab_w_stats_components(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ecs_entity_t system_stats = ecs_lookup(world, "flecs.stats.SystemStats");
+    ecs_entity_t pipeline_stats = ecs_lookup(world, "flecs.stats.PipelineStats");
+    test_assert(system_stats != 0);
+    test_assert(pipeline_stats != 0);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_id(world, p, system_stats);
+    ecs_add_id(world, p, pipeline_stats);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    test_bool(false, ecs_has_id(world, i, system_stats));
+    test_bool(false, ecs_has_id(world, i, pipeline_stats));
+
+    ecs_fini(world);
+}
+
+void Stats_prune_stats_of_deleted_system(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ECS_SYSTEM(world, FooSys, EcsOnUpdate, 0);
+    ecs_entity_t s = ecs_id(FooSys);
+
+    for (int i = 0; i < 70; i ++) {
+        ecs_progress(world, 1);
+    }
+
+    const EcsSystemStats *s1 = ecs_get_pair(
+        world, EcsWorld, EcsSystemStats, EcsPeriod1s);
+    const EcsSystemStats *s2 = ecs_get_pair(
+        world, EcsWorld, EcsSystemStats, EcsPeriod1m);
+    test_assert(s1 != NULL);
+    test_assert(s2 != NULL);
+    test_assert(ecs_map_get(&s1->stats, s) != NULL);
+    test_assert(ecs_map_get(&s2->stats, s) != NULL);
+
+    ecs_delete(world, s);
+
+    for (int i = 0; i < 70; i ++) {
+        ecs_progress(world, 1);
+    }
+
+    s1 = ecs_get_pair(world, EcsWorld, EcsSystemStats, EcsPeriod1s);
+    s2 = ecs_get_pair(world, EcsWorld, EcsSystemStats, EcsPeriod1m);
+    test_assert(ecs_map_get(&s1->stats, s) == NULL);
+    test_assert(ecs_map_get(&s2->stats, s) == NULL);
+
+    ecs_fini(world);
+}

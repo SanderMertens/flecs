@@ -200,8 +200,8 @@ void Reload_parse_error_keeps_world(void) {
     const EcsScript *script = ecs_get(world, s, EcsScript);
     test_assert(script != NULL);
     test_assert(script->error != NULL);
-    test_assert(script->script != NULL);
-    test_str(script->code, "foo {}\nbar {}\n");
+    test_assert(script->script == NULL);
+    test_str(script->code, "foo {\n");
 
     ecs_fini(world);
 }
@@ -297,7 +297,7 @@ void Reload_from_file_parse_error_keeps_world(void) {
     const EcsScript *script = ecs_get(world, s, EcsScript);
     test_assert(script != NULL);
     test_assert(script->error != NULL);
-    test_str(script->code, "foo {}\n");
+    test_str(script->code, "foo {\n");
 
     ecs_fini(world);
 }

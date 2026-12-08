@@ -26322,3 +26322,713 @@ void Eval_typed_var_w_newline_after_assign(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redefine_struct_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+
+    test_assert(ecs_script_update(world, a, 0, "struct S(x: f32)") == 0);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, b, 0,
+        "struct S(x: f32, y: f64[4096])") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "S.y") == 0);
+
+    const EcsStruct *st = ecs_get(world, s, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 1);
+
+    const EcsComponent *c = ecs_get(world, s, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(float));
+
+    ecs_fini(world);
+}
+
+void Eval_redefine_struct_w_scope_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "struct S { x { member: {f32} } }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "struct S { x { member: {f32} } y { member: {f64} } }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_lookup(world, "S.y") == 0);
+
+    const EcsStruct *st = ecs_get(world, s, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 1);
+
+    const EcsComponent *c = ecs_get(world, s, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(float));
+
+    ecs_fini(world);
+}
+
+void Eval_redefine_enum_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "enum E(Red, Green)"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "E");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "enum E(Red, Green, Blue)"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_lookup(world, "E.Blue") == 0);
+
+    test_assert(ecs_has(world, e, EcsEnum));
+    const EcsConstants *constants = ecs_get(world, e, EcsConstants);
+    test_assert(constants != NULL);
+    test_int(ecs_vec_count(&constants->ordered_constants), 2);
+
+    ecs_fini(world);
+}
+
+void Eval_redefine_bitmask_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "bitmask B(Bacon, Lettuce)"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "B");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "bitmask B(Bacon, Lettuce, Tomato)"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_lookup(world, "B.Tomato") == 0);
+
+    test_assert(ecs_has(world, e, EcsBitmask));
+    const EcsConstants *constants = ecs_get(world, e, EcsConstants);
+    test_assert(constants != NULL);
+    test_int(ecs_vec_count(&constants->ordered_constants), 2);
+
+    ecs_fini(world);
+}
+
+void Eval_add_tag_to_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_pair(world, e, ecs_id(EcsScript), a));
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e { Bar }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_lookup(world, "e") == e);
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(!ecs_has(world, e, Bar));
+    test_assert(ecs_has_pair(world, e, ecs_id(EcsScript), a));
+    test_assert(!ecs_has_pair(world, e, ecs_id(EcsScript), b));
+
+    ecs_fini(world);
+}
+
+void Eval_add_pair_to_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e { (Rel, Tgt) }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(!ecs_has_pair(world, e, Rel, Tgt));
+
+    ecs_fini(world);
+}
+
+void Eval_set_component_on_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Position: {10, 20} }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e { Position: {30, 40} }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Eval_add_component_to_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e { Position: {30, 40} }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(!ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
+
+void Eval_add_base_to_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t base = ecs_entity(world, { .name = "base" });
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e : base {}"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(!ecs_has_pair(world, e, EcsIsA, base));
+
+    ecs_fini(world);
+}
+
+void Eval_set_kind_of_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "Prefab e {}"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    ecs_iter_t it = ecs_each_id(world, EcsPrefab);
+    test_bool(ecs_iter_is_true(&it), false);
+    test_assert(ecs_is_alive(world, e));
+    test_assert(ecs_has(world, e, Foo));
+
+    ecs_fini(world);
+}
+
+void Eval_annotate_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "@brief A description\ne {}"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_str(ecs_doc_get_brief(world, e), NULL);
+
+    ecs_fini(world);
+}
+
+void Eval_with_tag_on_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "with Bar { e {} }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(!ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
+
+void Eval_add_tag_to_child_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "p { c { Foo } }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t c = ecs_lookup(world, "p.c");
+    test_assert(c != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "p { c { Bar } }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_lookup(world, "p.c") == c);
+    test_assert(ecs_has(world, c, Foo));
+    test_assert(!ecs_has(world, c, Bar));
+
+    ecs_fini(world);
+}
+
+void Eval_add_tag_in_if_to_entity_owned_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "e { Foo }"
+    });
+    test_assert(a != 0);
+    test_assert(ecs_get(world, a, EcsScript)->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "const x = 10\ne { if $x > 5 { Bar } }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(b != 0);
+    test_assert(ecs_get(world, b, EcsScript)->error != NULL);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(!ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
+
+void Eval_retype_member_of_struct_owned_by_other_script(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+
+    test_assert(ecs_script_update(world, a, 0, "struct S(x: u64)") == 0);
+
+    ecs_entity_t x = ecs_lookup(world, "S.x");
+    test_assert(x != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, b, 0,
+        "S { x { flecs.meta.member: {type: flecs.meta.string} } }") != 0);
+    ecs_log_set_level(-1);
+
+    const EcsMember *m = ecs_get(world, x, EcsMember);
+    test_assert(m != NULL);
+    test_uint(m->type, ecs_id(ecs_u64_t));
+
+    ecs_fini(world);
+}
+
+void Eval_retype_member_of_builtin_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+
+    ecs_log_set_level(-4);
+    ecs_script_update(world, a, 0,
+        "flecs { meta { array { type { "
+        "flecs.meta.member: {type: flecs.meta.string} } } } }");
+    ecs_log_set_level(-1);
+
+    const EcsStruct *st = ecs_get(world, ecs_id(EcsArray), EcsStruct);
+    test_assert(st != NULL);
+    const ecs_member_t *m = ecs_vec_first_t(&st->members, ecs_member_t);
+    test_str(m[0].name, "type");
+    test_uint(m[0].type, ecs_id(ecs_entity_t));
+
+    ecs_entity_t t = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 2 });
+    char *json = ecs_ptr_to_json(world, ecs_id(EcsArray),
+        ecs_get(world, t, EcsArray));
+    test_str(json, "{\"type\":\"flecs.meta.i32\", \"count\":2}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void Eval_match_on_struct_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Point(x: f32, y: f32)"
+    LINE "const p: Point = {1, 2}"
+    LINE "const t = match p { {1, 2}: 1; _: 2 }"
+    LINE "";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Eval_update_script_w_existing_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ecs_entity_t e = ecs_entity(world, { .name = "Player" });
+    ecs_entity_t s = ecs_entity(world, { .name = "s" });
+
+    test_assert(ecs_script_update(world, s, 0, "Player { Foo }") == 0);
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void Eval_ir_template_mut_fn_call(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_script_eval_desc_t desc = { .ir = true };
+    test_assert(ecs_script_run_w_desc(world, "test",
+        "fn strf(x: string) -> string { x }\n"
+        "template T {\n"
+        "  mut y: bool = strf(\"a\") == \"x\"\n"
+        "}\n"
+        "t { T: {} }\n"
+        "e { Position: {--0.5, 2} }\n", &desc, NULL) == 0);
+
+    ecs_entity_t tmpl = ecs_lookup(world, "T");
+    test_assert(tmpl != 0);
+    ecs_entity_t mut = ecs_lookup_child(world, tmpl, "mut");
+    test_assert(mut != 0);
+    const EcsStruct *st = ecs_get(world, mut, EcsStruct);
+    test_assert(st != NULL);
+    test_int(st->members.count, 1);
+    test_str(ecs_vec_get_t(&st->members, ecs_member_t, 0)->name, "y");
+    test_uint(ecs_vec_get_t(&st->members, ecs_member_t, 0)->type,
+        ecs_id(ecs_bool_t));
+    test_int(ecs_vec_get_t(&st->members, ecs_member_t, 0)->offset, 0);
+
+    ecs_entity_t t = ecs_lookup(world, "t");
+    test_assert(t != 0);
+    const bool *y = ecs_get_id(world, t, mut);
+    test_assert(y != NULL);
+    test_bool(*y, false);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_flt(p->x, 0.5);
+    test_flt(p->y, 2);
+
+    ecs_fini(world);
+}
+
+static void eval_abort_invalid_parameter(void) {
+    test_str(ecs_strerror(ecs_log_last_error()),
+        ecs_strerror(ECS_INVALID_PARAMETER));
+    test_abort();
+}
+
+void Eval_script_clear_not_alive_instance(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = eval_abort_invalid_parameter;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "e {}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_new(world);
+    ecs_delete(world, inst);
+
+    test_expect_abort();
+    ecs_script_clear(world, s, inst);
+}
+
+void Eval_script_update_not_alive_instance(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = eval_abort_invalid_parameter;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "e {}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_new(world);
+    ecs_delete(world, inst);
+
+    test_expect_abort();
+    ecs_script_update(world, s, inst, "e {}");
+}
+
+void Eval_script_init_wo_code(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.abort_ = eval_abort_invalid_parameter;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_init();
+
+    test_expect_abort();
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" })
+    });
+}
+
+void Eval_component_larger_than_stack(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Big(v: array(f64, 2000000))"
+    LINE "e { Big: {} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t big = ecs_lookup(world, "Big");
+    test_assert(big != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const double *v = ecs_get_id(world, e, big);
+    test_assert(v != NULL);
+    test_assert(v[0] == 0);
+    test_assert(v[1999999] == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_set_component_size_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    const char *expr =
+    HEAD "Position { flecs.core.Component: {size: 4096, alignment: 8} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    const EcsComponent *c = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(Position));
+    test_int(c->alignment, ECS_ALIGNOF(Position));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Position));
+    test_int(ti->alignment, ECS_ALIGNOF(Position));
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}

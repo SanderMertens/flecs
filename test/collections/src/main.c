@@ -107,6 +107,7 @@ void Strbuf_append_int64_min(void);
 void Strbuf_append_flt_2_pow_63(void);
 void Strbuf_grow_alloc_fails(void);
 void Strbuf_grow_past_1gb(void);
+void Strbuf_list_push_deeper_than_32(void);
 
 // Testsuite 'Allocator'
 void Allocator_setup(void);
@@ -116,6 +117,7 @@ void Allocator_init_fini_empty(void);
 void Vec_setup(void);
 void Vec_set_size_large_elem_count(void);
 void Vec_set_size_elem_count_out_of_range(void);
+void Vec_set_count_w_type_info_size_overflow(void);
 
 bake_test_case Map_testcases[] = {
     {
@@ -487,6 +489,10 @@ bake_test_case Strbuf_testcases[] = {
     {
         "grow_past_1gb",
         Strbuf_grow_past_1gb
+    },
+    {
+        "list_push_deeper_than_32",
+        Strbuf_list_push_deeper_than_32
     }
 };
 
@@ -505,6 +511,10 @@ bake_test_case Vec_testcases[] = {
     {
         "set_size_elem_count_out_of_range",
         Vec_set_size_elem_count_out_of_range
+    },
+    {
+        "set_count_w_type_info_size_overflow",
+        Vec_set_count_w_type_info_size_overflow
     }
 };
 
@@ -527,7 +537,7 @@ static bake_test_suite suites[] = {
         "Strbuf",
         Strbuf_setup,
         NULL,
-        40,
+        41,
         Strbuf_testcases
     },
     {
@@ -541,7 +551,7 @@ static bake_test_suite suites[] = {
         "Vec",
         Vec_setup,
         NULL,
-        2,
+        3,
         Vec_testcases
     }
 };

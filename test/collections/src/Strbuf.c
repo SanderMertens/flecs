@@ -644,3 +644,26 @@ void Strbuf_grow_past_1gb(void) {
     test_expect_abort();
     ecs_strbuf_appendch(&b, 'a');
 }
+
+void Strbuf_list_push_deeper_than_32(void) {
+    ecs_strbuf_t b = ECS_STRBUF_INIT;
+    int i;
+    for (i = 0; i < 40; i ++) {
+        ecs_strbuf_list_push(&b, "[", ",");
+    }
+    ecs_strbuf_list_appendstr(&b, "a");
+    ecs_strbuf_list_appendstr(&b, "b");
+    for (i = 0; i < 40; i ++) {
+        ecs_strbuf_list_pop(&b, "]");
+    }
+
+    char expect[84];
+    ecs_os_memset(expect, '[', 40);
+    ecs_os_memcpy(&expect[40], "a,b", 3);
+    ecs_os_memset(&expect[43], ']', 40);
+    expect[83] = '\0';
+
+    char *str = ecs_strbuf_get(&b);
+    test_str(str, expect);
+    ecs_os_free(str);
+}

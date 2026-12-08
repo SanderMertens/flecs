@@ -1331,3 +1331,36 @@ void Lookup_set_duplicate_name_resets_to_self(void) {
 
     ecs_fini(world);
 }
+
+void Lookup_lookup_name_w_trailing_backslash(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t foo = ecs_set_name(world, 0, "foo");
+    ecs_entity_t foo_bs = ecs_set_name(world, 0, "foo\\");
+    test_assert(foo != foo_bs);
+
+    test_uint(ecs_lookup(world, "foo"), foo);
+    test_uint(ecs_lookup(world, "foo\\"), foo_bs);
+
+    ecs_fini(world);
+}
+
+void Lookup_lookup_id_w_trailing_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_entity(world, { .name = "foo", .parent = parent });
+    test_assert(child != 0);
+
+    char *path = flecs_asprintf("#%u.foo", (uint32_t)parent);
+    test_uint(ecs_lookup(world, path), child);
+    ecs_os_free(path);
+
+    path = flecs_asprintf("#%ufoo", (uint32_t)parent);
+    test_uint(ecs_lookup(world, path), 0);
+    ecs_os_free(path);
+
+    ecs_fini(world);
+}

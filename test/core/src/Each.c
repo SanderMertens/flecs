@@ -691,3 +691,25 @@ void Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed(void) {
 
     ecs_fini(world);
 }
+
+void Each_each_any_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, TgtB);
+
+    ecs_iter_t it = ecs_each_id(world, ecs_pair(Rel, EcsAny));
+    test_bool(true, ecs_each_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e1);
+    test_bool(true, ecs_each_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e2);
+    test_bool(false, ecs_each_next(&it));
+
+    ecs_fini(world);
+}

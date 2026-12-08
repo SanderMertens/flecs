@@ -258,7 +258,7 @@ bool flecs_meta_type_is_integer(
     ecs_entity_t type)
 {
     const EcsPrimitive *prim = ecs_get(world, type, EcsPrimitive);
-    if (!prim) {
+    if (!prim || !ecs_get_type_info(world, type)) {
         return false;
     }
 
@@ -439,32 +439,8 @@ int flecs_meta_ser_map_key(
         }
     } else if (op->underlying_kind == EcsOpBitmask) {
         uint32_t value = (uint32_t)key;
-        if (!value) {
-            ecs_strbuf_appendch(str, '0');
-            return 0;
-        }
-
-        ecs_strbuf_list_push(str, "", "|");
-        ecs_map_iter_t it = ecs_map_iter(op->is.constants);
-        while (ecs_map_next(&it)) {
-            ecs_bitmask_constant_t *constant = ecs_map_ptr(&it);
-            ecs_map_key_t constant_key = ecs_map_key(&it);
-            if (constant_key && (value & constant_key) == constant_key) {
-                ecs_strbuf_list_appendstr(str,
-                    ecs_get_name(world, constant->constant));
-                value -= (uint32_t)constant_key;
-            }
-        }
-
-        ecs_strbuf_list_pop(str, "");
-
-        if (value != 0) {
-            char *name = ecs_get_path(world, op->type);
-            ecs_err("map key '%llu' of type '%s' contains invalid/unknown "
-                "bits", (unsigned long long)key, name);
-            ecs_os_free(name);
-            return -1;
-        }
+        return flecs_meta_ser_bitmask(
+            world, op->type, op->is.constants, &value, "", str);
     } else {
         return flecs_meta_ser_scalar(
             world, op->underlying_kind, &key, str, false);
@@ -565,6 +541,11 @@ int flecs_meta_parse_bitmask(
     *(ecs_u32_t*)out = 0;
 
     while ((ptr = strchr(ptr, '|'))) {
+        if (ptr - prev >= ECS_MAX_TOKEN_SIZE) {
+            ecs_err("bitmask constant is too long");
+            goto error;
+        }
+
         ecs_os_memcpy(token, prev, ptr - prev);
         token[ptr - prev] = '\0';
         if (flecs_meta_add_bitmask_constant(world, type, constants, out, token)) {
@@ -638,7 +619,9 @@ int flecs_meta_parse_enum(
     }
 
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    ecs_meta_set_value(&cur, &v);
+    if (ecs_meta_set_value(&cur, &v)) {
+        goto error;
+    }
 
     return 0;
 error:

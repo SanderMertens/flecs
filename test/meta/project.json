@@ -70,7 +70,10 @@
                 "struct_w_id",
                 "primitive_init",
                 "primitive_w_short_notation",
-                "bulk_init_different_kinds"
+                "bulk_init_different_kinds",
+                "redefine_existing_primitive_kind",
+                "remove_primitive_unregisters_type",
+                "remove_primitive_used_in_struct"
             ]
         }, {
             "id": "EnumTypes",
@@ -108,7 +111,14 @@
                 "constant_to_entity_w_bitmask",
                 "unsigned_enum_duplicate_constant_value",
                 "constant_out_of_range_for_underlying_type",
-                "serialize_invalid_negative_constant"
+                "serialize_invalid_negative_constant",
+                "set_enum_w_non_integer_underlying_type",
+                "set_value_from_uptr_enum",
+                "remove_constants_from_enum_used_in_struct",
+                "remove_constants_unregisters_enum",
+                "remove_constants_from_enum_after_struct_deleted",
+                "delete_enum_used_in_struct",
+                "delete_scope_w_enum_used_in_struct"
             ]
         }, {
             "id": "BitmaskTypes",
@@ -120,7 +130,9 @@
                 "bitmask_4_constants",
                 "bitmask_4_constants_manual_values",
                 "struct_w_bitmask",
-                "bitmask_w_short_notation"
+                "bitmask_w_short_notation",
+                "remove_constants_unregisters_bitmask",
+                "remove_constants_from_bitmask_used_in_struct"
             ]
         }, {
             "id": "RuntimeTypes",
@@ -229,7 +241,16 @@
                 "redefine_same_members_in_use",
                 "redefine_member_after_nested_type_changed",
                 "struct_wo_members",
-                "struct_wo_members_add_member"
+                "struct_wo_members_add_member",
+                "struct_w_explicit_offsets_out_of_order",
+                "struct_w_negative_member_count",
+                "struct_w_negative_member_offset",
+                "struct_w_out_of_bounds_offset_written_directly",
+                "retype_existing_struct_member",
+                "remove_struct_unregisters_type",
+                "remove_type_unregisters_struct",
+                "remove_struct_used_in_struct",
+                "remove_type_from_struct_used_in_struct"
             ]
         }, {
             "id": "NestedStructTypes",
@@ -283,7 +304,13 @@
                 "array_of_standaline_array_bool_3",
                 "array_w_short_notation",
                 "direct_cycle",
-                "indirect_cycle"
+                "indirect_cycle",
+                "array_count_overflow",
+                "array_negative_count",
+                "array_of_type_wo_reflection",
+                "remove_array_unregisters_type",
+                "remove_struct_used_in_array",
+                "remove_array_used_in_struct"
             ]
         }, {
             "id": "VectorTypes",
@@ -291,7 +318,9 @@
                 "vector_bool",
                 "vector_i32",
                 "vector_struct",
-                "vector_w_short_notation"
+                "vector_w_short_notation",
+                "remove_vector_unregisters_type",
+                "remove_struct_used_in_vector"
             ]
         }, {
             "id": "MapTypes",
@@ -307,7 +336,12 @@
                 "map_invalid_key_type_f64",
                 "map_invalid_key_type_struct",
                 "map_enum_i32",
-                "map_bitmask_i32"
+                "map_bitmask_i32",
+                "push_without_key",
+                "remove_map_unregisters_type",
+                "remove_constants_from_enum_used_as_map_key",
+                "remove_struct_used_as_map_value",
+                "delete_enum_used_as_map_key"
             ]
         },  {
             "id": "Units",
@@ -408,7 +442,9 @@
                 "ops_struct_w_enum",
                 "ops_missing_metatype",
                 "ops_map",
-                "ops_struct_w_map"
+                "ops_struct_w_map",
+                "ops_exponential_nested_struct",
+                "elem_count_for_struct_op"
             ]
         }, {
             "id": "Cursor",
@@ -714,7 +750,13 @@
                 "value_api_copy_ctor",
                 "value_api_move",
                 "value_api_move_ctor",
-                "value_component_lifecycle"
+                "value_component_lifecycle",
+                "set_bitmask_long_token",
+                "set_enum_bitmask_invalid_value",
+                "push_exceeds_max_depth",
+                "pop_after_failed_push",
+                "vector_elem_out_of_range",
+                "set_float_out_of_range_64bit"
             ]
         }, {
             "id": "DeserializeFromJson",
@@ -949,7 +991,19 @@
                 "large_string_unterminated_no_leak",
                 "large_string_to_int_no_leak",
                 "large_member_name_strict_no_leak",
-                "entity_large_name_w_unknown_escape_no_leak"
+                "entity_large_name_w_unknown_escape_no_leak",
+                "entity_pair_key_w_value_target",
+                "entity_value_pair_component",
+                "entity_value_pair_tag",
+                "ser_deser_value_pair_component",
+                "entity_replace_components_of_component_in_use",
+                "entity_remove_components_from_builtin_entity",
+                "entity_skip_identifier_name_component",
+                "entity_tag_w_id_of_next_recycled_entity",
+                "entity_skip_component_wo_reflection",
+                "entity_tag_w_invalid_id_bits",
+                "struct_malformed_json",
+                "error_position_in_desc_expr"
             ]
         }, {
             "id": "SerializeToJson",
@@ -1155,6 +1209,7 @@
                 "serialize_w_allow_blacklist",
                 "serialize_w_partial_blacklist",
                 "serialize_value_pair",
+                "serialize_value_pair_component",
                 "serialize_parent_component",
                 "serialize_w_quote_in_name",
                 "serialize_w_backslash_in_name",
@@ -1165,7 +1220,8 @@
                 "serialize_w_ctrl_chars_in_name",
                 "serialize_w_ctrl_chars_in_parent_name",
                 "serialize_w_ctrl_chars_in_tag_name",
-                "serialize_w_ctrl_chars_in_doc"
+                "serialize_w_ctrl_chars_in_doc",
+                "serialize_w_quote_in_tag_and_base_name_short_paths"
             ]
         }, {
             "id": "SerializeIterToJson",
@@ -1260,7 +1316,8 @@
                 "serialize_childof_wildcard_w_parent",
                 "serialize_table_dont_fragment_no_leak",
                 "serialize_sparse_each",
-                "serialize_w_pretty"
+                "serialize_w_pretty",
+                "serialize_parent_error_no_leak"
             ]
         }, {
             "id": "SerializeIterToRowJson",
@@ -1479,7 +1536,11 @@
                 "const_string",
                 "anonymous_opaque_as_type_parent",
                 "named_opaque_as_type_parent",
-                "parented_opaque_as_type_parent"
+                "parented_opaque_as_type_parent",
+                "opaque_wo_serialize_or_reflection",
+                "remove_opaque_unregisters_type",
+                "remove_struct_used_as_opaque_type",
+                "delete_struct_used_as_opaque_type"
             ]
         }, {
             "id": "StructInheritance",

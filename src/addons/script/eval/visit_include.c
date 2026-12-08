@@ -189,7 +189,7 @@ static int flecs_script_include_node(
             result = -1;
         }
     } else {
-        char *code = flecs_load_from_file(resolved);
+        char *code = flecs_load_from_file(resolved, NULL);
         if (!code) {
             flecs_script_eval_error(v, node,
                 "failed to load include '%s'", resolved);
@@ -227,28 +227,6 @@ done:
     return result;
 }
 
-int flecs_script_eval_include(
-    ecs_script_eval_visitor_t *v,
-    ecs_script_include_t *node)
-{
-    int32_t i = v->base.depth - 1;
-    for (; i >= 0; i --) {
-        if (v->base.nodes[i]->kind == EcsAstScope) {
-            break;
-        }
-    }
-
-    if (i < 0 || (ecs_script_scope_t*)v->base.nodes[i] !=
-        v->base.script->root)
-    {
-        flecs_script_eval_error(v, node,
-            "include is only allowed at the root scope");
-        return -1;
-    }
-
-    return 0;
-}
-
 int flecs_script_visit_include(
     ecs_script_eval_visitor_t *v,
     ecs_script_scope_t *scope)
@@ -270,13 +248,7 @@ int flecs_script_visit_include(
             (ecs_script_include_t*)nodes[i];
     }
 
-    count = ecs_vec_count(&pending);
-    if (!count) {
-        ecs_vec_fini_t(NULL, &pending, ecs_script_include_t*);
-        return 0;
-    }
-
-    if (count == 1) {
+    if (ecs_vec_count(&pending) == 1) {
         int result = flecs_script_include_node(
             v, ecs_vec_first_t(&pending, ecs_script_include_t*)[0]);
         ecs_vec_fini_t(NULL, &pending, ecs_script_include_t*);

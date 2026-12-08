@@ -212,3 +212,12 @@ void Error_log_collect_errors_restores_level(void) {
     ecs_os_free(ecs_vec_get_t(&errors, char*, 0)[0]);
     ecs_vec_fini_t(NULL, &errors, char*);
 }
+
+void Error_log_pop_after_level_change(void) {
+    int prev = ecs_log_set_level(0);
+    ecs_log_push_(3);
+    ecs_log_set_level(3);
+    ecs_log_pop_(3);
+    test_int(ecs_os_api.log_indent_, 0);
+    ecs_log_set_level(prev);
+}

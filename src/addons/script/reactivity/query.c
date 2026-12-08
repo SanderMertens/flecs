@@ -59,12 +59,13 @@ static void flecs_script_query_unresolved(
     ecs_world_t *world = v->world;
     ecs_size_t len = ecs_os_strlen(node->expr);
     ecs_os_free(node->unresolved);
-    char *token_buffer = node->unresolved = ecs_os_malloc(len * 2 + 1);
+    ecs_size_t token_buffer_size = len * 2 + 1;
+    char *token_buffer = node->unresolved = ecs_os_malloc(token_buffer_size);
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t i, term_count = 0;
 
-    int result = flecs_terms_parse(world, NULL, node->expr, token_buffer,
-        terms, &term_count);
+    int result = flecs_terms_parse_at(world, NULL, node->expr, node->expr,
+        token_buffer, token_buffer_size, terms, &term_count);
 
     if (!result) {
         for (i = 0; i < term_count; i ++) {
