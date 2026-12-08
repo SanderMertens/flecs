@@ -1333,7 +1333,8 @@
                 "disable_script_keeps_other_script_blocks",
                 "delete_disabled_script_cancels_block",
                 "disabled_script_keeps_app_tasks",
-                "error_assign_unresolved_entity"
+                "error_assign_unresolved_entity",
+                "error_await_deleted_event"
             ]
         }, {
             "id": "Input",

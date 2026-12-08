@@ -1312,6 +1312,7 @@ void AsyncBlock_disable_script_keeps_other_script_blocks(void);
 void AsyncBlock_delete_disabled_script_cancels_block(void);
 void AsyncBlock_disabled_script_keeps_app_tasks(void);
 void AsyncBlock_error_assign_unresolved_entity(void);
+void AsyncBlock_error_await_deleted_event(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -10160,6 +10161,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "error_assign_unresolved_entity",
         AsyncBlock_error_assign_unresolved_entity
+    },
+    {
+        "error_await_deleted_event",
+        AsyncBlock_error_await_deleted_event
     }
 };
 
@@ -24723,7 +24728,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        210,
+        211,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
