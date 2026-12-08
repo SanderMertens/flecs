@@ -1012,7 +1012,10 @@
                 "entity_skip_component_wo_reflection",
                 "entity_tag_w_invalid_id_bits",
                 "struct_malformed_json",
-                "error_position_in_desc_expr"
+                "error_position_in_desc_expr",
+                "entity_pair_isa_self",
+                "entity_pair_isa_indirect_cycle",
+                "entity_component_isa_self"
             ]
         }, {
             "id": "SerializeToJson",

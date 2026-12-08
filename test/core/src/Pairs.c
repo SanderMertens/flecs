@@ -1,4 +1,5 @@
 #include <core.h>
+#include "../../../src/private_api.h"
 
 typedef struct Rel {
     float value;
@@ -4437,6 +4438,39 @@ void Pairs_disable_toggle_pair_without_component_record(void) {
 
     ecs_enable_id(world, e, ecs_pair(rel, tgt), true);
     test_bool(true, ecs_is_enabled_id(world, e, ecs_pair(rel, tgt)));
+
+    ecs_fini(world);
+}
+
+void Pairs_id_creates_cycle_isa(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new_w_pair(world, EcsIsA, a);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsIsA, b);
+    ecs_entity_t d = ecs_new(world);
+
+    test_bool(true, flecs_id_creates_cycle(world, a, ecs_isa(a)));
+    test_bool(true, flecs_id_creates_cycle(world, a, ecs_isa(b)));
+    test_bool(true, flecs_id_creates_cycle(world, a, ecs_isa(c)));
+    test_bool(false, flecs_id_creates_cycle(world, c, ecs_isa(a)));
+    test_bool(false, flecs_id_creates_cycle(world, a, ecs_isa(d)));
+
+    ecs_fini(world);
+}
+
+void Pairs_id_creates_cycle_traversable(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new_w_id(world, EcsTraversable);
+    ecs_entity_t tag = ecs_new(world);
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new_w_pair(world, rel, a);
+
+    test_bool(true, flecs_id_creates_cycle(world, a, ecs_pair(rel, a)));
+    test_bool(true, flecs_id_creates_cycle(world, a, ecs_pair(rel, b)));
+    test_bool(false, flecs_id_creates_cycle(world, a, ecs_pair(tag, a)));
+    test_bool(false, flecs_id_creates_cycle(world, a, tag));
 
     ecs_fini(world);
 }

@@ -211,13 +211,13 @@ static const char* flecs_json_deser_ids(
             return NULL;
         }
 
-        if (rel == EcsChildOf && flecs_is_childof_cycle(world, e, target)) {
+        ecs_id_t id = rel ? ecs_pair(rel, target) : target;
+        if (flecs_id_creates_cycle(world, e, id)) {
             ecs_parser_error(desc->name, desc->expr, json - desc->expr,
-                "ChildOf pair would create cycle");
+                "pair would create cycle");
             return NULL;
         }
 
-        ecs_id_t id = rel ? ecs_pair(rel, target) : target;
         ecs_add_id(world, e, id);
         flecs_json_track_id(ctx, id);
         if (!array) {
@@ -330,6 +330,12 @@ static const char* flecs_json_deser_components(
             }
 
             id = ecs_pair(rel, tgt);
+        }
+
+        if (flecs_id_creates_cycle(world, e, id)) {
+            ecs_parser_error(desc->name, expr, json - expr,
+                "pair would create cycle");
+            goto error;
         }
 
         lah = flecs_json_parse(json, &token_kind, token);
@@ -461,7 +467,9 @@ static const char* flecs_entity_from_json(
                     goto error;
                 }
 
-                if (e && flecs_is_childof_cycle(world, e, parent)) {
+                if (e && flecs_id_creates_cycle(
+                    world, e, ecs_childof(parent)))
+                {
                     ecs_parser_error(desc->name, expr, json - expr,
                         "parent would create cycle");
                     if (str != token) ecs_os_free(str);

@@ -1154,6 +1154,7 @@ void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void);
 void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent(void);
 void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage(void);
 void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void);
+void NonFragmentingChildOf_id_creates_cycle_parent(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -2186,6 +2187,8 @@ void Pairs_dont_fragment_rel_w_component_tgt_mixed(void);
 void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void);
 void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void);
 void Pairs_add_traversable_pair_cycle(void);
+void Pairs_id_creates_cycle_isa(void);
+void Pairs_id_creates_cycle_traversable(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -8409,6 +8412,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "prefab_get_target_after_delete_instance_children",
         NonFragmentingChildOf_prefab_get_target_after_delete_instance_children
+    },
+    {
+        "id_creates_cycle_parent",
+        NonFragmentingChildOf_id_creates_cycle_parent
     }
 };
 
@@ -12443,6 +12450,14 @@ bake_test_case Pairs_testcases[] = {
     {
         "add_traversable_pair_cycle",
         Pairs_add_traversable_pair_cycle
+    },
+    {
+        "id_creates_cycle_isa",
+        Pairs_id_creates_cycle_isa
+    },
+    {
+        "id_creates_cycle_traversable",
+        Pairs_id_creates_cycle_traversable
     }
 };
 
@@ -19277,7 +19292,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        339,
+        340,
         NonFragmentingChildOf_testcases
     },
     {
@@ -19375,7 +19390,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        169,
+        171,
         Pairs_testcases
     },
     {

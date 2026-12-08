@@ -3436,6 +3436,11 @@ ecs_entity_t flecs_set_identifier(
     ecs_entity_t tag,
     const char *name);
 
+bool flecs_id_creates_cycle(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_id_t id);
+
 const char* flecs_entity_invalid_reason(
     const ecs_world_t *world,
     ecs_entity_t entity);
@@ -10897,6 +10902,33 @@ ecs_entity_t ecs_get_parent(
     return flecs_entities_get_alive(world, ECS_PAIR_SECOND(id));
 error:
     return 0;
+}
+
+bool flecs_id_creates_cycle(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    if (!ECS_IS_PAIR(id)) {
+        return false;
+    }
+
+    ecs_entity_t rel = ecs_pair_first(world, id);
+    ecs_entity_t tgt = ecs_pair_second(world, id);
+    if (rel != EcsChildOf) {
+        return ecs_has_id(world, rel, EcsTraversable) && (tgt == e ||
+            ecs_get_target_for_id(world, tgt, rel, ecs_pair(rel, e)));
+    }
+
+    while (tgt) {
+        if (tgt == e) {
+            return true;
+        }
+
+        tgt = ecs_get_parent(world, tgt);
+    }
+
+    return false;
 }
 
 ecs_entity_t ecs_new_w_parent(
@@ -28705,6 +28737,12 @@ static bool flecs_rest_put_component(
     }
 
     const char *component = ecs_http_get_param(req, "component");
+
+    if (flecs_id_creates_cycle(world, e, id)) {
+        flecs_reply_error(reply, "cannot add '%s': cycle", component);
+        reply->code = 400;
+        return true;
+    }
 
     /* Adding a component or constructing a temporary value aborts for types
      * that cannot be constructed. */
@@ -47999,22 +48037,6 @@ static bool flecs_json_has_id(
         flecs_id_qsort_cmp) != NULL;
 }
 
-static bool flecs_json_is_cycle(
-    const ecs_world_t *world,
-    ecs_entity_t e,
-    ecs_entity_t parent)
-{
-    while (parent) {
-        if (parent == e) {
-            return true;
-        }
-
-        parent = ecs_get_parent(world, parent);
-    }
-
-    return false;
-}
-
 static const char* flecs_json_deser_ids(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -48050,13 +48072,13 @@ static const char* flecs_json_deser_ids(
             return NULL;
         }
 
-        if (rel == EcsChildOf && flecs_json_is_cycle(world, e, target)) {
+        ecs_id_t id = rel ? ecs_pair(rel, target) : target;
+        if (flecs_id_creates_cycle(world, e, id)) {
             ecs_parser_error(desc->name, desc->expr, json - desc->expr,
-                "ChildOf pair would create cycle");
+                "pair would create cycle");
             return NULL;
         }
 
-        ecs_id_t id = rel ? ecs_pair(rel, target) : target;
         ecs_add_id(world, e, id);
         flecs_json_track_id(ctx, id);
         if (!array) {
@@ -48169,6 +48191,12 @@ static const char* flecs_json_deser_components(
             }
 
             id = ecs_pair(rel, tgt);
+        }
+
+        if (flecs_id_creates_cycle(world, e, id)) {
+            ecs_parser_error(desc->name, expr, json - expr,
+                "pair would create cycle");
+            goto error;
         }
 
         lah = flecs_json_parse(json, &token_kind, token);
@@ -48300,7 +48328,9 @@ static const char* flecs_entity_from_json(
                     goto error;
                 }
 
-                if (e && flecs_json_is_cycle(world, e, parent)) {
+                if (e && flecs_id_creates_cycle(
+                    world, e, ecs_childof(parent)))
+                {
                     ecs_parser_error(desc->name, expr, json - expr,
                         "parent would create cycle");
                     if (str != token) ecs_os_free(str);
@@ -73208,6 +73238,7 @@ ecs_script_t* flecs_script_parse_init(
     ecs_script_impl_t *impl = flecs_script_impl(script);
 
     *parser = (ecs_parser_t){
+        .world = world,
         .name = script->name,
         .code = script->code,
         .pos = script->code,
@@ -73245,7 +73276,12 @@ static void flecs_script_append_using(
         if (stmts[i]->kind == EcsAstUsing) {
             ecs_script_using_t *using_node = (ecs_script_using_t*)stmts[i];
             ecs_strbuf_appendlit(buf, "using ");
-            ecs_strbuf_appendstr(buf, using_node->name);
+            for (const char *ch = using_node->name; *ch; ch ++) {
+                if (!isalnum((unsigned char)*ch) && !strchr("_.$#", *ch)) {
+                    ecs_strbuf_appendch(buf, '\\');
+                }
+                ecs_strbuf_appendch(buf, *ch);
+            }
             ecs_strbuf_appendch(buf, ';');
         }
     }
@@ -107258,8 +107294,9 @@ bool flecs_expr_explicit_cast_allowed(
 
     const EcsType *from_type = ecs_get(world, from, EcsType);
     const EcsType *to_type = ecs_get(world, to, EcsType);
-    ecs_assert(from_type != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(to_type != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (!from_type || !to_type) {
+        return false;
+    }
 
     /* Treat opaque types as the types that they're pretending to be */
     if (from_type->kind == EcsOpaqueType) {
@@ -113563,6 +113600,21 @@ static int flecs_expr_cast_to(
     return 0;
 }
 
+static int flecs_expr_check_copyable(
+    ecs_script_t *script,
+    ecs_expr_node_t *node)
+{
+    if (node->kind == EcsExprInitializer || !node->type_info ||
+        !(node->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
+    {
+        return 0;
+    }
+
+    flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
+        flecs_errstr(ecs_get_path(script->world, node->type)));
+    return -1;
+}
+
 static bool flecs_expr_is_serialized_fragment(
     ecs_world_t *world,
     ecs_entity_t type)
@@ -114655,7 +114707,9 @@ static int flecs_expr_anonymous_collection_visit_type(
     }
 
     for (i = 0; i < count; i ++) {
-        if (flecs_expr_cast_to(script, &elems[i].value, elem_type)) {
+        if (flecs_expr_cast_to(script, &elems[i].value, elem_type) ||
+            flecs_expr_check_copyable(script, elems[i].value))
+        {
             goto error;
         }
     }
@@ -114943,6 +114997,10 @@ static int flecs_expr_initializer_visit_type(
             if (flecs_expr_cast_to(script, &elem->value, elem_type)) {
                 goto error;
             }
+        }
+
+        if (flecs_expr_check_copyable(script, elem->value)) {
+            goto error;
         }
 
         if (!is_dynamic) {
@@ -118048,6 +118106,12 @@ int flecs_expr_visit_type(
             }
 
             node->type_info = ecs_get_type_info(script->world, node->type);
+            if (!node->type_info) {
+                flecs_expr_visit_error(script, node, "'%s' is not a type",
+                    flecs_errstr(ecs_get_path(script->world, node->type)));
+                return -1;
+            }
+
             return 0;
         }
     }
@@ -118059,7 +118123,8 @@ int flecs_expr_visit_type(
 
     bool valid = !desc->type || cur.valid;
     return (flecs_expr_visit_type_priv(script, node_ptr, &cur, desc) ||
-        (!valid && (*node_ptr)->type != desc->type)) ? -1 : 0;
+        (!valid && (*node_ptr)->type != desc->type) ||
+        flecs_expr_check_copyable(script, *node_ptr)) ? -1 : 0;
 }
 
 #endif
@@ -132600,6 +132665,7 @@ ECS_COMPONENT_DECLARE(EcsScriptTemplateRoot);
 ECS_DECLARE(EcsScriptTemplate);
 ECS_DECLARE(EcsScriptTemplateManual);
 ECS_DECLARE(EcsScriptTemplatePending);
+static ECS_TAG_DECLARE(EcsScriptTemplateBase);
 void flecs_script_template_ref_set(
     ecs_world_t *world,
     ecs_value_t *ref,
@@ -133909,6 +133975,12 @@ static void flecs_script_template_on_add(
         world, template->base))
     {
         template->refcount += it->count;
+        ecs_entity_t base = ecs_get_target(
+            world, template->props.type, EcsIsA, 0);
+        if (base) {
+            ecs_add_pair(it->stage, template->props.type,
+                EcsScriptTemplateBase, base);
+        }
     }
 
     if (it->count == 1 && flecs_stage_is_ensure_add(
@@ -134057,6 +134129,8 @@ static void flecs_script_template_on_remove(
         template->refcount -= it->count;
         if (template->refcount <= 0) {
             template->refcount = 0;
+            ecs_remove_pair(world, template_entity,
+                EcsScriptTemplateBase, EcsWildcard);
             flecs_script_ref_observers_clear(world,
                 &ecs_get_mut(world, template_entity, EcsScript)->observers);
         }
@@ -135038,6 +135112,8 @@ void flecs_script_template_import(
     ECS_TAG_DEFINE(world, EcsScriptTemplate);
     ECS_TAG_DEFINE(world, EcsScriptTemplateManual);
     ECS_TAG_DEFINE(world, EcsScriptTemplatePending);
+    ECS_TAG_DEFINE(world, EcsScriptTemplateBase);
+    ecs_add_pair(world, EcsScriptTemplateBase, EcsOnDeleteTarget, EcsDelete);
 
     ecs_add_id(world, EcsScriptTemplatePending, EcsPairIsTag);
     ecs_add_pair(world, EcsScriptTemplatePending, EcsOnInstantiate, EcsDontInherit);

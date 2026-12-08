@@ -701,7 +701,8 @@
                 "query_member_term_without_target",
                 "put_component_value_dtor_illegal",
                 "query_member_optional_any_target",
-                "put_component_childof_self"
+                "put_component_childof_self",
+                "put_component_isa_self"
             ]
         }, {
             "id": "Metrics",

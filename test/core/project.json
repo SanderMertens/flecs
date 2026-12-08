@@ -1187,7 +1187,8 @@
                 "delete_parent_after_remove_all_wildcard_target",
                 "on_remove_add_isa_to_deleted_parent",
                 "on_remove_add_isa_to_deleted_parent_w_stage",
-                "prefab_get_target_after_delete_instance_children"
+                "prefab_get_target_after_delete_instance_children",
+                "id_creates_cycle_parent"
             ]
         }, {
             "id": "Hierarchies",
@@ -2248,7 +2249,9 @@
                 "dont_fragment_rel_w_component_tgt_mixed",
                 "exclusive_rel_w_dont_fragment_component_tgt",
                 "exclusive_dont_fragment_rel_w_component_tgt",
-                "add_traversable_pair_cycle"
+                "add_traversable_pair_cycle",
+                "id_creates_cycle_isa",
+                "id_creates_cycle_traversable"
             ]
         }, {
            "id": "Trigger",
