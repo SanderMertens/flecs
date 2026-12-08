@@ -3963,3 +3963,115 @@ void BuiltinPredicates_var_only_wildcard_pred(void) {
 
     ecs_fini(world);
 }
+
+void BuiltinPredicates_this_match_eq_w_empty_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_set_name(world, e, "e");
+    ecs_entity_t n = ecs_new_w(world, Tag);
+    ecs_add_pair(world, n, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tag, $this ~= \"e\"",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void BuiltinPredicates_this_match_neq_w_empty_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_set_name(world, e, "e");
+    ecs_entity_t n = ecs_new_w(world, Tag);
+    ecs_add_pair(world, n, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tag, $this ~= \"!e\"",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(n, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void BuiltinPredicates_var_match_eq_w_empty_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_set_name(world, e, "e");
+    ecs_entity_t n = ecs_new_w(world, Tag);
+    ecs_add_pair(world, n, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tag($x), $x ~= \"e\"",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(e, ecs_iter_get_var(&it, x_var));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void BuiltinPredicates_var_match_neq_w_empty_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_set_name(world, e, "e");
+    ecs_entity_t n = ecs_new_w(world, Tag);
+    ecs_add_pair(world, n, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tag($x), $x ~= \"!e\"",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(n, ecs_iter_get_var(&it, x_var));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

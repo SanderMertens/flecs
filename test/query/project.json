@@ -1617,7 +1617,11 @@
                 "this_neq_id_written_same_table_twice",
                 "2_or_w_eq_wildcard",
                 "eq_neq_0_iter",
-                "var_only_wildcard_pred"
+                "var_only_wildcard_pred",
+                "this_match_eq_w_empty_name",
+                "this_match_neq_w_empty_name",
+                "var_match_eq_w_empty_name",
+                "var_match_neq_w_empty_name"
             ]
         }, {
             "id": "Scopes",

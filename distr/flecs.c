@@ -88513,7 +88513,7 @@ static bool flecs_query_pred_match(
     int32_t count = l.offset + l.count, offset = -1;
     for (; op_ctx->index < count; op_ctx->index ++) {
         const char *name = names[op_ctx->index].value;
-        bool result = flecs_strstr_i(name, match);
+        bool result = name && flecs_strstr_i(name, match);
         if (is_neq) {
             result = !result;
         }

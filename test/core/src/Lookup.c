@@ -1364,3 +1364,16 @@ void Lookup_lookup_id_w_trailing_name(void) {
 
     ecs_fini(world);
 }
+
+void Lookup_delete_entity_w_empty_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, ecs_id(EcsIdentifier), EcsName);
+    test_str(NULL, ecs_get_name(world, e));
+
+    ecs_delete(world, e);
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
