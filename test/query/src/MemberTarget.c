@@ -1856,6 +1856,108 @@ void MemberTarget_this_written_member_eq_optional_wildcard(void) {
     ecs_fini(world);
 }
 
+void MemberTarget_this_member_eq_optional_any(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    typedef struct {
+        ecs_entity_t value;
+    } Position;
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "value", ecs_id(ecs_entity_t) }
+        },
+        .create_member_entities = true
+    });
+
+    Running = ecs_entity(world, { .name = "Running" });
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "?(Position.value, _)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, { Running }));
+
+    bool e1_found = false;
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) {
+                e1_found = true;
+                test_bool(true, ecs_field_is_set(&it, 0));
+                test_assert(it.trs[0] != NULL);
+            }
+        }
+    }
+
+    test_bool(true, e1_found);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void MemberTarget_this_written_member_eq_optional_any(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+    ECS_TAG(world, Foo);
+
+    typedef struct {
+        ecs_entity_t value;
+    } Position;
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "value", ecs_id(ecs_entity_t) }
+        },
+        .create_member_entities = true
+    });
+
+    Running = ecs_entity(world, { .name = "Running" });
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, ?(Position.value, _)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    ecs_entity_t e0 = ecs_new_w(world, Foo);
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, { Running }));
+    ecs_add(world, e1, Foo);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e0, it.entities[0]);
+    test_bool(false, ecs_field_is_set(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_bool(true, ecs_field_is_set(&it, 1));
+    test_assert(it.trs[1] != NULL);
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void MemberTarget_this_member_eq_w_other_tag(void) {
     ecs_world_t *world = ecs_mini();
 

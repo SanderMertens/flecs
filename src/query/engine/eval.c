@@ -436,7 +436,7 @@ bool flecs_query_and_any(
     }
 
     flecs_query_it_set_tr(ctx->it, field,
-        op_ctx->it.cur ? op_ctx->it.cur->tr : NULL);
+        op_ctx->it.cur ? op_ctx->it.cur->tr : ctx->it->trs[field]);
 
     return result;
 }
