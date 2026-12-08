@@ -4488,20 +4488,18 @@ void flecs_bootstrap_constraint_traits(
     ecs_world_t *world);
 
 #ifdef FLECS_DEBUG
-int flecs_check_constraint_traits(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_entity_t rel,
-    ecs_entity_t tgt);
+char* flecs_constraint_traits_violation(
+    const ecs_world_t *world,
+    ecs_id_t id);
 #else
-#define flecs_check_constraint_traits(world, cr, rel, tgt) (0)
+#define flecs_constraint_traits_violation(world, id) ((char*)NULL)
 #endif
 
 #else
 
 #define flecs_get_oneof(world, e) ((void)(world), (void)(e), 0)
 #define flecs_bootstrap_constraint_traits(world) (void)world
-#define flecs_check_constraint_traits(world, cr, rel, tgt) (0)
+#define flecs_constraint_traits_violation(world, id) ((char*)NULL)
 
 #endif
 
@@ -39331,43 +39329,30 @@ static void flecs_component_record_check_constraints(
     (void)tgt;
 
 #ifdef FLECS_DEBUG
-    if (ECS_HAS_ID_FLAG(cr->id, PAIR) && !ECS_IS_PAIR(cr->id)) {
+    /* Internal flag records use (EcsFlag, X). These should not be
+     * validated as regular relationship/target pairs. */
+    if (ECS_IS_PAIR(cr->id) && rel == EcsFlag) {
         return;
     }
 
-    if (ECS_IS_PAIR(cr->id)) {
-        /* Internal flag records use (EcsFlag, X). These should not be
-         * validated as regular relationship/target pairs. */
-        if (rel == EcsFlag) {
-            return;
-        }
+    char *violation = flecs_constraint_traits_violation(world, cr->id);
+    ecs_check(!violation, ECS_CONSTRAINT_VIOLATED, "%s", violation);
 
-#ifdef FLECS_CONSTRAINT_TRAITS
-        if (flecs_check_constraint_traits(world, cr, rel, tgt)) {
-            goto error;
-        }
-#endif
-
-        if (tgt && !ecs_id_is_wildcard(tgt)) {
-            if (rel == EcsIsA) {
-                if (flecs_component_is_trait_locked(world, tgt)) {
-                    if (!ecs_has_id(world, tgt, EcsInheritable) && !ecs_has_pair(world, tgt, EcsIsA, EcsWildcard)) {
-                        ecs_throw(ECS_INVALID_OPERATION, 
-                            "cannot add '(IsA, %s)': '%s' is already queried for",
-                                    flecs_errstr(ecs_get_path(world, tgt)),
-                                    flecs_errstr_1(ecs_get_path(world, tgt)));
-                    }
+    if (tgt && !ecs_id_is_wildcard(tgt)) {
+        if (rel == EcsIsA) {
+            if (flecs_component_is_trait_locked(world, tgt)) {
+                if (!ecs_has_id(world, tgt, EcsInheritable) && !ecs_has_pair(world, tgt, EcsIsA, EcsWildcard)) {
+                    ecs_throw(ECS_INVALID_OPERATION,
+                        "cannot add '(IsA, %s)': '%s' is already queried for",
+                                flecs_errstr(ecs_get_path(world, tgt)),
+                                flecs_errstr_1(ecs_get_path(world, tgt)));
                 }
             }
         }
-#ifdef FLECS_CONSTRAINT_TRAITS
-    } else if (flecs_check_constraint_traits(world, cr, rel, tgt)) {
-        goto error;
-#endif
     }
 
 error:
-    return;
+    ecs_os_free(violation);
 #endif
 }
 
@@ -46202,33 +46187,34 @@ ecs_entity_t flecs_get_oneof(
 }
 
 #ifdef FLECS_DEBUG
-int flecs_check_constraint_traits(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_entity_t rel,
-    ecs_entity_t tgt)
+char* flecs_constraint_traits_violation(
+    const ecs_world_t *world,
+    ecs_id_t id)
 {
-    if (ECS_IS_PAIR(cr->id)) {
+    if (ECS_IS_PAIR(id)) {
+        ecs_entity_t rel = ecs_pair_first(world, id);
+        ecs_entity_t tgt = ECS_IS_VALUE_PAIR(id) ? 0 :
+            ecs_pair_second(world, id);
         if (tgt) {
             /* Can't use relationship as target */
             if (ecs_has_id(world, tgt, EcsRelationship)) {
                 if (!ecs_id_is_wildcard(rel) &&
                     !ecs_has_id(world, rel, EcsTrait))
                 {
-                    ecs_throw(ECS_CONSTRAINT_VIOLATED, "cannot use '%s' as target"
+                    return flecs_asprintf("cannot use '%s' as target"
                         " in pair '%s': '%s' has the Relationship trait",
                             flecs_errstr(ecs_get_path(world, tgt)),
-                            flecs_errstr_1(ecs_id_str(world, cr->id)),
+                            flecs_errstr_1(ecs_id_str(world, id)),
                             flecs_errstr_2(ecs_get_path(world, tgt)));
                 }
             }
         }
 
         if (ecs_has_id(world, rel, EcsTarget)) {
-            ecs_throw(ECS_CONSTRAINT_VIOLATED, "cannot use '%s' as relationship "
+            return flecs_asprintf("cannot use '%s' as relationship "
                 "in pair '%s': '%s' has the Target trait",
                     flecs_errstr(ecs_get_path(world, rel)),
-                    flecs_errstr_1(ecs_id_str(world, cr->id)),
+                    flecs_errstr_1(ecs_id_str(world, id)),
                     flecs_errstr_2(ecs_get_path(world, rel)));
         }
 
@@ -46238,22 +46224,22 @@ int flecs_check_constraint_traits(
             if (oneof) {
                 if (!ecs_has_pair(world, tgt, EcsChildOf, oneof)) {
                     if (oneof == rel) {
-                        ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                        return flecs_asprintf(
                             "cannot use '%s' as target in pair '%s': "
                             "relationship '%s' has the OneOf trait and '%s' "
                             "is not a child of '%s'",
                                 flecs_errstr(ecs_get_path(world, tgt)),
-                                flecs_errstr_1(ecs_id_str(world, cr->id)),
+                                flecs_errstr_1(ecs_id_str(world, id)),
                                 flecs_errstr_2(ecs_get_path(world, rel)),
                                 flecs_errstr_3(ecs_get_path(world, tgt)),
                                 flecs_errstr_4(ecs_get_path(world, rel)));
                     } else {
-                        ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                        return flecs_asprintf(
                             "cannot use '%s' as target in pair '%s': "
                             "relationship '%s' has (OneOf, %s) and '%s' "
                             "is not a child of '%s'",
                                 flecs_errstr(ecs_get_path(world, tgt)),
-                                flecs_errstr_1(ecs_id_str(world, cr->id)),
+                                flecs_errstr_1(ecs_id_str(world, id)),
                                 flecs_errstr_2(ecs_get_path(world, rel)),
                                 flecs_errstr_3(ecs_get_path(world, oneof)),
                                 flecs_errstr_4(ecs_get_path(world, tgt)),
@@ -46264,34 +46250,28 @@ int flecs_check_constraint_traits(
 
             /* Check if we're not trying to inherit from a final target */
             if (rel == EcsIsA && ecs_has_id(world, tgt, EcsFinal)) {
-                ecs_throw(ECS_CONSTRAINT_VIOLATED,
+                return flecs_asprintf(
                     "cannot add '(IsA, %s)': '%s' has the Final trait",
                         flecs_errstr(ecs_get_path(world, tgt)),
                         flecs_errstr_1(ecs_get_path(world, tgt)));
             }
         }
-    } else {
-        bool is_tgt = false;
-        if (ecs_has_id(world, rel, EcsRelationship) ||
-            (is_tgt = ecs_has_id(world, rel, EcsTarget)))
-        {
-            if (is_tgt) {
-                ecs_throw(ECS_CONSTRAINT_VIOLATED,
-                    "cannot use '%s' by itself: it has the Target trait and "
-                    "must be used in pair with relationship",
-                        flecs_errstr(ecs_get_path(world, rel)));
-            } else {
-                ecs_throw(ECS_CONSTRAINT_VIOLATED,
-                    "cannot use '%s' by itself: it has the Relationship trait "
-                    "and must be used in pair with target",
-                        flecs_errstr(ecs_get_path(world, rel)));
-            }
+    } else if (!ECS_HAS_ID_FLAG(id, PAIR)) {
+        ecs_entity_t rel = id & ECS_COMPONENT_MASK;
+        if (ecs_has_id(world, rel, EcsRelationship)) {
+            return flecs_asprintf(
+                "cannot use '%s' by itself: it has the Relationship trait "
+                "and must be used in pair with target",
+                    flecs_errstr(ecs_get_path(world, rel)));
+        } else if (ecs_has_id(world, rel, EcsTarget)) {
+            return flecs_asprintf(
+                "cannot use '%s' by itself: it has the Target trait and "
+                "must be used in pair with relationship",
+                    flecs_errstr(ecs_get_path(world, rel)));
         }
     }
 
-    return 0;
-error:
-    return -1;
+    return NULL;
 }
 #endif
 
@@ -59523,6 +59503,16 @@ int flecs_init_type(
     return 0;
 }
 
+static void flecs_meta_type_kind_on_remove(
+    ecs_iter_t *it)
+{
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        ecs_remove(it->stage, it->entities[i], EcsType);
+        ecs_remove(it->stage, it->entities[i], EcsTypeSerializer);
+    }
+}
+
 void FlecsMetaImport(
     ecs_world_t *world)
 {
@@ -59577,6 +59567,19 @@ void FlecsMetaImport(
     flecs_meta_value_init(world);
     flecs_meta_opaque_init(world);
     flecs_meta_units_init(world);
+
+    ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsEnum),
+        ecs_id(EcsBitmask), ecs_id(EcsStruct), ecs_id(EcsArray),
+        ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), ecs_id(EcsValue) };
+    int32_t i;
+    for (i = 0; i < 9; i ++) {
+        ecs_observer(world, {
+            .query.terms[0] = { .id = kinds[i] },
+            .events = {EcsOnRemove},
+            .callback = flecs_meta_type_kind_on_remove,
+            .global_observer = true
+        });
+    }
 
     /* Import reflection definitions for builtin types */
     flecs_meta_import_definitions(world);
@@ -70549,13 +70552,13 @@ static int flecs_script_function_validate_desc(
             "at least one argument is of type flecs.script.vector",
                 desc->name);
     } else {
-        for (i = 0; i < EcsPrimitiveKindLast; i ++) {
+        for (i = 0; i < FLECS_SCRIPT_VECTOR_FUNCTION_COUNT; i ++) {
             if (desc->vector_callbacks[i]) {
                 break;
             }
         }
 
-        if (i == EcsPrimitiveKindLast) {
+        if (i == FLECS_SCRIPT_VECTOR_FUNCTION_COUNT) {
             ecs_throw(ECS_INVALID_PARAMETER, "function '%s' has vector "
                 "arguments, must implement at least one element of "
                 ".vector_callbacks", desc->name);
@@ -74236,7 +74239,7 @@ static int EcsScript_serialize(
 void FlecsScriptImport(
     ecs_world_t *world)
 {
-    ecs_assert(FLECS_SCRIPT_VECTOR_FUNCTION_COUNT == EcsPrimitiveKindLast,
+    ecs_assert(FLECS_SCRIPT_VECTOR_FUNCTION_COUNT == EcsPrimitiveKindLast + 1,
         ECS_INTERNAL_ERROR, NULL);
 
     ECS_MODULE(world, FlecsScript);
@@ -98511,11 +98514,30 @@ void flecs_script_with_set_count(
         ecs_script_with_value_t, count);
 }
 
+static int flecs_script_check_id(
+    ecs_script_eval_visitor_t *v,
+    const void *node,
+    ecs_id_t id)
+{
+    char *violation = flecs_constraint_traits_violation(v->world, id);
+    if (violation) {
+        flecs_script_eval_error(v, node, "%s", violation);
+        ecs_os_free(violation);
+        return -1;
+    }
+
+    return 0;
+}
+
 const ecs_type_info_t* flecs_script_get_type_info(
     ecs_script_eval_visitor_t *v,
     const void *node,
     ecs_id_t id)
 {
+    if (flecs_script_check_id(v, node, id)) {
+        return NULL;
+    }
+
     ecs_component_record_t *cr = flecs_components_ensure(v->world, id);
     if (!cr) {
         goto error;
@@ -99508,6 +99530,10 @@ int flecs_script_eval_entity_enter_w_name(
             goto error;
         }
 
+        if (flecs_script_check_id(v, node, state->eval_kind)) {
+            goto error;
+        }
+
         flecs_script_add_entity_kind(
             v, state->eval, state->eval_kind, node->kind_w_expr);
     }
@@ -99759,6 +99785,10 @@ int flecs_script_eval_tag_id(
         !ecs_is_alive(v->world, id))
     {
         flecs_script_eval_interface_id(v, node, &node->id, &id);
+        return -1;
+    }
+
+    if (flecs_script_check_id(v, node, id)) {
         return -1;
     }
 
@@ -100041,6 +100071,10 @@ int flecs_script_eval_with_tag_id(
     const ecs_script_tag_t *node,
     ecs_id_t id)
 {
+    if (flecs_script_check_id(v, node, id)) {
+        return -1;
+    }
+
     if (node->id.interface && v->id_ref && v->id_ref->ptr) {
         const ecs_type_info_t *ti = flecs_script_get_type_info(v, node, id);
         if (!ti) {
@@ -100185,7 +100219,10 @@ static int flecs_script_eval_module(
     ecs_script_eval_visitor_t *v,
     ecs_script_module_t *node)
 {
-    ecs_assert(node->eval != 0, ECS_INTERNAL_ERROR, NULL);
+    if (!ecs_is_alive(v->world, node->eval)) {
+        flecs_script_eval_error(v, node, "module '%s' was deleted", node->name);
+        return -1;
+    }
     v->module = node->eval;
     v->parent = node->eval;
     return 0;
@@ -100543,8 +100580,8 @@ void flecs_script_user_function_callback(
     flecs_stage_from_world(&real_world);
 
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    const EcsScriptFunction *fcomp = ecs_get(
-        real_world, ctx->function, EcsScriptFunction);
+    const EcsScriptFunction *fcomp = ecs_is_alive(real_world, ctx->function)
+        ? ecs_get(real_world, ctx->function, EcsScriptFunction) : NULL;
     if (!fcomp || !fcomp->binding_ctx) {
         ecs_err("script function entity is missing binding context");
         runtime->error = true;
@@ -106335,12 +106372,7 @@ int flecs_script_type_assign_target(
     if (flecs_script_type_assign_is_component(t, node)) {
         int result = flecs_script_type_assign_component(t, node, &var_type);
         if (result) {
-            if (result == 1) {
-                node->node.skip = true;
-                return 0;
-            }
-
-            return -1;
+            return result;
         }
 
         if (t->fn_node) {
@@ -114101,7 +114133,7 @@ static int flecs_expr_type_for_operator(
             goto error;
         }
 
-        *operand_type = left->type;
+        *operand_type = flecs_meta_primitive_type(ltype_ptr->kind);
         goto done;
     }
 
@@ -118088,7 +118120,9 @@ int flecs_expr_visit_type(
         cur = ecs_meta_cursor(script->world, desc->type, NULL);
     }
 
-    return flecs_expr_visit_type_priv(script, node_ptr, &cur, desc);
+    bool valid = !desc->type || cur.valid;
+    return (flecs_expr_visit_type_priv(script, node_ptr, &cur, desc) ||
+        (!valid && (*node_ptr)->type != desc->type)) ? -1 : 0;
 }
 
 #endif
@@ -118232,8 +118266,11 @@ static int32_t flecs_irc_id(
         id->first_sp != -1 || id->second_sp != -1 || !id->eval;
 
     if (!desc->dynamic && id->eval && is_component) {
-        ecs_component_record_t *cr = flecs_components_ensure(
+        char *violation = flecs_constraint_traits_violation(
             c->world, id->eval);
+        ecs_component_record_t *cr = violation ? NULL :
+            flecs_components_ensure(c->world, id->eval);
+        ecs_os_free(violation);
         if (cr && cr->type_info) {
             desc->ti = cr->type_info;
             desc->needs_set = desc->ti->hooks.on_replace != NULL;

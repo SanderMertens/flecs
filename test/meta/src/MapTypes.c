@@ -357,3 +357,24 @@ void MapTypes_delete_enum_used_as_map_key(void) {
 
     ecs_fini(world);
 }
+
+void MapTypes_remove_map_w_enum_key_type_info_to_json(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t m = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "M" }),
+        .key_type = c,
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_remove(world, m, EcsMap);
+    test_assert(!ecs_has(world, m, EcsType));
+    test_assert(!ecs_has(world, m, EcsTypeSerializer));
+
+    char *json = ecs_type_info_to_json(world, m);
+    test_str(json, "0");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

@@ -1598,3 +1598,24 @@ void StructTypes_remove_type_from_struct_used_in_struct(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_remove_struct_type_to_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    ecs_remove(world, t, EcsStruct);
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_type_to_script(world, t) == NULL);
+
+    ecs_fini(world);
+}

@@ -250,7 +250,8 @@
                 "remove_struct_unregisters_type",
                 "remove_type_unregisters_struct",
                 "remove_struct_used_in_struct",
-                "remove_type_from_struct_used_in_struct"
+                "remove_type_from_struct_used_in_struct",
+                "remove_struct_type_to_script"
             ]
         }, {
             "id": "NestedStructTypes",
@@ -320,7 +321,8 @@
                 "vector_struct",
                 "vector_w_short_notation",
                 "remove_vector_unregisters_type",
-                "remove_struct_used_in_vector"
+                "remove_struct_used_in_vector",
+                "remove_vector_type_to_script"
             ]
         }, {
             "id": "MapTypes",
@@ -341,7 +343,8 @@
                 "remove_map_unregisters_type",
                 "remove_constants_from_enum_used_as_map_key",
                 "remove_struct_used_as_map_value",
-                "delete_enum_used_as_map_key"
+                "delete_enum_used_as_map_key",
+                "remove_map_w_enum_key_type_info_to_json"
             ]
         },  {
             "id": "Units",

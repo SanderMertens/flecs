@@ -238,6 +238,7 @@ void StructTypes_remove_struct_unregisters_type(void);
 void StructTypes_remove_type_unregisters_struct(void);
 void StructTypes_remove_struct_used_in_struct(void);
 void StructTypes_remove_type_from_struct_used_in_struct(void);
+void StructTypes_remove_struct_type_to_script(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -302,6 +303,7 @@ void VectorTypes_vector_struct(void);
 void VectorTypes_vector_w_short_notation(void);
 void VectorTypes_remove_vector_unregisters_type(void);
 void VectorTypes_remove_struct_used_in_vector(void);
+void VectorTypes_remove_vector_type_to_script(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -321,6 +323,7 @@ void MapTypes_remove_map_unregisters_type(void);
 void MapTypes_remove_constants_from_enum_used_as_map_key(void);
 void MapTypes_remove_struct_used_as_map_value(void);
 void MapTypes_delete_enum_used_as_map_key(void);
+void MapTypes_remove_map_w_enum_key_type_info_to_json(void);
 
 // Testsuite 'Units'
 void Units_member_w_unit(void);
@@ -2656,6 +2659,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "remove_type_from_struct_used_in_struct",
         StructTypes_remove_type_from_struct_used_in_struct
+    },
+    {
+        "remove_struct_type_to_script",
+        StructTypes_remove_struct_type_to_script
     }
 };
 
@@ -2897,6 +2904,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "remove_struct_used_in_vector",
         VectorTypes_remove_struct_used_in_vector
+    },
+    {
+        "remove_vector_type_to_script",
+        VectorTypes_remove_vector_type_to_script
     }
 };
 
@@ -2968,6 +2979,10 @@ bake_test_case MapTypes_testcases[] = {
     {
         "delete_enum_used_as_map_key",
         MapTypes_delete_enum_used_as_map_key
+    },
+    {
+        "remove_map_w_enum_key_type_info_to_json",
+        MapTypes_remove_map_w_enum_key_type_info_to_json
     }
 };
 
@@ -8666,7 +8681,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        52,
+        53,
         StructTypes_testcases
     },
     {
@@ -8687,14 +8702,14 @@ static bake_test_suite suites[] = {
         "VectorTypes",
         NULL,
         NULL,
-        6,
+        7,
         VectorTypes_testcases
     },
     {
         "MapTypes",
         NULL,
         NULL,
-        17,
+        18,
         MapTypes_testcases
     },
     {

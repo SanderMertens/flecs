@@ -286,6 +286,16 @@ int flecs_init_type(
     return 0;
 }
 
+static void flecs_meta_type_kind_on_remove(
+    ecs_iter_t *it)
+{
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        ecs_remove(it->stage, it->entities[i], EcsType);
+        ecs_remove(it->stage, it->entities[i], EcsTypeSerializer);
+    }
+}
+
 void FlecsMetaImport(
     ecs_world_t *world)
 {
@@ -340,6 +350,19 @@ void FlecsMetaImport(
     flecs_meta_value_init(world);
     flecs_meta_opaque_init(world);
     flecs_meta_units_init(world);
+
+    ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsEnum),
+        ecs_id(EcsBitmask), ecs_id(EcsStruct), ecs_id(EcsArray),
+        ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), ecs_id(EcsValue) };
+    int32_t i;
+    for (i = 0; i < 9; i ++) {
+        ecs_observer(world, {
+            .query.terms[0] = { .id = kinds[i] },
+            .events = {EcsOnRemove},
+            .callback = flecs_meta_type_kind_on_remove,
+            .global_observer = true
+        });
+    }
 
     /* Import reflection definitions for builtin types */
     flecs_meta_import_definitions(world);
