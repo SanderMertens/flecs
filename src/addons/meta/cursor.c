@@ -897,17 +897,11 @@ static int flecs_meta_value_member(
     ecs_entity_t type = ecs_lookup_symbol(world, name, true, true);
     if (!type) {
         if (!try) ecs_err("unresolved type identifier '%s' for value", name);
-        return -1;
-    }
-
-    if (flecs_type_is_value(world, type)) {
-        if (!try) ecs_err("value cannot be assigned a value");
-        return -1;
+        return 1;
     }
 
     if (!ecs_value_type_accepts(world, scope->type, type)) {
-        if (!try) flecs_meta_value_type_error(world, scope->type, type);
-        return -1;
+        return flecs_meta_value_type_error(world, scope->type, type);
     }
 
     const EcsTypeSerializer *ts = ecs_get(world, type, EcsTypeSerializer);
@@ -1127,7 +1121,8 @@ static int flecs_meta_dotmember(
             }
 
             if (flecs_meta_member(cursor, token, try)) {
-                goto error;
+                cursor->depth = prev_depth;
+                return 1;
             }
 
             moved = true;

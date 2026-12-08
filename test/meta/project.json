@@ -1830,7 +1830,15 @@
                 "set_value_empty",
                 "set_value_empty_to_entity",
                 "struct_set_string_zero",
-                "struct_set_string_lookup_action"
+                "struct_set_string_lookup_action",
+                "accepts_copy_illegal",
+                "accepts_ctor_illegal",
+                "init_w_copy_illegal_constraint",
+                "unconstrained_set_string_copy_illegal",
+                "struct_w_value_member_copy_illegal",
+                "struct_w_value_member_try_unresolved",
+                "deser_json_member_copy_illegal",
+                "deser_json_member_unresolved"
             ]
         }]
     }

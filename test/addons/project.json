@@ -708,7 +708,8 @@
                 "query_transitive_lookup_var_src",
                 "put_component_opaque_collection_without_ensure_element",
                 "toggle_id_with_flags",
-                "query_value_pair_source"
+                "query_value_pair_source",
+                "put_component_value_copy_illegal_type"
             ]
         }, {
             "id": "Metrics",

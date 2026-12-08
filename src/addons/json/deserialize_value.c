@@ -119,17 +119,16 @@ const char* ecs_ptr_from_json(
                 /* Member assignment */
                 json = lah;
                 sep = false;
-                if (strict) {
-                    if (ecs_meta_dotmember(&cur, token) != 0) {
+                int res = strict ? ecs_meta_dotmember(&cur, token)
+                    : ecs_meta_try_dotmember(&cur, token);
+                if (res < 0 || (res && strict)) {
+                    goto error;
+                }
+                if (res) {
+                    json = flecs_json_skip_value(json, t_lah);
+                    sep = true;
+                    if (!json) {
                         goto error;
-                    }
-                } else {
-                    if (ecs_meta_try_dotmember(&cur, token) != 0) {
-                        json = flecs_json_skip_value(json, t_lah);
-                        sep = true;
-                        if (!json) {
-                            goto error;
-                        }
                     }
                 }
             } else {
