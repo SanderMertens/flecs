@@ -2820,6 +2820,7 @@ void Expr_error_assign_value_to_unreflected_component(void);
 void Expr_error_copy_non_copyable_component(void);
 void Expr_error_copy_non_copyable_lambda_or_match_result(void);
 void Expr_error_cast_to_type_wo_reflection(void);
+void Expr_error_empty_initializer_type_wo_type_info(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16135,6 +16136,10 @@ bake_test_case Expr_testcases[] = {
     {
         "error_cast_to_type_wo_reflection",
         Expr_error_cast_to_type_wo_reflection
+    },
+    {
+        "error_empty_initializer_type_wo_type_info",
+        Expr_error_empty_initializer_type_wo_type_info
     }
 };
 
@@ -24870,7 +24875,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        507,
+        508,
         Expr_testcases,
         2,
         Expr_params

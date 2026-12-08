@@ -15678,3 +15678,16 @@ void Expr_error_cast_to_type_wo_reflection(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_empty_initializer_type_wo_type_info(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Empty {}"
+    LINE "const v: Empty = {}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
