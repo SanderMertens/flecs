@@ -509,8 +509,9 @@ bool flecs_expr_explicit_cast_allowed(
 
     const EcsType *from_type = ecs_get(world, from, EcsType);
     const EcsType *to_type = ecs_get(world, to, EcsType);
-    ecs_assert(from_type != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(to_type != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (!from_type || !to_type) {
+        return false;
+    }
 
     /* Treat opaque types as the types that they're pretending to be */
     if (from_type->kind == EcsOpaqueType) {
