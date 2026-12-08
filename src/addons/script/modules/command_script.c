@@ -381,6 +381,62 @@ static void flecs_command_script_get(
     value->value = flecs_asprintf("%.*s", len, text);
 }
 
+static void flecs_command_script_source(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
+    ecs_entity_t owner = 0;
+    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    if (!s) {
+        return;
+    }
+
+    ecs_script_source_t src;
+    if (!ecs_script_entity_source(s->script, e, &src)) {
+        flecs_command_err(ctx, "statement for entity '%s' not found",
+            flecs_errstr(ecs_get_path(ctx->world, e)));
+        return;
+    }
+
+    /* Remove the indentation of the statement from its lines, so that the
+     * text can be inserted at another depth. */
+    const char *code = s->script->code;
+    const char *start = &code[src.offset], *end = start + src.length;
+    const char *line = start;
+    while (line > code && line[-1] != '\n') {
+        line --;
+    }
+
+    int32_t indent = flecs_ito(int32_t, start - line);
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    const char *pos = start;
+    while (pos < end) {
+        const char *eol = pos;
+        while (eol < end && eol[0] != '\n') {
+            eol ++;
+        }
+
+        ecs_strbuf_appendstrn(&buf, pos, flecs_ito(int32_t, eol - pos));
+        pos = eol;
+        if (pos < end) {
+            ecs_strbuf_appendch(&buf, '\n');
+            pos ++;
+            int32_t i;
+            for (i = 0; i < indent && pos < end &&
+                (pos[0] == ' ' || pos[0] == '\t'); i ++)
+            {
+                pos ++;
+            }
+        }
+    }
+
+    *(char**)result->ptr = ecs_strbuf_get(&buf);
+}
+
 static void flecs_command_script_errors(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -837,6 +893,10 @@ void flecs_command_script_import(
             "and whether it is written with literals only", {
             { "entity", entity_t, false, "Entity" },
             { "component", id_t, false, "Component" }}},
+        { "script_source", flecs_command_script_source, string_t,
+            "Code of the statement that declares an entity, without its "
+            "indentation", {
+            { "entity", entity_t, false, "Entity" }}},
         { "script_remove", flecs_command_script_remove, 0,
             "Remove component from the script that declares the entity", {
             { "entity", entity_t, false, "Entity, $ for singleton" },

@@ -4653,3 +4653,45 @@ void Command_script_get_not_declared(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_source(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "parent {"
+        LINE "  child {"
+        LINE "    Position: {1, 2}"
+        LINE "    leaf { }"
+        LINE "  }"
+        LINE "  other { Position: {3, 4} }"
+        LINE "}"
+    });
+
+    ecs_entity(world, { .name = "e" });
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_source parent.child");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr,
+        "child {\n  Position: {1, 2}\n  leaf { }\n}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_source parent.other");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr,
+        "other { Position: {3, 4} }");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_source e");
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "entity 'e' is not declared by a managed script");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
