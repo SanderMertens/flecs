@@ -15622,3 +15622,15 @@ void Expr_swizzle_string_members_array(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_assign_value_to_unreflected_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "e { flecs.timer.Timer: 1 }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

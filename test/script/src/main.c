@@ -2815,6 +2815,7 @@ void Expr_swizzle_string_members(void);
 void Expr_swizzle_string_members_no_initializer(void);
 void Expr_swizzle_string_members_component(void);
 void Expr_swizzle_string_members_array(void);
+void Expr_error_assign_value_to_unreflected_component(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16108,6 +16109,10 @@ bake_test_case Expr_testcases[] = {
     {
         "swizzle_string_members_array",
         Expr_swizzle_string_members_array
+    },
+    {
+        "error_assign_value_to_unreflected_component",
+        Expr_error_assign_value_to_unreflected_component
     }
 };
 
@@ -24835,7 +24840,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        503,
+        504,
         Expr_testcases,
         2,
         Expr_params
