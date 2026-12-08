@@ -14419,3 +14419,64 @@ void Reactivity_pair_component_read(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_query_loop_pair_read_child_created_w_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *value;
+    } Label;
+
+    ecs_entity_t ecs_id(Label) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_entity(world, { .name = "a", .parent = parent });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Row {"
+            LINE "  prop e: entity = 0"
+            LINE "  Label: {e[(flecs.core.Identifier, flecs.core.Name)].value}"
+            LINE "}"
+            LINE "rows {"
+            LINE "  query q { (flecs.core.ChildOf, parent) }"
+            LINE "  for k in q {"
+            LINE "    Row(e: k)"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t rows = ecs_lookup(world, "rows");
+    test_assert(rows != 0);
+
+    ecs_entity(world, { .name = "b", .parent = parent });
+
+    int32_t count = 0;
+    bool found_a = false, found_b = false;
+    ecs_iter_t it = ecs_children(world, rows);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            const Label *l = ecs_get(world, it.entities[i], Label);
+            test_assert(l != NULL);
+            test_assert(l->value != NULL);
+            if (!ecs_os_strcmp(l->value, "a")) found_a = true;
+            if (!ecs_os_strcmp(l->value, "b")) found_b = true;
+            count ++;
+        }
+    }
+
+    test_int(count, 2);
+    test_bool(found_a, true);
+    test_bool(found_b, true);
+
+    ecs_fini(world);
+}

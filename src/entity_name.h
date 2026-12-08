@@ -24,6 +24,14 @@ void flecs_unparent_name_index(
     int32_t offset,
     int32_t count);
 
+/* Add parent and name to an entity. An entity without a name moves to the
+ * table with both in one batch, so observers see the entity with its name. */
+void flecs_add_path_now(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t parent,
+    const char *name);
+
 /* Hook (on_set/on_remove) for updating lookup index for entity names. */
 void ecs_on_set(EcsIdentifier)(
     ecs_iter_t *it);

@@ -418,10 +418,11 @@ void ecs_on_set(EcsIdentifier)(
         const char *name = cur->value;
 
         if (kind == EcsName) {
-            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) || 
-                !(cur->index) ||
-                !(it->table->flags & EcsTableHasBuiltins), 
-                    ECS_INVALID_OPERATION, 
+            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) ||
+                !(cur->index) || !(it->table->flags & EcsTableHasBuiltins) ||
+                (cur->value && (cur->index_hash ==
+                    flecs_hash(cur->value, ecs_os_strlen(cur->value)))),
+                    ECS_INVALID_OPERATION,
                     "cannot rename builtin entity to '%s'", name);
             ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) ||
                 (it->entities[i] != EcsFlecs),
@@ -530,6 +531,7 @@ static void flecs_reparent_name_index_intern(
                 flecs_name_index_ensure(
                     dst_index, e, name_str, name->length, name->hash);
                 name->index = dst_index;
+                name->index_hash = name->hash;
             }
         }
     }
@@ -899,6 +901,34 @@ const char* ecs_set_name_prefix(
     return old_prefix;
 }
 
+void flecs_add_path_now(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_entity_t parent,
+    const char *name)
+{
+    ecs_assert(!ecs_is_stage(world), ECS_INTERNAL_ERROR, NULL);
+
+    if (!parent || !name ||
+        ecs_has_pair(world, entity, ecs_id(EcsIdentifier), EcsName))
+    {
+        if (parent) {
+            ecs_add_pair(world, entity, EcsChildOf, parent);
+        }
+
+        ecs_set_name(world, entity, name);
+        return;
+    }
+
+    ecs_stage_t *stage = flecs_stage_from_world(&world);
+    ecs_world_t *stage_world = (ecs_world_t*)stage;
+    flecs_commands_begin(world, stage);
+    ecs_add_pair(stage_world, entity, EcsChildOf, parent);
+    ecs_set_pair(stage_world, entity, EcsIdentifier, EcsName, {
+        .value = ECS_CONST_CAST(char*, name) });
+    flecs_commands_end(world, stage);
+}
+
 static void flecs_add_path(
     ecs_world_t *world,
     bool defer_suspend,
@@ -918,11 +948,15 @@ static void flecs_add_path(
         world = real_world;
     }
 
-    if (parent) {
-        ecs_add_pair(world, entity, EcsChildOf, parent);
-    }
+    if (ecs_is_stage(world)) {
+        if (parent) {
+            ecs_add_pair(world, entity, EcsChildOf, parent);
+        }
 
-    ecs_set_name(world, entity, name);
+        ecs_set_name(world, entity, name);
+    } else {
+        flecs_add_path_now(world, entity, parent, name);
+    }
 
     if (defer_suspend) {
         ecs_stage_t *stage = flecs_stage_from_world(&stage_world);

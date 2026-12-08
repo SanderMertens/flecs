@@ -1491,10 +1491,11 @@ resume:
         case EcsCmdPath: {
             bool keep_alive = true;
             ecs_make_alive(world, e);
+            ecs_entity_t parent = 0;
             if (cmd->id) {
                 if (ecs_is_alive(world, cmd->id)) {
                     if (ecs_get_parent(world, e) != cmd->id) {
-                        ecs_add_pair(world, e, EcsChildOf, cmd->id);
+                        parent = cmd->id;
                     }
                 } else {
                     ecs_delete(world, e);
@@ -1502,7 +1503,7 @@ resume:
                 }
             }
             if (keep_alive) {
-                ecs_set_name(world, e, cmd->is._1.value);
+                flecs_add_path_now(world, e, parent, cmd->is._1.value);
             }
             ecs_os_free(cmd->is._1.value);
             cmd->is._1.value = NULL;

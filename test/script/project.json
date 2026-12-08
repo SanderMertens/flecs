@@ -3876,6 +3876,7 @@
                 "for_from_empty_keeps_declaration_order",
                 "if_branch_keeps_declaration_order",
                 "pair_component_read",
+                "query_loop_pair_read_child_created_w_name",
                 "template_more_than_64_consts_memoized",
                 "template_more_than_64_consts_chain",
                 "more_than_64_consts_memoized"

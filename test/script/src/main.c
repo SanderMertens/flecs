@@ -3774,6 +3774,7 @@ void Reactivity_for_swap_wo_ordered_children(void);
 void Reactivity_for_from_empty_keeps_declaration_order(void);
 void Reactivity_if_branch_keeps_declaration_order(void);
 void Reactivity_pair_component_read(void);
+void Reactivity_query_loop_pair_read_child_created_w_name(void);
 void Reactivity_template_more_than_64_consts_memoized(void);
 void Reactivity_template_more_than_64_consts_chain(void);
 void Reactivity_more_than_64_consts_memoized(void);
@@ -19915,6 +19916,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_pair_component_read
     },
     {
+        "query_loop_pair_read_child_created_w_name",
+        Reactivity_query_loop_pair_read_child_created_w_name
+    },
+    {
         "template_more_than_64_consts_memoized",
         Reactivity_template_more_than_64_consts_memoized
     },
@@ -25117,7 +25122,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        266,
+        267,
         Reactivity_testcases,
         1,
         Reactivity_params

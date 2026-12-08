@@ -2237,3 +2237,33 @@ void Hierarchies_add_parent_wo_value_add_component(void) {
 
     ecs_fini(world);
 }
+
+static void Hierarchies_childof_name_observer(ecs_iter_t *it) {
+    int32_t *invoked = it->ctx;
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        test_str(ecs_get_name(it->world, it->entities[i]), "child");
+        (*invoked) ++;
+    }
+}
+
+void Hierarchies_childof_observer_sees_name_of_new_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+
+    int32_t invoked = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_childof(parent) }},
+        .events = { EcsOnAdd },
+        .callback = Hierarchies_childof_name_observer,
+        .ctx = &invoked
+    });
+
+    ecs_entity_t child = ecs_entity(world, { .name = "child", .parent = parent });
+    test_assert(child != 0);
+    test_int(invoked, 1);
+    test_uint(child, ecs_lookup(world, "parent.child"));
+
+    ecs_fini(world);
+}
