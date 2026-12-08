@@ -2452,7 +2452,11 @@
                 "this_toggle_w_not_this_target",
                 "this_toggle_w_not_this_target_set_var",
                 "toggle_this_after_this_as_pair_tgt",
-                "toggle_this_after_this_in_eq_pred"
+                "toggle_this_after_this_in_eq_pred",
+                "toggle_var_src_w_childof",
+                "toggle_wildcard_src",
+                "toggle_any_src",
+                "toggle_var_src_w_and_term"
             ]
         }, {
             "id": "Sparse",

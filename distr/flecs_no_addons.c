@@ -1470,6 +1470,10 @@ int flecs_term_finalize(
     ecs_term_t *term,
     ecs_query_validator_ctx_t *ctx);
 
+/* Is term ref wildcard */
+bool flecs_term_ref_is_wildcard(
+    ecs_term_ref_t *ref);
+
 /* Get name for term ref */
 const char* flecs_term_ref_var_name(
     ecs_term_ref_t *ref);
@@ -24758,6 +24762,18 @@ const ecs_query_t* ecs_query_get(
     }
 }
 
+bool flecs_term_ref_is_wildcard(
+    ecs_term_ref_t *ref)
+{
+    if ((ref->id & EcsIsVariable) && 
+        ((ECS_TERM_REF_ID(ref) == EcsWildcard) || (ECS_TERM_REF_ID(ref) == EcsAny))) 
+    {
+        return true;
+    }
+
+    return false;
+}
+
 const char* flecs_term_ref_var_name(
     ecs_term_ref_t *ref)
 {
@@ -25751,10 +25767,11 @@ int flecs_term_finalize(
 
         /* Check if term has toggleable component */
         if (cr_flags & EcsIdCanToggle) {
-            /* If the term isn't matched on a #0 source */
-            if (term->src.id != EcsIsEntity) {
+            /* If the term isn't matched on a #0 or wildcard source */
+            if (term->src.id != EcsIsEntity &&
+                !flecs_term_ref_is_wildcard(&term->src))
+            {
                 term->flags_ |= EcsTermIsToggle;
-
             }
         }
 

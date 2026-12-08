@@ -23,6 +23,10 @@ int flecs_term_finalize(
     ecs_term_t *term,
     ecs_query_validator_ctx_t *ctx);
 
+/* Is term ref wildcard */
+bool flecs_term_ref_is_wildcard(
+    ecs_term_ref_t *ref);
+
 /* Get name for term ref */
 const char* flecs_term_ref_var_name(
     ecs_term_ref_t *ref);
@@ -40,10 +44,6 @@ ecs_query_lbl_t flecs_itolbl(
 /* Convert integer to variable id */
 ecs_var_id_t flecs_itovar(
     int64_t val);
-
-/* Is term ref wildcard */
-bool flecs_term_ref_is_wildcard(
-    ecs_term_ref_t *ref);
 
 /* Does term have fixed id */
 bool flecs_term_is_fixed_id(

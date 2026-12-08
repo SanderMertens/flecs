@@ -809,10 +809,11 @@ int flecs_term_finalize(
 
         /* Check if term has toggleable component */
         if (cr_flags & EcsIdCanToggle) {
-            /* If the term isn't matched on a #0 source */
-            if (term->src.id != EcsIsEntity) {
+            /* If the term isn't matched on a #0 or wildcard source */
+            if (term->src.id != EcsIsEntity &&
+                !flecs_term_ref_is_wildcard(&term->src))
+            {
                 term->flags_ |= EcsTermIsToggle;
-
             }
         }
 
