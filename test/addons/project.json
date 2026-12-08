@@ -772,7 +772,8 @@
                 "query_member_term_sparse_component",
                 "delete_ordered_children_w_parent_component_children",
                 "delete_wildcard_w_ordered_children_w_parent_component_children",
-                "query_row_field_sparse_mismatch_derived_component"
+                "query_row_field_sparse_mismatch_derived_component",
+                "query_pair_target_var_value_pair"
             ]
         }, {
             "id": "Metrics",

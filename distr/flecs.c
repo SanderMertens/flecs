@@ -2436,22 +2436,20 @@ void flecs_query_var_set_entity(
     ecs_entity_t entity,
     const ecs_query_run_ctx_t *ctx);
 
-void flecs_query_set_vars_w_var_refs(
+bool flecs_query_set_vars_w_var_refs(
     const ecs_query_op_t *op,
     ecs_id_t id,
     const ecs_query_run_ctx_t *ctx);
 
 static inline
-void flecs_query_set_vars(
+bool flecs_query_set_vars(
     const ecs_query_op_t *op,
     ecs_id_t id,
     const ecs_query_run_ctx_t *ctx)
 {
-    if (op->flags & ((EcsQueryIsVar << EcsQueryFirst)|
-        (EcsQueryIsVar << EcsQuerySecond)))
-    {
+    return !(op->flags & ((EcsQueryIsVar << EcsQueryFirst)|
+        (EcsQueryIsVar << EcsQuerySecond))) ||
         flecs_query_set_vars_w_var_refs(op, id, ctx);
-    }
 }
 
 ecs_table_range_t flecs_get_ref_range(
@@ -2483,7 +2481,7 @@ void flecs_query_it_set_tr(
     int32_t field_index,
     const ecs_table_record_t *tr);
 
-void flecs_query_set_match(
+bool flecs_query_set_match(
     const ecs_query_op_t *op,
     ecs_table_t *table,
     int32_t column,
@@ -2735,7 +2733,7 @@ bool flecs_query_up_parent_next(
     ecs_trav_up_t *up,
     bool *found);
 
-void flecs_query_up_set_fields(
+bool flecs_query_up_set_fields(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
     const ecs_query_up_ctx_t *op_ctx,
@@ -85714,7 +85712,11 @@ repeat: {
         goto repeat;
     }
 
-    flecs_query_set_match(op, table, op_ctx->column, ctx);
+    if (!flecs_query_set_match(op, table, op_ctx->column, ctx)) {
+        redo = true;
+        goto repeat;
+    }
+
     return true;
 }
 
@@ -85745,6 +85747,7 @@ bool flecs_query_with(
         return false;
     }
 
+repeat:
     if (!redo) {
         const ecs_table_record_t *tr;
         if (cr && (op_ctx->prev_table == table) && !(op->flags &
@@ -85832,7 +85835,11 @@ bool flecs_query_with(
         }
     }
 
-    flecs_query_set_match(op, table, op_ctx->column, ctx);
+    if (!flecs_query_set_match(op, table, op_ctx->column, ctx)) {
+        redo = true;
+        goto repeat;
+    }
+
     return true;
 }
 
@@ -86462,13 +86469,13 @@ next:
         return false;
     }
 
-    if (cur->id == ecs_pair(EcsChildOf, 0)) {
+    if (cur->id == ecs_pair(EcsChildOf, 0) ||
+        !flecs_query_set_vars(op, cur->id, ctx))
+    {
         /* Skip the special (ChildOf, 0) entry for root entities, as 0 is
          * not a valid target and could be matched by (ChildOf, *) */
         goto next;
     }
-
-    flecs_query_set_vars(op, cur->id, ctx);
 
     if (op->field_index != -1) {
         ecs_id_t id = flecs_query_op_get_id_w_written(op, op->written, ctx);
@@ -86598,9 +86605,8 @@ static bool flecs_query_idsall(
             return false;
         }
     } while (!flecs_query_idsall_match(
-        cur, want_pair, collapse_first, collapse_second));
-
-    flecs_query_set_vars(op, cur->id, ctx);
+        cur, want_pair, collapse_first, collapse_second) ||
+        !flecs_query_set_vars(op, cur->id, ctx));
 
     if (op->field_index != -1) {
         it->ids[op->field_index] = cur->id;
@@ -91005,8 +91011,7 @@ static bool flecs_query_tree_up_rows(
             return true;
         }
 
-        if (found) {
-            flecs_query_up_set_fields(op, ctx, up_ctx, &up);
+        if (found && flecs_query_up_set_fields(op, ctx, up_ctx, &up)) {
             it->set_fields |= (ecs_termset_t)field_bit;
         } else {
             it->set_fields &= (ecs_termset_t)~field_bit;
@@ -91385,7 +91390,7 @@ next_down_elem:
     return true;
 }
 
-void flecs_query_up_set_fields(
+bool flecs_query_up_set_fields(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
     const ecs_query_up_ctx_t *op_ctx,
@@ -91399,8 +91404,8 @@ void flecs_query_up_set_fields(
         it->ids[op->field_index] = ecs_pair(op_ctx->trav, EcsWildcard);
     }
 
-    flecs_query_set_vars(op, up->id, ctx);
     flecs_set_source_set_flag(it, op->field_index);
+    return flecs_query_set_vars(op, up->id, ctx);
 }
 
 static bool flecs_query_up_resolve(
@@ -91625,8 +91630,7 @@ bool flecs_query_up_with(
             return false;
         }
 
-        flecs_query_up_set_fields(op, ctx, op_ctx, &up);
-        return true;
+        return flecs_query_up_set_fields(op, ctx, op_ctx, &up);
     }
 
     if (op_ctx->cur == -1) {
@@ -91637,8 +91641,7 @@ bool flecs_query_up_with(
 
 next_row:
     while (flecs_query_up_parent_next(op, ctx, op_ctx, &up, &found)) {
-        if (found) {
-            flecs_query_up_set_fields(op, ctx, op_ctx, &up);
+        if (found && flecs_query_up_set_fields(op, ctx, op_ctx, &up)) {
             return true;
         }
     }
@@ -91959,7 +91962,7 @@ void flecs_query_var_set_entity(
     var->entity = entity;
 }
 
-void flecs_query_set_vars_w_var_refs(
+bool flecs_query_set_vars_w_var_refs(
     const ecs_query_op_t *op,
     ecs_id_t id,
     const ecs_query_run_ctx_t *ctx)
@@ -91982,10 +91985,16 @@ void flecs_query_set_vars_w_var_refs(
     if (flags_2nd & EcsQueryIsVar) {
         ecs_var_id_t var = op->second.var;
         if (op->written & (1ull << var)) {
+            if (ECS_IS_VALUE_PAIR(id)) {
+                return false;
+            }
+
             flecs_query_var_set_entity(
                 op, var, ecs_get_alive(ctx->world, ECS_PAIR_SECOND(id)), ctx);
         }
     }
+
+    return true;
 }
 
 ecs_table_range_t flecs_get_ref_range(
@@ -92100,7 +92109,7 @@ static ecs_id_t flecs_query_it_set_id(
     return it->ids[field_index] = table->type.array[column];
 }
 
-void flecs_query_set_match(
+bool flecs_query_set_match(
     const ecs_query_op_t *op,
     ecs_table_t *table,
     int32_t column,
@@ -92108,7 +92117,7 @@ void flecs_query_set_match(
 {
     int32_t field_index = op->field_index;
     if (field_index == -1 || column == -1) {
-        return;
+        return true;
     }
 
     ecs_iter_t *it = ctx->it;
@@ -92117,7 +92126,7 @@ void flecs_query_set_match(
     const ecs_table_record_t *tr = &table->_->records[column];
     flecs_query_it_set_tr(it, field_index, tr);
     ecs_id_t matched = flecs_query_it_set_id(it, table, field_index, tr->index);
-    flecs_query_set_vars(op, matched, ctx);
+    return flecs_query_set_vars(op, matched, ctx);
 }
 
 void flecs_query_set_trav_match(
@@ -92212,6 +92221,10 @@ static void flecs_query_build_up_cache(
     bool is_root = root_column == -1;
 
     for (; i < end; i ++) {
+        if (ECS_IS_VALUE_PAIR(ids[i])) {
+            continue;
+        }
+
         ecs_entity_t second = ecs_pair_second(world, ids[i]);
         if (is_root) {
             root_column = i;

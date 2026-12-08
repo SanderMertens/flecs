@@ -14037,3 +14037,71 @@ void Variables_not_scope_written_var_as_src_after_scope(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Variables_pair_tgt_var_skip_value_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t e1 = ecs_new_w_id(world, ecs_value_pair(Rel, 100000));
+    ecs_entity_t e2 = ecs_new_w_id(world, ecs_value_pair(Rel, 100000));
+    ecs_add_pair(world, e2, Rel, Tgt);
+    test_assert(e1 != 0);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Rel, $x), !Bar($x)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t x = ecs_query_find_var(q, "x");
+    test_assert(x != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 0));
+    test_uint(Tgt, ecs_iter_get_var(&it, x));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Variables_pair_tgt_var_skip_value_pair_written_this(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add_id(world, e1, ecs_value_pair(Rel, 100000));
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_add_id(world, e2, ecs_value_pair(Rel, 100000));
+    ecs_add_pair(world, e2, Rel, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, (Rel, $x), !Bar($x)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t x = ecs_query_find_var(q, "x");
+    test_assert(x != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 1));
+    test_uint(Tgt, ecs_iter_get_var(&it, x));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

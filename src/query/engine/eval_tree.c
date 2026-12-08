@@ -900,8 +900,7 @@ static bool flecs_query_tree_up_rows(
             return true;
         }
 
-        if (found) {
-            flecs_query_up_set_fields(op, ctx, up_ctx, &up);
+        if (found && flecs_query_up_set_fields(op, ctx, up_ctx, &up)) {
             it->set_fields |= (ecs_termset_t)field_bit;
         } else {
             it->set_fields &= (ecs_termset_t)~field_bit;
