@@ -2482,6 +2482,22 @@ error:
     return 0;
 }
 
+bool flecs_is_childof_cycle(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_entity_t parent)
+{
+    while (parent) {
+        if (parent == e) {
+            return true;
+        }
+
+        parent = ecs_get_parent(world, parent);
+    }
+
+    return false;
+}
+
 ecs_entity_t ecs_new_w_parent(
     ecs_world_t *world,
     ecs_entity_t parent,

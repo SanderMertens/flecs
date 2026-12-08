@@ -176,22 +176,6 @@ static bool flecs_json_has_id(
         flecs_id_qsort_cmp) != NULL;
 }
 
-static bool flecs_json_is_cycle(
-    const ecs_world_t *world,
-    ecs_entity_t e,
-    ecs_entity_t parent)
-{
-    while (parent) {
-        if (parent == e) {
-            return true;
-        }
-
-        parent = ecs_get_parent(world, parent);
-    }
-
-    return false;
-}
-
 static const char* flecs_json_deser_ids(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -227,7 +211,7 @@ static const char* flecs_json_deser_ids(
             return NULL;
         }
 
-        if (rel == EcsChildOf && flecs_json_is_cycle(world, e, target)) {
+        if (rel == EcsChildOf && flecs_is_childof_cycle(world, e, target)) {
             ecs_parser_error(desc->name, desc->expr, json - desc->expr,
                 "ChildOf pair would create cycle");
             return NULL;
@@ -477,7 +461,7 @@ static const char* flecs_entity_from_json(
                     goto error;
                 }
 
-                if (e && flecs_json_is_cycle(world, e, parent)) {
+                if (e && flecs_is_childof_cycle(world, e, parent)) {
                     ecs_parser_error(desc->name, expr, json - expr,
                         "parent would create cycle");
                     if (str != token) ecs_os_free(str);
