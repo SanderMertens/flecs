@@ -710,7 +710,8 @@
                 "toggle_id_with_flags",
                 "query_value_pair_source",
                 "put_component_value_copy_illegal_type",
-                "query_name_poly_observer_without_observer"
+                "query_name_poly_observer_without_observer",
+                "put_component_wildcard_id"
             ]
         }, {
             "id": "Metrics",
