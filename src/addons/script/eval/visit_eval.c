@@ -1051,6 +1051,346 @@ static int flecs_script_self_template_check(
     return 0;
 }
 
+static bool flecs_script_order_scope_owns(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_scope_t *scope,
+    ecs_entity_t entity);
+
+static bool flecs_script_order_stmt_owns(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node,
+    ecs_entity_t entity)
+{
+    switch(node->kind) {
+    case EcsAstFor: {
+        const ecs_script_for_t *loop = (const ecs_script_for_t*)node;
+        if (loop->for_slot >= 0 &&
+            loop->for_slot < ecs_vec_count(&v->state->for_slots) &&
+            flecs_script_for_slot_tracked(ecs_vec_get_t(&v->state->for_slots,
+                ecs_script_for_slot_t, loop->for_slot), entity))
+        {
+            return true;
+        }
+
+        return flecs_script_order_scope_owns(v, loop->scope, entity);
+    }
+    case EcsAstIf: {
+        const ecs_script_if_t *cond = (const ecs_script_if_t*)node;
+        return flecs_script_order_scope_owns(v, cond->if_true, entity) ||
+            flecs_script_order_scope_owns(v, cond->if_false, entity);
+    }
+    case EcsAstWith:
+        return flecs_script_order_scope_owns(
+            v, ((const ecs_script_with_t*)node)->scope, entity);
+    case EcsAstPairScope:
+        return flecs_script_order_scope_owns(
+            v, ((const ecs_script_pair_scope_t*)node)->scope, entity);
+    case EcsAstScope:
+        return flecs_script_order_scope_owns(
+            v, (const ecs_script_scope_t*)node, entity);
+    default:
+        return false;
+    }
+}
+
+static bool flecs_script_order_scope_owns(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_scope_t *scope,
+    ecs_entity_t entity)
+{
+    if (!scope) {
+        return false;
+    }
+
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    int32_t i, count = ecs_vec_count(&scope->stmts);
+    for (i = 0; i < count; i ++) {
+        if (flecs_script_order_stmt_owns(v, stmts[i], entity)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static ecs_entity_t flecs_script_order_scope_child(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_scope_t *scope,
+    const ecs_entities_t *children,
+    ecs_entity_t parent,
+    bool last);
+
+/* Find the child of parent that a statement produced, the last one in the
+ * order of the children when last is true, otherwise the first one. */
+static ecs_entity_t flecs_script_order_stmt_child(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node,
+    const ecs_entities_t *children,
+    ecs_entity_t parent,
+    bool last)
+{
+    switch(node->kind) {
+    case EcsAstEntity: {
+        const ecs_script_entity_t *entity = (const ecs_script_entity_t*)node;
+        if (entity->symbol == -1) {
+            return 0;
+        }
+
+        ecs_entity_t e = flecs_script_symbol_entity(v, entity->symbol);
+        if (e && ecs_is_alive(v->world, e) &&
+            ecs_get_target(v->world, e, EcsChildOf, 0) == parent)
+        {
+            return e;
+        }
+
+        return 0;
+    }
+    case EcsAstFor: {
+        int32_t i, count = children->count;
+        for (i = 0; i < count; i ++) {
+            ecs_entity_t e = children->ids[last ? count - 1 - i : i];
+            if (flecs_script_order_stmt_owns(v, node, e)) {
+                return e;
+            }
+        }
+
+        return 0;
+    }
+    case EcsAstIf: {
+        const ecs_script_if_t *cond = (const ecs_script_if_t*)node;
+        ecs_entity_t e = flecs_script_order_scope_child(
+            v, cond->if_true, children, parent, last);
+        if (!e) {
+            e = flecs_script_order_scope_child(
+                v, cond->if_false, children, parent, last);
+        }
+
+        return e;
+    }
+    case EcsAstWith:
+        return flecs_script_order_scope_child(v,
+            ((const ecs_script_with_t*)node)->scope, children, parent, last);
+    case EcsAstPairScope:
+        return flecs_script_order_scope_child(v,
+            ((const ecs_script_pair_scope_t*)node)->scope, children, parent,
+                last);
+    case EcsAstScope:
+        return flecs_script_order_scope_child(v,
+            (const ecs_script_scope_t*)node, children, parent, last);
+    default:
+        return 0;
+    }
+}
+
+static ecs_entity_t flecs_script_order_scope_child(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_scope_t *scope,
+    const ecs_entities_t *children,
+    ecs_entity_t parent,
+    bool last)
+{
+    if (!scope) {
+        return 0;
+    }
+
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    int32_t i, count = ecs_vec_count(&scope->stmts);
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t e = flecs_script_order_stmt_child(v,
+            stmts[last ? count - 1 - i : i], children, parent, last);
+        if (e) {
+            return e;
+        }
+    }
+
+    return 0;
+}
+
+/* Find the statement of an outer scope that contains scope as a scope of its
+ * own, for statements that keep the parent of the entities in scope. */
+static int32_t flecs_script_order_scope_index(
+    const ecs_script_scope_t *outer,
+    const ecs_script_scope_t *scope)
+{
+    ecs_script_node_t **stmts = ecs_vec_first(&outer->stmts);
+    int32_t i, count = ecs_vec_count(&outer->stmts);
+    for (i = 0; i < count; i ++) {
+        const ecs_script_node_t *node = stmts[i];
+        bool found = false;
+        switch(node->kind) {
+        case EcsAstFor:
+            found = ((const ecs_script_for_t*)node)->scope == scope;
+            break;
+        case EcsAstIf:
+            found = ((const ecs_script_if_t*)node)->if_true == scope ||
+                ((const ecs_script_if_t*)node)->if_false == scope;
+            break;
+        case EcsAstWith:
+            found = ((const ecs_script_with_t*)node)->scope == scope;
+            break;
+        case EcsAstPairScope:
+            found = ((const ecs_script_pair_scope_t*)node)->scope == scope;
+            break;
+        case EcsAstScope:
+            found = (const ecs_script_scope_t*)node == scope;
+            break;
+        default:
+            break;
+        }
+
+        if (found) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+/* Find the closest existing child of parent that is declared before (or after)
+ * the statement at index in scope, in the scope or in the scopes around it that
+ * declare children of the same parent. */
+static ecs_entity_t flecs_script_order_sibling(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_scope_t *scope,
+    int32_t index,
+    const ecs_entities_t *children,
+    ecs_entity_t parent,
+    bool before)
+{
+    while (scope) {
+        ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+        int32_t i, count = ecs_vec_count(&scope->stmts);
+        if (before) {
+            for (i = index - 1; i >= 0; i --) {
+                ecs_entity_t e = flecs_script_order_stmt_child(
+                    v, stmts[i], children, parent, true);
+                if (e) {
+                    return e;
+                }
+            }
+        } else {
+            for (i = index + 1; i < count; i ++) {
+                ecs_entity_t e = flecs_script_order_stmt_child(
+                    v, stmts[i], children, parent, false);
+                if (e) {
+                    return e;
+                }
+            }
+        }
+
+        const ecs_script_scope_t *outer = scope->parent;
+        if (!outer) {
+            break;
+        }
+
+        index = flecs_script_order_scope_index(outer, scope);
+        if (index == -1) {
+            break;
+        }
+
+        scope = outer;
+    }
+
+    return 0;
+}
+
+/* Count the ordered children of the parent of the entities a statement
+ * creates, when a reactive update that creates one has to place it in the
+ * order of the declarations. Returns -1 when no entity has to be placed. */
+static int32_t flecs_script_order_count(
+    const ecs_script_eval_visitor_t *v)
+{
+    ecs_world_t *world = v->world;
+    if (v->input == UINT64_MAX || !v->parent || ecs_is_stage(world) ||
+        (world->flags & (EcsWorldReadonly|EcsWorldMultiThreaded)))
+    {
+        return -1;
+    }
+
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_childof(v->parent));
+    if (!cr || (cr->flags & (EcsIdOrderedChildren|EcsIdPrefabChildren)) !=
+        EcsIdOrderedChildren)
+    {
+        return -1;
+    }
+
+    return ecs_vec_count(&cr->pair->ordered_children);
+}
+
+/* Move an entity that a reactive update created to the position its
+ * declaration has among the children that the script declares: after the
+ * closest existing child declared before it, or before the closest one
+ * declared after it. */
+static void flecs_script_order_place(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_entity_t *node,
+    ecs_entity_t entity,
+    int32_t prev_count)
+{
+    ecs_world_t *world = v->world;
+    ecs_entity_t parent = v->parent;
+    const ecs_script_scope_t *scope = node->scope ? node->scope->parent : NULL;
+    if (!scope || ecs_get_target(world, entity, EcsChildOf, 0) != parent) {
+        return;
+    }
+
+    ecs_entities_t children = ecs_get_ordered_children(world, parent);
+    if (children.count != prev_count + 1 || children.count < 2 ||
+        children.ids[children.count - 1] != entity)
+    {
+        return;
+    }
+
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    int32_t index, count = ecs_vec_count(&scope->stmts);
+    for (index = 0; index < count; index ++) {
+        if (stmts[index] == (const ecs_script_node_t*)node) {
+            break;
+        }
+    }
+
+    if (index == count) {
+        return;
+    }
+
+    ecs_entities_t others = { .ids = children.ids,
+        .count = children.count - 1 };
+    int32_t at = -1, i;
+    ecs_entity_t sibling = flecs_script_order_sibling(
+        v, scope, index, &others, parent, true);
+    if (sibling) {
+        for (i = 0; i < others.count; i ++) {
+            if (others.ids[i] == sibling) {
+                at = i + 1;
+                break;
+            }
+        }
+    } else {
+        sibling = flecs_script_order_sibling(
+            v, scope, index, &others, parent, false);
+        for (i = 0; sibling && i < others.count; i ++) {
+            if (others.ids[i] == sibling) {
+                at = i;
+                break;
+            }
+        }
+    }
+
+    if (at == -1 || at == others.count) {
+        return;
+    }
+
+    ecs_entity_t *result = flecs_alloc_n(
+        &world->allocator, ecs_entity_t, children.count);
+    ecs_os_memcpy_n(result, others.ids, ecs_entity_t, at);
+    result[at] = entity;
+    ecs_os_memcpy_n(&result[at + 1], &others.ids[at], ecs_entity_t,
+        others.count - at);
+    ecs_set_child_order(world, parent, result, children.count);
+    flecs_free_n(&world->allocator, ecs_entity_t, children.count, result);
+}
+
 int flecs_script_eval_entity_enter_w_name(
     ecs_script_eval_visitor_t *v,
     ecs_script_entity_t *node,
@@ -1129,12 +1469,17 @@ int flecs_script_eval_entity_enter_w_name(
             return -1;
         }
 
+        int32_t order_count = is_ref ? -1 : flecs_script_order_count(v);
         ecs_entity_t eval = is_ref
             ? *(ecs_entity_t*)name->ptr
             : flecs_script_eval_create_entity(
                 v, node, state, *(char**)name->ptr, false);
         if (!eval) {
             return -1;
+        }
+
+        if (order_count != -1) {
+            flecs_script_order_place(v, node, eval, order_count);
         }
 
         bool known = state->eval == eval;
@@ -1172,9 +1517,13 @@ int flecs_script_eval_entity_enter_w_name(
         }
 
         if (!state->eval) {
+            int32_t order_count = flecs_script_order_count(v);
             state->eval = flecs_script_eval_create_entity(
                 v, node, state, node->name, true);
             state->created = true;
+            if (order_count != -1 && state->eval) {
+                flecs_script_order_place(v, node, state->eval, order_count);
+            }
         }
     }
 

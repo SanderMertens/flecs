@@ -3770,6 +3770,8 @@ void Reactivity_for_swap_reorders_nested_for_same_parent(void);
 void Reactivity_for_swap_reorders_template_instances(void);
 void Reactivity_for_swap_reorders_in_script_scope(void);
 void Reactivity_for_swap_wo_ordered_children(void);
+void Reactivity_for_from_empty_keeps_declaration_order(void);
+void Reactivity_if_branch_keeps_declaration_order(void);
 void Reactivity_template_more_than_64_consts_memoized(void);
 void Reactivity_template_more_than_64_consts_chain(void);
 void Reactivity_more_than_64_consts_memoized(void);
@@ -19895,6 +19897,14 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_swap_wo_ordered_children
     },
     {
+        "for_from_empty_keeps_declaration_order",
+        Reactivity_for_from_empty_keeps_declaration_order
+    },
+    {
+        "if_branch_keeps_declaration_order",
+        Reactivity_if_branch_keeps_declaration_order
+    },
+    {
         "template_more_than_64_consts_memoized",
         Reactivity_template_more_than_64_consts_memoized
     },
@@ -25097,7 +25107,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        263,
+        265,
         Reactivity_testcases,
         1,
         Reactivity_params

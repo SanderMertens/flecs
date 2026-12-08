@@ -14236,3 +14236,148 @@ void Reactivity_more_than_64_consts_memoized(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_for_from_empty_keeps_declaration_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Row {"
+            LINE "  mut depth: i32 = 0"
+            LINE "  flecs.core.OrderedChildren"
+            LINE "  header {}"
+            LINE "  for d in 0..depth {"
+            LINE "    \"guide_{d}\" {}"
+            LINE "  }"
+            LINE "  footer {}"
+            LINE "}"
+            LINE "Row app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Row.mut");
+    ecs_entity_t header = ecs_lookup(world, "app.header");
+    ecs_entity_t footer = ecs_lookup(world, "app.footer");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+    test_assert(header != 0);
+    test_assert(footer != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 2);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], footer);
+    }
+
+    int32_t depth = 2;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(int32_t), &depth);
+
+    ecs_entity_t g0 = ecs_lookup(world, "app.guide_0");
+    ecs_entity_t g1 = ecs_lookup(world, "app.guide_1");
+    test_assert(g0 != 0);
+    test_assert(g1 != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 4);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], g0);
+        test_uint(children.ids[2], g1);
+        test_uint(children.ids[3], footer);
+    }
+
+    depth = 0;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(int32_t), &depth);
+    depth = 1;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(int32_t), &depth);
+
+    g0 = ecs_lookup(world, "app.guide_0");
+    test_assert(g0 != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], g0);
+        test_uint(children.ids[2], footer);
+    }
+
+    ecs_fini(world);
+}
+
+void Reactivity_if_branch_keeps_declaration_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Row {"
+            LINE "  mut shown: bool = false"
+            LINE "  flecs.core.OrderedChildren"
+            LINE "  header {}"
+            LINE "  if shown {"
+            LINE "    on {}"
+            LINE "  } else {"
+            LINE "    off {}"
+            LINE "  }"
+            LINE "  footer {}"
+            LINE "}"
+            LINE "Row app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Row.mut");
+    ecs_entity_t header = ecs_lookup(world, "app.header");
+    ecs_entity_t footer = ecs_lookup(world, "app.footer");
+    ecs_entity_t off = ecs_lookup(world, "app.off");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+    test_assert(header != 0);
+    test_assert(footer != 0);
+    test_assert(off != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], off);
+        test_uint(children.ids[2], footer);
+    }
+
+    bool shown = true;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(bool), &shown);
+
+    ecs_entity_t on = ecs_lookup(world, "app.on");
+    test_assert(on != 0);
+    test_assert(ecs_lookup(world, "app.off") == 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], on);
+        test_uint(children.ids[2], footer);
+    }
+
+    shown = false;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(bool), &shown);
+
+    off = ecs_lookup(world, "app.off");
+    test_assert(off != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], off);
+        test_uint(children.ids[2], footer);
+    }
+
+    ecs_fini(world);
+}

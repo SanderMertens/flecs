@@ -3872,6 +3872,8 @@
                 "for_swap_reorders_template_instances",
                 "for_swap_reorders_in_script_scope",
                 "for_swap_wo_ordered_children",
+                "for_from_empty_keeps_declaration_order",
+                "if_branch_keeps_declaration_order",
                 "template_more_than_64_consts_memoized",
                 "template_more_than_64_consts_chain",
                 "more_than_64_consts_memoized"
