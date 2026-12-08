@@ -24518,7 +24518,6 @@ bake_test_case CollectionOps_testcases[] = {
         CollectionOps_contains_and_sort_type_wo_hooks
     }
 };
-
 const char* Eval_ir_param[] = {"disabled", "enabled"};
 bake_test_param Eval_params[] = {
     {"ir", (char**)Eval_ir_param, 2}
@@ -24941,11 +24940,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-<<<<<<< HEAD
-        153,
-=======
-        151,
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
+        156,
         Command_testcases
     },
     {

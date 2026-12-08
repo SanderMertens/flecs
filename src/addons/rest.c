@@ -576,35 +576,12 @@ static bool flecs_rest_script(
         code = "";
     }
 
+    ecs_strbuf_appendlit(&reply->body, "{");
+
     const EcsScript *s = ecs_get(world, script, EcsScript);
     check_file = check_file && s;
 
-<<<<<<< HEAD
-    if (s && s->filename && save_file) {
-        FILE *f = ecs_os_fopen(s->filename, "w");
-        if (!f) {
-            flecs_reply_error(reply, "cannot open file '%s' for writing",
-                s->filename);
-            reply->code = 500;
-            return true;
-        }
-
-        size_t len = strlen(code);
-        bool written = !len || ecs_os_fwrite(code, len, 1, f) == 1;
-        ecs_os_fclose(f);
-        if (!written) {
-            flecs_reply_error(reply, "failed to write file '%s'", s->filename);
-            reply->code = 500;
-            return true;
-        }
-    }
-
-    ecs_strbuf_appendlit(&reply->body, "{");
-
-    if (s && check_file) {
-=======
     if (check_file) {
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
         ecs_strbuf_appendlit(&reply->body, "\"changed\": ");
         if (s->filename) {
             bool file_is_same;
