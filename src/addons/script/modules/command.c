@@ -23,6 +23,7 @@ ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
+ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -1365,6 +1366,15 @@ static void flecs_command_register_types(
         { .name = "column", .type = i32_t },
         { .name = "template", .type = entity_t },
         { .name = "statement", .type = string_t }
+    });
+
+    flecs_command_struct(world, ecs_shell_script_value_t, "ScriptValue", {
+        { .name = "script", .type = entity_t },
+        { .name = "declared", .type = ecs_id(ecs_bool_t) },
+        { .name = "constant", .type = ecs_id(ecs_bool_t) },
+        { .name = "line", .type = i32_t },
+        { .name = "template", .type = entity_t },
+        { .name = "value", .type = string_t }
     });
 
     flecs_command_struct(world, ecs_shell_script_error_t, "ScriptError", {

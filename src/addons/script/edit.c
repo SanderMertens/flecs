@@ -404,6 +404,10 @@ static ecs_script_entity_t* flecs_script_edit_find_w_template(
     return node;
 }
 
+static ecs_script_node_t* flecs_script_edit_find_stmt(
+    ecs_script_entity_t *entity,
+    ecs_id_t component);
+
 bool ecs_script_entity_source(
     const ecs_script_t *script,
     ecs_entity_t entity,
@@ -564,6 +568,177 @@ static ecs_entity_t flecs_script_edit_lookup(
     }
 
     return 0;
+}
+
+/* Test if a script declares a variable with a name: a const, prop or mut
+ * statement or the variable of a for loop, in any scope. */
+static bool flecs_script_edit_declares_var(
+    const char *code,
+    const char *name,
+    int32_t len)
+{
+    static const char *keywords[] = { "const", "prop", "mut", "for" };
+    const char *pos = code;
+    while (pos[0]) {
+        const char *start = pos;
+        if (!isalpha((unsigned char)pos[0]) && pos[0] != '_') {
+            pos ++;
+            continue;
+        }
+
+        while (flecs_script_edit_is_ident(pos[0])) {
+            pos ++;
+        }
+
+        int32_t k, word = flecs_ito(int32_t, pos - start);
+        for (k = 0; k < 4; k ++) {
+            if (word == ecs_os_strlen(keywords[k]) &&
+                !ecs_os_strncmp(start, keywords[k], word))
+            {
+                const char *var = pos;
+                while (var[0] == ' ' || var[0] == '(') {
+                    var ++;
+                }
+
+                if (!ecs_os_strncmp(var, name, len) &&
+                    !flecs_script_edit_is_ident(var[len]))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+/* Test if the text of a value is written with literals only: numbers,
+ * strings, booleans, enum and bitmask constants and entities, with no
+ * operators, calls or variables. A variable that is known when the script is
+ * parsed is folded into the expression, which leaves only the text to tell it
+ * from a literal. */
+static bool flecs_script_edit_text_is_literal(
+    ecs_script_impl_t *impl,
+    const char *pos,
+    const char *end)
+{
+    ecs_world_t *world = impl->pub.world;
+    bool result = true;
+    ecs_vec_t scopes;
+    ecs_vec_init_t(NULL, &scopes, ecs_entity_t, 0);
+    flecs_script_edit_using_scopes(impl, &scopes);
+
+    /* The arguments of a template instance are written in parentheses */
+    pos = flecs_script_edit_skip_ws(pos, end);
+    if (pos < end && pos[0] == '(' && end[-1] == ')') {
+        pos ++;
+        end --;
+    }
+
+    while (pos < end && result) {
+        char c = pos[0];
+        if (c == '"' || c == '`') {
+            pos ++;
+            while (pos < end && pos[0] != c) {
+                if (pos[0] == '\\' && (pos + 1) < end) {
+                    pos ++;
+                }
+                pos ++;
+            }
+            pos ++;
+        } else if (isalpha((unsigned char)c) || c == '_') {
+            const char *start = pos;
+            while (pos < end && flecs_script_edit_is_ident(pos[0])) {
+                pos ++;
+            }
+
+            int32_t len = flecs_ito(int32_t, pos - start);
+            const char *next = flecs_script_edit_skip_ws(pos, end);
+            if (next < end && next[0] == ':') {
+                continue;
+            }
+
+            char *name = flecs_asprintf("%.*s", len, start);
+            ecs_entity_t e = flecs_script_edit_lookup(world, &scopes, name);
+            if (e) {
+                result = !ecs_has(world, e, EcsScriptConstVar) &&
+                    !ecs_has(world, e, EcsScriptMutVar);
+            } else {
+                result = !flecs_script_edit_declares_var(
+                    impl->pub.code, name, len);
+            }
+            ecs_os_free(name);
+        } else if (isdigit((unsigned char)c)) {
+            while (pos < end && (isalnum((unsigned char)pos[0]) ||
+                pos[0] == '.' || ((pos[0] == '-' || pos[0] == '+') &&
+                    (pos[-1] == 'e' || pos[-1] == 'E'))))
+            {
+                pos ++;
+            }
+        } else if (c == '-') {
+            const char *next = flecs_script_edit_skip_ws(pos + 1, end);
+            result = next < end &&
+                (isdigit((unsigned char)next[0]) || next[0] == '.');
+            pos ++;
+        } else {
+            result = isspace((unsigned char)c) || c == '{' || c == '}' ||
+                c == '[' || c == ']' || c == ',' || c == ':' || c == '|' ||
+                c == '.';
+            pos ++;
+        }
+    }
+
+    ecs_vec_fini_t(NULL, &scopes, ecs_entity_t);
+
+    return result;
+}
+
+bool ecs_script_component_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    ecs_script_component_source_t *source)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    ecs_script_impl_t *impl = flecs_script_impl(
+        ECS_CONST_CAST(ecs_script_t*, script));
+
+    ecs_entity_t template_entity = 0;
+    ecs_script_entity_t *node = flecs_script_edit_find_w_template(
+        impl, entity, &template_entity);
+    if (!node) {
+        return false;
+    }
+
+    ecs_script_node_t *stmt = flecs_script_edit_find_stmt(node, component);
+    if (!stmt) {
+        return false;
+    }
+
+    if (source) {
+        int32_t column;
+        ecs_os_zeromem(source);
+        source->template_ = template_entity;
+        source->constant = true;
+        flecs_script_edit_line_col(impl, stmt->pos, &source->line, &column);
+
+        if (stmt->kind == EcsAstComponent) {
+            ecs_script_component_t *c = (ecs_script_component_t*)stmt;
+            if (c->value_pos && c->value_end) {
+                source->offset = flecs_ito(int32_t,
+                    c->value_pos - script->code);
+                source->length = flecs_ito(int32_t,
+                    c->value_end - c->value_pos);
+                source->constant = flecs_script_edit_text_is_literal(
+                    impl, c->value_pos, c->value_end);
+            }
+        }
+    }
+
+    return true;
+error:
+    return false;
 }
 
 static char* flecs_script_edit_entity_name(

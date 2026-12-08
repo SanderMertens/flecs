@@ -335,6 +335,52 @@ static void flecs_command_script_where(
         flecs_ito(int32_t, end - start), start);
 }
 
+static void flecs_command_script_get(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_world_t *world = ctx->world;
+    ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
+    ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
+    ecs_shell_script_value_t *value = result->ptr;
+    if (!flecs_command_check_alive(ctx, e)) {
+        return;
+    }
+
+    ecs_entity_t owner = ecs_script_entity_owner(world, e);
+    const EcsScript *s = owner ? ecs_get(world, owner, EcsScript) : NULL;
+    if (!s || !s->script) {
+        return;
+    }
+
+    value->script = owner;
+
+    ecs_script_component_source_t src;
+    if (!ecs_script_component_source(s->script, e, id, &src)) {
+        ecs_script_source_t entity_src;
+        if (ecs_script_entity_source(s->script, e, &entity_src)) {
+            value->template_ = entity_src.template_;
+        }
+        return;
+    }
+
+    value->declared = true;
+    value->constant = src.constant;
+    value->line = src.line;
+    value->template_ = src.template_;
+    const char *text = &s->script->code[src.offset];
+    int32_t len = src.length;
+    while (len && isspace((unsigned char)text[0])) {
+        text ++;
+        len --;
+    }
+
+    value->value = flecs_asprintf("%.*s", len, text);
+}
+
 static void flecs_command_script_errors(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -785,6 +831,12 @@ void flecs_command_script_import(
             { "entity", entity_t, false, "Entity, $ for singleton" },
             { "component", id_t, false, "Component" },
             { "value", string_t, false, "Value" }}},
+        { "script_get", flecs_command_script_get,
+            ecs_id(ecs_shell_script_value_t),
+            "Value a component has in the script that declares the entity, "
+            "and whether it is written with literals only", {
+            { "entity", entity_t, false, "Entity" },
+            { "component", id_t, false, "Component" }}},
         { "script_remove", flecs_command_script_remove, 0,
             "Remove component from the script that declares the entity", {
             { "entity", entity_t, false, "Entity, $ for singleton" },

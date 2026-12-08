@@ -4518,3 +4518,138 @@ void Command_query_sparse(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_get(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "enum Color(Red, Green)"
+        LINE "struct Paint(color: Color, parent: entity)"
+        LINE "const h = 2"
+        LINE "template Tower {"
+        LINE "  prop height: f32 = 3"
+        LINE "  base { Position: {0, 0.5} }"
+        LINE "  top { Position: {0, height} }"
+        LINE "}"
+        LINE "a {"
+        LINE "  Position: {x: -1.5e1, y: 2}"
+        LINE "  Paint: {color: Green, parent: a}"
+        LINE "}"
+        LINE "b { Position: {1, h} }"
+        LINE "c { Position: {1, 1 + 1} }"
+        LINE "Tower t(height: 4)"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_entity_t tower = ecs_lookup(world, "Tower");
+    test_assert(tower != 0);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_int(v->line, 11);
+    test_uint(v->template_, 0);
+    test_str(v->value, "{x: -1.5e1, y: 2}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Paint");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "{color: Green, parent: a}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "{1, h}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get c Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t.base Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_uint(v->template_, tower);
+    test_str(v->value, "{0, 0.5}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t.top Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_uint(v->template_, tower);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t.base Paint");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, false);
+    test_uint(v->template_, tower);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t Tower");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "(height: 4)");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_not_declared(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "a { Position: {1, 2} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity(world, { .name = "e" });
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, false);
+    test_assert(v->value == NULL);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get e Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, 0);
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}

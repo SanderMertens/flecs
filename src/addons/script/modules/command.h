@@ -24,6 +24,7 @@ extern ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
+extern ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 extern ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);

@@ -235,6 +235,16 @@ typedef struct ecs_shell_script_location_t {
     char *statement;         /**< First line of the statement. */
 } ecs_shell_script_location_t;
 
+/** Value a script assigns to a component, returned by script_get. */
+typedef struct ecs_shell_script_value_t {
+    ecs_entity_t script;     /**< Script that declares the entity, 0 if none. */
+    bool declared;           /**< Whether the script assigns the component. */
+    bool constant;           /**< Whether the value is written with literals only. */
+    int32_t line;            /**< Line of the statement (1 based). */
+    ecs_entity_t template_;  /**< Template that declares the statement, if any. */
+    char *value;             /**< The value as written in the script. */
+} ecs_shell_script_value_t;
+
 /** Script error, returned by script_errors. */
 typedef struct ecs_shell_script_error_t {
     ecs_entity_t script;     /**< Script entity. */

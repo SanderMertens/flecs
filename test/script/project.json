@@ -4735,6 +4735,8 @@
                 "script_grep",
                 "script_where",
                 "script_where_not_declared",
+                "script_get",
+                "script_get_not_declared",
                 "script_errors",
                 "script_replace",
                 "script_replace_not_found",
