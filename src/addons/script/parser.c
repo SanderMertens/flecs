@@ -2070,7 +2070,12 @@ static void flecs_script_append_using(
         if (stmts[i]->kind == EcsAstUsing) {
             ecs_script_using_t *using_node = (ecs_script_using_t*)stmts[i];
             ecs_strbuf_appendlit(buf, "using ");
-            ecs_strbuf_appendstr(buf, using_node->name);
+            for (const char *ch = using_node->name; *ch; ch ++) {
+                if (!isalnum((unsigned char)*ch) && !strchr("_.$#", *ch)) {
+                    ecs_strbuf_appendch(buf, '\\');
+                }
+                ecs_strbuf_appendch(buf, *ch);
+            }
             ecs_strbuf_appendch(buf, ';');
         }
     }

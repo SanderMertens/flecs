@@ -2162,6 +2162,7 @@ void Error_call_literal(void);
 void Error_fn_body_scope_too_deep(void);
 void Error_nested_script_too_deep(void);
 void Error_expr_freed_on_parse_error(void);
+void Error_nested_script_w_escaped_using(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -13527,6 +13528,10 @@ bake_test_case Error_testcases[] = {
     {
         "expr_freed_on_parse_error",
         Error_expr_freed_on_parse_error
+    },
+    {
+        "nested_script_w_escaped_using",
+        Error_nested_script_w_escaped_using
     }
 };
 
@@ -24882,7 +24887,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        262,
+        263,
         Error_testcases,
         1,
         Error_params
