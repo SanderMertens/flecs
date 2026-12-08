@@ -578,6 +578,7 @@ void Rest_script_error(void);
 void Rest_script_error_new_script_deferred(void);
 void Rest_script_update(void);
 void Rest_script_update_w_body(void);
+void Rest_put_entity_invalid_id(void);
 void Rest_script_update_new_script(void);
 void Rest_import_rest_after_mini(void);
 void Rest_get_pipeline_stats_after_delete_system(void);
@@ -703,6 +704,7 @@ void Rest_query_not_scope_this_entity_then_this_term(void);
 void Rest_shell_add_childof_cycle(void);
 void Rest_call_function_without_return_type(void);
 void Rest_query_member_term_non_entity_value_as_var(void);
+void Rest_put_entity_wildcard_parent(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2937,6 +2939,10 @@ bake_test_case Rest_testcases[] = {
         Rest_script_update_w_body
     },
     {
+        "put_entity_invalid_id",
+        Rest_put_entity_invalid_id
+    },
+    {
         "script_update_new_script",
         Rest_script_update_new_script
     },
@@ -3435,6 +3441,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_member_term_non_entity_value_as_var",
         Rest_query_member_term_non_entity_value_as_var
+    },
+    {
+        "put_entity_wildcard_parent",
+        Rest_put_entity_wildcard_parent
     }
 };
 
@@ -3919,7 +3929,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        157,
+        159,
         Rest_testcases
     },
     {

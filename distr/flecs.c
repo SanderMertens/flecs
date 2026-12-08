@@ -28703,6 +28703,20 @@ static bool flecs_rest_get_entity(
     return true;
 }
 
+static ecs_entity_t flecs_rest_new_entity(
+    ecs_world_t *world,
+    ecs_http_reply_t *reply,
+    const char *path)
+{
+    ecs_entity_t result = ecs_entity(world, { .name = path, .sep = "/" });
+    if (!result) {
+        flecs_reply_error(reply, "invalid entity path '%s'", path);
+        reply->code = 400;
+    }
+
+    return result;
+}
+
 static bool flecs_rest_put_entity(
     ecs_world_t *world,
     ecs_http_reply_t *reply,
@@ -28710,15 +28724,8 @@ static bool flecs_rest_put_entity(
 {
     ecs_dbg_2("rest: create entity '%s'", path);
 
-    ecs_entity_t result = ecs_entity(world, {
-        .name = path,
-        .sep = "/"
-    });
-
+    ecs_entity_t result = flecs_rest_new_entity(world, reply, path);
     if (!result) {
-        ecs_dbg_2("rest: failed to create entity '%s'", path);
-        flecs_reply_error(reply, "failed to create entity '%s'", path);
-        reply->code = 500;
         return true;
     }
 
@@ -29012,10 +29019,8 @@ static bool flecs_rest_script(
          * populated by the failed lookup, as the request itself is valid. */
         ecs_strbuf_reset(&reply->body);
         reply->code = 200;
-        script = ecs_entity(world, { .name = path, .sep = "/" });
+        script = flecs_rest_new_entity(world, reply, path);
         if (!script) {
-            flecs_reply_error(reply, "invalid script name '%s'", path);
-            reply->code = 400;
             return true;
         }
     }

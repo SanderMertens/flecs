@@ -628,6 +628,7 @@
                 "script_error_new_script_deferred",
                 "script_update",
                 "script_update_w_body",
+                "put_entity_invalid_id",
                 "script_update_new_script",
                 "import_rest_after_mini",
                 "get_pipeline_stats_after_delete_system",
@@ -752,7 +753,8 @@
                 "query_not_scope_this_entity_then_this_term",
                 "shell_add_childof_cycle",
                 "call_function_without_return_type",
-                "query_member_term_non_entity_value_as_var"
+                "query_member_term_non_entity_value_as_var",
+                "put_entity_wildcard_parent"
             ]
         }, {
             "id": "Metrics",
