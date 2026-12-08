@@ -84933,7 +84933,7 @@ static void flecs_query_set_op_kind(
     } else if (term->flags_ & EcsTermDontFragment) {
         if (op->kind == EcsQueryAnd) {
             op->kind = EcsQuerySparse;
-            if (term->oper == EcsNot) {
+            if (term->oper == EcsNot && ECS_TERM_REF_ID(&term->src) != EcsWildcard) {
                 op->kind = EcsQuerySparseNot;
             }
         } else {
