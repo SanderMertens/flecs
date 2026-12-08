@@ -10625,3 +10625,28 @@ void AsyncBlock_error_assign_unresolved_entity(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_error_await_deleted_event(void) {
+    test_quarantine("9 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = "event E(x: i32)"
+    });
+    test_assert(s != 0);
+
+    ecs_script_t *script = ecs_script_parse(world, NULL,
+        "async { const v = await E }", NULL, NULL);
+    test_assert(script != NULL);
+    test_assert(ecs_script_eval(script, NULL, NULL) == 0);
+
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, NULL, NULL) != 0);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+}
