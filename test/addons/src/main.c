@@ -640,6 +640,7 @@ void Rest_shell_script_sync_deleted_component(void);
 void Rest_query_or_component_then_tag(void);
 void Rest_shell_input_state_removed(void);
 void Rest_query_and_from_component(void);
+void Rest_command_schema_type_wo_kind_component(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3120,6 +3121,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_and_from_component",
         Rest_query_and_from_component
+    },
+    {
+        "command_schema_type_wo_kind_component",
+        Rest_command_schema_type_wo_kind_component
     }
 };
 
@@ -3604,7 +3609,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        95,
+        96,
         Rest_testcases
     },
     {

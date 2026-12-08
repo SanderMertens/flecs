@@ -17516,8 +17516,8 @@ extern "C" {
 
 #define FLECS_SCRIPT_FUNCTION_ARGS_MAX (16)
 
-/* Must be the same as EcsPrimitiveKindLast */
-#define FLECS_SCRIPT_VECTOR_FUNCTION_COUNT (18)
+/* Must be the same as EcsPrimitiveKindLast + 1 */
+#define FLECS_SCRIPT_VECTOR_FUNCTION_COUNT (19)
 
 FLECS_API
 extern ECS_COMPONENT_DECLARE(EcsScript);

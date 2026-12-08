@@ -6413,3 +6413,13 @@ void Toggle_this_toggle_w_not_this_target_set_var(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Toggle_toggle_var_src_w_childof(void) {
+}
+
+void Toggle_toggle_wildcard_src(void) {
+}
+
+void Toggle_toggle_any_src(void) {
+}
+

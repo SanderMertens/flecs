@@ -122,3 +122,21 @@ void VectorTypes_remove_struct_used_in_vector(void) {
     test_expect_abort();
     ecs_remove(world, t, EcsStruct);
 }
+
+void VectorTypes_remove_vector_type_to_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Vec" }),
+        .type = ecs_id(ecs_f32_t)
+    });
+
+    ecs_remove(world, t, EcsVector);
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_type_to_script(world, t) == NULL);
+
+    ecs_fini(world);
+}
