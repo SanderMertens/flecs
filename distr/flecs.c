@@ -140005,6 +140005,9 @@ static void flecs_script_template_on_remove(
     for (i = 0; i < it->count; i ++) {
         ecs_remove_pair(world, it->entities[i],
             EcsScriptTemplatePending, removed);
+        if (template->muts.type) {
+            ecs_remove_id(world, it->entities[i], template->muts.type);
+        }
     }
 
     ecs_entity_t template_entity = removed;

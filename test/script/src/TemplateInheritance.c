@@ -3733,3 +3733,93 @@ void TemplateInheritance_derived_refers_to_base_child(void) {
 
     ecs_fini(world);
 }
+
+void TemplateInheritance_template_switch_base_async_assigns_mut_of_new_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_os_zeromem(ti_futures);
+    ecs_os_zeromem(ti_args);
+    ecs_os_zeromem(ti_entities);
+    ti_future_count = 0;
+    ti_cancel_count = 0;
+
+    ecs_async_function(world, {
+        .name = "fetch",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"v", ecs_id(ecs_i32_t)}},
+        .callback = ti_fetch_callback,
+        .cancel = ti_cancel_callback
+    });
+
+    ecs_entity_t config = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Config" }),
+        .members = {
+            {"flag", ecs_id(ecs_bool_t)}
+        }
+    });
+
+    bool flag = false;
+    ecs_set_id(world, config, config, sizeof(flag), &flag);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = HEAD "struct Position(x: f32, y: f32)"
+            LINE "template Base {"
+            LINE "  mut m: i32 = 0"
+            LINE "  async {"
+            LINE "    const r = await fetch(1)"
+            LINE "    m = r"
+            LINE "  }"
+            LINE "}"
+            LINE "template A : Base {"
+            LINE "  child { Position: {m, 0} }"
+            LINE "}"
+            LINE "template B : Base {"
+            LINE "  child { Position: {m, 1} }"
+            LINE "}"
+            LINE "const cfg = Config[Config]"
+            LINE "if cfg.flag {"
+            LINE "  B x()"
+            LINE "} else {"
+            LINE "  A x()"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    ecs_entity_t a_mut = ecs_lookup(world, "A.mut");
+    test_assert(a_mut != 0);
+    ecs_entity_t x = ecs_lookup(world, "x");
+    test_assert(x != 0);
+    test_assert(ecs_has_id(world, x, a_mut));
+
+    test_int(ecs_script_tasks_progress(world), 1);
+    test_int(ti_future_count, 1);
+
+    flag = true;
+    ecs_set_id(world, config, config, sizeof(flag), &flag);
+    test_assert(ecs_lookup(world, "x") == x);
+    test_assert(!ecs_has_id(world, x, a_mut));
+    test_int(ti_cancel_count, 1);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+    test_int(ti_future_count, 2);
+
+    ecs_value_t v = ecs_value(ecs_i32_t, {7});
+    test_int(ecs_script_future_resolve(ti_futures[1], &v), 0);
+    ecs_script_future_release(ti_futures[1]);
+    test_int(ecs_script_tasks_progress(world), 1);
+
+    ecs_entity_t child = ecs_lookup(world, "x.child");
+    test_assert(child != 0);
+    const PositionBase *p = ecs_get_id(world, child, position);
+    test_assert(p != NULL);
+    test_flt(p->x, 7);
+    test_flt(p->y, 1);
+
+    ecs_fini(world);
+}
