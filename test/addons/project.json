@@ -727,7 +727,8 @@
                 "shell_get_copy_illegal_component",
                 "put_component_value_poly_copy",
                 "shell_session_parent_deleted",
-                "put_component_opaque_array_elem_out_of_bounds"
+                "put_component_opaque_array_elem_out_of_bounds",
+                "query_not_dont_fragment_wildcard_src"
             ]
         }, {
             "id": "Metrics",

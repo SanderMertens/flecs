@@ -2580,6 +2580,7 @@ void DontFragment_any_entity_w_dont_fragment(void);
 void DontFragment_this_self_up_pair_wildcard_inherit(void);
 void DontFragment_this_self_up_pair_tgt_var_inherit(void);
 void DontFragment_this_sparse_iter_fini_before_next(void);
+void DontFragment_1_wildcard_src_sparse_not(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -13233,6 +13234,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_sparse_iter_fini_before_next",
         DontFragment_this_sparse_iter_fini_before_next
+    },
+    {
+        "1_wildcard_src_sparse_not",
+        DontFragment_1_wildcard_src_sparse_not
     }
 };
 
@@ -15530,7 +15535,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        166,
+        167,
         DontFragment_testcases,
         1,
         DontFragment_params

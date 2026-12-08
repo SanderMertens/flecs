@@ -2665,7 +2665,8 @@
                 "any_entity_w_dont_fragment",
                 "this_self_up_pair_wildcard_inherit",
                 "this_self_up_pair_tgt_var_inherit",
-                "this_sparse_iter_fini_before_next"
+                "this_sparse_iter_fini_before_next",
+                "1_wildcard_src_sparse_not"
             ]
         }, {
             "id": "NonFragmentingChildOf",
