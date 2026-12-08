@@ -358,43 +358,30 @@ static void flecs_component_record_check_constraints(
     (void)tgt;
 
 #ifdef FLECS_DEBUG
-    if (ECS_HAS_ID_FLAG(cr->id, PAIR) && !ECS_IS_PAIR(cr->id)) {
+    /* Internal flag records use (EcsFlag, X). These should not be
+     * validated as regular relationship/target pairs. */
+    if (ECS_IS_PAIR(cr->id) && rel == EcsFlag) {
         return;
     }
 
-    if (ECS_IS_PAIR(cr->id)) {
-        /* Internal flag records use (EcsFlag, X). These should not be
-         * validated as regular relationship/target pairs. */
-        if (rel == EcsFlag) {
-            return;
-        }
+    char *violation = flecs_constraint_traits_violation(world, cr->id);
+    ecs_check(!violation, ECS_CONSTRAINT_VIOLATED, "%s", violation);
 
-#ifdef FLECS_CONSTRAINT_TRAITS
-        if (flecs_check_constraint_traits(world, cr, rel, tgt)) {
-            goto error;
-        }
-#endif
-
-        if (tgt && !ecs_id_is_wildcard(tgt)) {
-            if (rel == EcsIsA) {
-                if (flecs_component_is_trait_locked(world, tgt)) {
-                    if (!ecs_has_id(world, tgt, EcsInheritable) && !ecs_has_pair(world, tgt, EcsIsA, EcsWildcard)) {
-                        ecs_throw(ECS_INVALID_OPERATION, 
-                            "cannot add '(IsA, %s)': '%s' is already queried for",
-                                    flecs_errstr(ecs_get_path(world, tgt)),
-                                    flecs_errstr_1(ecs_get_path(world, tgt)));
-                    }
+    if (tgt && !ecs_id_is_wildcard(tgt)) {
+        if (rel == EcsIsA) {
+            if (flecs_component_is_trait_locked(world, tgt)) {
+                if (!ecs_has_id(world, tgt, EcsInheritable) && !ecs_has_pair(world, tgt, EcsIsA, EcsWildcard)) {
+                    ecs_throw(ECS_INVALID_OPERATION,
+                        "cannot add '(IsA, %s)': '%s' is already queried for",
+                                flecs_errstr(ecs_get_path(world, tgt)),
+                                flecs_errstr_1(ecs_get_path(world, tgt)));
                 }
             }
         }
-#ifdef FLECS_CONSTRAINT_TRAITS
-    } else if (flecs_check_constraint_traits(world, cr, rel, tgt)) {
-        goto error;
-#endif
     }
 
 error:
-    return;
+    ecs_os_free(violation);
 #endif
 }
 

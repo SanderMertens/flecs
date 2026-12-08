@@ -117,11 +117,30 @@ void flecs_script_with_set_count(
         ecs_script_with_value_t, count);
 }
 
+static int flecs_script_check_id(
+    ecs_script_eval_visitor_t *v,
+    const void *node,
+    ecs_id_t id)
+{
+    char *violation = flecs_constraint_traits_violation(v->world, id);
+    if (violation) {
+        flecs_script_eval_error(v, node, "%s", violation);
+        ecs_os_free(violation);
+        return -1;
+    }
+
+    return 0;
+}
+
 const ecs_type_info_t* flecs_script_get_type_info(
     ecs_script_eval_visitor_t *v,
     const void *node,
     ecs_id_t id)
 {
+    if (flecs_script_check_id(v, node, id)) {
+        return NULL;
+    }
+
     ecs_component_record_t *cr = flecs_components_ensure(v->world, id);
     if (!cr) {
         goto error;
@@ -1114,6 +1133,10 @@ int flecs_script_eval_entity_enter_w_name(
             goto error;
         }
 
+        if (flecs_script_check_id(v, node, state->eval_kind)) {
+            goto error;
+        }
+
         flecs_script_add_entity_kind(
             v, state->eval, state->eval_kind, node->kind_w_expr);
     }
@@ -1365,6 +1388,10 @@ int flecs_script_eval_tag_id(
         !ecs_is_alive(v->world, id))
     {
         flecs_script_eval_interface_id(v, node, &node->id, &id);
+        return -1;
+    }
+
+    if (flecs_script_check_id(v, node, id)) {
         return -1;
     }
 
@@ -1647,6 +1674,10 @@ int flecs_script_eval_with_tag_id(
     const ecs_script_tag_t *node,
     ecs_id_t id)
 {
+    if (flecs_script_check_id(v, node, id)) {
+        return -1;
+    }
+
     if (node->id.interface && v->id_ref && v->id_ref->ptr) {
         const ecs_type_info_t *ti = flecs_script_get_type_info(v, node, id);
         if (!ti) {

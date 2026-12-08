@@ -860,6 +860,7 @@ void Eval_script_update_not_alive_instance(void);
 void Eval_script_init_wo_code(void);
 void Eval_component_larger_than_stack(void);
 void Eval_set_component_size_in_use(void);
+void Eval_add_relationship_as_tag(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8375,6 +8376,10 @@ bake_test_case Eval_testcases[] = {
     {
         "set_component_size_in_use",
         Eval_set_component_size_in_use
+    },
+    {
+        "add_relationship_as_tag",
+        Eval_add_relationship_as_tag
     }
 };
 
@@ -24676,7 +24681,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        850,
+        851,
         Eval_testcases,
         1,
         Eval_params

@@ -146,8 +146,11 @@ static int32_t flecs_irc_id(
         id->first_sp != -1 || id->second_sp != -1 || !id->eval;
 
     if (!desc->dynamic && id->eval && is_component) {
-        ecs_component_record_t *cr = flecs_components_ensure(
+        char *violation = flecs_constraint_traits_violation(
             c->world, id->eval);
+        ecs_component_record_t *cr = violation ? NULL :
+            flecs_components_ensure(c->world, id->eval);
+        ecs_os_free(violation);
         if (cr && cr->type_info) {
             desc->ti = cr->type_info;
             desc->needs_set = desc->ti->hooks.on_replace != NULL;
