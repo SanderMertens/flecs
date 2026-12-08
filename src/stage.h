@@ -41,6 +41,10 @@ struct ecs_stage_t {
     ecs_commands_t cmd_root;
     const ecs_stage_ensure_t *ensure_add;
 
+    /* Entity for which OnAdd(Parent) already forwarded OnAdd(ChildOf) in the
+     * current command batch. OnSet(Parent) must not forward again (#2465). */
+    ecs_entity_t no_parent_onset_fwd;
+
     /* Thread context */
     ecs_world_t *thread_ctx;         /* Points to stage when used as a thread stage */
     ecs_world_t *world;              /* Reference to world */

@@ -825,6 +825,7 @@ extern "C" {
 #define EcsEventTableOnly              (1u << 20u) /* Table event (no data, same as iter flags). */
 #define EcsEventNoOnSet                (1u << 16u) /* Don't emit OnSet for inherited IDs. */
 #define EcsEventLifecycle              (1u << 23u)
+#define EcsEventSameId                 (1u << 24u) /* Reuse the current world event id (for forwarded events). */
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Query flags (used by ecs_query_t::flags)

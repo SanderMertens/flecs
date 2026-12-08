@@ -1313,3 +1313,76 @@ void Monitor_not_only_w_run_bypass_query(void) {
 
     ecs_fini(world);
 }
+
+
+static void Monitor_dummy(ecs_iter_t *it) {
+    (void)it;
+}
+
+static void Monitor_record_on_add(ecs_iter_t *it) {
+    if (it->event != EcsOnAdd) {
+        return;
+    }
+    Monitor_record_events(it);
+}
+
+void Monitor_deferred_parent_w_observed_component_one_childof_monitor(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsMonitor },
+        .callback = Monitor_record_on_add,
+        .ctx = &ctx
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = Monitor_dummy
+    });
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_entity_t child = ecs_new_w_parent(stage, parent, NULL);
+    ecs_set(stage, child, Position, {1, 2});
+    ecs_merge(stage);
+
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], child);
+
+    ecs_fini(world);
+}
+
+void Monitor_deferred_parent_monitor_w_component_one_on_add(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { ecs_id(Position) },
+            { ecs_pair(EcsChildOf, EcsWildcard) }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_on_add,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_entity_t child = ecs_new_w_parent(stage, parent, NULL);
+    ecs_set(stage, child, Position, {1, 2});
+    ecs_merge(stage);
+
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], child);
+
+    ecs_fini(world);
+}

@@ -2775,7 +2775,10 @@
                 "not_term_on_remove_other_entity_matches_dont_fragment",
                 "on_add_dont_fragment_rel_w_var_target",
                 "up_observer_propagated_other_rel_restores_state",
-                "emit_parent_component_whole_table"
+                "emit_parent_component_whole_table",
+                "deferred_parent_w_observed_component_one_childof_on_add",
+                "deferred_parent_no_component_observer_one_childof_on_add",
+                "deferred_reparent_w_observed_component_one_childof_on_add"
             ]
         }, {
             "id": "ObserverOnSet",
@@ -2914,7 +2917,9 @@
                 "delete_pair_target_in_use",
                 "dont_keep_alive_delete_pair_target",
                 "dont_keep_alive_single_term_delete_target",
-                "not_only_w_run_bypass_query"
+                "not_only_w_run_bypass_query",
+                "deferred_parent_w_observed_component_one_childof_monitor",
+                "deferred_parent_monitor_w_component_one_on_add"
             ]
         }, {
             "id": "Prefab",
