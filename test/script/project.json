@@ -867,7 +867,8 @@
                 "script_init_wo_code",
                 "component_larger_than_stack",
                 "set_component_size_in_use",
-                "add_relationship_as_tag"
+                "add_relationship_as_tag",
+                "eval_function_deleted_after_parse"
             ]
         }, {
             "id": "Collection",

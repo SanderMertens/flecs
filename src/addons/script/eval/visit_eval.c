@@ -2180,8 +2180,8 @@ void flecs_script_user_function_callback(
     flecs_stage_from_world(&real_world);
 
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    const EcsScriptFunction *fcomp = ecs_get(
-        real_world, ctx->function, EcsScriptFunction);
+    const EcsScriptFunction *fcomp = ecs_is_alive(real_world, ctx->function)
+        ? ecs_get(real_world, ctx->function, EcsScriptFunction) : NULL;
     if (!fcomp || !fcomp->binding_ctx) {
         ecs_err("script function entity is missing binding context");
         runtime->error = true;
