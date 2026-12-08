@@ -4581,6 +4581,12 @@ int flecs_expr_visit_type(
             }
 
             node->type_info = ecs_get_type_info(script->world, node->type);
+            if (!node->type_info) {
+                flecs_expr_visit_error(script, node, "'%s' is not a type",
+                    flecs_errstr(ecs_get_path(script->world, node->type)));
+                return -1;
+            }
+
             return 0;
         }
     }
