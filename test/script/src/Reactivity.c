@@ -6048,7 +6048,7 @@ void Reactivity_component_ref_via_loop_var_entity_is_reactive(void) {
     ecs_fini(world);
 }
 
-void Reactivity_for_keyed_does_not_reorder_children(void) {
+void Reactivity_for_keyed_reorders_children(void) {
     typedef struct {
         ecs_i32_t values[4];
         ecs_i32_t count;
@@ -6107,19 +6107,24 @@ void Reactivity_for_keyed_does_not_reorder_children(void) {
         ecs_entities_t children = ecs_get_ordered_children(world, list);
         test_int(children.count, 4);
         test_uint(children.ids[0], r1);
-        test_uint(children.ids[1], r2);
-        test_uint(children.ids[2], r3);
-        test_uint(children.ids[3], r9);
+        test_uint(children.ids[1], r9);
+        test_uint(children.ids[2], r2);
+        test_uint(children.ids[3], r3);
     }
 
     ecs_set_id(world, source, ids, sizeof(Ids), &(Ids){{3, 2, 1, 9}, 4});
 
+    test_uint(ecs_lookup(world, "list.r1"), r1);
+    test_uint(ecs_lookup(world, "list.r2"), r2);
+    test_uint(ecs_lookup(world, "list.r3"), r3);
+    test_uint(ecs_lookup(world, "list.r9"), r9);
+
     {
         ecs_entities_t children = ecs_get_ordered_children(world, list);
         test_int(children.count, 4);
-        test_uint(children.ids[0], r1);
+        test_uint(children.ids[0], r3);
         test_uint(children.ids[1], r2);
-        test_uint(children.ids[2], r3);
+        test_uint(children.ids[2], r1);
         test_uint(children.ids[3], r9);
     }
 
@@ -13152,6 +13157,1082 @@ void Reactivity_script_update_w_changed_type_resets_export_mut_value(void) {
     ecs_value_t value = ecs_mut_var_get(world, age);
     test_uint(value.type, ecs_id(ecs_i32_t));
     test_int(*(ecs_i32_t*)value.ptr, 10);
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_named_children(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    typedef struct {
+        ecs_string_t value;
+    } Text;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Table {"
+            LINE "  mut rows: RowData[] = []"
+            LINE "  for row in rows {"
+            LINE "    \"r{row.id}\" {"
+            LINE "      _ { Text: {\"{row.id}\"} }"
+            LINE "      _ { Text: {row.label} }"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "Table app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+    test_int(ecs_get_type_info(world, mut)->size, ECS_SIZEOF(ecs_vec_t));
+    ecs_add_id(world, app, EcsOrderedChildren);
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 1000);
+    for (int32_t i = 0; i < 1000; i ++) {
+        RowData *row = ecs_vec_append_t(NULL, &rows, RowData);
+        row->id = i + 1;
+        row->label = ECS_CONST_CAST(char*, "label");
+    }
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    ecs_entity_t before[1000];
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            char name[16];
+            ecs_os_snprintf(name, sizeof(name), "r%d", i + 1);
+            test_str(ecs_get_name(world, children.ids[i]), name);
+            before[i] = children.ids[i];
+        }
+    }
+
+    RowData *elems = ecs_vec_first_t(&rows, RowData);
+    RowData tmp = elems[1];
+    elems[1] = elems[998];
+    elems[998] = tmp;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            int32_t expect = i == 1 ? 998 : i == 998 ? 1 : i;
+            char name[16];
+            ecs_os_snprintf(name, sizeof(name), "r%d", expect + 1);
+            test_str(ecs_get_name(world, children.ids[i]), name);
+            test_uint(children.ids[i], before[expect]);
+        }
+    }
+
+    {
+        ecs_entity_t r999 = ecs_lookup(world, "app.r999");
+        test_uint(r999, before[998]);
+        ecs_entity_t cells[2];
+        int32_t count = 0;
+        ecs_iter_t it = ecs_children(world, r999);
+        while (ecs_children_next(&it)) {
+            for (int32_t i = 0; i < it.count; i ++) {
+                test_assert(count < 2);
+                cells[count ++] = it.entities[i];
+            }
+        }
+        test_int(count, 2);
+        const Text *t0 = ecs_get_id(world, cells[0], text);
+        const Text *t1 = ecs_get_id(world, cells[1], text);
+        test_assert(t0 != NULL);
+        test_assert(t1 != NULL);
+        test_str(t0->value, "999");
+        test_str(t1->value, "label");
+    }
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_anonymous_children(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    typedef struct {
+        ecs_i32_t value;
+    } Value;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t value = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Value" }),
+        .members = {
+            {"value", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Table {"
+            LINE "  mut rows: RowData[] = []"
+            LINE "  flecs.core.OrderedChildren"
+            LINE "  for row in rows {"
+            LINE "    _ {"
+            LINE "      Value: {row.id}"
+            LINE "      _ { Value: {row.id * 10} }"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "Table app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+    test_assert(ecs_has_id(world, app, EcsOrderedChildren));
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 1000);
+    for (int32_t i = 0; i < 1000; i ++) {
+        RowData *row = ecs_vec_append_t(NULL, &rows, RowData);
+        row->id = i + 1;
+        row->label = ECS_CONST_CAST(char*, "label");
+    }
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    ecs_entity_t before[1000];
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            const Value *v = ecs_get_id(world, children.ids[i], value);
+            test_assert(v != NULL);
+            test_int(v->value, i + 1);
+            before[i] = children.ids[i];
+        }
+    }
+
+    RowData *elems = ecs_vec_first_t(&rows, RowData);
+    RowData tmp = elems[1];
+    elems[1] = elems[998];
+    elems[998] = tmp;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            int32_t expect = i == 1 ? 998 : i == 998 ? 1 : i;
+            const Value *v = ecs_get_id(world, children.ids[i], value);
+            test_assert(v != NULL);
+            test_int(v->value, expect + 1);
+            test_uint(children.ids[i], before[i]);
+        }
+
+        ecs_entity_t cell = 0;
+        ecs_iter_t it = ecs_children(world, children.ids[1]);
+        while (ecs_children_next(&it)) {
+            test_int(it.count, 1);
+            cell = it.entities[0];
+        }
+        test_assert(cell != 0);
+        const Value *v = ecs_get_id(world, cell, value);
+        test_assert(v != NULL);
+        test_int(v->value, 9990);
+    }
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_w_static_siblings(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Table {"
+            LINE "  mut rows: RowData[] = [{1, \"a\"}, {2, \"b\"}, {3, \"c\"}]"
+            LINE "  flecs.core.OrderedChildren"
+            LINE "  header {}"
+            LINE "  for row in rows {"
+            LINE "    \"r{row.id}\" {}"
+            LINE "  }"
+            LINE "  footer {}"
+            LINE "}"
+            LINE "Table app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+
+    ecs_entity_t header = ecs_lookup(world, "app.header");
+    ecs_entity_t footer = ecs_lookup(world, "app.footer");
+    ecs_entity_t r1 = ecs_lookup(world, "app.r1");
+    ecs_entity_t r2 = ecs_lookup(world, "app.r2");
+    ecs_entity_t r3 = ecs_lookup(world, "app.r3");
+    test_assert(header != 0);
+    test_assert(footer != 0);
+    test_assert(r1 != 0);
+    test_assert(r2 != 0);
+    test_assert(r3 != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 5);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], r1);
+        test_uint(children.ids[2], r2);
+        test_uint(children.ids[3], r3);
+        test_uint(children.ids[4], footer);
+    }
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 4);
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){3, ECS_CONST_CAST(char*, "c")};
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){2, ECS_CONST_CAST(char*, "b")};
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){1, ECS_CONST_CAST(char*, "a")};
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 5);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], r3);
+        test_uint(children.ids[2], r2);
+        test_uint(children.ids[3], r1);
+        test_uint(children.ids[4], footer);
+    }
+
+    ecs_vec_get_t(&rows, RowData, 2)[0] =
+        (RowData){4, ECS_CONST_CAST(char*, "d")};
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){1, ECS_CONST_CAST(char*, "a")};
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    ecs_entity_t r4 = ecs_lookup(world, "app.r4");
+    test_assert(r4 != 0);
+    test_uint(ecs_lookup(world, "app.r1"), r1);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 6);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], r3);
+        test_uint(children.ids[2], r2);
+        test_uint(children.ids[3], r4);
+        test_uint(children.ids[4], r1);
+        test_uint(children.ids[5], footer);
+    }
+
+    ecs_vec_remove_ordered_t(&rows, RowData, 1);
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    test_assert(!ecs_is_alive(world, r2));
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 5);
+        test_uint(children.ids[0], header);
+        test_uint(children.ids[1], r3);
+        test_uint(children.ids[2], r4);
+        test_uint(children.ids[3], r1);
+        test_uint(children.ids[4], footer);
+    }
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_nested_for(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_i32_t shift;
+    } Item;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Item" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"shift", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template List {"
+            LINE "  mut items: Item[] = []"
+            LINE "  flecs.core.OrderedChildren"
+            LINE "  for item in items {"
+            LINE "    \"i{item.id}\" {"
+            LINE "      flecs.core.OrderedChildren"
+            LINE "      for j in 0..3 {"
+            LINE "        \"c{(j + item.shift) % 3}\" {}"
+            LINE "      }"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "List app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "List.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+
+    ecs_vec_t items;
+    ecs_vec_init_t(NULL, &items, Item, 3);
+    ecs_vec_append_t(NULL, &items, Item)[0] = (Item){1, 0};
+    ecs_vec_append_t(NULL, &items, Item)[0] = (Item){2, 0};
+    ecs_vec_append_t(NULL, &items, Item)[0] = (Item){3, 0};
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &items);
+
+    ecs_entity_t i1 = ecs_lookup(world, "app.i1");
+    ecs_entity_t i2 = ecs_lookup(world, "app.i2");
+    ecs_entity_t i3 = ecs_lookup(world, "app.i3");
+    test_assert(i1 != 0);
+    test_assert(i2 != 0);
+    test_assert(i3 != 0);
+
+    ecs_entity_t c0 = ecs_lookup(world, "app.i2.c0");
+    ecs_entity_t c1 = ecs_lookup(world, "app.i2.c1");
+    ecs_entity_t c2 = ecs_lookup(world, "app.i2.c2");
+    test_assert(c0 != 0);
+    test_assert(c1 != 0);
+    test_assert(c2 != 0);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, i2);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], c0);
+        test_uint(children.ids[1], c1);
+        test_uint(children.ids[2], c2);
+    }
+
+    ecs_vec_get_t(&items, Item, 0)[0] = (Item){3, 0};
+    ecs_vec_get_t(&items, Item, 1)[0] = (Item){2, 1};
+    ecs_vec_get_t(&items, Item, 2)[0] = (Item){1, 0};
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &items);
+
+    test_uint(ecs_lookup(world, "app.i1"), i1);
+    test_uint(ecs_lookup(world, "app.i2"), i2);
+    test_uint(ecs_lookup(world, "app.i3"), i3);
+    test_uint(ecs_lookup(world, "app.i2.c0"), c0);
+    test_uint(ecs_lookup(world, "app.i2.c1"), c1);
+    test_uint(ecs_lookup(world, "app.i2.c2"), c2);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], i3);
+        test_uint(children.ids[1], i2);
+        test_uint(children.ids[2], i1);
+    }
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, i2);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], c1);
+        test_uint(children.ids[1], c2);
+        test_uint(children.ids[2], c0);
+    }
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, i1);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], ecs_lookup(world, "app.i1.c0"));
+        test_uint(children.ids[1], ecs_lookup(world, "app.i1.c1"));
+        test_uint(children.ids[2], ecs_lookup(world, "app.i1.c2"));
+    }
+
+    ecs_vec_fini_t(NULL, &items, Item);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_nested_for_same_parent(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Table {"
+            LINE "  mut rows: RowData[] = []"
+            LINE "  flecs.core.OrderedChildren"
+            LINE "  for row in rows {"
+            LINE "    for k in 0..2 {"
+            LINE "      \"r{row.id}_{k}\" {}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "Table app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 3);
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){1, ECS_CONST_CAST(char*, "a")};
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){2, ECS_CONST_CAST(char*, "b")};
+    ecs_vec_append_t(NULL, &rows, RowData)[0] =
+        (RowData){3, ECS_CONST_CAST(char*, "c")};
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    const char *names[] = {"r1_0", "r1_1", "r2_0", "r2_1", "r3_0", "r3_1"};
+    ecs_entity_t e[6];
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 6);
+        for (int32_t i = 0; i < 6; i ++) {
+            test_str(ecs_get_name(world, children.ids[i]), names[i]);
+            e[i] = children.ids[i];
+        }
+    }
+
+    ecs_vec_get_t(&rows, RowData, 0)[0] =
+        (RowData){3, ECS_CONST_CAST(char*, "c")};
+    ecs_vec_get_t(&rows, RowData, 2)[0] =
+        (RowData){1, ECS_CONST_CAST(char*, "a")};
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 6);
+        test_uint(children.ids[0], e[4]);
+        test_uint(children.ids[1], e[5]);
+        test_uint(children.ids[2], e[2]);
+        test_uint(children.ids[3], e[3]);
+        test_uint(children.ids[4], e[0]);
+        test_uint(children.ids[5], e[1]);
+    }
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_template_instances(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    typedef struct {
+        ecs_string_t value;
+    } Text;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Row {"
+            LINE "  prop id: i32 = 0"
+            LINE "  prop label: string = \"\""
+            LINE "  _ { Text: {\"{id}\"} }"
+            LINE "  _ { Text: {label} }"
+            LINE "}"
+            LINE "template Table {"
+            LINE "  mut rows: RowData[] = []"
+            LINE "  for row in rows {"
+            LINE "    \"r{row.id}\" { Row: {id: row.id, label: row.label} }"
+            LINE "  }"
+            LINE "}"
+            LINE "Table app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+    ecs_add_id(world, app, EcsOrderedChildren);
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 1000);
+    for (int32_t i = 0; i < 1000; i ++) {
+        RowData *row = ecs_vec_append_t(NULL, &rows, RowData);
+        row->id = i + 1;
+        row->label = ECS_CONST_CAST(char*, "label");
+    }
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    ecs_entity_t before[1000];
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            char name[16];
+            ecs_os_snprintf(name, sizeof(name), "r%d", i + 1);
+            test_str(ecs_get_name(world, children.ids[i]), name);
+            before[i] = children.ids[i];
+        }
+    }
+
+    RowData *elems = ecs_vec_first_t(&rows, RowData);
+    RowData tmp = elems[1];
+    elems[1] = elems[998];
+    elems[998] = tmp;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            int32_t expect = i == 1 ? 998 : i == 998 ? 1 : i;
+            char name[16];
+            ecs_os_snprintf(name, sizeof(name), "r%d", expect + 1);
+            test_str(ecs_get_name(world, children.ids[i]), name);
+            test_uint(children.ids[i], before[expect]);
+        }
+    }
+
+    {
+        ecs_entity_t r999 = ecs_lookup(world, "app.r999");
+        test_uint(r999, before[998]);
+        int32_t count = 0;
+        bool found_id = false;
+        ecs_iter_t it = ecs_children(world, r999);
+        while (ecs_children_next(&it)) {
+            for (int32_t i = 0; i < it.count; i ++) {
+                const Text *t = ecs_get_id(world, it.entities[i], text);
+                test_assert(t != NULL);
+                if (!ecs_os_strcmp(t->value, "999")) {
+                    found_id = true;
+                }
+                count ++;
+            }
+        }
+        test_int(count, 2);
+        test_bool(found_id, true);
+    }
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_reorders_in_script_scope(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Table {"
+            LINE "  mut rows: RowData[] = []"
+            LINE "}"
+            LINE "template Row : parent Table {"
+            LINE "  prop id: i32 = 0"
+            LINE "  prop label: string = \"\""
+            LINE "  _ { Text: {\"{id}\"} }"
+            LINE "  _ { Text: {label} }"
+            LINE "}"
+            LINE "Table app {"
+            LINE "  for row in app[Table.mut].rows {"
+            LINE "    \"r{row.id}\" { Row: {id: row.id, label: row.label} }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+    ecs_add_id(world, app, EcsOrderedChildren);
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 1000);
+    for (int32_t i = 0; i < 1000; i ++) {
+        RowData *row = ecs_vec_append_t(NULL, &rows, RowData);
+        row->id = i + 1;
+        row->label = ECS_CONST_CAST(char*, "label");
+    }
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    ecs_entity_t before[1000];
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            char name[16];
+            ecs_os_snprintf(name, sizeof(name), "r%d", i + 1);
+            test_str(ecs_get_name(world, children.ids[i]), name);
+            before[i] = children.ids[i];
+        }
+    }
+
+    RowData *elems = ecs_vec_first_t(&rows, RowData);
+    RowData tmp = elems[1];
+    elems[1] = elems[998];
+    elems[998] = tmp;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, app);
+        test_int(children.count, 1000);
+        for (int32_t i = 0; i < 1000; i ++) {
+            int32_t expect = i == 1 ? 998 : i == 998 ? 1 : i;
+            char name[16];
+            ecs_os_snprintf(name, sizeof(name), "r%d", expect + 1);
+            test_str(ecs_get_name(world, children.ids[i]), name);
+            test_uint(children.ids[i], before[expect]);
+        }
+    }
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_for_swap_wo_ordered_children(void) {
+    typedef struct {
+        ecs_i32_t id;
+        ecs_string_t label;
+    } RowData;
+
+    typedef struct {
+        ecs_string_t value;
+    } Text;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowData" }),
+        .members = {
+            {"id", ecs_id(ecs_i32_t)},
+            {"label", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {
+            {"value", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "@tree ChildOf"
+            LINE "template Table {"
+            LINE "  mut rows: RowData[] = []"
+            LINE "  for row in rows {"
+            LINE "    \"r{row.id}\" { Text: {row.label} }"
+            LINE "  }"
+            LINE "}"
+            LINE "Table app"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t app = ecs_lookup(world, "app");
+    ecs_entity_t mut = ecs_lookup(world, "Table.mut");
+    test_assert(app != 0);
+    test_assert(mut != 0);
+
+    ecs_vec_t rows;
+    ecs_vec_init_t(NULL, &rows, RowData, 10);
+    for (int32_t i = 0; i < 10; i ++) {
+        RowData *row = ecs_vec_append_t(NULL, &rows, RowData);
+        row->id = i + 1;
+        row->label = ECS_CONST_CAST(char*, i == 1 ? "b" : i == 8 ? "i" : "x");
+    }
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    ecs_entity_t r2 = ecs_lookup(world, "app.r2");
+    ecs_entity_t r9 = ecs_lookup(world, "app.r9");
+    test_assert(r2 != 0);
+    test_assert(r9 != 0);
+    test_int(ecs_count_id(world, ecs_childof(app)), 10);
+
+    RowData *elems = ecs_vec_first_t(&rows, RowData);
+    RowData tmp = elems[1];
+    elems[1] = elems[8];
+    elems[8] = tmp;
+    ecs_set_id(world, app, mut, ECS_SIZEOF(ecs_vec_t), &rows);
+
+    test_assert(!ecs_has_id(world, app, EcsOrderedChildren));
+    test_uint(ecs_lookup(world, "app.r2"), r2);
+    test_uint(ecs_lookup(world, "app.r9"), r9);
+    test_int(ecs_count_id(world, ecs_childof(app)), 10);
+    test_str(ecs_get_id(world, r2, text) ?
+        ((const Text*)ecs_get_id(world, r2, text))->value : NULL, "b");
+    test_str(ecs_get_id(world, r9, text) ?
+        ((const Text*)ecs_get_id(world, r9, text))->value : NULL, "i");
+
+    ecs_vec_fini_t(NULL, &rows, RowData);
+    ecs_fini(world);
+}
+
+void Reactivity_template_more_than_64_consts_memoized(void) {
+    typedef struct {
+        ecs_i64_t value;
+    } Out;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t out = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Out" }),
+        .members = {
+            {"value", ecs_id(ecs_i64_t)}
+        }
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ out }},
+        .events = { EcsOnSet },
+        .callback = reactivity_const_on_set,
+        .ctx = &count
+    });
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_strbuf_appendstr(&buf, "template T {\n  mut heads: i64[] = [0");
+    for (int32_t i = 1; i < 100; i ++) {
+        ecs_strbuf_appendstr(&buf, ", 0");
+    }
+    ecs_strbuf_appendstr(&buf, "]\n  const mux = heads\n");
+    for (int32_t i = 0; i < 100; i ++) {
+        ecs_strbuf_append(&buf,
+            "  const s%d = mux[%d]\n"
+            "  const p%d = s%d + 1\n"
+            "  e%d { Out: {p%d} }\n", i, i, i, i, i, i);
+    }
+    ecs_strbuf_appendstr(&buf, "}\nT inst\n");
+    char *code = ecs_strbuf_get(&buf);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    ecs_os_free(code);
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    ecs_entity_t mut = ecs_lookup(world, "T.mut");
+    test_assert(inst != 0);
+    test_assert(mut != 0);
+    test_int(ecs_get_type_info(world, mut)->size, ECS_SIZEOF(ecs_vec_t));
+
+    ecs_entity_t e[100];
+    for (int32_t i = 0; i < 100; i ++) {
+        char name[16];
+        ecs_os_snprintf(name, sizeof(name), "inst.e%d", i);
+        e[i] = ecs_lookup(world, name);
+        test_assert(e[i] != 0);
+        const Out *o = ecs_get_id(world, e[i], out);
+        test_assert(o != NULL);
+        test_int(o->value, 1);
+    }
+
+    ecs_i64_t heads[100] = {0};
+    ecs_vec_t vec = { .array = heads, .count = 100, .size = 100 };
+    int32_t indices[] = {0, 1, 31, 62, 63, 64, 90, 99};
+    for (int32_t k = 0; k < 8; k ++) {
+        int32_t i = indices[k];
+        heads[i] = i + 10;
+        count = 0;
+        ecs_set_id(world, inst, mut, ECS_SIZEOF(ecs_vec_t), &vec);
+        test_int(count, 1);
+        const Out *o = ecs_get_id(world, e[i], out);
+        test_assert(o != NULL);
+        test_int(o->value, i + 11);
+    }
+
+    count = 0;
+    ecs_set_id(world, inst, mut, ECS_SIZEOF(ecs_vec_t), &vec);
+    test_int(count, 0);
+
+    for (int32_t i = 0; i < 100; i ++) {
+        const Out *o = ecs_get_id(world, e[i], out);
+        test_assert(o != NULL);
+        test_int(o->value, heads[i] + 1);
+    }
+
+    ecs_fini(world);
+}
+
+void Reactivity_template_more_than_64_consts_chain(void) {
+    typedef struct {
+        ecs_i64_t value;
+    } Out;
+
+    typedef struct {
+        ecs_i32_t a;
+        ecs_i32_t b;
+    } Muts;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t out = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Out" }),
+        .members = {
+            {"value", ecs_id(ecs_i64_t)}
+        }
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ out }},
+        .events = { EcsOnSet },
+        .callback = reactivity_const_on_set,
+        .ctx = &count
+    });
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_strbuf_appendstr(&buf,
+        "template T {\n  mut a: i32 = 0\n  mut b: i32 = 0\n");
+    for (int32_t i = 0; i < 70; i ++) {
+        ecs_strbuf_append(&buf, "  const pad%d = b + %d\n", i, i);
+    }
+    ecs_strbuf_appendstr(&buf,
+        "  const x = a % 2\n"
+        "  const y = x + 10\n"
+        "  ex { Out: {y} }\n"
+        "  const z = pad69 * 2\n"
+        "  ez { Out: {z} }\n"
+        "}\nT inst\n");
+    char *code = ecs_strbuf_get(&buf);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    ecs_os_free(code);
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    ecs_entity_t mut = ecs_lookup(world, "T.mut");
+    ecs_entity_t ex = ecs_lookup(world, "inst.ex");
+    ecs_entity_t ez = ecs_lookup(world, "inst.ez");
+    test_assert(inst != 0);
+    test_assert(mut != 0);
+    test_assert(ex != 0);
+    test_assert(ez != 0);
+    test_int(ecs_get_type_info(world, mut)->size, ECS_SIZEOF(Muts));
+
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 10);
+    test_int(((const Out*)ecs_get_id(world, ez, out))->value, 138);
+
+    count = 0;
+    ecs_set_id(world, inst, mut, ECS_SIZEOF(Muts), &(Muts){2, 0});
+    test_int(count, 0);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 10);
+
+    count = 0;
+    ecs_set_id(world, inst, mut, ECS_SIZEOF(Muts), &(Muts){3, 0});
+    test_int(count, 1);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 11);
+    test_int(((const Out*)ecs_get_id(world, ez, out))->value, 138);
+
+    count = 0;
+    ecs_set_id(world, inst, mut, ECS_SIZEOF(Muts), &(Muts){3, 1});
+    test_int(count, 1);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 11);
+    test_int(((const Out*)ecs_get_id(world, ez, out))->value, 140);
+
+    ecs_fini(world);
+}
+
+void Reactivity_more_than_64_consts_memoized(void) {
+    typedef struct {
+        ecs_i64_t value;
+    } Out;
+
+    typedef struct {
+        ecs_i32_t v;
+    } Value;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t out = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Out" }),
+        .members = {
+            {"value", ecs_id(ecs_i64_t)}
+        }
+    });
+
+    ecs_entity_t value = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Value" }),
+        .members = {
+            {"v", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_entity_t source_b = ecs_entity(world, { .name = "source_b" });
+    ecs_set_id(world, source, value, ECS_SIZEOF(Value), &(Value){0});
+    ecs_set_id(world, source_b, value, ECS_SIZEOF(Value), &(Value){0});
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ out }},
+        .events = { EcsOnSet },
+        .callback = reactivity_const_on_set,
+        .ctx = &count
+    });
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int32_t i = 0; i < 70; i ++) {
+        ecs_strbuf_append(&buf, "const pad%d = source_b[Value].v + %d\n", i, i);
+    }
+    ecs_strbuf_appendstr(&buf,
+        "const x = source[Value].v % 2\n"
+        "const y = x + 10\n"
+        "ex { Out: {y} }\n"
+        "const z = pad69 * 2\n"
+        "ez { Out: {z} }\n");
+    char *code = ecs_strbuf_get(&buf);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    ecs_os_free(code);
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t ex = ecs_lookup(world, "ex");
+    ecs_entity_t ez = ecs_lookup(world, "ez");
+    test_assert(ex != 0);
+    test_assert(ez != 0);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 10);
+    test_int(((const Out*)ecs_get_id(world, ez, out))->value, 138);
+
+    count = 0;
+    ecs_set_id(world, source, value, ECS_SIZEOF(Value), &(Value){2});
+    test_int(count, 0);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 10);
+
+    count = 0;
+    ecs_set_id(world, source, value, ECS_SIZEOF(Value), &(Value){3});
+    test_int(count, 1);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 11);
+    test_int(((const Out*)ecs_get_id(world, ez, out))->value, 138);
+
+    count = 0;
+    ecs_set_id(world, source_b, value, ECS_SIZEOF(Value), &(Value){1});
+    test_int(count, 1);
+    test_int(((const Out*)ecs_get_id(world, ex, out))->value, 11);
+    test_int(((const Out*)ecs_get_id(world, ez, out))->value, 140);
 
     ecs_fini(world);
 }

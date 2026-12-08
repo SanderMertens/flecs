@@ -13,11 +13,14 @@ FLECS_DBG_API extern int64_t ecs_block_allocator_free_count; /**< Block allocato
 FLECS_DBG_API extern int64_t ecs_stack_allocator_alloc_count; /**< Stack allocator allocation count. */
 FLECS_DBG_API extern int64_t ecs_stack_allocator_free_count; /**< Stack allocator free count. */
 
+#define FLECS_ALLOCATOR_SIZE_CACHE (32)
+
 /** General purpose allocator that manages block allocators for different sizes. */
 struct ecs_allocator_t {
 #ifndef FLECS_USE_OS_ALLOC
     ecs_block_allocator_t chunks; /**< Block allocator for chunk storage. */
     struct ecs_sparse_t sizes; /**< Sparse set mapping size to block allocator. */
+    ecs_block_allocator_t *size_cache[FLECS_ALLOCATOR_SIZE_CACHE]; /**< Block allocators for small sizes. */
 #else
     bool dummy; /**< Unused member for OS allocator fallback. */
 #endif

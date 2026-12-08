@@ -388,11 +388,575 @@ static void flecs_ir_scope_leave(
     v->scope_slot = frame->u.scope.state.scope_slot;
 }
 
+typedef struct flecs_ir_bulk_column_t {
+    ecs_id_t id;
+    const ecs_type_info_t *ti;
+    ecs_vec_t values;
+} flecs_ir_bulk_column_t;
+
+typedef struct flecs_ir_bulk_stmt_t {
+    const ecs_script_entity_t *node;
+    ecs_vec_t entities;
+    ecs_vec_t parents;
+    ecs_vec_t names;
+    ecs_vec_t set;
+    flecs_ir_bulk_column_t *columns;
+    int32_t column_count;
+    bool named;
+} flecs_ir_bulk_stmt_t;
+
+struct ecs_script_ir_bulk_t {
+    ecs_world_t *world;
+    ecs_entity_t parent;
+    ecs_entity_t body_template;
+    const ecs_script_ir_entry_t *entry;
+    flecs_ir_bulk_stmt_t *stmts;
+    int32_t stmt_count;
+    int32_t current;
+    int32_t depth;
+    ecs_script_ir_reg_t *name_reg;
+    ecs_map_t names;
+    int32_t pending;
+    int32_t users;
+    bool detached;
+};
+
+static void flecs_ir_bulk_fini(
+    ecs_script_ir_bulk_t *bulk)
+{
+    int32_t s, c, i;
+    for (s = 0; s < bulk->stmt_count; s ++) {
+        flecs_ir_bulk_stmt_t *stmt = &bulk->stmts[s];
+        char **names = ecs_vec_first(&stmt->names);
+        for (i = 0; i < ecs_vec_count(&stmt->names); i ++) {
+            ecs_os_free(names[i]);
+        }
+
+        for (c = 0; c < stmt->column_count; c ++) {
+            ecs_vec_fini(NULL, &stmt->columns[c].values,
+                stmt->columns[c].ti->size);
+        }
+
+        ecs_vec_fini_t(NULL, &stmt->entities, ecs_entity_t);
+        ecs_vec_fini_t(NULL, &stmt->parents, ecs_entity_t);
+        ecs_vec_fini_t(NULL, &stmt->names, char*);
+        ecs_vec_fini_t(NULL, &stmt->set, uint32_t);
+        ecs_os_free(stmt->columns);
+    }
+
+    ecs_map_fini(&bulk->names);
+    ecs_os_free(bulk->stmts);
+    ecs_os_free(bulk);
+}
+
+static bool flecs_ir_bulk_id_supported(
+    ecs_world_t *world,
+    ecs_id_t id)
+{
+    if (ECS_IS_PAIR(id)) {
+        ecs_entity_t first = ECS_PAIR_FIRST(id);
+        if (first == EcsIsA || first == EcsChildOf) {
+            return false;
+        }
+    } else if (ecs_has(world, id, EcsScript)) {
+        return false;
+    }
+
+    ecs_component_record_t *cr = flecs_components_ensure(world, id);
+    if (cr->flags & (EcsIdSparse|EcsIdDontFragment)) {
+        return false;
+    }
+
+    const ecs_type_info_t *ti = cr->type_info;
+    if (ti && ti->hooks.on_replace) {
+        return false;
+    }
+
+    return true;
+}
+
+static bool flecs_ir_bulk_supported(
+    const ecs_script_eval_visitor_t *v)
+{
+    return !ecs_is_stage(v->world) && !v->script_tag && v->parent &&
+        !ecs_vec_count(&v->r->with) && !ecs_vec_count(&v->r->annot) &&
+        v->entity && v->entity->node &&
+        v->entity->node->non_fragmenting_parent;
+}
+
+static ecs_script_ir_bulk_t* flecs_ir_bulk_new(
+    ecs_world_t *world,
+    const ecs_script_ir_op_t *ops,
+    int32_t pc,
+    int32_t stmt_count,
+    ecs_entity_t parent,
+    ecs_entity_t body_template)
+{
+    ecs_script_ir_bulk_t *bulk = ecs_os_calloc_t(ecs_script_ir_bulk_t);
+    bulk->world = world;
+    bulk->parent = parent;
+    bulk->body_template = body_template;
+    bulk->stmt_count = stmt_count;
+    bulk->current = -1;
+    bulk->depth = -1;
+    bulk->stmts = ecs_os_calloc_n(flecs_ir_bulk_stmt_t, stmt_count);
+    ecs_map_init(&bulk->names, NULL);
+
+    int32_t found = 0;
+    for (; found < stmt_count; pc ++) {
+        const ecs_script_ir_op_t *cur = &ops[pc];
+        if (cur->kind != EcsIrEntityEnter || cur->b < 0) {
+            continue;
+        }
+
+        const ecs_script_entity_t *node = cur->node;
+        flecs_ir_bulk_stmt_t *stmt = &bulk->stmts[cur->b];
+        stmt->node = node;
+        stmt->named = node->name || node->name_expr;
+        found ++;
+
+        const ecs_script_scope_t *scope = node->scope;
+        const ecs_id_t *ids = ecs_vec_first(&scope->components);
+        int32_t i, count = ecs_vec_count(&scope->components);
+        stmt->columns = count
+            ? ecs_os_calloc_n(flecs_ir_bulk_column_t, count) : NULL;
+        for (i = 0; i < count; i ++) {
+            if (!flecs_ir_bulk_id_supported(world, ids[i])) {
+                flecs_ir_bulk_fini(bulk);
+                return NULL;
+            }
+
+            const ecs_type_info_t *ti = ecs_get_type_info(world, ids[i]);
+            if (!ti || !ti->size) {
+                continue;
+            }
+
+            flecs_ir_bulk_column_t *column =
+                &stmt->columns[stmt->column_count ++];
+            column->id = ids[i];
+            column->ti = ti;
+        }
+    }
+
+    return bulk;
+}
+
+static ecs_script_ir_bulk_t* flecs_ir_bulk_init(
+    ecs_script_ir_vm_t *vm,
+    const ecs_script_ir_op_t *op,
+    int32_t pc)
+{
+    ecs_script_eval_visitor_t *v = &vm->v;
+    if (!flecs_ir_bulk_supported(v)) {
+        return NULL;
+    }
+
+    return flecs_ir_bulk_new(v->world, vm->ops, pc + 1, op->c, v->parent,
+        v->body_template);
+}
+
+static void flecs_ir_bulk_drop(
+    ecs_world_t *world,
+    flecs_ir_bulk_stmt_t *stmt,
+    ecs_map_t *dropped)
+{
+    ecs_entity_t *entities = ecs_vec_first(&stmt->entities);
+    ecs_entity_t *parents = ecs_vec_first(&stmt->parents);
+    char **names = ecs_vec_first(&stmt->names);
+    uint32_t *set = ecs_vec_first(&stmt->set);
+    int32_t i, c, count = ecs_vec_count(&stmt->entities), dst = 0;
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t parent = parents[i];
+        bool drop = ecs_map_get(dropped, parent) ||
+            !ecs_is_alive(world, parent);
+        if (drop) {
+            ecs_map_insert(dropped, entities[i], 1);
+            ecs_delete(world, entities[i]);
+            if (stmt->named) {
+                ecs_os_free(names[i]);
+            }
+        }
+
+        for (c = 0; c < stmt->column_count; c ++) {
+            flecs_ir_bulk_column_t *column = &stmt->columns[c];
+            const ecs_type_info_t *ti = column->ti;
+            void *src = ecs_vec_get(&column->values, ti->size, i);
+            if (drop) {
+                if (set[i] & (1u << c)) {
+                    flecs_type_info_dtor(src, 1, ti);
+                }
+            } else if (dst != i) {
+                ecs_os_memcpy(ecs_vec_get(&column->values, ti->size, dst),
+                    src, ti->size);
+            }
+        }
+
+        if (drop) {
+            continue;
+        }
+
+        if (dst != i) {
+            entities[dst] = entities[i];
+            parents[dst] = parents[i];
+            set[dst] = set[i];
+            if (stmt->named) {
+                names[dst] = names[i];
+            }
+        }
+
+        dst ++;
+    }
+
+    ecs_vec_set_count_t(NULL, &stmt->entities, ecs_entity_t, dst);
+    ecs_vec_set_count_t(NULL, &stmt->parents, ecs_entity_t, dst);
+    ecs_vec_set_count_t(NULL, &stmt->set, uint32_t, dst);
+    if (stmt->named) {
+        ecs_vec_set_count_t(NULL, &stmt->names, char*, dst);
+    }
+
+    for (c = 0; c < stmt->column_count; c ++) {
+        flecs_ir_bulk_column_t *column = &stmt->columns[c];
+        ecs_vec_set_count(NULL, &column->values, column->ti->size, dst);
+    }
+}
+
+static void flecs_ir_bulk_validate(
+    ecs_script_ir_bulk_t *bulk)
+{
+    ecs_world_t *world = bulk->world;
+    ecs_map_t dropped = {0};
+    int32_t s, i;
+    for (s = 0; s < bulk->stmt_count; s ++) {
+        flecs_ir_bulk_stmt_t *stmt = &bulk->stmts[s];
+        const ecs_entity_t *parents = ecs_vec_first(&stmt->parents);
+        int32_t count = ecs_vec_count(&stmt->parents);
+        ecs_entity_t last = 0;
+        for (i = 0; i < count; i ++) {
+            ecs_entity_t parent = parents[i];
+            if (parent == last) {
+                continue;
+            }
+
+            if ((ecs_map_is_init(&dropped) && ecs_map_get(&dropped, parent)) ||
+                !ecs_is_alive(world, parent))
+            {
+                break;
+            }
+
+            last = parent;
+        }
+
+        if (i == count) {
+            continue;
+        }
+
+        if (!ecs_map_is_init(&dropped)) {
+            ecs_map_init(&dropped, NULL);
+        }
+
+        flecs_ir_bulk_drop(world, stmt, &dropped);
+    }
+
+    if (ecs_map_is_init(&dropped)) {
+        ecs_map_fini(&dropped);
+    }
+}
+
+static void flecs_ir_bulk_flush(
+    ecs_script_ir_bulk_t *bulk)
+{
+    if (!bulk->pending) {
+        return;
+    }
+
+    ecs_world_t *world = bulk->world;
+    ecs_stage_t *stage = world->stages[0];
+    flecs_ir_bulk_validate(bulk);
+
+    int32_t s, c, i;
+    for (s = 0; s < bulk->stmt_count; s ++) {
+        flecs_ir_bulk_stmt_t *stmt = &bulk->stmts[s];
+        int32_t count = ecs_vec_count(&stmt->entities);
+        if (!count) {
+            continue;
+        }
+
+        const ecs_script_scope_t *scope = stmt->node->scope;
+        ecs_id_t ids[FLECS_ID_DESC_MAX + 1];
+        int32_t id_count = 0;
+        if (bulk->body_template) {
+            ids[id_count ++] = ecs_pair(EcsScriptTemplate, bulk->body_template);
+        }
+
+        int32_t component_count = ecs_vec_count(&scope->components);
+        ecs_assert(component_count <= FLECS_ID_DESC_MAX,
+            ECS_INTERNAL_ERROR, NULL);
+        if (component_count) {
+            ecs_os_memcpy_n(&ids[id_count], ecs_vec_first(&scope->components),
+                ecs_id_t, component_count);
+            id_count += component_count;
+        }
+
+        ecs_table_t *table = NULL;
+        int32_t row = flecs_bulk_new_w_parents(world,
+            ecs_vec_first(&stmt->entities), ecs_vec_first(&stmt->parents),
+            stmt->named ? ecs_vec_first(&stmt->names) : NULL, count,
+            ids, id_count, &table);
+        ecs_vec_clear(&stmt->names);
+
+        flecs_commands_begin(world, stage);
+
+        const uint32_t *set = ecs_vec_first(&stmt->set);
+        ecs_id_t set_ids[FLECS_ID_DESC_MAX];
+        int32_t set_count = 0;
+        for (c = 0; c < stmt->column_count; c ++) {
+            flecs_ir_bulk_column_t *column = &stmt->columns[c];
+            const ecs_type_info_t *ti = column->ti;
+            ecs_size_t size = ti->size;
+            uint32_t bit = 1u << c;
+            int32_t column_index = ecs_table_get_column_index(
+                world, table, column->id);
+            ecs_assert(column_index != -1, ECS_INTERNAL_ERROR, NULL);
+            void *dst = ecs_table_get_column(table, column_index, row);
+            void *src = ecs_vec_first(&column->values);
+
+            for (i = 0; i < count; i ++) {
+                if (!(set[i] & bit)) {
+                    break;
+                }
+            }
+
+            if (i == count) {
+                flecs_type_info_move_dtor(dst, src, count, ti);
+                set_ids[set_count ++] = column->id;
+            } else {
+                for (i = 0; i < count; i ++) {
+                    if (!(set[i] & bit)) {
+                        continue;
+                    }
+
+                    void *ptr = ECS_ELEM(dst, size, i);
+                    flecs_type_info_move_dtor(
+                        ptr, ECS_ELEM(src, size, i), 1, ti);
+                    flecs_notify_on_set(
+                        world, table, row + i, column->id, true, ptr);
+                }
+            }
+
+            ecs_vec_clear(&column->values);
+        }
+
+        if (set_count) {
+            flecs_notify_on_set_ids(world, table, row, count,
+                &(ecs_type_t){ .array = set_ids, .count = set_count });
+        }
+
+        ecs_vec_clear(&stmt->entities);
+        ecs_vec_clear(&stmt->parents);
+        ecs_vec_clear(&stmt->set);
+
+        flecs_commands_end(world, stage);
+    }
+
+    bulk->pending = 0;
+    bulk->depth = -1;
+    ecs_map_clear(&bulk->names);
+}
+
+ecs_entity_t flecs_script_ir_bulk_create(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_entity_t *node,
+    flecs_script_entity_state_t *state,
+    const char *name)
+{
+    ecs_script_ir_bulk_t *bulk = v->bulk;
+    int32_t index = bulk->current;
+    if (index < 0) {
+        return 0;
+    }
+
+    flecs_ir_bulk_stmt_t *stmt = &bulk->stmts[index];
+    ecs_assert(stmt->node == node, ECS_INTERNAL_ERROR, NULL);
+    (void)node;
+
+    flecs_script_entity_state_t *parent = v->entity;
+    if (!parent || !parent->node || !parent->node->non_fragmenting_parent) {
+        return 0;
+    }
+
+    ecs_world_t *world = v->world;
+    if (!parent->pending) {
+        if (bulk->parent && v->parent != bulk->parent) {
+            return 0;
+        }
+
+        ecs_component_record_t *cr = flecs_components_ensure(
+            world, ecs_childof(v->parent));
+        int32_t depth = cr->pair->depth;
+        if (bulk->depth != depth) {
+            if (bulk->depth != -1) {
+                flecs_ir_bulk_flush(bulk);
+            }
+
+            bulk->depth = depth;
+        }
+
+        if (name) {
+            ecs_size_t len = ecs_os_strlen(name);
+            uint64_t hash = flecs_hash(name, len);
+            if (cr->pair->name_index && flecs_name_index_find(
+                cr->pair->name_index, name, len, hash))
+            {
+                return 0;
+            }
+
+            if (!bulk->entry) {
+                uint64_t key_data[2] = { v->parent, hash };
+                uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
+                if (ecs_map_get(&bulk->names, key)) {
+                    flecs_ir_bulk_flush(bulk);
+                    return 0;
+                }
+
+                ecs_map_insert(&bulk->names, key, 1);
+            }
+        }
+    }
+
+    ecs_entity_t entity = flecs_new_id(world);
+    int32_t row = ecs_vec_count(&stmt->entities);
+    ecs_vec_append_t(NULL, &stmt->entities, ecs_entity_t)[0] = entity;
+    ecs_vec_append_t(NULL, &stmt->parents, ecs_entity_t)[0] = v->parent;
+    ecs_vec_append_t(NULL, &stmt->set, uint32_t)[0] = 0;
+
+    if (stmt->named) {
+        ecs_assert(name != NULL, ECS_INTERNAL_ERROR, NULL);
+        char *owned = NULL;
+        ecs_script_ir_reg_t *reg = bulk->name_reg;
+        if (reg && reg->owned && reg->value.ptr == reg->storage &&
+            *(char**)reg->value.ptr == name)
+        {
+            owned = *(char**)reg->value.ptr;
+            *(char**)reg->value.ptr = NULL;
+        } else {
+            owned = ecs_os_strdup(name);
+        }
+
+        ecs_vec_append_t(NULL, &stmt->names, char*)[0] = owned;
+    }
+
+    int32_t c;
+    for (c = 0; c < stmt->column_count; c ++) {
+        flecs_ir_bulk_column_t *column = &stmt->columns[c];
+        ecs_vec_grow(NULL, &column->values, column->ti->size, 1);
+    }
+
+    bulk->pending ++;
+    state->pending = true;
+    state->ids_added = true;
+    state->bulk_stmt = index;
+    state->bulk_row = row;
+    return entity;
+}
+
+void flecs_script_ir_bulk_end(
+    ecs_script_runtime_t *rt)
+{
+    ecs_script_ir_bulk_t *bulk = rt->template_bulk;
+    if (!bulk) {
+        return;
+    }
+
+    rt->template_bulk = NULL;
+    rt->template_bulk_script = 0;
+    flecs_ir_bulk_flush(bulk);
+    if (bulk->users) {
+        bulk->detached = true;
+    } else {
+        flecs_ir_bulk_fini(bulk);
+    }
+}
+
+void flecs_script_ir_bulk_release(
+    ecs_script_ir_bulk_t *bulk)
+{
+    ecs_assert(bulk->users > 0, ECS_INTERNAL_ERROR, NULL);
+    bulk->users --;
+    if (bulk->detached && !bulk->users) {
+        flecs_ir_bulk_flush(bulk);
+        flecs_ir_bulk_fini(bulk);
+    }
+}
+
+ecs_script_ir_bulk_t* flecs_script_ir_bulk_template(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_runtime_t *rt,
+    const ecs_script_template_t *template)
+{
+    ecs_script_impl_t *script = template->script;
+    const ecs_script_ir_entry_t *entry = NULL;
+    if (script->ir_enabled && !template->base &&
+        !ecs_vec_count(&template->annot) && flecs_ir_bulk_supported(v))
+    {
+        entry = flecs_script_ir_entry(flecs_script_ir_ensure(script),
+            template->node);
+        if (entry && !entry->bulk_count) {
+            entry = NULL;
+        }
+    }
+
+    ecs_script_ir_bulk_t *bulk = rt->template_bulk;
+    if (bulk && (bulk->entry != entry ||
+        bulk->body_template != v->body_template))
+    {
+        flecs_script_ir_bulk_end(rt);
+        bulk = NULL;
+    }
+
+    if (!entry) {
+        return NULL;
+    }
+
+    if (!bulk) {
+        bulk = flecs_ir_bulk_new(v->world, ecs_vec_first(&script->ir->ops),
+            entry->pc, entry->bulk_count, 0, v->body_template);
+        if (!bulk) {
+            return NULL;
+        }
+
+        bulk->entry = entry;
+        rt->template_bulk = bulk;
+        rt->template_bulk_script = v->template_entity;
+    }
+
+    bulk->users ++;
+    v->bulk = bulk;
+    return bulk;
+}
+
 static void flecs_ir_for_leave(
     ecs_script_ir_vm_t *vm,
     ecs_script_ir_frame_t *frame)
 {
+    ecs_script_ir_bulk_t *bulk = frame->u.for_.bulk;
+    if (bulk) {
+        flecs_ir_bulk_flush(bulk);
+        flecs_ir_bulk_fini(bulk);
+        frame->u.for_.bulk = NULL;
+    }
+
+    ecs_script_runtime_t *batch = frame->u.for_.batch;
+    if (batch) {
+        frame->u.for_.batch = NULL;
+        if (!-- batch->template_bulk_scope) {
+            flecs_script_ir_bulk_end(batch);
+        }
+    }
+
+    vm->v.bulk = frame->u.for_.prev_bulk;
+
     flecs_script_for_state_t *state = &frame->u.for_.state;
+    flecs_script_for_order_end(&vm->v, state);
     flecs_ir_vars_truncate(vm, state->var_base,
         frame->u.for_.vscratch_top, frame->u.for_.vheap_count);
     vm->v.for_slot = state->for_slot;
@@ -486,8 +1050,8 @@ static inline bool flecs_ir_stmt_runs(
     const ecs_script_eval_visitor_t *v = &vm->v;
     return !(op->flags & EcsIrStmtSkip) && (v->force || v->run_all ||
         (op->flags & EcsIrStmtAlways) || (op->imm.u64 & v->input) ||
-        (v->internal && (v->internal &
-            ((const ecs_script_node_t*)op->node)->internal)));
+        (v->internal && flecs_script_internal_changed(v,
+            &((const ecs_script_node_t*)op->node)->internal)));
 }
 
 static inline void flecs_ir_stmt_skip(
@@ -618,6 +1182,42 @@ static const ecs_type_info_t* flecs_ir_id_type_info(
     return flecs_script_get_type_info(&vm->v, node, id);
 }
 
+static void flecs_ir_bulk_set(
+    ecs_script_ir_vm_t *vm,
+    const flecs_script_entity_state_t *state,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    void *value)
+{
+    ecs_script_ir_bulk_t *bulk = vm->v.bulk;
+    ecs_assert(bulk != NULL, ECS_INTERNAL_ERROR, NULL);
+    flecs_ir_bulk_stmt_t *stmt = &bulk->stmts[state->bulk_stmt];
+    int32_t c;
+    for (c = 0; c < stmt->column_count; c ++) {
+        if (stmt->columns[c].id == id) {
+            break;
+        }
+    }
+
+    ecs_assert(c < stmt->column_count, ECS_INTERNAL_ERROR, NULL);
+    flecs_ir_bulk_column_t *column = &stmt->columns[c];
+    ecs_assert(column->ti == ti, ECS_INTERNAL_ERROR, NULL);
+    void *dst = ecs_vec_get(&column->values, ti->size, state->bulk_row);
+    uint32_t *set = ecs_vec_get_t(&stmt->set, uint32_t, state->bulk_row);
+    uint32_t bit = 1u << c;
+    if (*set & bit) {
+        flecs_type_info_dtor(dst, 1, ti);
+    }
+
+    if (ti->hooks.ctor_move_dtor) {
+        ti->hooks.ctor_move_dtor(dst, value, 1, ti);
+    } else {
+        ecs_os_memcpy(dst, value, ti->size);
+    }
+
+    *set |= bit;
+}
+
 static int flecs_ir_tag(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_op_t *op)
@@ -629,6 +1229,12 @@ static int flecs_ir_tag(
     }
 
     flecs_ir_prof(EcsIrProfileTagAdd);
+    if (vm->v.entity && vm->v.entity->pending) {
+        flecs_script_track_component(
+            &vm->v, op->node, desc->component_slot, id);
+        return 0;
+    }
+
     return flecs_script_eval_tag_id(&vm->v, op->node, id, desc->resolved);
 }
 
@@ -666,6 +1272,10 @@ static int flecs_ir_component_visitor(
 
     if (!visitor) {
         return 0;
+    }
+
+    if (!ecs_is_stage(v->world)) {
+        flecs_script_ir_bulk_end(flecs_script_runtime_get(v->world));
     }
 
     v->base.nodes[0] = ECS_CONST_CAST(ecs_script_node_t*, (const void*)node);
@@ -806,6 +1416,12 @@ static int flecs_ir_component_end(
             return -1;
         }
 
+        if (v->entity->pending) {
+            flecs_script_track_component(
+                v, &node->node, desc->component_slot, id);
+            return 0;
+        }
+
         return flecs_script_eval_component_add(v, node, id);
     }
 
@@ -839,6 +1455,14 @@ static int flecs_ir_component_end(
     }
 
     flecs_ir_prof(EcsIrProfileComponentSet);
+    if (v->entity->pending) {
+        flecs_ir_bulk_set(vm, v->entity, id, ti, value);
+        tmp->owned = false;
+        flecs_script_track_component(
+            v, &node->node, desc->component_slot, id);
+        return 0;
+    }
+
     if (desc->needs_set || (!desc->ti && ti->hooks.on_replace)) {
         ecs_set_id(v->world, src, id, flecs_itosize(ti->size), value);
     } else {
@@ -1003,6 +1627,7 @@ static int flecs_ir_for_enter(
     }
 
     flecs_script_for_begin(v, node);
+    flecs_script_for_order_begin(v, node, state);
     return 0;
 }
 
@@ -2043,7 +2668,8 @@ static flecs_script_run_status_t flecs_ir_exec(
             }
 
             if (v->entity && op->c &&
-                (v->force || v->entity->created))
+                (v->force || v->entity->created) &&
+                !(v->entity->ids_added && v->entity->node->scope == op->node))
             {
                 ecs_entity_t src = v->entity->eval;
                 if (src != EcsVariable) {
@@ -2089,9 +2715,20 @@ static flecs_script_run_status_t flecs_ir_exec(
         }
         case EcsIrEntityEnter: {
             flecs_script_entity_state_t state;
+            ecs_script_ir_bulk_t *bulk = v->bulk;
+            if (bulk) {
+                bulk->current = op->b;
+                bulk->name_reg = op->a != -1 ? flecs_ir_reg(vm, op->a) : NULL;
+            }
+
             res = flecs_script_eval_entity_enter_w_name(v, ECS_CONST_CAST(
                 ecs_script_entity_t*, (const void*)op->node),
                 op->a != -1 ? &flecs_ir_reg(vm, op->a)->value : NULL, &state);
+
+            if (bulk) {
+                bulk->current = -1;
+                bulk->name_reg = NULL;
+            }
 #ifdef FLECS_SCRIPT_IR_PROFILE
             if (op->a == -1) {
                 flecs_ir_prof(state.created ?
@@ -2176,9 +2813,24 @@ static flecs_script_run_status_t flecs_ir_exec(
                 vm, EcsIrFrameFor, vm->pc);
             frame->u.for_.vscratch_top = vm->vscratch.top;
             frame->u.for_.vheap_count = vm->vscratch.heap.count;
+            frame->u.for_.bulk = NULL;
+            frame->u.for_.prev_bulk = v->bulk;
+            frame->u.for_.batch = NULL;
             res = flecs_ir_for_enter(vm, op, &frame->u.for_.state);
             if (res) {
                 vm->frame_count --;
+            } else if (op->flags & EcsIrForBulk) {
+                ecs_script_ir_bulk_t *bulk = flecs_ir_bulk_init(vm, op, pc);
+                if (bulk) {
+                    frame->u.for_.bulk = bulk;
+                    v->bulk = bulk;
+                }
+            } else if ((op->flags & EcsIrForBatch) &&
+                !ecs_is_stage(v->world))
+            {
+                ecs_script_runtime_t *rt = flecs_script_runtime_get(v->world);
+                rt->template_bulk_scope ++;
+                frame->u.for_.batch = rt;
             }
 
             break;
@@ -2847,10 +3499,13 @@ int flecs_script_ir_eval(
 {
     ecs_script_ir_t *ir = flecs_script_ir_ensure(script);
     ecs_script_ir_vm_t *vm = flecs_ir_vm_acquire(v->r, ir);
-    vm->v = *v;
-
     const ecs_script_ir_entry_t *entry = ir
         ? flecs_script_ir_entry(ir, node) : NULL;
+    vm->v = *v;
+    if (vm->v.bulk && (!entry || vm->v.bulk->entry != entry)) {
+        vm->v.bulk = NULL;
+    }
+
     flecs_script_run_status_t status = flecs_script_ir_vm_run(vm, entry);
     int result = -1;
     if (status == FlecsScriptRunDone) {

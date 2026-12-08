@@ -3719,7 +3719,7 @@
                 "component_ref_via_for_elem_var_entity_is_reactive",
                 "component_presence_via_var_entity_is_reactive",
                 "component_ref_via_var_entity_in_if_is_reactive",
-                "for_keyed_does_not_reorder_children",
+                "for_keyed_reorders_children",
                 "base_component_w_conditional_override",
                 "two_dyn_refs_alternating_updates",
                 "three_dyn_refs_alternating_updates",
@@ -3851,7 +3851,18 @@
                 "script_update_keeps_export_mut_value",
                 "script_update_keeps_export_mut_value_used_in_same_script",
                 "script_update_w_changed_initializer_resets_export_mut_value",
-                "script_update_w_changed_type_resets_export_mut_value"
+                "script_update_w_changed_type_resets_export_mut_value",
+                "for_swap_reorders_named_children",
+                "for_swap_reorders_anonymous_children",
+                "for_swap_reorders_w_static_siblings",
+                "for_swap_reorders_nested_for",
+                "for_swap_reorders_nested_for_same_parent",
+                "for_swap_reorders_template_instances",
+                "for_swap_reorders_in_script_scope",
+                "for_swap_wo_ordered_children",
+                "template_more_than_64_consts_memoized",
+                "template_more_than_64_consts_chain",
+                "more_than_64_consts_memoized"
             ]
         }, {
             "id": "ConstVar",

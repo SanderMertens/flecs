@@ -1926,6 +1926,31 @@ int32_t flecs_table_appendn(
     return result;
 }
 
+int32_t flecs_table_appendn_w_on_add(
+    ecs_world_t *world,
+    ecs_table_t *table,
+    int32_t to_add,
+    const ecs_entity_t *ids,
+    bool on_add)
+{
+    ecs_assert(!table->_->lock, ECS_LOCKED_STORAGE,
+        FLECS_LOCKED_STORAGE_MSG("table bulk append"));
+
+    int32_t i;
+    for (i = 0; i < to_add; i ++) {
+        ecs_record_t *r = flecs_entities_get(world, ids[i]);
+        r->table = table;
+        r->row = ECS_ROW_TO_RECORD(ecs_table_count(table) + i, 0);
+    }
+
+    flecs_table_check_sanity(table);
+    int32_t result = flecs_table_grow_data(
+        world, table, to_add, ids, true, on_add);
+    flecs_table_check_sanity(table);
+
+    return result;
+}
+
 /* Shrink table storage to fit number of entities */
 bool flecs_table_shrink(
     ecs_world_t *world,

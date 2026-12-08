@@ -38,10 +38,217 @@ void flecs_script_for_begin(
     if (node->sequential) {
         v->run_all = true;
         v->for_input |= node->node.input;
-        v->for_internal |= node->node.internal;
+        v->for_internal.bits |= node->node.internal.bits;
+        if (!v->for_internal.ext) {
+            v->for_internal.ext = node->node.internal.ext;
+        }
     } else if (flecs_script_eval_force(v, &node->node, false)) {
         v->run_all = true;
     }
+}
+
+static bool flecs_script_for_order_stale(
+    const ecs_script_for_slot_t *slot,
+    ecs_entity_t entity,
+    int32_t visit)
+{
+    if (!slot) {
+        return false;
+    }
+
+    const ecs_script_for_entry_t *entry = ecs_map_get_deref(
+        &slot->entries, ecs_script_for_entry_t, entity);
+    return entry && entry->visit != visit;
+}
+
+static bool flecs_script_for_order_matches(
+    const ecs_entity_t *children,
+    int32_t child_count,
+    const ecs_entity_t *order,
+    int32_t count,
+    const ecs_script_for_slot_t *slot,
+    int32_t visit)
+{
+    int32_t i, k = 0;
+    for (i = 0; i < child_count; i ++) {
+        if (children[i] == order[0]) {
+            break;
+        }
+    }
+
+    if ((child_count - i) >= count && !ecs_os_memcmp(&children[i], order,
+        ECS_SIZEOF(ecs_entity_t) * count))
+    {
+        return true;
+    }
+
+    for (; i < child_count && k < count; i ++) {
+        if (children[i] == order[k]) {
+            k ++;
+        } else if (!flecs_script_for_order_stale(slot, children[i], visit)) {
+            return false;
+        }
+    }
+
+    return k == count;
+}
+
+static void flecs_script_for_order_apply(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const ecs_entity_t *order,
+    int32_t count,
+    const ecs_script_for_slot_t *slot,
+    int32_t visit)
+{
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_childof(parent));
+    if (!cr || !(cr->flags & EcsIdOrderedChildren)) {
+        return;
+    }
+
+    ecs_vec_t *vec = &cr->pair->ordered_children;
+    const ecs_entity_t *children = ecs_vec_first_t(vec, ecs_entity_t);
+    int32_t i, child_count = ecs_vec_count(vec);
+    if (!child_count || flecs_script_for_order_matches(
+        children, child_count, order, count, slot, visit))
+    {
+        return;
+    }
+
+    ecs_map_t members;
+    ecs_map_init(&members, &world->allocator);
+    for (i = 0; i < count; i ++) {
+        ecs_map_ensure(&members, order[i])[0] = 1;
+    }
+
+    ecs_entity_t *result = flecs_alloc_n(
+        &world->allocator, ecs_entity_t, child_count);
+    int32_t anchor = -1, other = 0;
+    for (i = 0; i < child_count; i ++) {
+        ecs_map_val_t *member = ecs_map_get(&members, children[i]);
+        if (member) {
+            member[0] = 2;
+            if (anchor == -1) {
+                anchor = other;
+            }
+        } else {
+            result[other ++] = children[i];
+        }
+    }
+
+    if (anchor != -1) {
+        int32_t member_count = child_count - other;
+        ecs_os_memmove_n(&result[anchor + member_count], &result[anchor],
+            ecs_entity_t, other - anchor);
+
+        int32_t m = anchor;
+        for (i = 0; i < count; i ++) {
+            ecs_map_val_t *member = ecs_map_get(&members, order[i]);
+            if (member[0] == 2) {
+                result[m ++] = order[i];
+                member[0] = 3;
+            }
+        }
+
+        ecs_assert(m == anchor + member_count, ECS_INTERNAL_ERROR, NULL);
+
+        if (ecs_os_memcmp(result, children,
+            ECS_SIZEOF(ecs_entity_t) * child_count))
+        {
+            ecs_set_child_order(world, parent, result, child_count);
+        }
+    }
+
+    flecs_free_n(&world->allocator, ecs_entity_t, child_count, result);
+    ecs_map_fini(&members);
+}
+
+void flecs_script_for_order_add(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t entity)
+{
+    flecs_script_for_state_t *state = v->for_order;
+    if (v->parent != state->order_parent) {
+        return;
+    }
+
+    ecs_vec_t *vec = &state->order;
+    if (vec->count < vec->size) {
+        ((ecs_entity_t*)vec->array)[vec->count ++] = entity;
+    } else {
+        ecs_vec_append_t(NULL, vec, ecs_entity_t)[0] = entity;
+    }
+}
+
+void flecs_script_for_order_begin(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_for_t *node,
+    flecs_script_for_state_t *state)
+{
+    ecs_entity_t parent = v->parent;
+    state->prev_order = v->for_order;
+    if (!parent || (v->for_order && v->for_order->order_parent == parent)) {
+        return;
+    }
+
+    ecs_world_t *world = v->world;
+    if (ecs_is_stage(world) ||
+        (world->flags & (EcsWorldReadonly|EcsWorldMultiThreaded)))
+    {
+        return;
+    }
+
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_childof(parent));
+    if (!cr || (cr->flags & (EcsIdOrderedChildren|EcsIdPrefabChildren)) !=
+        EcsIdOrderedChildren)
+    {
+        return;
+    }
+
+    int32_t expect = 0;
+    if (state->kind == FlecsScriptForArray ||
+        state->kind == FlecsScriptForVector)
+    {
+        expect = state->count;
+    } else if (state->kind == FlecsScriptForRange) {
+        expect = state->count - state->from;
+    }
+
+    state->order_parent = parent;
+    state->order_slot = node->for_slot;
+    ecs_vec_init_t(NULL, &state->order, ecs_entity_t,
+        expect > 0 ? expect : 0);
+    v->for_order = state;
+}
+
+void flecs_script_for_order_end(
+    ecs_script_eval_visitor_t *v,
+    flecs_script_for_state_t *state)
+{
+    v->for_order = state->prev_order;
+    if (!state->order_parent) {
+        return;
+    }
+
+    int32_t count = ecs_vec_count(&state->order);
+    if (count > 1 && ecs_is_alive(v->world, state->order_parent)) {
+        const ecs_script_for_slot_t *slot = NULL;
+        if (state->order_slot >= 0 &&
+            state->order_slot < ecs_vec_count(&v->state->for_slots))
+        {
+            slot = ecs_vec_get_t(&v->state->for_slots,
+                ecs_script_for_slot_t, state->order_slot);
+        }
+
+        flecs_script_for_order_apply(v->world, state->order_parent,
+            ecs_vec_first_t(&state->order, ecs_entity_t), count,
+            slot, v->visit);
+    }
+
+    ecs_vec_fini_t(NULL, &state->order, ecs_entity_t);
+    state->order_parent = 0;
 }
 
 static int flecs_script_for_query_init(
@@ -353,6 +560,7 @@ static int flecs_script_for_enter(
     }
 
     flecs_script_for_begin(v, node);
+    flecs_script_for_order_begin(v, node, state);
     return 0;
 }
 
@@ -506,6 +714,7 @@ void flecs_script_eval_for_leave(
     ecs_script_eval_visitor_t *v,
     flecs_script_for_state_t *state)
 {
+    flecs_script_for_order_end(v, state);
     v->vars = ecs_script_vars_pop(v->vars);
     v->for_slot = state->for_slot;
     v->for_key = state->outer_key;

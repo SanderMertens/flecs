@@ -53,6 +53,7 @@ struct ecs_observable_t {
     ecs_sparse_t events;  /* sparse<event, ecs_event_record_t> */
     ecs_vec_t global_observers; /* vector<ecs_observable_t> */
     uint64_t last_observer_id;
+    uint64_t event_ids_filter[4]; /* Filter for ids of all event records */
 };
 
 /** Range in a table. */

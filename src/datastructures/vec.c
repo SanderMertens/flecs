@@ -420,19 +420,19 @@ void ecs_vec_remove_ordered(
         size * (new_count - index));
 }
 
-int32_t ecs_vec_count(
+int32_t (ecs_vec_count)(
     const ecs_vec_t *v)
 {
     return v->count;
 }
 
-int32_t ecs_vec_size(
+int32_t (ecs_vec_size)(
     const ecs_vec_t *v)
 {
     return v->size;
 }
 
-void* ecs_vec_get(
+void* (ecs_vec_get)(
     const ecs_vec_t *v,
     ecs_size_t size,
     int32_t index)
@@ -452,7 +452,7 @@ void* ecs_vec_last(
     return ECS_ELEM(v->array, size, v->count - 1);
 }
 
-void* ecs_vec_first(
+void* (ecs_vec_first)(
     const ecs_vec_t *v)
 {
     return v->array;

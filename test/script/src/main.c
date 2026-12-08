@@ -3617,7 +3617,7 @@ void Reactivity_component_ref_via_var_entity_is_reactive(void);
 void Reactivity_component_ref_via_for_elem_var_entity_is_reactive(void);
 void Reactivity_component_presence_via_var_entity_is_reactive(void);
 void Reactivity_component_ref_via_var_entity_in_if_is_reactive(void);
-void Reactivity_for_keyed_does_not_reorder_children(void);
+void Reactivity_for_keyed_reorders_children(void);
 void Reactivity_base_component_w_conditional_override(void);
 void Reactivity_two_dyn_refs_alternating_updates(void);
 void Reactivity_three_dyn_refs_alternating_updates(void);
@@ -3750,6 +3750,17 @@ void Reactivity_script_update_keeps_export_mut_value(void);
 void Reactivity_script_update_keeps_export_mut_value_used_in_same_script(void);
 void Reactivity_script_update_w_changed_initializer_resets_export_mut_value(void);
 void Reactivity_script_update_w_changed_type_resets_export_mut_value(void);
+void Reactivity_for_swap_reorders_named_children(void);
+void Reactivity_for_swap_reorders_anonymous_children(void);
+void Reactivity_for_swap_reorders_w_static_siblings(void);
+void Reactivity_for_swap_reorders_nested_for(void);
+void Reactivity_for_swap_reorders_nested_for_same_parent(void);
+void Reactivity_for_swap_reorders_template_instances(void);
+void Reactivity_for_swap_reorders_in_script_scope(void);
+void Reactivity_for_swap_wo_ordered_children(void);
+void Reactivity_template_more_than_64_consts_memoized(void);
+void Reactivity_template_more_than_64_consts_chain(void);
+void Reactivity_more_than_64_consts_memoized(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -19238,8 +19249,8 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_component_ref_via_var_entity_in_if_is_reactive
     },
     {
-        "for_keyed_does_not_reorder_children",
-        Reactivity_for_keyed_does_not_reorder_children
+        "for_keyed_reorders_children",
+        Reactivity_for_keyed_reorders_children
     },
     {
         "base_component_w_conditional_override",
@@ -19768,6 +19779,50 @@ bake_test_case Reactivity_testcases[] = {
     {
         "script_update_w_changed_type_resets_export_mut_value",
         Reactivity_script_update_w_changed_type_resets_export_mut_value
+    },
+    {
+        "for_swap_reorders_named_children",
+        Reactivity_for_swap_reorders_named_children
+    },
+    {
+        "for_swap_reorders_anonymous_children",
+        Reactivity_for_swap_reorders_anonymous_children
+    },
+    {
+        "for_swap_reorders_w_static_siblings",
+        Reactivity_for_swap_reorders_w_static_siblings
+    },
+    {
+        "for_swap_reorders_nested_for",
+        Reactivity_for_swap_reorders_nested_for
+    },
+    {
+        "for_swap_reorders_nested_for_same_parent",
+        Reactivity_for_swap_reorders_nested_for_same_parent
+    },
+    {
+        "for_swap_reorders_template_instances",
+        Reactivity_for_swap_reorders_template_instances
+    },
+    {
+        "for_swap_reorders_in_script_scope",
+        Reactivity_for_swap_reorders_in_script_scope
+    },
+    {
+        "for_swap_wo_ordered_children",
+        Reactivity_for_swap_wo_ordered_children
+    },
+    {
+        "template_more_than_64_consts_memoized",
+        Reactivity_template_more_than_64_consts_memoized
+    },
+    {
+        "template_more_than_64_consts_chain",
+        Reactivity_template_more_than_64_consts_chain
+    },
+    {
+        "more_than_64_consts_memoized",
+        Reactivity_more_than_64_consts_memoized
     }
 };
 
@@ -24877,7 +24932,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        252,
+        263,
         Reactivity_testcases,
         1,
         Reactivity_params

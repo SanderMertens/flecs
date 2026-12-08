@@ -64,6 +64,25 @@ void* flecs_get_component(
 ecs_entity_t flecs_new_id(
     const ecs_world_t *world);
 
+ecs_entity_t flecs_new_w_parent_w_ids(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name,
+    const ecs_id_t *ids,
+    int32_t count,
+    const ecs_type_t *set_ids,
+    bool *created);
+
+int32_t flecs_bulk_new_w_parents(
+    ecs_world_t *world,
+    const ecs_entity_t *entities,
+    const ecs_entity_t *parents,
+    char **names,
+    int32_t count,
+    const ecs_id_t *ids,
+    int32_t id_count,
+    ecs_table_t **table_out);
+
 /* Create new entities in bulk. */
 const ecs_entity_t* flecs_bulk_new(
     ecs_world_t *world,
@@ -183,6 +202,15 @@ ecs_entity_t flecs_set_identifier(
     ecs_entity_t entity,
     ecs_entity_t tag,
     const char *name);
+
+void flecs_set_child_name(
+    ecs_world_t *world,
+    ecs_table_t *table,
+    int32_t row,
+    ecs_component_record_t *cr_parent,
+    const char *name,
+    ecs_size_t length,
+    uint64_t hash);
 
 const char* flecs_entity_invalid_reason(
     const ecs_world_t *world,

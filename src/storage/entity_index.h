@@ -36,25 +36,113 @@ void flecs_entity_index_init(
 void flecs_entity_index_fini(
     ecs_entity_index_t *index);
 
-/* Get entity (must exist/must be alive) */
-ecs_record_t* flecs_entity_index_get(
-    const ecs_entity_index_t *index,
-    uint64_t entity);
-
-/* Get entity (must exist/may not be alive) */
+static FLECS_ALWAYS_INLINE
 ecs_record_t* flecs_entity_index_get_any(
     const ecs_entity_index_t *index,
-    uint64_t entity);
+    uint64_t entity)
+{
+    uint32_t id = (uint32_t)entity;
+    int32_t page_index = (int32_t)(id >> FLECS_ENTITY_PAGE_BITS);
+    ecs_assert(page_index < index->pages.count, ECS_INVALID_PARAMETER,
+        "entity %u does not exist", id);
+    ecs_entity_index_page_t *page =
+        ((ecs_entity_index_page_t**)index->pages.array)[page_index];
+    ecs_record_t *r = &page->records[id & FLECS_ENTITY_PAGE_MASK];
+    ecs_assert(r->dense != 0, ECS_INVALID_PARAMETER,
+        "entity %u does not exist", id);
+    return r;
+}
 
-/* Get entity (may not exist/must be alive) */
-ecs_record_t* flecs_entity_index_try_get(
+static FLECS_ALWAYS_INLINE
+ecs_record_t* flecs_entity_index_get(
     const ecs_entity_index_t *index,
-    uint64_t entity);
+    uint64_t entity)
+{
+    ecs_record_t *r = flecs_entity_index_get_any(index, entity);
+    ecs_assert(r->dense < index->alive_count, ECS_INVALID_PARAMETER,
+        "entity is not alive");
+    ecs_assert(((uint64_t*)index->dense.array)[r->dense] == entity,
+        ECS_INVALID_PARAMETER, "mismatching liveness generation for entity");
+    return r;
+}
 
-/* Get entity (may not exist/may not be alive) */
+static FLECS_ALWAYS_INLINE
 ecs_record_t* flecs_entity_index_try_get_any(
     const ecs_entity_index_t *index,
-    uint64_t entity);
+    uint64_t entity)
+{
+    uint32_t id = (uint32_t)entity;
+    int32_t page_index = (int32_t)(id >> FLECS_ENTITY_PAGE_BITS);
+    if (page_index >= index->pages.count) {
+        return NULL;
+    }
+
+    ecs_entity_index_page_t *page =
+        ((ecs_entity_index_page_t**)index->pages.array)[page_index];
+    if (!page) {
+        return NULL;
+    }
+
+    ecs_record_t *r = &page->records[id & FLECS_ENTITY_PAGE_MASK];
+    if (!r->dense) {
+        return NULL;
+    }
+
+    return r;
+}
+
+static FLECS_ALWAYS_INLINE
+ecs_record_t* flecs_entity_index_try_get(
+    const ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    ecs_record_t *r = flecs_entity_index_try_get_any(index, entity);
+    if (r && (r->dense >= index->alive_count ||
+        ((uint64_t*)index->dense.array)[r->dense] != entity))
+    {
+        return NULL;
+    }
+
+    return r;
+}
+
+static FLECS_ALWAYS_INLINE
+uint64_t flecs_entity_index_get_alive(
+    const ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    ecs_record_t *r = flecs_entity_index_try_get_any(index, entity);
+    if (r && r->dense < index->alive_count) {
+        return ((uint64_t*)index->dense.array)[r->dense];
+    }
+
+    return 0;
+}
+
+static FLECS_ALWAYS_INLINE
+bool flecs_entity_index_is_alive(
+    const ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    return flecs_entity_index_try_get(index, entity) != NULL;
+}
+
+static FLECS_ALWAYS_INLINE
+bool flecs_entity_index_is_valid(
+    const ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    ecs_record_t *r = flecs_entity_index_try_get_any(index, (uint32_t)entity);
+    return !r || r->dense < index->alive_count;
+}
+
+static FLECS_ALWAYS_INLINE
+bool flecs_entity_index_exists(
+    const ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    return flecs_entity_index_try_get_any(index, entity) != NULL;
+}
 
 /** Ensure entity exists. */
 ecs_record_t* flecs_entity_index_ensure(
@@ -69,26 +157,6 @@ void flecs_entity_index_remove(
 /* Make entity alive */
 void flecs_entity_index_make_alive(
     ecs_entity_index_t *index,
-    uint64_t entity);
-
-/* Get current generation of entity */
-uint64_t flecs_entity_index_get_alive(
-    const ecs_entity_index_t *index,
-    uint64_t entity);
-
-/* Return whether entity is alive */
-bool flecs_entity_index_is_alive(
-    const ecs_entity_index_t *index,
-    uint64_t entity);
-
-/* Return whether entity is valid */
-bool flecs_entity_index_is_valid(
-    const ecs_entity_index_t *index,
-    uint64_t entity);
-
-/* Return whether entity exists */
-bool flecs_entity_index_exists(
-    const ecs_entity_index_t *index,
     uint64_t entity);
 
 /* Create or recycle entity id */

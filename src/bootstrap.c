@@ -46,6 +46,26 @@ static ECS_MOVE(EcsIdentifier, dst, src, {
     src->length = 0;
 })
 
+static void flecs_identifier_move_ctor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *type_info)
+{
+    (void)type_info;
+    ecs_os_memcpy_n(dst_ptr, src_ptr, EcsIdentifier, count);
+    ecs_os_memset_n(src_ptr, 0, EcsIdentifier, count);
+}
+
+static void flecs_identifier_ctor_move_dtor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *type_info)
+{
+    (void)type_info;
+    ecs_os_memcpy_n(dst_ptr, src_ptr, EcsIdentifier, count);
+}
 
 /* -- Poly component -- */
 
@@ -674,6 +694,8 @@ void flecs_bootstrap(
         .dtor = ecs_dtor(EcsIdentifier),
         .copy = ecs_copy(EcsIdentifier),
         .move = ecs_move(EcsIdentifier),
+        .move_ctor = flecs_identifier_move_ctor,
+        .ctor_move_dtor = flecs_identifier_ctor_move_dtor,
         .on_set = ecs_on_set(EcsIdentifier),
         .on_remove = ecs_on_set(EcsIdentifier)
     });

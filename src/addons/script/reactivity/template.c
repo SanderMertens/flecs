@@ -174,6 +174,46 @@ static ECS_DTOR(EcsScriptTemplateRoot, ptr, {
     flecs_script_template_root_fini(ptr);
 })
 
+static void flecs_script_template_root_move_ctor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *ti)
+{
+    (void)ti;
+    EcsScriptTemplateRoot *dst = dst_ptr, *src = src_ptr;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        dst[i] = src[i];
+        flecs_script_template_root_reset(&src[i]);
+    }
+}
+
+static void flecs_script_template_root_ctor_move_dtor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *ti)
+{
+    (void)ti;
+    ecs_os_memcpy_n(dst_ptr, src_ptr, EcsScriptTemplateRoot, count);
+}
+
+static void flecs_script_template_root_move_dtor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *ti)
+{
+    (void)ti;
+    EcsScriptTemplateRoot *dst = dst_ptr, *src = src_ptr;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        flecs_script_template_root_fini(&dst[i]);
+        dst[i] = src[i];
+    }
+}
+
 static void flecs_script_template_root_init(
     EcsScriptTemplateRoot *root,
     ecs_script_template_t *template)
@@ -194,7 +234,8 @@ static void flecs_script_template_root_init(
         dst[i].scope_slot = src[template->symbol_offset + i].scope_slot;
     }
 
-    flecs_script_state_resize(&root->state, &template->slots);
+    flecs_script_state_resize(&root->state, &template->slots,
+        &template->script->pub.world->allocator);
 }
 
 static bool flecs_script_template_chain_has(
@@ -409,11 +450,7 @@ static void flecs_script_template_for_slot_release(
             }
         }
 
-        flecs_script_for_slot_remove_key(slot, entity, entry->key);
-        ecs_vec_fini_t(NULL, &entry->components, ecs_script_for_component_t);
-        ecs_map_remove_free(&slot->entries, entity);
-        slot->cache_entity = 0;
-        slot->cache_entry = NULL;
+        flecs_script_for_slot_remove(slot, entity, entry);
     }
 }
 
@@ -885,6 +922,16 @@ static int flecs_script_template_run(
     v->run_refs = &run_refs;
     flecs_script_eval_begin(v, input, visit);
 
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+    ecs_script_ir_bulk_t *bulk = NULL;
+    if (rt->template_bulk_ready && input == UINT64_MAX && !state.initialized) {
+        rt->template_bulk_ready = false;
+        bulk = flecs_script_ir_bulk_template(v, rt, template);
+    } else {
+        rt->template_bulk_ready = false;
+        flecs_script_ir_bulk_end(rt);
+    }
+
     int result = -1;
     for (int32_t a = 0; a < ecs_vec_count(&template->annot); a ++) {
         ecs_script_annot_t *annot = ecs_vec_get_t(
@@ -976,6 +1023,10 @@ done_vars:
     ecs_script_vars_pop(vars);
 
 done:
+    if (bulk) {
+        flecs_script_ir_bulk_release(bulk);
+    }
+
     v->r->using = prev_using;
     ecs_vec_fini_t(NULL, &run_refs, ecs_script_ref_t);
     flecs_script_runner_fini(&runner, &desc);
@@ -1206,6 +1257,14 @@ static int flecs_script_template_instantiate(
 
     ecs_entity_t instance_template = flecs_script_template_instance_template(
         world, template_entity, instance);
+    if (instance_template != template_entity) {
+        ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+        if (rt->template_bulk_ready) {
+            rt->template_bulk_ready = false;
+            flecs_script_ir_bulk_end(rt);
+        }
+    }
+
     if (ecs_has_id(world, instance_template, EcsScriptTemplateManual)) {
         ecs_add_pair(world, instance, EcsScriptTemplatePending,
             instance_template);
@@ -2410,7 +2469,7 @@ int flecs_script_template_update_vars(
         int32_t capture_count = ecs_vec_count(&template->capture_input);
         for (int32_t i = 0; i < capture_count; i ++) {
             if ((captures[i].outer_input & v->input) ||
-                (captures[i].outer_internal & v->internal))
+                flecs_script_internal_changed(v, &captures[i].outer_internal))
             {
                 input |= captures[i].input;
             }
@@ -2440,6 +2499,9 @@ void flecs_script_template_import(
         .ctor = ecs_ctor(EcsScriptTemplateRoot),
         .move = ecs_move(EcsScriptTemplateRoot),
         .dtor = ecs_dtor(EcsScriptTemplateRoot),
+        .move_ctor = flecs_script_template_root_move_ctor,
+        .ctor_move_dtor = flecs_script_template_root_ctor_move_dtor,
+        .move_dtor = flecs_script_template_root_move_dtor,
         .on_remove = flecs_script_template_root_on_remove,
         .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
     });

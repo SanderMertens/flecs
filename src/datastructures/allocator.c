@@ -29,6 +29,7 @@ void flecs_allocator_init(
     flecs_ballocator_init_n(&a->chunks, ecs_block_allocator_t,
         FLECS_SPARSE_PAGE_SIZE);
     flecs_sparse_init_t(&a->sizes, NULL, &a->chunks, ecs_block_allocator_t);
+    ecs_os_zeromem(&a->size_cache);
 #endif
 }
 
@@ -66,13 +67,26 @@ ecs_block_allocator_t* flecs_allocator_get(
     ecs_assert(size <= flecs_allocator_size(size), ECS_INTERNAL_ERROR, NULL);
     size = flecs_allocator_size(size);
     ecs_size_t hash = flecs_allocator_size_hash(size);
-    ecs_block_allocator_t *result = flecs_sparse_get_t(&a->sizes, 
+    ecs_block_allocator_t *result;
+    if (hash < FLECS_ALLOCATOR_SIZE_CACHE) {
+        result = a->size_cache[hash];
+        if (result) {
+            ecs_assert(result->data_size == size, ECS_INTERNAL_ERROR, NULL);
+            return result;
+        }
+    }
+
+    result = flecs_sparse_get_t(&a->sizes, 
         ecs_block_allocator_t, (uint32_t)hash);
 
     if (!result) {
         result = flecs_sparse_ensure_fast_t(&a->sizes, 
             ecs_block_allocator_t, (uint32_t)hash);
         flecs_ballocator_init(result, size);
+    }
+
+    if (hash < FLECS_ALLOCATOR_SIZE_CACHE) {
+        a->size_cache[hash] = result;
     }
 
     ecs_assert(result->data_size == size, ECS_INTERNAL_ERROR, NULL);

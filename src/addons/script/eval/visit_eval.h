@@ -7,6 +7,8 @@
 #define FLECS_SCRIPT_VISIT_EVAL_H
 
 typedef struct flecs_script_entity_state_t flecs_script_entity_state_t;
+typedef struct flecs_script_for_state_t flecs_script_for_state_t;
+typedef struct ecs_script_ir_bulk_t ecs_script_ir_bulk_t;
 
 typedef struct ecs_script_eval_visitor_t {
     ecs_script_visit_t base;
@@ -38,11 +40,13 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t for_slot;
     uint64_t for_key;
     uint64_t for_input;
-    uint64_t for_internal;
+    ecs_script_internal_t for_internal;
+    flecs_script_for_state_t *for_order;
     bool force;
     bool run_all;
     const ecs_value_t *id_ref;
     ecs_value_t *fn_result;
+    ecs_script_ir_bulk_t *bulk;
 } ecs_script_eval_visitor_t;
 
 int flecs_script_eval(
@@ -72,7 +76,11 @@ struct flecs_script_entity_state_t {
     bool prev_is_with_scope;
     int32_t symbol;
     int32_t for_slot;
+    int32_t bulk_stmt;
+    int32_t bulk_row;
     bool created;
+    bool ids_added;
+    bool pending;
 };
 
 void flecs_script_scope_add_ids(
@@ -147,7 +155,7 @@ typedef struct flecs_script_for_query_t {
     bool active;
 } flecs_script_for_query_t;
 
-typedef struct flecs_script_for_state_t {
+struct flecs_script_for_state_t {
     flecs_script_for_kind_t kind;
     ecs_script_vars_t *vars;
     int32_t var_base;
@@ -169,10 +177,14 @@ typedef struct flecs_script_for_state_t {
     uint64_t outer_key;
     uint64_t key;
     uint64_t for_input;
-    uint64_t for_internal;
+    ecs_script_internal_t for_internal;
+    ecs_entity_t order_parent;
+    ecs_vec_t order;
+    flecs_script_for_state_t *prev_order;
+    int32_t order_slot;
     bool force;
     bool run_all;
-} flecs_script_for_state_t;
+};
 
 typedef struct flecs_script_frame_t {
     ecs_script_node_t *node;
@@ -400,13 +412,48 @@ int flecs_script_value_to_bool(
 bool flecs_script_stmt_support(
     const ecs_script_node_t *node);
 
+bool flecs_script_internal_ext_changed(
+    const ecs_vec_t *computed_changed,
+    const uint64_t *ext);
+
+static inline bool flecs_script_internal_ext_test(
+    const ecs_vec_t *computed_changed,
+    const uint64_t *ext)
+{
+    if (!ext[1]) {
+        int32_t word = (int32_t)(ext[0] / 64);
+        return word < computed_changed->count &&
+            (((const uint64_t*)computed_changed->array)[word] &
+                ((uint64_t)1 << (ext[0] % 64)));
+    }
+
+    return flecs_script_internal_ext_changed(computed_changed, ext);
+}
+
+static inline bool flecs_script_internal_changed(
+    const ecs_script_eval_visitor_t *v,
+    const ecs_script_internal_t *internal)
+{
+    uint64_t changed = internal->bits & v->internal;
+    if (!changed) {
+        return false;
+    }
+
+    if (changed & ~FLECS_SCRIPT_INTERNAL_EXT) {
+        return true;
+    }
+
+    return flecs_script_internal_ext_test(
+        &v->state->computed_changed, internal->ext);
+}
+
 static inline bool flecs_script_eval_force(
     const ecs_script_eval_visitor_t *v,
     const ecs_script_node_t *node,
     bool prev)
 {
     return prev || (node->direct_input & v->input) ||
-        (node->direct_internal & v->internal);
+        flecs_script_internal_changed(v, &node->direct_internal);
 }
 
 static inline void flecs_script_const_var_init(
@@ -527,6 +574,18 @@ void flecs_script_for_prepare(
 void flecs_script_for_begin(
     ecs_script_eval_visitor_t *v,
     const ecs_script_for_t *node);
+void flecs_script_for_order_begin(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_for_t *node,
+    flecs_script_for_state_t *state);
+
+void flecs_script_for_order_add(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t entity);
+
+void flecs_script_for_order_end(
+    ecs_script_eval_visitor_t *v,
+    flecs_script_for_state_t *state);
 
 int flecs_script_for_init(
     ecs_script_eval_visitor_t *v,
@@ -575,11 +634,14 @@ static inline ecs_script_for_dep_t flecs_script_for_dep(
     const ecs_script_eval_visitor_t *v,
     const ecs_script_node_t *node)
 {
+    const ecs_script_internal_t *internal = v->for_internal.bits
+        ? &v->for_internal : &node->internal;
     return (ecs_script_for_dep_t){
         .node = node,
         .input = node->input | node->enclosing_input | v->for_input,
-        .internal = node->internal | node->enclosing_internal |
-            v->for_internal,
+        .internal = node->internal.bits | node->enclosing_internal.bits |
+            v->for_internal.bits,
+        .internal_ext = { internal->ext, node->enclosing_internal.ext },
         .visit = v->visit
     };
 }

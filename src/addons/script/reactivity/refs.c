@@ -432,6 +432,9 @@ static void flecs_script_pending_push(
             cur->instance == instance && cur->depth == entry.depth &&
             (cur->input != 0) == (input != 0))
         {
+            if (instantiate && !cur->instantiate) {
+                rt->pending_flips ++;
+            }
             cur->input |= input;
             cur->chain &= chain;
             cur->instantiate |= instantiate;
@@ -570,9 +573,16 @@ static void flecs_script_pending_run(
     int32_t from,
     bool instantiate_only)
 {
-    int32_t i, prev_depth = rt->template_depth;
+    int32_t i = from, prev_depth = rt->template_depth;
     int32_t prev_next = rt->pending_next, prev_start = rt->pending_start;
-    for (i = from; i < ecs_vec_count(&rt->pending); i ++) {
+    int32_t prev_scan = rt->pending_scan;
+    uint32_t prev_scan_flips = rt->pending_scan_flips;
+    uint32_t flips = rt->pending_flips;
+    if (instantiate_only && prev_scan_flips == flips && prev_scan > i) {
+        i = prev_scan;
+    }
+
+    for (; i < ecs_vec_count(&rt->pending); i ++) {
         ecs_script_pending_t *entry = ecs_vec_get_t(
             &rt->pending, ecs_script_pending_t, i);
         ecs_script_pending_t p = *entry;
@@ -584,13 +594,36 @@ static void flecs_script_pending_run(
         rt->template_depth = p.depth;
         rt->pending_next = i + 1;
         rt->pending_start = ecs_vec_count(&rt->pending);
+        rt->pending_scan = rt->pending_start;
+        rt->pending_scan_flips = rt->pending_flips;
+        if (rt->template_bulk && (!p.instance ||
+            p.script != rt->template_bulk_script))
+        {
+            flecs_script_ir_bulk_end(rt);
+        }
+
+        rt->template_bulk_ready = p.instance &&
+            (!instantiate_only || rt->template_bulk_scope);
         flecs_script_ref_dispatch(
             world, NULL, p.script, p.instance, p.input, p.chain);
+        rt->template_bulk_ready = false;
+    }
+
+    if (!instantiate_only) {
+        flecs_script_ir_bulk_end(rt);
     }
 
     rt->pending_next = prev_next;
     rt->pending_start = prev_start;
     rt->template_depth = prev_depth;
+
+    if (instantiate_only && rt->pending_flips == flips) {
+        rt->pending_scan = i;
+        rt->pending_scan_flips = flips;
+    } else {
+        rt->pending_scan = prev_scan;
+        rt->pending_scan_flips = prev_scan_flips;
+    }
 }
 
 void flecs_script_flush_pending(
@@ -616,6 +649,8 @@ void flecs_script_flush_pending(
     ecs_map_clear(&rt->pending_index);
     rt->pending_next = 0;
     rt->pending_start = 0;
+    rt->pending_scan = 0;
+    rt->pending_scan_flips = rt->pending_flips;
     rt->pending_active = false;
 }
 

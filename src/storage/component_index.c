@@ -249,32 +249,6 @@ static void flecs_component_fini_sparse(
     }
 }
 
-static ecs_flags32_t flecs_component_event_flags(
-    const ecs_world_t *world,
-    ecs_id_t id)
-{
-    const ecs_observable_t *o = &world->observable;
-    ecs_flags32_t result = 0;
-    result |= flecs_observers_exist(o, id, EcsOnAdd) * EcsIdHasOnAdd;
-    result |= flecs_observers_exist(o, id, EcsOnRemove) * EcsIdHasOnRemove;
-    result |= flecs_observers_exist(o, id, EcsOnSet) * EcsIdHasOnSet;
-    result |= flecs_observers_exist(o, id, EcsOnTableCreate) * EcsIdHasOnTableCreate;
-    result |= flecs_observers_exist(o, id, EcsOnTableDelete) * EcsIdHasOnTableDelete;
-    result |= flecs_observers_exist(o, id, EcsWildcard) * (
-         EcsIdHasOnAdd
-        |EcsIdHasOnRemove
-        |EcsIdHasOnSet
-        |EcsIdHasOnTableCreate
-        |EcsIdHasOnTableDelete);
-
-    bool up_notify = flecs_up_notify_observers_exist(o, id, EcsOnAdd);
-    up_notify |= flecs_up_notify_observers_exist(o, id, EcsOnRemove);
-    up_notify |= flecs_up_notify_observers_exist(o, id, EcsOnSet);
-    result |= up_notify * EcsIdHasUpNotify;
-
-    return result;
-}
-
 static ecs_flags32_t flecs_component_get_flags_intern(
     const ecs_world_t *world,
     ecs_id_t id,
@@ -561,7 +535,7 @@ static ecs_component_record_t* flecs_component_new(
     }
 
     /* Set flags that indicate whether there are observers for component */
-    cr->flags |= flecs_component_event_flags(world, id);
+    cr->flags |= flecs_observers_component_flags(&world->observable, id);
 
     flecs_component_record_check_constraints(world, cr, rel, tgt);
 

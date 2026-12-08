@@ -168,6 +168,13 @@ int32_t flecs_table_appendn(
     int32_t count,
     const ecs_entity_t *ids);
 
+int32_t flecs_table_appendn_w_on_add(
+    ecs_world_t *world,
+    ecs_table_t *table,
+    int32_t to_add,
+    const ecs_entity_t *ids,
+    bool on_add);
+
 /* Shrink table to contents */
 bool flecs_table_shrink(
     ecs_world_t *world,

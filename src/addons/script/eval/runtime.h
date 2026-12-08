@@ -41,9 +41,17 @@ struct ecs_script_runtime_t {
     ecs_map_t pending_index;
     int32_t pending_next;
     int32_t pending_start;
+    int32_t pending_scan;
+    uint32_t pending_scan_flips;
+    uint32_t pending_flips;
     bool pending_marker;
     bool pending_active;
     bool updating_dependents;
+
+    struct ecs_script_ir_bulk_t *template_bulk;
+    ecs_entity_t template_bulk_script;
+    int32_t template_bulk_scope;
+    bool template_bulk_ready;
 
     /* Tasks created by async blocks. Only used by the world runtime, and
      * advanced by ecs_script_tasks_progress(). */

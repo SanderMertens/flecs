@@ -607,6 +607,20 @@ flecs_component_ptr_t flecs_ensure(
     flecs_commands_end(world, world->stages[0]);
     flecs_commands_begin(world, world->stages[0]);
 
+    ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    if (component < FLECS_HI_COMPONENT_ID) {
+        table = r->table;
+        int16_t column_index = table->component_map[component];
+        if (column_index > 0) {
+            ecs_column_t *column = &table->data.columns[column_index - 1];
+            ecs_assert(column->ti->size == size, ECS_INTERNAL_ERROR, NULL);
+            dst.ptr = ECS_ELEM(column->data, size, ECS_RECORD_TO_ROW(r->row));
+            dst.ti = column->ti;
+            return dst;
+        }
+    }
+
     if (!cr) {
         cr = flecs_components_get(world, component);
         ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -2528,10 +2542,15 @@ ecs_entity_t ecs_new_w_parent(
     ecs_assert(pr != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_entity_t entity = 0;
+    ecs_size_t name_len = 0;
+    uint64_t name_hash = 0;
     if (name) {
+        name_len = ecs_os_strlen(name);
+        name_hash = flecs_hash(name, name_len);
         ecs_hashmap_t *name_index = pr->name_index;
         if (name_index) {
-            entity = flecs_name_index_find(name_index, name, 0, 0);
+            entity = flecs_name_index_find(
+                name_index, name, name_len, name_hash);
             if (entity) {
                 return entity;
             }
@@ -2607,7 +2626,12 @@ ecs_entity_t ecs_new_w_parent(
     flecs_actions_new(world, table, row, 1, &table_diff, 0, true, EcsWildcard);
 
     if (name) {
-        flecs_set_identifier(world, NULL, entity, EcsName, name);
+        if (r->table == table) {
+            flecs_set_child_name(world, table, ECS_RECORD_TO_ROW(r->row),
+                cr, name, name_len, name_hash);
+        } else {
+            flecs_set_identifier(world, NULL, entity, EcsName, name);
+        }
     }
 
     flecs_add_non_fragmenting_child_w_records(world, parent, entity, cr, r);
@@ -2622,6 +2646,348 @@ ecs_entity_t ecs_new_w_parent(
     return entity;
 error:
     return 0;
+}
+
+static void flecs_invoke_on_add_hooks(
+    ecs_world_t *world,
+    ecs_table_t *table,
+    int32_t row,
+    int32_t count,
+    const ecs_id_t *ids,
+    int32_t id_count)
+{
+    if (!(table->flags & EcsTableHasCtors)) {
+        return;
+    }
+
+    const ecs_entity_t *entities = &ecs_table_entities(table)[row];
+    int32_t i;
+    for (i = 0; i < id_count; i ++) {
+        ecs_id_t id = ids[i];
+        int32_t column = ecs_table_get_column_index(world, table, id);
+        if (column == -1) {
+            continue;
+        }
+
+        const ecs_type_info_t *ti = table->data.columns[column].ti;
+        ecs_iter_action_t on_add = ti->hooks.on_add;
+        if (!on_add) {
+            continue;
+        }
+
+        ecs_component_record_t *cr = flecs_components_get(world, id);
+        ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+        flecs_invoke_hook(world, table, cr, flecs_ito(int16_t, column), count,
+            row, entities, id, ti, EcsOnAdd, on_add, NULL);
+    }
+}
+
+ecs_entity_t flecs_new_w_parent_w_ids(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name,
+    const ecs_id_t *ids,
+    int32_t count,
+    const ecs_type_t *set_ids,
+    bool *created)
+{
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION,
+        "cannot create new entity while world is multithreaded");
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot create entity while world is readonly");
+    ecs_check(parent != 0, ECS_INVALID_OPERATION,
+        "cannot set Parent component with 0 entity");
+    ecs_check(ecs_is_alive(world, parent), ECS_INVALID_OPERATION,
+        "cannot set Parent component to entity that is not alive");
+
+    ecs_stage_t *stage = world->stages[0];
+    *created = false;
+
+    ecs_component_record_t *cr = flecs_components_ensure(
+        world, ecs_childof(parent));
+    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    ecs_pair_record_t *pr = cr->pair;
+    ecs_assert(pr != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    ecs_size_t name_len = 0;
+    uint64_t name_hash = 0;
+    if (name) {
+        name_len = ecs_os_strlen(name);
+        name_hash = flecs_hash(name, name_len);
+    }
+
+    if (name && pr->name_index) {
+        ecs_entity_t existing = flecs_name_index_find(
+            pr->name_index, name, name_len, name_hash);
+        if (existing) {
+            return existing;
+        }
+    }
+
+    ecs_id_t type_ids[] = {
+        ecs_id(EcsParent), ecs_value_pair(EcsParentDepth, pr->depth)};
+
+    ecs_type_t type = { .count = 2, .array = type_ids };
+    ecs_table_t *base = flecs_table_find_or_create(world, &type);
+    ecs_assert(base != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
+    if (name) {
+        ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
+        base = flecs_table_traverse_add(world, base, &name_id, &diff);
+        ecs_assert(base != NULL, ECS_INTERNAL_ERROR, NULL);
+    }
+
+    ecs_table_t *table = base;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_id_t id = ids[i];
+        table = flecs_table_traverse_add(world, table, &id, &diff);
+        ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
+    }
+
+    ecs_id_t *added_ids = NULL;
+    int32_t added_count = 0;
+    if (table != base) {
+        added_ids = flecs_walloc_n(world, ecs_id_t, table->type.count);
+        const ecs_id_t *base_ids = base->type.array;
+        const ecs_id_t *table_ids = table->type.array;
+        int32_t b = 0, base_count = base->type.count;
+        for (i = 0; i < table->type.count; i ++) {
+            if (b < base_count && base_ids[b] == table_ids[i]) {
+                b ++;
+            } else {
+                added_ids[added_count ++] = table_ids[i];
+            }
+        }
+    }
+
+    ecs_entity_t entity = flecs_new_id(world);
+    ecs_record_t *r = flecs_entities_get(world, entity);
+
+    int32_t row = ecs_table_count(table);
+    r->table = table;
+    r->row = ECS_ROW_TO_RECORD(row, r->row & ECS_ROW_FLAGS_MASK);
+    flecs_table_append(world, table, entity, true, false);
+
+    int32_t parent_column = table->component_map[ecs_id(EcsParent)];
+    ecs_assert(parent_column > 0, ECS_INTERNAL_ERROR, NULL);
+    EcsParent *parent_ptr = table->data.columns[parent_column - 1].data;
+    parent_ptr = &parent_ptr[row];
+    parent_ptr->value = parent;
+
+    flecs_commands_begin(world, stage);
+
+    ecs_table_diff_t base_diff = {
+        .added = base->type,
+        .added_flags = base->flags & EcsTableAddEdgeFlags
+    };
+
+    if (!(base->flags & EcsTableHasTraversable)) {
+        base_diff.added_flags &= ~EcsTableHasUpNotify;
+    }
+
+    flecs_actions_new(world, table, row, 1, &base_diff, 0, true, 0);
+
+    if (name) {
+        if (r->table == table) {
+            flecs_set_child_name(world, table, row, cr, name, name_len,
+                name_hash);
+        } else {
+            flecs_set_identifier(world, NULL, entity, EcsName, name);
+        }
+    }
+
+    flecs_add_non_fragmenting_child_w_records(world, parent, entity, cr, r);
+
+    if ((base->flags & EcsTableHasOnSet) ||
+        ((base->flags & EcsTableHasUpNotify) &&
+         (base->flags & EcsTableHasTraversable)))
+    {
+        flecs_notify_on_set(
+            world, table, row, ecs_id(EcsParent), true, parent_ptr);
+    }
+
+    if (added_count) {
+        const ecs_stage_ensure_t *prev_ensure_add = stage->ensure_add;
+        ecs_stage_ensure_t ensure_add = { entity, { 0 } };
+        if (set_ids && set_ids->count) {
+            ensure_add.ids = *set_ids;
+            stage->ensure_add = &ensure_add;
+        }
+
+        ecs_table_diff_t added_diff = {
+            .added = { .array = added_ids, .count = added_count },
+            .added_flags = table->flags & EcsTableAddEdgeFlags
+        };
+
+        flecs_invoke_on_add_hooks(
+            world, table, row, 1, added_ids, added_count);
+        flecs_actions_new(world, table, row, 1, &added_diff, 0, true, 0);
+
+        stage->ensure_add = prev_ensure_add;
+        flecs_wfree_n(world, ecs_id_t, table->type.count, added_ids);
+    }
+
+    *created = true;
+    flecs_commands_end(world, stage);
+    return entity;
+error:
+    return 0;
+}
+
+int32_t flecs_bulk_new_w_parents(
+    ecs_world_t *world,
+    const ecs_entity_t *entities,
+    const ecs_entity_t *parents,
+    char **names,
+    int32_t count,
+    const ecs_id_t *ids,
+    int32_t id_count,
+    ecs_table_t **table_out)
+{
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION,
+        "cannot create new entity while world is multithreaded");
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot create entity while world is readonly");
+    ecs_assert(count > 0, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(entities != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(parents != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    ecs_stage_t *stage = world->stages[0];
+
+    ecs_component_record_t *cr = flecs_components_ensure(
+        world, ecs_childof(parents[0]));
+    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+    int32_t depth = cr->pair->depth;
+
+    ecs_id_t type_ids[] = {
+        ecs_id(EcsParent), ecs_value_pair(EcsParentDepth, depth)};
+
+    ecs_type_t type = { .count = 2, .array = type_ids };
+    ecs_table_t *base = flecs_table_find_or_create(world, &type);
+    ecs_assert(base != NULL, ECS_INTERNAL_ERROR, NULL);
+
+    ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
+    if (names) {
+        ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
+        base = flecs_table_traverse_add(world, base, &name_id, &diff);
+        ecs_assert(base != NULL, ECS_INTERNAL_ERROR, NULL);
+    }
+
+    ecs_table_t *table = base;
+    int32_t i;
+    for (i = 0; i < id_count; i ++) {
+        ecs_id_t id = ids[i];
+        table = flecs_table_traverse_add(world, table, &id, &diff);
+        ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
+    }
+
+    ecs_id_t *added_ids = NULL;
+    int32_t added_count = 0;
+    if (table != base) {
+        added_ids = flecs_walloc_n(world, ecs_id_t, table->type.count);
+        const ecs_id_t *base_ids = base->type.array;
+        const ecs_id_t *table_ids = table->type.array;
+        int32_t b = 0, base_count = base->type.count;
+        for (i = 0; i < table->type.count; i ++) {
+            if (b < base_count && base_ids[b] == table_ids[i]) {
+                b ++;
+            } else {
+                added_ids[added_count ++] = table_ids[i];
+            }
+        }
+    }
+
+    ecs_component_record_t **crs = flecs_walloc_n(
+        world, ecs_component_record_t*, count);
+    ecs_entity_t last_parent = parents[0];
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t parent = parents[i];
+        if (parent != last_parent) {
+            cr = flecs_components_ensure(world, ecs_childof(parent));
+            ecs_assert(cr->pair->depth == depth, ECS_INVALID_PARAMETER,
+                "parents passed to bulk_new_w_parents must have same depth");
+            last_parent = parent;
+        }
+        crs[i] = cr;
+    }
+
+    int32_t row = flecs_table_appendn_w_on_add(
+        world, table, count, entities, false);
+
+    int32_t parent_column = table->component_map[ecs_id(EcsParent)];
+    ecs_assert(parent_column > 0, ECS_INTERNAL_ERROR, NULL);
+    EcsParent *parent_ptr = table->data.columns[parent_column - 1].data;
+    parent_ptr = &parent_ptr[row];
+    for (i = 0; i < count; i ++) {
+        parent_ptr[i].value = parents[i];
+    }
+
+    flecs_commands_begin(world, stage);
+
+    ecs_table_diff_t base_diff = {
+        .added = base->type,
+        .added_flags = base->flags & EcsTableAddEdgeFlags
+    };
+
+    if (!(base->flags & EcsTableHasTraversable)) {
+        base_diff.added_flags &= ~EcsTableHasUpNotify;
+    }
+
+    flecs_actions_new(world, table, row, count, &base_diff, 0, true, 0);
+
+    if (names) {
+        int32_t name_column = ecs_table_get_column_index(
+            world, table, ecs_pair_t(EcsIdentifier, EcsName));
+        ecs_assert(name_column != -1, ECS_INTERNAL_ERROR, NULL);
+        EcsIdentifier *name_ptr = table->data.columns[name_column].data;
+        name_ptr = &name_ptr[row];
+        for (i = 0; i < count; i ++) {
+            ecs_assert(name_ptr[i].value == NULL, ECS_INTERNAL_ERROR, NULL);
+            name_ptr[i].value = names[i];
+        }
+
+        ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
+        flecs_notify_on_set_ids(world, table, row, count,
+            &(ecs_type_t){ .array = &name_id, .count = 1 });
+    }
+
+    for (i = 0; i < count; i ++) {
+        flecs_add_non_fragmenting_child_w_records(world, parents[i],
+            entities[i], crs[i], flecs_entities_get(world, entities[i]));
+    }
+
+    flecs_wfree_n(world, ecs_component_record_t*, count, crs);
+
+    if ((base->flags & EcsTableHasOnSet) ||
+        ((base->flags & EcsTableHasUpNotify) &&
+         (base->flags & EcsTableHasTraversable)))
+    {
+        ecs_id_t parent_id = ecs_id(EcsParent);
+        flecs_notify_on_set_ids(world, table, row, count,
+            &(ecs_type_t){ .array = &parent_id, .count = 1 });
+    }
+
+    if (added_count) {
+        ecs_table_diff_t added_diff = {
+            .added = { .array = added_ids, .count = added_count },
+            .added_flags = table->flags & EcsTableAddEdgeFlags
+        };
+
+        flecs_invoke_on_add_hooks(
+            world, table, row, count, added_ids, added_count);
+        flecs_actions_new(world, table, row, count, &added_diff, 0, true, 0);
+        flecs_wfree_n(world, ecs_id_t, table->type.count, added_ids);
+    }
+
+    flecs_commands_end(world, stage);
+
+    *table_out = table;
+    return row;
 }
 
 ecs_entity_t ecs_get_target_for_id(

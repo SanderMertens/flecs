@@ -335,4 +335,16 @@ void flecs_multi_world_fini(
 #define flecs_multi_world_fini(world) (void)world
 #endif
 
+static FLECS_ALWAYS_INLINE
+ecs_record_t* flecs_entities_get_inline(
+    const ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    flecs_poly_assert(world, ecs_world_t);
+    return flecs_entity_index_get(ecs_eis(world), entity);
+}
+
+#define flecs_entities_get(world, entity) \
+    flecs_entities_get_inline(world, entity)
+
 #endif

@@ -1242,7 +1242,8 @@ static ecs_script_vars_t* flecs_script_vars_snapshot(
 
 static void flecs_script_task_state_init(
     ecs_script_task_t *task,
-    const ecs_script_state_t *src)
+    const ecs_script_state_t *src,
+    ecs_allocator_t *allocator)
 {
     ecs_script_state_t *state = &task->state;
     flecs_script_state_init(state);
@@ -1252,7 +1253,7 @@ static void flecs_script_task_state_init(
         .for_count = ecs_vec_count(&src->for_slots),
         .query_count = ecs_vec_count(&src->query_slots),
         .computed_count = ecs_vec_count(&src->computed)
-    });
+    }, allocator);
     ecs_vec_fini_t(NULL, &state->symbol_slots, ecs_script_symbol_slot_t);
     state->symbol_slots = ecs_vec_copy_t(
         NULL, &src->symbol_slots, ecs_script_symbol_slot_t);
@@ -1333,7 +1334,7 @@ int flecs_script_async_spawn(
         flecs_script_task_push_this(tv, rt, entity);
     }
 
-    flecs_script_task_state_init(task, v->state);
+    flecs_script_task_state_init(task, v->state, &impl->allocator);
     tv->state = &task->state;
 
     task->scope = node->scope;

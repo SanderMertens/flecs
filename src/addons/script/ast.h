@@ -41,6 +41,14 @@ typedef enum ecs_script_node_kind_t {
     EcsAstQuery
 } ecs_script_node_kind_t;
 
+#define FLECS_SCRIPT_INTERNAL_BITS (63)
+#define FLECS_SCRIPT_INTERNAL_EXT ((uint64_t)1 << FLECS_SCRIPT_INTERNAL_BITS)
+
+typedef struct ecs_script_internal_t {
+    uint64_t bits;
+    const uint64_t *ext;
+} ecs_script_internal_t;
+
 typedef struct ecs_script_node_t {
     ecs_script_node_kind_t kind;
     ecs_size_t alloc_size;
@@ -50,11 +58,11 @@ typedef struct ecs_script_node_t {
     uint64_t direct_input;
 
     /* Dependencies on computed template consts (secondary bitset) */
-    uint64_t internal;
-    uint64_t direct_internal;
+    ecs_script_internal_t internal;
+    ecs_script_internal_t direct_internal;
 
     uint64_t enclosing_input;
-    uint64_t enclosing_internal;
+    ecs_script_internal_t enclosing_internal;
 
     bool skip;
     int32_t region;

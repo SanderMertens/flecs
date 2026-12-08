@@ -926,7 +926,7 @@ static void flecs_irc_compile_entity(
 {
     int32_t begin = node->name_expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t name = flecs_irc_compile_tmp(c, node->name_expr);
-    int32_t op = flecs_irc_emit(c, EcsIrEntityEnter, name, 0, 0, node);
+    int32_t op = flecs_irc_emit(c, EcsIrEntityEnter, name, -1, 0, node);
     if (name != -1) {
         flecs_irc_expr_end(c, begin, false);
         flecs_irc_op(c, op)->flags = EcsIrEndsExpr;
@@ -1006,6 +1006,370 @@ static void flecs_irc_patch_breaks(
     }
 }
 
+#define FLECS_IR_BULK_COMPONENTS_MAX (32)
+
+static bool flecs_irc_bulk_id(
+    const ecs_script_scope_t *scope,
+    const ecs_script_id_t *id)
+{
+    if (!id->eval || id->dynamic || id->interface || id->index_expr ||
+        id->first_expr || id->second_expr || id->eval == ecs_id(EcsParent))
+    {
+        return false;
+    }
+
+    const ecs_id_t *ids = ecs_vec_first(&scope->components);
+    int32_t i, count = ecs_vec_count(&scope->components);
+    for (i = 0; i < count; i ++) {
+        if (ids[i] == id->eval) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_irc_bulk_scope(
+    ecs_script_scope_t *scope,
+    const ecs_script_entity_t *parent,
+    bool template_root,
+    bool shared)
+{
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    int32_t i, j, count = ecs_vec_count(&scope->stmts);
+    int32_t entity_count = 0, named_count = 0, component_count = 0;
+    bool name_exprs = false, per_iteration = false;
+
+    if (ecs_vec_count(&scope->components) > FLECS_IR_BULK_COMPONENTS_MAX) {
+        return false;
+    }
+
+    for (i = 0; i < count; i ++) {
+        ecs_script_node_t *stmt = stmts[i];
+        if (stmt->skip) {
+            continue;
+        }
+
+        switch(stmt->kind) {
+        case EcsAstEntity: {
+            ecs_script_entity_t *entity = (ecs_script_entity_t*)stmt;
+            if (entity->kind || entity->is_type || entity->is_event ||
+                entity->eval || !entity->scope)
+            {
+                return false;
+            }
+
+            if (parent && !parent->non_fragmenting_parent) {
+                return false;
+            }
+
+            bool is_static = entity->name && !entity->name_expr;
+            if (entity->name_expr) {
+                name_exprs = true;
+            }
+
+            if (entity->name) {
+                named_count ++;
+            }
+
+            if (!is_static) {
+                per_iteration = true;
+            }
+
+            entity_count ++;
+
+            for (j = 0; j < i; j ++) {
+                ecs_script_node_t *prev = stmts[j];
+                if (prev->kind == EcsAstEntity && !prev->skip &&
+                    entity->name && !entity->name_expr)
+                {
+                    const ecs_script_entity_t *e =
+                        (const ecs_script_entity_t*)prev;
+                    if (e->name && !e->name_expr &&
+                        !ecs_os_strcmp(e->name, entity->name))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (!flecs_irc_bulk_scope(
+                entity->scope, entity, false, shared && is_static))
+            {
+                return false;
+            }
+
+            break;
+        }
+        case EcsAstComponent: {
+            ecs_script_component_t *component = (ecs_script_component_t*)stmt;
+            if (template_root) {
+                break;
+            }
+
+            if (!parent || component->is_partial ||
+                !flecs_irc_bulk_id(scope, &component->id))
+            {
+                return false;
+            }
+
+            component_count ++;
+            break;
+        }
+        case EcsAstTag: {
+            ecs_script_tag_t *tag = (ecs_script_tag_t*)stmt;
+            if (template_root) {
+                break;
+            }
+
+            if (!parent || !flecs_irc_bulk_id(scope, &tag->id)) {
+                return false;
+            }
+
+            component_count ++;
+            break;
+        }
+        case EcsAstProp:
+            if (!template_root) {
+                return false;
+            }
+            break;
+        default:
+            return false;
+        }
+    }
+
+    if (named_count > 1 && name_exprs) {
+        return false;
+    }
+
+    if (shared && entity_count > 1 && per_iteration) {
+        return false;
+    }
+
+    if (!template_root &&
+        component_count != ecs_vec_count(&scope->components))
+    {
+        return false;
+    }
+
+    return true;
+}
+
+typedef enum flecs_irc_bulk_kind_t {
+    FlecsIrcBulkLoop,
+    FlecsIrcBulkTemplate,
+    FlecsIrcBulkScope
+} flecs_irc_bulk_kind_t;
+
+static bool flecs_irc_bulk_ops(
+    ecs_script_ir_compiler_t *c,
+    int32_t begin,
+    int32_t end,
+    flecs_irc_bulk_kind_t kind)
+{
+    int32_t pc;
+    for (pc = begin; pc < end; pc ++) {
+        const ecs_script_ir_op_t *op = flecs_irc_op(c, pc);
+        switch(op->kind) {
+        case EcsIrScopeEnter:
+            if (pc != begin && !(op->flags & EcsIrScopeEntity)) {
+                return false;
+            }
+            if (pc == begin && op->c && kind != FlecsIrcBulkTemplate) {
+                return false;
+            }
+            break;
+        case EcsIrStmt:
+            if (kind == FlecsIrcBulkLoop && !(op->flags & EcsIrStmtSkip)) {
+                return false;
+            }
+            break;
+        case EcsIrComponentBegin:
+            if (kind != FlecsIrcBulkScope &&
+                (op->flags & EcsIrComponentPartial))
+            {
+                return false;
+            }
+            break;
+        case EcsIrComponentEnd: {
+            const ecs_script_ir_id_t *desc = ecs_vec_get_t(
+                &c->ir->ids, ecs_script_ir_id_t, op->a);
+            if (kind != FlecsIrcBulkScope &&
+                (desc->dynamic || desc->visitor || desc->needs_set))
+            {
+                return false;
+            }
+            break;
+        }
+        case EcsIrTag: {
+            const ecs_script_ir_id_t *desc = ecs_vec_get_t(
+                &c->ir->ids, ecs_script_ir_id_t, op->a);
+            if (kind != FlecsIrcBulkScope && desc->dynamic) {
+                return false;
+            }
+            break;
+        }
+        case EcsIrComponentVisitor:
+            if (kind != FlecsIrcBulkScope) {
+                return false;
+            }
+            break;
+        case EcsIrComponentGet:
+        case EcsIrHas:
+            if (kind != FlecsIrcBulkTemplate) {
+                return false;
+            }
+            break;
+        case EcsIrLeave:
+        case EcsIrEntityEnter:
+        case EcsIrExprBegin:
+        case EcsIrExprEnd:
+        case EcsIrLoadConst:
+        case EcsIrLoadVar:
+        case EcsIrMember:
+        case EcsIrSwizzle:
+        case EcsIrElement:
+        case EcsIrUnary:
+        case EcsIrBinary:
+        case EcsIrBinaryI8:
+        case EcsIrBinaryI16:
+        case EcsIrBinaryI32:
+        case EcsIrBinaryI64:
+        case EcsIrBinaryU8:
+        case EcsIrBinaryU16:
+        case EcsIrBinaryU32:
+        case EcsIrBinaryU64:
+        case EcsIrBinaryF32:
+        case EcsIrBinaryF64:
+        case EcsIrJump:
+        case EcsIrJumpIfFalse:
+        case EcsIrJumpIfTrue:
+        case EcsIrCast:
+        case EcsIrCastNumber:
+        case EcsIrInitAlloc:
+        case EcsIrInitConst:
+        case EcsIrInitAssign:
+        case EcsIrInitSwizzle:
+        case EcsIrStrBegin:
+        case EcsIrStrFrag:
+        case EcsIrStrValue:
+        case EcsIrStrCast:
+        case EcsIrStrFormat:
+        case EcsIrStrEnd:
+        case EcsIrMatchCmp:
+        case EcsIrMatchFail:
+        case EcsIrToBool:
+            break;
+        default:
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool flecs_irc_batch_scope(
+    const ecs_script_scope_t *scope)
+{
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    int32_t i, j, count = ecs_vec_count(&scope->stmts);
+    for (i = 0; i < count; i ++) {
+        const ecs_script_node_t *stmt = stmts[i];
+        if (stmt->skip) {
+            continue;
+        }
+
+        if (stmt->kind != EcsAstEntity) {
+            return false;
+        }
+
+        const ecs_script_scope_t *entity_scope =
+            ((const ecs_script_entity_t*)stmt)->scope;
+        if (!entity_scope) {
+            continue;
+        }
+
+        ecs_script_node_t **children = ecs_vec_first(&entity_scope->stmts);
+        int32_t child_count = ecs_vec_count(&entity_scope->stmts);
+        for (j = 0; j < child_count; j ++) {
+            const ecs_script_node_t *child = children[j];
+            if (!child->skip && child->kind != EcsAstComponent &&
+                child->kind != EcsAstTag)
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+static int32_t flecs_irc_bulk_index(
+    ecs_script_ir_compiler_t *c,
+    int32_t begin,
+    int32_t end)
+{
+    int32_t pc, count = 0;
+    for (pc = begin; pc < end; pc ++) {
+        ecs_script_ir_op_t *op = flecs_irc_op(c, pc);
+        if (op->kind == EcsIrEntityEnter) {
+            op->b = count ++;
+        }
+    }
+
+    return count;
+}
+
+static void flecs_irc_compile_for_bulk(
+    ecs_script_ir_compiler_t *c,
+    ecs_script_for_t *node,
+    int32_t enter,
+    int32_t begin,
+    int32_t end)
+{
+    if (node->query) {
+        return;
+    }
+
+    if (!flecs_irc_bulk_scope(node->scope, NULL, false, true) ||
+        !flecs_irc_bulk_ops(c, begin, end, FlecsIrcBulkLoop))
+    {
+        if (flecs_irc_batch_scope(node->scope) &&
+            flecs_irc_bulk_ops(c, begin, end, FlecsIrcBulkScope))
+        {
+            ecs_script_ir_op_t *op = flecs_irc_op(c, enter);
+            op->flags |= EcsIrForBatch;
+        }
+
+        return;
+    }
+
+    int32_t count = flecs_irc_bulk_index(c, begin, end);
+    if (!count) {
+        return;
+    }
+
+    ecs_script_ir_op_t *op = flecs_irc_op(c, enter);
+    op->flags |= EcsIrForBulk;
+    op->c = count;
+}
+
+static void flecs_irc_compile_template_bulk(
+    ecs_script_ir_compiler_t *c,
+    const ecs_script_template_node_t *node,
+    ecs_script_ir_entry_t *entry,
+    int32_t end)
+{
+    if (!flecs_irc_bulk_scope(node->scope, NULL, true, false) ||
+        !flecs_irc_bulk_ops(c, entry->pc, end, FlecsIrcBulkTemplate))
+    {
+        return;
+    }
+
+    entry->bulk_count = flecs_irc_bulk_index(c, entry->pc, end);
+}
+
 static void flecs_irc_compile_for(
     ecs_script_ir_compiler_t *c,
     ecs_script_for_t *node)
@@ -1019,10 +1383,12 @@ static void flecs_irc_compile_for(
     }
     flecs_irc_expr_end(c, begin, false);
 
-    flecs_irc_emit(c, EcsIrForEnter, from, to, 0, node);
+    int32_t enter = flecs_irc_emit(c, EcsIrForEnter, from, to, 0, node);
     int32_t next = flecs_irc_emit(c, EcsIrForNext, 0, 0, 0, node);
 
     flecs_irc_compile_body(c, node->scope, 0);
+
+    flecs_irc_compile_for_bulk(c, node, enter, next + 1, flecs_irc_pc(c));
 
     flecs_irc_emit(c, EcsIrJump, next, 0, 0, node);
     flecs_irc_op(c, next)->a = flecs_irc_pc(c);
@@ -1419,10 +1785,15 @@ static void flecs_irc_compile_entry(
         break;
     }
 
+    int32_t end = flecs_irc_pc(c);
     flecs_irc_emit(c, EcsIrEnd, 0, 0, 0, node);
 
     entry = ecs_vec_get_t(&c->ir->entries, ecs_script_ir_entry_t, index);
     entry->reg_count = c->reg_max;
+
+    if (kind == EcsIrEntryTemplate) {
+        flecs_irc_compile_template_bulk(c, node, entry, end);
+    }
 }
 
 static void flecs_irc_init(

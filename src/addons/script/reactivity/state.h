@@ -19,6 +19,7 @@ typedef struct ecs_script_for_dep_t {
     const void *node;
     uint64_t input;
     uint64_t internal;
+    const uint64_t *internal_ext[2];
     int32_t visit;
 } ecs_script_for_dep_t;
 
@@ -35,6 +36,7 @@ typedef struct ecs_script_for_entry_t {
 } ecs_script_for_entry_t;
 
 typedef struct ecs_script_for_slot_t {
+    ecs_allocator_t *allocator;
     ecs_map_t entries;
     ecs_map_t keys;
     ecs_entity_t cache_entity;
@@ -87,6 +89,7 @@ typedef struct ecs_script_state_t {
     ecs_vec_t for_slots;
     ecs_vec_t query_slots;
     ecs_vec_t computed;
+    ecs_vec_t computed_changed;
     int32_t visit;
     bool initialized;
 } ecs_script_state_t;
@@ -110,7 +113,8 @@ void flecs_script_state_clear_computed(
 
 void flecs_script_state_resize(
     ecs_script_state_t *state,
-    const ecs_script_slot_counts_t *counts);
+    const ecs_script_slot_counts_t *counts,
+    ecs_allocator_t *allocator);
 
 ecs_entity_t flecs_script_state_component_src(
     const ecs_world_t *world,
@@ -134,12 +138,18 @@ void flecs_script_for_slot_remove_key(
     ecs_entity_t entity,
     uint64_t key);
 
+void flecs_script_for_slot_remove(
+    ecs_script_for_slot_t *slot,
+    ecs_entity_t entity,
+    ecs_script_for_entry_t *entry);
+
 void flecs_script_for_slot_purge(
     ecs_world_t *world,
     ecs_script_for_slot_t *slot,
     int32_t visit,
     uint64_t input,
-    uint64_t internal);
+    uint64_t internal,
+    const ecs_vec_t *computed_changed);
 
 uint64_t flecs_script_for_key(
     uint64_t outer,
@@ -157,7 +167,8 @@ bool flecs_script_for_slot_track(
     ecs_script_for_slot_t *slot,
     ecs_entity_t entity,
     uint64_t key,
-    const ecs_script_for_dep_t *producer);
+    const ecs_script_for_dep_t *producer,
+    bool named);
 
 void flecs_script_for_slot_track_component(
     ecs_script_for_slot_t *slot,

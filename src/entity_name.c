@@ -1139,6 +1139,67 @@ error:
     return 0;
 }
 
+void flecs_set_child_name(
+    ecs_world_t *world,
+    ecs_table_t *table,
+    int32_t row,
+    ecs_component_record_t *cr_parent,
+    const char *name,
+    ecs_size_t length,
+    uint64_t hash)
+{
+    ecs_assert(table->flags & EcsTableHasName, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(table->flags & EcsTableHasParent, ECS_INTERNAL_ERROR, NULL);
+
+    ecs_entity_t entity = ecs_table_entities(table)[row];
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_pair_t(EcsIdentifier, EcsName));
+    const ecs_type_info_t *ti = cr->type_info;
+
+    if (!hash || (ti->hooks.on_set != ecs_on_set(EcsIdentifier)) ||
+        ti->hooks.on_validate)
+    {
+        flecs_set_identifier(world, NULL, entity, EcsName, name);
+        return;
+    }
+
+    const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
+
+    EcsIdentifier *ptr = ECS_ELEM_T(
+        table->data.columns[tr->column].data, EcsIdentifier, row);
+    ecs_assert(ptr->value == NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(ptr->index == NULL, ECS_INTERNAL_ERROR, NULL);
+
+    char *value = ecs_os_malloc_n(char, length + 1);
+    ecs_os_memcpy(value, name, length + 1);
+
+    ecs_hashmap_t *index = flecs_component_name_index_ensure(world, cr_parent);
+    flecs_name_index_ensure(index, entity, value, length, hash);
+
+    ptr->value = value;
+    ptr->length = length;
+    ptr->hash = hash;
+    ptr->index_hash = hash;
+    ptr->index = index;
+
+    if (table->flags & EcsTableHasOnSet) {
+        ecs_id_t id = ecs_pair_t(EcsIdentifier, EcsName);
+        flecs_emit(world, world, &(ecs_event_desc_t) {
+            .event = EcsOnSet,
+            .ids = &(ecs_type_t){ .array = &id, .count = 1 },
+            .table = table,
+            .offset = row,
+            .count = 1,
+            .observable = world,
+            .set_ptr = ptr
+        });
+    }
+
+    flecs_table_mark_dirty(world, table, ecs_pair_t(EcsIdentifier, EcsName));
+}
+
 ecs_entity_t ecs_set_name(
     ecs_world_t *world,
     ecs_entity_t entity,

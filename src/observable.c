@@ -20,6 +20,30 @@ void flecs_observable_init(
     observable->on_set.event = EcsOnSet;
     observable->on_table_create.event = EcsOnTableCreate;
     observable->on_table_delete.event = EcsOnTableDelete;
+    ecs_os_zeromem(&observable->event_ids_filter);
+}
+
+static uint32_t flecs_observable_filter_index(
+    ecs_id_t id)
+{
+    return (uint32_t)((id * 11400714819323198485ull) >> 56);
+}
+
+static void flecs_observable_filter_add(
+    ecs_observable_t *observable,
+    ecs_id_t id)
+{
+    uint32_t index = flecs_observable_filter_index(id);
+    observable->event_ids_filter[index >> 6] |= 1llu << (index & 63);
+}
+
+static bool flecs_observable_filter_has(
+    const ecs_observable_t *observable,
+    ecs_id_t id)
+{
+    uint32_t index = flecs_observable_filter_index(id);
+    return (observable->event_ids_filter[index >> 6] &
+        (1llu << (index & 63))) != 0;
 }
 
 void flecs_observable_fini(
@@ -177,6 +201,7 @@ ecs_event_id_record_t* flecs_event_id_record_ensure(
     ecs_map_init_if(&er->event_ids, &world->allocator);
     ecs_map_insert_ptr(&er->event_ids, id, ider);
     er->event_ids_filter |= 1llu << (id % 64);
+    flecs_observable_filter_add(&world->observable, id);
     return ider;
 }
 
@@ -254,45 +279,62 @@ static int32_t flecs_event_observers_get(
     return count;
 }
 
-static ecs_event_id_record_t* flecs_event_id_record_get_for(
-    const ecs_observable_t *observable,
+static ecs_flags32_t flecs_observers_event_flags(
+    const ecs_event_record_t *er,
     ecs_id_t id,
-    ecs_entity_t event)
+    ecs_flags32_t flags,
+    bool *up_notify)
 {
-    const ecs_event_record_t *er = flecs_event_record_get_if(observable, event);
-    if (!er) {
-        return NULL;
+    const ecs_event_id_record_t *ider = flecs_event_id_record_get(er, id);
+    if (!ider) {
+        return 0;
     }
 
-    return flecs_event_id_record_get(er, id);
+    if (up_notify && ider->up_notify_count) {
+        *up_notify = true;
+    }
+
+    if ((ider->observer_count - ider->up_notify_count) > 0) {
+        return flags;
+    }
+
+    return 0;
 }
 
-bool flecs_observers_exist(
-    const ecs_observable_t *observable,
-    ecs_id_t id,
-    ecs_entity_t event)
+ecs_flags32_t flecs_observers_component_flags(
+    const ecs_observable_t *o,
+    ecs_id_t id)
 {
-    ecs_event_id_record_t *ider = flecs_event_id_record_get_for(
-        observable, id, event);
-    if (!ider) {
-        return false;
+    if ((id != EcsAny) && (id != EcsWildcard) &&
+        (id != ecs_pair(EcsWildcard, EcsWildcard)))
+    {
+        if (!flecs_observable_filter_has(o, id)) {
+            return 0;
+        }
     }
 
-    return (ider->observer_count - ider->up_notify_count) > 0;
-}
+    bool up_notify = false;
+    ecs_flags32_t result = 0;
 
-bool flecs_up_notify_observers_exist(
-    const ecs_observable_t *observable,
-    ecs_id_t id,
-    ecs_entity_t event)
-{
-    ecs_event_id_record_t *ider = flecs_event_id_record_get_for(
-        observable, id, event);
-    if (!ider) {
-        return false;
+    result |= flecs_observers_event_flags(
+        &o->on_add, id, EcsIdHasOnAdd, &up_notify);
+    result |= flecs_observers_event_flags(
+        &o->on_remove, id, EcsIdHasOnRemove, &up_notify);
+    result |= flecs_observers_event_flags(
+        &o->on_set, id, EcsIdHasOnSet, &up_notify);
+    result |= flecs_observers_event_flags(
+        &o->on_table_create, id, EcsIdHasOnTableCreate, NULL);
+    result |= flecs_observers_event_flags(
+        &o->on_table_delete, id, EcsIdHasOnTableDelete, NULL);
+    result |= flecs_observers_event_flags(&o->on_wildcard, id,
+        EcsIdHasOnAdd|EcsIdHasOnRemove|EcsIdHasOnSet|
+        EcsIdHasOnTableCreate|EcsIdHasOnTableDelete, NULL);
+
+    if (up_notify) {
+        result |= EcsIdHasUpNotify;
     }
 
-    return ider->up_notify_count > 0;
+    return result;
 }
 
 static void flecs_emit_propagate(

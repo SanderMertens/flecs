@@ -128,6 +128,8 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrVisitorStatic   (1u << 0)
 #define EcsIrGlobalMut       (1u << 0)
 #define EcsIrBinaryInPlace   (1u << 15)
+#define EcsIrForBulk         (1u << 0)
+#define EcsIrForBatch        (1u << 1)
 
 typedef enum ecs_script_ir_profile_stat_t {
     EcsIrProfileRun,
@@ -204,6 +206,7 @@ typedef struct ecs_script_ir_entry_t {
     ecs_script_ir_entry_kind_t kind;
     int32_t pc;
     int32_t reg_count;
+    int32_t bulk_count;
 } ecs_script_ir_entry_t;
 
 struct ecs_script_ir_t {
@@ -255,6 +258,9 @@ typedef struct ecs_script_ir_frame_t {
             flecs_script_for_state_t state;
             int32_t vscratch_top;
             int32_t vheap_count;
+            ecs_script_ir_bulk_t *bulk;
+            ecs_script_ir_bulk_t *prev_bulk;
+            ecs_script_runtime_t *batch;
         } for_;
         struct {
             int32_t scratch_top;
@@ -338,6 +344,23 @@ flecs_script_run_status_t flecs_script_ir_vm_run(
 
 const char* flecs_script_ir_vm_stmt_pos(
     const ecs_script_ir_vm_t *vm);
+
+void flecs_script_ir_bulk_end(
+    ecs_script_runtime_t *rt);
+
+ecs_script_ir_bulk_t* flecs_script_ir_bulk_template(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_runtime_t *rt,
+    const ecs_script_template_t *template);
+
+void flecs_script_ir_bulk_release(
+    ecs_script_ir_bulk_t *bulk);
+
+ecs_entity_t flecs_script_ir_bulk_create(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_entity_t *node,
+    flecs_script_entity_state_t *state,
+    const char *name);
 
 int flecs_script_ir_eval(
     ecs_script_eval_visitor_t *v,

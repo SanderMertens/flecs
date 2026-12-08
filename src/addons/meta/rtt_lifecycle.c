@@ -46,6 +46,8 @@ typedef enum flecs_rtt_action_t {
     FlecsRttDtor,
     FlecsRttCopy,
     FlecsRttMove,
+    FlecsRttMoveCtor,
+    FlecsRttCtorMoveDtor,
     FlecsRttCompare,
     FlecsRttEquals
 } flecs_rtt_action_t;
@@ -86,6 +88,16 @@ static FLECS_ALWAYS_INLINE int flecs_rtt_struct_action(
             case FlecsRttMove:
                 (mt->hooks.move ? mt->hooks.move : flecs_rtt_default_move)(
                     dst, ECS_CONST_CAST(void*, from), m->count, mt);
+                break;
+            case FlecsRttMoveCtor:
+                (mt->hooks.move_ctor ? mt->hooks.move_ctor :
+                    flecs_rtt_default_move)(
+                        dst, ECS_CONST_CAST(void*, from), m->count, mt);
+                break;
+            case FlecsRttCtorMoveDtor:
+                (mt->hooks.ctor_move_dtor ? mt->hooks.ctor_move_dtor :
+                    flecs_rtt_default_move)(
+                        dst, ECS_CONST_CAST(void*, from), m->count, mt);
                 break;
             case FlecsRttCompare:
             case FlecsRttEquals:
@@ -138,6 +150,24 @@ static void flecs_rtt_struct_move(
     const ecs_type_info_t *ti)
 {
     flecs_rtt_struct_action(ptr, src, count, ti, FlecsRttMove);
+}
+
+static void flecs_rtt_struct_move_ctor(
+    void *ptr,
+    void *src,
+    int32_t count,
+    const ecs_type_info_t *ti)
+{
+    flecs_rtt_struct_action(ptr, src, count, ti, FlecsRttMoveCtor);
+}
+
+static void flecs_rtt_struct_ctor_move_dtor(
+    void *ptr,
+    void *src,
+    int32_t count,
+    const ecs_type_info_t *ti)
+{
+    flecs_rtt_struct_action(ptr, src, count, ti, FlecsRttCtorMoveDtor);
 }
 
 static int flecs_rtt_struct_cmp(
@@ -214,6 +244,12 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
 
         if (mt->hooks.copy) available.copy = flecs_rtt_struct_copy;
         if (mt->hooks.move) available.move = flecs_rtt_struct_move;
+        if (mt->hooks.move_ctor) {
+            available.move_ctor = flecs_rtt_struct_move_ctor;
+        }
+        if (mt->hooks.ctor_move_dtor) {
+            available.ctor_move_dtor = flecs_rtt_struct_ctor_move_dtor;
+        }
         if (!mt->hooks.cmp) available.cmp = NULL;
         if (!mt->hooks.equals) available.equals = NULL;
         available.flags |= mt->hooks.flags & ECS_TYPE_HOOKS_ILLEGAL;
@@ -225,6 +261,10 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         hooks->dtor = flags & ECS_TYPE_HOOK_DTOR_ILLEGAL ? NULL : available.dtor;
         hooks->copy = flags & ECS_TYPE_HOOK_COPY_ILLEGAL ? NULL : available.copy;
         hooks->move = flags & ECS_TYPE_HOOK_MOVE_ILLEGAL ? NULL : available.move;
+        hooks->move_ctor = flags & ECS_TYPE_HOOK_MOVE_CTOR_ILLEGAL ?
+            NULL : available.move_ctor;
+        hooks->ctor_move_dtor = flags & ECS_TYPE_HOOK_CTOR_MOVE_DTOR_ILLEGAL ?
+            NULL : available.ctor_move_dtor;
         hooks->cmp = flags & ECS_TYPE_HOOK_CMP_ILLEGAL ? NULL : available.cmp;
         hooks->equals = flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL ? NULL : available.equals;
         hooks->flags = flags;

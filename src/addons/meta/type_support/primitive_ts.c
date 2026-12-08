@@ -20,6 +20,27 @@ static ECS_MOVE(ecs_string_t, dst, src, {
     *(ecs_string_t*)src = NULL;
 })
 
+static void flecs_string_move_ctor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *type_info)
+{
+    (void)type_info;
+    ecs_os_memcpy_n(dst_ptr, src_ptr, ecs_string_t, count);
+    ecs_os_memset_n(src_ptr, 0, ecs_string_t, count);
+}
+
+static void flecs_string_ctor_move_dtor(
+    void *dst_ptr,
+    void *src_ptr,
+    int32_t count,
+    const ecs_type_info_t *type_info)
+{
+    (void)type_info;
+    ecs_os_memcpy_n(dst_ptr, src_ptr, ecs_string_t, count);
+}
+
 static ECS_DTOR(ecs_string_t, ptr, {
     ecs_os_free(*(ecs_string_t*)ptr);
     *(ecs_string_t*)ptr = NULL;
@@ -195,6 +216,8 @@ void flecs_meta_primitives_init(
     string_hooks.copy = ecs_copy(ecs_string_t);
     string_hooks.move = ecs_move(ecs_string_t);
     string_hooks.dtor = ecs_dtor(ecs_string_t);
+    string_hooks.move_ctor = flecs_string_move_ctor;
+    string_hooks.ctor_move_dtor = flecs_string_ctor_move_dtor;
     string_hooks.flags &= ECS_TYPE_HOOKS_ILLEGAL;
     ecs_set_hooks_id(world, ecs_id(ecs_string_t), &string_hooks);
 }

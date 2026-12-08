@@ -30,6 +30,45 @@
 #endif
 
 #include "flecs/datastructures/bitset.h"
+
+static FLECS_ALWAYS_INLINE
+int32_t flecs_vec_count(
+    const ecs_vec_t *v)
+{
+    return v->count;
+}
+
+static FLECS_ALWAYS_INLINE
+int32_t flecs_vec_size(
+    const ecs_vec_t *v)
+{
+    return v->size;
+}
+
+static FLECS_ALWAYS_INLINE
+void* flecs_vec_get(
+    const ecs_vec_t *v,
+    ecs_size_t size,
+    int32_t index)
+{
+    ecs_san_assert(size == v->elem_size, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(index >= 0, ECS_OUT_OF_RANGE, NULL);
+    ecs_assert(index < v->count, ECS_OUT_OF_RANGE, NULL);
+    return ECS_ELEM(v->array, size, index);
+}
+
+static FLECS_ALWAYS_INLINE
+void* flecs_vec_first(
+    const ecs_vec_t *v)
+{
+    return v->array;
+}
+
+#define ecs_vec_count(v) flecs_vec_count(v)
+#define ecs_vec_size(v) flecs_vec_size(v)
+#define ecs_vec_get(v, size, index) flecs_vec_get(v, size, index)
+#define ecs_vec_first(v) flecs_vec_first(v)
+
 #include "datastructures/name_index.h"
 #include "datastructures/flatmap.h"
 #include "storage/entity_index.h"

@@ -120,6 +120,7 @@ struct ecs_script_impl_t {
     ecs_vec_t run_refs;
     ecs_script_state_t state;
     ecs_vec_t regions;
+    ecs_vec_t internal_ext;
     ecs_vec_t unresolved_refs;
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;

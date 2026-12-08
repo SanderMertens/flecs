@@ -8,14 +8,14 @@ typedef struct flecs_script_component_owner_t {
     ecs_script_id_t *id;
     ecs_script_scope_t *scope;
     uint64_t input;
-    uint64_t internal;
+    ecs_script_internal_t internal;
     int32_t entity_symbol;
     int32_t next;
 } flecs_script_component_owner_t;
 
 typedef struct flecs_script_dep_var_t {
     uint64_t input;
-    uint64_t internal;
+    ecs_script_internal_t internal;
     bool positive;
 } flecs_script_dep_var_t;
 
@@ -42,10 +42,10 @@ typedef struct flecs_script_dep_ctx_t {
     int32_t conditional;
     int32_t sequential;
     uint64_t enclosing_input;
-    uint64_t enclosing_internal;
+    ecs_script_internal_t enclosing_internal;
     uint64_t async_enclosing_input;
-    uint64_t async_enclosing_internal;
-    uint64_t computed_input[64];
+    ecs_script_internal_t async_enclosing_internal;
+    ecs_vec_t computed_input;
     int32_t async_depth;
     ecs_script_entity_t *entity;
     ecs_script_scope_t *scope;
@@ -54,6 +54,128 @@ typedef struct flecs_script_dep_ctx_t {
 static int flecs_script_dep_node(
     flecs_script_dep_ctx_t *ctx,
     ecs_script_node_t *node);
+
+static uint64_t* flecs_script_dep_ext_new(
+    flecs_script_dep_ctx_t *ctx,
+    int32_t first,
+    int32_t count)
+{
+    uint64_t *ext = ecs_os_calloc_n(uint64_t, count + 2);
+    ext[0] = flecs_ito(uint64_t, first);
+    ext[1] = flecs_ito(uint64_t, count);
+    ecs_vec_append_t(NULL, &ctx->v->base.script->internal_ext,
+        uint64_t*)[0] = ext;
+    return ext;
+}
+
+static void flecs_script_dep_ext_span(
+    const uint64_t *ext,
+    int32_t *first,
+    int32_t *count)
+{
+    if (ext[1]) {
+        *first = (int32_t)ext[0];
+        *count = (int32_t)ext[1];
+    } else {
+        *first = (int32_t)(ext[0] / 64);
+        *count = 1;
+    }
+}
+
+static uint64_t flecs_script_dep_ext_word(
+    const uint64_t *ext,
+    int32_t word)
+{
+    if (!ext[1]) {
+        return (int32_t)(ext[0] / 64) == word
+            ? (uint64_t)1 << (ext[0] % 64) : 0;
+    }
+
+    int32_t first = (int32_t)ext[0], count = (int32_t)ext[1];
+    if (word < first || word >= first + count) {
+        return 0;
+    }
+
+    return ext[word - first + 2];
+}
+
+static bool flecs_script_dep_ext_contains(
+    const uint64_t *ext,
+    const uint64_t *other)
+{
+    int32_t i, first, count;
+    flecs_script_dep_ext_span(other, &first, &count);
+    for (i = first; i < first + count; i ++) {
+        if (flecs_script_dep_ext_word(other, i) &
+            ~flecs_script_dep_ext_word(ext, i))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void flecs_script_dep_internal_add(
+    flecs_script_dep_ctx_t *ctx,
+    ecs_script_internal_t *dst,
+    const ecs_script_internal_t *src)
+{
+    dst->bits |= src->bits;
+
+    const uint64_t *ext = src->ext;
+    if (!ext || dst->ext == ext) {
+        return;
+    }
+
+    if (!dst->ext || flecs_script_dep_ext_contains(ext, dst->ext)) {
+        dst->ext = ext;
+        return;
+    }
+
+    if (flecs_script_dep_ext_contains(dst->ext, ext)) {
+        return;
+    }
+
+    int32_t dst_first, dst_count, src_first, src_count;
+    flecs_script_dep_ext_span(dst->ext, &dst_first, &dst_count);
+    flecs_script_dep_ext_span(ext, &src_first, &src_count);
+    int32_t dst_end = dst_first + dst_count;
+    int32_t src_end = src_first + src_count;
+    int32_t first = dst_first < src_first ? dst_first : src_first;
+    int32_t end = dst_end > src_end ? dst_end : src_end;
+    uint64_t *result = flecs_script_dep_ext_new(ctx, first, end - first);
+    int32_t i;
+    for (i = first; i < end; i ++) {
+        result[i - first + 2] = flecs_script_dep_ext_word(dst->ext, i) |
+            flecs_script_dep_ext_word(ext, i);
+    }
+
+    dst->ext = result;
+}
+
+static ecs_script_internal_t flecs_script_dep_internal_or(
+    flecs_script_dep_ctx_t *ctx,
+    const ecs_script_internal_t *first,
+    const ecs_script_internal_t *second)
+{
+    ecs_script_internal_t result = *first;
+    flecs_script_dep_internal_add(ctx, &result, second);
+    return result;
+}
+
+static ecs_script_internal_t flecs_script_dep_internal_slot(
+    flecs_script_dep_ctx_t *ctx,
+    int32_t slot)
+{
+    if (slot < FLECS_SCRIPT_INTERNAL_BITS) {
+        return (ecs_script_internal_t){ (uint64_t)1 << slot, NULL };
+    }
+
+    uint64_t *ext = flecs_script_dep_ext_new(
+        ctx, slot - FLECS_SCRIPT_INTERNAL_BITS, 0);
+    return (ecs_script_internal_t){ FLECS_SCRIPT_INTERNAL_EXT, ext };
+}
 
 static int flecs_script_dep_scope(
     flecs_script_dep_ctx_t *ctx,
@@ -799,7 +921,10 @@ static int flecs_script_dep_component_owner(
             flecs_script_dep_component_already_owned(owner, ctx))
         {
             owner->input |= ctx->enclosing_input | node->direct_input;
-            owner->internal |= ctx->enclosing_internal | node->direct_internal;
+            flecs_script_dep_internal_add(ctx, &owner->internal,
+                &ctx->enclosing_internal);
+            flecs_script_dep_internal_add(ctx, &owner->internal,
+                &node->direct_internal);
             *already_owned = true;
             return 0;
         }
@@ -822,7 +947,8 @@ static int flecs_script_dep_component_owner(
     owner->id = id;
     owner->scope = ctx->scope;
     owner->input = ctx->enclosing_input | node->direct_input;
-    owner->internal = ctx->enclosing_internal | node->direct_internal;
+    owner->internal = flecs_script_dep_internal_or(ctx,
+        &ctx->enclosing_internal, &node->direct_internal);
     owner->next = -1;
     owners = ecs_vec_first(&ctx->component_owners);
     if (scan_all) {
@@ -864,7 +990,8 @@ static void flecs_script_dep_component_partial(
             flecs_script_dep_ids_may_match(owner->id, id))
         {
             node->direct_input |= owner->input;
-            node->direct_internal |= owner->internal;
+            flecs_script_dep_internal_add(ctx, &node->direct_internal,
+                &owner->internal);
         }
     }
 }
@@ -887,7 +1014,7 @@ static void flecs_script_dep_var_get(
     flecs_script_dep_ctx_t *ctx,
     int32_t sp,
     uint64_t *input,
-    uint64_t *internal)
+    ecs_script_internal_t *internal)
 {
     if (sp < 0 || sp >= ecs_vec_count(&ctx->vars)) {
         return;
@@ -896,14 +1023,14 @@ static void flecs_script_dep_var_get(
     flecs_script_dep_var_t *var = ecs_vec_get_t(
         &ctx->vars, flecs_script_dep_var_t, sp);
     *input |= var->input;
-    *internal |= var->internal;
+    flecs_script_dep_internal_add(ctx, internal, &var->internal);
 }
 
 static void flecs_script_dep_var_set(
     flecs_script_dep_ctx_t *ctx,
     int32_t sp,
     uint64_t input,
-    uint64_t internal)
+    ecs_script_internal_t internal)
 {
     if (sp < 0) {
         return;
@@ -918,22 +1045,56 @@ static void flecs_script_dep_var_set(
 typedef struct flecs_script_dep_expr_ctx_t {
     flecs_script_dep_ctx_t *deps;
     uint64_t *input;
-    uint64_t *internal;
+    ecs_script_internal_t *internal;
 } flecs_script_dep_expr_ctx_t;
 
 static uint64_t flecs_script_dep_computed_input(
     const flecs_script_dep_ctx_t *ctx,
-    uint64_t internal)
+    const ecs_script_internal_t *internal)
 {
+    const uint64_t *inputs = ecs_vec_first(&ctx->computed_input);
+    int32_t i, count = ecs_vec_count(&ctx->computed_input);
     uint64_t result = 0;
-    int32_t i;
-    for (i = 0; i < ctx->slots.computed_count; i ++) {
-        if (internal & ((uint64_t)1 << i)) {
-            result |= ctx->computed_input[i];
+    for (i = 0; i < count && i < FLECS_SCRIPT_INTERNAL_BITS; i ++) {
+        if (internal->bits & ((uint64_t)1 << i)) {
+            result |= inputs[i];
+        }
+    }
+
+    const uint64_t *ext = internal->ext;
+    if (ext) {
+        int32_t w, first, words;
+        flecs_script_dep_ext_span(ext, &first, &words);
+        for (w = first; w < first + words; w ++) {
+            uint64_t bits = flecs_script_dep_ext_word(ext, w);
+            while (bits) {
+                int32_t slot = FLECS_SCRIPT_INTERNAL_BITS +
+                    w * 64 + flecs_ctz64(bits);
+                if (slot < count) {
+                    result |= inputs[slot];
+                }
+
+                bits &= bits - 1;
+            }
         }
     }
 
     return result;
+}
+
+static void flecs_script_dep_computed_new(
+    flecs_script_dep_ctx_t *ctx,
+    ecs_script_node_t *node,
+    int32_t sp,
+    int32_t *computed)
+{
+    int32_t slot = ctx->slots.computed_count ++;
+    ecs_vec_append_t(NULL, &ctx->computed_input, uint64_t)[0] =
+        node->direct_input |
+            flecs_script_dep_computed_input(ctx, &node->direct_internal);
+    *computed = slot + 1;
+    flecs_script_dep_var_set(ctx, sp, 0,
+        flecs_script_dep_internal_slot(ctx, slot));
 }
 
 static int flecs_script_dep_expr_var(
@@ -956,7 +1117,8 @@ static int flecs_script_dep_expr_var(
         }
 
         *ctx->input |= entity->node.input;
-        *ctx->internal |= entity->node.internal;
+        flecs_script_dep_internal_add(ctx->deps, ctx->internal,
+            &entity->node.internal);
     }
 
     return flecs_expr_visit_children(node, flecs_script_dep_expr_var, ctx);
@@ -1018,7 +1180,8 @@ static int flecs_script_dep_expr(
         return 0;
     }
 
-    uint64_t discard = 0, discard_internal = 0;
+    uint64_t discard = 0;
+    ecs_script_internal_t discard_internal = {0};
     flecs_script_dep_expr_ctx_t expr = {ctx,
         &stmt->direct_input, &stmt->direct_internal};
 
@@ -1113,14 +1276,17 @@ static int flecs_script_dep_child(
     bool conditional)
 {
     uint64_t enclosing_input = ctx->enclosing_input;
-    uint64_t enclosing_internal = ctx->enclosing_internal;
+    ecs_script_internal_t enclosing_internal = ctx->enclosing_internal;
     uint64_t async_enclosing_input = ctx->async_enclosing_input;
-    uint64_t async_enclosing_internal = ctx->async_enclosing_internal;
+    ecs_script_internal_t async_enclosing_internal =
+        ctx->async_enclosing_internal;
     ctx->enclosing_input |= node->direct_input;
-    ctx->enclosing_internal |= node->direct_internal;
+    flecs_script_dep_internal_add(ctx, &ctx->enclosing_internal,
+        &node->direct_internal);
     if (node->kind != EcsAstIf) {
         ctx->async_enclosing_input |= node->direct_input;
-        ctx->async_enclosing_internal |= node->direct_internal;
+        flecs_script_dep_internal_add(ctx, &ctx->async_enclosing_internal,
+            &node->direct_internal);
     }
 
     ctx->conditional += conditional;
@@ -1131,7 +1297,7 @@ static int flecs_script_dep_child(
     ctx->async_enclosing_input = async_enclosing_input;
     ctx->async_enclosing_internal = async_enclosing_internal;
     node->input |= scope->node.input;
-    node->internal |= scope->node.internal;
+    flecs_script_dep_internal_add(ctx, &node->internal, &scope->node.internal);
     return result;
 }
 
@@ -1141,8 +1307,8 @@ static int flecs_script_dep_node_impl(
 {
     node->input = 0;
     node->direct_input = 0;
-    node->internal = 0;
-    node->direct_internal = 0;
+    node->internal = (ecs_script_internal_t){0};
+    node->direct_internal = (ecs_script_internal_t){0};
     node->enclosing_input = ctx->enclosing_input;
     node->enclosing_internal = ctx->enclosing_internal;
     int32_t scope_slot = ctx->scope ? ctx->scope->scope_slot : -1;
@@ -1261,7 +1427,8 @@ static int flecs_script_dep_node_impl(
             member = ecs_vec_get_t(
                 &ctx->template->members, ecs_script_template_member_t,
                 ctx->member ++);
-            flecs_script_dep_var_set(ctx, n->sp, member->input, 0);
+            flecs_script_dep_var_set(ctx, n->sp, member->input,
+                (ecs_script_internal_t){0});
         }
 
         if (flecs_script_dep_expr(ctx, n->expr, node)) {
@@ -1294,14 +1461,9 @@ static int flecs_script_dep_node_impl(
 
         if (node->kind == EcsAstConst) {
             bool computed = ctx->reactive && !ctx->conditional &&
-                !n->is_await && !n->is_local_mut && ctx->slots.computed_count < 64;
+                !n->is_await && !n->is_local_mut;
             if (computed) {
-                int32_t slot = ctx->slots.computed_count;
-                ctx->computed_input[slot] = node->direct_input |
-                    flecs_script_dep_computed_input(ctx, node->direct_internal);
-                ctx->slots.computed_count ++;
-                n->computed = slot + 1;
-                flecs_script_dep_var_set(ctx, n->sp, 0, (uint64_t)1 << slot);
+                flecs_script_dep_computed_new(ctx, node, n->sp, &n->computed);
             } else {
                 flecs_script_dep_var_set(ctx, n->sp,
                     node->direct_input, node->direct_internal);
@@ -1370,7 +1532,8 @@ static int flecs_script_dep_node_impl(
         ecs_script_for_t *n = (ecs_script_for_t*)node;
         if (n->query) {
             node->direct_input |= n->query->node.direct_input;
-            node->direct_internal |= n->query->node.direct_internal;
+            flecs_script_dep_internal_add(ctx, &node->direct_internal,
+                &n->query->node.direct_internal);
         } else if (flecs_script_dep_expr(ctx, n->from, node) ||
             flecs_script_dep_expr(ctx, n->to, node) ||
             flecs_script_dep_expr(ctx, n->expr, node))
@@ -1381,10 +1544,14 @@ static int flecs_script_dep_node_impl(
         n->for_slot = ctx->slots.for_count ++;
         bool is_range = !n->query && !n->expr;
         int32_t i;
+        ecs_script_internal_t loop_internal = {0};
+        if (!is_range) {
+            loop_internal = node->direct_internal;
+        }
+
         for (i = 0; i < n->loop_var_count; i ++) {
             flecs_script_dep_var_set(ctx, n->loop_var_sp[i],
-                is_range ? 0 : node->direct_input,
-                is_range ? 0 : node->direct_internal);
+                is_range ? 0 : node->direct_input, loop_internal);
         }
 
         if (!n->expr && n->loop_var_count == 1 && n->loop_var_sp[0] >= 0 &&
@@ -1422,9 +1589,9 @@ static int flecs_script_dep_node_impl(
     case EcsAstAsync: {
         ecs_script_async_t *n = (ecs_script_async_t*)node;
         uint64_t enclosing_input = ctx->enclosing_input;
-        uint64_t enclosing_internal = ctx->enclosing_internal;
+        ecs_script_internal_t enclosing_internal = ctx->enclosing_internal;
         ctx->enclosing_input = 0;
-        ctx->enclosing_internal = 0;
+        ctx->enclosing_internal = (ecs_script_internal_t){0};
         ctx->async_depth ++;
         int result = flecs_script_dep_child(ctx, node, n->scope, true);
         ctx->async_depth --;
@@ -1436,14 +1603,16 @@ static int flecs_script_dep_node_impl(
 
         n->restart_input = 0;
         if (ctx->template) {
+            ecs_script_internal_t restart_internal =
+                flecs_script_dep_internal_or(ctx, &node->internal,
+                    &ctx->async_enclosing_internal);
             n->restart_input = node->input | ctx->async_enclosing_input |
-                flecs_script_dep_computed_input(ctx,
-                    node->internal | ctx->async_enclosing_internal);
+                flecs_script_dep_computed_input(ctx, &restart_internal);
         }
 
         node->input = ctx->template
             ? n->restart_input & ctx->template->async_input : 0;
-        node->internal = 0;
+        node->internal = (ecs_script_internal_t){0};
         break;
     }
     case EcsAstWhile: {
@@ -1519,13 +1688,8 @@ static int flecs_script_dep_node_impl(
                 &node->direct_input, &node->direct_internal);
         }
 
-        if (ctx->reactive && !ctx->conditional && ctx->slots.computed_count < 64) {
-            int32_t slot = ctx->slots.computed_count;
-            ctx->computed_input[slot] = node->direct_input |
-                flecs_script_dep_computed_input(ctx, node->direct_internal);
-            ctx->slots.computed_count ++;
-            n->computed = slot + 1;
-            flecs_script_dep_var_set(ctx, n->sp, 0, (uint64_t)1 << slot);
+        if (ctx->reactive && !ctx->conditional) {
+            flecs_script_dep_computed_new(ctx, node, n->sp, &n->computed);
         } else {
             flecs_script_dep_var_set(ctx, n->sp,
                 node->direct_input, node->direct_internal);
@@ -1551,7 +1715,7 @@ static int flecs_script_dep_node_impl(
     }
 
     node->input |= node->direct_input;
-    node->internal |= node->direct_internal;
+    flecs_script_dep_internal_add(ctx, &node->internal, &node->direct_internal);
     return 0;
 }
 
@@ -1578,8 +1742,8 @@ static int flecs_script_dep_scope(
     scope->scope_slot = ctx->slots.scope_count ++;
     scope->node.input = 0;
     scope->node.direct_input = 0;
-    scope->node.internal = 0;
-    scope->node.direct_internal = 0;
+    scope->node.internal = (ecs_script_internal_t){0};
+    scope->node.direct_internal = (ecs_script_internal_t){0};
     ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
     int32_t i, count = ecs_vec_count(&scope->stmts);
     for (i = 0; i < count; i ++) {
@@ -1589,16 +1753,19 @@ static int flecs_script_dep_scope(
         }
 
         scope->node.input |= stmts[i]->input;
-        scope->node.internal |= stmts[i]->internal;
+        flecs_script_dep_internal_add(ctx, &scope->node.internal,
+            &stmts[i]->internal);
     }
 
-    uint64_t next_input = 0, next_internal = 0;
+    uint64_t next_input = 0;
+    ecs_script_internal_t next_internal = {0};
     for (i = count - 1; i >= 0; i --) {
         if (stmts[i]->kind == EcsAstAnnotation) {
             stmts[i]->input = next_input;
             stmts[i]->internal = next_internal;
             scope->node.input |= next_input;
-            scope->node.internal |= next_internal;
+            flecs_script_dep_internal_add(ctx, &scope->node.internal,
+                &next_internal);
         } else {
             next_input = stmts[i]->input;
             next_internal = stmts[i]->internal;
@@ -1663,10 +1830,11 @@ static int flecs_script_dep_template_init(
     ecs_script_template_capture_t *captures = ecs_vec_first(
         &template->capture_input);
     for (i = 0; i < count; i ++) {
-        uint64_t outer_input = 0, outer_internal = 0, input = 0;
+        uint64_t outer_input = 0, input = 0;
+        ecs_script_internal_t outer_internal = {0};
         flecs_script_dep_var_get(outer, capture_sp[i],
             &outer_input, &outer_internal);
-        if ((outer_input || outer_internal) &&
+        if ((outer_input || outer_internal.bits) &&
             flecs_script_dep_input_new(ctx, &input))
         {
             return -1;
@@ -1675,11 +1843,12 @@ static int flecs_script_dep_template_init(
         captures[i].outer_input = outer_input;
         captures[i].outer_internal = outer_internal;
         captures[i].input = input;
-        flecs_script_dep_var_set(ctx, i, input, 0);
+        flecs_script_dep_var_set(ctx, i, input, (ecs_script_internal_t){0});
     }
 
     for (i = 0; i < template->inherited_count; i ++) {
-        flecs_script_dep_var_set(ctx, members[i].sp, members[i].input, 0);
+        flecs_script_dep_var_set(ctx, members[i].sp, members[i].input,
+            (ecs_script_internal_t){0});
     }
 
     ctx->member = template->inherited_count;
@@ -1693,6 +1862,7 @@ static int flecs_script_dep_analyze(
 {
     ecs_vec_init_t(NULL, &ctx->vars, flecs_script_dep_var_t, 0);
     ecs_vec_init_t(NULL, &ctx->dyn_refs, ecs_script_ref_t, 0);
+    ecs_vec_init_t(NULL, &ctx->computed_input, uint64_t, 0);
     ecs_vec_init_t(NULL, &ctx->component_owners,
         flecs_script_component_owner_t, 0);
     ecs_map_init(&ctx->owner_index, NULL);
@@ -1716,6 +1886,7 @@ static int flecs_script_dep_analyze(
 
     ecs_vec_fini_t(NULL, &ctx->vars, flecs_script_dep_var_t);
     ecs_vec_fini_t(NULL, &ctx->dyn_refs, ecs_script_ref_t);
+    ecs_vec_fini_t(NULL, &ctx->computed_input, uint64_t);
     ecs_vec_fini_t(NULL, &ctx->component_owners,
         flecs_script_component_owner_t);
     ecs_map_fini(&ctx->owner_index);
@@ -1782,7 +1953,7 @@ int flecs_script_analyze_dependencies(
         return -1;
     }
 
-    flecs_script_state_resize(&impl->state, &ctx.slots);
+    flecs_script_state_resize(&impl->state, &ctx.slots, &impl->allocator);
     return 0;
 }
 
