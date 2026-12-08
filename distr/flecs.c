@@ -28736,6 +28736,13 @@ static bool flecs_rest_put_component(
         return true;
     }
 
+    if (!ecs_id_is_valid(world, id)) {
+        flecs_reply_error(reply, "invalid component '%s'",
+            ecs_http_get_param(req, "component"));
+        reply->code = 400;
+        return true;
+    }
+
     const char *component = ecs_http_get_param(req, "component");
 
     if (flecs_id_creates_cycle(world, e, id)) {
