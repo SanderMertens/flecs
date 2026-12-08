@@ -2213,7 +2213,8 @@
                 "call_literal",
                 "fn_body_scope_too_deep",
                 "nested_script_too_deep",
-                "expr_freed_on_parse_error"
+                "expr_freed_on_parse_error",
+                "nested_script_w_escaped_using"
             ]
         }, {
             "id": "Format",

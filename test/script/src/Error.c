@@ -6228,3 +6228,17 @@ void Error_expr_freed_on_parse_error(void) {
 
     ecs_fini(world);
 }
+
+void Error_nested_script_w_escaped_using(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using foo\\"
+    LINE "\\/\\*"
+    LINE "const s = script { /**/ }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, expr, NULL) != 0);
+
+    ecs_fini(world);
+}
