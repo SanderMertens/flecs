@@ -2071,3 +2071,29 @@ void Mut_typed_mut_w_semicolon(void) {
 
     ecs_fini(world);
 }
+
+void Mut_export_mut_script_struct_update(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+    HEAD "struct Step(label: string)"
+    LINE "export mut step: Step = {label: \"a\"}"
+    LINE "export mut steps: Step[] = [{label: \"a\"}]";
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = code
+    });
+    test_assert(s != 0);
+    test_assert(ecs_lookup(world, "steps") != 0);
+
+    test_assert(ecs_script_update(world, s, 0, code) == 0);
+    test_assert(ecs_lookup(world, "steps") != 0);
+    test_assert(ecs_lookup(world, "Step") != 0);
+
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+    test_assert(ecs_lookup(world, "steps") == 0);
+    test_assert(ecs_lookup(world, "Step") == 0);
+
+    ecs_fini(world);
+}

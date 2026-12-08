@@ -435,6 +435,49 @@ void ecs_mut_var_modified(
     ecs_modified(world, entity, EcsScriptMutVar);
 }
 
+/* Test if a type is declared by a script, or is a collection or struct of a
+ * type that is. Clearing the script deletes such a type, which leaves a saved
+ * value of it without the type that can move or free it. */
+static bool flecs_script_type_declared_by(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_id_t tag,
+    int32_t depth)
+{
+    if (!type || depth > 8) {
+        return false;
+    }
+
+    if (ecs_has_id(world, type, tag)) {
+        return true;
+    }
+
+    const EcsVector *vec = ecs_get(world, type, EcsVector);
+    if (vec) {
+        return flecs_script_type_declared_by(world, vec->type, tag, depth + 1);
+    }
+
+    const EcsArray *arr = ecs_get(world, type, EcsArray);
+    if (arr) {
+        return flecs_script_type_declared_by(world, arr->type, tag, depth + 1);
+    }
+
+    const EcsStruct *st = ecs_get(world, type, EcsStruct);
+    if (st) {
+        const ecs_member_t *members = ecs_vec_first(&st->members);
+        int32_t i, count = ecs_vec_count(&st->members);
+        for (i = 0; i < count; i ++) {
+            if (flecs_script_type_declared_by(
+                world, members[i].type, tag, depth + 1))
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void flecs_script_mut_vars_save(
     ecs_world_t *world,
     ecs_entity_t script)
@@ -457,6 +500,14 @@ void flecs_script_mut_vars_save(
             const EcsScriptMutVarInit *init = ecs_get(
                 world, e, EcsScriptMutVarInit);
             if (!var || !init || !var->value.ptr || !init->value.ptr) {
+                continue;
+            }
+
+            if (flecs_script_type_declared_by(
+                    world, var->value.type, tag, 0) ||
+                flecs_script_type_declared_by(
+                    world, init->value.type, tag, 0))
+            {
                 continue;
             }
 

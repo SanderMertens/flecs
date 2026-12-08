@@ -1871,6 +1871,7 @@ void Mut_set_struct_from_stage(void);
 void Mut_modified_from_stage(void);
 void Mut_typed_mut_single_line(void);
 void Mut_typed_mut_w_semicolon(void);
+void Mut_export_mut_script_struct_update(void);
 
 // Testsuite 'Error'
 void Error_setup(void);
@@ -12363,6 +12364,10 @@ bake_test_case Mut_testcases[] = {
     {
         "typed_mut_w_semicolon",
         Mut_typed_mut_w_semicolon
+    },
+    {
+        "export_mut_script_struct_update",
+        Mut_export_mut_script_struct_update
     }
 };
 
@@ -24828,7 +24833,7 @@ static bake_test_suite suites[] = {
         "Mut",
         Mut_setup,
         NULL,
-        74,
+        75,
         Mut_testcases,
         1,
         Mut_params
