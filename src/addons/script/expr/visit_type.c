@@ -597,7 +597,7 @@ static int flecs_expr_type_for_operator(
             goto error;
         }
 
-        *operand_type = left->type;
+        *operand_type = flecs_meta_primitive_type(ltype_ptr->kind);
         goto done;
     }
 
