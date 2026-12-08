@@ -376,16 +376,15 @@ static bool flecs_sparse_remove_id(
         uint64_t *ids = ecs_vec_first_t(&sparse->dense, uint64_t);
         ecs_assert(ids[dense] == id, ECS_INVALID_PARAMETER, NULL);
         ids[dense] = ECS_GENERATION_INC(id);
-        if (dense >= sparse->count) {
-            return false;
-        }
     }
 
-    if (dense < sparse->count) {
-        int32_t last = -- sparse->count;
-        if (dense != last) {
-            flecs_sparse_swap_dense(sparse, page, dense, last);
-        }
+    if (dense >= sparse->count) {
+        return false;
+    }
+
+    int32_t last = -- sparse->count;
+    if (dense != last) {
+        flecs_sparse_swap_dense(sparse, page, dense, last);
     }
 
     if (sparse->size) {
@@ -432,20 +431,7 @@ bool flecs_sparse_is_alive(
     const ecs_sparse_t *sparse,
     uint64_t id)
 {
-    ecs_sparse_page_t *page = flecs_sparse_get_page(
-        sparse, FLECS_SPARSE_PAGE(id));
-    if (!page || !page->sparse) {
-        return false;
-    }
-
-    int32_t offset = FLECS_SPARSE_OFFSET(id);
-    int32_t dense = page->sparse[offset];
-    if (!dense || (dense >= sparse->count)) {
-        return false;
-    }
-
-    ecs_assert(dense == page->sparse[offset], ECS_INTERNAL_ERROR, NULL);
-    return true;
+    return flecs_sparse_has(sparse, id);
 }
 
 void* flecs_sparse_get_w_check(

@@ -246,8 +246,6 @@ static const flecs::entity_t DontFragment = EcsDontFragment;
 static const flecs::entity_t PredEq = EcsPredEq;
 /** PredMatch query predicate. */
 static const flecs::entity_t PredMatch = EcsPredMatch;
-/** PredLookup query predicate. */
-static const flecs::entity_t PredLookup = EcsPredLookup;
 
 /** ScopeOpen query scope marker. */
 static const flecs::entity_t ScopeOpen = EcsScopeOpen;

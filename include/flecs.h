@@ -347,7 +347,7 @@
 
 #ifdef FLECS_QUERY_PLANS
 /** @def FLECS_QUERY_VARIABLE_COUNT_MAX
- * Maximum number of query variables per query. Should not exceed 128. */
+ * Maximum number of query variables per query. Should not exceed 64. */
 #ifndef FLECS_QUERY_VARIABLE_COUNT_MAX
 #define FLECS_QUERY_VARIABLE_COUNT_MAX 64
 #endif
@@ -959,7 +959,7 @@ struct ecs_observer_t {
 #define ECS_TYPE_HOOK_CMP_ILLEGAL            ECS_CAST(ecs_flags32_t, 1 << 19)
 #define ECS_TYPE_HOOK_EQUALS_ILLEGAL         ECS_CAST(ecs_flags32_t, 1 << 20)
 
-/* Internal debug flag that indicates type hooks have been invoked */
+/* Internal flag that indicates type hooks have been invoked */
 #define ECS_TYPE_HOOK_IN_USE                 ECS_CAST(ecs_flags32_t, 1 << 21)
 
 
@@ -1627,7 +1627,6 @@ typedef struct EcsParent {
 
 /** Component with data to instantiate a non-fragmenting tree. */
 typedef struct {
-    const char *child_name; /**< Name of the prefab child. */
     ecs_table_t *table;     /**< Table in which the child will be stored. */
     uint32_t child;         /**< Prefab child entity (without generation). */
     int32_t parent_index;   /**< Index into the children vector. */
@@ -1946,9 +1945,6 @@ FLECS_API extern const ecs_entity_t EcsPredEq;
 
 /** Marker used to indicate `$var == "name"` matching in queries. */
 FLECS_API extern const ecs_entity_t EcsPredMatch;
-
-/** Marker used to indicate `$var ~= "pattern"` matching in queries. */
-FLECS_API extern const ecs_entity_t EcsPredLookup;
 
 /** Marker used to indicate the start of a scope (`{`) in queries. */
 FLECS_API extern const ecs_entity_t EcsScopeOpen;

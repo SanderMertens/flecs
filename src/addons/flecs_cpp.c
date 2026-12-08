@@ -229,8 +229,7 @@ ecs_entity_t ecs_cpp_component_register(
     ecs_entity_t c = *desc->id_storage;
 #endif
 
-    if (!c || !ecs_is_alive(world, c)) {
-    } else {
+    if (c && ecs_is_alive(world, c)) {
         return c;
     }
 
@@ -406,19 +405,19 @@ ecs_entity_t ecs_cpp_component_register(
         }
     }
 
+    c = ecs_entity(world, {
+        .id = c,
+        .name = name,
+        .sep = "::",
+        .root_sep = "::",
+        .symbol = symbol,
+        .use_low_id = true
+    });
+
+    ecs_assert(c != 0, ECS_INVALID_OPERATION,
+        "registration failed for component %s", name);
+
     if (desc->is_component || desc->size != 0) {
-        c = ecs_entity(world, {
-            .id = c,
-            .name = name,
-            .sep = "::",
-            .root_sep = "::",
-            .symbol = symbol,
-            .use_low_id = true
-        });
-
-        ecs_assert(c != 0, ECS_INVALID_OPERATION, 
-            "registration failed for component %s", name);
-
         c = ecs_component_init(world, &(ecs_component_desc_t){
             .entity = c,
             .type.size = flecs_uto(int32_t, desc->size),
@@ -427,18 +426,8 @@ ecs_entity_t ecs_cpp_component_register(
 
         ecs_assert(c != 0, ECS_INVALID_OPERATION, 
             "registration failed for component %s", name);
-    } else {
-        c = ecs_entity(world, {
-            .id = c,
-            .name = name,
-            .sep = "::",
-            .root_sep = "::",
-            .symbol = symbol,
-            .use_low_id = true
-        });
     }
 
-    ecs_assert(c != 0, ECS_INTERNAL_ERROR, NULL);
     ecs_os_free(existing_name);
 
     ecs_set_scope(world, prev_scope);
@@ -564,12 +553,13 @@ ecs_member_t* ecs_cpp_last_member(
 }
 #endif
 
-ecs_cpp_get_mut_t ecs_cpp_set(
+static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
     ecs_world_t *world,
     ecs_entity_t entity,
     ecs_id_t id,
     const void *new_ptr,
-    size_t size)
+    size_t size,
+    bool assign)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
@@ -579,60 +569,13 @@ ecs_cpp_get_mut_t ecs_cpp_set(
     ecs_cpp_get_mut_t result;
 
     if (flecs_defer_cmd(stage, deferred)) {
-        result.ptr = flecs_defer_cpp_set(world, stage, entity, id,
-            flecs_utosize(size), new_ptr);
-        /* Modified command is already inserted */
-        result.call_modified = false;
-        result.stage = NULL;
-        return result;
-    }
-
-    ecs_record_t *r = flecs_entities_get(world, entity);
-    flecs_component_ptr_t dst = flecs_ensure(world, entity, id, r, 
-        flecs_uto(int32_t, size));
-    
-    result.ptr = dst.ptr;
-    result.world = world;
-    result.stage = stage;
-
-    if (id < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_set[id]) {
-            result.call_modified = false;
-            goto done;
+        if (assign) {
+            result.ptr = flecs_defer_cpp_assign(
+                world, stage, entity, id, flecs_uto(int32_t, size), new_ptr);
+        } else {
+            result.ptr = flecs_defer_cpp_set(world, stage, entity, id,
+                flecs_utosize(size), new_ptr);
         }
-    }
-
-    /* Not deferring, so need to call modified after setting the component */
-    result.call_modified = true;
-
-    if (dst.ti->hooks.on_replace) {
-        flecs_invoke_replace_hook(
-            world, r->table, entity, id, dst.ptr, new_ptr, dst.ti);
-    }
-
-done:    
-    return result;
-error:
-    return (ecs_cpp_get_mut_t){0};
-}
-
-ecs_cpp_get_mut_t ecs_cpp_assign(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_id_t id,
-    const void *new_ptr,
-    size_t size)
-{
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
-
-    bool deferred = ecs_is_stage(world);
-    ecs_stage_t *stage = flecs_stage_from_world(&world);
-    ecs_cpp_get_mut_t result;
-
-    if (flecs_defer_cmd(stage, deferred)) {
-        result.ptr = flecs_defer_cpp_assign(
-            world, stage, entity, id, flecs_uto(int32_t, size), new_ptr);
         /* Modified command is already inserted */
         result.call_modified = false;
         result.stage = NULL;
@@ -640,12 +583,15 @@ ecs_cpp_get_mut_t ecs_cpp_assign(
     }
 
     ecs_record_t *r = flecs_entities_get(world, entity);
-    flecs_component_ptr_t dst = flecs_get_mut(world, entity, id, r, 
-        flecs_uto(int32_t, size));
+    flecs_component_ptr_t dst;
+    if (assign) {
+        dst = flecs_get_mut(world, id, r, flecs_uto(int32_t, size));
+        ecs_assert(dst.ptr != NULL, ECS_INVALID_OPERATION, 
+            "entity does not have component, use set() instead");
+    } else {
+        dst = flecs_ensure(world, entity, id, r, flecs_uto(int32_t, size));
+    }
 
-    ecs_assert(dst.ptr != NULL, ECS_INVALID_OPERATION, 
-        "entity does not have component, use set() instead");
-        
     result.ptr = dst.ptr;
     result.world = world;
     result.stage = stage;
@@ -669,6 +615,26 @@ done:
     return result;
 error:
     return (ecs_cpp_get_mut_t){0};
+}
+
+ecs_cpp_get_mut_t ecs_cpp_set(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_id_t id,
+    const void *new_ptr,
+    size_t size)
+{
+    return flecs_cpp_set_impl(world, entity, id, new_ptr, size, false);
+}
+
+ecs_cpp_get_mut_t ecs_cpp_assign(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_id_t id,
+    const void *new_ptr,
+    size_t size)
+{
+    return flecs_cpp_set_impl(world, entity, id, new_ptr, size, true);
 }
 
 ecs_entity_t ecs_cpp_new(

@@ -1,4 +1,5 @@
 #include <script.h>
+#include <math.h>
 
 static ecs_query_cache_kind_t disable_folding = false;
 
@@ -14402,6 +14403,1124 @@ void Expr_bitwise_not_uptr(void) {
     ecs_value_t v = ecs_const_var_get(world, ecs_lookup(world, "r"));
     test_uint(v.type, ecs_id(ecs_uptr_t));
     test_uint(*(ecs_uptr_t*)v.ptr, ~(ecs_uptr_t)1);
+
+    ecs_fini(world);
+}
+
+void Expr_long_binary_chain(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "foo", ecs_i64_t);
+    *(int64_t*)var->value.ptr = 1;
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 1000; i ++) {
+        if (i) {
+            ecs_strbuf_appendstr(&buf, " + ");
+        }
+        ecs_strbuf_appendstr(&buf, "foo");
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    ecs_value_t v = {0};
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, expr, &v, &desc) == NULL);
+    ecs_log_set_level(-1);
+    ecs_os_free(expr);
+
+    for (int i = 0; i < 32; i ++) {
+        if (i) {
+            ecs_strbuf_appendstr(&buf, " + ");
+        }
+        ecs_strbuf_appendstr(&buf, "foo");
+    }
+    expr = ecs_strbuf_get(&buf);
+
+    test_assert(ecs_expr_run(world, expr, &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_i64_t));
+    test_assert(v.ptr != NULL);
+    test_int(*(int64_t*)v.ptr, 32);
+    ecs_ptr_free(world, v.type, v.ptr);
+    ecs_os_free(expr);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_interpolated_string_w_script_and_query(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    const char *expr =
+    HEAD "const x = \"{script { }}\""
+    LINE "const y = \"{new Foo { query q { Bar } }}\"";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
+
+    ecs_fini(world);
+}
+
+void Expr_index_vector_of_interpolated_strings(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *i = ecs_script_vars_define(vars, "i", ecs_i32_t);
+    *(int32_t*)i->value.ptr = 10;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    char *str = NULL;
+    ecs_value_t v = { .type = ecs_id(ecs_string_t), .ptr = &str };
+    test_assert(ecs_expr_run(world, "[\"a{$i}\", \"b\"][0]", &v, &desc) != NULL);
+    test_str(str, "a10");
+    ecs_os_free(str);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_string_w_escaped_single_quote(void) {
+    ecs_world_t *world = ecs_init();
+
+    char *str = NULL;
+    ecs_value_t v = { .type = ecs_id(ecs_string_t), .ptr = &str };
+    test_assert(ecs_expr_run(world, "\"it\\'s\"", &v, NULL) != NULL);
+    test_str(str, "it's");
+    ecs_os_free(str);
+
+    ecs_fini(world);
+}
+
+void Expr_conditional_w_comment_in_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run(world, NULL,
+        "const c = true ? [1, 2 /* ] */] : [3, 4]", NULL) == 0);
+
+    ecs_fini(world);
+}
+
+void Expr_entity_has_func_w_0(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    test_assert(e != 0);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, "e.has(0)", &v, &desc) == NULL);
+
+    ecs_fini(world);
+}
+
+void Expr_parse_eval_var_type_changed(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_vars_define(vars, "foo", ecs_i32_t);
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = true };
+    ecs_script_t *s = ecs_expr_parse(world, "$foo", &desc);
+    test_assert(s != NULL);
+
+    ecs_script_vars_t *vars2 = ecs_script_vars_init(world);
+    ecs_script_vars_define(vars2, "foo", ecs_i64_t);
+    desc.vars = vars2;
+
+    int64_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_expr_eval(s, &ecs_value_ptr(ecs_i64_t, &v), &desc));
+
+    ecs_script_vars_fini(vars);
+    ecs_script_vars_fini(vars2);
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}
+
+void Expr_int_overflow_shift_and_division(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *max = ecs_script_vars_define(vars, "max", ecs_i64_t);
+    *(int64_t*)max->value.ptr = INT64_MAX;
+    ecs_script_var_t *min = ecs_script_vars_define(vars, "min", ecs_i64_t);
+    *(int64_t*)min->value.ptr = INT64_MIN;
+    ecs_script_var_t *s = ecs_script_vars_define(vars, "s", ecs_i64_t);
+    *(int64_t*)s->value.ptr = 70;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    int64_t v = 0;
+    test_assert(ecs_expr_run(world, "max + 1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, INT64_MIN);
+    test_assert(ecs_expr_run(world, "min * -1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, INT64_MIN);
+    test_assert(ecs_expr_run(world, "min % -1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, 0);
+    test_assert(ecs_expr_run(world, "1 << s",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, 64);
+    test_assert(ecs_expr_run(world, "9223372036854775807 + 1",
+        &ecs_value_ptr(ecs_i64_t, &v), &desc) != NULL);
+    test_int(v, INT64_MIN);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
+
+void Expr_cast_int_literal_to_narrower_int(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct V(v: i8)"
+    LINE "const a: i8 = 300"
+    LINE "e { V: {a} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "e") == 0);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_out_of_range_float_to_int(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "f", ecs_f64_t);
+    *(double*)var->value.ptr = 300.5;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    int8_t i8 = 0;
+    test_assert(ecs_expr_run(world, "f",
+        &ecs_value_ptr(ecs_i8_t, &i8), &desc) != NULL);
+    test_int(i8, INT8_MAX);
+
+    *(double*)var->value.ptr = -1e20;
+    int32_t i32 = 0;
+    test_assert(ecs_expr_run(world, "f",
+        &ecs_value_ptr(ecs_i32_t, &i32), &desc) != NULL);
+    test_int(i32, INT32_MIN);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
+
+void Expr_cast_float_literal_to_int_saturate_max(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+        intptr_t iptr;
+        uintptr_t uptr;
+    } Ints;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)},
+            {"iptr", ecs_id(ecs_iptr_t)},
+            {"uptr", ecs_id(ecs_uptr_t)}
+        }
+    });
+
+    Ints v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world,
+        "{1e20, 1e20, 1e20, 1e20, 1e20, 1e20, 1e20, 1e20, 1e20, 1e20}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MAX);
+    test_int(v.i16, INT16_MAX);
+    test_int(v.i32, INT32_MAX);
+    test_int(v.i64, INT64_MAX);
+    test_uint(v.u8, UINT8_MAX);
+    test_uint(v.u16, UINT16_MAX);
+    test_uint(v.u32, UINT32_MAX);
+    test_uint(v.u64, UINT64_MAX);
+    test_int(v.iptr, INT64_MAX);
+    test_uint(v.uptr, UINT64_MAX);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_float_literal_to_int_saturate_min(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+        intptr_t iptr;
+        uintptr_t uptr;
+    } Ints;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)},
+            {"iptr", ecs_id(ecs_iptr_t)},
+            {"uptr", ecs_id(ecs_uptr_t)}
+        }
+    });
+
+    Ints v = {
+        .i8 = 1, .i16 = 1, .i32 = 1, .i64 = 1, .u8 = 1,
+        .u16 = 1, .u32 = 1, .u64 = 1, .iptr = 1, .uptr = 1
+    };
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world,
+        "{-1e20, -1e20, -1e20, -1e20, -1e20, -1e20, -1e20, -1e20, -1e20, -1e20}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MIN);
+    test_int(v.i16, INT16_MIN);
+    test_int(v.i32, INT32_MIN);
+    test_int(v.i64, INT64_MIN);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+    test_int(v.iptr, INT64_MIN);
+    test_uint(v.uptr, 0);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_float_literal_to_int_in_range(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+        intptr_t iptr;
+        uintptr_t uptr;
+    } Ints;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)},
+            {"iptr", ecs_id(ecs_iptr_t)},
+            {"uptr", ecs_id(ecs_uptr_t)}
+        }
+    });
+
+    Ints v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world,
+        "{-100.7, -30000.7, -2000000000.7, -9000000000.7, "
+        "200.7, 60000.7, 4000000000.7, 10000000000000000000.0, "
+        "-9000000000.7, 9000000000.7}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, -100);
+    test_int(v.i16, -30000);
+    test_int(v.i32, -2000000000);
+    test_int(v.i64, -9000000000);
+    test_uint(v.u8, 200);
+    test_uint(v.u16, 60000);
+    test_uint(v.u32, 4000000000u);
+    test_uint(v.u64, 10000000000000000000u);
+    test_int(v.iptr, -9000000000);
+    test_uint(v.uptr, 9000000000u);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_f32_var_to_int_saturate(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+        float f32;
+        double f64;
+    } Values;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)},
+            {"f32", ecs_id(ecs_f32_t)},
+            {"f64", ecs_id(ecs_f64_t)}
+        }
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(vars, "f", ecs_f32_t);
+    *(float*)var->value.ptr = 1e20f;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    Values v = {0};
+    const char *ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MAX);
+    test_int(v.i16, INT16_MAX);
+    test_int(v.i32, INT32_MAX);
+    test_int(v.i64, INT64_MAX);
+    test_uint(v.u8, UINT8_MAX);
+    test_uint(v.u16, UINT16_MAX);
+    test_uint(v.u32, UINT32_MAX);
+    test_uint(v.u64, UINT64_MAX);
+    test_flt(v.f32, 1e20f);
+    test_flt(v.f64, (double)1e20f);
+
+    *(float*)var->value.ptr = -1e20f;
+    ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MIN);
+    test_int(v.i16, INT16_MIN);
+    test_int(v.i32, INT32_MIN);
+    test_int(v.i64, INT64_MIN);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+    test_flt(v.f32, -1e20f);
+    test_flt(v.f64, (double)-1e20f);
+
+    *(float*)var->value.ptr = 100.5f;
+    ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, 100);
+    test_int(v.i16, 100);
+    test_int(v.i32, 100);
+    test_int(v.i64, 100);
+    test_uint(v.u8, 100);
+    test_uint(v.u16, 100);
+    test_uint(v.u32, 100);
+    test_uint(v.u64, 100);
+    test_flt(v.f32, 100.5f);
+    test_flt(v.f64, 100.5);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
+
+void Expr_cast_f64_var_to_int_saturate(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+        float f32;
+        double f64;
+    } Values;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)},
+            {"f32", ecs_id(ecs_f32_t)},
+            {"f64", ecs_id(ecs_f64_t)}
+        }
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(vars, "f", ecs_f64_t);
+    *(double*)var->value.ptr = 1e20;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    Values v = {0};
+    const char *ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MAX);
+    test_int(v.i16, INT16_MAX);
+    test_int(v.i32, INT32_MAX);
+    test_int(v.i64, INT64_MAX);
+    test_uint(v.u8, UINT8_MAX);
+    test_uint(v.u16, UINT16_MAX);
+    test_uint(v.u32, UINT32_MAX);
+    test_uint(v.u64, UINT64_MAX);
+    test_flt(v.f32, (float)1e20);
+    test_flt(v.f64, 1e20);
+
+    *(double*)var->value.ptr = -1e20;
+    ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MIN);
+    test_int(v.i16, INT16_MIN);
+    test_int(v.i32, INT32_MIN);
+    test_int(v.i64, INT64_MIN);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+    test_flt(v.f32, (float)-1e20);
+    test_flt(v.f64, -1e20);
+
+    *(double*)var->value.ptr = -100.5;
+    ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, -100);
+    test_int(v.i16, -100);
+    test_int(v.i32, -100);
+    test_int(v.i64, -100);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+    test_flt(v.f32, -100.5f);
+    test_flt(v.f64, -100.5);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
+
+void Expr_cast_nan_to_int(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+    } Ints;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)}
+        }
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *f32 = ecs_script_vars_define(vars, "f", ecs_f32_t);
+    *(float*)f32->value.ptr = NAN;
+    ecs_script_var_t *f64 = ecs_script_vars_define(vars, "d", ecs_f64_t);
+    *(double*)f64->value.ptr = NAN;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    Ints v = {
+        .i8 = 1, .i16 = 1, .i32 = 1, .i64 = 1,
+        .u8 = 1, .u16 = 1, .u32 = 1, .u64 = 1
+    };
+    const char *ptr = ecs_expr_run(world, "{f, f, f, f, f, f, f, f}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, 0);
+    test_int(v.i16, 0);
+    test_int(v.i32, 0);
+    test_int(v.i64, 0);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+
+    v = (Ints){
+        .i8 = 1, .i16 = 1, .i32 = 1, .i64 = 1,
+        .u8 = 1, .u16 = 1, .u32 = 1, .u64 = 1
+    };
+    ptr = ecs_expr_run(world, "{d, d, d, d, d, d, d, d}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, 0);
+    test_int(v.i16, 0);
+    test_int(v.i32, 0);
+    test_int(v.i64, 0);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
+
+void Expr_cast_float_const_to_int_saturate(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+    } Ints;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Ints" }),
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const hi: f32 = 1e20"
+    LINE "const lo: f32 = -1e20"
+    LINE "const dhi: f64 = 1e20"
+    LINE "const dlo: f64 = -1e20"
+    LINE "a { Ints: {hi, hi, hi, hi, hi, hi, hi, hi} }"
+    LINE "b { Ints: {lo, lo, lo, lo, lo, lo, lo, lo} }"
+    LINE "c { Ints: {dhi, dhi, dhi, dhi, dhi, dhi, dhi, dhi} }"
+    LINE "d { Ints: {dlo, dlo, dlo, dlo, dlo, dlo, dlo, dlo} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(b != 0);
+    ecs_entity_t c = ecs_lookup(world, "c");
+    test_assert(c != 0);
+    ecs_entity_t d = ecs_lookup(world, "d");
+    test_assert(d != 0);
+
+    {
+        const Ints *v = ecs_get_id(world, a, t);
+        test_assert(v != NULL);
+        test_int(v->i8, INT8_MAX);
+        test_int(v->i16, INT16_MAX);
+        test_int(v->i32, INT32_MAX);
+        test_int(v->i64, INT64_MAX);
+        test_uint(v->u8, UINT8_MAX);
+        test_uint(v->u16, UINT16_MAX);
+        test_uint(v->u32, UINT32_MAX);
+        test_uint(v->u64, UINT64_MAX);
+    }
+    {
+        const Ints *v = ecs_get_id(world, b, t);
+        test_assert(v != NULL);
+        test_int(v->i8, INT8_MIN);
+        test_int(v->i16, INT16_MIN);
+        test_int(v->i32, INT32_MIN);
+        test_int(v->i64, INT64_MIN);
+        test_uint(v->u8, 0);
+        test_uint(v->u16, 0);
+        test_uint(v->u32, 0);
+        test_uint(v->u64, 0);
+    }
+    {
+        const Ints *v = ecs_get_id(world, c, t);
+        test_assert(v != NULL);
+        test_int(v->i8, INT8_MAX);
+        test_int(v->i16, INT16_MAX);
+        test_int(v->i32, INT32_MAX);
+        test_int(v->i64, INT64_MAX);
+        test_uint(v->u8, UINT8_MAX);
+        test_uint(v->u16, UINT16_MAX);
+        test_uint(v->u32, UINT32_MAX);
+        test_uint(v->u64, UINT64_MAX);
+    }
+    {
+        const Ints *v = ecs_get_id(world, d, t);
+        test_assert(v != NULL);
+        test_int(v->i8, INT8_MIN);
+        test_int(v->i16, INT16_MIN);
+        test_int(v->i32, INT32_MIN);
+        test_int(v->i64, INT64_MIN);
+        test_uint(v->u8, 0);
+        test_uint(v->u16, 0);
+        test_uint(v->u32, 0);
+        test_uint(v->u64, 0);
+    }
+
+    ecs_fini(world);
+}
+
+void Expr_cast_int_literal_to_int_limits(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int8_t i8;
+        int16_t i16;
+        int32_t i32;
+        int64_t i64;
+        uint8_t u8;
+        uint16_t u16;
+        uint32_t u32;
+        uint64_t u64;
+        intptr_t iptr;
+        uintptr_t uptr;
+    } Ints;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"i8", ecs_id(ecs_i8_t)},
+            {"i16", ecs_id(ecs_i16_t)},
+            {"i32", ecs_id(ecs_i32_t)},
+            {"i64", ecs_id(ecs_i64_t)},
+            {"u8", ecs_id(ecs_u8_t)},
+            {"u16", ecs_id(ecs_u16_t)},
+            {"u32", ecs_id(ecs_u32_t)},
+            {"u64", ecs_id(ecs_u64_t)},
+            {"iptr", ecs_id(ecs_iptr_t)},
+            {"uptr", ecs_id(ecs_uptr_t)}
+        }
+    });
+
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+
+    Ints v = {0};
+    const char *ptr = ecs_expr_run(world,
+        "{127, 32767, 2147483647, 9223372036854775807, "
+        "255, 65535, 4294967295, 18446744073709551615, "
+        "9223372036854775807, 18446744073709551615}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MAX);
+    test_int(v.i16, INT16_MAX);
+    test_int(v.i32, INT32_MAX);
+    test_int(v.i64, INT64_MAX);
+    test_uint(v.u8, UINT8_MAX);
+    test_uint(v.u16, UINT16_MAX);
+    test_uint(v.u32, UINT32_MAX);
+    test_uint(v.u64, UINT64_MAX);
+    test_int(v.iptr, INT64_MAX);
+    test_uint(v.uptr, UINT64_MAX);
+
+    ptr = ecs_expr_run(world,
+        "{-128, -32768, -2147483648, -9223372036854775808, "
+        "0, 0, 0, 0, -9223372036854775808, 0}",
+        &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
+    test_assert(ptr != NULL);
+    test_assert(!ptr[0]);
+
+    test_int(v.i8, INT8_MIN);
+    test_int(v.i16, INT16_MIN);
+    test_int(v.i32, INT32_MIN);
+    test_int(v.i64, INT64_MIN);
+    test_uint(v.u8, 0);
+    test_uint(v.u16, 0);
+    test_uint(v.u32, 0);
+    test_uint(v.u64, 0);
+    test_int(v.iptr, INT64_MIN);
+    test_uint(v.uptr, 0);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_int_literal_out_of_range_signed(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i8 = 128", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 128 is out of range for type flecs.meta.i8") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i8 = -129", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -129 is out of range for type flecs.meta.i8") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i16 = 32768", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 32768 is out of range for type flecs.meta.i16") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i16 = -32769", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -32769 is out of range for type flecs.meta.i16") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i32 = 2147483648", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 2147483648 is out of range for type flecs.meta.i32")
+            != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i32 = -2147483649", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -2147483649 is out of range for type flecs.meta.i32")
+            != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: i64 = 9223372036854775808", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 9223372036854775808 is out of range for type "
+        "flecs.meta.i64") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: iptr = 9223372036854775808", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 9223372036854775808 is out of range for type "
+        "flecs.meta.iptr") != NULL);
+    ecs_os_free(result.error);
+
+    ecs_fini(world);
+}
+
+void Expr_cast_int_literal_out_of_range_unsigned(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u8 = 256", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 256 is out of range for type flecs.meta.u8") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u8 = -1", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -1 is out of range for type flecs.meta.u8") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u16 = 65536", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 65536 is out of range for type flecs.meta.u16") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u16 = -1", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -1 is out of range for type flecs.meta.u16") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u32 = 4294967296", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value 4294967296 is out of range for type flecs.meta.u32")
+            != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u32 = -1", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -1 is out of range for type flecs.meta.u32") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: u64 = -1", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -1 is out of range for type flecs.meta.u64") != NULL);
+    ecs_os_free(result.error);
+
+    result = (ecs_script_eval_result_t){0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const a: uptr = -1", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error,
+        "integer value -1 is out of range for type flecs.meta.uptr") != NULL);
+    ecs_os_free(result.error);
+
+    ecs_fini(world);
+}
+
+void Expr_math_vector_var_arg(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_entity_t type = ecs_vector(world, { .type = ecs_id(ecs_f64_t) });
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define_id(vars, "values", type);
+    ecs_vec_set_count_t(NULL, var->value.ptr, double, 2);
+    ecs_vec_get_t(var->value.ptr, double, 0)[0] = 3.0;
+    ecs_vec_get_t(var->value.ptr, double, 1)[0] = 4.0;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding
+    };
+
+    double r = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.length($values)",
+        &ecs_value_ptr(ecs_f64_t, &r), &desc) == NULL);
+
+    ecs_script_vars_fini(vars);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_vector_type_arg(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+
+    double r = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.dot([1.0, 2.0], [3.0, 4.0])",
+        &ecs_value_ptr(ecs_f64_t, &r), &desc) == NULL);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_perlin2_large_coordinate(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+
+    double near = 0, far = 0;
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.perlin2(0.5, 0.5)",
+        &ecs_value_ptr(ecs_f64_t, &near), &desc) != NULL);
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.perlin2(2147483648.5, 0.5)",
+        &ecs_value_ptr(ecs_f64_t, &far), &desc) != NULL);
+    test_flt(far, near);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_clamp_out_of_range_bounds(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(vars, "v", ecs_i8_t);
+    *(int8_t*)var->value.ptr = 5;
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+
+    int8_t r = 0;
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.clamp(v, 300.0, 400.0)",
+        &ecs_value_ptr(ecs_i8_t, &r), &desc) != NULL);
+    test_int(r, INT8_MAX);
+
+    *(int8_t*)var->value.ptr = 5;
+    test_assert(ecs_expr_run(world,
+        "flecs.script.math.clamp(v, -400.0, -300.0)",
+        &ecs_value_ptr(ecs_i8_t, &r), &desc) != NULL);
+    test_int(r, INT8_MIN);
+
+    ecs_script_vars_fini(vars);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
+
+    ecs_fini(world);
+}
+
+void Expr_math_rng_self_copy(void) {
+    ecs_world_t *world = ecs_init();
+
+#ifdef FLECS_SCRIPT_MATH
+    ECS_IMPORT(world, FlecsScriptMath);
+
+    ecs_value_t v = ecs_value_new(world, ecs_id(EcsScriptRng));
+    ecs_ptr_copy(world, ecs_id(EcsScriptRng), v.ptr, v.ptr);
+    ecs_value_fini(world, &v);
+#else
+    test_assert(ecs_lookup(world, "flecs.script.math") == 0);
+#endif
 
     ecs_fini(world);
 }

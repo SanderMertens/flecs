@@ -41,6 +41,27 @@ struct term final : term_builder_i<term> {
         value.second.id = second;
     }
 
+    term(const term& t)
+        : term_builder_i<term>(&value)
+        , value(t.value)
+        , world_(t.world_)
+    {
+        this->set_term(&value, t);
+    }
+
+    term(term&& t) noexcept : term(t) { }
+
+    term& operator=(const term& t) {
+        value = t.value;
+        world_ = t.world_;
+        this->set_term(&value, t);
+        return *this;
+    }
+
+    term& operator=(term&& t) noexcept {
+        return *this = t;
+    }
+
     /** Reset the term to its default state. */
     void reset() {
         value = {};

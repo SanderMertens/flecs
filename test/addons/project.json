@@ -133,7 +133,13 @@
                 "write_wildcard_w_fixed_src_term",
                 "write_wildcard_w_var_src_term",
                 "write_id_w_fixed_src_read_term",
-                "write_wildcard_w_fixed_src_term_merge_next_system"
+                "write_wildcard_w_fixed_src_term_merge_next_system",
+                "system_tag_wo_poly",
+                "system_init_fail_w_entity",
+                "custom_pipeline_optional_system_term",
+                "run_pipeline_wo_state",
+                "run_pipeline_after_update_invalid_query",
+                "run_pipeline_from_system_w_task_threads"
             ]
         }, {
             "id": "SystemMisc",
@@ -226,7 +232,8 @@
                 "locked_storage_cached_immediate_other",
                 "locked_storage_mixed_immediate_other",
                 "locked_storage_cached_immediate_w_stage_other",
-                "locked_storage_mixed_immediate_w_stage_other"
+                "locked_storage_mixed_immediate_w_stage_other",
+                "init_error_keeps_existing_entity"
             ]
         }, {
             "id": "SystemPeriodic",
@@ -299,7 +306,8 @@
                 "naked_tick_entity",
                 "stop_timer_w_rate",
                 "stop_timer_w_rate_same_src",
-                "randomize_timers"
+                "randomize_timers",
+                "rate_filter_wo_rate"
             ]
         }, {
             "id": "SystemCascade",
@@ -393,7 +401,11 @@
                 "system_time_spent_single_threaded_w_threads",
                 "system_time_spent_reset_each_frame",
                 "system_time_spent_change_threads",
-                "progress_stats_w_threads"
+                "progress_stats_w_threads",
+                "get_pipeline_stats_wo_state",
+                "monitor_w_huge_time_scale",
+                "instantiate_prefab_w_stats_components",
+                "prune_stats_of_deleted_system"
             ]
         }, {
             "id": "Memory",
@@ -483,7 +495,10 @@
                 "bulk_new_in_no_readonly_w_multithread_2",
                 "run_first_worker_on_main",
                 "run_single_thread_on_main",
-                "run_pipeline_worker_delta_time"
+                "run_pipeline_worker_delta_time",
+                "spurious_cond_wakeup",
+                "spurious_worker_cond_wakeup",
+                "spurious_main_cond_wakeup"
             ]
         }, {
             "id": "MultiThreadStaging",
@@ -555,7 +570,26 @@
                 "headers_and_body",
                 "headers_max_with_body",
                 "empty_target_encoded_path",
-                "stop_double_close"
+                "stop_double_close",
+                "request_headers_then_body",
+                "request_body_in_chunks",
+                "request_not_handled",
+                "cached_reply_content_type",
+                "cached_reply_status",
+                "invalid_send_queue_wait",
+                "send_queue_wait_over_1s",
+                "cached_reply_status_after_purge",
+                "in_process_request_locks_cache",
+                "slow_client_does_not_block_others",
+                "unread_reply_does_not_block_others",
+                "invalid_request_closes_connection",
+                "unsupported_method_closes_connection",
+                "half_closed_request_closes_connection",
+                "slow_client_closed_after_deadline",
+                "unread_reply_closed_after_deadline",
+                "stop_closes_connection_with_pending_request",
+                "connections_over_cap_are_served",
+                "fini_in_request"
             ]
         }, {
             "id": "Rest",
@@ -634,7 +668,24 @@
                 "get_stats_wo_stats_import",
                 "get_pretty",
                 "query_pretty",
-                "world_pretty"
+                "world_pretty",
+                "put_component_copy_illegal",
+                "put_component_copy_ctor_illegal",
+                "put_component_script",
+                "put_component_ctor_illegal",
+                "set_twice_releases_server",
+                "put_component_size_in_use",
+                "request_commands_nested_sync",
+                "script_save_file",
+                "script_save_file_open_fails",
+                "get_world_stats_missing_period",
+                "query_invalid_offset_limit",
+                "error_escapes_json",
+                "readonly_get_does_not_modify",
+                "put_component_name_wo_value",
+                "put_component_parent_wo_value",
+                "command_history_offset_overflow",
+                "component_endpoint_errors"
             ]
         }, {
             "id": "Metrics",
@@ -675,7 +726,10 @@
                 "pair_member_tgt_type",
                 "pair_dotmember_rel_type",
                 "pair_dotmember_tgt_type",
-                "pair_member_counter_increment"
+                "pair_member_counter_increment",
+                "add_internal_components",
+                "member_gauge_large_offset",
+                "delete_metric_w_sibling_metrics"
             ]
         }, {
             "id": "Alerts",
@@ -715,7 +769,10 @@
                 "member_range_from_var",
                 "member_range_from_var_after_remove",
                 "retained_alert_w_dead_source",
-                "alert_counts"
+                "alert_counts",
+                "init_error_keeps_existing_entity",
+                "instance_w_non_alert_parent",
+                "alert_component_wo_severity"
             ]
         }]
     }

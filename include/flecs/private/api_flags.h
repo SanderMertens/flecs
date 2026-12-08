@@ -86,7 +86,7 @@ extern "C" {
 #define EcsIdHasOnTableDelete          (1u << 20)
 #define EcsIdSparse                    (1u << 21)
 #define EcsIdDontFragment              (1u << 22)
-#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) wildcards. */
+#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) and (R, *) wildcards. */
 #define EcsIdOrderedChildren           (1u << 24)
 #define EcsIdSingleton                 (1u << 25)
 #define EcsIdHasUpNotify               (1u << 31)
@@ -133,9 +133,7 @@ extern "C" {
 
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
-#define EcsIterNoResults               (1u << 2u)  /* Iterator has no results. */
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
-#define EcsIterIgnoreThis              (1u << 4u)  /* Only evaluate non-this terms. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
 #define EcsIterHasCondSet              (1u << 6u)  /* Does the iterator have conditionally set fields. */
 #define EcsIterProfile                 (1u << 7u)  /* Profile iterator performance. */
@@ -156,7 +154,6 @@ extern "C" {
 
 
 /* Same as event flags. */
-#define EcsIterTableOnly               (1u << 20u)  /* Result only populates the table. */
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -214,6 +211,7 @@ extern "C" {
 #define EcsTermIsOr                   (1u << 11)
 #define EcsTermDontFragment           (1u << 12)
 #define EcsTermNonFragmentingChildOf  (1u << 13)
+#define EcsTermMatchDontFragment      (1u << 14)
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -249,7 +247,6 @@ extern "C" {
 #define EcsTableNotQueryable           (1u << 10u)  /* Table should never be returned by queries. */
 #define EcsTableHasCtors               (1u << 11u)
 #define EcsTableHasDtors               (1u << 12u)
-#define EcsTableHasCopy                (1u << 13u)
 #define EcsTableHasMove                (1u << 14u)
 #define EcsTableHasToggle              (1u << 15u)
 
@@ -274,9 +271,6 @@ extern "C" {
 /* Composite table flags */
 #define EcsTableHasLifecycle     (EcsTableHasCtors | EcsTableHasDtors)
 #define EcsTableIsComplex        (EcsTableHasLifecycle | EcsTableHasToggle | EcsTableHasSparse)
-#define EcsTableHasAddActions    (EcsTableHasIsA | EcsTableHasCtors | EcsTableHasOnAdd | EcsTableHasOnSet)
-#define EcsTableHasRemoveActions (EcsTableHasIsA | EcsTableHasDtors | EcsTableHasOnRemove)
-#define EcsTableEdgeFlags        (EcsTableHasOnAdd | EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableAddEdgeFlags     (EcsTableHasOnAdd | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableRemoveEdgeFlags  (EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasOrderedChildren | EcsTableHasUpNotify)
 #define EcsTableRemoveActionFlags (EcsTableHasParent | EcsTableHasOrderedChildren | EcsTableHasTraversable | EcsTableHasBuiltins)

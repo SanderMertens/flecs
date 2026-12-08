@@ -302,6 +302,7 @@ typedef struct ecs_script_assign_t {
     ecs_expr_node_t *entity; /* Entity expression if first step is a component */
     int32_t entity_reg;    /* Register with entity value, used by IR */
     ecs_entity_t eval_type;
+    const ecs_type_info_t *eval_ti;
     ecs_entity_t root_type;
     ecs_entity_t component;
     ecs_entity_t global;

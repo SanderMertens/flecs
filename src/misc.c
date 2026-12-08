@@ -198,6 +198,29 @@ bool flecs_strstr_i(
     return false;
 }
 
+void flecs_json_append_escaped_ch(
+    ecs_strbuf_t *buf,
+    char ch)
+{
+    switch(ch) {
+    case '"':  ecs_strbuf_appendlit(buf, "\\\""); break;
+    case '\\': ecs_strbuf_appendlit(buf, "\\\\"); break;
+    case '\b': ecs_strbuf_appendlit(buf, "\\b"); break;
+    case '\f': ecs_strbuf_appendlit(buf, "\\f"); break;
+    case '\n': ecs_strbuf_appendlit(buf, "\\n"); break;
+    case '\r': ecs_strbuf_appendlit(buf, "\\r"); break;
+    case '\t': ecs_strbuf_appendlit(buf, "\\t"); break;
+    default:
+        if ((unsigned char)ch < 0x20) {
+            ecs_strbuf_append(buf, "\\u%04x", (unsigned char)ch);
+        } else {
+            ecs_strbuf_appendch(buf, ch);
+        }
+
+        break;
+    }
+}
+
 char* flecs_to_snake_case(const char *str) {
     int32_t upper_count = 0, len = 1;
     const char *ptr = str;
@@ -233,9 +256,10 @@ char* flecs_to_snake_case(const char *str) {
 }
 
 char* flecs_load_from_file(
-    const char *filename)
+    const char *filename,
+    ecs_size_t *size_out)
 {
-    FILE* file = ecs_os_fopen(filename, "r");
+    FILE* file = ecs_os_fopen(filename, "rb");
     if (!file) {
         ecs_err("%s (%s)", ecs_os_strerror(errno), filename);
         return NULL;
@@ -258,8 +282,32 @@ char* flecs_load_from_file(
 
     content[size] = '\0';
     ecs_os_fclose(file);
+    if (size_out) {
+        *size_out = size;
+    }
 
     return content;
+}
+
+int flecs_save_to_file(
+    const char *filename,
+    const void *data,
+    ecs_size_t size)
+{
+    FILE *file = ecs_os_fopen(filename, "wb");
+    if (!file) {
+        ecs_err("cannot open file '%s' for writing", filename);
+        return -1;
+    }
+
+    bool written = !size || ecs_os_fwrite(data, (size_t)size, 1, file) == 1;
+    ecs_os_fclose(file);
+    if (!written) {
+        ecs_err("failed to write file '%s'", filename);
+        return -1;
+    }
+
+    return 0;
 }
 
 #define FLECS_ERRSTR_MAX (256)

@@ -113,7 +113,6 @@ const ecs_entity_t EcsOrderedChildren =               FLECS_HI_COMPONENT_ID + 60
 /* Builtin predicate ids (used by query engine) */
 const ecs_entity_t EcsPredEq =                      FLECS_HI_COMPONENT_ID + 61;
 const ecs_entity_t EcsPredMatch =                   FLECS_HI_COMPONENT_ID + 62;
-const ecs_entity_t EcsPredLookup =                  FLECS_HI_COMPONENT_ID + 63;
 const ecs_entity_t EcsScopeOpen =                   FLECS_HI_COMPONENT_ID + 64;
 const ecs_entity_t EcsScopeClose =                  FLECS_HI_COMPONENT_ID + 65;
 
@@ -941,9 +940,6 @@ ecs_world_t *ecs_mini(void) {
     flecs_multi_world_init(world);
 
     world->info.time_scale = (ecs_ftime_t)1;
-    if (ecs_os_has_time()) {
-        ecs_os_get_time(&world->world_start_time);
-    }
 
     ecs_map_init(&world->prefab_child_indices, a);
     flecs_nested_pairs_init(world);

@@ -90,3 +90,35 @@ void VectorTypes_vector_w_short_notation(void) {
 
     ecs_fini(world);
 }
+
+void VectorTypes_remove_vector_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsVector);
+    test_assert(!ecs_has(world, t, EcsVector));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void VectorTypes_remove_struct_used_in_vector(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t v = ecs_vector(world, { .type = t });
+    test_assert(ecs_has(world, v, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsStruct);
+}

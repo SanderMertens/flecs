@@ -751,6 +751,7 @@ static ecs_script_task_t* flecs_script_task_alloc(
     result->script = &impl->pub;
     result->sched_index = -1;
     impl->task_refcount ++;
+    flecs_script_line_index_init(impl);
     result->eval_desc.runtime = flecs_script_runtime_new_shared(
         flecs_script_runtime_get(impl->pub.world));
     flecs_script_eval_visit_init(impl, result->v, &result->eval_desc);
@@ -1080,15 +1081,13 @@ typedef struct flecs_script_task_state_t {
     int32_t iteration;
 } flecs_script_task_state_t;
 
+static ECS_COMPONENT_DECLARE(flecs_script_task_state_t);
+
 static int flecs_script_task_component_serialize(
     const ecs_serializer_t *ser,
     const void *ptr)
 {
     const EcsScriptTask *data = ptr;
-    ecs_entity_t state_type = ecs_lookup(
-        ser->world, "flecs.script.task_state_t");
-    ecs_assert(state_type != 0, ECS_INTERNAL_ERROR, NULL);
-
     int32_t i, count = ecs_vec_count(&data->tasks);
     ecs_script_task_t **tasks = ecs_vec_first(&data->tasks);
     for (i = 0; i < count; i ++) {
@@ -1106,10 +1105,10 @@ static int flecs_script_task_component_serialize(
         const char *pos = task->vm
             ? flecs_script_ir_vm_stmt_pos(task->vm)
             : flecs_script_runner_stmt_pos(task->runner);
-        flecs_script_pos_to_line_col(task->script->code, pos,
+        flecs_script_pos_to_line_col(flecs_script_impl(task->script), pos,
             &state.line, &state.column);
 
-        ser->value(ser, state_type, &state);
+        ser->value(ser, ecs_id(flecs_script_task_state_t), &state);
     }
 
     return 0;
@@ -1246,12 +1245,13 @@ static void flecs_script_task_state_init(
 {
     ecs_script_state_t *state = &task->state;
     flecs_script_state_init(state);
-    flecs_script_state_resize(state,
-        ecs_vec_count(&src->scope_slots),
-        ecs_vec_count(&src->component_slots),
-        ecs_vec_count(&src->for_slots),
-        ecs_vec_count(&src->query_slots),
-        ecs_vec_count(&src->computed));
+    flecs_script_state_resize(state, &(ecs_script_slot_counts_t){
+        .scope_count = ecs_vec_count(&src->scope_slots),
+        .component_count = ecs_vec_count(&src->component_slots),
+        .for_count = ecs_vec_count(&src->for_slots),
+        .query_count = ecs_vec_count(&src->query_slots),
+        .computed_count = ecs_vec_count(&src->computed)
+    });
     ecs_vec_fini_t(NULL, &state->symbol_slots, ecs_script_symbol_slot_t);
     state->symbol_slots = ecs_vec_copy_t(
         NULL, &src->symbol_slots, ecs_script_symbol_slot_t);
@@ -2049,24 +2049,25 @@ static void flecs_script_time_update(
     state->time += (double)delta_time;
     state->frame ++;
 
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); ) {
-        flecs_script_time_waiter_t *waiter = ecs_vec_get_t(
-            &state->waiters, flecs_script_time_waiter_t, i);
+    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
+    int32_t i, kept = 0, count = ecs_vec_count(&state->waiters);
+    for (i = 0; i < count; i ++) {
+        flecs_script_time_waiter_t *waiter = &waiters[i];
         if (state->frame < waiter->wake_frame ||
             state->time < waiter->wake_time)
         {
-            i ++;
+            waiters[kept ++] = *waiter;
             continue;
         }
 
         ecs_script_future_t *future = waiter->future;
-        ecs_vec_remove_ordered_t(
-            &state->waiters, flecs_script_time_waiter_t, i);
-
         ecs_value_t result = ecs_value(ecs_bool_t, {true});
         ecs_script_future_resolve(future, &result);
         ecs_script_future_release(future);
     }
+
+    ecs_vec_set_count_t(
+        NULL, &state->waiters, flecs_script_time_waiter_t, kept);
 }
 
 static void flecs_script_progress_tasks_system(
@@ -2160,7 +2161,7 @@ void flecs_script_async_import(
         }
     });
 
-    ecs_entity_t state_type = ecs_struct(world, {
+    ecs_id(flecs_script_task_state_t) = ecs_struct(world, {
         .entity = ecs_entity(world, { .name = "task_state_t" }),
         .members = {
             { .name = "script", .type = ecs_id(ecs_entity_t) },
@@ -2174,7 +2175,7 @@ void flecs_script_async_import(
 
     ecs_entity_t state_vec = ecs_vector(world, {
         .entity = ecs_entity(world, { .name = "task_state_vec_t" }),
-        .type = state_type
+        .type = ecs_id(flecs_script_task_state_t)
     });
 
     ecs_opaque(world, {

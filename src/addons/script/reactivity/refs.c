@@ -55,7 +55,7 @@ static void flecs_script_ref_eval(
     ecs_entity_t script,
     uint64_t input)
 {
-    EcsScript *s = ecs_ensure(world, script, EcsScript);
+    EcsScript *s = ecs_get_mut(world, script, EcsScript);
     if (!s || !s->script || !input) {
         return;
     }
@@ -76,7 +76,7 @@ static void flecs_script_ref_eval(
     ecs_set_scope(world, prev_scope);
     impl->evaluating = false;
     s = ecs_is_alive(world, script)
-        ? ecs_ensure(world, script, EcsScript) : NULL;
+        ? ecs_get_mut(world, script, EcsScript) : NULL;
     if (s && s->script == &impl->pub && !rc) {
         flecs_script_update_dyn_observers(world, script, 0,
             &impl->run_refs, &s->dyn_observers, input);

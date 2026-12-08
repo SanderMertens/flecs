@@ -4289,3 +4289,145 @@ void Validator_from_op_w_pair(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_scope_close_w_this_src(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    test_assert(NULL == ecs_query(world, {
+        .expr = "ScopeOpen, Foo, ScopeClose(#0)"
+    }));
+
+    ecs_fini(world);
+}
+
+void Validator_validate_too_many_vars(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 32; i ++) {
+        ecs_strbuf_appendstr(&buf, i ? ", " : "");
+        ecs_strbuf_append(&buf, "$a%d($b%d, $c%d)", i, i, i);
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    test_assert(NULL == ecs_query(world, { .expr = expr }));
+
+    ecs_os_free(expr);
+    ecs_fini(world);
+}
+
+void Validator_validate_terms_and_expr_too_many_terms(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < FLECS_TERM_COUNT_MAX; i ++) {
+        ecs_strbuf_appendstr(&buf, i ? ", Foo" : "Foo");
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    test_assert(NULL == ecs_query(world, {
+        .terms = {{ Foo }, { Foo }},
+        .expr = expr
+    }));
+
+    ecs_os_free(expr);
+    ecs_fini(world);
+}
+
+void Validator_validate_unresolved_by_name_not_pred(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Foo(Unknown|up)",
+        .flags = EcsQueryAllowUnresolvedByName
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Rel(Unknown, _)",
+        .flags = EcsQueryAllowUnresolvedByName
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "ChildOf(x, p)",
+        .flags = EcsQueryAllowUnresolvedByName
+    }));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "$this == Unknown",
+        .flags = EcsQueryAllowUnresolvedByName
+    });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_validate_oneof_invalid_target_w_terms(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Parent);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Obj);
+    ecs_add_pair(world, Rel, EcsOneOf, Parent);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .terms = {{ ecs_pair(Rel, Obj) }}
+    }));
+
+    ecs_fini(world);
+}
+
+void Validator_validate_value_pair_wildcard_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @*)" }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheNone
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheNone,
+        .flags = EcsQueryDetectChanges
+    }));
+
+    ecs_fini(world);
+}
+
+void Validator_validate_value_pair_any_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @_)" }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @_)",
+        .cache_kind = EcsQueryCacheNone
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @_)",
+        .cache_kind = EcsQueryCacheNone,
+        .flags = EcsQueryDetectChanges
+    }));
+
+    ecs_fini(world);
+}

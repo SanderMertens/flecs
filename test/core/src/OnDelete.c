@@ -3690,3 +3690,62 @@ void OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage(void) 
 
     ecs_fini(world);
 }
+
+void OnDelete_delete_rel_w_dont_fragment_component_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair_second(world, e, Rel, Position, {10, 20});
+
+    ecs_delete(world, Rel);
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_is_alive(world, Rel));
+    test_int(ecs_count_id(world, ecs_pair(EcsWildcard, ecs_id(Position))), 0);
+
+    ecs_fini(world);
+}
+
+void OnDelete_dont_fragment_delete_target_w_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Rel = ecs_new(world);
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_pair(world, Rel, EcsOnDeleteTarget, EcsDelete);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t parent = ecs_new(world);
+    ecs_add_pair(world, parent, Rel, tgt);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_delete(world, tgt);
+
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}
+
+void OnDelete_delete_builtin_childof(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    test_expect_abort_code(ECS_CONSTRAINT_VIOLATED);
+    ecs_delete(world, EcsChildOf);
+}
+
+void OnDelete_delete_builtin_any(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    test_expect_abort_code(ECS_CONSTRAINT_VIOLATED);
+    ecs_delete(world, EcsAny);
+}

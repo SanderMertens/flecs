@@ -57,16 +57,13 @@ ecs_entity_t flecs_instantiate_alloc_child_id(
     ecs_assert(prefab_offset != 0, ECS_INTERNAL_ERROR, NULL);
 
     ecs_entity_t instance_child = (uint32_t)root_instance + prefab_offset;
-    ecs_entity_t alive_id = flecs_entities_get_alive(world, instance_child);
-    if (alive_id && flecs_entities_is_alive(world, alive_id)) {
+    if (instance_child > UINT32_MAX ||
+        flecs_entities_exists(world, instance_child))
+    {
         return flecs_new_id(world);
     }
 
-    instance_child = root_instance + prefab_offset;
-    flecs_entities_make_alive(world, instance_child);
     flecs_entities_ensure(world, instance_child);
-    ecs_assert(ecs_is_alive(world, instance_child), ECS_INTERNAL_ERROR, NULL);
-
     return instance_child;
 }
 
@@ -562,7 +559,7 @@ void flecs_instantiate(
         if (cr->flags & EcsIdOrderedChildren) {
             if (flecs_component_has_non_fragmenting_childof(cr)) {
                 EcsTreeSpawner *ts = flecs_get_mut(
-                    world, base, ecs_id(EcsTreeSpawner), record,
+                    world, ecs_id(EcsTreeSpawner), record,
                     sizeof(EcsTreeSpawner)).ptr;
                 if (!ts) {
                     ts = flecs_prefab_spawner_build(world, base);

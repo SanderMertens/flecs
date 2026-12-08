@@ -69,11 +69,7 @@ struct ecs_script_template_t {
     int32_t symbol_count;
     int32_t root_symbol;
     int32_t input_count;
-    int32_t computed_count;
-    int32_t scope_count;
-    int32_t component_count;
-    int32_t for_count;
-    int32_t query_count;
+    ecs_script_slot_counts_t slots;
     int32_t inherited_count;
     int32_t inherited_mut_count;
     ecs_entity_t base;
@@ -138,10 +134,9 @@ bool flecs_script_template_member_is_vector(
     const ecs_script_template_t *template,
     int32_t sp);
 
-bool flecs_script_template_interface_accepts(
+ecs_script_template_t* flecs_script_template_get(
     const ecs_world_t *world,
-    ecs_entity_t value,
-    ecs_entity_t interface);
+    ecs_entity_t template_entity);
 
 bool flecs_script_template_base_declares(
     const ecs_world_t *world,

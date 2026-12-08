@@ -98,8 +98,6 @@ private:
     }
 };
 
-struct delegate { };
-
 template <typename T, bool Ref = false>
 struct each_field {
     const flecs::iter_t *iter_;
@@ -155,7 +153,7 @@ struct each_field {
 
 // Type that handles passing components to each callbacks.
 template <typename Func, typename ... Components>
-struct each_delegate : public delegate {
+struct each_delegate {
     using Terms = typename field_ptrs<Components ...>::array;
 
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
@@ -291,7 +289,7 @@ public:
 };
 
 template <typename Func, typename T>
-struct validate_delegate : public delegate {
+struct validate_delegate {
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
     explicit validate_delegate(Func&& func) noexcept
         : func_(FLECS_MOV(func)) { }
@@ -328,7 +326,7 @@ struct find_delegate : each_delegate<Func, Components...> {
 ////////////////////////////////////////////////////////////////////////////////
 
 template <typename Func>
-struct run_delegate : delegate {
+struct run_delegate {
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
     explicit run_delegate(Func&& func) noexcept 
         : func_(FLECS_MOV(func)) { }
@@ -361,7 +359,7 @@ struct run_delegate : delegate {
 ////////////////////////////////////////////////////////////////////////////////
 
 template <typename Func, typename Event = void>
-struct entity_observer_delegate : delegate {
+struct entity_observer_delegate {
     template <typename F>
     explicit entity_observer_delegate(F&& func) noexcept
         : func_(FLECS_FWD(func)) { }
@@ -450,8 +448,11 @@ struct entity_with_delegate_impl<arg_list<Args...>> {
             ecs_assert(record != nullptr, ECS_INVALID_PARAMETER, nullptr);
             flecs_add_ids(world, entity, ids.ptr(), static_cast<int32_t>(sizeof...(Args)));
             table = record->table;
-            if (!get_ptrs(world, entity, record, table, ids, ptrs)) {
-                ecs_abort(ECS_INTERNAL_ERROR, nullptr);
+            if (!table || !get_ptrs(world, entity, record, table, ids, ptrs)) {
+                ecs_assert(false, ECS_INVALID_OPERATION,
+                    "components inserted on entity were removed during the "
+                    "operation, make sure not to remove them in hooks/observers");
+                return false;
             }
             ECS_TABLE_LOCK(world, table);
         } else {

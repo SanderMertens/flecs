@@ -137,9 +137,9 @@ static int flecs_add_constant_to_enum(
         "missing underlying type for enum");
 
     const EcsPrimitive *p = ecs_get(world, ut, EcsPrimitive);
-    if (!p) {
+    if (!flecs_meta_type_is_integer(world, ut)) {
         char *path = ecs_get_path(world, ut);
-        ecs_err("underlying type '%s' must be a primitive type", path);
+        ecs_err("underlying type '%s' must be an integer type", path);
         ecs_os_free(path);
         return -1;
     }
@@ -210,8 +210,6 @@ static int flecs_add_constant_to_enum(
 
     if (!value_set) {
         const ecs_type_info_t *ti = ecs_get_type_info(world, ut);
-        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, 
-            "underlying type is not a type");
         void *cptr = ecs_ensure_id(
             ecs_get_stage(world, 0), e, ecs_pair(EcsConstant, ut), flecs_ito(size_t, ti->size));
         ecs_assert(cptr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -289,15 +287,16 @@ static void flecs_add_enum(ecs_iter_t *it) {
             underlying_type = data[i].underlying_type = ecs_id(ecs_i32_t);
         }
 
-        const EcsComponent *uc = ecs_get(world, underlying_type, EcsComponent);
-        if (!uc) {
+        const ecs_type_info_t *ti = ecs_get_type_info(world, underlying_type);
+        if (!flecs_meta_type_is_integer(world, underlying_type)) {
             char *str = ecs_get_path(world, underlying_type);
-            ecs_err("underlying_type entity for enum '%s' is not a type", str);
+            ecs_err("underlying type '%s' must be an integer type", str);
             ecs_os_free(str);
+            ecs_remove(it->stage, e, EcsEnum);
             continue;
         }
 
-        if (flecs_init_type(it->stage, e, EcsEnumType, uc->size, uc->alignment)) {
+        if (flecs_init_type(it->stage, e, EcsEnumType, ti->size, ti->alignment)) {
             continue;
         }
 
@@ -363,9 +362,9 @@ ecs_entity_t ecs_enum_init(
         "invalid underlying type for enum");
 
     const EcsPrimitive *p = ecs_get(world, underlying, EcsPrimitive);
-    if (!p) {
+    if (!flecs_meta_type_is_integer(world, underlying)) {
         char *path = ecs_get_path(world, underlying);
-        ecs_err("underlying type '%s' must be a primitive type", path);
+        ecs_err("underlying type '%s' must be an integer type", path);
         ecs_os_free(path);
         return 0;
     }
@@ -397,8 +396,6 @@ ecs_entity_t ecs_enum_init(
             ecs_add_id(world, c, EcsConstant);
         } else {
             const ecs_type_info_t *ti = ecs_get_type_info(world, underlying);
-            ecs_assert(ti != NULL, ECS_INVALID_PARAMETER, 
-                "underlying type is not a type");
             void *ptr = ecs_ensure_id(world, c, 
                 ecs_pair(EcsConstant, underlying), flecs_ito(size_t, ti->size));
             ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -431,7 +428,8 @@ ecs_entity_t ecs_enum_init(
                 char *type_str = ecs_get_path(world, t);
                 char *utype_str = ecs_get_path(world, underlying);
                 ecs_err("value for constant '%s' for enum '%s' is not valid "
-                    "for underlying type '%s'", type_str, utype_str);
+                    "for underlying type '%s'",
+                        m_desc->name, type_str, utype_str);
                 ecs_os_free(utype_str);
                 ecs_os_free(type_str);
                 continue;

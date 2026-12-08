@@ -30,7 +30,7 @@ static void MonitorStats(ecs_iter_t *it) {
     EcsStatsHeader *hdr = ecs_field_w_size(it, ecs_field_size(it, 0), 0);
 
     ecs_ftime_t elapsed = hdr->elapsed;
-    hdr->elapsed += it->delta_time;
+    hdr->elapsed += it->delta_time < 1 ? it->delta_time : 1;
 
     int32_t t_last = (int32_t)(elapsed * 60);
     int32_t t_next = (int32_t)(hdr->elapsed * 60);
@@ -80,7 +80,8 @@ static void MonitorStats(ecs_iter_t *it) {
 
             res = qit.entities[cur];
             stats = ecs_map_ensure_alloc(stats_map, ctx->api.stats_size, res);
-            ctx->api.set_t(stats, t_last % ECS_STAT_WINDOW);
+            *(int32_t*)ECS_OFFSET(stats, ctx->api.t_offset) = 
+                t_last % ECS_STAT_WINDOW;
         }
 
         if (!dif) {
@@ -186,6 +187,21 @@ static void ReduceStats(ecs_iter_t *it) {
     if (dst_hdr->reduce_count >= interval) {
         dst_hdr->reduce_count = 0;
     }
+}
+
+void flecs_stats_map_fini(
+    ecs_map_t *stats,
+    void (*fini)(void *stats))
+{
+    ecs_map_iter_t it = ecs_map_iter(stats);
+    while (ecs_map_next(&it)) {
+        void *elem = ecs_map_ptr(&it);
+        if (fini) {
+            fini(elem);
+        }
+        ecs_os_free(elem);
+    }
+    ecs_map_fini(stats);
 }
 
 static void flecs_monitor_ctx_free(

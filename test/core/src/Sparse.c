@@ -8252,3 +8252,130 @@ void Sparse_dont_fragment_pair_w_cyclic_with(void) {
 
     ecs_fini(world);
 }
+
+void Sparse_dont_fragment_emplace_pair_get_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tgt);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+
+    bool is_new = false;
+    Position *p = ecs_emplace_pair(world, e, Position, Tgt, &is_new);
+    test_assert(p != NULL);
+    test_bool(is_new, true);
+    p->x = 10;
+    p->y = 20;
+
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), Tgt));
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), EcsWildcard));
+    test_uint(Tgt, ecs_get_target(world, e, ecs_id(Position), 0));
+
+    ecs_fini(world);
+}
+
+void Sparse_dont_fragment_emplace_exclusive_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_id(world, ecs_id(Position), EcsExclusive);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_set_pair(world, e, Position, TgtA, {10, 20});
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), TgtA));
+    test_uint(TgtA, ecs_get_target(world, e, ecs_id(Position), 0));
+
+    bool is_new = false;
+    Position *p = ecs_emplace_pair(world, e, Position, TgtB, &is_new);
+    test_assert(p != NULL);
+    test_bool(is_new, true);
+    p->x = 30;
+    p->y = 40;
+
+    test_assert(!ecs_has_pair(world, e, ecs_id(Position), TgtA));
+    test_assert(ecs_has_pair(world, e, ecs_id(Position), TgtB));
+    test_uint(TgtB, ecs_get_target(world, e, ecs_id(Position), 0));
+    test_uint(0, ecs_get_target(world, e, ecs_id(Position), 1));
+
+    ecs_fini(world);
+}
+
+void Sparse_dont_fragment_exclusive_remove_stale_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Rel = ecs_new(world);
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_id(world, Rel, EcsExclusive);
+    ecs_entity_t t1 = ecs_new(world), t2 = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_add_pair(world, e, Rel, t1);
+    ecs_add_pair(world, e, Rel, t2);
+    ecs_remove_pair(world, e, Rel, t1);
+
+    test_assert(ecs_has_pair(world, e, Rel, t2));
+    test_uint(t2, ecs_get_target(world, e, Rel, 0));
+
+    ecs_fini(world);
+}
+
+void Sparse_field_at_no_data_field(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .inout = EcsInOutNone }}
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_field_at(&it, Position, 0, 0);
+}
+
+void Sparse_instantiate_parent_child_w_inherited(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    if (!fragment) ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c = ecs_new(world);
+    ecs_set(world, c, EcsParent, {p});
+    ecs_set(world, c, Position, {10, 20});
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_iter_t it = ecs_children(world, i);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    ecs_entity_t ic = it.entities[0];
+    test_bool(false, ecs_children_next(&it));
+
+    test_bool(false, ecs_owns(world, ic, Position));
+    const Position *ptr = ecs_get(world, ic, Position);
+    test_assert(ptr != NULL);
+    test_int(ptr->x, 10);
+    test_int(ptr->y, 20);
+
+    ecs_fini(world);
+}

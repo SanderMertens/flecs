@@ -2099,14 +2099,8 @@ static bool flecs_script_type_function_exists(
 {
     ecs_world_t *world = t->v->world;
     ecs_entity_t scope = parent ? parent : ecs_get_scope(world);
-    ecs_entity_t existing = ecs_lookup_path_w_sep(
-        world, scope, node->name, ".", NULL, false);
-    if (!existing) {
-        return false;
-    }
-
-    return ecs_has(world, existing, EcsScriptFunction) ||
-        ecs_has(world, existing, EcsScriptMethod);
+    return ecs_lookup_path_w_sep(
+        world, scope, node->name, ".", NULL, false) != 0;
 }
 
 static int flecs_script_type_function(
@@ -2241,9 +2235,7 @@ static int flecs_script_type_function(
         goto done;
     }
 
-    if (t->v->script_tag && flecs_script_can_own_entity(
-        t->v->world, t->v->script_entity, fn_entity))
-    {
+    if (t->v->script_tag) {
         ecs_add_id(t->v->world, fn_entity, t->v->script_tag);
     }
 
@@ -3291,6 +3283,7 @@ static int flecs_script_type_assign(
     }
 
     node->eval_type = target_type;
+    node->eval_ti = ecs_get_type_info(v->world, target_type);
     node->root_type = var_type;
     return 0;
 }
@@ -3398,13 +3391,7 @@ static int flecs_script_type_node(
     case EcsAstFor:
         return flecs_script_type_for(t, (ecs_script_for_t*)node);
     case EcsAstInclude:
-        if (t->template_scope) {
-            flecs_script_eval_error(t->v, node,
-                "include is not allowed in template");
-            return -1;
-        }
-        return flecs_script_eval_include(
-            t->v, (ecs_script_include_t*)node);
+        return 0;
     case EcsAstFunction:
         return flecs_script_type_function(
             t, (ecs_script_function_node_t*)node);

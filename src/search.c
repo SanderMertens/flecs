@@ -215,29 +215,21 @@ static int32_t flecs_table_search_relation_for_tgt(
     ecs_record_t *r = flecs_entities_get_any(world, tgt);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    int32_t result = -1;
-
-    if (cr->flags & EcsIdDontFragment) {
-        ecs_sparse_t *sparse = cr->sparse;
-        if (flecs_sparse_get(sparse, sparse->size, tgt) != NULL) {
-            result = -2;
-            goto found;
-        }
-    } else {
-        ecs_table_t *tgt_table = r->table;
-        if (!tgt_table) {
+    int32_t result = -2;
+    if (!(cr->flags & EcsIdDontFragment) ||
+        !flecs_sparse_has(cr->sparse, tgt))
+    {
+        if (!r->table) {
             return -1;
         }
 
-        result = flecs_table_search_relation(world, r, tgt_table, 0, id, cr, 
+        result = flecs_table_search_relation(world, r, r->table, 0, id, cr,
             rel, cr_r, true, tgt_out, id_out, tr_out);
-        if (result != -1) {
-            goto found;
+        if (result == -1) {
+            return -1;
         }
     }
 
-    return -1;
-found:
     if (tgt_out && !tgt_out[0]) {
         tgt_out[0] = ecs_get_alive(world, tgt);
     }
@@ -521,12 +513,8 @@ int32_t flecs_relation_depth(
 {
     if (r == EcsChildOf) {
         if (table->flags & EcsTableHasChildOf) {
-            ecs_component_record_t *cr_wc = world->cr_childof_wildcard;
-            const ecs_table_record_t *tr_wc = 
-                flecs_component_get_table(cr_wc, table);
-            ecs_assert(tr_wc != NULL, ECS_INTERNAL_ERROR, NULL);
-            const ecs_table_record_t *tr = &table->_->records[tr_wc->index];
-            ecs_component_record_t *cr = tr->hdr.cr;
+            ecs_component_record_t *cr = flecs_table_get_childof_cr(
+                world, table);
             ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
             ecs_assert(cr->pair != NULL, ECS_INTERNAL_ERROR, NULL);
             return cr->pair->depth;

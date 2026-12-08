@@ -197,77 +197,6 @@ void flecs_script_edit_cache_fini(
         ecs_map_fini(&impl->entity_index);
         impl->entity_index_valid = false;
     }
-
-    if (impl->line_index_code) {
-        ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
-        impl->line_index_code = NULL;
-    }
-}
-
-/* Index the start offset of every line of the script source, so the line and
- * column of a position can be found without scanning the source again. */
-static void flecs_script_edit_line_index(
-    ecs_script_impl_t *impl)
-{
-    const char *code = impl->pub.code;
-    if (impl->line_index_code == code) {
-        return;
-    }
-
-    if (impl->line_index_code) {
-        ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
-    }
-
-    ecs_vec_init_t(NULL, &impl->line_index, int32_t, 0);
-    ecs_vec_append_t(NULL, &impl->line_index, int32_t)[0] = 0;
-
-    const char *ptr;
-    for (ptr = code; ptr[0]; ptr ++) {
-        if (ptr[0] == '\n') {
-            ecs_vec_append_t(NULL, &impl->line_index, int32_t)[0] =
-                flecs_ito(int32_t, (ptr + 1) - code);
-        }
-    }
-
-    impl->line_index_code = code;
-    impl->line_index_len = flecs_ito(int32_t, ptr - code);
-}
-
-static void flecs_script_edit_line_col(
-    ecs_script_impl_t *impl,
-    const char *pos,
-    int32_t *line,
-    int32_t *column)
-{
-    const char *code = impl->pub.code;
-    line[0] = 0;
-    column[0] = 0;
-
-    if (!code || !pos || pos < code) {
-        return;
-    }
-
-    flecs_script_edit_line_index(impl);
-
-    int32_t offset = flecs_ito(int32_t, pos - code);
-    if (offset > impl->line_index_len) {
-        return;
-    }
-
-    int32_t *starts = ecs_vec_first(&impl->line_index);
-    int32_t low = 0, high = ecs_vec_count(&impl->line_index) - 1;
-
-    while (low < high) {
-        int32_t mid = low + ((high - low + 1) / 2);
-        if (starts[mid] <= offset) {
-            low = mid;
-        } else {
-            high = mid - 1;
-        }
-    }
-
-    line[0] = low + 1;
-    column[0] = (offset - starts[low]) + 1;
 }
 
 typedef struct flecs_script_edit_symbol_t {
@@ -426,7 +355,7 @@ bool ecs_script_entity_source(
         source->length = flecs_ito(int32_t, node->node.end - node->node.pos);
         source->has_scope = node->scope != NULL && node->scope->open != NULL;
         source->template_ = template_entity;
-        flecs_script_edit_line_col(impl, node->node.pos,
+        flecs_script_pos_to_line_col(impl, node->node.pos,
             &source->line, &source->column);
     }
 
@@ -1769,28 +1698,14 @@ int ecs_script_save(
         return 0;
     }
 
-    FILE *file = ecs_os_fopen(s->filename, "w");
-    if (!file) {
-        ecs_err("cannot open file '%s' for writing", s->filename);
+    const char *code = s->code ? s->code : "";
+    if (flecs_save_to_file(s->filename, code, ecs_os_strlen(code))) {
         return -1;
     }
 
-    const char *code = s->code ? s->code : "";
-    size_t len = (size_t)ecs_os_strlen(code);
-    int result = 0;
-    if (len && ecs_os_fwrite(code, len, 1, file) != 1) {
-        ecs_err("failed to write file '%s'", s->filename);
-        result = -1;
-    }
-
-    ecs_os_fclose(file);
-
-    if (!result) {
-        EcsScript *ms = ecs_get_mut(world, script, EcsScript);
-        ecs_os_strset(&ms->saved_code, code);
-    }
-
-    return result;
+    EcsScript *ms = ecs_get_mut(world, script, EcsScript);
+    ecs_os_strset(&ms->saved_code, code);
+    return 0;
 error:
     return -1;
 }

@@ -309,16 +309,16 @@ static void flecs_command_cd(
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
-    ecs_world_t *world = ctx->world;
     ecs_entity_t scope = argc ? flecs_command_arg(argv, 0, ecs_entity_t) : 0;
     if (scope && !flecs_command_check_alive(ctx, scope)) {
         return;
     }
 
-    ecs_entity_t session = ecs_shell_get_session(world);
-    EcsCommandSession *s = ecs_get_mut(world, session, EcsCommandSession);
-    s->scope = scope;
-    *(ecs_entity_t*)result->ptr = scope;
+    EcsCommandSession *s = flecs_command_session(ctx);
+    if (s) {
+        s->scope = scope;
+        *(ecs_entity_t*)result->ptr = scope;
+    }
 }
 
 static void flecs_command_pwd(
@@ -341,10 +341,10 @@ static void flecs_command_clear(
     (void)argc;
     (void)argv;
     (void)result;
-    ecs_world_t *world = ctx->world;
-    ecs_entity_t session = ecs_shell_get_session(world);
-    EcsCommandSession *s = ecs_get_mut(world, session, EcsCommandSession);
-    flecs_command_history_clear(s);
+    EcsCommandSession *s = flecs_command_session(ctx);
+    if (s) {
+        flecs_command_history_clear(s);
+    }
 }
 
 static bool flecs_command_check_id(

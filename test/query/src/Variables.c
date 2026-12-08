@@ -13795,3 +13795,98 @@ void Variables_same_this_src_tgt_w_fixed_first_id_matching_var_id(void) {
         ecs_fini(world);
     }
 }
+
+void Variables_pair_w_var_tgt_after_tgt_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Other);
+
+    ecs_entity_t t1 = ecs_new(world);
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    ecs_add_pair(world, e, Other, t1);
+    ecs_add_pair(world, e, Rel, t1);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo($this), Rel($this, $x), Other($this, $x)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e, it.entities[0]);
+        test_uint(t1, ecs_iter_get_var(&it, x_var));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_delete(world, t1);
+
+    ecs_entity_t t2 = ecs_new(world);
+    ecs_add_pair(world, e, Rel, t2);
+    ecs_add_pair(world, e, Other, t2);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e, it.entities[0]);
+        test_uint(t2, ecs_iter_get_var(&it, x_var));
+        test_uint(ecs_pair(Other, t2), ecs_field_id(&it, 2));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Variables_var_first_any_src_skips_id_flags(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ECS_TAG(world, Foo);
+    ecs_add_id(world, Tog, EcsCanToggle);
+
+    ecs_entity_t e = ecs_new_w_id(world, Tog);
+    ecs_enable_id(world, e, Tog, false);
+    ecs_add_id(world, e, ECS_AUTO_OVERRIDE | Foo);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "$x(_)" });
+    test_assert(q != NULL);
+
+    int32_t x = ecs_query_find_var(q, "x");
+    test_assert(x != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        ecs_entity_t v = ecs_iter_get_var(&it, x);
+        test_assert(!(v & ECS_ID_FLAGS_MASK));
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Variables_set_var_on_query_without_terms(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "" });
+    test_assert(q != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, 0, e);
+    while (ecs_query_next(&it)) { }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

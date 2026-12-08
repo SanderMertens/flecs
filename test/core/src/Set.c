@@ -909,3 +909,16 @@ void Set_set_w_on_add_adding_other_w_stage(void) {
 
     ecs_fini(world);
 }
+
+void Set_set_id_w_wrong_size(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {1, 2}));
+
+    char value[256] = {0};
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_set_id(world, e, ecs_id(Position), 256, value);
+}

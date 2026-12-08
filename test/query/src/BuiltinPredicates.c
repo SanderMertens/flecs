@@ -3914,3 +3914,52 @@ void BuiltinPredicates_2_or_w_eq_wildcard(void) {
 
     ecs_fini(world);
 }
+
+void BuiltinPredicates_eq_neq_0_iter(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, $this == #0",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+    ecs_query_fini(q);
+
+    q = ecs_query(world, {
+        .expr = "Foo, $this != #0",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void BuiltinPredicates_var_only_wildcard_pred(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "$x != *",
+        .cache_kind = cache_kind
+    }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "$x == _",
+        .cache_kind = cache_kind
+    }));
+
+    ecs_fini(world);
+}

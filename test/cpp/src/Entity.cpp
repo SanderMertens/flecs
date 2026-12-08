@@ -4813,6 +4813,303 @@ void Entity_each_rel_w_dont_fragment_mixed(void) {
     test_int(count, 1);
 }
 
+void Entity_each_rel_w_dont_fragment_exclusive(void) {
+    flecs::world world;
+
+    auto rel = world.entity().add(flecs::DontFragment).add(flecs::Exclusive);
+    auto tgt_1 = world.entity();
+    auto tgt_2 = world.entity();
+
+    auto e = world.entity().add(rel, tgt_1);
+    world.entity().add(rel, tgt_2);
+
+    int32_t count = 0;
+    e.each(rel, [&](flecs::entity tgt) {
+        test_assert(tgt == tgt_1);
+        count ++;
+    });
+    test_int(count, 1);
+
+    e.add(rel, tgt_2);
+
+    count = 0;
+    e.each(rel, [&](flecs::entity tgt) {
+        test_assert(tgt == tgt_2);
+        count ++;
+    });
+    test_int(count, 1);
+
+    e.remove(rel, tgt_2);
+
+    count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 0);
+}
+
+void Entity_each_rel_w_dont_fragment_many_records(void) {
+    flecs::world world;
+
+    auto rel = world.entity().add(flecs::DontFragment);
+    auto other_rel = world.entity().add(flecs::DontFragment);
+    auto tgt_1 = world.entity();
+    auto tgt_2 = world.entity();
+
+    auto e = world.entity()
+        .add(rel, tgt_1)
+        .add(rel, tgt_2)
+        .add(other_rel, tgt_1);
+
+    for (int i = 0; i < 100; i ++) {
+        auto tgt = world.entity();
+        world.entity().add(rel, tgt).add(other_rel, tgt);
+        e.add(other_rel, tgt);
+    }
+
+    int32_t count = 0;
+    bool tgt_1_found = false, tgt_2_found = false;
+
+    e.each(rel, [&](flecs::entity tgt) {
+        if (tgt == tgt_1) {
+            tgt_1_found = true;
+        } else if (tgt == tgt_2) {
+            tgt_2_found = true;
+        }
+        count ++;
+    });
+
+    test_int(count, 2);
+    test_bool(tgt_1_found, true);
+    test_bool(tgt_2_found, true);
+
+    count = 0;
+    e.each(other_rel, [&](flecs::entity tgt) {
+        test_assert(tgt != tgt_2);
+        count ++;
+    });
+
+    test_int(count, 101);
+}
+
+void Entity_each_pair_w_dont_fragment_concrete(void) {
+    flecs::world world;
+
+    auto rel = world.entity().add(flecs::DontFragment);
+    auto tgt_1 = world.entity();
+    auto tgt_2 = world.entity();
+    auto tgt_3 = world.entity();
+
+    auto e = world.entity()
+        .add(rel, tgt_1)
+        .add(rel, tgt_2);
+    world.entity().add(rel, tgt_3);
+
+    int32_t count = 0;
+    e.each(rel, tgt_1, [&](flecs::id id) {
+        test_assert(id == world.pair(rel, tgt_1));
+        count ++;
+    });
+    test_int(count, 1);
+
+    count = 0;
+    e.each(rel, tgt_2, [&](flecs::id id) {
+        test_assert(id == world.pair(rel, tgt_2));
+        count ++;
+    });
+    test_int(count, 1);
+
+    count = 0;
+    e.each(rel, tgt_3, [&](flecs::id) {
+        count ++;
+    });
+    test_int(count, 0);
+
+    e.remove(rel, tgt_1);
+
+    count = 0;
+    e.each(rel, tgt_1, [&](flecs::id) {
+        count ++;
+    });
+    test_int(count, 0);
+}
+
+void Entity_each_rel_w_dont_fragment_target(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+    auto tgt = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20})
+        .add(rel, tgt);
+
+    test_assert(e.has_second<Position>(rel));
+
+    bool pos_found = false, tgt_found = false;
+    e.each(rel, [&](flecs::entity t) {
+        if (t == world.id<Position>()) {
+            pos_found = true;
+        } else if (t == tgt) {
+            tgt_found = true;
+        } else {
+            test_assert(false);
+        }
+    });
+
+    test_bool(pos_found, true);
+    test_bool(tgt_found, true);
+
+    pos_found = false;
+    e.each(rel, world.id<Position>(), [&](flecs::id id) {
+        test_assert(id == world.pair(rel, world.id<Position>()));
+        pos_found = true;
+    });
+    test_bool(pos_found, true);
+}
+
+void Entity_each_rel_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+    auto tgt = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20})
+        .add(rel, tgt);
+
+    int32_t count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 2);
+
+    count = 0;
+    e.each(rel, world.id<Position>(), [&](flecs::id) {
+        count ++;
+    });
+    test_int(count, 1);
+}
+
+void Entity_each_rel_w_dont_fragment_after_remove(void) {
+    flecs::world world;
+
+    auto rel = world.entity().add(flecs::DontFragment);
+    auto tgt_1 = world.entity();
+    auto tgt_2 = world.entity();
+    auto tgt_3 = world.entity();
+
+    auto e = world.entity()
+        .add(rel, tgt_1)
+        .add(rel, tgt_2)
+        .add(rel, tgt_3);
+
+    e.remove(rel, tgt_2);
+
+    int32_t count = 0;
+    bool tgt_1_found = false, tgt_3_found = false;
+    e.each(rel, [&](flecs::entity tgt) {
+        test_assert(tgt != tgt_2);
+        if (tgt == tgt_1) {
+            tgt_1_found = true;
+        } else if (tgt == tgt_3) {
+            tgt_3_found = true;
+        }
+        count ++;
+    });
+
+    test_int(count, 2);
+    test_bool(tgt_1_found, true);
+    test_bool(tgt_3_found, true);
+
+    e.remove(rel, tgt_1);
+    e.remove(rel, tgt_3);
+
+    count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 0);
+}
+
+void Entity_each_rel_w_dont_fragment_deleted_rel(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto e = world.entity().set<Position>({10, 20});
+
+    auto rel = world.entity();
+    rel.destruct();
+
+    int32_t count = 0;
+    e.each(rel, [&](flecs::entity) {
+        count ++;
+    });
+    test_int(count, 0);
+}
+
+void Entity_each_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20});
+
+    int32_t count = 0;
+    e.each([&](flecs::id id) {
+        if (id == world.pair(rel, world.id<Position>())) {
+            count ++;
+        }
+    });
+    test_int(count, 1);
+}
+
+void Entity_each_wildcard_rel_w_dont_fragment_target_no_duplicates(void) {
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto rel = world.entity();
+
+    auto e = world.entity()
+        .set_second<Position>(rel, {10, 20});
+
+    int32_t count = 0;
+    e.each(flecs::Wildcard, world.id<Position>(), [&](flecs::id id) {
+        test_assert(id == world.pair(rel, world.id<Position>()));
+        count ++;
+    });
+    test_int(count, 1);
+}
+
+void Entity_each_dont_fragment_rel_w_component_target(void) {
+    flecs::world world;
+
+    world.component<Velocity>();
+
+    auto rel = world.entity().add(flecs::DontFragment);
+
+    auto e = world.entity()
+        .set_second<Velocity>(rel, {1, 2});
+
+    test_assert(e.has(rel, world.id<Velocity>()));
+
+    int32_t count = 0;
+    e.each(rel, world.id<Velocity>(), [&](flecs::id id) {
+        test_assert(id == world.pair(rel, world.id<Velocity>()));
+        count ++;
+    });
+    test_int(count, 1);
+}
+
 void Entity_iter_recycled_parent(void) {
     flecs::world ecs;
     
@@ -7491,4 +7788,113 @@ void Entity_set_auto_override_w_implicit_conversion(void) {
 
     test_flt(e.get<double>(), 10.0);
     test_assert(e.has(flecs::AutoOverride, world.id<double>()));
+}
+
+void Entity_children_w_captured_vector_2_tables(void) {
+    flecs::world world;
+
+    flecs::entity parent = world.entity();
+    world.entity().child_of(parent);
+    world.entity().child_of(parent).add<Position>();
+
+    std::vector<int> v = {1, 2, 3};
+    int32_t count = 0, total = 0;
+    parent.children([v, &count, &total](flecs::entity) {
+        count ++;
+        total += static_cast<int32_t>(v.size());
+    });
+
+    test_int(count, 2);
+    test_int(total, 6);
+}
+
+void Entity_children_w_lvalue_functor_2_tables(void) {
+    flecs::world world;
+
+    flecs::entity parent = world.entity();
+    world.entity().child_of(parent);
+    world.entity().child_of(parent).add<Position>();
+
+    struct Functor {
+        std::vector<int> v;
+        int32_t *total;
+        void operator()(flecs::entity) const {
+            *total += static_cast<int32_t>(v.size());
+        }
+    };
+
+    int32_t total = 0;
+    Functor f{{1, 2, 3}, &total};
+    parent.children(f);
+
+    test_int(total, 6);
+    test_int(static_cast<int32_t>(f.v.size()), 3);
+}
+
+void Entity_children_w_rel_lvalue_functor_2_tables(void) {
+    flecs::world world;
+
+    flecs::entity parent = world.entity();
+    world.entity().child_of(parent);
+    world.entity().child_of(parent).add<Position>();
+
+    struct Functor {
+        std::vector<int> v;
+        int32_t *total;
+        void operator()(flecs::entity) const {
+            *total += static_cast<int32_t>(v.size());
+        }
+    };
+
+    int32_t total = 0;
+    Functor f{{1, 2, 3}, &total};
+    parent.children(flecs::ChildOf, f);
+
+    test_int(total, 6);
+    test_int(static_cast<int32_t>(f.v.size()), 3);
+}
+
+void Entity_insert_w_observer_that_removes(void) {
+    install_test_abort();
+
+    flecs::world world;
+
+    world.observer<Position>().event(flecs::OnAdd).each([](flecs::entity e, Position&) {
+        e.remove<Position>();
+    });
+
+    flecs::entity e = world.entity();
+
+    test_expect_abort();
+    e.insert([](Position& p) {
+        p.x = 10;
+    });
+}
+
+void Entity_insert_w_observer_that_deletes(void) {
+    install_test_abort();
+
+    flecs::world world;
+
+    world.observer<Position>().event(flecs::OnAdd).each([](flecs::entity e, Position&) {
+        e.destruct();
+    });
+
+    flecs::entity e = world.entity();
+
+    test_expect_abort();
+    e.insert([](Position& p) {
+        p.x = 10;
+    });
+}
+
+struct InvalidIdNameTag { };
+
+void Entity_entity_type_w_invalid_id_name(void) {
+    install_test_abort();
+
+    flecs::world ecs;
+
+    test_expect_abort_code(ECS_INVALID_OPERATION);
+    ecs.entity<InvalidIdNameTag>("#0");
 }

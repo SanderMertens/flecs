@@ -4714,3 +4714,40 @@ void Await_await_future_status_resolved(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Await_serialize_task_after_state_type_renamed(void) {
+    ecs_world_t *world = ecs_init();
+    await_future_count = 0;
+
+    ecs_async_function(world, {
+        .name = "fetch",
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Await_store_callback
+    });
+
+    ecs_script_t *script = ecs_script_parse(world, NULL,
+        "const v = await fetch()", &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_script_task_t *task = ecs_script_task_new(script,
+        &(ecs_script_task_desc_t){ .entity = e });
+    test_assert(task != NULL);
+    test_int(ecs_script_task_resume(task, NULL), EcsScriptTaskPending);
+
+    ecs_entity_t state_type = ecs_lookup(world, "flecs.script.task_state_t");
+    test_assert(state_type != 0);
+    ecs_set_name(world, state_type, "renamed");
+
+    ecs_entity_to_json_desc_t desc = ECS_ENTITY_TO_JSON_INIT;
+    desc.serialize_values = true;
+    char *json = ecs_entity_to_json(world, e, &desc);
+    test_assert(json != NULL);
+    ecs_os_free(json);
+
+    test_int(await_future_count, 1);
+    ecs_script_task_free(task);
+    ecs_script_future_release(await_futures[0]);
+    ecs_script_free(script);
+    ecs_fini(world);
+}

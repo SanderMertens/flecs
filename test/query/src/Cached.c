@@ -8895,3 +8895,210 @@ void Cached_create_uncached_query_while_readonly(void) {
 
     ecs_fini(world);
 }
+
+void Cached_up_fields_w_this_constrained(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTraversable);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ecs_id(Position), .src.id = EcsSelf|EcsUp, .trav = Rel },
+            { Foo }
+        },
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t p = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e = ecs_new_w_pair(world, Rel, p);
+    ecs_add(world, e, Foo);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, 0, e);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e);
+    test_uint(p, ecs_field_src(&it, 0));
+    test_bool(false, ecs_field_is_self(&it, 0));
+    test_assert(it.up_fields & (1llu << 0));
+    test_assert(!(it.up_fields & (1llu << 1)));
+    Position *pos = ecs_field(&it, Position, 0);
+    test_assert(pos != NULL);
+    test_int(pos->x, 10);
+    test_int(pos->y, 20);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    }));
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @_)" }));
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_wildcard_no_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAuto
+    }));
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_any_no_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @_)",
+        .cache_kind = EcsQueryCacheAuto
+    }));
+
+    ecs_fini(world);
+}
+
+void Cached_value_pair_wildcard_cache_all_no_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Rel, @*)",
+        .cache_kind = EcsQueryCacheAll
+    }));
+
+    ecs_fini(world);
+}
+
+void Cached_or_w_uncacheable_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+    ecs_entity_t p = ecs_new(world);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_entity_t e2 = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_entity_t e3 = ecs_new_w_pair(world, Rel, p);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo, .oper = EcsOr }, { ecs_childof(p) }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            test_assert(it.entities[i] == e1 || it.entities[i] == e2);
+            count ++;
+        }
+    }
+    test_int(count, 2);
+    ecs_query_fini(q);
+
+    q = ecs_query(world, {
+        .expr = "Foo || (Rel, *)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    count = 0;
+    it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            test_assert(it.entities[i] == e1 || it.entities[i] == e3);
+            count ++;
+        }
+    }
+    test_int(count, 2);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Cached_not_only_match_new_table(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Tog, .oper = EcsNot }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    int32_t found = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            found += it.entities[i] == e;
+        }
+    }
+    test_int(found, 1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Cached_not_only_unmatch_deleted_table(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tog);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+
+    ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Tog, .oper = EcsNot }},
+        .group_by = Rel
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, Foo);
+    ecs_new_w(world, Tog);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            test_assert(!ecs_has(world, it.entities[i], Tog));
+        }
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

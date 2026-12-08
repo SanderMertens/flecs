@@ -5007,3 +5007,73 @@ void Query_component_inheritance_virtual(void) {
     test_int(count, 3);
     test_int(sum, 66);
 }
+
+void Query_each_cached_up_w_this_table_constrained(void) {
+    flecs::world ecs;
+
+    struct Rel { };
+    struct Foo { };
+
+    ecs.component<Rel>().add(flecs::Traversable);
+
+    auto q = ecs.query_builder<const Position, const Foo>()
+        .term_at(0).self().up<Rel>()
+        .cached()
+        .build();
+
+    auto p = ecs.entity().set<Position>({10, 20});
+    ecs.entity().set<Position>({30, 40});
+    auto e1 = ecs.entity().add<Rel>(p).add<Foo>();
+    auto e2 = ecs.entity().add<Rel>(p).add<Foo>();
+    test_assert(e1.table() == e2.table());
+
+    int count = 0;
+    q.iter().set_var(0, e1.table()).each(
+        [&](flecs::entity e, const Position& pos, const Foo&)
+    {
+        test_assert(e == e1 || e == e2);
+        test_int(pos.x, 10);
+        test_int(pos.y, 20);
+        count ++;
+    });
+
+    test_int(count, 2);
+}
+
+void Query_each_w_stateful_functor_2_tables(void) {
+    flecs::world world;
+
+    world.entity().set<Position>({10, 20});
+    world.entity().set<Position>({30, 40}).add<Velocity>();
+
+    struct Functor {
+        int32_t *out;
+        mutable int32_t count = 0;
+        void operator()(Position&) const {
+            *out = ++ count;
+        }
+    };
+
+    int32_t result = 0;
+    world.query<Position>().each(Functor{&result});
+
+    test_int(result, 2);
+}
+
+void Query_find_w_stateful_functor_2_tables(void) {
+    flecs::world world;
+
+    world.entity().set<Position>({10, 20});
+    flecs::entity e2 = world.entity().set<Position>({30, 40}).add<Velocity>();
+
+    struct Functor {
+        mutable int32_t count = 0;
+        bool operator()(Position&) const {
+            return ++ count == 2;
+        }
+    };
+
+    flecs::entity r = world.query<Position>().find(Functor{});
+
+    test_assert(r == e2);
+}

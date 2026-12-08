@@ -95,7 +95,6 @@ static void flecs_prefab_spawner_build_from_cr(
         ecs_tree_spawner_child_t *elem = ecs_vec_append_t(
             NULL, spawner, ecs_tree_spawner_child_t);
         elem->parent_index = parent_index;
-        elem->child_name = NULL;
         elem->child = (uint32_t)child;
         elem->copy = copy;
 
@@ -146,7 +145,6 @@ static void flecs_spawner_transpose_depth(
         ecs_tree_spawner_child_t *dst_elem = ecs_vec_get_t(
             dst, ecs_tree_spawner_child_t, i);
 
-        dst_elem->child_name = src_elem->child_name;
         dst_elem->parent_index = src_elem->parent_index;
         dst_elem->child = src_elem->child;
         dst_elem->copy = src_elem->copy;
@@ -431,7 +429,7 @@ void flecs_tree_spawner_fini(
     }
 
     EcsTreeSpawner* ts = flecs_get_mut(
-        world, parent, ecs_id(EcsTreeSpawner), r,
+        world, ecs_id(EcsTreeSpawner), r,
         sizeof(EcsTreeSpawner)).ptr;
 
     if (ts) {

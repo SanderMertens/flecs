@@ -232,7 +232,6 @@ typedef struct ecs_script_eval_result_t {
  */
 typedef struct EcsScriptConstVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptConstVar;
 
 /** Mut component.
@@ -242,7 +241,6 @@ typedef struct EcsScriptConstVar {
  */
 typedef struct EcsScriptMutVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptMutVar;
 
 struct ecs_script_function_t {
@@ -855,9 +853,9 @@ int ecs_script_update(
  * set when the script is created with ecs_script_desc_t::filename. When the
  * script has no filename the operation fails.
  *
- * Unlike ecs_script_update(), the new code is parsed before the entities of the
- * old version are deleted. When parsing fails the world is left untouched and
- * the parser error is stored in EcsScript::error.
+ * When the new code fails to parse, the entities of the old version are left
+ * untouched, EcsScript::code is set to the new code and the parser error is
+ * stored in EcsScript::error.
  *
  * @param world The world.
  * @param script The script entity.

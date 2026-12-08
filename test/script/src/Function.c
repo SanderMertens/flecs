@@ -3652,3 +3652,55 @@ void Function_type_args_to_str(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+static void Function_noop_callback(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx; (void)argc; (void)argv; (void)result;
+}
+
+void Function_copy_preserves_is_mut_is_event(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t fn = ecs_function(world, {
+        .name = "f",
+        .callback = Function_noop_callback,
+        .is_mut = true
+    });
+    test_assert(fn != 0);
+
+    EcsScriptFunction *f = ecs_get_mut(world, fn, EcsScriptFunction);
+    test_assert(f != NULL);
+    f->is_event = true;
+
+    ecs_entity_t clone = ecs_clone(world, 0, fn, true);
+    test_assert(clone != 0);
+
+    const EcsScriptFunction *c = ecs_get(world, clone, EcsScriptFunction);
+    test_assert(c != NULL);
+    test_assert(c->callback == Function_noop_callback);
+    test_bool(c->is_mut, true);
+    test_bool(c->is_event, true);
+
+    ecs_fini(world);
+}
+
+void Function_call_component_wo_callback(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t f = ecs_entity(world, { .name = "f" });
+    EcsScriptFunction *ptr = ecs_ensure(world, f, EcsScriptFunction);
+    ptr->return_type = ecs_id(ecs_i32_t);
+    ecs_modified(world, f, EcsScriptFunction);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const v = f()", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

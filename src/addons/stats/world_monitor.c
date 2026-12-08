@@ -34,47 +34,15 @@ static ECS_DTOR(EcsWorldStats, ptr, {
     ptr->stats = NULL;
 })
 
+FLECS_STATS_API_FORWARD(world)
+
 static void flecs_world_stats_get(
-    ecs_world_t *world, ecs_entity_t res, void *stats)
+    ecs_world_t *world, 
+    ecs_entity_t res, 
+    void *stats)
 {
     (void)res;
     ecs_world_stats_get(world, stats);
-}
-
-static void flecs_world_stats_set_t(
-    void *stats, int32_t t)
-{
-    ecs_assert(t >= 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(t < ECS_STAT_WINDOW, ECS_INTERNAL_ERROR, NULL);
-    ((ecs_world_stats_t*)stats)->t = t;
-}
-
-static void flecs_world_stats_copy_last(
-    void *stats, 
-    void *src) 
-{
-    ecs_world_stats_copy_last(stats, src);
-}
-
-static void flecs_world_stats_reduce(
-    void *stats, 
-    void *src) 
-{
-    ecs_world_stats_reduce(stats, src);
-}
-
-static void flecs_world_stats_reduce_last(
-    void *stats, 
-    void *last, 
-    int32_t reduce_count) 
-{
-    ecs_world_stats_reduce_last(stats, last, reduce_count);
-}
-
-static void flecs_world_stats_repeat_last(
-    void* stats) 
-{
-    ecs_world_stats_repeat_last(stats);
 }
 
 void FlecsWorldMonitorImport(
@@ -95,8 +63,6 @@ void FlecsWorldMonitorImport(
         .reduce = flecs_world_stats_reduce,
         .reduce_last = flecs_world_stats_reduce_last,
         .repeat_last = flecs_world_stats_repeat_last,
-        .set_t = flecs_world_stats_set_t,
-        .fini = NULL,
         .stats_size = ECS_SIZEOF(ecs_world_stats_t),
         .monitor_component_id = ecs_id(EcsWorldStats),
         .is_pointer = true

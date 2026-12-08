@@ -26,7 +26,7 @@ static void flecs_json_serialize_field_info(
     int f;
     for (f = 0; f < field_count; f ++) {
         flecs_json_next(buf);
-        flecs_json_serialize_field(world, it, q, f, buf, ctx);
+        flecs_json_serialize_field(world, q, f, buf, ctx);
     }
 
     flecs_json_array_pop(buf);
@@ -99,7 +99,7 @@ static void flecs_json_serialize_query_plan(
 
     char *plan_str = ecs_strbuf_get(&plan_buf);
     if (plan_str) {
-        flecs_json_string_escape(buf, plan_str);
+        flecs_json_string_escape_ctrl(buf, plan_str);
         ecs_os_free(plan_str);
     } else {
         flecs_json_null(buf);
@@ -241,15 +241,8 @@ int ecs_iter_to_json_buf(
 {
     ecs_world_t *world = it->world;
 
-    /* Cache component record for flecs.doc ids */
     ecs_json_ser_ctx_t ser_ctx;
     ecs_os_zeromem(&ser_ctx);
-#ifdef FLECS_DOC
-    ser_ctx.cr_doc_name = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsName));
-    ser_ctx.cr_doc_color = flecs_components_get(world,
-        ecs_pair_t(EcsDocDescription, EcsDocColor));
-#endif
 
     ecs_strbuf_t type_info_buf = ECS_STRBUF_INIT;
     if (desc && desc->serialize_type_info) {

@@ -654,7 +654,7 @@ static void flecs_command_script_save(
         FILE *f = ecs_os_fopen(filename, "r");
         if (f) {
             ecs_os_fclose(f);
-            char *disk = flecs_load_from_file(filename);
+            char *disk = flecs_load_from_file(filename, NULL);
             bool changed = disk && ecs_os_strcmp(disk,
                 s->saved_code ? s->saved_code : "");
             ecs_os_free(disk);

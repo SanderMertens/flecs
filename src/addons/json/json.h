@@ -38,9 +38,7 @@ typedef struct ecs_json_value_ser_ctx_t {
 
 /* Cached data for serializer */
 typedef struct ecs_json_ser_ctx_t {
-    ecs_component_record_t *cr_doc_name;
-    ecs_component_record_t *cr_doc_color;
-    ecs_json_value_ser_ctx_t value_ctx[64];
+    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
     ecs_map_t type_info_seen;
@@ -97,10 +95,9 @@ const char* flecs_json_expect_member_name(
     const char *member_name,
     const ecs_from_json_desc_t *desc);
 
-const char* flecs_json_skip_object(
+const char* flecs_json_skip_value(
     const char *json,
-    char *token,
-    const ecs_from_json_desc_t *desc);
+    char *token);
 
 /* Serialize to JSON */
 void flecs_json_next(
@@ -139,14 +136,6 @@ void flecs_json_object_push(
 void flecs_json_object_pop(
     ecs_strbuf_t *buf);
 
-void flecs_json_string(
-    ecs_strbuf_t *buf,
-    const char *value);
-
-void flecs_json_string_escape(
-    ecs_strbuf_t *buf,
-    const char *value);
-
 void flecs_json_string_escape_ctrl(
     ecs_strbuf_t *buf,
     const char *value);
@@ -164,11 +153,6 @@ void flecs_json_membern(
     flecs_json_membern(buf, name, sizeof(name) - 1)
 
 void flecs_json_path(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_entity_t e);
-
-void flecs_json_label(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
     ecs_entity_t e);
@@ -202,7 +186,6 @@ int flecs_json_serialize_iter_result(
 
 void flecs_json_serialize_field(
     const ecs_world_t *world,
-    const ecs_iter_t *it,
     const ecs_query_t *q,
     int field,
     ecs_strbuf_t *buf,
@@ -290,7 +273,7 @@ bool flecs_json_should_serialize(
     const ecs_iter_t *it,
     const ecs_json_ser_ctx_t *ser_ctx);
 
-void flecs_json_mark_serialized(
+bool flecs_json_mark_serialized(
     ecs_entity_t entity,
     ecs_json_ser_ctx_t *ser_ctx);
 

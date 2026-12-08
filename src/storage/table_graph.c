@@ -9,10 +9,7 @@
  */
 
 #include "../private_api.h"
-
-ecs_type_t flecs_type_copy(
-    ecs_world_t *world,
-    const ecs_type_t *src);
+#include <inttypes.h>
 
 /* Id sequence (type) utilities */
 
@@ -471,7 +468,8 @@ static ecs_table_t *flecs_table_new(
     if (ecs_should_log_2()) {
         char *expr = ecs_type_str(world, &result->type);
         ecs_dbg_2(
-            "#[green]table#[normal] [%s] #[green]created#[reset] with id %d", 
+            "#[green]table#[normal] [%s] #[green]created#[reset] with id "
+                "%" PRIu64,
             expr, result->id);
         ecs_os_free(expr);
     }
@@ -731,17 +729,6 @@ static void flecs_add_with_property(
     flecs_add_with_property_recursive(world, dst_type,
         dont_fragment_type, &visited, r, o, pair_flags);
     flecs_type_free(world, &visited);
-}
-
-static ecs_flags32_t flecs_table_graph_id_flags(
-    const ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    if (ECS_IS_PAIR(id) && cr->pair->parent) {
-        return cr->pair->parent->flags;
-    }
-
-    return cr->flags;
 }
 
 static void flecs_compute_table_diff(
@@ -1048,7 +1035,7 @@ static bool flecs_table_traverse_dont_fragment(
         cr = flecs_components_ensure(world, id);
     }
 
-    ecs_flags32_t flags = flecs_table_graph_id_flags(cr, id);
+    ecs_flags32_t flags = cr->flags;
     if (!(flags & EcsIdDontFragment)) {
         return false;
     }
@@ -1114,6 +1101,22 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
     bool remove)
 {
     if (flecs_table_traverse_dont_fragment(world, id_ptr, diff, remove)) {
+        return node;
+    }
+
+    ecs_entity_t tgt = ((id_ptr[0] & ECS_ID_FLAGS_MASK) == ECS_PAIR) ?
+        ECS_PAIR_SECOND(id_ptr[0]) : 0;
+    ecs_record_t *tgt_r = tgt ? flecs_entities_get_any(world, tgt) : NULL;
+    ecs_component_record_t *tgt_cr = tgt ? flecs_components_get(
+        world, ecs_pair(EcsWildcard, tgt)) : NULL;
+    if (!remove && ((tgt_cr && (tgt_cr->flags & EcsIdMarkedForDelete)) ||
+        (tgt_r && tgt_r->table &&
+            (tgt_r->table->flags & EcsTableMarkedForDelete))))
+    {
+        ecs_throw(ECS_INVALID_OPERATION,
+            "cannot add pair with target that is being deleted '%s'",
+                flecs_errstr(ecs_id_str(world, id_ptr[0])));
+error:
         return node;
     }
 
@@ -1382,6 +1385,10 @@ ecs_table_t* ecs_table_add_id(
     ecs_table_t *table,
     ecs_id_t id)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_table_diff_t diff;
     table = table ? table : &world->store.root;
     return flecs_table_traverse_add(world, table, &id, &diff);
@@ -1392,6 +1399,10 @@ ecs_table_t* ecs_table_remove_id(
     ecs_table_t *table,
     ecs_id_t id)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_table_diff_t diff;
     table = table ? table : &world->store.root;
     return flecs_table_traverse_remove(world, table, &id, &diff);
@@ -1402,6 +1413,10 @@ ecs_table_t* ecs_table_find(
     const ecs_id_t *ids,
     int32_t id_count)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_type_t type = {
         .array = ECS_CONST_CAST(ecs_id_t*, ids),
         .count = id_count

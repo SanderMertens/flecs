@@ -284,7 +284,10 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
             if (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)) {
                 cr = flecs_query_sparse_next_component(cr, id);
             }
-        } else if (cr && (select || (!not && !(cr->flags & EcsIdExclusive)))) {
+        } else if (cr && (select || (!not &&
+            ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
+                (EcsIdExclusive|EcsIdDontFragment)))))
+        {
             cr = flecs_query_sparse_next_component(cr, id);
         }
 
@@ -295,7 +298,8 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     }
 
     if (!select && !all && op_ctx->cr &&
-        (op_ctx->cr->flags & EcsIdExclusive))
+        ((op_ctx->cr->flags & (EcsIdExclusive|EcsIdDontFragment)) ==
+            (EcsIdExclusive|EcsIdDontFragment)))
     {
         return flecs_query_sparse_with_exclusive(op, redo, ctx, not, id);
     }

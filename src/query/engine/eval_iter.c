@@ -76,7 +76,7 @@ void flecs_query_iter_constrain(
         /* When we're testing against an entity or table, set the $this
          * variable in advance since it won't change later on. This
          * initializes it.count, it.entities and it.table. */
-        flecs_query_trivial_set_iter_this(it, &ctx);
+        flecs_query_set_iter_this(it, &ctx);
 
         if (!query->cache) {
             if ((flags & (trivial_flags)) == trivial_flags) {
@@ -100,7 +100,7 @@ void flecs_query_iter_constrain(
                         EcsIterTrivialChangeDetection;
                     it->ids = cache->query->ids;
                     it->sources = cache->sources;
-                    it->set_fields = flecs_uto(uint32_t, (1llu << it->field_count) - 1);
+                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
                 } else {
                     it->flags |= EcsIterTrivialTest|EcsIterCached;
                 }
@@ -142,7 +142,7 @@ void flecs_query_iter_constrain(
                         EcsIterTrivialChangeDetection;
                     it->ids = cache->query->ids;
                     it->sources = cache->sources;
-                    it->set_fields = flecs_uto(uint32_t, (1llu << it->field_count) - 1);
+                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
                 } else {
                     it->flags |= EcsIterTrivialSearch|EcsIterCached;
                 }
@@ -190,7 +190,7 @@ void flecs_query_iter_constrain(
                 EcsIterTrivialChangeDetection;
             it->ids = cache->query->ids;
             it->sources = cache->sources;
-            it->set_fields = flecs_uto(uint32_t,
+            it->set_fields = (ecs_termset_t)(
                 (1llu << it->field_count) - 1);
         } else {
             it->flags |= constrained ? EcsIterTrivialTest :
@@ -340,6 +340,8 @@ typedef struct ecs_query_iter_layout_t {
     ecs_size_t written_size;
     ecs_size_t vars_size;
     ecs_size_t fields_size;
+    ecs_size_t cr_cache_offset;
+    ecs_size_t cr_cache_size;
     ecs_size_t op_ctx_offset;
     ecs_size_t op_ctx_size;
     ecs_size_t total;
@@ -373,8 +375,11 @@ static void flecs_query_iter_layout(
     l->fields_size = (ECS_SIZEOF(ecs_id_t) + ECS_SIZEOF(ecs_entity_t) +
         ECS_SIZEOF(ecs_table_record_t*)) * field_count;
     ecs_size_t cols_size = ECS_SIZEOF(int16_t) * field_count;
-    l->op_ctx_offset = ECS_ALIGN(l->written_size + l->vars_size +
-        l->fields_size + cols_size, ECS_ALIGNOF(ecs_query_op_ctx_t));
+    l->cr_cache_offset = ECS_ALIGN(l->written_size + l->vars_size +
+        l->fields_size + cols_size, ECS_ALIGNOF(ecs_component_record_t*));
+    l->cr_cache_size = ECS_SIZEOF(ecs_component_record_t*) * q->field_count;
+    l->op_ctx_offset = ECS_ALIGN(l->cr_cache_offset + l->cr_cache_size,
+        ECS_ALIGNOF(ecs_query_op_ctx_t));
     l->op_ctx_size = op_ctx ? ECS_SIZEOF(ecs_query_op_ctx_t) * op_count : 0;
     l->total = l->op_ctx_offset + l->op_ctx_size;
     l->op_ctx_split = false;
@@ -431,6 +436,12 @@ static void flecs_query_iter_alloc(
             columns[i] = -1;
         }
         it->columns = columns;
+    }
+
+    if (l.cr_cache_size) {
+        qit->cr_cache = (ecs_component_record_t**)(void*)(
+            buf + l.cr_cache_offset);
+        ecs_os_memset(qit->cr_cache, 0, l.cr_cache_size);
     }
 
     if (l.op_ctx) {
@@ -516,12 +527,7 @@ bool ecs_query_next(
 
 #ifdef FLECS_CACHED_QUERIES
     if (it->flags & EcsIterTrivialCached) {
-        /* Trivial cache iterator. Only supported for search */
-        if (it->flags & EcsIterTrivialSearch) {
-            if (flecs_query_is_trivial_cache_search(&ctx)) {
-                return true;
-            }
-        } else if (it->flags & EcsIterTrivialTest) {
+        if (it->flags & EcsIterTrivialTest) {
             if (flecs_query_is_trivial_cache_test(&ctx, redo)) {
                 return true;
             }
@@ -845,6 +851,10 @@ ecs_iter_t flecs_query_iter(
 #else
     flecs_iter_init(it.stage, &it, true);
 #endif
+    if (q->field_count) {
+        qit->cr_cache = flecs_iter_calloc_n(
+            &it, ecs_component_record_t*, q->field_count);
+    }
 #endif
 
 #ifdef FLECS_QUERY_PLANS

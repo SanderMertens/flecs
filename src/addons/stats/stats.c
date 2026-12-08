@@ -524,93 +524,52 @@ bool ecs_pipeline_stats_get(
     ecs_pipeline_state_t *pq = pqc->state;
     ecs_assert(pq != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    int32_t sys_count = 0, active_sys_count = 0;
-
-    ecs_component_record_t *cr_empty = flecs_components_get(
-        world, EcsEmpty);
-
-    /* Count number of active systems */
-    ecs_iter_t it = ecs_query_iter(stage, pq->query);
-    while (ecs_query_next(&it)) {
-        if (cr_empty && flecs_component_get_table(cr_empty, it.table) != NULL) {
-            continue;
-        }
-
-        active_sys_count += it.count;
-    }
-
-    /* Count total number of systems in pipeline */
-    it = ecs_query_iter(stage, pq->query);
-    while (ecs_query_next(&it)) {
-        sys_count += it.count;
-    }   
-
-    /* Also count synchronization points */
-    ecs_vec_t *ops = &pq->ops;
-    ecs_pipeline_op_t *op = ecs_vec_first_t(ops, ecs_pipeline_op_t);
-    ecs_pipeline_op_t *op_last = ecs_vec_last_t(ops, ecs_pipeline_op_t);
-    int32_t pip_count = active_sys_count + ecs_vec_count(ops);
-
-    if (!sys_count) {
+    if (!ecs_query_is_true(pq->query)) {
         return false;
     }
 
-    if (op) {
-        ecs_entity_t *systems = NULL;
-        if (pip_count) {
-            ecs_vec_init_if_t(&s->systems, ecs_entity_t);
-            ecs_vec_set_count_t(NULL, &s->systems, ecs_entity_t, pip_count);
-            systems = ecs_vec_first_t(&s->systems, ecs_entity_t);
+    int32_t active_count = ecs_vec_count(&pq->systems);
+    s->system_count = pq->system_count;
+    s->active_system_count = active_count;
+    s->rebuild_count = pq->rebuild_count;
 
-            /* Populate systems vector, keep track of sync points */
-            it = ecs_query_iter(stage, pq->query);
-            
-            int32_t i, i_system = 0, ran_since_merge = 0;
-            while (ecs_query_next(&it)) {
-                if (cr_empty && 
-                    flecs_component_get_table(cr_empty, it.table) != NULL) 
-                {
-                    continue;
-                }
+    int32_t i, count = ecs_vec_count(&pq->ops);
+    if (count) {
+        ecs_pipeline_op_t *ops = ecs_vec_first_t(&pq->ops, ecs_pipeline_op_t);
+        ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
 
-                for (i = 0; i < it.count; i ++) {
-                    systems[i_system ++] = it.entities[i];
-                    ran_since_merge ++;
-                    if (op != op_last && ran_since_merge == op->count) {
-                        ran_since_merge = 0;
-                        op++;
-                        systems[i_system ++] = 0; /* 0 indicates a merge point */
-                    }
-                }
+        ecs_vec_init_if_t(&s->systems, ecs_entity_t);
+        ecs_vec_set_count_t(
+            NULL, &s->systems, ecs_entity_t, active_count + count);
+        ecs_entity_t *dst = ecs_vec_first_t(&s->systems, ecs_entity_t);
+
+        ecs_vec_init_if_t(&s->sync_points, ecs_sync_stats_t);
+        ecs_vec_set_min_count_zeromem_t(
+            NULL, &s->sync_points, ecs_sync_stats_t, count);
+        ecs_sync_stats_t *syncs = ecs_vec_first_t(
+            &s->sync_points, ecs_sync_stats_t);
+
+        int32_t i_system = 0;
+        for (i = 0; i < count; i ++) {
+            ecs_pipeline_op_t *cur = &ops[i];
+            int32_t j, end = cur->offset + cur->count;
+            for (j = cur->offset; j < end; j ++) {
+                dst[i_system ++] = systems[j]->query->entity;
             }
 
-            systems[i_system ++] = 0; /* Last merge */
-            ecs_assert(pip_count == i_system, ECS_INTERNAL_ERROR, NULL);
-        } else {
-            ecs_vec_fini_t(NULL, &s->systems, ecs_entity_t);
+            dst[i_system ++] = 0;
+
+            ecs_sync_stats_t *el = &syncs[i];
+            ECS_COUNTER_RECORD(&el->time_spent, s->t, cur->time_spent);
+            ECS_COUNTER_RECORD(&el->commands_enqueued, s->t, 
+                cur->commands_enqueued);
+
+            el->system_count = cur->count;
+            el->multi_threaded = cur->multi_threaded;
+            el->immediate = cur->immediate;
         }
 
-        /* Get sync point statistics */
-        int32_t i, count = ecs_vec_count(ops);
-        if (count) {
-            ecs_vec_init_if_t(&s->sync_points, ecs_sync_stats_t);
-            ecs_vec_set_min_count_zeromem_t(NULL, &s->sync_points, ecs_sync_stats_t, count);
-            op = ecs_vec_first_t(ops, ecs_pipeline_op_t);
-
-            for (i = 0; i < count; i ++) {
-                ecs_pipeline_op_t *cur = &op[i];
-                ecs_sync_stats_t *el = ecs_vec_get_t(&s->sync_points, 
-                    ecs_sync_stats_t, i);
-
-                ECS_COUNTER_RECORD(&el->time_spent, s->t, cur->time_spent);
-                ECS_COUNTER_RECORD(&el->commands_enqueued, s->t, 
-                    cur->commands_enqueued);
-
-                el->system_count = cur->count;
-                el->multi_threaded = cur->multi_threaded;
-                el->immediate = cur->immediate;
-            }
-        }
+        ecs_assert(i_system == active_count + count, ECS_INTERNAL_ERROR, NULL);
     }
 
     s->t = t_next(s->t);
@@ -636,7 +595,13 @@ void ecs_pipeline_stats_reduce(
     ecs_vec_set_count_t(NULL, &dst->systems, ecs_entity_t, system_count);
     ecs_entity_t *dst_systems = ecs_vec_first_t(&dst->systems, ecs_entity_t);
     ecs_entity_t *src_systems = ecs_vec_first_t(&src->systems, ecs_entity_t);
-    ecs_os_memcpy_n(dst_systems, src_systems, ecs_entity_t, system_count);
+    if (system_count) {
+        ecs_os_memcpy_n(dst_systems, src_systems, ecs_entity_t, system_count);
+    }
+
+    dst->system_count = src->system_count;
+    dst->active_system_count = src->active_system_count;
+    dst->rebuild_count = src->rebuild_count;
 
     int32_t i, sync_count = ecs_vec_count(&src->sync_points);
     ecs_vec_init_if_t(&dst->sync_points, ecs_sync_stats_t);
@@ -731,35 +696,35 @@ void ecs_world_stats_log(
     ecs_trace("-------------------------------------");
     flecs_counter_print("pipeline rebuilds", t, &s->frame.pipeline_build_count);
     flecs_counter_print("systems ran", t, &s->frame.systems_ran);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_metric_print("target FPS", (ecs_float_t)world->info.target_fps);
     flecs_metric_print("time scale", (ecs_float_t)world->info.time_scale);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_gauge_print("actual FPS", t, &s->performance.fps);
     flecs_counter_print("frame time", t, &s->performance.frame_time);
     flecs_counter_print("system time", t, &s->performance.system_time);
     flecs_counter_print("merge time", t, &s->performance.merge_time);
     flecs_counter_print("simulation time elapsed", t, &s->performance.world_time);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_gauge_print("tag id count", t, &s->components.tag_count);
     flecs_gauge_print("component id count", t, &s->components.component_count);
     flecs_gauge_print("pair id count", t, &s->components.pair_count);
     flecs_gauge_print("type count", t, &s->components.type_count);
     flecs_counter_print("id create count", t, &s->components.create_count);
     flecs_counter_print("id delete count", t, &s->components.delete_count);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_gauge_print("alive entity count", t, &s->entities.count);
     flecs_gauge_print("not alive entity count", t, &s->entities.not_alive_count);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_gauge_print("query count", t, &s->queries.query_count);
     flecs_gauge_print("observer count", t, &s->queries.observer_count);
     flecs_gauge_print("system count", t, &s->queries.system_count);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_gauge_print("table count", t, &s->tables.count);
     flecs_gauge_print("empty table count", t, &s->tables.empty_count);
     flecs_counter_print("table create count", t, &s->tables.create_count);
     flecs_counter_print("table delete count", t, &s->tables.delete_count);
-    ecs_trace("");
+    ecs_trace("%s", "");
     flecs_counter_print("add commands", t, &s->commands.add_count);
     flecs_counter_print("remove commands", t, &s->commands.remove_count);
     flecs_counter_print("delete commands", t, &s->commands.delete_count);
@@ -771,7 +736,7 @@ void ecs_world_stats_log(
     flecs_counter_print("discarded commands", t, &s->commands.discard_count);
     flecs_counter_print("batched entities", t, &s->commands.batched_entity_count);
     flecs_counter_print("batched commands", t, &s->commands.batched_count);
-    ecs_trace("");
+    ecs_trace("%s", "");
     
 error:
     return;

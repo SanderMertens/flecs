@@ -128,6 +128,12 @@ void Pipeline_write_wildcard_w_fixed_src_term(void);
 void Pipeline_write_wildcard_w_var_src_term(void);
 void Pipeline_write_id_w_fixed_src_read_term(void);
 void Pipeline_write_wildcard_w_fixed_src_term_merge_next_system(void);
+void Pipeline_system_tag_wo_poly(void);
+void Pipeline_system_init_fail_w_entity(void);
+void Pipeline_custom_pipeline_optional_system_term(void);
+void Pipeline_run_pipeline_wo_state(void);
+void Pipeline_run_pipeline_after_update_invalid_query(void);
+void Pipeline_run_pipeline_from_system_w_task_threads(void);
 
 // Testsuite 'SystemMisc'
 void SystemMisc_invalid_not_without_id(void);
@@ -219,6 +225,7 @@ void SystemMisc_locked_storage_cached_immediate_other(void);
 void SystemMisc_locked_storage_mixed_immediate_other(void);
 void SystemMisc_locked_storage_cached_immediate_w_stage_other(void);
 void SystemMisc_locked_storage_mixed_immediate_w_stage_other(void);
+void SystemMisc_init_error_keeps_existing_entity(void);
 
 // Testsuite 'SystemPeriodic'
 void SystemPeriodic_1_type_1_component(void);
@@ -288,6 +295,7 @@ void Timer_naked_tick_entity(void);
 void Timer_stop_timer_w_rate(void);
 void Timer_stop_timer_w_rate_same_src(void);
 void Timer_randomize_timers(void);
+void Timer_rate_filter_wo_rate(void);
 
 // Testsuite 'SystemCascade'
 void SystemCascade_cascade_depth_1(void);
@@ -366,6 +374,10 @@ void Stats_system_time_spent_single_threaded_w_threads(void);
 void Stats_system_time_spent_reset_each_frame(void);
 void Stats_system_time_spent_change_threads(void);
 void Stats_progress_stats_w_threads(void);
+void Stats_get_pipeline_stats_wo_state(void);
+void Stats_monitor_w_huge_time_scale(void);
+void Stats_instantiate_prefab_w_stats_components(void);
+void Stats_prune_stats_of_deleted_system(void);
 
 // Testsuite 'Memory'
 void Memory_query_memory_no_cache(void);
@@ -447,6 +459,9 @@ void MultiThread_bulk_new_in_no_readonly_w_multithread_2(void);
 void MultiThread_run_first_worker_on_main(void);
 void MultiThread_run_single_thread_on_main(void);
 void MultiThread_run_pipeline_worker_delta_time(void);
+void MultiThread_spurious_cond_wakeup(void);
+void MultiThread_spurious_worker_cond_wakeup(void);
+void MultiThread_spurious_main_cond_wakeup(void);
 
 // Testsuite 'MultiThreadStaging'
 void MultiThreadStaging_setup(void);
@@ -508,6 +523,25 @@ void Http_headers_and_body(void);
 void Http_headers_max_with_body(void);
 void Http_empty_target_encoded_path(void);
 void Http_stop_double_close(void);
+void Http_request_headers_then_body(void);
+void Http_request_body_in_chunks(void);
+void Http_request_not_handled(void);
+void Http_cached_reply_content_type(void);
+void Http_cached_reply_status(void);
+void Http_invalid_send_queue_wait(void);
+void Http_send_queue_wait_over_1s(void);
+void Http_cached_reply_status_after_purge(void);
+void Http_in_process_request_locks_cache(void);
+void Http_slow_client_does_not_block_others(void);
+void Http_unread_reply_does_not_block_others(void);
+void Http_invalid_request_closes_connection(void);
+void Http_unsupported_method_closes_connection(void);
+void Http_half_closed_request_closes_connection(void);
+void Http_slow_client_closed_after_deadline(void);
+void Http_unread_reply_closed_after_deadline(void);
+void Http_stop_closes_connection_with_pending_request(void);
+void Http_connections_over_cap_are_served(void);
+void Http_fini_in_request(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -585,6 +619,23 @@ void Rest_get_stats_wo_stats_import(void);
 void Rest_get_pretty(void);
 void Rest_query_pretty(void);
 void Rest_world_pretty(void);
+void Rest_put_component_copy_illegal(void);
+void Rest_put_component_copy_ctor_illegal(void);
+void Rest_put_component_script(void);
+void Rest_put_component_ctor_illegal(void);
+void Rest_set_twice_releases_server(void);
+void Rest_put_component_size_in_use(void);
+void Rest_request_commands_nested_sync(void);
+void Rest_script_save_file(void);
+void Rest_script_save_file_open_fails(void);
+void Rest_get_world_stats_missing_period(void);
+void Rest_query_invalid_offset_limit(void);
+void Rest_error_escapes_json(void);
+void Rest_readonly_get_does_not_modify(void);
+void Rest_put_component_name_wo_value(void);
+void Rest_put_component_parent_wo_value(void);
+void Rest_command_history_offset_overflow(void);
+void Rest_component_endpoint_errors(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -624,6 +675,9 @@ void Metrics_pair_member_tgt_type(void);
 void Metrics_pair_dotmember_rel_type(void);
 void Metrics_pair_dotmember_tgt_type(void);
 void Metrics_pair_member_counter_increment(void);
+void Metrics_add_internal_components(void);
+void Metrics_member_gauge_large_offset(void);
+void Metrics_delete_metric_w_sibling_metrics(void);
 
 // Testsuite 'Alerts'
 void Alerts_one_active_alert(void);
@@ -662,6 +716,9 @@ void Alerts_member_range_from_var(void);
 void Alerts_member_range_from_var_after_remove(void);
 void Alerts_retained_alert_w_dead_source(void);
 void Alerts_alert_counts(void);
+void Alerts_init_error_keeps_existing_entity(void);
+void Alerts_instance_w_non_alert_parent(void);
+void Alerts_alert_component_wo_severity(void);
 
 bake_test_case Doc_testcases[] = {
     {
@@ -1134,6 +1191,30 @@ bake_test_case Pipeline_testcases[] = {
     {
         "write_wildcard_w_fixed_src_term_merge_next_system",
         Pipeline_write_wildcard_w_fixed_src_term_merge_next_system
+    },
+    {
+        "system_tag_wo_poly",
+        Pipeline_system_tag_wo_poly
+    },
+    {
+        "system_init_fail_w_entity",
+        Pipeline_system_init_fail_w_entity
+    },
+    {
+        "custom_pipeline_optional_system_term",
+        Pipeline_custom_pipeline_optional_system_term
+    },
+    {
+        "run_pipeline_wo_state",
+        Pipeline_run_pipeline_wo_state
+    },
+    {
+        "run_pipeline_after_update_invalid_query",
+        Pipeline_run_pipeline_after_update_invalid_query
+    },
+    {
+        "run_pipeline_from_system_w_task_threads",
+        Pipeline_run_pipeline_from_system_w_task_threads
     }
 };
 
@@ -1493,6 +1574,10 @@ bake_test_case SystemMisc_testcases[] = {
     {
         "locked_storage_mixed_immediate_w_stage_other",
         SystemMisc_locked_storage_mixed_immediate_w_stage_other
+    },
+    {
+        "init_error_keeps_existing_entity",
+        SystemMisc_init_error_keeps_existing_entity
     }
 };
 
@@ -1759,6 +1844,10 @@ bake_test_case Timer_testcases[] = {
     {
         "randomize_timers",
         Timer_randomize_timers
+    },
+    {
+        "rate_filter_wo_rate",
+        Timer_rate_filter_wo_rate
     }
 };
 
@@ -2023,6 +2112,22 @@ bake_test_case Stats_testcases[] = {
     {
         "progress_stats_w_threads",
         Stats_progress_stats_w_threads
+    },
+    {
+        "get_pipeline_stats_wo_state",
+        Stats_get_pipeline_stats_wo_state
+    },
+    {
+        "monitor_w_huge_time_scale",
+        Stats_monitor_w_huge_time_scale
+    },
+    {
+        "instantiate_prefab_w_stats_components",
+        Stats_instantiate_prefab_w_stats_components
+    },
+    {
+        "prune_stats_of_deleted_system",
+        Stats_prune_stats_of_deleted_system
     }
 };
 
@@ -2324,6 +2429,18 @@ bake_test_case MultiThread_testcases[] = {
     {
         "run_pipeline_worker_delta_time",
         MultiThread_run_pipeline_worker_delta_time
+    },
+    {
+        "spurious_cond_wakeup",
+        MultiThread_spurious_cond_wakeup
+    },
+    {
+        "spurious_worker_cond_wakeup",
+        MultiThread_spurious_worker_cond_wakeup
+    },
+    {
+        "spurious_main_cond_wakeup",
+        MultiThread_spurious_main_cond_wakeup
     }
 };
 
@@ -2540,6 +2657,82 @@ bake_test_case Http_testcases[] = {
     {
         "stop_double_close",
         Http_stop_double_close
+    },
+    {
+        "request_headers_then_body",
+        Http_request_headers_then_body
+    },
+    {
+        "request_body_in_chunks",
+        Http_request_body_in_chunks
+    },
+    {
+        "request_not_handled",
+        Http_request_not_handled
+    },
+    {
+        "cached_reply_content_type",
+        Http_cached_reply_content_type
+    },
+    {
+        "cached_reply_status",
+        Http_cached_reply_status
+    },
+    {
+        "invalid_send_queue_wait",
+        Http_invalid_send_queue_wait
+    },
+    {
+        "send_queue_wait_over_1s",
+        Http_send_queue_wait_over_1s
+    },
+    {
+        "cached_reply_status_after_purge",
+        Http_cached_reply_status_after_purge
+    },
+    {
+        "in_process_request_locks_cache",
+        Http_in_process_request_locks_cache
+    },
+    {
+        "slow_client_does_not_block_others",
+        Http_slow_client_does_not_block_others
+    },
+    {
+        "unread_reply_does_not_block_others",
+        Http_unread_reply_does_not_block_others
+    },
+    {
+        "invalid_request_closes_connection",
+        Http_invalid_request_closes_connection
+    },
+    {
+        "unsupported_method_closes_connection",
+        Http_unsupported_method_closes_connection
+    },
+    {
+        "half_closed_request_closes_connection",
+        Http_half_closed_request_closes_connection
+    },
+    {
+        "slow_client_closed_after_deadline",
+        Http_slow_client_closed_after_deadline
+    },
+    {
+        "unread_reply_closed_after_deadline",
+        Http_unread_reply_closed_after_deadline
+    },
+    {
+        "stop_closes_connection_with_pending_request",
+        Http_stop_closes_connection_with_pending_request
+    },
+    {
+        "connections_over_cap_are_served",
+        Http_connections_over_cap_are_served
+    },
+    {
+        "fini_in_request",
+        Http_fini_in_request
     }
 };
 
@@ -2839,6 +3032,74 @@ bake_test_case Rest_testcases[] = {
     {
         "world_pretty",
         Rest_world_pretty
+    },
+    {
+        "put_component_copy_illegal",
+        Rest_put_component_copy_illegal
+    },
+    {
+        "put_component_copy_ctor_illegal",
+        Rest_put_component_copy_ctor_illegal
+    },
+    {
+        "put_component_script",
+        Rest_put_component_script
+    },
+    {
+        "put_component_ctor_illegal",
+        Rest_put_component_ctor_illegal
+    },
+    {
+        "set_twice_releases_server",
+        Rest_set_twice_releases_server
+    },
+    {
+        "put_component_size_in_use",
+        Rest_put_component_size_in_use
+    },
+    {
+        "request_commands_nested_sync",
+        Rest_request_commands_nested_sync
+    },
+    {
+        "script_save_file",
+        Rest_script_save_file
+    },
+    {
+        "script_save_file_open_fails",
+        Rest_script_save_file_open_fails
+    },
+    {
+        "get_world_stats_missing_period",
+        Rest_get_world_stats_missing_period
+    },
+    {
+        "query_invalid_offset_limit",
+        Rest_query_invalid_offset_limit
+    },
+    {
+        "error_escapes_json",
+        Rest_error_escapes_json
+    },
+    {
+        "readonly_get_does_not_modify",
+        Rest_readonly_get_does_not_modify
+    },
+    {
+        "put_component_name_wo_value",
+        Rest_put_component_name_wo_value
+    },
+    {
+        "put_component_parent_wo_value",
+        Rest_put_component_parent_wo_value
+    },
+    {
+        "command_history_offset_overflow",
+        Rest_command_history_offset_overflow
+    },
+    {
+        "component_endpoint_errors",
+        Rest_component_endpoint_errors
     }
 };
 
@@ -2990,6 +3251,18 @@ bake_test_case Metrics_testcases[] = {
     {
         "pair_member_counter_increment",
         Metrics_pair_member_counter_increment
+    },
+    {
+        "add_internal_components",
+        Metrics_add_internal_components
+    },
+    {
+        "member_gauge_large_offset",
+        Metrics_member_gauge_large_offset
+    },
+    {
+        "delete_metric_w_sibling_metrics",
+        Metrics_delete_metric_w_sibling_metrics
     }
 };
 
@@ -3137,6 +3410,18 @@ bake_test_case Alerts_testcases[] = {
     {
         "alert_counts",
         Alerts_alert_counts
+    },
+    {
+        "init_error_keeps_existing_entity",
+        Alerts_init_error_keeps_existing_entity
+    },
+    {
+        "instance_w_non_alert_parent",
+        Alerts_instance_w_non_alert_parent
+    },
+    {
+        "alert_component_wo_severity",
+        Alerts_alert_component_wo_severity
     }
 };
 
@@ -3162,14 +3447,14 @@ static bake_test_suite suites[] = {
         "Pipeline",
         NULL,
         NULL,
-        97,
+        103,
         Pipeline_testcases
     },
     {
         "SystemMisc",
         NULL,
         NULL,
-        89,
+        90,
         SystemMisc_testcases
     },
     {
@@ -3183,7 +3468,7 @@ static bake_test_suite suites[] = {
         "Timer",
         NULL,
         NULL,
-        19,
+        20,
         Timer_testcases
     },
     {
@@ -3239,7 +3524,7 @@ static bake_test_suite suites[] = {
         "Stats",
         NULL,
         NULL,
-        17,
+        21,
         Stats_testcases
     },
     {
@@ -3260,7 +3545,7 @@ static bake_test_suite suites[] = {
         "MultiThread",
         MultiThread_setup,
         NULL,
-        52,
+        55,
         MultiThread_testcases,
         1,
         MultiThread_params
@@ -3292,28 +3577,28 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        10,
+        29,
         Http_testcases
     },
     {
         "Rest",
         Rest_setup,
         NULL,
-        74,
+        91,
         Rest_testcases
     },
     {
         "Metrics",
         NULL,
         NULL,
-        37,
+        40,
         Metrics_testcases
     },
     {
         "Alerts",
         NULL,
         NULL,
-        36,
+        39,
         Alerts_testcases
     }
 };

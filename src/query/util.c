@@ -22,6 +22,7 @@ const char* flecs_query_op_str(
     case EcsQueryTriv:           return "triv        ";
     case EcsQueryCache:          return "cache       ";
     case EcsQueryIsCache:        return "xcache      ";
+    case EcsQueryCacheDontFragment: return "cache_df    ";
     case EcsQueryUp:             return "up          ";
     case EcsQuerySelfUp:         return "selfup      ";
     case EcsQueryWith:           return "with        ";
@@ -40,6 +41,7 @@ const char* flecs_query_op_str(
     case EcsQueryOptional:       return "option      ";
     case EcsQueryIfVar:          return "ifvar       ";
     case EcsQueryIfSet:          return "ifset       ";
+    case EcsQueryIfDontFragment: return "if_df       ";
     case EcsQueryEnd:            return "end         ";
     case EcsQueryNot:            return "not         ";
     case EcsQueryPredEq:         return "eq          ";
@@ -90,20 +92,6 @@ ecs_query_lbl_t flecs_itolbl(int64_t val) {
 
 ecs_var_id_t flecs_itovar(int64_t val) {
     return flecs_ito(uint8_t, val);
-}
-
-const char* flecs_term_ref_var_name(
-    ecs_term_ref_t *ref)
-{
-    if (!(ref->id & EcsIsVariable)) {
-        return NULL;
-    }
-
-    if (ECS_TERM_REF_ID(ref) == EcsThis) {
-        return EcsThisName;
-    }
-
-    return ref->name;
 }
 
 bool flecs_term_ref_is_wildcard(
@@ -179,7 +167,7 @@ bool flecs_query_is_written(
         return true;
     }
 
-    ecs_assert(var_id < EcsQueryMaxVarCount, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INTERNAL_ERROR, NULL);
     return (written & (1ull << var_id)) != 0;
 }
 
@@ -187,7 +175,7 @@ void flecs_query_write(
     ecs_var_id_t var_id,
     uint64_t *written)
 {
-    ecs_assert(var_id < EcsQueryMaxVarCount, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INTERNAL_ERROR, NULL);
     *written |= (1ull << var_id);
 }
 
@@ -365,7 +353,8 @@ static void flecs_query_plan_w_profile(
             op->kind == EcsQueryOr || 
             op->kind == EcsQueryOptional || 
             op->kind == EcsQueryIfVar ||
-            op->kind == EcsQueryIfSet) 
+            op->kind == EcsQueryIfSet ||
+            op->kind == EcsQueryIfDontFragment)
         {
             indent ++;
         }
@@ -374,7 +363,7 @@ static void flecs_query_plan_w_profile(
             flecs_query_str_append_bitset(buf, op->src.entity);
         }
 
-        if (op->kind == EcsQueryIfSet) {
+        if (op->kind == EcsQueryIfSet || op->kind == EcsQueryIfDontFragment) {
             ecs_strbuf_append(buf, "[%d]\n", op->other);
             continue;
         }
@@ -503,14 +492,31 @@ char* ecs_query_plans(
 
 #endif // FLECS_QUERY_PLANS
 
+const char* flecs_term_ref_var_name(
+    ecs_term_ref_t *ref)
+{
+    if (!(ref->id & EcsIsVariable)) {
+        return NULL;
+    }
+
+    if (ECS_TERM_REF_ID(ref) == EcsThis) {
+        return EcsThisName;
+    }
+
+    return ref->name;
+}
+
+bool flecs_query_is_builtin_pred(
+    ecs_entity_t e)
+{
+    return e == EcsPredEq || e == EcsPredMatch;
+}
+
 bool flecs_term_is_builtin_pred(
     ecs_term_t *term)
 {
     if (term->first.id & EcsIsEntity) {
-        ecs_entity_t id = ECS_TERM_REF_ID(&term->first);
-        if (id == EcsPredEq || id == EcsPredMatch || id == EcsPredLookup) {
-            return true;
-        }
+        return flecs_query_is_builtin_pred(ECS_TERM_REF_ID(&term->first));
     }
 
     return false;

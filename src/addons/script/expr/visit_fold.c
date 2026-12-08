@@ -87,7 +87,15 @@ static int flecs_expr_fold_eval(
 
     ecs_value_t value = { .type = node->type, .ptr = result->ptr };
     int ret;
-    if (node->kind == EcsExprCastNumber) {
+    if (node->kind == EcsExprBinary) {
+        ecs_expr_binary_t *binary = (ecs_expr_binary_t*)node;
+        ecs_expr_value_node_t *left = (ecs_expr_value_node_t*)binary->left;
+        ecs_expr_value_node_t *right = (ecs_expr_value_node_t*)binary->right;
+        ret = flecs_expr_binary_eval(script, binary,
+            &(ecs_value_t){ .type = left->node.type, .ptr = left->ptr },
+            &(ecs_value_t){ .type = right->node.type, .ptr = right->ptr },
+            result->ptr, binary->operator);
+    } else if (node->kind == EcsExprCastNumber) {
         ecs_expr_value_node_t *src = (ecs_expr_value_node_t*)
             ((ecs_expr_cast_t*)node)->expr;
         ecs_meta_cursor_t cur = ecs_meta_cursor(

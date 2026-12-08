@@ -533,3 +533,92 @@ void PrimitiveTypes_primitive_w_short_notation(void) {
 
     ecs_fini(world);
 }
+
+void PrimitiveTypes_bulk_init_different_kinds(void) {
+    ecs_world_t *world = ecs_init();
+
+    EcsPrimitive data[] = {{ EcsU8 }, { EcsU64 }};
+    void *data_ptrs[] = { data };
+
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 2,
+        .ids = { ecs_id(EcsPrimitive) },
+        .data = data_ptrs
+    });
+    test_assert(ids != NULL);
+
+    ecs_entity_t t1 = ids[0];
+    ecs_entity_t t2 = ids[1];
+
+    test_assert(ecs_get_table(world, t1) == ecs_get_table(world, t2));
+
+    const EcsComponent *c1 = ecs_get(world, t1, EcsComponent);
+    test_assert(c1 != NULL);
+    test_int(c1->size, ECS_SIZEOF(ecs_u8_t));
+    test_int(c1->alignment, ECS_ALIGNOF(ecs_u8_t));
+
+    const EcsComponent *c2 = ecs_get(world, t2, EcsComponent);
+    test_assert(c2 != NULL);
+    test_int(c2->size, ECS_SIZEOF(ecs_u64_t));
+    test_int(c2->alignment, ECS_ALIGNOF(ecs_u64_t));
+
+    ecs_fini(world);
+}
+
+void PrimitiveTypes_redefine_existing_primitive_kind(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type.size = ECS_SIZEOF(uint64_t),
+        .type.alignment = ECS_ALIGNOF(uint64_t)
+    });
+
+    test_assert(t == ecs_primitive_init(world, &(ecs_primitive_desc_t){
+        .entity = t,
+        .kind = EcsU64
+    }));
+
+    ecs_entity_t e = ecs_new(world);
+    uint64_t v = 10;
+    ecs_set_id(world, e, t, sizeof(uint64_t), &v);
+
+    test_expect_abort();
+    ecs_set(world, t, EcsPrimitive, { .kind = EcsString });
+}
+
+void PrimitiveTypes_remove_primitive_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_primitive(world, { .kind = EcsI32 });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsPrimitive);
+    test_assert(!ecs_has(world, t, EcsPrimitive));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void PrimitiveTypes_remove_primitive_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_primitive(world, { .kind = EcsI32 });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"x", t}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsPrimitive);
+}

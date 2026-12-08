@@ -178,7 +178,14 @@
                 "exceed_max_var_count",
                 "query_for_relationship_trait_as_component",
                 "query_for_relationship_trait_as_component_2_terms",
-                "from_op_w_pair"
+                "from_op_w_pair",
+                "validate_scope_close_w_this_src",
+                "validate_too_many_vars",
+                "validate_terms_and_expr_too_many_terms",
+                "validate_unresolved_by_name_not_pred",
+                "validate_oneof_invalid_target_w_terms",
+                "validate_value_pair_wildcard_target",
+                "validate_value_pair_any_target"
             ]
         }, {
             "id": "Parser",
@@ -486,7 +493,11 @@
                 "expr_longer_than_16kb",
                 "neq_w_or",
                 "invalid_id_literal",
-                "escaped_gt_in_entity_name"
+                "escaped_gt_in_entity_name",
+                "unknown_trav_flag",
+                "unknown_trav_flag_after_flag",
+                "unknown_inout_kind",
+                "extra_trav_relationship"
             ]
         }, {
             "id": "Fuzzing",
@@ -1142,7 +1153,10 @@
                 "second_empty_var_name",
                 "first_var_w_fixed_tgt_id_matching_var_id",
                 "same_src_tgt_var_w_fixed_first_id_matching_var_id",
-                "same_this_src_tgt_w_fixed_first_id_matching_var_id"
+                "same_this_src_tgt_w_fixed_first_id_matching_var_id",
+                "pair_w_var_tgt_after_tgt_delete",
+                "var_first_any_src_skips_id_flags",
+                "set_var_on_query_without_terms"
             ]
         }, {
             "id": "Operators",
@@ -1316,7 +1330,14 @@
                 "and_optional_and",
                 "or_w_two_variables",
                 "or_w_two_entity_vars",
-                "or_singleton_pair"
+                "or_singleton_pair",
+                "or_w_trivial_terms",
+                "or_w_trivial_terms_and_up_term",
+                "not_this_tgt_before_and",
+                "not_var_src_before_optional",
+                "not_var_first_before_name_match",
+                "or_3_up_w_vars",
+                "or_inherited_and_self_column"
             ]
         }, {
             "id": "Transitive",
@@ -1393,7 +1414,9 @@
                 "isa_prefab_match_prefab_flag",
                 "isa_prefab_match_prefab_term",
                 "isa_disabled_match_disabled_flag",
-                "isa_disabled_match_disabled_term"
+                "isa_disabled_match_disabled_term",
+                "reflexive_component_field",
+                "transitive_cycle"
             ]
         }, {
             "id": "ComponentInheritance",
@@ -1581,7 +1604,9 @@
                 "match_any",
                 "this_neq_id_written_after_eq",
                 "this_neq_id_written_same_table_twice",
-                "2_or_w_eq_wildcard"
+                "2_or_w_eq_wildcard",
+                "eq_neq_0_iter",
+                "var_only_wildcard_pred"
             ]
         }, {
             "id": "Scopes",
@@ -2017,7 +2042,15 @@
                 "delete_disabled_child_table_after_rematch",
                 "delete_table_w_on_table_delete_observer_creating_tables",
                 "create_cached_query_while_readonly",
-                "create_uncached_query_while_readonly"
+                "create_uncached_query_while_readonly",
+                "up_fields_w_this_constrained",
+                "value_pair_wildcard",
+                "value_pair_wildcard_no_detect_changes",
+                "value_pair_any_no_detect_changes",
+                "value_pair_wildcard_cache_all_no_detect_changes",
+                "or_w_uncacheable_term",
+                "not_only_match_new_table",
+                "not_only_unmatch_deleted_table"
             ]
         }, {
             "id": "ChangeDetection",
@@ -2100,7 +2133,10 @@
                 "query_changed_after_wildcard_matched_table_emptied",
                 "detect_w_not_cached_fixed_src_term",
                 "detect_changes_w_order_by",
-                "mark_dirty_w_optional_up_src_changed_during_iteration"
+                "mark_dirty_w_optional_up_src_changed_during_iteration",
+                "tag_field_not_written",
+                "write_to_tag_w_component_does_not_change_other_query",
+                "write_to_wildcard_w_tag_does_not_change_other_query"
             ]
         }, {
             "id": "GroupBy",
@@ -2139,7 +2175,8 @@
                 "group_by_recreate_group_after_rematch_ordered",
                 "group_by_recreate_one_group_after_rematch_ordered",
                 "recreate_after_remove_all_ordered",
-                "group_by_parent_depth_ordered"
+                "group_by_parent_depth_ordered",
+                "set_this_var_w_op_before_cache"
             ]
         }, {
             "id": "MemberTarget",
@@ -2210,7 +2247,10 @@
                 "var_written_member_wildcard",
                 "var_written_member_neq",
                 "var_written_member_neq_no_matches",
-                "var_written_member_neq_all_matches"
+                "var_written_member_neq_all_matches",
+                "invalid_member_src_and_from",
+                "this_member_var_zero_value_and_empty_table",
+                "scope_member_var_src_detect_changes"
             ]
         }, {
             "id": "Toggle",
@@ -2383,7 +2423,10 @@
                 "toggle_0_src_only_term",
                 "toggle_0_src",
                 "remove_toggle_from_table_w_other_toggle_and_entity",
-                "this_toggle_after_or_chain"
+                "this_toggle_after_or_chain",
+                "toggle_var_src",
+                "this_toggle_w_not_this_target",
+                "this_toggle_w_not_this_target_set_var"
             ]
         }, {
             "id": "Sparse",
@@ -2586,7 +2629,18 @@
                 "this_wildcard_wildcard_pair_w_empty_pair",
                 "ecs_field_on_dont_fragment_up",
                 "ecs_field_at_on_dont_fragment_up",
-                "this_written_sparse_pair_tgt_var_written"
+                "this_written_sparse_pair_tgt_var_written",
+                "this_wildcard_rel_w_dont_fragment_component_tgt",
+                "this_rel_wildcard_w_dont_fragment_component_tgt",
+                "this_rel_tgt_var_w_dont_fragment_component_tgt",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_query_before_add",
+                "fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "this_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag",
+                "self_up_isa_2_bases_2_lvl",
+                "cached_wildcard_w_dont_fragment",
+                "any_entity_w_dont_fragment"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -3013,7 +3067,8 @@
                 "order_empty_table_only_2_tables",
                 "sort_w_or_term_before_order_by_term",
                 "sort_after_set_shared_component",
-                "sort_w_scope_term"
+                "sort_w_scope_term",
+                "order_by_or_term"
             ]
         }, {
             "id": "OrderByEntireTable",

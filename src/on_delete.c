@@ -227,7 +227,7 @@ static void flecs_simple_delete(
     flecs_entity_remove_non_fragmenting(world, entity, r);
     flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
 
-    flecs_entities_remove(world, entity);
+    flecs_entities_remove_w_record(world, entity, r);
 
     flecs_journal_end();
 error:
@@ -433,7 +433,7 @@ static void flecs_component_mark_for_delete(
     }
 
     /* Flag component records for deletion */
-    if (ecs_id_is_wildcard(id)) {
+    if (delete_id && ecs_id_is_wildcard(id)) {
         ecs_assert(ECS_HAS_ID_FLAG(id, PAIR), ECS_INTERNAL_ERROR, NULL);
         ecs_component_record_t *cur = cr;
         if (ECS_PAIR_SECOND(id) == EcsWildcard) {
@@ -581,7 +581,25 @@ static void flecs_remove_from_table(
     flecs_wfree_n(world, bool, type_count, remove);
 }
 
-static bool flecs_on_delete_clear_entities(
+static void flecs_on_delete_clear_sparse(
+    ecs_world_t *world,
+    ecs_component_record_t *cr)
+{
+    ecs_component_record_t *cur = cr;
+    while ((cur = flecs_component_second_next(cur))) {
+        if (!cur->sparse || (!(cur->flags & EcsIdDontFragment))) {
+            continue;
+        }
+
+        if (cur->flags & EcsIdOnDeleteTargetDelete) {
+            flecs_component_delete_sparse(world, cur);
+        } else if (cur->flags & EcsIdOnDeleteTargetPanic) {
+            flecs_throw_invalid_delete(world, cr->id);
+        }
+    }
+}
+
+static void flecs_on_delete_clear_entities(
     ecs_world_t *world,
     bool force_delete)
 {
@@ -674,6 +692,17 @@ static bool flecs_on_delete_clear_entities(
                 }
             }
 
+            if (ECS_IS_PAIR(cr->id) &&
+               (ECS_PAIR_FIRST(cr->id) == EcsWildcard) &&
+               (cr->flags & EcsIdMatchDontFragment))
+            {
+                flecs_on_delete_clear_sparse(world, cr);
+            }
+
+            if ((action == EcsDelete) && (cr->flags & EcsIdDontFragment)) {
+                flecs_component_delete_sparse(world, cr);
+            }
+
             /* User code (from observers) could have enqueued more ids to delete,
              * reobtain the array in case it got reallocated */
             ids = ecs_vec_first(&world->store.marked_ids);
@@ -690,29 +719,9 @@ static bool flecs_on_delete_clear_entities(
             break;
         }
     } while (true);
-
-    return true;
 }
 
-static void flecs_on_delete_clear_sparse(
-    ecs_world_t *world,
-    ecs_component_record_t *cr)
-{
-    ecs_component_record_t *cur = cr;
-    while ((cur = flecs_component_second_next(cur))) {
-        if (!cur->sparse || (!(cur->flags & EcsIdDontFragment))) {
-            continue;
-        }
-
-        if (cur->flags & EcsIdOnDeleteTargetDelete) {
-            flecs_component_delete_sparse(world, cur);
-        } else if (cur->flags & EcsIdOnDeleteTargetPanic) {
-            flecs_throw_invalid_delete(world, cr->id);
-        }
-    }
-}
-
-static bool flecs_on_delete_clear_ids(
+static void flecs_on_delete_clear_ids(
     ecs_world_t *world,
     bool force_delete)
 {
@@ -737,22 +746,6 @@ static bool flecs_on_delete_clear_ids(
 
             ecs_component_record_t *cr = ids[i].cr;
             bool delete_id = ids[i].delete_id;
-
-            /* Run OnDeleteTarget traits for non-fragmenting relationships */
-            ecs_id_t component_id = cr->id;
-            if (ECS_IS_PAIR(component_id) && 
-               (ECS_PAIR_FIRST(component_id) == EcsWildcard) &&
-               (cr->flags & EcsIdMatchDontFragment)) 
-            {
-                flecs_on_delete_clear_sparse(world, cr);
-            }
-
-            /* Run OnDelete traits for non-fragmenting components */
-            if (ids[i].action == EcsDelete) {
-                if (cr->flags & EcsIdDontFragment) {
-                    flecs_component_delete_sparse(world, cr);
-                }
-            }
 
             if (flecs_component_release_tables(world, cr)) {
                 ecs_assert(!force_delete || 
@@ -790,8 +783,6 @@ static bool flecs_on_delete_clear_ids(
             }
         }
     } while (-- twice);
-
-    return true;
 }
 
 void flecs_throw_invalid_delete(

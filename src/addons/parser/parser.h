@@ -16,6 +16,7 @@ typedef struct ecs_script_scope_t ecs_script_scope_t;
 #ifndef ECS_PARSER_MAX_RECURSION_DEPTH
 #define ECS_PARSER_MAX_RECURSION_DEPTH (64)
 #endif
+#define ECS_PARSER_MAX_EXPR_CHAIN_DEPTH (ECS_PARSER_MAX_RECURSION_DEPTH * 8)
 
 typedef struct ecs_parser_t {
     const char *name;
@@ -37,6 +38,7 @@ typedef struct ecs_parser_t {
     int16_t scope_depth;
     int16_t expr_depth;
     int16_t elem_depth;
+    int16_t chain_depth;
 
     ecs_world_t *world;
 

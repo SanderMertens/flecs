@@ -122,16 +122,10 @@ bool flecs_sparse_on_add_cr(
     bool is_new = false;
 
     if (cr && cr->flags & EcsIdSparse) {
-        void *result = NULL;
         int32_t sparse_count = flecs_sparse_count(cr->sparse);
 
-        if (construct) {
-            result = flecs_component_sparse_insert(
-                world, cr, table, row);
-        } else {
-            result = flecs_component_sparse_emplace(
-                world, cr, table, row);
-        }
+        void *result = flecs_component_sparse_insert(
+            world, cr, table, row, construct);
 
         if (ptr_out)  {
             *ptr_out = result;

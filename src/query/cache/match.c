@@ -106,18 +106,16 @@ static void flecs_query_cache_match_set(
         }
     }
 
-    if (!trivial_cache) {
-        if (i != field_count) {
-            if (qm->_ids == ids || !qm->_ids) {
-                qm->_ids = flecs_balloc(&cache->allocators.ids);
-            }
+    if (i != field_count) {
+        if (qm->_ids == ids || !qm->_ids) {
+            qm->_ids = flecs_balloc(&cache->allocators.ids);
+        }
 
-            ecs_os_memcpy_n(qm->_ids, it->ids, ecs_id_t, field_count);
-        } else {
-            if (qm->_ids != ids) {
-                flecs_bfree(&cache->allocators.ids, qm->_ids);
-                qm->_ids = ids;
-            }
+        ecs_os_memcpy_n(qm->_ids, it->ids, ecs_id_t, field_count);
+    } else {
+        if (qm->_ids != ids) {
+            flecs_bfree(&cache->allocators.ids, qm->_ids);
+            qm->_ids = ids;
         }
     }
 
@@ -128,39 +126,33 @@ static void flecs_query_cache_match_set(
         }
     }
 
-    if (!trivial_cache) {
-        if (i != field_count) {
-            if (qm->_sources == cache->sources || !qm->_sources) {
-                qm->_sources = flecs_balloc(&cache->allocators.ids);
-            }
-
-            ecs_os_memcpy_n(qm->_sources, it->sources, ecs_entity_t, field_count);
-        } else {
-            if (qm->_sources != cache->sources) {
-                flecs_bfree(&cache->allocators.ids, qm->_sources);
-                qm->_sources = cache->sources;
-            }
+    if (i != field_count) {
+        if (qm->_sources == cache->sources || !qm->_sources) {
+            qm->_sources = flecs_balloc(&cache->allocators.ids);
         }
 
-        qm->_up_fields = it->up_fields;
-
-        if (!qm->_trs) {
-            qm->_trs = flecs_balloc(&cache->allocators.pointers);
-        }
-
-        for (i = 0; i < field_count; i ++) {
-            if (it->trs[i] && !it->sources[i] &&
-                !(it->up_fields & (1llu << i)))
-            {
-                qm->_trs[i] = it->trs[i];
-            } else {
-                qm->_trs[i] = NULL;
-            }
-        }
+        ecs_os_memcpy_n(qm->_sources, it->sources, ecs_entity_t, field_count);
     } else {
-        /* If this is a trivial cache, we shouldn't have any fields with
-         * non-$this sources */
-        ecs_assert(i == field_count, ECS_INTERNAL_ERROR, NULL);
+        if (qm->_sources != cache->sources) {
+            flecs_bfree(&cache->allocators.ids, qm->_sources);
+            qm->_sources = cache->sources;
+        }
+    }
+
+    qm->_up_fields = it->up_fields;
+
+    if (!qm->_trs) {
+        qm->_trs = flecs_balloc(&cache->allocators.pointers);
+    }
+
+    for (i = 0; i < field_count; i ++) {
+        if (it->trs[i] && !it->sources[i] &&
+            !(it->up_fields & (1llu << i)))
+        {
+            qm->_trs[i] = it->trs[i];
+        } else {
+            qm->_trs[i] = NULL;
+        }
     }
 }
 

@@ -226,14 +226,6 @@ struct entity_builder : entity_view {
         return to_base();
     }
 
-    template <typename... T, typename A = _::value_type_t<T...>>
-    const Self& set_auto_override(const A& value) const {
-        auto id = _::value_id<T...>(this->world_, value);
-        this->auto_override(id.id);
-        flecs::set(this->world_, this->id_, _::value_cast<T...>(value), id.id);
-        return to_base();
-    }
-
     template <typename First>
     const Self& set_auto_override(flecs::entity_t second, First&& value) const {
         auto id = _::make_id<First>(this->world_, second);
@@ -410,13 +402,6 @@ struct entity_builder : entity_view {
         return to_base();
     }
 
-    template <typename... T, typename A = _::value_type_t<T...>>
-    const Self& set(const A& value) const {
-        auto id = _::value_id<T...>(this->world_, value);
-        flecs::set(this->world_, this->id_, _::value_cast<T...>(value), id.id);
-        return to_base();
-    }
-
     template <typename First, typename Second>
     const Self& set(Second second, First&& value) const {
         auto id = _::make_id<First>(this->world_, second);
@@ -455,13 +440,6 @@ struct entity_builder : entity_view {
     const Self& assign(A&& value) const {
         auto id = _::value_id<T...>(this->world_, value);
         flecs::assign(this->world_, this->id_, _::value_cast<T...>(FLECS_FWD(value)), id.id);
-        return to_base();
-    }
-
-    template <typename... T, typename A = _::value_type_t<T...>>
-    const Self& assign(const A& value) const {
-        auto id = _::value_id<T...>(this->world_, value);
-        flecs::assign(this->world_, this->id_, _::value_cast<T...>(value), id.id);
         return to_base();
     }
 

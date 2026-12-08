@@ -92,7 +92,9 @@
                 "value_pair_match_pair",
                 "value_wildcard_pair_match_pair",
                 "pair_match_value_pair",
-                "wildcard_pair_match_value_pair"
+                "wildcard_pair_match_value_pair",
+                "toggle_id_is_valid",
+                "toggle_id_w_not_alive_entity_is_valid"
             ]
         }, {
             "id": "Entity",
@@ -212,7 +214,9 @@
                 "entity_w_existing_id_and_double_dot",
                 "entity_w_large_id_name",
                 "toggle_component",
-                "toggle_component_before_add"
+                "toggle_component_before_add",
+                "entity_init_w_name_of_deleted_id",
+                "entity_init_w_invalid_id_name"
             ]
         }, {
             "id": "Each",
@@ -234,7 +238,11 @@
                 "each_dont_fragment_exclusive_pair_rel_wildcard",
                 "each_dont_fragment_pair_tgt_wildcard",
                 "each_dont_fragment_wildcard_wildcard",
-                "each_dont_fragment_empty"
+                "each_dont_fragment_empty",
+                "each_rel_wildcard_w_dont_fragment_component_tgt",
+                "each_rel_wildcard_w_dont_fragment_component_tgt_mixed",
+                "each_dont_fragment_rel_wildcard_w_component_tgt_mixed",
+                "each_any_pair"
             ]
         }, {
             "id": "Iter",
@@ -298,7 +306,9 @@
                 "worker_iter_w_fini",
                 "rule_page_iter_w_fini",
                 "rule_worker_iter_w_fini",
-                "uncached_query_w_many_vars_no_leak"
+                "uncached_query_w_many_vars_no_leak",
+                "get_var_deleted_entity",
+                "field_column_dont_fragment"
             ]
         }, {
             "id": "ComponentInheritance",
@@ -495,7 +505,12 @@
                 "bulk_init_w_table",
                 "bulk_init_w_alive_entity",
                 "bulk_init_w_cmd_in_on_add_hook",
-                "bulk_init_w_cmd_in_on_add_observer"
+                "bulk_init_w_cmd_in_on_add_observer",
+                "bulk_init_tag_w_data",
+                "bulk_init_w_table_on_add_observer",
+                "bulk_init_w_table_sparse",
+                "bulk_init_w_table_from_table_find_w_with",
+                "bulk_init_w_data_for_id_not_in_table"
             ]
         }, {
             "id": "Add",
@@ -546,7 +561,12 @@
                 "remove_all_tgt_wildcard_pair",
                 "remove_all_rel_wildcard_pair",
                 "remove_w_on_remove_removing_other",
-                "remove_w_on_remove_removing_other_w_stage"
+                "remove_w_on_remove_removing_other_w_stage",
+                "remove_all_dont_fragment_component",
+                "remove_all_dont_fragment_tag",
+                "remove_all_dont_fragment_pair",
+                "remove_all_dont_fragment_component_tgt",
+                "remove_rel_wildcard_w_dont_fragment_component_tgt"
             ]
         }, {
             "id": "GlobalComponentIds",
@@ -819,7 +839,12 @@
                 "dont_fragment_tag_w_with_fragmenting_tag",
                 "dont_fragment_added_to_tag_w_with_fragmenting_tag",
                 "dont_fragment_tag_w_cyclic_with",
-                "dont_fragment_pair_w_cyclic_with"
+                "dont_fragment_pair_w_cyclic_with",
+                "dont_fragment_emplace_pair_get_target",
+                "dont_fragment_emplace_exclusive_pair",
+                "dont_fragment_exclusive_remove_stale_tgt",
+                "field_at_no_data_field",
+                "instantiate_parent_child_w_inherited"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -976,6 +1001,7 @@
                 "instantiate_tree_w_on_set_up_childof_observer_crash",
                 "instantiate_w_dont_inherit",
                 "instantiate_w_inherit",
+                "instantiate_w_inherit_on_set_hook",
                 "instantiate_w_auto_override",
                 "instantiate_w_isa",
                 "instantiate_tree_twice",
@@ -1157,7 +1183,11 @@
                 "instantiate_children_copy_prefab_variant",
                 "instantiate_children_inherit",
                 "instantiate_children_dont_inherit",
-                "instantiate_children_dont_inherit_nested"
+                "instantiate_children_dont_inherit_nested",
+                "delete_parent_after_remove_all_wildcard_target",
+                "on_remove_add_isa_to_deleted_parent",
+                "on_remove_add_isa_to_deleted_parent_w_stage",
+                "prefab_get_target_after_delete_instance_children"
             ]
         }, {
             "id": "Hierarchies",
@@ -1282,7 +1312,8 @@
                 "defer_batch_remove_childof_w_add_name",
                 "defer_batch_remove_add_childof_same_pair_named",
                 "add_path_w_sep_null_path",
-                "add_parent_wo_value_add_component"
+                "add_parent_wo_value_add_component",
+                "get_parent_parent_wo_value"
             ]
         }, {
             "id": "OrderedChildren",
@@ -1340,7 +1371,8 @@
                 "clone_child_delete_clone",
                 "clone_child_delete_parent",
                 "clone_child_fini",
-                "clone_child_w_parent_component_sibling_remove_parent"
+                "clone_child_w_parent_component_sibling_remove_parent",
+                "add_ordered_children_after_prefab_w_children"
             ]
         }, {
             "id": "Has",
@@ -1364,7 +1396,14 @@
                 "has_childof_w_parent",
                 "has_childof_wildcard_w_parent",
                 "owns_childof_w_parent",
-                "owns_childof_wildcard_w_parent"
+                "owns_childof_wildcard_w_parent",
+                "has_rel_wildcard_w_dont_fragment_component_tgt",
+                "shares_id",
+                "shares_id_not_shared",
+                "shares_pair",
+                "shares_pair_not_shared",
+                "shares",
+                "shares_not_shared"
             ]
         }, {
             "id": "Count",
@@ -1376,7 +1415,8 @@
                 "count_prefab",
                 "count_sparse_pair_rel_wildcard",
                 "count_dont_fragment_component",
-                "count_dont_fragment_pair_rel_wildcard"
+                "count_dont_fragment_pair_rel_wildcard",
+                "count_rel_wildcard_w_dont_fragment_component_tgt"
             ]
         }, {
             "id": "Get_component",
@@ -1627,7 +1667,11 @@
                 "remove_all_w_on_remove_removing_other",
                 "remove_all_w_on_remove_removing_other_w_stage",
                 "delete_parent_w_on_remove_removing_other_from_child",
-                "delete_parent_w_on_remove_removing_other_from_child_w_stage"
+                "delete_parent_w_on_remove_removing_other_from_child_w_stage",
+                "delete_rel_w_dont_fragment_component_tgt",
+                "dont_fragment_delete_target_w_child",
+                "delete_builtin_childof",
+                "delete_builtin_any"
             ]
         }, {
             "id": "Set",
@@ -1673,7 +1717,8 @@
                 "emplace_existing_w_check",
                 "emplace_pair",
                 "set_w_on_add_adding_other",
-                "set_w_on_add_adding_other_w_stage"
+                "set_w_on_add_adding_other_w_stage",
+                "set_id_w_wrong_size"
 
             ]
         }, {
@@ -1766,7 +1811,9 @@
                 "duplicate_names_different_scopes",
                 "set_duplicate_name_via_explicit_id",
                 "set_duplicate_name_then_reparent_owner",
-                "set_duplicate_name_resets_to_self"
+                "set_duplicate_name_resets_to_self",
+                "lookup_name_w_trailing_backslash",
+                "lookup_id_w_trailing_name"
             ]
         }, {
             "id": "Singleton",
@@ -1959,6 +2006,8 @@
                 "move_dtor_flags",
                 "cmp_flags",
                 "equals_flags",
+                "cmp_wo_cmp_hook",
+                "equals_wo_equals_hook",
                 "on_replace_w_get_mut",
                 "on_replace_w_ensure",
                 "on_replace_w_emplace",
@@ -2020,7 +2069,13 @@
                 "delete_nonlast_dtor_only",
                 "remove_nonlast_dtor_only",
                 "remove_other_nonlast_dtor_only",
-                "add_nonlast_dtor_only"
+                "add_nonlast_dtor_only",
+                "set_size_of_component_in_use",
+                "set_alignment_of_component_in_use",
+                "set_size_of_relationship_in_use",
+                "set_size_of_component_w_hooks_after_use",
+                "set_size_of_component_not_in_use",
+                "set_same_size_of_component_in_use"
             ]
         }, {
             "id": "Pairs",
@@ -2185,7 +2240,14 @@
                 "2_traversable_rels_in_opposite_directions_w_delete_target",
                 "2_traversable_rels_in_opposite_directions_w_childof",
                 "childof_and_isa_in_opposite_directions",
-                "isa_and_childof_in_opposite_directions"
+                "isa_and_childof_in_opposite_directions",
+                "get_target_w_dont_fragment_component_tgt",
+                "get_target_w_dont_fragment_component_tgt_mixed",
+                "dont_fragment_rel_w_component_tgt",
+                "dont_fragment_rel_w_component_tgt_mixed",
+                "exclusive_rel_w_dont_fragment_component_tgt",
+                "exclusive_dont_fragment_rel_w_component_tgt",
+                "add_traversable_pair_cycle"
             ]
         }, {
             "id": "NestedPairs",
@@ -2781,7 +2843,15 @@
                 "not_term_on_add_batched_w_add",
                 "not_term_on_remove_other_entity_matches_up_parent",
                 "not_term_on_remove_other_entity_matches_dont_fragment",
-                "on_add_dont_fragment_rel_w_var_target"
+                "on_add_dont_fragment_rel_w_var_target",
+                "up_observer_propagated_other_rel_restores_state",
+                "emit_parent_component_whole_table",
+                "global_observer_run_w_iter_next",
+                "on_add_up_isa_adds_to_base",
+                "on_add_up_isa_removes_from_base",
+                "on_add_up_isa_removes_from_base_propagate",
+                "on_add_up_isa_adds_to_base_propagate",
+                "yield_existing_deletes_other_observer"
             ]
         }, {
             "id": "ObserverOnSet",
@@ -2920,7 +2990,8 @@
                 "delete_pair_target_in_use",
                 "dont_keep_alive_delete_pair_target",
                 "dont_keep_alive_single_term_delete_target",
-                "not_only_w_run_bypass_query"
+                "not_only_w_run_bypass_query",
+                "monitor_adds_to_entity_from_entity_init"
             ]
         }, {
             "id": "Prefab",
@@ -3156,7 +3227,9 @@
                 "instantiate_children_dont_inherit",
                 "instantiate_children_dont_inherit_nested",
                 "instantiate_children_dont_inherit_prefab_variant",
-                "instantiate_children_change_policy"
+                "instantiate_children_change_policy",
+                "add_override_after_base_remove",
+                "instantiate_child_id_w_deleted_slot"
             ]
         }, {
             "id": "World",
@@ -3353,7 +3426,13 @@
                 "delete_empty_tables_w_offset",
                 "delete_empty_tables_w_offset_out_of_range",
                 "delete_empty_tables_w_offset_wrap_around",
-                "delete_empty_tables_return_value"
+                "delete_empty_tables_return_value",
+                "set_stage_count_0",
+                "add_to_world_while_readonly",
+                "bulk_init_while_readonly",
+                "range_make_alive_recycled_id_of_inactive_range",
+                "range_make_alive_one_of_multiple_recycled_ids_of_inactive_range",
+                "set_invalid_frame_settings"
             ]
         }, {
             "id": "ExclusiveAccess",
@@ -3709,7 +3788,12 @@
                 "defer_remove_wildcard_set_pair",
                 "defer_set_interleaved_entities",
                 "defer_ensure_remove_wildcard_ensure_pair",
-                "defer_remove_two_set_other_get_before_merge"
+                "defer_remove_two_set_other_get_before_merge",
+                "stage_free_w_pending_commands",
+                "discard_set_name_cmd_during_fini",
+                "merge_cmds_for_deleted_component",
+                "merge_event_cmd_for_deleted_event_type",
+                "discard_event_cmd_for_deleted_event_type"
             ]
         }, {
             "id": "SingleThreadStaging",
@@ -3854,7 +3938,11 @@
                 "empty_flag_clear",
                 "empty_flag_bulk_init",
                 "empty_flag_table_clear",
-                "empty_flag_on_delete_delete_children"
+                "empty_flag_on_delete_delete_children",
+                "add_id_readonly",
+                "remove_id_readonly",
+                "find_readonly",
+                "swap_rows_out_of_range"
             ]
         }, {
             "id": "Poly",
@@ -3919,7 +4007,9 @@
                 "cond_timedwait_timeout",
                 "cond_timedwait_zero_timeout",
                 "cond_timedwait_signal",
-                "cond_timedwait_broadcast"
+                "cond_timedwait_broadcast",
+                "thread_join_returns_result",
+                "task_join_returns_result"
 
             ]
         }, {
@@ -3944,7 +4034,8 @@
                 "log_collect_errors",
                 "log_collect_errors_nested_capture",
                 "log_collect_errors_nested",
-                "log_collect_errors_restores_level"
+                "log_collect_errors_restores_level",
+                "log_pop_after_level_change"
             ]
         }, {
             "id": "StackAlloc",

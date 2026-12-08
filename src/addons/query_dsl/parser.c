@@ -52,7 +52,12 @@ static bool flecs_term_trav(flecs_term_parser_t *p, ecs_term_ref_t *ref) {
             return flecs_term_error(p, "expected traversal flag");
         }
 
-        ref->id |= flecs_query_parse_trav_flags(p->token.value);
+        ecs_entity_t flag = flecs_query_parse_trav_flags(p->token.value);
+        if (!flag) {
+            return flecs_term_error(p, "invalid traversal flag");
+        }
+
+        ref->id |= flag;
         if (!flecs_term_next(p)) return false;
         if (p->token.kind == '|') {
             if (!flecs_term_next(p)) return false;
@@ -102,15 +107,7 @@ static bool flecs_term_ref(flecs_term_parser_t *p, ecs_term_ref_t *ref) {
     ref->name = p->token.value;
     if (!flecs_term_next(p)) return false;
     if (p->token.kind == '|') {
-        if (!flecs_term_next(p) || !flecs_term_trav(p, ref)) return false;
-        if (p->token.kind == EcsTokIdentifier) {
-            p->parser->term->trav = ecs_lookup(p->parser->world, p->token.value);
-            if (!p->parser->term->trav) {
-                return flecs_term_error(p, "unresolved traversal relationship");
-            }
-
-            return flecs_term_next(p);
-        }
+        return flecs_term_next(p) && flecs_term_trav(p, ref);
     }
 
     return true;
@@ -181,11 +178,17 @@ static const char* flecs_query_term_parse(
         static const ecs_inout_kind_t kinds[] = {
             EcsInOutDefault, EcsInOutNone, EcsInOutFilter, EcsInOut, EcsIn, EcsOut
         };
-        for (int32_t i = 0; i < 6; i ++) {
+        int32_t i;
+        for (i = 0; i < 6; i ++) {
             if (!ecs_os_strcmp(p.token.value, names[i])) {
                 term->inout = flecs_ito(int16_t, kinds[i]);
                 break;
             }
+        }
+
+        if (i == 6) {
+            flecs_term_error(&p, "invalid inout kind");
+            return NULL;
         }
 
         if (!flecs_term_next(&p) || p.token.kind != ']' || !flecs_term_next(&p)) {
@@ -316,29 +319,17 @@ unexpected:
     return NULL;
 }
 
-int flecs_terms_parse(
-    ecs_world_t *world,
-    const char *name,
-    const char *code,
-    char *token_buffer,
-    ecs_term_t *terms,
-    int32_t *term_count_out)
-{
-    return flecs_terms_parse_at(world, name, code, code, token_buffer, terms,
-        term_count_out);
-}
-
 int flecs_terms_parse_at(
     ecs_world_t *world,
     const char *name,
     const char *code,
     const char *expr,
     char *token_buffer,
+    ecs_size_t token_buffer_size,
     ecs_term_t *terms,
     int32_t *term_count_out)
 {
     if (!ecs_os_strcmp(expr, "0")) {
-        *term_count_out = 0;
         return 0;
     }
 
@@ -351,8 +342,9 @@ int flecs_terms_parse_at(
     };
 
     parser.token_cur = token_buffer;
+    parser.token_end = &token_buffer[token_buffer_size];
 
-    int32_t term_count = 0;
+    int32_t term_count = *term_count_out;
     const char *ptr = expr;
     ecs_term_ref_t extra_args[FLECS_TERM_ARG_COUNT_MAX];
 
@@ -419,7 +411,7 @@ int flecs_terms_parse_at(
 
     } while (ptr[0]);
 
-    (*term_count_out) += term_count;
+    *term_count_out = term_count;
 
     return 0;
 error:
@@ -431,6 +423,7 @@ const char* flecs_term_parse(
     const char *name,
     const char *expr,
     char *token_buffer,
+    ecs_size_t token_buffer_size,
     ecs_term_t *term)
 {
     ecs_assert(world != NULL, ECS_INVALID_PARAMETER, NULL);
@@ -441,7 +434,8 @@ const char* flecs_term_parse(
         .name = name,
         .code = expr,
         .world = world,
-        .token_cur = token_buffer
+        .token_cur = token_buffer,
+        .token_end = &token_buffer[token_buffer_size]
     };
 
     parser.term = term;
@@ -605,7 +599,8 @@ const char* ecs_query_args_parse(
         .name = q_name,
         .code = expr,
         .world = q->world,
-        .token_cur = token_buffer
+        .token_cur = token_buffer,
+        .token_end = &token_buffer[sizeof(token_buffer)]
     };
 
     return flecs_query_args_parse(&parser, q, it, expr);

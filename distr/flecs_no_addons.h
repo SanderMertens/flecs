@@ -535,7 +535,7 @@ extern "C" {
 #define EcsIdHasOnTableDelete          (1u << 20)
 #define EcsIdSparse                    (1u << 21)
 #define EcsIdDontFragment              (1u << 22)
-#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) wildcards. */
+#define EcsIdMatchDontFragment         (1u << 23) /* For (*, T) and (R, *) wildcards. */
 #define EcsIdOrderedChildren           (1u << 24)
 #define EcsIdSingleton                 (1u << 25)
 #define EcsIdHasUpNotify               (1u << 31)
@@ -575,9 +575,7 @@ extern "C" {
 
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
-#define EcsIterNoResults               (1u << 2u)  /* Iterator has no results. */
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
-#define EcsIterIgnoreThis              (1u << 4u)  /* Only evaluate non-this terms. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
 #define EcsIterHasCondSet              (1u << 6u)  /* Does the iterator have conditionally set fields. */
 #define EcsIterProfile                 (1u << 7u)  /* Profile iterator performance. */
@@ -597,7 +595,6 @@ extern "C" {
 #define EcsIterOpCtxSplit              (1u << 22u) /* Query op contexts were allocated separately from other iterator data. */
 
 /* Same as event flags. */
-#define EcsIterTableOnly               (1u << 20u)  /* Result only populates the table. */
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Event flags (used by ecs_event_desc_t::flags)
@@ -653,6 +650,7 @@ extern "C" {
 #define EcsTermIsOr                   (1u << 11)
 #define EcsTermDontFragment           (1u << 12)
 #define EcsTermNonFragmentingChildOf  (1u << 13)
+#define EcsTermMatchDontFragment      (1u << 14)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Observer flags (used by ecs_observer_t::flags)
@@ -687,7 +685,6 @@ extern "C" {
 #define EcsTableNotQueryable           (1u << 10u)  /* Table should never be returned by queries. */
 #define EcsTableHasCtors               (1u << 11u)
 #define EcsTableHasDtors               (1u << 12u)
-#define EcsTableHasCopy                (1u << 13u)
 #define EcsTableHasMove                (1u << 14u)
 #define EcsTableHasToggle              (1u << 15u)
 
@@ -712,9 +709,6 @@ extern "C" {
 /* Composite table flags */
 #define EcsTableHasLifecycle     (EcsTableHasCtors | EcsTableHasDtors)
 #define EcsTableIsComplex        (EcsTableHasLifecycle | EcsTableHasToggle | EcsTableHasSparse)
-#define EcsTableHasAddActions    (EcsTableHasIsA | EcsTableHasCtors | EcsTableHasOnAdd | EcsTableHasOnSet)
-#define EcsTableHasRemoveActions (EcsTableHasIsA | EcsTableHasDtors | EcsTableHasOnRemove)
-#define EcsTableEdgeFlags        (EcsTableHasOnAdd | EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableAddEdgeFlags     (EcsTableHasOnAdd | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableRemoveEdgeFlags  (EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasOrderedChildren | EcsTableHasUpNotify)
 #define EcsTableRemoveActionFlags (EcsTableHasParent | EcsTableHasOrderedChildren | EcsTableHasTraversable | EcsTableHasBuiltins)
@@ -797,6 +791,18 @@ extern "C" {
     #define ECS_NORETURN __attribute__((noreturn))
 #else
     #define ECS_NORETURN
+#endif
+
+/* Lets GCC and Clang check the arguments of printf-style functions against
+ * their format string. Disabled for MinGW, which by default checks against the
+ * MSVC runtime format rules that don't accept the C99 length modifiers used by
+ * Flecs. */
+#if (defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)) && \
+    !defined(ECS_TARGET_MINGW)
+    #define ECS_FORMAT(fmt_index, args_index)\
+        __attribute__((format(printf, fmt_index, args_index)))
+#else
+    #define ECS_FORMAT(fmt_index, args_index)
 #endif
 
 /* Ignored warnings */
@@ -2367,7 +2373,6 @@ typedef struct ecs_stack_page_t {
     void *data; /**< Pointer to the page data. */
     struct ecs_stack_page_t *next; /**< Next page in the list. */
     int16_t sp; /**< Current stack pointer within the page. */
-    uint32_t id; /**< Page identifier. */
 } ecs_stack_page_t;
 
 /** Cursor that marks a position in the stack allocator for later restoration. */
@@ -2887,9 +2892,6 @@ void* flecs_dup(
 
 #ifndef FLECS_USE_OS_ALLOC
 
-/** Get the dynamic allocator from an object. */
-#define flecs_allocator(obj) (&obj->allocators.dyn)
-
 /** Allocate memory of a given size. */
 #define flecs_alloc(a, size) flecs_balloc(flecs_allocator_get(a, size))
 
@@ -3052,7 +3054,7 @@ extern "C" {
 #define ECS_STRBUF_SMALL_STRING_SIZE (512)
 
 /** Maximum nesting depth for list operations. */
-#define ECS_STRBUF_MAX_LIST_DEPTH (32)
+#define ECS_STRBUF_MAX_LIST_DEPTH (64)
 
 /** Element tracking for nested list appends. */
 typedef struct ecs_strbuf_list_elem {
@@ -4521,7 +4523,7 @@ struct ecs_observer_t {
 #define ECS_TYPE_HOOK_CMP_ILLEGAL            ECS_CAST(ecs_flags32_t, 1 << 19)
 #define ECS_TYPE_HOOK_EQUALS_ILLEGAL         ECS_CAST(ecs_flags32_t, 1 << 20)
 
-/* Internal debug flag that indicates type hooks have been invoked */
+/* Internal flag that indicates type hooks have been invoked */
 #define ECS_TYPE_HOOK_IN_USE                 ECS_CAST(ecs_flags32_t, 1 << 21)
 
 /* All valid hook flags */
@@ -4735,7 +4737,6 @@ typedef struct ecs_query_op_profile_t {
 /* Trivial query iterator context. */
 typedef struct ecs_query_trivial_ctx_t {
     ecs_table_cache_iter_t it;
-    const ecs_table_record_t *tr;
     int32_t start_from;
     int32_t first_to_eval;
 } ecs_query_trivial_ctx_t;
@@ -4745,6 +4746,7 @@ typedef struct ecs_query_iter_t {
     ecs_entity_t entity;                      /* Constrained $this entity. */
     bool constrained_this;                    /* Whether $this is constrained. */
 
+    ecs_component_record_t **cr_cache;        /* Component records, indexed by field. */
     ecs_query_trivial_ctx_t trivial;           /* Uncached trivial iterator state. */
 } ecs_query_iter_t;
 
@@ -5014,7 +5016,7 @@ FLECS_API
 #define flecs_check_exclusive_world_access_read(world)
 
 FLECS_API
-bool flecs_commands_end(
+void flecs_commands_end(
     ecs_world_t *world,
     ecs_stage_t *stage);
 
@@ -5424,6 +5426,11 @@ const ecs_type_info_t* flecs_component_get_type_info(
 FLECS_API
 ecs_sparse_t* flecs_component_get_sparse(
     const ecs_component_record_t *cr);
+
+FLECS_API
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity);
 
 /** Get the first component record with the DontFragment trait.
  * Together with flecs_component_dont_fragment_next() this operation can be
@@ -6133,7 +6140,6 @@ typedef struct EcsParent {
 
 /** Component with data to instantiate a non-fragmenting tree. */
 typedef struct {
-    const char *child_name; /**< Name of the prefab child. */
     ecs_table_t *table;     /**< Table in which the child will be stored. */
     uint32_t child;         /**< Prefab child entity (without generation). */
     int32_t parent_index;   /**< Index into the children vector. */
@@ -6454,9 +6460,6 @@ FLECS_API extern const ecs_entity_t EcsPredEq;
 
 /** Marker used to indicate `$var == "name"` matching in queries. */
 FLECS_API extern const ecs_entity_t EcsPredMatch;
-
-/** Marker used to indicate `$var ~= "pattern"` matching in queries. */
-FLECS_API extern const ecs_entity_t EcsPredLookup;
 
 /** Marker used to indicate the start of a scope (`{`) in queries. */
 FLECS_API extern const ecs_entity_t EcsScopeOpen;
@@ -10852,8 +10855,8 @@ void ecs_table_clear_entities(
 
 /** Test if an entity shares a component. */
 #define ecs_shares_id(world, entity, id)\
-    (ecs_search_relation(world, ecs_get_table(world, entity), 0, ecs_id(id), \
-        EcsIsA, 1, 0, 0, 0, 0) != -1)
+    (ecs_search_relation(world, ecs_get_table(world, entity), 0, id, \
+        EcsIsA, EcsUp, NULL, NULL, NULL) != -1)
 
 /** Test if an entity shares a pair. */
 #define ecs_shares_pair(world, entity, first, second)\
@@ -11304,7 +11307,8 @@ void ecs_print_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Print at the provided log level (va_list).
  *
@@ -11335,7 +11339,8 @@ void ecs_log_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log at the provided level (va_list).
  *
@@ -11366,7 +11371,8 @@ void ecs_abort_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log an assertion failure.
  *
@@ -11383,7 +11389,8 @@ void ecs_assert_log_(
     const char *file,
     int32_t line,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(5, 6);
 
 /** Log a parser error.
  *
@@ -11398,7 +11405,8 @@ void ecs_parser_error_(
     const char *expr,
     int64_t column,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log a parser error (va_list).
  *
@@ -11429,7 +11437,8 @@ void ecs_parser_warning_(
     const char *expr,
     int64_t column,
     const char *fmt,
-    ...);
+    ...)
+    ECS_FORMAT(4, 5);
 
 /** Log a parser warning (va_list).
  *

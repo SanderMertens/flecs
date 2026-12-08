@@ -296,6 +296,16 @@ void Entity_each_pair_w_dont_fragment_mixed(void);
 void Entity_each_rel_w_dont_fragment_mixed(void);
 void Entity_each_pair_w_dont_fragment(void);
 void Entity_each_rel_w_dont_fragment(void);
+void Entity_each_rel_w_dont_fragment_exclusive(void);
+void Entity_each_rel_w_dont_fragment_many_records(void);
+void Entity_each_pair_w_dont_fragment_concrete(void);
+void Entity_each_rel_w_dont_fragment_target(void);
+void Entity_each_rel_w_dont_fragment_target_no_duplicates(void);
+void Entity_each_rel_w_dont_fragment_after_remove(void);
+void Entity_each_rel_w_dont_fragment_deleted_rel(void);
+void Entity_each_w_dont_fragment_target_no_duplicates(void);
+void Entity_each_wildcard_rel_w_dont_fragment_target_no_duplicates(void);
+void Entity_each_dont_fragment_rel_w_component_target(void);
 void Entity_iter_recycled_parent(void);
 void Entity_get_lambda_from_stage(void);
 void Entity_default_ctor(void);
@@ -434,6 +444,12 @@ void Entity_set_w_implicit_conversion(void);
 void Entity_set_unique_ptr_w_derived(void);
 void Entity_assign_w_implicit_conversion(void);
 void Entity_set_auto_override_w_implicit_conversion(void);
+void Entity_children_w_captured_vector_2_tables(void);
+void Entity_children_w_lvalue_functor_2_tables(void);
+void Entity_children_w_rel_lvalue_functor_2_tables(void);
+void Entity_insert_w_observer_that_removes(void);
+void Entity_insert_w_observer_that_deletes(void);
+void Entity_entity_type_w_invalid_id_name(void);
 
 // Testsuite 'OrderedChildren'
 void OrderedChildren_iter_no_children(void);
@@ -689,6 +705,8 @@ void System_set_group(void);
 void System_run_w_0_src_query(void);
 void System_multithread_system_frame_offset(void);
 void System_each_w_std_bind_entity(void);
+void System_each_w_std_bind_front_entity(void);
+void System_each_w_std_bind_back_entity(void);
 
 // Testsuite 'Event'
 void Event_evt_1_id_entity(void);
@@ -911,6 +929,9 @@ void Query_component_inheritance_each_entity(void);
 void Query_component_inheritance_base_field(void);
 void Query_component_inheritance_field_asserts(void);
 void Query_component_inheritance_virtual(void);
+void Query_each_cached_up_w_this_table_constrained(void);
+void Query_each_w_stateful_functor_2_tables(void);
+void Query_find_w_stateful_functor_2_tables(void);
 
 // Testsuite 'QueryBuilder'
 void QueryBuilder_setup(void);
@@ -1103,6 +1124,13 @@ void QueryBuilder_pred_eq_name(void);
 void QueryBuilder_pred_match(void);
 void QueryBuilder_value_pair_w_0_value(void);
 void QueryBuilder_term_ref_flags_preserve_id(void);
+void QueryBuilder_term_copy_no_alias(void);
+void QueryBuilder_term_copy_assign_no_alias(void);
+void QueryBuilder_term_move_assign(void);
+void QueryBuilder_term_copy_preserves_current_ref(void);
+void QueryBuilder_copy_builder_preserves_current_term(void);
+void QueryBuilder_copy_builder_expr_twice(void);
+void QueryBuilder_copy_alert_builder_w_severity_filter(void);
 
 // Testsuite 'SystemBuilder'
 void SystemBuilder_builder_assign_same_type(void);
@@ -1228,6 +1256,8 @@ void Observer_set_w_on_add_adding_other_w_stage(void);
 void Observer_no_terms_custom_event(void);
 void Observer_no_terms_on_add(void);
 void Observer_each_w_std_bind_entity(void);
+void Observer_each_w_std_bind_front_entity(void);
+void Observer_copy_builder_w_events(void);
 
 // Testsuite 'ComponentLifecycle'
 void ComponentLifecycle_ctor_on_add(void);
@@ -1583,6 +1613,9 @@ void World_get_type_info_R_T_tag(void);
 void World_fini_w_scoped_component_added_to_builtin(void);
 void World_fini_w_scoped_tag_added_to_builtin(void);
 void World_each_w_std_bind_entity(void);
+void World_each_w_std_bind_front_entity(void);
+void World_each_w_stateful_functor_2_tables(void);
+void World_each_id_w_stateful_functor_2_tables(void);
 
 // Testsuite 'Singleton'
 void Singleton_set_get_singleton(void);
@@ -1650,6 +1683,7 @@ void Meta_unit_w_quantity(void);
 void Meta_unit_w_prefix(void);
 void Meta_unit_w_over(void);
 void Meta_bitmask(void);
+void Meta_bitmask_w_zero_constant(void);
 void Meta_custom_i32_to_json(void);
 void Meta_custom_std_string_to_json(void);
 void Meta_custom_std_vector_i32_to_json(void);
@@ -1717,6 +1751,7 @@ void Meta_ecs_bitmask_macro(void);
 void Meta_ecs_struct_macro_no_reflection_for_plain_struct(void);
 void Meta_entity_to_json_w_pretty(void);
 void Meta_query_to_json_w_pretty(void);
+void Meta_untyped_constant_w_invalid_id_name(void);
 
 // Testsuite 'Table'
 void Table_each(void);
@@ -1757,6 +1792,11 @@ void Table_lock(void);
 void Table_unlock(void);
 void Table_has_flags(void);
 void Table_clear_entities(void);
+void Table_get_T_missing(void);
+void Table_get_id_missing(void);
+void Table_try_get_T_missing(void);
+void Table_range_count_through_table_ref(void);
+void Table_range_get_entities(void);
 
 // Testsuite 'ComponentTraits'
 void ComponentTraits_dont_fragment_explicit(void);
@@ -2939,6 +2979,46 @@ bake_test_case Entity_testcases[] = {
         Entity_each_rel_w_dont_fragment
     },
     {
+        "each_rel_w_dont_fragment_exclusive",
+        Entity_each_rel_w_dont_fragment_exclusive
+    },
+    {
+        "each_rel_w_dont_fragment_many_records",
+        Entity_each_rel_w_dont_fragment_many_records
+    },
+    {
+        "each_pair_w_dont_fragment_concrete",
+        Entity_each_pair_w_dont_fragment_concrete
+    },
+    {
+        "each_rel_w_dont_fragment_target",
+        Entity_each_rel_w_dont_fragment_target
+    },
+    {
+        "each_rel_w_dont_fragment_target_no_duplicates",
+        Entity_each_rel_w_dont_fragment_target_no_duplicates
+    },
+    {
+        "each_rel_w_dont_fragment_after_remove",
+        Entity_each_rel_w_dont_fragment_after_remove
+    },
+    {
+        "each_rel_w_dont_fragment_deleted_rel",
+        Entity_each_rel_w_dont_fragment_deleted_rel
+    },
+    {
+        "each_w_dont_fragment_target_no_duplicates",
+        Entity_each_w_dont_fragment_target_no_duplicates
+    },
+    {
+        "each_wildcard_rel_w_dont_fragment_target_no_duplicates",
+        Entity_each_wildcard_rel_w_dont_fragment_target_no_duplicates
+    },
+    {
+        "each_dont_fragment_rel_w_component_target",
+        Entity_each_dont_fragment_rel_w_component_target
+    },
+    {
         "iter_recycled_parent",
         Entity_iter_recycled_parent
     },
@@ -3489,6 +3569,30 @@ bake_test_case Entity_testcases[] = {
     {
         "set_auto_override_w_implicit_conversion",
         Entity_set_auto_override_w_implicit_conversion
+    },
+    {
+        "children_w_captured_vector_2_tables",
+        Entity_children_w_captured_vector_2_tables
+    },
+    {
+        "children_w_lvalue_functor_2_tables",
+        Entity_children_w_lvalue_functor_2_tables
+    },
+    {
+        "children_w_rel_lvalue_functor_2_tables",
+        Entity_children_w_rel_lvalue_functor_2_tables
+    },
+    {
+        "insert_w_observer_that_removes",
+        Entity_insert_w_observer_that_removes
+    },
+    {
+        "insert_w_observer_that_deletes",
+        Entity_insert_w_observer_that_deletes
+    },
+    {
+        "entity_type_w_invalid_id_name",
+        Entity_entity_type_w_invalid_id_name
     }
 };
 
@@ -4479,6 +4583,14 @@ bake_test_case System_testcases[] = {
     {
         "each_w_std_bind_entity",
         System_each_w_std_bind_entity
+    },
+    {
+        "each_w_std_bind_front_entity",
+        System_each_w_std_bind_front_entity
+    },
+    {
+        "each_w_std_bind_back_entity",
+        System_each_w_std_bind_back_entity
     }
 };
 
@@ -5352,6 +5464,18 @@ bake_test_case Query_testcases[] = {
     {
         "component_inheritance_virtual",
         Query_component_inheritance_virtual
+    },
+    {
+        "each_cached_up_w_this_table_constrained",
+        Query_each_cached_up_w_this_table_constrained
+    },
+    {
+        "each_w_stateful_functor_2_tables",
+        Query_each_w_stateful_functor_2_tables
+    },
+    {
+        "find_w_stateful_functor_2_tables",
+        Query_find_w_stateful_functor_2_tables
     }
 };
 
@@ -6111,6 +6235,34 @@ bake_test_case QueryBuilder_testcases[] = {
     {
         "term_ref_flags_preserve_id",
         QueryBuilder_term_ref_flags_preserve_id
+    },
+    {
+        "term_copy_no_alias",
+        QueryBuilder_term_copy_no_alias
+    },
+    {
+        "term_copy_assign_no_alias",
+        QueryBuilder_term_copy_assign_no_alias
+    },
+    {
+        "term_move_assign",
+        QueryBuilder_term_move_assign
+    },
+    {
+        "term_copy_preserves_current_ref",
+        QueryBuilder_term_copy_preserves_current_ref
+    },
+    {
+        "copy_builder_preserves_current_term",
+        QueryBuilder_copy_builder_preserves_current_term
+    },
+    {
+        "copy_builder_expr_twice",
+        QueryBuilder_copy_builder_expr_twice
+    },
+    {
+        "copy_alert_builder_w_severity_filter",
+        QueryBuilder_copy_alert_builder_w_severity_filter
     }
 };
 
@@ -6601,6 +6753,14 @@ bake_test_case Observer_testcases[] = {
     {
         "each_w_std_bind_entity",
         Observer_each_w_std_bind_entity
+    },
+    {
+        "each_w_std_bind_front_entity",
+        Observer_each_w_std_bind_front_entity
+    },
+    {
+        "copy_builder_w_events",
+        Observer_copy_builder_w_events
     }
 };
 
@@ -7991,6 +8151,18 @@ bake_test_case World_testcases[] = {
     {
         "each_w_std_bind_entity",
         World_each_w_std_bind_entity
+    },
+    {
+        "each_w_std_bind_front_entity",
+        World_each_w_std_bind_front_entity
+    },
+    {
+        "each_w_stateful_functor_2_tables",
+        World_each_w_stateful_functor_2_tables
+    },
+    {
+        "each_id_w_stateful_functor_2_tables",
+        World_each_id_w_stateful_functor_2_tables
     }
 };
 
@@ -8249,6 +8421,10 @@ bake_test_case Meta_testcases[] = {
     {
         "bitmask",
         Meta_bitmask
+    },
+    {
+        "bitmask_w_zero_constant",
+        Meta_bitmask_w_zero_constant
     },
     {
         "custom_i32_to_json",
@@ -8517,6 +8693,10 @@ bake_test_case Meta_testcases[] = {
     {
         "query_to_json_w_pretty",
         Meta_query_to_json_w_pretty
+    },
+    {
+        "untyped_constant_w_invalid_id_name",
+        Meta_untyped_constant_w_invalid_id_name
     }
 };
 
@@ -8672,6 +8852,26 @@ bake_test_case Table_testcases[] = {
     {
         "clear_entities",
         Table_clear_entities
+    },
+    {
+        "get_T_missing",
+        Table_get_T_missing
+    },
+    {
+        "get_id_missing",
+        Table_get_id_missing
+    },
+    {
+        "try_get_T_missing",
+        Table_try_get_T_missing
+    },
+    {
+        "range_count_through_table_ref",
+        Table_range_count_through_table_ref
+    },
+    {
+        "range_get_entities",
+        Table_range_get_entities
     }
 };
 
@@ -8858,7 +9058,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        406,
+        422,
         Entity_testcases
     },
     {
@@ -8900,7 +9100,7 @@ static bake_test_suite suites[] = {
         "System",
         NULL,
         NULL,
-        79,
+        81,
         System_testcases
     },
     {
@@ -8921,14 +9121,14 @@ static bake_test_suite suites[] = {
         "Query",
         NULL,
         NULL,
-        179,
+        182,
         Query_testcases
     },
     {
         "QueryBuilder",
         QueryBuilder_setup,
         NULL,
-        189,
+        196,
         QueryBuilder_testcases,
         1,
         QueryBuilder_params
@@ -8944,7 +9144,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        91,
+        93,
         Observer_testcases
     },
     {
@@ -8986,7 +9186,7 @@ static bake_test_suite suites[] = {
         "World",
         NULL,
         NULL,
-        130,
+        133,
         World_testcases
     },
     {
@@ -9000,14 +9200,14 @@ static bake_test_suite suites[] = {
         "Meta",
         NULL,
         NULL,
-        77,
+        79,
         Meta_testcases
     },
     {
         "Table",
         NULL,
         NULL,
-        38,
+        43,
         Table_testcases
     },
     {

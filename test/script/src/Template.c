@@ -10686,3 +10686,76 @@ void Template_read_component_of_nested_instance(void) {
 
     ecs_fini(world);
 }
+
+void Template_define_template_used_by_other_script(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t u = ecs_entity(world, { .name = "user" });
+    test_assert(ecs_script_update(world, u, 0, "e { T: {x: 5} }") != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t t = ecs_entity(world, { .name = "tmpl" });
+    test_assert(ecs_script_update(world, t, 0,
+        "template T { prop x: f32 = 1 }") == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, ecs_lookup(world, "T")));
+
+    ecs_fini(world);
+}
+
+void Template_define_template_w_run_used_by_other_script(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t u = ecs_entity(world, { .name = "user" });
+    test_assert(ecs_script_update(world, u, 0, "e { T: {x: 5} }") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_script_run(world, "tmpl",
+        "template T { prop x: f32 = 1 }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, ecs_lookup(world, "T")));
+
+    ecs_fini(world);
+}
+
+void Template_define_template_w_type_error_used_by_other_script(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t u = ecs_entity(world, { .name = "user" });
+    test_assert(ecs_script_update(world, u, 0, "e { T: {x: 5} }") != 0);
+
+    test_assert(ecs_script_run(world, "tmpl",
+        "template T { prop x: f32 = 1 }\n"
+        "const c = $undefined_var\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, ecs_lookup(world, "T")));
+
+    ecs_fini(world);
+}
+
+void Template_template_in_dynamic_scope_in_for(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "for i in 0..2 { \"e_{i}\" { template T {} } }",
+        &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

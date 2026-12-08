@@ -457,7 +457,8 @@ static ecs_component_record_t* flecs_component_new(
             ecs_component_record_t *cr_r = flecs_components_ensure(
                 world, parent_id);
             cr->pair->parent = cr_r;
-            cr->flags = cr_r->flags;
+            cr->flags = cr_r->flags &
+                ~(EcsIdSparse|EcsIdDontFragment|EcsIdMatchDontFragment);
 
             /* If pair is not a wildcard, append it to wildcard lists. These
              * allow for quickly enumerating all relationships for a target,
@@ -526,11 +527,8 @@ static ecs_component_record_t* flecs_component_new(
                         EcsIdOnInstantiateDontInherit | EcsIdTraversable | 
                         EcsIdPairIsTag | EcsIdExclusive;
 
-                    if (tgt && tgt != EcsWildcard) {
-                        /* (ChildOf, tgt) pairs are always traversable. */
-                        ecs_assert(tgt_r != NULL, ECS_INTERNAL_ERROR, NULL);
-                        flecs_record_add_flag(tgt_r, EcsEntityIsTraversable);
-                    }
+                    /* (ChildOf, tgt) pairs are always traversable. */
+                    flecs_record_add_flag(tgt_r, EcsEntityIsTraversable);
                 }
             }
         }
@@ -573,6 +571,11 @@ static ecs_component_record_t* flecs_component_new(
                  * can quickly detect if there are any non-fragmenting
                  * records to consider for a (*, tgt) query. */
                 cr_t->flags |= EcsIdMatchDontFragment;
+            }
+
+            ecs_component_record_t *cr_r = cr->pair ? cr->pair->parent : NULL;
+            if (cr_r && !(cr_r->flags & EcsIdDontFragment)) {
+                cr_r->flags |= EcsIdMatchDontFragment;
             }
         }
     }
@@ -760,7 +763,7 @@ int32_t flecs_component_release(
 {
     int32_t rc = -- cr->refcount;
 
-    ecs_assert(rc >= 0, ECS_INTERNAL_ERROR, 
+    ecs_assert(rc >= 0, ECS_INTERNAL_ERROR, "%s",
         flecs_errstr(ecs_id_str(world, cr->id)));
 
     if (!rc) {
@@ -833,6 +836,24 @@ ecs_sparse_t* flecs_component_get_sparse(
 {
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     return cr->sparse;
+}
+
+ecs_type_t flecs_component_get_targets(
+    const ecs_component_record_t *cr,
+    ecs_entity_t entity)
+{
+    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cr->flags & EcsIdDontFragment, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(ecs_id_is_wildcard(cr->id), ECS_INTERNAL_ERROR, NULL);
+
+    if (cr->flags & EcsIdExclusive) {
+        ecs_entity_t *tgt = flecs_sparse_get_t(
+            cr->sparse, ecs_entity_t, entity);
+        return (ecs_type_t){ .array = tgt, .count = tgt && *tgt };
+    }
+
+    ecs_type_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_type_t, entity);
+    return tgts ? *tgts : (ecs_type_t){0};
 }
 
 ecs_component_record_t* flecs_component_dont_fragment_first(

@@ -302,7 +302,9 @@ static int flecs_query_discover_vars(
         bool second_is_this = 
             (ECS_TERM_REF_ID(second) == EcsThis) && (second->id & EcsIsVariable);
 
-        if (first_is_this || second_is_this) {
+        if ((first_is_this || second_is_this) &&
+            term->oper != EcsNot && term->oper != EcsOptional)
+        {
             if (!table_this) {
                 entity_before_table_this = true;
             }
@@ -369,6 +371,12 @@ static int flecs_query_discover_vars(
     /* Always include spot for This variable, even if query doesn't use it */
     var_count ++;
 
+    if ((var_count + anonymous_count) > FLECS_QUERY_VARIABLE_COUNT_MAX) {
+        ecs_err("query has too many (%d) variables (maximum is %d)",
+            var_count + anonymous_count, FLECS_QUERY_VARIABLE_COUNT_MAX);
+        goto error;
+    }
+
     ecs_query_var_t *query_vars = &flecs_this_array;
     if ((var_count + anonymous_count) > 1) {
         query_vars = flecs_alloc(&stage->allocator,
@@ -382,13 +390,6 @@ static int flecs_query_discover_vars(
     ECS_BIT_COND(query->pub.flags, EcsQueryHasTableThisVar,
         !entity_before_table_this);
     query->var_size = var_count + anonymous_count;
-
-    if (query->var_size > EcsQueryMaxVarCount) {
-        ecs_err(
-            "query has too many (%d) variables (maximum is %d)",
-            query->var_size, EcsQueryMaxVarCount);
-        goto error;
-    }
 
     char **var_names;
     if (query_vars != &flecs_this_array) {
@@ -641,11 +642,13 @@ static void flecs_query_insert_cache_search(
     ecs_query_t *q = &query->pub;
     int32_t childof_term = -1;
     bool has_childof_trav = false;
+    ecs_flags64_t cached = 0;
 
 #ifdef FLECS_CACHED_QUERIES
     if (q->cache_kind == EcsQueryCacheAll) {
         /* If all terms are cacheable, make sure no other terms are compiled */
         *compiled = 0xFFFFFFFFFFFFFFFF;
+        cached = 0xFFFFFFFFFFFFFFFF;
     } else
 #endif
     if (q->cache_kind == EcsQueryCacheAuto) {
@@ -674,13 +677,34 @@ static void flecs_query_insert_cache_search(
             }
 
             *compiled |= (1ull << i);
+            cached |= (1ull << i);
+        }
+    }
+
+    ecs_term_t *terms = q->terms;
+    int32_t i, df_term = -1, term_count = q->term_count;
+    for (i = 0; i < term_count; i ++) {
+        if ((cached & (1ull << i)) &&
+            (terms[i].flags_ & EcsTermMatchDontFragment))
+        {
+            df_term = i;
+            break;
         }
     }
 
     /* Insert the operation for cache traversal */
     ecs_query_op_t op = {0};
 
-    if (q->flags & EcsQueryIsCacheable) {
+    if (df_term != -1) {
+        int32_t op_count = ecs_vec_count(ctx->ops);
+        flecs_query_compile_term(q->stage, query, &terms[df_term], ctx);
+        ecs_assert(ecs_vec_count(ctx->ops) == (op_count + 1),
+            ECS_INTERNAL_ERROR, NULL);
+        (void)op_count;
+        op = *ecs_vec_last_t(ctx->ops, ecs_query_op_t);
+        ecs_vec_remove_last(ctx->ops);
+        op.kind = EcsQueryCacheDontFragment;
+    } else if (q->flags & EcsQueryIsCacheable) {
         op.kind = EcsQueryIsCache;
     } else {
         op.kind = EcsQueryCache;
@@ -688,7 +712,39 @@ static void flecs_query_insert_cache_search(
 
     flecs_query_write(0, &op.written);
     flecs_query_write_ctx(0, ctx, false);
-    flecs_query_op_insert(&op, ctx);
+    ecs_query_lbl_t cache_op = flecs_query_op_insert(&op, ctx);
+
+    ecs_flags64_t df_cached = 0;
+    if (df_term != -1) {
+        df_cached = cached & ~(1ull << df_term);
+        if (term_count < 64) {
+            df_cached &= (1ull << term_count) - 1;
+        }
+    }
+
+    if (df_cached) {
+        ecs_query_op_t if_op = {0};
+        if_op.kind = EcsQueryIfDontFragment;
+        if_op.other = cache_op;
+        ecs_query_lbl_t if_lbl = flecs_query_op_insert(&if_op, ctx);
+
+        for (i = 0; i < term_count; i ++) {
+            if (!(df_cached & (1ull << i))) {
+                continue;
+            }
+
+            flecs_query_compile_term(q->stage, query, &terms[i], ctx);
+        }
+
+        ecs_query_op_t end_op = {0};
+        end_op.kind = EcsQueryEnd;
+        end_op.field_index = -1;
+        ecs_query_lbl_t end_lbl = flecs_query_op_insert(&end_op, ctx);
+
+        ecs_query_op_t *ops = ecs_vec_first_t(ctx->ops, ecs_query_op_t);
+        ops[if_lbl].next = end_lbl;
+        ops[end_lbl].prev = if_lbl;
+    }
 
     if (childof_term != -1) {
         flecs_query_compile_term(
@@ -696,8 +752,7 @@ static void flecs_query_insert_cache_search(
     }
 
     if (has_childof_trav) {
-        ecs_term_t *terms = q->terms;
-        int32_t i, count = q->term_count;
+        int32_t count = q->term_count;
 
         for (i = 0; i < count; i ++) {
             ecs_term_t *term = &terms[i];
@@ -765,7 +820,7 @@ static int flecs_query_insert_toggle(
         if (term->flags_ & EcsTermIsToggle) {
             ecs_query_op_t cur = {0};
             flecs_query_compile_term_ref(NULL, impl, &cur, &term->src, 
-                &cur.src, EcsQuerySrc, EcsVarAny, ctx, false);
+                &cur.src, EcsQuerySrc, EcsVarTable, ctx, false);
 
             ecs_flags64_t and_toggles = 0;
             ecs_flags64_t not_toggles = 0;
@@ -782,7 +837,7 @@ static int flecs_query_insert_toggle(
                 /* If term is not for the same src, skip */
                 ecs_query_op_t next = {0};
                 flecs_query_compile_term_ref(NULL, impl, &next, &term->src,
-                    &next.src, EcsQuerySrc, EcsVarAny, ctx, false);
+                    &next.src, EcsQuerySrc, EcsVarTable, ctx, false);
                 if (next.src.entity != cur.src.entity || 
                     next.flags != cur.flags) 
                 {
@@ -1231,6 +1286,12 @@ int flecs_query_compile(
                 ecs_var_id_t var_id = flecs_query_find_var_id(query, var->name,
                     EcsVarEntity);
                 if (!flecs_query_is_written(var_id, ctx.written)) {
+                    if (!flecs_query_is_written(var->id, ctx.written)) {
+                        ecs_err("variable '%s' is not written by any term",
+                            var->name);
+                        return -1;
+                    }
+
                     /* Skip anonymous variables */
                     if (!flecs_query_var_is_anonymous(query, var_id)) {
                         flecs_query_insert_each(var->id, var_id, &ctx, false);

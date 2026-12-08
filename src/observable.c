@@ -84,10 +84,7 @@ ecs_event_record_t* flecs_event_record_ensure(
         return er;
     }
 
-    er = flecs_sparse_get_t(&o->events, ecs_event_record_t, event);
-    if (!er) {
-        er = flecs_sparse_ensure_t(&o->events, ecs_event_record_t, event, NULL);
-    }
+    er = flecs_sparse_ensure_t(&o->events, ecs_event_record_t, event, NULL);
 
     er->event = event;
     return er;
@@ -198,13 +195,6 @@ void flecs_event_id_record_remove(
         if (!ecs_map_count(&er->event_ids)) {
             ecs_map_fini(&er->event_ids);
             er->event_ids_filter = 0;
-        } else {
-            uint64_t filter = 0;
-            ecs_map_iter_t it = ecs_map_iter(&er->event_ids);
-            while (ecs_map_next(&it)) {
-                filter |= 1llu << (ecs_map_key(&it) % 64);
-            }
-            er->event_ids_filter = filter;
         }
     }
 }
@@ -302,7 +292,19 @@ bool flecs_up_notify_observers_exist(
     return ider->up_notify_count > 0;
 }
 
-static void flecs_emit_propagate(
+static ecs_component_record_t* flecs_traversable_target_cr(
+    ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    ecs_record_t *r = flecs_entities_get(world, entity);
+    if (!r || !(r->row & EcsEntityIsTraversable)) {
+        return NULL;
+    }
+
+    return flecs_components_get(world, ecs_pair(EcsWildcard, entity));
+}
+
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -352,13 +354,10 @@ static void flecs_emit_propagate_id_for_range(
                 /* Owned takes precedence */
                 flecs_observers_invoke(world, &ider->self_up, it, table, trav);
             }
-        } else if (ider->up_notify_count) {
-            flecs_observers_invoke_up_notify(world, &ider->up, it, table, trav);
+        }
 
-            if (!owned) {
-                flecs_observers_invoke_up_notify(
-                    world, &ider->self_up, it, table, trav);
-            }
+        if (ider->up_notify_count) {
+            flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
         }
     }
 
@@ -368,8 +367,8 @@ static void flecs_emit_propagate_id_for_range(
 
     const ecs_entity_t *entities = it->entities;
     for (e = 0; e < count; e ++) {
-        ecs_component_record_t *cr_t = flecs_components_get(
-            world, ecs_pair(EcsWildcard, entities[e]));
+        ecs_component_record_t *cr_t = flecs_traversable_target_cr(
+            world, entities[e]);
         if (cr_t) {
             /* Only notify for entities that are used in pairs with
              * traversable relationships */
@@ -441,7 +440,7 @@ static void flecs_emit_propagate_id(
     it->up_fields = 0;
 }
 
-static void flecs_emit_propagate(
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -476,18 +475,6 @@ static void flecs_emit_propagate(
     }
 
     ecs_log_pop_3();
-}
-
-static ecs_component_record_t* flecs_traversable_target_cr(
-    ecs_world_t *world,
-    ecs_entity_t entity)
-{
-    ecs_record_t *r = flecs_entities_get(world, entity);
-    if (!r || !(r->row & EcsEntityIsTraversable)) {
-        return NULL;
-    }
-
-    return flecs_components_get(world, ecs_pair(EcsWildcard, entity));
 }
 
 void flecs_emit_propagate_invalidate_tables(
@@ -534,21 +521,10 @@ void flecs_emit_propagate_invalidate_tables(
 
         const ecs_table_cache_elem_t *elem;
         while ((elem = flecs_table_cache_next(&idt))) {
-            const ecs_table_record_t *tr = elem->tr;
-            ecs_table_t *table = tr->hdr.table;
-            if (!table->_->traversable_count) {
-                continue;
-            }
-
-            int32_t e, entity_count = ecs_table_count(table);
-            const ecs_entity_t *entities = ecs_table_entities(table);
-
-            for (e = 0; e < entity_count; e ++) {
-                ecs_component_record_t *cr_t = flecs_traversable_target_cr(
-                    world, entities[e]);
-                if (cr_t) {
-                    flecs_emit_propagate_invalidate_tables(world, cr_t);
-                }
+            ecs_table_t *table = elem->table;
+            if (table->_->traversable_count) {
+                flecs_emit_propagate_invalidate(
+                    world, table, 0, ecs_table_count(table));
             }
         }
     }
@@ -572,7 +548,7 @@ void flecs_emit_propagate_invalidate(
     }
 }
 
-static void flecs_propagate_entities(
+static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -586,6 +562,20 @@ static void flecs_propagate_entities(
         return;
     }
 
+    int32_t i;
+    for (i = 0; i < ider_count; i ++) {
+        ecs_event_id_record_t *ider = iders[i];
+        if (ecs_map_is_init(&ider->up) || ecs_map_is_init(&ider->self_up) ||
+            ecs_map_is_init(&ider->up_notify))
+        {
+            break;
+        }
+    }
+
+    if (i == ider_count) {
+        return;
+    }
+
     ecs_entity_t old_src = it->sources[0];
     ecs_table_t *old_table = it->table;
     ecs_table_t *old_other_table = it->other_table;
@@ -593,7 +583,6 @@ static void flecs_propagate_entities(
     int32_t old_count = it->count;
     int32_t old_offset = it->offset;
 
-    int32_t i;
     for (i = 0; i < count; i ++) {
         ecs_component_record_t *cr_t = flecs_traversable_target_cr(
             world, entities[i]);
@@ -668,20 +657,11 @@ static void flecs_emit_forward_id(
 
     for (ider_i = 0; ider_i < ider_count; ider_i ++) {
         ecs_event_id_record_t *ider = iders[ider_i];
-
-        /* This path skips up notify observers, so when the id has nothing but
-         * up notify observers there is nothing to walk the maps for. */
-        if (ider->observer_count == ider->up_notify_count) {
-            continue;
-        }
-
-        flecs_observers_invoke_skip_up_notify(
-            world, &ider->up, it, table, trav);
+        flecs_observers_invoke(world, &ider->up, it, table, trav);
 
         /* Owned takes precedence */
         if (!owned) {
-            flecs_observers_invoke_skip_up_notify(
-                world, &ider->self_up, it, table, trav);
+            flecs_observers_invoke(world, &ider->self_up, it, table, trav);
         }
     }
 
@@ -856,14 +836,6 @@ static void flecs_emit_forward(
                 const ecs_table_record_t *tr = elem->tr;
                 ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
                 ecs_component_record_t *rc_cr = tr->hdr.cr;
-                ecs_record_t *r = elem->record;
-
-                ecs_assert(rc_cr->id == elem->id, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(flecs_entities_get(world, elem->src) == r,
-                    ECS_INTERNAL_ERROR, NULL);
-                ecs_dbg_assert(r->table == elem->table, ECS_INTERNAL_ERROR, NULL);
-                (void)r;
 
                 /* If entities already have the component, don't propagate */
                 if (flecs_component_get_table(rc_cr, it->table)) {
@@ -873,11 +845,13 @@ static void flecs_emit_forward(
                 ecs_event_id_record_t *iders[5] = {0};
                 int32_t ider_count = flecs_event_observers_get(
                     er, rc_cr->id, iders);
+                if (!ider_count) {
+                    continue;
+                }
 
                 it->ids[0] = rc_cr->id;
                 it->event_id = rc_cr->id;
                 it->trs[0] = tr;
-                ECS_CONST_CAST(int16_t*, it->columns)[0] = tr ? tr->column : -1;
                 ECS_CONST_CAST(int32_t*, it->sizes)[0] = 0;
                 if (rc_cr->type_info) {
                     ECS_CONST_CAST(int32_t*, it->sizes)[0] = 
@@ -1216,7 +1190,7 @@ repeat_event:
 
             const EcsParent *parents = ecs_table_get_column(table,
                 table->component_map[ecs_id(EcsParent)] - 1, it.offset);
-            int32_t pcount = desc->count;
+            int32_t pcount = count;
             pdesc.count = 1;
             for (int32_t p = 0; p < pcount; p ++) {
                 ecs_entity_t parent = parents[p].value;

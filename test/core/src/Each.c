@@ -608,3 +608,108 @@ void Each_each_dont_fragment_empty(void) {
 
     ecs_fini(world);
 }
+
+void Each_each_rel_wildcard_w_dont_fragment_component_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair_second(world, e, Rel, Position, {10, 20});
+
+    ecs_iter_t it = ecs_each_pair(world, Rel, EcsWildcard);
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(Rel, ecs_id(Position)), ecs_field_id(&it, 0));
+    test_bool(false, ecs_iter_next(&it));
+
+    ecs_fini(world);
+}
+
+void Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_set_pair_second(world, e2, Rel, Position, {10, 20});
+
+    ecs_iter_t it = ecs_each_pair(world, Rel, EcsWildcard);
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_pair(Rel, TgtA), ecs_field_id(&it, 0));
+
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, ecs_id(Position)), ecs_field_id(&it, 0));
+
+    test_bool(false, ecs_iter_next(&it));
+
+    test_int(ecs_count_id(world, ecs_pair(Rel, EcsWildcard)), 2);
+
+    ecs_fini(world);
+}
+
+void Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_set_pair_second(world, e1, Rel, Velocity, {1, 2});
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, TgtA);
+
+    ecs_iter_t it = ecs_each_pair(world, Rel, EcsWildcard);
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_pair(Rel, ecs_id(Velocity)), ecs_field_id(&it, 0));
+
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, TgtA), ecs_field_id(&it, 0));
+
+    test_bool(false, ecs_iter_next(&it));
+
+    test_int(ecs_count_id(world, ecs_pair(Rel, EcsWildcard)), 2);
+
+    ecs_fini(world);
+}
+
+void Each_each_any_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, TgtB);
+
+    ecs_iter_t it = ecs_each_id(world, ecs_pair(Rel, EcsAny));
+    test_bool(true, ecs_each_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e1);
+    test_bool(true, ecs_each_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e2);
+    test_bool(false, ecs_each_next(&it));
+
+    ecs_fini(world);
+}

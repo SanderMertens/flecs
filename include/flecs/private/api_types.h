@@ -139,7 +139,6 @@ typedef struct ecs_query_op_profile_t {
 /* Trivial query iterator context. */
 typedef struct ecs_query_trivial_ctx_t {
     ecs_table_cache_iter_t it;
-    const ecs_table_record_t *tr;
     int32_t start_from;
     int32_t first_to_eval;
 } ecs_query_trivial_ctx_t;
@@ -168,6 +167,7 @@ typedef struct ecs_query_iter_t {
     int32_t cur, all_cur;                     /* Indices into tables and all_tables. */
     bool iter_single_group;
 #endif
+    ecs_component_record_t **cr_cache;        /* Component records, indexed by field. */
     ecs_query_trivial_ctx_t trivial;           /* Uncached trivial iterator state. */
 } ecs_query_iter_t;
 

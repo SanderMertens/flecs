@@ -10,15 +10,19 @@ typedef struct ecs_query_impl_t ecs_query_impl_t;
 
 #define flecs_query_impl(query) (ECS_CONST_CAST(ecs_query_impl_t*, query))
 
+#define EcsThisName             "this"
+
 #ifdef FLECS_QUERY_PLANS
+
+#if FLECS_QUERY_VARIABLE_COUNT_MAX > 64
+#error "FLECS_QUERY_VARIABLE_COUNT_MAX must not exceed 64"
+#endif
 
 typedef uint8_t ecs_var_id_t;
 typedef int16_t ecs_query_lbl_t;
 typedef ecs_flags64_t ecs_write_flags_t;
 
-#define EcsQueryMaxVarCount     (64)
 #define EcsVarNone              ((ecs_var_id_t)-1)
-#define EcsThisName             "this"
 
 /* -- Variable types -- */
 typedef enum {
@@ -53,6 +57,7 @@ typedef enum {
     EcsQueryTriv,           /* Trivial search (batches multiple terms) */
     EcsQueryCache,          /* Cached search */
     EcsQueryIsCache,        /* Cached search for queries that are entirely cached */
+    EcsQueryCacheDontFragment, /* Cached search, then DontFragment pairs for (R, *) term */
     EcsQueryUp,             /* Up traversal */
     EcsQuerySelfUp,         /* Self|up traversal */
     EcsQueryWith,           /* Match id against fixed or variable source */
@@ -71,6 +76,7 @@ typedef enum {
     EcsQueryOptional,       /* Optional operator */
     EcsQueryIfVar,          /* Conditional execution on whether variable is set */
     EcsQueryIfSet,          /* Conditional execution on whether term is set */
+    EcsQueryIfDontFragment, /* Conditional execution on whether cache yields DontFragment pairs */
     EcsQueryNot,            /* Sets iterator state after term was not matched */
     EcsQueryEnd,            /* End of control flow block */
     EcsQueryPredEq,         /* Test if variable is equal to, or assign if not set */
@@ -192,6 +198,11 @@ typedef struct {
     int32_t prev_cur;
 } ecs_query_sparse_ctx_t;
 
+typedef struct {
+    ecs_query_sparse_ctx_t sparse;
+    bool dont_fragment;
+} ecs_query_cache_df_ctx_t;
+
 typedef enum ecs_query_tree_iter_state_t {
     EcsQueryTreeIterNext = 1,
     EcsQueryTreeIterTables = 2,
@@ -256,13 +267,6 @@ typedef struct {
     int32_t row;
     int32_t end;
     ecs_id_t matched;
-
-    /* If the queried-for component is a ChildOf pair that uses the non-fragmenting
-     * ChildOf storage, iterate the ordered children vector instead of tables with
-     * ChildOf pairs as roots for the down cache. */
-    ecs_entity_t *entities;
-    int32_t entities_cur;
-    int32_t entities_count;
 
     ecs_trav_down_t *down;
     int32_t cache_elem;
@@ -365,7 +369,6 @@ typedef struct {
 /* Control flow context */
 typedef struct {
     ecs_query_lbl_t op_index;
-    ecs_id_t field_id;
     bool is_set;
 } ecs_query_ctrl_ctx_t;
 
@@ -383,7 +386,7 @@ typedef struct {
 typedef struct {
     ecs_query_table_iter_ctx_t and_;
     ecs_entity_t type_id;
-    ecs_type_t *type;
+    ecs_table_t *table;
     int32_t first_id_index;
     int32_t cur_id_index;
 } ecs_query_xfrom_ctx_t;
@@ -427,6 +430,7 @@ typedef struct ecs_query_op_ctx_t {
         ecs_query_membereq_ctx_t membereq;
         ecs_query_toggle_ctx_t toggle;
         ecs_query_sparse_ctx_t sparse;
+        ecs_query_cache_df_ctx_t cache_df;
         ecs_query_tree_ctx_t tree;
         ecs_query_tree_pre_ctx_t tree_pre;
         ecs_query_tree_up_ctx_t tree_up;
@@ -442,8 +446,6 @@ typedef struct {
     ecs_query_lbl_t lbl_cond_eval;
     ecs_write_flags_t written_or; /* Written flags at start of or chain */
     ecs_write_flags_t cond_written_or; /* Cond written flags at start of or chain */
-    ecs_query_ref_t src_or;  /* Source for terms in current or chain */
-    bool src_written_or; /* Was src populated before OR chain */
     bool in_or; /* Whether we're in an or chain */
 } ecs_query_compile_ctrlflow_t;
 
@@ -516,9 +518,6 @@ struct ecs_query_impl_t {
 
     /* Query cache */
     struct ecs_query_cache_t *cache; /* Cache, if query contains cached terms */
-
-    /* Component record cache */
-    ecs_component_record_t **cr_cache;
 
     /* User context */
     ecs_ctx_free_t ctx_free;         /* Callback to free ctx */
