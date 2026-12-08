@@ -1140,7 +1140,8 @@ static int flecs_query_finalize_terms(
             }
         }
 
-        const ecs_type_info_t *ti = cr ? cr->type_info : ecs_get_type_info(world, term->id);
+        const ecs_type_info_t *ti = term->oper >= EcsAndFrom ? NULL :
+            cr ? cr->type_info : ecs_get_type_info(world, term->id);
         bool other_type = false;
 #ifdef FLECS_QUERY_PLANS
         if (term->flags_ & EcsTermIsOr) {

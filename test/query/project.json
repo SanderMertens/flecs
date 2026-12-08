@@ -186,7 +186,10 @@
                 "validate_oneof_invalid_target_w_terms",
                 "validate_value_pair_wildcard_target",
                 "validate_value_pair_any_target",
-                "validate_or_different_types_component_tag"
+                "validate_or_different_types_component_tag",
+                "validate_and_from_component",
+                "validate_or_from_component",
+                "validate_not_from_component"
             ]
         }, {
             "id": "Parser",

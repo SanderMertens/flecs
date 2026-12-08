@@ -688,7 +688,8 @@
                 "component_endpoint_errors",
                 "shell_script_sync_deleted_component",
                 "query_or_component_then_tag",
-                "shell_input_state_removed"
+                "shell_input_state_removed",
+                "query_and_from_component"
             ]
         }, {
             "id": "Metrics",

@@ -639,6 +639,7 @@ void Rest_component_endpoint_errors(void);
 void Rest_shell_script_sync_deleted_component(void);
 void Rest_query_or_component_then_tag(void);
 void Rest_shell_input_state_removed(void);
+void Rest_query_and_from_component(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3115,6 +3116,10 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_input_state_removed",
         Rest_shell_input_state_removed
+    },
+    {
+        "query_and_from_component",
+        Rest_query_and_from_component
     }
 };
 
@@ -3599,7 +3604,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        94,
+        95,
         Rest_testcases
     },
     {
