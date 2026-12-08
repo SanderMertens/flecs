@@ -358,8 +358,12 @@ static void flecs_command_script_get(
 
     value->script = owner;
 
+    const char *member = argc > 2 ? flecs_command_arg(argv, 2, char*) : NULL;
     ecs_script_component_source_t src;
-    if (!ecs_script_component_source(s->script, e, id, &src)) {
+    bool found = member && member[0] ?
+        ecs_script_member_source(s->script, e, id, member, &src) :
+        ecs_script_component_source(s->script, e, id, &src);
+    if (!found) {
         ecs_script_source_t entity_src;
         if (ecs_script_entity_source(s->script, e, &entity_src)) {
             value->template_ = entity_src.template_;
@@ -793,6 +797,62 @@ static void flecs_command_script_set(
     ecs_os_free(new_code);
 }
 
+static void flecs_command_script_set_member(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_world_t *world = ctx->world;
+    ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
+    ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
+    const char *member = flecs_command_arg(argv, 2, char*);
+    const char *expr = flecs_command_arg(argv, 3, char*);
+    ecs_entity_t owner = 0;
+    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    if (!s) {
+        return;
+    }
+
+    ecs_script_source_t src = {0};
+    ecs_script_entity_source(s->script, e, &src);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    int r = ecs_script_edits_set_member(
+        edits, e, id, member ? member : "", expr ? expr : "");
+    char *new_code = flecs_command_edits_apply(ctx, edits, r);
+    if (!new_code) {
+        return;
+    }
+
+    char *old_code = ecs_os_strdup(s->code ? s->code : "");
+    int32_t line = flecs_command_first_diff_line(old_code, new_code);
+    if (!line) {
+        line = src.line;
+    }
+
+    /* A value that does not evaluate leaves the script as it was */
+    if (ecs_script_update(world, owner, 0, new_code)) {
+        ecs_script_update(world, owner, 0, old_code);
+        flecs_command_err(ctx, "cannot set member '%s' to '%s'",
+            member ? member : "", expr ? expr : "");
+    } else {
+        ecs_vec_t lines;
+        ecs_vec_init_t(NULL, &lines, ecs_shell_script_line_t, 0);
+        flecs_command_lines_append(&lines, new_code, line, line);
+        if (ecs_vec_count(&lines)) {
+            *(ecs_shell_script_line_t*)result->ptr =
+                ecs_vec_first_t(&lines, ecs_shell_script_line_t)[0];
+        }
+
+        ecs_vec_fini_t(NULL, &lines, ecs_shell_script_line_t);
+    }
+
+    ecs_os_free(old_code);
+    ecs_os_free(new_code);
+}
+
 static void flecs_command_script_remove(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -1016,7 +1076,17 @@ void flecs_command_script_import(
             "Value a component has in the script that declares the entity, "
             "and whether it is written with literals only", {
             { "entity", entity_t, false, "Entity" },
-            { "component", id_t, false, "Component" }}},
+            { "component", id_t, false, "Component" },
+            { "member", string_t, true,
+                "Member path, for the text of one member" }}},
+        { "script_set_member", flecs_command_script_set_member,
+            ecs_id(ecs_shell_script_line_t),
+            "Set a member of a component in the script that declares the "
+            "entity, leaving its other members as they are written", {
+            { "entity", entity_t, false, "Entity, $ for singleton" },
+            { "component", id_t, false, "Component" },
+            { "member", string_t, false, "Member path, such as color.r" },
+            { "value", string_t, false, "Value" }}},
         { "script_source", flecs_command_script_source, string_t,
             "Code of the statement that declares an entity, without its "
             "indentation", {

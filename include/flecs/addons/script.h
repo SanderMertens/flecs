@@ -581,6 +581,29 @@ bool ecs_script_component_source(
     ecs_id_t component,
     ecs_script_component_source_t *source);
 
+/** Find the text a script writes for a member of a component of an entity.
+ * The member is a path in the value of the component, such as color.r or
+ * interval[2]. The returned source is that of the member alone, so that
+ * ecs_script_component_source_t::constant tells whether this member is written
+ * with literals, whatever the other members are computed from. When the value
+ * of the component is not written as an initializer, the source is that of the
+ * whole value.
+ *
+ * @param script The script.
+ * @param entity The entity.
+ * @param component The component.
+ * @param member The member path.
+ * @param source Out parameter with the source location (optional).
+ * @return True if the script writes the member, false if it does not.
+ */
+FLECS_API
+bool ecs_script_member_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *member,
+    ecs_script_component_source_t *source);
+
 /** Find the managed script that declares an entity.
  * This operation returns the entity of the managed script (see ecs_script())
  * whose source code contains the statement that created the entity. The
@@ -732,6 +755,33 @@ int ecs_script_edits_set_expr(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,
     ecs_id_t component,
+    const char *expr);
+
+/** Set a member of a component of an entity from an expression string.
+ * Only the text of the member changes: the other members of the component keep
+ * the text they have, computed or not. A member the script does not write is
+ * added to the initializer of the component by name, and a component the
+ * script does not assign is added with only this member. The member is a path
+ * in the value of the component, such as color.r or interval[2]. The
+ * expression is not validated.
+ *
+ * The operation fails when the path is not a member of the component, or when
+ * the value of the component, or of a member on the path, is not written as an
+ * initializer.
+ *
+ * @param edits The edit set.
+ * @param entity The entity to edit.
+ * @param component The component to set.
+ * @param member The member path.
+ * @param expr The value expression (for example "10").
+ * @return Zero if success, non-zero if failed.
+ */
+FLECS_API
+int ecs_script_edits_set_member(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *member,
     const char *expr);
 
 /** Remove a component from an entity.

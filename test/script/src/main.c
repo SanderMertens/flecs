@@ -4584,6 +4584,10 @@ void Command_script_where(void);
 void Command_script_where_not_declared(void);
 void Command_script_get(void);
 void Command_script_get_not_declared(void);
+void Command_script_get_member(void);
+void Command_script_set_member(void);
+void Command_script_set_member_multiline(void);
+void Command_script_set_member_error(void);
 void Command_script_source(void);
 void Command_script_insert(void);
 void Command_script_insert_in_script(void);
@@ -23017,6 +23021,22 @@ bake_test_case Command_testcases[] = {
         Command_script_get_not_declared
     },
     {
+        "script_get_member",
+        Command_script_get_member
+    },
+    {
+        "script_set_member",
+        Command_script_set_member
+    },
+    {
+        "script_set_member_multiline",
+        Command_script_set_member_multiline
+    },
+    {
+        "script_set_member_error",
+        Command_script_set_member_error
+    },
+    {
         "script_source",
         Command_script_source
     },
@@ -25078,7 +25098,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        158,
+        162,
         Command_testcases
     },
     {

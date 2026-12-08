@@ -4804,3 +4804,258 @@ void Command_script_insert_error(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_get_member(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Nested(pos: Position, n: i32, v: i32[3], other: entity)"
+        LINE "const h = 2"
+        LINE "a { Nested: {pos: {1, h}, n: 3, other: a} }"
+        LINE "b { Nested: {{y: h + 1}, 4, [1, h, 3]} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Nested pos.x");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_int(v->line, 4);
+    test_str(v->value, "1");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested pos.y");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "h");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested pos");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "{1, h}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested n");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "3");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested other");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "a");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested v");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested pos.y");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "h + 1");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested pos.x");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested n");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "4");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested v[1]");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "h");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested v[2]");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "3");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_member(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Nested(pos: Position, n: i32, v: i32[3])"
+        LINE "const h = 2"
+        LINE "a { Nested: {pos: {1, h}, n: 3} }"
+        LINE "b { }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set_member a Nested pos.x 5");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_line_t *l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_int(l->line, 4);
+    test_str(l->text, "a { Nested: {pos: {5, h}, n: 3} }");
+    ecs_shell_result_fini(world, &r);
+
+    const float *f = ecs_get_id(world, ecs_lookup(world, "a"), ecs_lookup(world, "Nested"));
+    test_assert(f != NULL);
+    test_flt(f[0], 5);
+    test_flt(f[1], 2);
+
+    r = ecs_shell_run(world, session, "script_set_member a Nested n 7");
+    test_int(ecs_vec_count(&r.errors), 0);
+    l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_str(l->text, "a { Nested: {pos: {5, h}, n: 7} }");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session,
+        "script_set_member a Nested v \"[1, 2, 3]\"");
+    test_int(ecs_vec_count(&r.errors), 0);
+    l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_str(l->text, "a { Nested: {pos: {5, h}, n: 7, v: [1, 2, 3]} }");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_set_member a Nested v[1] 9");
+    test_int(ecs_vec_count(&r.errors), 0);
+    l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_str(l->text, "a { Nested: {pos: {5, h}, n: 7, v: [1, 9, 3]} }");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_set_member b Nested pos.y 4");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    f = ecs_get_id(world, ecs_lookup(world, "b"), ecs_lookup(world, "Nested"));
+    test_assert(f != NULL);
+    test_flt(f[0], 0);
+    test_flt(f[1], 4);
+    test_assert(strstr(ecs_get(world, s, EcsScript)->code,
+        "Nested: {pos: {y: 4}}") != NULL);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_member_multiline(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Nested(pos: Position, n: i32, flag: bool)"
+        LINE "a {"
+        LINE "  Nested: {"
+        LINE "    pos: {},"
+        LINE "    n: 3"
+        LINE "  }"
+        LINE "}"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set_member a Nested flag true");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_set_member a Nested pos.y 2");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Nested(pos: Position, n: i32, flag: bool)"
+        LINE "a {"
+        LINE "  Nested: {"
+        LINE "    pos: {y: 2},"
+        LINE "    n: 3,"
+        LINE "    flag: true"
+        LINE "  }"
+        LINE "}");
+
+    ecs_fini(world);
+}
+
+void Command_script_set_member_error(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    const char *code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "const p: Position = {1, 2}"
+        LINE "a { Position: {1, 2} }"
+        LINE "b { Position: p }";
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = code
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set_member a Position nope 5");
+    test_assert(ecs_vec_count(&r.errors) != 0);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_set_member b Position x 5");
+    test_assert(ecs_vec_count(&r.errors) != 0);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session,
+        "script_set_member a Position x \"not a number\"");
+    test_assert(ecs_vec_count(&r.errors) != 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code, code);
+    const float *f = ecs_get_id(world, ecs_lookup(world, "a"),
+        ecs_lookup(world, "Position"));
+    test_assert(f != NULL);
+    test_flt(f[0], 1);
+
+    ecs_fini(world);
+}

@@ -70126,6 +70126,318 @@ error:
     return false;
 }
 
+/* Test if a character is part of the name of a member. */
+static bool flecs_script_edit_is_member_char(
+    char c)
+{
+    return isalnum((unsigned char)c) || c == '_';
+}
+
+/* An element of an initializer: its name when it is written as name: value,
+ * and the text of its value. */
+typedef struct flecs_script_edit_elem_t {
+    const char *name;
+    int32_t name_len;
+    const char *expr;
+    const char *expr_end;
+} flecs_script_edit_elem_t;
+
+/* Where a member is, or would be, in the text of a value. */
+typedef struct flecs_script_edit_member_t {
+    const char *start;     /* Text of the member, when it is written */
+    const char *end;
+    const char *open;      /* Initializer the member is missing from */
+    const char *close;
+    const char *last_end;  /* End of its last element, NULL when it has none */
+    const char *rest;      /* The part of the path that is not written */
+} flecs_script_edit_member_t;
+
+static const char* flecs_script_edit_trim_end(
+    const char *pos,
+    const char *end)
+{
+    while (end > pos && isspace((unsigned char)end[-1])) {
+        end --;
+    }
+    return end;
+}
+
+/* Get the next element of an initializer. pos is after the opening bracket or
+ * after the previous element, end is the closing bracket. */
+static const char* flecs_script_edit_next_elem(
+    const char *pos,
+    const char *end,
+    flecs_script_edit_elem_t *elem)
+{
+    pos = flecs_script_edit_skip_ws(pos, end);
+    if (pos < end && pos[0] == ',') {
+        pos = flecs_script_edit_skip_ws(pos + 1, end);
+    }
+
+    if (pos >= end) {
+        return NULL;
+    }
+
+    elem->name = NULL;
+    elem->name_len = 0;
+    if (isalpha((unsigned char)pos[0]) || pos[0] == '_') {
+        const char *cur = pos;
+        while (cur < end && flecs_script_edit_is_member_char(cur[0])) {
+            cur ++;
+        }
+
+        const char *next = flecs_script_edit_skip_ws(cur, end);
+        if (next < end && next[0] == ':' &&
+            ((next + 1) >= end || next[1] != ':'))
+        {
+            elem->name = pos;
+            elem->name_len = flecs_ito(int32_t, cur - pos);
+            pos = flecs_script_edit_skip_ws(next + 1, end);
+        }
+    }
+
+    elem->expr = pos;
+    int32_t depth = 0;
+    while (pos < end && (depth || pos[0] != ',')) {
+        char c = pos[0];
+        if (c == '"' || c == '`') {
+            pos ++;
+            while (pos < end && pos[0] != c) {
+                if (pos[0] == '\\' && (pos + 1) < end) {
+                    pos ++;
+                }
+                pos ++;
+            }
+        } else if (c == '{' || c == '[' || c == '(') {
+            depth ++;
+        } else if (c == '}' || c == ']' || c == ')') {
+            depth --;
+        }
+        pos ++;
+    }
+
+    if (pos > end) {
+        pos = end;
+    }
+
+    elem->expr_end = flecs_script_edit_trim_end(elem->expr, pos);
+
+    return pos;
+}
+
+/* Get the index of a member of a struct by name, -1 if it has none. */
+static int32_t flecs_script_edit_member_index(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    const char *name,
+    int32_t len,
+    ecs_entity_t *member_type)
+{
+    const EcsStruct *st = type ? ecs_get(world, type, EcsStruct) : NULL;
+    if (!st) {
+        return -1;
+    }
+
+    ecs_member_t *members = ecs_vec_first(&st->members);
+    int32_t i, count = ecs_vec_count(&st->members);
+    for (i = 0; i < count; i ++) {
+        if (ecs_os_strlen(members[i].name) == len &&
+            !ecs_os_strncmp(members[i].name, name, len))
+        {
+            if (member_type) {
+                member_type[0] = members[i].type;
+            }
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+/* Find a member in the text of a value by its path, such as color.r or
+ * interval[2]. Returns 0 when the member is written, 1 when it is not, in
+ * which case the initializer it is missing from is returned, and -1 when the
+ * path is not a member of the type or the value, or a value on the path, is
+ * not written as an initializer. */
+static int flecs_script_edit_member_find(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    const char *pos,
+    const char *end,
+    const char *path,
+    flecs_script_edit_member_t *out)
+{
+    ecs_os_zeromem(out);
+
+    while (true) {
+        pos = flecs_script_edit_skip_ws(pos, end);
+        end = flecs_script_edit_trim_end(pos, end);
+        if (!path[0]) {
+            out->start = pos;
+            out->end = end;
+            return 0;
+        }
+
+        if (pos >= end || (pos[0] != '{' && pos[0] != '[' && pos[0] != '(')) {
+            return -1;
+        }
+
+        char close = pos[0] == '{' ? '}' : pos[0] == '[' ? ']' : ')';
+        if (end[-1] != close) {
+            return -1;
+        }
+
+        int32_t target = -1;
+        ecs_entity_t next_type = type;
+        const char *next_path;
+        if (path[0] == '[') {
+            char *num_end = NULL;
+            long index = strtol(path + 1, &num_end, 10);
+            if (num_end == path + 1 || num_end[0] != ']' || index < 0) {
+                return -1;
+            }
+
+            const EcsArray *array = type ? ecs_get(world, type, EcsArray) : NULL;
+            if (array) {
+                next_type = array->type;
+            }
+            target = flecs_ito(int32_t, index);
+            next_path = num_end + 1;
+        } else {
+            const char *name_end = path;
+            while (flecs_script_edit_is_member_char(name_end[0])) {
+                name_end ++;
+            }
+
+            target = flecs_script_edit_member_index(world, type, path,
+                flecs_ito(int32_t, name_end - path), &next_type);
+            if (target == -1) {
+                return -1;
+            }
+            next_path = name_end;
+        }
+
+        if (next_path[0] == '.') {
+            next_path ++;
+        }
+
+        flecs_script_edit_elem_t elem, found = {0};
+        const char *cur = pos + 1, *body_end = end - 1, *last_end = NULL;
+        int32_t index = 0;
+        bool match = false;
+        while (!match &&
+            (cur = flecs_script_edit_next_elem(cur, body_end, &elem)))
+        {
+            if (elem.name) {
+                index = flecs_script_edit_member_index(
+                    world, type, elem.name, elem.name_len, NULL);
+            }
+
+            match = index == target;
+            found = elem;
+            last_end = elem.expr_end;
+            index ++;
+        }
+
+        if (!match) {
+            while (cur &&
+                (cur = flecs_script_edit_next_elem(cur, body_end, &elem)))
+            {
+                last_end = elem.expr_end;
+            }
+
+            out->open = pos;
+            out->close = body_end;
+            out->last_end = last_end;
+            out->rest = path;
+            return 1;
+        }
+
+        pos = found.expr;
+        end = found.expr_end;
+        path = next_path;
+        type = next_type;
+    }
+}
+
+/* Find the text of the value a script assigns to a component. */
+static bool flecs_script_edit_component_value(
+    ecs_script_impl_t *impl,
+    ecs_script_entity_t *node,
+    ecs_id_t component,
+    const char **pos_out,
+    const char **end_out)
+{
+    ecs_script_node_t *stmt = flecs_script_edit_find_stmt(node, component);
+    if (!stmt || stmt->kind != EcsAstComponent) {
+        return false;
+    }
+
+    ecs_script_component_t *c = (ecs_script_component_t*)stmt;
+    if (!c->value_pos || !c->value_end || c->value_pos < impl->pub.code ||
+        c->value_end <= c->value_pos)
+    {
+        return false;
+    }
+
+    pos_out[0] = c->value_pos;
+    end_out[0] = c->value_end;
+
+    return true;
+}
+
+bool ecs_script_member_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *member,
+    ecs_script_component_source_t *source)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(member != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    ecs_script_impl_t *impl = flecs_script_impl(
+        ECS_CONST_CAST(ecs_script_t*, script));
+
+    ecs_script_component_source_t component_source;
+    if (!ecs_script_component_source(
+        script, entity, component, &component_source))
+    {
+        return false;
+    }
+
+    ecs_entity_t template_entity = 0;
+    ecs_script_entity_t *node = flecs_script_edit_find_w_template(
+        impl, entity, &template_entity);
+    const char *pos, *end;
+    if (!node || !flecs_script_edit_component_value(
+        impl, node, component, &pos, &end))
+    {
+        return false;
+    }
+
+    flecs_script_edit_member_t m;
+    int r = flecs_script_edit_member_find(script->world,
+        ecs_get_typeid(script->world, component), pos, end, member, &m);
+    if (r == 1) {
+        return false;
+    }
+
+    if (source) {
+        source[0] = component_source;
+        if (!r) {
+            source->offset = flecs_ito(int32_t, m.start - script->code);
+            source->length = flecs_ito(int32_t, m.end - m.start);
+            source->constant = flecs_script_edit_text_is_literal(
+                impl, m.start, m.end);
+        }
+    }
+
+    return true;
+error:
+    return false;
+}
+
 static char* flecs_script_edit_entity_name(
     ecs_script_impl_t *impl,
     const ecs_vec_t *scopes,
@@ -70793,6 +71105,135 @@ int ecs_script_edits_set_expr(
 {
     ecs_check(expr != NULL, ECS_INVALID_PARAMETER, NULL);
     return flecs_script_edit_set_text(edits, entity, component, NULL, expr);
+error:
+    return -1;
+}
+
+int ecs_script_edits_set_member(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *member,
+    const char *expr)
+{
+    ecs_check(edits != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(member != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(expr != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    ecs_script_t *script = edits->script;
+    ecs_script_impl_t *impl = flecs_script_impl(script);
+    ecs_world_t *world = script->world;
+    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    if (!node) {
+        return -1;
+    }
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    const char *pos = NULL, *end = NULL;
+    flecs_script_edit_member_t m = {0};
+    int r = 1;
+    if (flecs_script_edit_component_value(impl, node, component, &pos, &end)) {
+        pos = flecs_script_edit_skip_ws(pos, end);
+        r = flecs_script_edit_member_find(world,
+            ecs_get_typeid(world, component), pos, end, member, &m);
+    } else {
+        m.rest = member;
+    }
+
+    if (r == -1 || (r == 1 && strchr(m.rest, '['))) {
+        char *idstr = ecs_id_str(world, component);
+        ecs_err("cannot set member '%s' of '%s' in script '%s'",
+            member, idstr ? idstr : "?", script->name);
+        ecs_os_free(idstr);
+        return -1;
+    }
+
+    if (!r) {
+        ecs_strbuf_appendstrn(&buf, pos, flecs_ito(int32_t, m.start - pos));
+        ecs_strbuf_appendstr(&buf, expr);
+        ecs_strbuf_appendstrn(&buf, m.end, flecs_ito(int32_t, end - m.end));
+    } else {
+        /* Write the part of the path that is missing as nested initializers */
+        ecs_strbuf_t elem = ECS_STRBUF_INIT;
+        const char *rest = m.rest;
+        int32_t depth = 0;
+        while (rest[0]) {
+            const char *name_end = rest;
+            while (name_end[0] && name_end[0] != '.') {
+                name_end ++;
+            }
+
+            ecs_strbuf_appendstrn(&elem, rest,
+                flecs_ito(int32_t, name_end - rest));
+            ecs_strbuf_appendlit(&elem, ": ");
+            rest = name_end;
+            if (rest[0] == '.') {
+                ecs_strbuf_appendlit(&elem, "{");
+                depth ++;
+                rest ++;
+            }
+        }
+
+        ecs_strbuf_appendstr(&elem, expr);
+        while (depth --) {
+            ecs_strbuf_appendlit(&elem, "}");
+        }
+
+        char *elem_str = ecs_strbuf_get(&elem);
+        if (!m.open) {
+            ecs_strbuf_appendlit(&buf, "{");
+            ecs_strbuf_appendstr(&buf, elem_str);
+            ecs_strbuf_appendlit(&buf, "}");
+        } else if (!m.last_end) {
+            ecs_strbuf_appendstrn(&buf, pos,
+                flecs_ito(int32_t, m.open + 1 - pos));
+            ecs_strbuf_appendstr(&buf, elem_str);
+            ecs_strbuf_appendstrn(&buf, m.close,
+                flecs_ito(int32_t, end - m.close));
+        } else {
+            /* Follow the layout of the initializer: an element on a line of
+             * its own gets a line of its own */
+            const char *line = m.last_end, *first = m.open + 1;
+            bool multiline = false;
+            while (first < m.last_end && isspace((unsigned char)first[0])) {
+                multiline = multiline || first[0] == '\n';
+                first ++;
+            }
+
+            ecs_strbuf_appendstrn(&buf, pos,
+                flecs_ito(int32_t, m.last_end - pos));
+            ecs_strbuf_appendlit(&buf, ",");
+            if (multiline) {
+                while (line > script->code && line[-1] != '\n') {
+                    line --;
+                }
+
+                const char *indent_end = line;
+                while (indent_end[0] == ' ' || indent_end[0] == '\t') {
+                    indent_end ++;
+                }
+
+                ecs_strbuf_appendlit(&buf, "\n");
+                ecs_strbuf_appendstrn(&buf, line,
+                    flecs_ito(int32_t, indent_end - line));
+            } else {
+                ecs_strbuf_appendlit(&buf, " ");
+            }
+
+            ecs_strbuf_appendstr(&buf, elem_str);
+            ecs_strbuf_appendstrn(&buf, m.last_end,
+                flecs_ito(int32_t, end - m.last_end));
+        }
+
+        ecs_os_free(elem_str);
+    }
+
+    char *value = ecs_strbuf_get(&buf);
+    int result = flecs_script_edit_set_text(
+        edits, entity, component, NULL, value);
+    ecs_os_free(value);
+
+    return result;
 error:
     return -1;
 }
@@ -130459,8 +130900,12 @@ static void flecs_command_script_get(
 
     value->script = owner;
 
+    const char *member = argc > 2 ? flecs_command_arg(argv, 2, char*) : NULL;
     ecs_script_component_source_t src;
-    if (!ecs_script_component_source(s->script, e, id, &src)) {
+    bool found = member && member[0] ?
+        ecs_script_member_source(s->script, e, id, member, &src) :
+        ecs_script_component_source(s->script, e, id, &src);
+    if (!found) {
         ecs_script_source_t entity_src;
         if (ecs_script_entity_source(s->script, e, &entity_src)) {
             value->template_ = entity_src.template_;
@@ -130894,6 +131339,62 @@ static void flecs_command_script_set(
     ecs_os_free(new_code);
 }
 
+static void flecs_command_script_set_member(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_world_t *world = ctx->world;
+    ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
+    ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
+    const char *member = flecs_command_arg(argv, 2, char*);
+    const char *expr = flecs_command_arg(argv, 3, char*);
+    ecs_entity_t owner = 0;
+    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    if (!s) {
+        return;
+    }
+
+    ecs_script_source_t src = {0};
+    ecs_script_entity_source(s->script, e, &src);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    int r = ecs_script_edits_set_member(
+        edits, e, id, member ? member : "", expr ? expr : "");
+    char *new_code = flecs_command_edits_apply(ctx, edits, r);
+    if (!new_code) {
+        return;
+    }
+
+    char *old_code = ecs_os_strdup(s->code ? s->code : "");
+    int32_t line = flecs_command_first_diff_line(old_code, new_code);
+    if (!line) {
+        line = src.line;
+    }
+
+    /* A value that does not evaluate leaves the script as it was */
+    if (ecs_script_update(world, owner, 0, new_code)) {
+        ecs_script_update(world, owner, 0, old_code);
+        flecs_command_err(ctx, "cannot set member '%s' to '%s'",
+            member ? member : "", expr ? expr : "");
+    } else {
+        ecs_vec_t lines;
+        ecs_vec_init_t(NULL, &lines, ecs_shell_script_line_t, 0);
+        flecs_command_lines_append(&lines, new_code, line, line);
+        if (ecs_vec_count(&lines)) {
+            *(ecs_shell_script_line_t*)result->ptr =
+                ecs_vec_first_t(&lines, ecs_shell_script_line_t)[0];
+        }
+
+        ecs_vec_fini_t(NULL, &lines, ecs_shell_script_line_t);
+    }
+
+    ecs_os_free(old_code);
+    ecs_os_free(new_code);
+}
+
 static void flecs_command_script_remove(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -131117,7 +131618,17 @@ void flecs_command_script_import(
             "Value a component has in the script that declares the entity, "
             "and whether it is written with literals only", {
             { "entity", entity_t, false, "Entity" },
-            { "component", id_t, false, "Component" }}},
+            { "component", id_t, false, "Component" },
+            { "member", string_t, true,
+                "Member path, for the text of one member" }}},
+        { "script_set_member", flecs_command_script_set_member,
+            ecs_id(ecs_shell_script_line_t),
+            "Set a member of a component in the script that declares the "
+            "entity, leaving its other members as they are written", {
+            { "entity", entity_t, false, "Entity, $ for singleton" },
+            { "component", id_t, false, "Component" },
+            { "member", string_t, false, "Member path, such as color.r" },
+            { "value", string_t, false, "Value" }}},
         { "script_source", flecs_command_script_source, string_t,
             "Code of the statement that declares an entity, without its "
             "indentation", {
