@@ -15691,3 +15691,26 @@ void Expr_error_empty_initializer_type_wo_type_info(void) {
 
     ecs_fini(world);
 }
+
+void Expr_equality_on_custom_primitive(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(eq: bool, neq: bool)"
+    LINE "primitive MyInt(kind: I32)"
+    LINE "const x: MyInt = 1"
+    LINE "const y: MyInt = 2"
+    LINE "e { Result: {x == x, x != y} }";
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(result != 0);
+    test_assert(e != 0);
+    const bool *r = ecs_get_id(world, e, result);
+    test_assert(r != NULL);
+    test_bool(r[0], true);
+    test_bool(r[1], true);
+
+    ecs_fini(world);
+}

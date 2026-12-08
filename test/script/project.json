@@ -2883,7 +2883,8 @@
                 "error_copy_non_copyable_component",
                 "error_copy_non_copyable_lambda_or_match_result",
                 "error_cast_to_type_wo_reflection",
-                "error_empty_initializer_type_wo_type_info"
+                "error_empty_initializer_type_wo_type_info",
+                "equality_on_custom_primitive"
             ]
         }, {
             "id": "ExprAst",
