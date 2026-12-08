@@ -4695,3 +4695,112 @@ void Command_script_source(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_insert(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "template Tower { }"
+        LINE "parent {"
+        LINE "  child {"
+        LINE "    Position: {1, 2}"
+        LINE "  }"
+        LINE "  Tower other()"
+        LINE "}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_insert parent.child \"leaf {\\n  Position: {3, 4}\\n}\"");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_int(*(int32_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, 6);
+    ecs_shell_result_fini(world, &r);
+    test_assert(ecs_lookup(world, "parent.child.leaf") != 0);
+
+    r = ecs_shell_run(world, session,
+        "script_insert parent.other \"Position: {5, 6}\"");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "template Tower { }"
+        LINE "parent {"
+        LINE "  child {"
+        LINE "    Position: {1, 2}"
+        LINE "    leaf {"
+        LINE "      Position: {3, 4}"
+        LINE "    }"
+        LINE "  }"
+        LINE "  Tower other() {"
+        LINE "    Position: {5, 6}"
+        LINE "  }"
+        LINE "}");
+
+    ecs_fini(world);
+}
+
+void Command_script_insert_in_script(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "a { }"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_insert s \"b {\\n  c { }\\n}\"");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_lookup(world, "a") != 0);
+    test_assert(ecs_lookup(world, "b.c") != 0);
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "a { }"
+        LINE ""
+        LINE "b {"
+        LINE "  c { }"
+        LINE "}"
+        LINE "");
+
+    ecs_fini(world);
+}
+
+void Command_script_insert_error(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "a {"
+        LINE "  b { }"
+        LINE "}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_log_set_level(-4);
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_insert a \"Missing: {1}\"");
+    ecs_log_set_level(-1);
+    test_assert(ecs_vec_count(&r.errors) != 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_lookup(world, "a.b") != 0);
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "a {"
+        LINE "  b { }"
+        LINE "}");
+
+    ecs_fini(world);
+}

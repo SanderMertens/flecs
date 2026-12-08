@@ -17338,6 +17338,16 @@ typedef struct ecs_shell_script_location_t {
     char *statement;         /**< First line of the statement. */
 } ecs_shell_script_location_t;
 
+/** Value a script assigns to a component, returned by script_get. */
+typedef struct ecs_shell_script_value_t {
+    ecs_entity_t script;     /**< Script that declares the entity, 0 if none. */
+    bool declared;           /**< Whether the script assigns the component. */
+    bool constant;           /**< Whether the value is written with literals only. */
+    int32_t line;            /**< Line of the statement (1 based). */
+    ecs_entity_t template_;  /**< Template that declares the statement, if any. */
+    char *value;             /**< The value as written in the script. */
+} ecs_shell_script_value_t;
+
 /** Script error, returned by script_errors. */
 typedef struct ecs_shell_script_error_t {
     ecs_entity_t script;     /**< Script entity. */
@@ -18567,6 +18577,43 @@ bool ecs_script_entity_source(
     const ecs_script_t *script,
     ecs_entity_t entity,
     ecs_script_source_t *source);
+
+/** Source of the value a script statement assigns to a component.
+ * Returned by ecs_script_component_source().
+ */
+typedef struct ecs_script_component_source_t {
+    int32_t offset;     /**< Offset of the first character of the value, 0 for a tag. */
+    int32_t length;     /**< Number of bytes occupied by the value, 0 for a tag. */
+    int32_t line;       /**< Line of the statement (1 based). */
+
+    /** Whether the value is written with literals only. False when the value
+     * is computed from variables, props, functions or other components, in
+     * which case replacing it with a literal loses the computation. */
+    bool constant;
+
+    /** Template whose body contains the statement, see
+     * ecs_script_source_t::template_. */
+    ecs_entity_t template_;
+} ecs_script_component_source_t;
+
+/** Find the statement that assigns a component of an entity.
+ * This operation returns the source location of the value of the component
+ * statement in the scope of the statement that declares the entity, with the
+ * same rules as ecs_script_entity_source(). When the scope has more than one
+ * statement for the component, the last one is returned.
+ *
+ * @param script The script.
+ * @param entity The entity.
+ * @param component The component or tag.
+ * @param source Out parameter with the source location (optional).
+ * @return True if the script has a statement for the component, false if not.
+ */
+FLECS_API
+bool ecs_script_component_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    ecs_script_component_source_t *source);
 
 /** Find the managed script that declares an entity.
  * This operation returns the entity of the managed script (see ecs_script())

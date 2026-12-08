@@ -437,6 +437,130 @@ static void flecs_command_script_source(
     *(char**)result->ptr = ecs_strbuf_get(&buf);
 }
 
+static void flecs_command_insert_lines(
+    ecs_strbuf_t *buf,
+    const char *text,
+    const char *indent,
+    int32_t indent_len)
+{
+    const char *pos = text;
+    while (pos[0]) {
+        const char *eol = pos;
+        while (eol[0] && eol[0] != '\n') {
+            eol ++;
+        }
+
+        if (eol != pos) {
+            ecs_strbuf_appendstrn(buf, indent, indent_len);
+            ecs_strbuf_appendstrn(buf, pos, flecs_ito(int32_t, eol - pos));
+        }
+
+        ecs_strbuf_appendch(buf, '\n');
+        pos = eol[0] ? eol + 1 : eol;
+    }
+}
+
+static void flecs_command_script_insert(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_world_t *world = ctx->world;
+    ecs_entity_t parent = flecs_command_arg(argv, 0, ecs_entity_t);
+    const char *text = flecs_command_arg(argv, 1, char*);
+    if (!text || !flecs_command_check_alive(ctx, parent)) {
+        return;
+    }
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_entity_t owner = parent;
+    const EcsScript *s = ecs_get(world, parent, EcsScript);
+    if (s) {
+        /* Parent is a script: append to the end of its code */
+        const char *code = s->code ? s->code : "";
+        int32_t len = ecs_os_strlen(code);
+        ecs_strbuf_appendstr(&buf, code);
+        if (len && code[len - 1] != '\n') {
+            ecs_strbuf_appendch(&buf, '\n');
+        }
+
+        if (len) {
+            ecs_strbuf_appendch(&buf, '\n');
+        }
+
+        flecs_command_insert_lines(&buf, text, "", 0);
+    } else {
+        s = flecs_command_get_owner(ctx, parent, &owner);
+        if (!s) {
+            return;
+        }
+
+        ecs_script_source_t src;
+        if (!ecs_script_entity_source(s->script, parent, &src)) {
+            flecs_command_err(ctx, "statement for entity '%s' not found",
+                flecs_errstr(ecs_get_path(world, parent)));
+            return;
+        }
+
+        const char *code = s->script->code;
+        const char *start = &code[src.offset], *end = start + src.length;
+        const char *line = start;
+        while (line > code && line[-1] != '\n') {
+            line --;
+        }
+
+        const char *indent_end = line;
+        while (indent_end[0] == ' ' || indent_end[0] == '\t') {
+            indent_end ++;
+        }
+
+        int32_t indent_len = flecs_ito(int32_t, indent_end - line);
+        char *child = flecs_asprintf("%.*s  ", indent_len, line);
+
+        if (src.has_scope && end > start && end[-1] == '}') {
+            const char *close = end - 1, *last = close;
+            while (last > start && (last[-1] == ' ' || last[-1] == '\t')) {
+                last --;
+            }
+
+            ecs_strbuf_appendstrn(&buf, code, flecs_ito(int32_t, last - code));
+            if (last > start && last[-1] != '\n') {
+                ecs_strbuf_appendch(&buf, '\n');
+            }
+
+            flecs_command_insert_lines(&buf, text, child, indent_len + 2);
+            ecs_strbuf_appendstrn(&buf, line, indent_len);
+            ecs_strbuf_appendstr(&buf, close);
+        } else {
+            ecs_strbuf_appendstrn(&buf, code, flecs_ito(int32_t, end - code));
+            ecs_strbuf_appendstr(&buf, " {\n");
+            flecs_command_insert_lines(&buf, text, child, indent_len + 2);
+            ecs_strbuf_appendstrn(&buf, line, indent_len);
+            ecs_strbuf_appendstr(&buf, "}");
+            ecs_strbuf_appendstr(&buf, end);
+        }
+
+        ecs_os_free(child);
+    }
+
+    char *new_code = ecs_strbuf_get(&buf);
+    int32_t first = flecs_command_first_diff_line(
+        s->code ? s->code : "", new_code);
+    char *old_code = ecs_os_strdup(s->code ? s->code : "");
+    int r = ecs_script_update(world, owner, 0, new_code);
+    ecs_os_free(new_code);
+    *(int32_t*)result->ptr = first;
+    if (r) {
+        /* Don't leave the script without its entities */
+        ecs_script_update(world, owner, 0, old_code);
+        flecs_command_err(ctx, "inserted code has errors");
+    }
+
+    ecs_os_free(old_code);
+}
+
 static void flecs_command_script_errors(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -897,6 +1021,12 @@ void flecs_command_script_import(
             "Code of the statement that declares an entity, without its "
             "indentation", {
             { "entity", entity_t, false, "Entity" }}},
+        { "script_insert", flecs_command_script_insert, ecs_id(ecs_i32_t),
+            "Insert statements at the end of the scope of the statement that "
+            "declares an entity, or at the end of a script. Returns the first "
+            "changed line", {
+            { "parent", entity_t, false, "Entity or script" },
+            { "code", string_t, false, "Statements" }}},
         { "script_remove", flecs_command_script_remove, 0,
             "Remove component from the script that declares the entity", {
             { "entity", entity_t, false, "Entity, $ for singleton" },
