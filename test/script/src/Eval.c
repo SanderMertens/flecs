@@ -27044,3 +27044,28 @@ void Eval_add_relationship_as_tag(void) {
 
     ecs_fini(world);
 }
+
+void Eval_eval_function_deleted_after_parse(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = "fn f() -> i32 { 5 }"
+    });
+    test_assert(s != 0);
+
+    const char *expr =
+    HEAD "const x = f()";
+
+    ecs_script_t *script = ecs_script_parse(world, NULL, expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) == 0);
+
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+}
