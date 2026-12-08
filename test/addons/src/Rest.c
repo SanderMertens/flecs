@@ -4145,3 +4145,135 @@ void Rest_disable_module_rest_without_server(void) {
 
     ecs_fini(world);
 }
+
+void Rest_put_component_exclusive_pair_on_builtin_entity(void) {
+    test_quarantine("9 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/flecs/core/Prefab?component=(OnInstantiate,Inherit)",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(!ecs_has_pair(world, EcsPrefab, EcsOnInstantiate, EcsInherit));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_delete_component_childof_from_core_module(void) {
+    test_quarantine("9 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "DELETE",
+        "/component/flecs/core?component=(ChildOf,flecs)",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_has_pair(world, EcsFlecsCore, EcsChildOf, EcsFlecs));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_delete_dont_fragment_component_from_builtin_entity(void) {
+    test_quarantine("9 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/component/flecs/core/Prefab?component=Position",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "DELETE",
+        "/component/flecs/core/Prefab?component=Position",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_has(world, EcsPrefab, Position));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_delete_dont_fragment_wildcard_pair_from_builtin_entity(void) {
+    test_quarantine("9 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_id(world, Rel, EcsExclusive);
+    ECS_TAG(world, Tgt);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/component/flecs/core/Prefab?component=(Rel,Tgt)",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "DELETE",
+        "/component/flecs/core/Prefab?component=(Rel,*)",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_has_pair(world, EcsPrefab, Rel, Tgt));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_delete_component_from_builtin_entity(void) {
+    test_quarantine("9 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "DELETE",
+        "/component/flecs/core/Identifier?component=flecs.core.Component",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_has(world, ecs_id(EcsIdentifier), EcsComponent));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
