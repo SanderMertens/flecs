@@ -373,9 +373,7 @@ static bool flecs_rest_put_component(
 
     const char *component = ecs_http_get_param(req, "component");
 
-    if (ECS_IS_PAIR(id) && ECS_PAIR_FIRST(id) == EcsChildOf &&
-        flecs_is_childof_cycle(world, e, ecs_pair_second(world, id)))
-    {
+    if (flecs_id_creates_cycle(world, e, id)) {
         flecs_reply_error(reply, "cannot add '%s': cycle", component);
         reply->code = 400;
         return true;

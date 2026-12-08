@@ -652,6 +652,7 @@ void Rest_query_member_term_without_target(void);
 void Rest_put_component_value_dtor_illegal(void);
 void Rest_query_member_optional_any_target(void);
 void Rest_put_component_childof_self(void);
+void Rest_put_component_isa_self(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3180,6 +3181,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_childof_self",
         Rest_put_component_childof_self
+    },
+    {
+        "put_component_isa_self",
+        Rest_put_component_isa_self
     }
 };
 
@@ -3664,7 +3669,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        107,
+        108,
         Rest_testcases
     },
     {

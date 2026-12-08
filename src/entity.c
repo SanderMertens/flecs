@@ -2482,17 +2482,29 @@ error:
     return 0;
 }
 
-bool flecs_is_childof_cycle(
+FLECS_DBG_API
+bool flecs_id_creates_cycle(
     const ecs_world_t *world,
     ecs_entity_t e,
-    ecs_entity_t parent)
+    ecs_id_t id)
 {
-    while (parent) {
-        if (parent == e) {
+    if (!ECS_IS_PAIR(id)) {
+        return false;
+    }
+
+    ecs_entity_t rel = ecs_pair_first(world, id);
+    ecs_entity_t tgt = ecs_pair_second(world, id);
+    if (rel != EcsChildOf) {
+        return ecs_has_id(world, rel, EcsTraversable) && (tgt == e ||
+            ecs_get_target_for_id(world, tgt, rel, ecs_pair(rel, e)));
+    }
+
+    while (tgt) {
+        if (tgt == e) {
             return true;
         }
 
-        parent = ecs_get_parent(world, parent);
+        tgt = ecs_get_parent(world, tgt);
     }
 
     return false;

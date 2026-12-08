@@ -9462,3 +9462,50 @@ void DeserializeFromJson_error_position_in_desc_expr(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_pair_isa_self(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_log_set_level(-4);
+    const char *ptr = ecs_entity_from_json(world, e,
+        "{\"pairs\": {\"flecs.core.IsA\": \"e\"}}", NULL);
+    test_assert(ptr == NULL);
+
+    test_assert(!ecs_has_pair(world, e, EcsIsA, e));
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_pair_isa_indirect_cycle(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_add_pair(world, b, EcsIsA, a);
+
+    ecs_log_set_level(-4);
+    const char *ptr = ecs_entity_from_json(world, a,
+        "{\"pairs\": {\"flecs.core.IsA\": \"b\"}}", NULL);
+    test_assert(ptr == NULL);
+
+    test_assert(!ecs_has_pair(world, a, EcsIsA, b));
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_component_isa_self(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_log_set_level(-4);
+    const char *ptr = ecs_entity_from_json(world, e,
+        "{\"components\": {\"(flecs.core.IsA,e)\": null}}", NULL);
+    test_assert(ptr == NULL);
+
+    test_assert(!ecs_has_pair(world, e, EcsIsA, e));
+
+    ecs_fini(world);
+}

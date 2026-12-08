@@ -9353,3 +9353,17 @@ void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void
     test_expect_abort();
     ecs_get_target(world, i, c3, 0);
 }
+
+void NonFragmentingChildOf_id_creates_cycle_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_insert(world, ecs_value(EcsParent, {p}));
+    ecs_entity_t gc = ecs_insert(world, ecs_value(EcsParent, {c}));
+
+    test_bool(true, flecs_id_creates_cycle(world, p, ecs_childof(p)));
+    test_bool(true, flecs_id_creates_cycle(world, p, ecs_childof(gc)));
+    test_bool(false, flecs_id_creates_cycle(world, gc, ecs_childof(p)));
+
+    ecs_fini(world);
+}

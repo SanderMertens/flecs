@@ -2062,6 +2062,11 @@ ecs_entity_t flecs_set_identifier(
     ecs_entity_t tag,
     const char *name);
 
+bool flecs_id_creates_cycle(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_id_t id);
+
 const char* flecs_entity_invalid_reason(
     const ecs_world_t *world,
     ecs_entity_t entity);
@@ -9235,6 +9240,33 @@ ecs_entity_t ecs_get_parent(
     return flecs_entities_get_alive(world, ECS_PAIR_SECOND(id));
 error:
     return 0;
+}
+
+bool flecs_id_creates_cycle(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    if (!ECS_IS_PAIR(id)) {
+        return false;
+    }
+
+    ecs_entity_t rel = ecs_pair_first(world, id);
+    ecs_entity_t tgt = ecs_pair_second(world, id);
+    if (rel != EcsChildOf) {
+        return ecs_has_id(world, rel, EcsTraversable) && (tgt == e ||
+            ecs_get_target_for_id(world, tgt, rel, ecs_pair(rel, e)));
+    }
+
+    while (tgt) {
+        if (tgt == e) {
+            return true;
+        }
+
+        tgt = ecs_get_parent(world, tgt);
+    }
+
+    return false;
 }
 
 ecs_entity_t ecs_new_w_parent(
