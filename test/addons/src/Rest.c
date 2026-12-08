@@ -3721,6 +3721,31 @@ void Rest_query_cached_wildcard_dont_fragment(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_opaque_collection_without_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        ecs_log_set_level(-4);
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=flecs.core.BuildInfo&value=%7B%22addons%22%3A%5B1%5D%7D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has_id(world, e, ecs_lookup(world, "flecs.core.BuildInfo")));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 

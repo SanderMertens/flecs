@@ -831,11 +831,6 @@ static int flecs_meta_value_set_type(
     ecs_value_t *v,
     ecs_entity_t type)
 {
-    if (!v) {
-        ecs_err("no object to assign");
-        return -1;
-    }
-
     if (type && !ecs_value_type_accepts(world, value_type, type)) {
         return flecs_meta_value_type_error(world, value_type, type);
     }
@@ -868,11 +863,6 @@ static ecs_meta_cursor_t flecs_meta_value_constraint_cursor(
     ecs_entity_t constraint)
 {
     ecs_meta_cursor_t result = {0};
-    if (!v) {
-        ecs_err("no object to assign");
-        return result;
-    }
-
     if (flecs_value_ensure_type(cursor->world, v, constraint)) {
         return result;
     }
@@ -889,11 +879,6 @@ static void* flecs_meta_cursor_value_ensure(
     ecs_entity_t type)
 {
     ecs_value_t *v = ptr;
-    if (!v) {
-        ecs_err("no object to assign");
-        return NULL;
-    }
-
     if (flecs_value_ensure_type(cursor->world, v, type)) {
         return NULL;
     }
@@ -1824,8 +1809,9 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
     ecs_meta_op_t *op = flecs_cursor_get_op(scope);
     void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
     ecs_meta_op_kind_t kind = op->kind;
-    if (from == EcsI64 || from == EcsU64 || from == EcsF64) {
-        ecs_assert(ptr != NULL, ECS_INVALID_OPERATION, "no object to assign");
+    if (!ptr) {
+        ecs_err("no object to assign");
+        return -1;
     }
 
     if (flecs_meta_op_is_value(cursor->world, op)) {
@@ -1996,14 +1982,14 @@ int ecs_meta_set_value(
 
     ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
     ecs_meta_op_t *op = flecs_cursor_get_op(scope);
+    void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
+    if (!ptr) {
+        ecs_err("no object to assign");
+        return -1;
+    }
+
     if (flecs_meta_op_is_value(cursor->world, op)) {
         const ecs_world_t *world = cursor->world;
-        void *ptr = flecs_meta_cursor_get_ptr(world, cursor, scope);
-        if (!ptr) {
-            ecs_err("no object to assign");
-            return -1;
-        }
-
         const ecs_value_t *src = value;
         if (flecs_type_is_value(world, type)) {
             src = value->ptr;
@@ -2099,7 +2085,6 @@ int ecs_meta_set_value(
         return flecs_meta_set_number(cursor, to, flecs_meta_to_number(
             flecs_meta_primitive_to_op_kind(k), value->ptr, to));
     } else {
-        void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
         if (op->type != value->type) {
             if (flecs_struct_is_derived_from(
                 cursor->world, value->type, op->type))
@@ -2197,8 +2182,6 @@ int ecs_meta_set_string_literal(
 {
     ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
     ecs_meta_op_t *op = flecs_cursor_get_op(scope);
-    void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
-
     if (!value) {
         return -1;
     }
@@ -2211,8 +2194,7 @@ int ecs_meta_set_string_literal(
 
     switch(op->kind) {
     case EcsOpChar:
-        flecs_meta_set_t(ecs_char_t, ptr, value[1]);
-        break;
+        return ecs_meta_set_char(cursor, value[1]);
 
     default:
         len -= 2;
