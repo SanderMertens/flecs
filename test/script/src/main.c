@@ -4488,6 +4488,18 @@ void Reload_redefine_function_of_other_script(void);
 void Reload_recreate_deleted_script_w_template(void);
 void Reload_redefine_template_of_deleted_script(void);
 
+// Testsuite 'Tokenize'
+void Tokenize_entity_with_component(void);
+void Tokenize_keywords_and_constants(void);
+void Tokenize_paths(void);
+void Tokenize_comments(void);
+void Tokenize_strings(void);
+void Tokenize_interpolation(void);
+void Tokenize_nested_interpolation(void);
+void Tokenize_annotation(void);
+void Tokenize_empty(void);
+void Tokenize_appends(void);
+
 // Testsuite 'Command'
 void Command_setup(void);
 void Command_session_init(void);
@@ -22643,6 +22655,49 @@ bake_test_case Reload_testcases[] = {
     }
 };
 
+bake_test_case Tokenize_testcases[] = {
+    {
+        "entity_with_component",
+        Tokenize_entity_with_component
+    },
+    {
+        "keywords_and_constants",
+        Tokenize_keywords_and_constants
+    },
+    {
+        "paths",
+        Tokenize_paths
+    },
+    {
+        "comments",
+        Tokenize_comments
+    },
+    {
+        "strings",
+        Tokenize_strings
+    },
+    {
+        "interpolation",
+        Tokenize_interpolation
+    },
+    {
+        "nested_interpolation",
+        Tokenize_nested_interpolation
+    },
+    {
+        "annotation",
+        Tokenize_annotation
+    },
+    {
+        "empty",
+        Tokenize_empty
+    },
+    {
+        "appends",
+        Tokenize_appends
+    }
+};
+
 bake_test_case Command_testcases[] = {
     {
         "session_init",
@@ -25095,6 +25150,13 @@ static bake_test_suite suites[] = {
         Reload_testcases
     },
     {
+        "Tokenize",
+        NULL,
+        NULL,
+        10,
+        Tokenize_testcases
+    },
+    {
         "Command",
         Command_setup,
         NULL,
@@ -25154,5 +25216,5 @@ static bake_test_suite suites[] = {
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("script", argc, argv, suites, 39);
+    return bake_test_run("script", argc, argv, suites, 40);
 }

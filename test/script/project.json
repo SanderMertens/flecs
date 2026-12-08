@@ -4641,6 +4641,20 @@
                 "redefine_template_of_deleted_script"
             ]
         },{
+            "id": "Tokenize",
+            "testcases": [
+                "entity_with_component",
+                "keywords_and_constants",
+                "paths",
+                "comments",
+                "strings",
+                "interpolation",
+                "nested_interpolation",
+                "annotation",
+                "empty",
+                "appends"
+            ]
+        },{
             "id": "Command",
             "setup": true,
             "testcases": [

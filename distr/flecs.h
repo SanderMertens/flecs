@@ -18921,6 +18921,47 @@ FLECS_API
 char* ecs_script_edits_apply(
     const ecs_script_edits_t *edits);
 
+/* Tokens (for syntax highlighting) */
+
+/** Kind of a token of script code, as ecs_script_tokenize() classifies it. */
+typedef enum ecs_script_token_kind_t {
+    EcsScriptTokenComment,      /**< A line or a block comment. */
+    EcsScriptTokenKeyword,      /**< A keyword, such as const, template or if. */
+    EcsScriptTokenIdentifier,   /**< An identifier or a path, such as a name or a member. */
+    EcsScriptTokenType,         /**< An identifier whose last path element starts upper case. */
+    EcsScriptTokenVariable,     /**< A variable, such as $x. */
+    EcsScriptTokenConstant,     /**< The constants true and false. */
+    EcsScriptTokenString,       /**< A string or a char, its quotes included. */
+    EcsScriptTokenNumber,       /**< A number. */
+    EcsScriptTokenOperator,     /**< An operator, such as = or +. */
+    EcsScriptTokenPunctuation,  /**< A bracket, a comma, a semicolon, a colon or a dot. */
+    EcsScriptTokenAnnotation    /**< An annotation, such as @tree. */
+} ecs_script_token_kind_t;
+
+/** A token of script code, as ecs_script_tokenize() finds it. */
+typedef struct ecs_script_token_t {
+    int32_t start;                /**< Byte offset of the first character of the token. */
+    int32_t end;                  /**< Byte offset after the last character of the token. */
+    ecs_script_token_kind_t kind; /**< Kind of the token. */
+} ecs_script_token_t;
+
+/** Split script code into tokens, for syntax highlighting.
+ * The operation never fails: code that does not parse, such as code that is
+ * being typed, still splits into tokens. An unterminated string or block
+ * comment runs to the end of the code. Whitespace is not a token.
+ *
+ * The expressions that a string interpolates (between { and }) are split into
+ * tokens of their own, between the string tokens of the text around them.
+ *
+ * @param code The code.
+ * @param tokens A vector of ecs_script_token_t that receives the tokens, in order.
+ * @return The number of tokens added.
+ */
+FLECS_API
+int32_t ecs_script_tokenize(
+    const char *code,
+    ecs_vec_t *tokens);
+
 /* Managed scripts (script associated with entity that outlives the function) */
 
 /** Used with ecs_script_init(). */
