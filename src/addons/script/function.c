@@ -378,13 +378,13 @@ static int flecs_script_function_validate_desc(
             "at least one argument is of type flecs.script.vector",
                 desc->name);
     } else {
-        for (i = 0; i < EcsPrimitiveKindLast; i ++) {
+        for (i = 0; i < FLECS_SCRIPT_VECTOR_FUNCTION_COUNT; i ++) {
             if (desc->vector_callbacks[i]) {
                 break;
             }
         }
 
-        if (i == EcsPrimitiveKindLast) {
+        if (i == FLECS_SCRIPT_VECTOR_FUNCTION_COUNT) {
             ecs_throw(ECS_INVALID_PARAMETER, "function '%s' has vector "
                 "arguments, must implement at least one element of "
                 ".vector_callbacks", desc->name);
