@@ -700,7 +700,8 @@
                 "query_member_term_without_struct_parent",
                 "query_member_term_without_target",
                 "put_component_value_dtor_illegal",
-                "query_member_optional_any_target"
+                "query_member_optional_any_target",
+                "put_component_childof_self"
             ]
         }, {
             "id": "Metrics",

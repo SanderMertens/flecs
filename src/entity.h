@@ -177,6 +177,11 @@ ecs_entity_t flecs_set_identifier(
     ecs_entity_t tag,
     const char *name);
 
+bool flecs_is_childof_cycle(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_entity_t parent);
+
 const char* flecs_entity_invalid_reason(
     const ecs_world_t *world,
     ecs_entity_t entity);
