@@ -13856,7 +13856,7 @@ void Variables_var_first_any_src_skips_id_flags(void) {
 
     ecs_entity_t e = ecs_new_w_id(world, Tog);
     ecs_enable_id(world, e, Tog, false);
-    ecs_add_id(world, e, ECS_AUTO_OVERRIDE | Foo);
+    ecs_auto_override_id(world, e, Foo);
 
     ecs_query_t *q = ecs_query(world, { .expr = "$x(_)" });
     test_assert(q != NULL);

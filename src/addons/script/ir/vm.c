@@ -569,16 +569,11 @@ static inline int flecs_ir_id_get(
                 ecs_entity_t second = desc->second_symbol != -1
                     ? flecs_script_symbol_entity(&vm->v, desc->second_symbol)
                     : desc->second_eval;
-<<<<<<< HEAD
-                if (second && second != EcsWildcard && second != EcsAny) {
-                    *out = flecs_script_flag_id(
-                        vm->v.world, desc->flag, ecs_pair(first, second));
-=======
                 if (second && second != EcsWildcard && second != EcsAny &&
                     ecs_is_alive(world, second))
                 {
-                    *out = desc->flag | ecs_pair(first, second);
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
+                    *out = flecs_script_flag_id(
+                        vm->v.world, desc->flag, ecs_pair(first, second));
                     return 0;
                 }
             }

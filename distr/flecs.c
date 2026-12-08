@@ -4957,7 +4957,7 @@ void flecs_register_flag_for_trait(
                 ECS_NESTED_PAIR | ecs_pair(e, EcsWildcard));
             if (cr && !(flag & (EcsIdTraversable|EcsIdIsTransitive))) {
                 do {
-                    changed |= flecs_set_id_flag(world, cr, flag, trait);
+                    changed |= flecs_set_id_flag(world, cr, flag);
                 } while ((cr = flecs_component_first_next(cr)));
             }
 
@@ -53686,13 +53686,10 @@ void flecs_json_id(
         if (ECS_IS_VALUE_PAIR(id)) {
             ecs_strbuf_appendlit(buf, "\"@");
             ecs_strbuf_appendint(buf, ECS_PAIR_SECOND(id));
-<<<<<<< HEAD
+            ecs_strbuf_appendch(buf, '"');
         } else if (ECS_IS_NESTED_PAIR(id)) {
             flecs_json_id_member(buf, world, 
                 ecs_pair_second_id(world, id), true);
-=======
-            ecs_strbuf_appendch(buf, '"');
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
         } else {
             flecs_json_path(buf, world, ecs_pair_second(world, id));
         }
@@ -53703,103 +53700,55 @@ void flecs_json_id(
     ecs_strbuf_appendch(buf, ']');
 }
 
-<<<<<<< HEAD
-static void flecs_json_id_member_second(
+static void flecs_json_id_member_str(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
     ecs_id_t id,
     bool fullpath)
 {
-    if (ECS_IS_NESTED_PAIR(id)) {
-        ecs_id_t nested = ecs_pair_second_id(world, id);
-        if (nested) {
-            flecs_json_id_member(buf, world, nested, fullpath);
-            return;
-        }
-    }
-
-    ecs_entity_t second = ecs_pair_second(world, id);
-    if (fullpath) {
-        ecs_get_path_w_sep_buf(world, 0, second, ".", "", buf, true);
-    } else {
-        const char *lbl = flecs_json_entity_label(world, second);
-        if (lbl) {
-            ecs_strbuf_appendstr(buf, lbl);
-        }
-    }
-}
-
-static void flecs_json_id_member_fullpath(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_id_t id)
-{
-    if (ECS_IS_PAIR(id)) {
-        ecs_strbuf_appendch(buf, '(');
-        ecs_entity_t first = ecs_pair_first(world, id);
-        ecs_get_path_w_sep_buf(world, 0, first, ".", "", buf, true);
-        ecs_strbuf_appendch(buf, ',');
-        flecs_json_id_member_second(buf, world, id, true);
-        ecs_strbuf_appendch(buf, ')');
-    } else {
-        ecs_get_path_w_sep_buf(world, 0, id & ECS_COMPONENT_MASK, ".", "", buf, true);
-    }
-}
-
-=======
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
-void flecs_json_id_member(
-    ecs_strbuf_t *buf,
-    const ecs_world_t *world,
-    ecs_id_t id,
-    bool fullpath)
-{
-<<<<<<< HEAD
-    ecs_id_t flags = id & ECS_ID_FLAGS_MASK;
-
     if (ECS_HAS_RELATION(id, EcsAutoOverride)) {
         ecs_id_t concrete = ecs_pair_second_id(world, id);
         if (concrete) {
             ecs_strbuf_appendlit(buf, "auto_override|");
-            flecs_json_id_member(buf, world, concrete, fullpath);
+            flecs_json_id_member_str(buf, world, concrete, fullpath);
             return;
         }
-=======
-    ecs_strbuf_appendch(buf, '"');
-    int32_t start = ecs_strbuf_written(buf);
-    if (id & ECS_AUTO_OVERRIDE) {
-        ecs_strbuf_appendlit(buf, "auto_override|");
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
     }
 
     if (id & ECS_TOGGLE) {
         ecs_strbuf_appendlit(buf, "toggle|");
     }
 
-    id &= ~(ECS_AUTO_OVERRIDE | ECS_TOGGLE);
+    id &= ~ECS_TOGGLE;
     if (ECS_IS_PAIR(id)) {
         ecs_strbuf_appendch(buf, '(');
-<<<<<<< HEAD
-        ecs_entity_t first = ecs_pair_first(world, id);
-        {
-            const char *lbl = flecs_json_entity_label(world, first);
-            if (lbl) {
-                ecs_strbuf_appendstr(buf, lbl);
-            }
-        }
-        ecs_strbuf_appendch(buf, ',');
-        flecs_json_id_member_second(buf, world, id, false);
-=======
         flecs_json_entity_str(buf, world, ecs_pair_first(world, id), fullpath);
         ecs_strbuf_appendch(buf, ',');
-        flecs_json_entity_str(
-            buf, world, ecs_pair_second(world, id), fullpath);
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
+        ecs_id_t nested = 0;
+        if (ECS_IS_NESTED_PAIR(id)) {
+            nested = ecs_pair_second_id(world, id);
+        }
+        if (nested) {
+            flecs_json_id_member_str(buf, world, nested, fullpath);
+        } else {
+            flecs_json_entity_str(
+                buf, world, ecs_pair_second(world, id), fullpath);
+        }
         ecs_strbuf_appendch(buf, ')');
     } else {
         flecs_json_entity_str(buf, world, id & ECS_COMPONENT_MASK, fullpath);
     }
+}
 
+void flecs_json_id_member(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id,
+    bool fullpath)
+{
+    ecs_strbuf_appendch(buf, '"');
+    int32_t start = ecs_strbuf_written(buf);
+    flecs_json_id_member_str(buf, world, id, fullpath);
     flecs_json_escape_from(buf, start);
     ecs_strbuf_appendch(buf, '"');
 }
@@ -121181,16 +121130,11 @@ static inline int flecs_ir_id_get(
                 ecs_entity_t second = desc->second_symbol != -1
                     ? flecs_script_symbol_entity(&vm->v, desc->second_symbol)
                     : desc->second_eval;
-<<<<<<< HEAD
-                if (second && second != EcsWildcard && second != EcsAny) {
-                    *out = flecs_script_flag_id(
-                        vm->v.world, desc->flag, ecs_pair(first, second));
-=======
                 if (second && second != EcsWildcard && second != EcsAny &&
                     ecs_is_alive(world, second))
                 {
-                    *out = desc->flag | ecs_pair(first, second);
->>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
+                    *out = flecs_script_flag_id(
+                        vm->v.world, desc->flag, ecs_pair(first, second));
                     return 0;
                 }
             }

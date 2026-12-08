@@ -3347,7 +3347,7 @@ void flecs_register_flag_for_trait(
                 ECS_NESTED_PAIR | ecs_pair(e, EcsWildcard));
             if (cr && !(flag & (EcsIdTraversable|EcsIdIsTransitive))) {
                 do {
-                    changed |= flecs_set_id_flag(world, cr, flag, trait);
+                    changed |= flecs_set_id_flag(world, cr, flag);
                 } while ((cr = flecs_component_first_next(cr)));
             }
 
