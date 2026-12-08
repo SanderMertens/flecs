@@ -3897,6 +3897,10 @@ struct ecs_stage_t {
     ecs_commands_t cmd_root;
     const ecs_stage_ensure_t *ensure_add;
 
+    /* Entity for which OnAdd(Parent) already forwarded OnAdd(ChildOf) in the
+     * current command batch. OnSet(Parent) must not forward again (#2465). */
+    ecs_entity_t no_parent_onset_fwd;
+
     /* Thread context */
     ecs_world_t *thread_ctx;         /* Points to stage when used as a thread stage */
     ecs_world_t *world;              /* Reference to world */
@@ -6665,6 +6669,7 @@ static void flecs_cmd_batch_for_entity(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     world->info.cmd.batched_entity_count ++;
+    world->stages[0]->no_parent_onset_fwd = 0;
 
     ecs_vec_clear(set_ids);
 
@@ -6973,6 +6978,27 @@ static void flecs_cmd_batch_for_entity(
         flecs_actions_move_add(world, r->table, start_table,
             ECS_RECORD_TO_ROW(r->row), 1, &add_diff, 0, false, 0);
         flecs_commands_end(world, world->stages[0]);
+
+        /* If OnAdd already included Parent, ChildOf was forwarded. The
+         * Set->Modified that follows would emit OnSet(Parent) and forward
+         * OnAdd(ChildOf) again (#2465). */
+        bool has_parent = false;
+        int32_t pi;
+        for (pi = 0; pi < added.count; pi ++) {
+            if (added.array[pi] == ecs_id(EcsParent)) {
+                has_parent = true;
+                break;
+            }
+        }
+        if (has_parent) {
+            ecs_flags32_t df = table_diff.added_flags;
+            if ((df & EcsTableHasOnAdd) ||
+                ((df & EcsTableHasUpNotify) &&
+                 (r->table->flags & EcsTableHasTraversable)))
+            {
+                world->stages[0]->no_parent_onset_fwd = entity;
+            }
+        }
     }
 
 done:
@@ -6999,6 +7025,7 @@ bool flecs_commands_flush(
     flecs_check_exclusive_world_access_write(world);
     world->flush_depth ++;
     ecs_stage_t *dst_stage = world->stages[0];
+    ecs_entity_t prev_no_parent_onset_fwd = dst_stage->no_parent_onset_fwd;
     ecs_commands_t *root = commands;
     ecs_vec_t *queue;
     ecs_cmd_t *cmds;
@@ -7263,6 +7290,7 @@ next:
     }
 #endif
 
+    dst_stage->no_parent_onset_fwd = prev_no_parent_onset_fwd;
     return true;
 }
 
@@ -15538,7 +15566,13 @@ void flecs_emit(
      * into multiple observers for a single component, and this counter is used
      * to make sure a multi observer only triggers once, even if multiple of its
      * single-component observers trigger. */
-    int32_t evtx = ++world->event_id;
+    int32_t evtx;
+    if (desc->flags & EcsEventSameId) {
+        evtx = world->event_id;
+        ecs_assert(evtx != 0, ECS_INTERNAL_ERROR, NULL);
+    } else {
+        evtx = ++world->event_id;
+    }
 
     ecs_id_t ids_cache = 0;
     ecs_size_t sizes_cache = 0;
@@ -15649,24 +15683,37 @@ repeat_event:
         if (id == ecs_id(EcsParent) && !table_event && can_forward &&
             (table->flags & EcsTableHasParent))
         {
-            ecs_event_desc_t pdesc = *desc;
-            pdesc.event = event == EcsOnSet ? EcsOnAdd : event;
-            pdesc.set_ptr = NULL;
+            bool skip_onset_fwd = false;
+            if (event == EcsOnSet && count == 1 && it.entities) {
+                /* A deferred batch that already emitted OnAdd(Parent) has
+                 * forwarded ChildOf. Don't forward the follow-up OnSet. */
+                skip_onset_fwd = world->stages[0]->no_parent_onset_fwd ==
+                    it.entities[0];
+            }
 
-            ecs_id_t pair;
-            ecs_type_t type = { .count = 1, .array = &pair };
-            pdesc.ids = &type;
+            if (!skip_onset_fwd) {
+                ecs_event_desc_t pdesc = *desc;
+                pdesc.event = event == EcsOnSet ? EcsOnAdd : event;
+                pdesc.set_ptr = NULL;
+                /* The forwarded ChildOf event is part of the same emit, so
+                 * multi-term observers can dedup with last_event_id. */
+                pdesc.flags |= EcsEventSameId;
 
-            const EcsParent *parents = ecs_table_get_column(table,
-                table->component_map[ecs_id(EcsParent)] - 1, it.offset);
-            int32_t pcount = count;
-            pdesc.count = 1;
-            for (int32_t p = 0; p < pcount; p ++) {
-                ecs_entity_t parent = parents[p].value;
-                if (parent && flecs_entities_is_alive(world, parent)) {
-                    pair = ecs_childof(parent);
-                    pdesc.offset = desc->offset + p;
-                    flecs_emit(world, stage, &pdesc);
+                ecs_id_t pair;
+                ecs_type_t type = { .count = 1, .array = &pair };
+                pdesc.ids = &type;
+
+                const EcsParent *parents = ecs_table_get_column(table,
+                    table->component_map[ecs_id(EcsParent)] - 1, it.offset);
+                int32_t pcount = count;
+                pdesc.count = 1;
+                for (int32_t p = 0; p < pcount; p ++) {
+                    ecs_entity_t parent = parents[p].value;
+                    if (parent && flecs_entities_is_alive(world, parent)) {
+                        pair = ecs_childof(parent);
+                        pdesc.offset = desc->offset + p;
+                        flecs_emit(world, stage, &pdesc);
+                    }
                 }
             }
         }
