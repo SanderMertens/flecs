@@ -1310,6 +1310,7 @@ void AsyncBlock_disabled_script_creates_no_template_blocks(void);
 void AsyncBlock_disable_script_keeps_other_script_blocks(void);
 void AsyncBlock_delete_disabled_script_cancels_block(void);
 void AsyncBlock_disabled_script_keeps_app_tasks(void);
+void AsyncBlock_error_assign_unresolved_entity(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -10147,6 +10148,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "disabled_script_keeps_app_tasks",
         AsyncBlock_disabled_script_keeps_app_tasks
+    },
+    {
+        "error_assign_unresolved_entity",
+        AsyncBlock_error_assign_unresolved_entity
     }
 };
 
@@ -24698,7 +24703,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        209,
+        210,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
