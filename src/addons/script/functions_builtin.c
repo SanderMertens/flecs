@@ -120,7 +120,8 @@ static void flecs_meta_entity_lookup(
     if (!path) {
         *(ecs_entity_t*)result->ptr = 0;
     } else if (entity) {
-        *(ecs_entity_t*)result->ptr = ecs_lookup_child(ctx->world, entity, path);
+        *(ecs_entity_t*)result->ptr = ecs_lookup_path_w_sep(
+            ctx->world, entity, path, ".", NULL, false);
     } else {
         *(ecs_entity_t*)result->ptr = ecs_lookup(ctx->world, path);
     }

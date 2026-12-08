@@ -2555,6 +2555,7 @@
                 "root_lookup_func_not_found",
                 "root_lookup_func_w_entity_arg",
                 "entity_lookup_func",
+                "entity_lookup_func_w_path",
                 "entity_lookup_func_not_found",
                 "entity_lookup_func_w_entity_arg",
                 "entity_parent_func",

@@ -2492,6 +2492,7 @@ void Expr_root_lookup_func(void);
 void Expr_root_lookup_func_not_found(void);
 void Expr_root_lookup_func_w_entity_arg(void);
 void Expr_entity_lookup_func(void);
+void Expr_entity_lookup_func_w_path(void);
 void Expr_entity_lookup_func_not_found(void);
 void Expr_entity_lookup_func_w_entity_arg(void);
 void Expr_entity_parent_func(void);
@@ -14829,6 +14830,10 @@ bake_test_case Expr_testcases[] = {
         Expr_entity_lookup_func
     },
     {
+        "entity_lookup_func_w_path",
+        Expr_entity_lookup_func_w_path
+    },
+    {
         "entity_lookup_func_not_found",
         Expr_entity_lookup_func_not_found
     },
@@ -24890,7 +24895,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        482,
+        483,
         Expr_testcases,
         2,
         Expr_params
