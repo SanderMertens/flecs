@@ -6,6 +6,14 @@
 #ifndef FLECS_SCRIPT_STATE_H
 #define FLECS_SCRIPT_STATE_H
 
+typedef struct ecs_script_slot_counts_t {
+    int32_t scope_count;
+    int32_t component_count;
+    int32_t for_count;
+    int32_t query_count;
+    int32_t computed_count;
+} ecs_script_slot_counts_t;
+
 /* Storage for slots inside of for loops */
 typedef struct ecs_script_for_component_t {
     ecs_id_t component;
@@ -24,6 +32,7 @@ typedef struct ecs_script_for_slot_t {
     ecs_entity_t cache_entity;
     ecs_script_for_entry_t *cache_entry;
     int32_t scope_slot;
+    int32_t skipped_visit;
 } ecs_script_for_slot_t;
 
 #ifndef FLECS_SCRIPT_QUERY_BIND_MAX
@@ -56,8 +65,8 @@ typedef struct ecs_script_component_slot_t {
 
 /* Stores value of const variable so it can be diffed in reactive update */
 typedef struct ecs_script_computed_t {
-    void *ptr;
-    const ecs_type_info_t *ti;
+    ecs_value_t value;
+    const ecs_world_t *world;
     bool valid;
 } ecs_script_computed_t;
 
@@ -91,11 +100,7 @@ void flecs_script_state_clear_computed(
 
 void flecs_script_state_resize(
     ecs_script_state_t *state,
-    int32_t scope_count,
-    int32_t component_count,
-    int32_t for_count,
-    int32_t query_count,
-    int32_t computed_count);
+    const ecs_script_slot_counts_t *counts);
 
 ecs_entity_t flecs_script_state_component_src(
     const ecs_world_t *world,

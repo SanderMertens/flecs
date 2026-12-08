@@ -223,3 +223,39 @@ void BitmaskTypes_update_constant(void) {
     test_assert(!ecs_map_get(constants->constants, 2));
     ecs_fini(world);
 }
+
+void BitmaskTypes_remove_constants_unregisters_bitmask(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_bitmask(world, { .constants = {{"Lettuce"}, {"Bacon"}} });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsConstants);
+    test_assert(!ecs_has(world, t, EcsConstants));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    uint32_t v = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_to_json(world, t, &v) == NULL);
+
+    ecs_fini(world);
+}
+
+void BitmaskTypes_remove_constants_from_bitmask_used_in_struct(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_bitmask(world, { .constants = {{"Lettuce"}, {"Bacon"}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"b", t}} });
+    test_assert(ecs_has(world, s, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsConstants);
+}

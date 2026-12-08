@@ -3302,3 +3302,38 @@ void SerializeIterToJson_serialize_w_pretty(void) {
 
     ecs_fini(world);
 }
+
+void SerializeIterToJson_serialize_parent_error_no_leak(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t bits = ecs_bitmask(world, {
+        .constants = {
+            {"A", 1}
+        }
+    });
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_entity_t c = ecs_entity(world, { .name = "c", .parent = p });
+    ecs_add(world, c, Tag);
+    ecs_add(world, p, Tag);
+    ecs_set_id(world, p, bits, sizeof(uint32_t), &(uint32_t){0x100});
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Tag }}
+    });
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_to_json_desc_t desc = ECS_ITER_TO_JSON_INIT;
+    desc.serialize_table = true;
+    desc.serialize_values = true;
+    desc.serialize_parents_before_children = true;
+    ecs_log_set_level(-4);
+    char *json = ecs_iter_to_json(&it, &desc);
+    ecs_log_set_level(-1);
+    test_assert(json == NULL);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

@@ -177,7 +177,9 @@ static int flecs_term_ref_lookup(
     }
 
     if (!e) {
-        if (ctx->query && (ctx->query->flags & EcsQueryAllowUnresolvedByName)) {
+        if (ctx->query && (ctx->query->flags & EcsQueryAllowUnresolvedByName) &&
+            ref == &ctx->term->second && flecs_term_is_builtin_pred(ctx->term))
+        {
             ref->id |= EcsIsName;
             ref->id &= ~EcsIsEntity;
             return 0;
@@ -350,8 +352,7 @@ static int flecs_term_encode_id(
     ecs_entity_t second = flecs_term_ref_get_entity(&term->second);
     ecs_id_t flags = term->id & ECS_ID_FLAGS_MASK;
     bool pair = (flags & ECS_PAIR) || second || (term->second.id & EcsIsEntity);
-    bool predicate = first == EcsPredEq || first == EcsPredMatch ||
-        first == EcsPredLookup;
+    bool predicate = flecs_query_is_builtin_pred(first);
     if (!first || (first & ECS_ID_FLAGS_MASK) ||
         (second & ECS_ID_FLAGS_MASK) || (!predicate &&
         ((pair && !second && first != EcsChildOf && !ECS_IS_VALUE_PAIR(term->id)) ||
@@ -495,7 +496,7 @@ static int flecs_term_verify(
         second_id = ECS_TERM_REF_ID(second);
     }
 
-    if (first_id == EcsPredEq || first_id == EcsPredMatch || first_id == EcsPredLookup) {
+    if (flecs_query_is_builtin_pred(first_id)) {
         return flecs_term_verify_eq_pred(term, ctx);
     }
 
@@ -613,6 +614,13 @@ int flecs_term_finalize(
     }
 
     if (flecs_term_refs_finalize(world, term, ctx)) {
+        return -1;
+    }
+
+    if (ctx->query && ECS_IS_VALUE_PAIR(term->id) &&
+        (second->id & EcsIsVariable))
+    {
+        flecs_query_validator_error(ctx, "value pair target must be a constant");
         return -1;
     }
 
@@ -811,6 +819,13 @@ int flecs_term_finalize(
         if (ecs_id(EcsMember) != 0) {
             if (first_entity) {
                 if (ecs_has(world, first_entity, EcsMember)) {
+                    if (!flecs_term_ref_var_name(&term->src) ||
+                        term->oper >= EcsAndFrom)
+                    {
+                        flecs_query_validator_error(ctx, "member terms "
+                            "require a variable source and no *From operator");
+                        return -1;
+                    }
                     term->flags_ |= EcsTermIsMember;
                 }
             }
@@ -844,8 +859,7 @@ int flecs_term_finalize(
 
     bool table_match = !(term->flags_ & (EcsTermTransitive|
         EcsTermReflexive|EcsTermIsMember|EcsTermDontFragment)) &&
-        !(first_entity == EcsPredEq || first_entity == EcsPredMatch ||
-            first_entity == EcsPredLookup);
+        !flecs_query_is_builtin_pred(first_entity);
     bool cacheable_term = table_match && ECS_TERM_REF_ID(src) == EcsThis &&
         term->id != ecs_childof(0);
     bool trivial_term = table_match && !(term->flags_ & EcsTermIdInherited) &&
@@ -1081,18 +1095,10 @@ static int flecs_query_finalize_terms(
             ECS_BIT_CLEAR16(term->flags_, EcsTermIsCacheable);
         }
 
-        if (term->flags_ & EcsTermIsCacheable) {
-            if (prev_is_or && !(term[-1].flags_ & EcsTermIsCacheable)) {
-                ECS_BIT_CLEAR16(term->flags_, EcsTermIsCacheable);
-            }
-
-            if (term->flags_ & EcsTermIsToggle) {
-                cacheable = false;
-            }
-        } else if (prev_is_or) {
-            for (int32_t j = i - 1; j >= 0 && terms[j].oper == EcsOr; j --) {
-                ECS_BIT_CLEAR16(terms[j].flags_, EcsTermIsCacheable);
-            }
+        if ((term->flags_ & EcsTermIsCacheable) &&
+            (term->flags_ & EcsTermIsToggle))
+        {
+            cacheable = false;
         }
 
         if (!prev_is_or) {
@@ -1165,7 +1171,7 @@ static int flecs_query_finalize_terms(
             q->data_fields &= (ecs_termset_t)~(1llu << field);
         }
 
-        if (term->flags_ & EcsTermIsMember) {
+        if ((term->flags_ & EcsTermIsMember) && !scope_nesting) {
             nodata_term = false;
         }
 
@@ -1251,9 +1257,7 @@ static int flecs_query_finalize_terms(
         }
 
         ecs_entity_t first_id = ECS_TERM_REF_ID(&term->first);
-        if (first_id == EcsPredEq || first_id == EcsPredMatch ||
-            first_id == EcsPredLookup)
-        {
+        if (flecs_query_is_builtin_pred(first_id)) {
             q->flags |= EcsQueryHasPred;
             term->src.id = (term->src.id & ~EcsTraverseFlags) | EcsSelf;
             term->inout = EcsInOutNone;
@@ -1265,14 +1269,20 @@ static int flecs_query_finalize_terms(
             }
         }
 
-        if (first_id == EcsScopeOpen) {
-            if (term->oper != EcsAnd && term->oper != EcsNot) {
-                flecs_query_validator_error(&ctx,
-                    "invalid operator for scope");
+        if (first_id == EcsScopeOpen || first_id == EcsScopeClose) {
+            if (!ecs_term_match_0(term) ||
+                ecs_term_ref_is_set(&term->second) ||
+                (term->oper != EcsAnd &&
+                    (term->oper != EcsNot || first_id == EcsScopeClose)))
+            {
+                flecs_query_validator_error(&ctx, "invalid scope term");
                 return -1;
             }
 
             q->flags |= EcsQueryHasScopes;
+        }
+
+        if (first_id == EcsScopeOpen) {
             scope_nesting ++;
             if (scope_nesting >= FLECS_QUERY_SCOPE_NESTING_MAX) {
                 flecs_query_validator_error(&ctx,
@@ -1293,7 +1303,6 @@ static int flecs_query_finalize_terms(
                 return -1;
             }
 
-            q->flags |= EcsQueryHasScopes;
             scope_nesting --;
         }
 
@@ -1336,6 +1345,21 @@ static int flecs_query_finalize_terms(
     }
 
     q->field_count = flecs_ito(int8_t, field_count);
+
+    for (i = 0; i < term_count; i ++) {
+        ecs_flags16_t f = terms[i].flags_;
+        if ((f & EcsTermIsOr) && (!(f & EcsTermIsCacheable) ||
+            (f & (EcsTermMatchDontFragment|EcsTermNonFragmentingChildOf))))
+        {
+            int32_t j = i;
+            while (j > 0 && terms[j - 1].oper == EcsOr) {
+                j --;
+            }
+            do {
+                ECS_BIT_CLEAR16(terms[j].flags_, EcsTermIsCacheable);
+            } while (terms[j ++].oper == EcsOr);
+        }
+    }
 
     bool is_trivial = term_count != 0, match_only_self = true;
     bool has_cached_dont_fragment = false;
@@ -1454,8 +1478,8 @@ static int flecs_query_query_populate_terms(
         char *token_buffer = flecs_alloc(
             &flecs_query_impl(q)->stage->allocator, token_buffer_size);
 
-        if (flecs_terms_parse(world, name, expr, token_buffer, &q->terms[term_count], 
-            &term_count))
+        if (flecs_terms_parse_at(world, name, expr, expr, token_buffer,
+            token_buffer_size, q->terms, &term_count))
         {
             flecs_free(&stage->allocator, token_buffer_size, token_buffer);
             goto error;

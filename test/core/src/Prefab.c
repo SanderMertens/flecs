@@ -7454,3 +7454,53 @@ void Prefab_instantiate_children_change_policy(void) {
 
     ecs_fini(world);
 }
+
+void Prefab_add_override_after_base_remove(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t base = ecs_new(world);
+    ecs_set(world, base, Velocity, {1, 2});
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add(world, base, Tag);
+    ecs_set(world, inst, Position, {1, 2});
+
+    ecs_remove(world, inst, Velocity);
+    ecs_remove(world, base, Velocity);
+    ecs_add(world, inst, Velocity);
+
+    test_assert(ecs_owns(world, inst, Velocity));
+    test_assert(!ecs_has(world, base, Velocity));
+
+    ecs_fini(world);
+}
+
+void Prefab_instantiate_child_id_w_deleted_slot(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    test_assert(c > p);
+
+    ecs_entity_t root = ecs_new(world);
+    ecs_entity_t slot = root + (c - p);
+    ecs_make_alive(world, slot);
+    ecs_delete(world, slot);
+    test_assert(!ecs_is_alive(world, slot));
+
+    ecs_add_pair(world, root, EcsIsA, p);
+
+    test_assert(!ecs_is_alive(world, slot));
+
+    ecs_iter_t it = ecs_children(world, root);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_assert(ecs_is_alive(world, it.entities[0]));
+    test_assert(it.entities[0] != slot);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}

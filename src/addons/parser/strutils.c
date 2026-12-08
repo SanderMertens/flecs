@@ -193,7 +193,8 @@ const char* flecs_chrparse(
             ch = '\\';
             break;
         case '"':
-            ch = '"';
+        case '\'':
+            ch = in[1];
             break;
         case '`':
             ch = '`';

@@ -1890,3 +1890,20 @@ void OrderedChildren_clone_child_w_parent_component_sibling_remove_parent(void) 
 
     ecs_fini(world);
 }
+
+void OrderedChildren_add_ordered_children_after_prefab_w_children(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add_id(world, p, EcsPrefab);
+    ecs_add_id(world, p, EcsOrderedChildren);
+
+    ecs_iter_t it = ecs_children(world, p);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_uint(c, it.entities[0]);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}

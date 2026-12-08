@@ -6147,3 +6147,84 @@ void Error_divide_strings(void) {
 
     ecs_fini(world);
 }
+
+void Error_invalid_char_escape(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "if '\\q' { }", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Error_call_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const x = true()", &ir_desc, NULL) != 0);
+    test_assert(ecs_expr_run(world, "$v()", &ecs_value_ptr(ecs_bool_t,
+        &(bool){0}), NULL) == NULL);
+
+    ecs_fini(world);
+}
+
+void Error_fn_body_scope_too_deep(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_strbuf_appendstr(&buf, "fn f() {\n");
+    for (int i = 0; i < 64; i ++) {
+        ecs_strbuf_appendstr(&buf, "if true {\n");
+    }
+    for (int i = 0; i < 64; i ++) {
+        ecs_strbuf_appendstr(&buf, "}\n");
+    }
+    ecs_strbuf_appendstr(&buf, "}\n");
+    char *code = ecs_strbuf_get(&buf);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, code, &ir_desc, NULL) != 0);
+    ecs_os_free(code);
+
+    ecs_fini(world);
+}
+
+void Error_nested_script_too_deep(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 1000; i ++) {
+        ecs_strbuf_appendstr(&buf, "const s = script {\n");
+    }
+    for (int i = 0; i < 1000; i ++) {
+        ecs_strbuf_appendstr(&buf, "}\n");
+    }
+    char *code = ecs_strbuf_get(&buf);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, code, &ir_desc, NULL) != 0);
+    ecs_os_free(code);
+
+    ecs_fini(world);
+}
+
+void Error_expr_freed_on_parse_error(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    const char *scripts[] = {
+        "if script { } !",
+        "fn f() { script { } 3 }",
+        "e { Foo[script { } }",
+        "const x: i32[script { } = 0"
+    };
+
+    for (int i = 0; i < 4; i ++) {
+        test_assert(ecs_script_run_w_desc(
+            world, NULL, scripts[i], &ir_desc, NULL) != 0);
+    }
+
+    ecs_fini(world);
+}

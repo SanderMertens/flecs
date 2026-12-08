@@ -198,7 +198,6 @@ static void flecs_query_cache_match_tables(
 {
     ecs_iter_t it = ecs_query_iter(world, cache->query);
     ECS_BIT_SET(it.flags, EcsIterNoData);
-    ECS_BIT_SET(it.flags, EcsIterTableOnly);
 
     if (!ecs_query_next(&it)) {
         return;
@@ -491,7 +490,9 @@ static int flecs_query_cache_order_by(
             const ecs_term_t *term = &query->terms[i];
             
             /* Only And terms are supported */
-            if (term->id == order_by && term->oper == EcsAnd) {
+            if (term->id == order_by && term->oper == EcsAnd &&
+                !(term->flags_ & EcsTermIsOr))
+            {
                 order_by_term = i;
                 break;
             }

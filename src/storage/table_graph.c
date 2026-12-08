@@ -11,10 +11,6 @@
 #include "../private_api.h"
 #include <inttypes.h>
 
-ecs_type_t flecs_type_copy(
-    ecs_world_t *world,
-    const ecs_type_t *src);
-
 /* Id sequence (type) utilities */
 
 static uint64_t flecs_type_hash(const void *ptr) {
@@ -1024,6 +1020,22 @@ static FLECS_NOINLINE ecs_table_t* flecs_table_traverse_new_edge(
         return node;
     }
 
+    ecs_entity_t tgt = ((id_ptr[0] & ECS_ID_FLAGS_MASK) == ECS_PAIR) ?
+        ECS_PAIR_SECOND(id_ptr[0]) : 0;
+    ecs_record_t *tgt_r = tgt ? flecs_entities_get_any(world, tgt) : NULL;
+    ecs_component_record_t *tgt_cr = tgt ? flecs_components_get(
+        world, ecs_pair(EcsWildcard, tgt)) : NULL;
+    if (!remove && ((tgt_cr && (tgt_cr->flags & EcsIdMarkedForDelete)) ||
+        (tgt_r && tgt_r->table &&
+            (tgt_r->table->flags & EcsTableMarkedForDelete))))
+    {
+        ecs_throw(ECS_INVALID_OPERATION,
+            "cannot add pair with target that is being deleted '%s'",
+                flecs_errstr(ecs_id_str(world, id_ptr[0])));
+error:
+        return node;
+    }
+
     ecs_graph_edge_t *edge = flecs_table_create_edge(
         world, node, id_ptr[0], remove);
     ecs_assert(edge->to != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -1289,6 +1301,10 @@ ecs_table_t* ecs_table_add_id(
     ecs_table_t *table,
     ecs_id_t id)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_table_diff_t diff;
     table = table ? table : &world->store.root;
     return flecs_table_traverse_add(world, table, &id, &diff);
@@ -1299,6 +1315,10 @@ ecs_table_t* ecs_table_remove_id(
     ecs_table_t *table,
     ecs_id_t id)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_table_diff_t diff;
     table = table ? table : &world->store.root;
     return flecs_table_traverse_remove(world, table, &id, &diff);
@@ -1309,6 +1329,10 @@ ecs_table_t* ecs_table_find(
     const ecs_id_t *ids,
     int32_t id_count)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
+        "cannot use table graph while world is readonly");
+
     ecs_type_t type = {
         .array = ECS_CONST_CAST(ecs_id_t*, ids),
         .count = id_count

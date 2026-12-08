@@ -7,6 +7,10 @@
 #include "query_dsl/query_dsl.h"
 #include "json/json.h"
 
+#ifdef FLECS_HTTP
+#include "http/http.h"
+#endif
+
 #ifdef FLECS_REST
 
 /* Retain captured commands for one minute at 60 FPS */
@@ -63,16 +67,6 @@ static ECS_DTOR(EcsRest, ptr, {
     flecs_rest_release(ptr);
 })
 
-static void flecs_reply_verror(
-    ecs_http_reply_t *reply,
-    const char *fmt,
-    va_list args)
-{
-    ecs_strbuf_appendlit(&reply->body, "{\"error\":\"");
-    ecs_strbuf_vappend(&reply->body, fmt, args);
-    ecs_strbuf_appendlit(&reply->body, "\"}");
-}
-
 static void flecs_reply_error(
     ecs_http_reply_t *reply,
     const char *fmt,
@@ -80,8 +74,15 @@ static void flecs_reply_error(
 {
     va_list args;
     va_start(args, fmt);
-    flecs_reply_verror(reply, fmt, args);
+    ecs_strbuf_t msg = ECS_STRBUF_INIT;
+    ecs_strbuf_vappend(&msg, fmt, args);
     va_end(args);
+
+    char *str = ecs_strbuf_get(&msg);
+    ecs_strbuf_appendlit(&reply->body, "{\"error\":");
+    flecs_json_string_escape_ctrl(&reply->body, str ? str : "");
+    ecs_strbuf_appendch(&reply->body, '}');
+    ecs_os_free(str);
 }
 
 static void flecs_rest_bool_param(
@@ -110,17 +111,6 @@ static void flecs_rest_int_param(
     }
 }
 
-static void flecs_rest_string_param(
-    const ecs_http_request_t *req,
-    const char *name,
-    char **value_out)
-{
-    const char *value = ecs_http_get_param(req, name);
-    if (value) {
-        *value_out = ECS_CONST_CAST(char*, value);
-    }
-}
-
 static void flecs_rest_parse_json_ser_entity_params(
     ecs_world_t *world,
     ecs_entity_to_json_desc_t *desc,
@@ -137,8 +127,7 @@ static void flecs_rest_parse_json_ser_entity_params(
     flecs_rest_bool_param(req, "alerts", &desc->serialize_alerts);
     flecs_rest_bool_param(req, "pretty", &desc->pretty);
 
-    char *rel = NULL;
-    flecs_rest_string_param(req, "refs", &rel);
+    const char *rel = ecs_http_get_param(req, "refs");
     if (rel) {
         desc->serialize_refs = ecs_lookup(world, rel);
     }
@@ -168,6 +157,69 @@ static void flecs_rest_parse_json_ser_iter_params(
     desc->dont_serialize_results = !results;
 }
 
+static ecs_entity_t flecs_rest_entity_from_path(
+    ecs_world_t *world,
+    ecs_http_reply_t *reply,
+    const char *endpoint,
+    const char *path)
+{
+    ecs_entity_t e = ecs_lookup_path_w_sep(
+        world, 0, path, "/", NULL, false);
+    if (e) {
+        return e;
+    }
+
+    ecs_dbg_2("rest: entity '%s' not found", path);
+    if (strchr(path, '.') && ecs_lookup_path_w_sep(
+        world, 0, path, ".", NULL, false))
+    {
+        char *suggestion = ecs_os_strdup(path);
+        char *sep;
+        for (sep = suggestion; (sep = strchr(sep, '.')); sep ++) {
+            *sep = '/';
+        }
+
+        flecs_reply_error(reply,
+            "entity '%s' not found, did you mean '/%s/%s'?",
+            path, endpoint, suggestion);
+        ecs_os_free(suggestion);
+    } else {
+        flecs_reply_error(reply, "entity '%s' not found", path);
+    }
+
+    reply->code = 404;
+    return 0;
+}
+
+static bool flecs_rest_parse_entity_component(
+    ecs_world_t *world,
+    const ecs_http_request_t* req,
+    ecs_http_reply_t *reply,
+    const char *endpoint,
+    const char *path,
+    bool component_required,
+    ecs_entity_t *entity_out,
+    ecs_id_t *id_out)
+{
+    const char *component = ecs_http_get_param(req, "component");
+    *id_out = 0;
+    *entity_out = flecs_rest_entity_from_path(world, reply, endpoint, path);
+    if (!*entity_out) {
+        return false;
+    }
+
+    if (!component && component_required) {
+        flecs_reply_error(reply, "missing 'component' parameter");
+    } else if (component && !flecs_id_parse(world, path, component, id_out)) {
+        flecs_reply_error(reply, "unresolved component '%s'", component);
+    } else {
+        return true;
+    }
+
+    reply->code = 400;
+    return false;
+}
+
 static bool flecs_rest_get_entity(
     ecs_world_t *world,
     const ecs_http_request_t* req,
@@ -176,28 +228,8 @@ static bool flecs_rest_get_entity(
     char *path = &req->path[7];
     ecs_dbg_2("rest: request entity '%s'", path);
 
-    ecs_entity_t e = ecs_lookup_path_w_sep(
-        world, 0, path, "/", NULL, false);
+    ecs_entity_t e = flecs_rest_entity_from_path(world, reply, "entity", path);
     if (!e) {
-        ecs_dbg_2("rest: entity '%s' not found", path);
-        if (strchr(path, '.') && ecs_lookup_path_w_sep(
-            world, 0, path, ".", NULL, false))
-        {
-            char *suggestion = ecs_os_strdup(path);
-            char *sep;
-            for (sep = suggestion; (sep = strchr(sep, '.')); sep ++) {
-                *sep = '/';
-            }
-
-            flecs_reply_error(reply,
-                "entity '%s' not found, did you mean '/entity/%s'?",
-                path, suggestion);
-            ecs_os_free(suggestion);
-        } else {
-            flecs_reply_error(reply, "entity '%s' not found", path);
-        }
-
-        reply->code = 404;
         return true;
     }
 
@@ -265,21 +297,6 @@ static bool flecs_rest_get_world(
     return true;
 }
 
-static ecs_entity_t flecs_rest_entity_from_path(
-    ecs_world_t *world,
-    ecs_http_reply_t *reply,
-    const char *path)
-{
-    ecs_entity_t e = ecs_lookup_path_w_sep(
-        world, 0, path, "/", NULL, false);
-    if (!e) {
-        flecs_reply_error(reply, "entity '%s' not found", path);
-        reply->code = 404;
-    }
-
-    return e;
-}
-
 static bool flecs_rest_get_type_info(
     ecs_world_t *world,
     ecs_http_reply_t *reply,
@@ -288,7 +305,7 @@ static bool flecs_rest_get_type_info(
     ecs_dbg_2("rest: request type info '%s'", path);
 
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    if (!(e = flecs_rest_entity_from_path(world, reply, "type_info", path))) {
         return true;
     }
 
@@ -312,23 +329,14 @@ static bool flecs_rest_get_component(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "component", path, true, &e, &id))
+    {
         return true;
     }
 
     const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
-        flecs_reply_error(reply, "missing component for remove endpoint");
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
 
     ecs_entity_t type = ecs_get_typeid(world, id);
     if (!type) {
@@ -356,23 +364,14 @@ static bool flecs_rest_put_component(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "component", path, true, &e, &id))
+    {
         return true;
     }
 
     const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
-        flecs_reply_error(reply, "missing component for remove endpoint");
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
 
     /* Adding a component or constructing a temporary value aborts for types
      * that cannot be constructed. */
@@ -423,9 +422,15 @@ static bool flecs_rest_put_component(
     }
 
     ecs_entity_t type = ti->component;
-    bool valid = ecs_ptr_from_json(world, type, ptr, data, NULL) != NULL;
-    if (valid) {
+    const char *end = ecs_ptr_from_json(world, type, ptr, data, NULL);
+    bool valid = end && !flecs_parse_ws_eol(end)[0];
+    bool locked = valid && id == ecs_id(EcsComponent) &&
+        flecs_component_layout_locked(world, e, ptr);
+    char *err = NULL;
+    if (valid && !locked) {
+        ecs_log_start_capture(false);
         ecs_set_id(world, e, id, flecs_ito(size_t, ti->size), ptr);
+        err = ecs_log_stop_capture();
     }
 
     flecs_type_info_dtor(ptr, 1, ti);
@@ -434,7 +439,17 @@ static bool flecs_rest_put_component(
     if (!valid) {
         flecs_reply_error(reply, "invalid value for component '%s'", component);
         reply->code = 400;
+    } else if (locked) {
+        flecs_reply_error(reply,
+            "cannot change size of component '%s' while in use",
+            flecs_errstr(ecs_get_path(world, e)));
+        reply->code = 400;
+    } else if (err) {
+        flecs_reply_error(reply, "%s", err);
+        reply->code = 400;
     }
+
+    ecs_os_free(err);
 
     return true;
 }
@@ -446,21 +461,10 @@ static bool flecs_rest_delete_component(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
-        return true;
-    }
-
-    const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
-        flecs_reply_error(reply, "missing component for remove endpoint");
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "component", path, true, &e, &id))
+    {
         return true;
     }
 
@@ -475,7 +479,7 @@ static bool flecs_rest_delete_entity(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    if (!(e = flecs_rest_entity_from_path(world, reply, "entity", path))) {
         return true;
     }
 
@@ -491,25 +495,22 @@ static bool flecs_rest_toggle(
     const char *path)
 {
     ecs_entity_t e;
-    if (!(e = flecs_rest_entity_from_path(world, reply, path))) {
+    ecs_id_t id;
+    if (!flecs_rest_parse_entity_component(
+        world, req, reply, "toggle", path, false, &e, &id))
+    {
         return true;
     }
 
     bool enable = true;
     flecs_rest_bool_param(req, "enable", &enable);
 
-    const char *component = ecs_http_get_param(req, "component");
-    if (!component) {
+    if (!id) {
         ecs_enable(world, e, enable);
         return true;
     }
 
-    ecs_entity_t id;
-    if (!flecs_id_parse(world, path, component, &id)) {
-        flecs_reply_error(reply, "unresolved component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
+    const char *component = ecs_http_get_param(req, "component");
 
     ecs_entity_t rel = 0;
     if (ECS_IS_PAIR(id)) {
@@ -540,7 +541,8 @@ static bool flecs_rest_script(
     (void)reply;
     (void)path;
 #ifdef FLECS_SCRIPT
-    ecs_entity_t script = flecs_rest_entity_from_path(world, reply, path);
+    ecs_entity_t script = flecs_rest_entity_from_path(
+        world, reply, "script", path);
     if (!script) {
         /* Entity does not exist yet, create it. Reset the reply that was
          * populated by the failed lookup, as the request itself is valid. */
@@ -577,18 +579,13 @@ static bool flecs_rest_script(
     ecs_strbuf_appendlit(&reply->body, "{");
 
     const EcsScript *s = ecs_get(world, script, EcsScript);
+    check_file = check_file && s;
 
-    if (s && s->filename && save_file) {
-        FILE *f = ecs_os_fopen(s->filename, "w");
-        ecs_os_fwrite(code, strlen(code), 1, f);
-        ecs_os_fclose(f);
-    }
-
-    if (s && check_file) {
+    if (check_file) {
         ecs_strbuf_appendlit(&reply->body, "\"changed\": ");
         if (s->filename) {
             bool file_is_same;
-            char *file_code = flecs_load_from_file(s->filename);
+            char *file_code = flecs_load_from_file(s->filename, NULL);
             if (!file_code) {
                 file_is_same = code[0] == '\0';
             } else {
@@ -611,20 +608,25 @@ static bool flecs_rest_script(
     /* Refetch in case it moved around */
     s = ecs_get(world, script, EcsScript);
 
-    if (!s || s->error) {
+    char *error = NULL;
+    if (s && save_file && ecs_script_save(world, script)) {
+        error = flecs_asprintf("failed to save script '%s'", s->filename);
+        reply->code = 500;
+    } else if (!s || s->error) {
+        error = ecs_os_strdup(s ? s->error : "failed to update script");
+        if (!try) {
+            reply->code = 400;
+        }
+    }
+
+    if (error) {
         if (check_file) {
             ecs_strbuf_appendlit(&reply->body, ", ");
         }
 
-        char *escaped_err = flecs_astresc('"',
-            s && s->error ? s->error : "failed to update script");
-        ecs_strbuf_append(&reply->body, 
-            "\"error\": \"%s\"", escaped_err);
-        ecs_os_free(escaped_err);
-
-        if (!try) {
-            reply->code = 400;
-        }
+        ecs_strbuf_appendlit(&reply->body, "\"error\": ");
+        flecs_json_string_escape_ctrl(&reply->body, error);
+        ecs_os_free(error);
     }
 
     ecs_strbuf_appendlit(&reply->body, "}");
@@ -650,7 +652,8 @@ static bool flecs_rest_call(
     (void)reply;
     (void)path;
 #ifdef FLECS_SCRIPT
-    ecs_entity_t function = flecs_rest_entity_from_path(world, reply, path);
+    ecs_entity_t function = flecs_rest_entity_from_path(
+        world, reply, "call", path);
     if (!function) {
         return true;
     }
@@ -762,7 +765,8 @@ static ecs_entity_t flecs_rest_command_session(
 {
     char *end = NULL;
     ecs_entity_t session = (ecs_entity_t)strtoull(id_str, &end, 10);
-    if (end == id_str || !session || !ecs_is_alive(world, session) ||
+    if (!ecs_lookup(world, "flecs.script.shell") ||
+        end == id_str || !session || !ecs_is_alive(world, session) ||
         !ecs_has(world, session, EcsCommandSession))
     {
         flecs_reply_error(reply, "invalid command session");
@@ -794,7 +798,7 @@ static void flecs_rest_command_elems_to_json(
 {
     const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
     int32_t i, end = count;
-    if (limit >= 0 && (offset + limit) < count) {
+    if (limit >= 0 && ((int64_t)offset + limit) < count) {
         end = offset + limit;
     }
 
@@ -830,7 +834,7 @@ static void flecs_rest_command_lines_to_json(
             end = ptr + ecs_os_strlen(ptr);
         }
 
-        if (limit >= 0 && line >= (offset + limit)) {
+        if (limit >= 0 && line >= ((int64_t)offset + limit)) {
             *more = true;
             break;
         }
@@ -857,11 +861,11 @@ static void flecs_rest_command_value_to_json(
     ecs_strbuf_t *buf)
 {
     bool more = false, sliced = true;
-    ecs_strbuf_appendlit(buf, "\"type\":\"");
+    ecs_strbuf_appendlit(buf, "\"type\":");
     char *type_path = ecs_get_path(world, value->type);
-    ecs_strbuf_appendstr(buf, type_path);
+    flecs_json_string_escape_ctrl(buf, type_path ? type_path : "");
     ecs_os_free(type_path);
-    ecs_strbuf_appendlit(buf, "\", \"result\":");
+    ecs_strbuf_appendlit(buf, ", \"result\":");
 
     const EcsVector *vt = ecs_get(world, value->type, EcsVector);
     const EcsArray *at = ecs_get(world, value->type, EcsArray);
@@ -902,7 +906,6 @@ static bool flecs_rest_command_delete_session(
     ecs_http_reply_t *reply,
     const char *path)
 {
-    flecs_rest_command_import(world);
     const char *remainder;
     ecs_entity_t session = flecs_rest_command_session(
         world, reply, path, &remainder);
@@ -942,7 +945,6 @@ static bool flecs_rest_command_get(
     ecs_http_reply_t *reply,
     const char *path)
 {
-    flecs_rest_command_import(world);
     const char *remainder;
     ecs_entity_t session = flecs_rest_command_session(
         world, reply, path, &remainder);
@@ -979,7 +981,7 @@ static bool flecs_rest_command_get(
     if (results) {
         char **array = ecs_vec_first(&s->results);
         int32_t i, end = ecs_vec_count(&s->results);
-        if (limit >= 0 && (offset + limit) < end) {
+        if (limit >= 0 && ((int64_t)offset + limit) < end) {
             end = offset + limit;
         }
 
@@ -1008,7 +1010,6 @@ static bool flecs_rest_command_run(
     ecs_http_reply_t *reply,
     const char *path)
 {
-    flecs_rest_command_import(world);
     const char *remainder;
     ecs_entity_t session = flecs_rest_command_session(
         world, reply, path, &remainder);
@@ -1076,13 +1077,9 @@ static void flecs_rest_shrink_memory(
 
 static bool flecs_rest_action(
     ecs_world_t *world,
-    const ecs_http_request_t* req,
     ecs_http_reply_t *reply,
-    const char *path)
+    const char *action)
 {
-    (void)path;
-
-    char *action = &req->path[7];
     ecs_dbg_2("rest: run action '%s'", action);
 
     if (ecs_os_strcmp(action, "shrink_memory") == 0) {
@@ -1106,9 +1103,7 @@ static void flecs_rest_reply_capture(
     char *err = flecs_log_capture_pop();
     if (!ok) {
         if (err) {
-            char *escaped_err = flecs_astresc('"', err);
-            flecs_reply_error(reply, "%s", escaped_err);
-            ecs_os_free(escaped_err);
+            flecs_reply_error(reply, "%s", err);
         }
 
         reply->code = 400;
@@ -1123,10 +1118,6 @@ static bool flecs_rest_iter_to_reply(
     ecs_poly_t *query,
     ecs_iter_t *it)
 {
-    ecs_iter_to_json_desc_t desc = ECS_ITER_TO_JSON_INIT;
-    flecs_rest_parse_json_ser_iter_params(&desc, req);
-    desc.query = query;
-
     int32_t offset = 0;
     int32_t limit = 1000;
 
@@ -1134,9 +1125,15 @@ static bool flecs_rest_iter_to_reply(
     flecs_rest_int_param(req, "limit", &limit);
 
     if (offset < 0 || limit < 0) {
+        ecs_iter_fini(it);
         flecs_reply_error(reply, "invalid offset/limit parameter");
+        reply->code = 400;
         return true;
     }
+
+    ecs_iter_to_json_desc_t desc = ECS_ITER_TO_JSON_INIT;
+    flecs_rest_parse_json_ser_iter_params(&desc, req);
+    desc.query = query;
 
     ecs_iter_t pit = ecs_page_iter(it, offset, limit);
     return ecs_iter_to_json_buf(&pit, &reply->body, &desc) == 0;
@@ -1220,8 +1217,8 @@ static bool flecs_rest_get_query(
 
     const char *expr = ecs_http_get_param(req, "expr");
     if (!expr) {
-        ecs_strbuf_appendlit(&reply->body, "Missing parameter 'expr'");
-        reply->code = 400; /* bad request */
+        flecs_reply_error(reply, "missing parameter 'expr'");
+        reply->code = 400;
         return true;
     }
 
@@ -1301,29 +1298,11 @@ static void flecs_rest_gauge_append(
     ecs_strbuf_list_pop(reply, "}");
 }
 
-static void flecs_rest_counter_append(
-    ecs_strbuf_t *reply,
-    const ecs_metric_t *m,
-    const char *field,
-    int32_t field_len,
-    int32_t t,
-    const char *brief,
-    int32_t brief_len)
-{
-    flecs_rest_gauge_append(reply, m, field, field_len, t, brief, brief_len);
-}
-
 #define ECS_GAUGE_APPEND_T(reply, s, field, t, brief)\
     flecs_rest_gauge_append(reply, &(s)->field, #field, sizeof(#field) - 1, t, brief, sizeof(brief) - 1)
 
-#define ECS_COUNTER_APPEND_T(reply, s, field, t, brief)\
-    flecs_rest_counter_append(reply, &(s)->field, #field, sizeof(#field) - 1, t, brief, sizeof(brief) - 1)
-
 #define ECS_GAUGE_APPEND(reply, s, field, brief)\
     ECS_GAUGE_APPEND_T(reply, s, field, (s)->t, brief)
-
-#define ECS_COUNTER_APPEND(reply, s, field, brief)\
-    ECS_COUNTER_APPEND_T(reply, s, field, (s)->t, brief)
 
 static void flecs_world_stats_to_json(
     ecs_strbuf_t *reply,
@@ -1336,67 +1315,67 @@ static void flecs_world_stats_to_json(
     ECS_GAUGE_APPEND(reply, stats, entities.not_alive_count, "Not alive entity ids in the world");
 
     ECS_GAUGE_APPEND(reply, stats, performance.fps, "Frames per second");
-    ECS_COUNTER_APPEND(reply, stats, performance.frame_time, "Time spent in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.system_time, "Time spent on running systems in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.emit_time, "Time spent on notifying observers in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.merge_time, "Time spent on merging commands in frame");
-    ECS_COUNTER_APPEND(reply, stats, performance.rematch_time, "Time spent on revalidating query caches in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.frame_time, "Time spent in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.system_time, "Time spent on running systems in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.emit_time, "Time spent on notifying observers in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.merge_time, "Time spent on merging commands in frame");
+    ECS_GAUGE_APPEND(reply, stats, performance.rematch_time, "Time spent on revalidating query caches in frame");
 
-    ECS_COUNTER_APPEND(reply, stats, commands.add_count, "Add commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.remove_count, "Remove commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.delete_count, "Delete commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.clear_count, "Clear commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.set_count, "Set commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.ensure_count, "Ensure commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.modified_count, "Modified commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.other_count, "Misc commands executed");
-    ECS_COUNTER_APPEND(reply, stats, commands.discard_count, "Commands for already deleted entities");
-    ECS_COUNTER_APPEND(reply, stats, commands.batched_entity_count, "Entities with batched commands");
-    ECS_COUNTER_APPEND(reply, stats, commands.batched_count, "Number of commands batched");
+    ECS_GAUGE_APPEND(reply, stats, commands.add_count, "Add commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.remove_count, "Remove commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.delete_count, "Delete commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.clear_count, "Clear commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.set_count, "Set commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.ensure_count, "Ensure commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.modified_count, "Modified commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.other_count, "Misc commands executed");
+    ECS_GAUGE_APPEND(reply, stats, commands.discard_count, "Commands for already deleted entities");
+    ECS_GAUGE_APPEND(reply, stats, commands.batched_entity_count, "Entities with batched commands");
+    ECS_GAUGE_APPEND(reply, stats, commands.batched_count, "Number of commands batched");
 
-    ECS_COUNTER_APPEND(reply, stats, frame.merge_count, "Number of merges (sync points)");
-    ECS_COUNTER_APPEND(reply, stats, frame.pipeline_build_count, "Pipeline rebuilds (happen when systems become active/enabled)");
-    ECS_COUNTER_APPEND(reply, stats, frame.systems_ran, "Systems ran in frame");
-    ECS_COUNTER_APPEND(reply, stats, frame.observers_ran, "Number of times an observer was invoked in frame");
-    ECS_COUNTER_APPEND(reply, stats, frame.event_emit_count, "Events emitted in frame");
-    ECS_COUNTER_APPEND(reply, stats, frame.rematch_count, "Number of query cache revalidations");
+    ECS_GAUGE_APPEND(reply, stats, frame.merge_count, "Number of merges (sync points)");
+    ECS_GAUGE_APPEND(reply, stats, frame.pipeline_build_count, "Pipeline rebuilds (happen when systems become active/enabled)");
+    ECS_GAUGE_APPEND(reply, stats, frame.systems_ran, "Systems ran in frame");
+    ECS_GAUGE_APPEND(reply, stats, frame.observers_ran, "Number of times an observer was invoked in frame");
+    ECS_GAUGE_APPEND(reply, stats, frame.event_emit_count, "Events emitted in frame");
+    ECS_GAUGE_APPEND(reply, stats, frame.rematch_count, "Number of query cache revalidations");
 
     ECS_GAUGE_APPEND(reply, stats, tables.count, "Tables in the world (including empty)");
     ECS_GAUGE_APPEND(reply, stats, tables.empty_count, "Empty tables in the world");
-    ECS_COUNTER_APPEND(reply, stats, tables.create_count, "Number of new tables created");
-    ECS_COUNTER_APPEND(reply, stats, tables.delete_count, "Number of tables deleted");
+    ECS_GAUGE_APPEND(reply, stats, tables.create_count, "Number of new tables created");
+    ECS_GAUGE_APPEND(reply, stats, tables.delete_count, "Number of tables deleted");
 
     ECS_GAUGE_APPEND(reply, stats, components.tag_count, "Tag ids in use");
     ECS_GAUGE_APPEND(reply, stats, components.component_count, "Component ids in use");
     ECS_GAUGE_APPEND(reply, stats, components.pair_count, "Pair ids in use");
     ECS_GAUGE_APPEND(reply, stats, components.type_count, "Registered component types");
-    ECS_COUNTER_APPEND(reply, stats, components.create_count, "Number of new component, tag and pair ids created");
-    ECS_COUNTER_APPEND(reply, stats, components.delete_count, "Number of component, pair and tag ids deleted");
+    ECS_GAUGE_APPEND(reply, stats, components.create_count, "Number of new component, tag and pair ids created");
+    ECS_GAUGE_APPEND(reply, stats, components.delete_count, "Number of component, pair and tag ids deleted");
 
     ECS_GAUGE_APPEND(reply, stats, queries.query_count, "Queries in the world");
     ECS_GAUGE_APPEND(reply, stats, queries.observer_count, "Observers in the world");
     ECS_GAUGE_APPEND(reply, stats, queries.system_count, "Systems in the world");
 
-    ECS_COUNTER_APPEND(reply, stats, memory.alloc_count, "Allocations by OS API");
-    ECS_COUNTER_APPEND(reply, stats, memory.realloc_count, "Reallocs by OS API");
-    ECS_COUNTER_APPEND(reply, stats, memory.free_count, "Frees by OS API");
+    ECS_GAUGE_APPEND(reply, stats, memory.alloc_count, "Allocations by OS API");
+    ECS_GAUGE_APPEND(reply, stats, memory.realloc_count, "Reallocs by OS API");
+    ECS_GAUGE_APPEND(reply, stats, memory.free_count, "Frees by OS API");
     ECS_GAUGE_APPEND(reply, stats, memory.outstanding_alloc_count, "Outstanding allocations by OS API");
-    ECS_COUNTER_APPEND(reply, stats, memory.block_alloc_count, "Blocks allocated by block allocators");
-    ECS_COUNTER_APPEND(reply, stats, memory.block_free_count, "Blocks freed by block allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.block_alloc_count, "Blocks allocated by block allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.block_free_count, "Blocks freed by block allocators");
     ECS_GAUGE_APPEND(reply, stats, memory.block_outstanding_alloc_count, "Outstanding block allocations");
-    ECS_COUNTER_APPEND(reply, stats, memory.stack_alloc_count, "Pages allocated by stack allocators");
-    ECS_COUNTER_APPEND(reply, stats, memory.stack_free_count, "Pages freed by stack allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.stack_alloc_count, "Pages allocated by stack allocators");
+    ECS_GAUGE_APPEND(reply, stats, memory.stack_free_count, "Pages freed by stack allocators");
     ECS_GAUGE_APPEND(reply, stats, memory.stack_outstanding_alloc_count, "Outstanding page allocations");
 
-    ECS_COUNTER_APPEND(reply, stats, http.request_received_count, "Received requests");
-    ECS_COUNTER_APPEND(reply, stats, http.request_invalid_count, "Received invalid requests");
-    ECS_COUNTER_APPEND(reply, stats, http.request_handled_ok_count, "Requests handled successfully");
-    ECS_COUNTER_APPEND(reply, stats, http.request_handled_error_count, "Requests handled with error code");
-    ECS_COUNTER_APPEND(reply, stats, http.request_not_handled_count, "Requests not handled (unknown endpoint)");
-    ECS_COUNTER_APPEND(reply, stats, http.request_preflight_count, "Preflight requests received");
-    ECS_COUNTER_APPEND(reply, stats, http.send_ok_count, "Successful replies");
-    ECS_COUNTER_APPEND(reply, stats, http.send_error_count, "Unsuccessful replies");
-    ECS_COUNTER_APPEND(reply, stats, http.busy_count, "Dropped requests due to full send queue (503)");
+    ECS_GAUGE_APPEND(reply, stats, http.request_received_count, "Received requests");
+    ECS_GAUGE_APPEND(reply, stats, http.request_invalid_count, "Received invalid requests");
+    ECS_GAUGE_APPEND(reply, stats, http.request_handled_ok_count, "Requests handled successfully");
+    ECS_GAUGE_APPEND(reply, stats, http.request_handled_error_count, "Requests handled with error code");
+    ECS_GAUGE_APPEND(reply, stats, http.request_not_handled_count, "Requests not handled (unknown endpoint)");
+    ECS_GAUGE_APPEND(reply, stats, http.request_preflight_count, "Preflight requests received");
+    ECS_GAUGE_APPEND(reply, stats, http.send_ok_count, "Successful replies");
+    ECS_GAUGE_APPEND(reply, stats, http.send_error_count, "Unsuccessful replies");
+    ECS_GAUGE_APPEND(reply, stats, http.busy_count, "Dropped requests due to full send queue (503)");
 
     ecs_strbuf_list_pop(reply, "}");
 }
@@ -1408,9 +1387,13 @@ static void flecs_system_stats_to_json(
     const ecs_system_stats_t *stats)
 {
     ecs_strbuf_list_push(reply, "{", ",");
-    ecs_strbuf_list_appendlit(reply, "\"name\":\"");
-    ecs_get_path_w_sep_buf(world, 0, system, ".", NULL, reply, true);
-    ecs_strbuf_appendch(reply, '"');
+    ecs_strbuf_list_appendlit(reply, "\"name\":");
+    ecs_strbuf_t system_path = ECS_STRBUF_INIT;
+    ecs_get_path_w_sep_buf(world, 0, system, ".", NULL, &system_path, true);
+    char *system_path_str = ecs_strbuf_get(&system_path);
+    flecs_json_string_escape_ctrl(reply,
+        system_path_str ? system_path_str : "");
+    ecs_os_free(system_path_str);
 
     bool disabled = ecs_has_id(world, system, EcsDisabled);
     ecs_strbuf_list_appendlit(reply, "\"disabled\":");
@@ -1421,7 +1404,7 @@ static void flecs_system_stats_to_json(
         ECS_GAUGE_APPEND(reply, &stats->query, matched_entity_count, "");
     }
 
-    ECS_COUNTER_APPEND_T(reply, stats, time_spent, stats->query.t, "");
+    ECS_GAUGE_APPEND_T(reply, stats, time_spent, stats->query.t, "");
     ecs_strbuf_list_pop(reply, "}");
 }
 
@@ -1478,8 +1461,7 @@ static void flecs_pipeline_stats_to_json(
     ecs_http_reply_t *reply,
     ecs_entity_t period)
 {
-    char *pipeline_name = NULL;
-    flecs_rest_string_param(req, "name", &pipeline_name);
+    const char *pipeline_name = ecs_http_get_param(req, "name");
 
     if (!pipeline_name || !ecs_os_strcmp(pipeline_name, "all")) {
         flecs_all_systems_stats_to_json(world, reply, period);
@@ -1503,11 +1485,10 @@ static void flecs_pipeline_stats_to_json(
 
     ecs_pipeline_stats_t *pstats = ecs_map_get_deref(
         &stats->stats, ecs_pipeline_stats_t, e);
-    if (!pstats) {
+    const EcsPipeline *p = ecs_get(world, e, EcsPipeline);
+    if (!pstats || !p || !p->state) {
         goto noresults;
     }
-
-    const EcsPipeline *p = ecs_get(world, e, EcsPipeline);
 
     ecs_strbuf_list_push(&reply->body, "[", ",");
 
@@ -1516,20 +1497,20 @@ static void flecs_pipeline_stats_to_json(
     ecs_sync_stats_t *syncs = ecs_vec_first_t(
         &pstats->sync_points, ecs_sync_stats_t);
 
-    int32_t s, o, op_count = ecs_vec_count(&p->state->ops);
+    int32_t s, o, op_count = ECS_MIN(ecs_vec_count(&p->state->ops), 
+        ecs_vec_count(&pstats->sync_points));
 
     for (o = 0; o < op_count; o ++) {
         ecs_pipeline_op_t *op = &ops[o];
         for (s = op->offset; s < (op->offset + op->count); s ++) {
             ecs_system_t *system_data = systems[s];
             ecs_entity_t system = system_data->query->entity;
-
-            if (!ecs_is_alive(world, system)) {
+            ecs_system_stats_t *sys_stats = ecs_map_get_deref(
+                &system_stats->stats, ecs_system_stats_t, system);
+            if (!ecs_is_alive(world, system) || !sys_stats) {
                 continue;
             }
 
-            ecs_system_stats_t *sys_stats = ecs_map_get_deref(
-                &system_stats->stats, ecs_system_stats_t, system);
             ecs_strbuf_list_next(&reply->body);
             flecs_system_stats_to_json(world, &reply->body, system, sys_stats);
         }
@@ -1555,8 +1536,7 @@ static bool flecs_rest_get_stats(
         return true;
     }
 
-    char *period_str = NULL;
-    flecs_rest_string_param(req, "period", &period_str);
+    const char *period_str = ecs_http_get_param(req, "period");
     char *category = &req->path[6];
 
     ecs_entity_t period = EcsPeriod1s;
@@ -1574,6 +1554,12 @@ static bool flecs_rest_get_stats(
     if (!ecs_os_strcmp(category, "world")) {
         const EcsWorldStats *stats = ecs_get_pair(world, EcsWorld, 
             EcsWorldStats, period);
+        if (!stats) {
+            flecs_reply_error(reply, "world stats not found for period");
+            reply->code = 404;
+            return true;
+        }
+
         flecs_world_stats_to_json(&reply->body, stats);
         return true;
 
@@ -2156,7 +2142,6 @@ static const char* flecs_rest_cmd_kind_to_str(
     case EcsCmdEnsureDontFragment:
     case EcsCmdEnsure: return "Ensure";
     case EcsCmdModified: return "Modified";
-    case EcsCmdModifiedNoHook: return "ModifiedNoHook";
     case EcsCmdAddModified: return "AddModified";
     case EcsCmdPath: return "Path";
     case EcsCmdDelete: return "Delete";
@@ -2185,22 +2170,26 @@ static bool flecs_rest_cmd_has_id(
     }
 }
 
+static void flecs_rest_cmd_capture_free(
+    ecs_rest_cmd_capture_t *capture)
+{
+    int32_t i, count = ecs_vec_count(&capture->syncs);
+    ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
+    for (i = 0; i < count; i ++) {
+        ecs_os_free(syncs[i].cmds);
+    }
+
+    ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
+    ecs_os_free(capture);
+}
+
 static void flecs_rest_server_garbage_collect_all(
     ecs_rest_ctx_t *impl)
 {
     ecs_map_iter_t it = ecs_map_iter(&impl->cmd_captures);
 
     while (ecs_map_next(&it)) {
-        ecs_rest_cmd_capture_t *capture = ecs_map_ptr(&it);
-        int32_t i, count = ecs_vec_count(&capture->syncs);
-        ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
-        for (i = 0; i < count; i ++) {
-            ecs_rest_cmd_sync_capture_t *sync = &syncs[i];
-            ecs_os_free(sync->cmds);
-        }
-
-        ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
-        ecs_os_free(capture);
+        flecs_rest_cmd_capture_free(ecs_map_ptr(&it));
     }
 
     ecs_map_fini(&impl->cmd_captures);
@@ -2217,17 +2206,7 @@ static void flecs_rest_server_garbage_collect(
     while (ecs_map_next(&it)) {
         int64_t frame = flecs_uto(int64_t, ecs_map_key(&it));
         if ((wi->frame_count_total - frame) > FLECS_REST_COMMAND_RETAIN_COUNT) {
-            ecs_rest_cmd_capture_t *capture = ecs_map_ptr(&it);
-            int32_t i, count = ecs_vec_count(&capture->syncs);
-            ecs_rest_cmd_sync_capture_t *syncs = ecs_vec_first(&capture->syncs);
-            for (i = 0; i < count; i ++) {
-                ecs_rest_cmd_sync_capture_t *sync = &syncs[i];
-                ecs_os_free(sync->cmds);
-            }
-
-            ecs_vec_fini_t(NULL, &capture->syncs, ecs_rest_cmd_sync_capture_t);
-            ecs_os_free(capture);
-
+            flecs_rest_cmd_capture_free(ecs_map_ptr(&it));
             ecs_vec_init_if_t(&removed_frames, int64_t);
             ecs_vec_append_t(NULL, &removed_frames, int64_t)[0] = frame;
         }
@@ -2236,11 +2215,9 @@ static void flecs_rest_server_garbage_collect(
     int32_t i, count = ecs_vec_count(&removed_frames);
     if (count) {
         int64_t *frames = ecs_vec_first(&removed_frames);
-        if (count) {
-            for (i = 0; i < count; i ++) {
-                ecs_map_remove(&impl->cmd_captures, 
-                    flecs_ito(uint64_t, frames[i]));
-            }
+        for (i = 0; i < count; i ++) {
+            ecs_map_remove(&impl->cmd_captures, 
+                flecs_ito(uint64_t, frames[i]));
         }
 
         ecs_vec_fini_t(NULL, &removed_frames, int64_t);
@@ -2259,18 +2236,16 @@ static void flecs_rest_cmd_to_json(
         ecs_strbuf_appendlit(buf, "\"");
 
     if (flecs_rest_cmd_has_id(cmd)) {
-        ecs_strbuf_list_appendlit(buf, "\"id\":\"");
+        ecs_strbuf_list_appendlit(buf, "\"id\":");
             char *idstr = ecs_id_str(world, cmd->id);
-            ecs_strbuf_appendstr(buf, idstr);
-            ecs_strbuf_appendlit(buf, "\"");
+            flecs_json_string_escape_ctrl(buf, idstr ? idstr : "");
             ecs_os_free(idstr);
     }
 
     if (cmd->system) {
-        ecs_strbuf_list_appendlit(buf, "\"system\":\"");
+        ecs_strbuf_list_appendlit(buf, "\"system\":");
             char *sysstr = ecs_get_path(world, cmd->system);
-            ecs_strbuf_appendstr(buf, sysstr);
-            ecs_strbuf_appendlit(buf, "\"");
+            flecs_json_string_escape_ctrl(buf, sysstr ? sysstr : "");
             ecs_os_free(sysstr); 
     }
 
@@ -2280,10 +2255,9 @@ static void flecs_rest_cmd_to_json(
         /* Todo */
     } else {
         if (cmd->entity) {
-            ecs_strbuf_list_appendlit(buf, "\"entity\":\"");
+            ecs_strbuf_list_appendlit(buf, "\"entity\":");
                 char *path = ecs_get_path_w_sep(world, 0, cmd->entity, ".", "");
-                ecs_strbuf_appendstr(buf, path);
-                ecs_strbuf_appendlit(buf, "\"");
+                flecs_json_string_escape_ctrl(buf, path ? path : "");
                 ecs_os_free(path);
 
             ecs_strbuf_list_appendlit(buf, "\"is_alive\":\"");
@@ -2390,10 +2364,7 @@ static bool flecs_rest_get_commands_request(
         flecs_ito(uint64_t, frame));
 
     if (!capture) {
-        ecs_strbuf_appendstr(&reply->body, "{");
-        ecs_strbuf_append(&reply->body, 
-            "\"error\": \"no capture for frame %u\"", frame);
-        ecs_strbuf_appendstr(&reply->body, "}"); 
+        flecs_reply_error(reply, "no capture for frame %d", frame);
         reply->code = 404;
         return true;
     }
@@ -2468,17 +2439,11 @@ static bool flecs_rest_reply(
     ecs_rest_ctx_t *impl = ctx;
     ecs_world_t *world = impl->world;
 
-    if (req->path == NULL) {
-        ecs_dbg("rest: bad request (missing path)");
-        flecs_reply_error(reply, "bad request (missing path)");
-        reply->code = 400;
-        return true;
-    }
-
     /* A readonly server only serves requests that do not modify the world.
      * Function calls are GET requests, but a function can do anything. */
     if (impl->readonly && ((req->method != EcsHttpGet) ||
-        !ecs_os_strncmp(req->path, "call/", 5)))
+        !ecs_os_strncmp(req->path, "call/", 5) ||
+        !ecs_os_strncmp(req->path, "commands/capture", 16)))
     {
         ecs_dbg("rest: refused %s request on readonly server", req->path);
         flecs_reply_error(reply, "server is readonly");
@@ -2566,7 +2531,7 @@ static bool flecs_rest_reply(
 
         /* Action endpoint */
         } else if (!ecs_os_strncmp(req->path, "action/", 7)) {
-            return flecs_rest_action(world, req, reply, &req->path[7]);
+            return flecs_rest_action(world, reply, &req->path[7]);
 
 #ifdef FLECS_SCRIPT_SHELL
         } else if (!ecs_os_strcmp(req->path, "shell/session")) {
@@ -2647,6 +2612,11 @@ ecs_http_server_t* ecs_rest_server_init(
 void ecs_rest_server_fini(
     ecs_http_server_t *srv)
 {
+    if (srv->dispatch_depth) {
+        ecs_err("cannot fini REST server from inside a request callback");
+        return;
+    }
+
     ecs_rest_ctx_t *impl = ecs_http_server_ctx(srv);
     flecs_rest_server_garbage_collect_all(impl);
     ecs_os_free(impl);

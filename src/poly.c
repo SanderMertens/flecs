@@ -25,7 +25,6 @@ static const char* mixin_kind_str[] = {
 ecs_mixins_t ecs_world_t_mixins = {
     .type_name = "ecs_world_t",
     .elems = {
-        [EcsMixinWorld] = offsetof(ecs_world_t, self),
         [EcsMixinObservable] = offsetof(ecs_world_t, observable),
     }
 };
@@ -172,20 +171,12 @@ void flecs_poly_modified_(
     ecs_modified_pair(world, entity, ecs_id(EcsPoly), tag);
 }
 
-static const EcsPoly* flecs_poly_bind_get_(
-    const ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_entity_t tag)
-{
-    return ecs_get_pair(world, entity, EcsPoly, tag);
-}
-
 ecs_poly_t* flecs_poly_get_(
     const ecs_world_t *world,
     ecs_entity_t entity,
     ecs_entity_t tag)
 {
-    const EcsPoly *p = flecs_poly_bind_get_(world, entity, tag);
+    const EcsPoly *p = ecs_get_pair(world, entity, EcsPoly, tag);
     if (p) {
         return p->poly;
     }

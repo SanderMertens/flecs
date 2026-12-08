@@ -126,7 +126,7 @@ bool flecs_expr_is_type_collection(
         t->kind == EcsMapType);
 }
 
-static bool flecs_value_collection_elems(
+bool flecs_value_collection_get(
     const ecs_world_t *world,
     ecs_entity_t type,
     const void *ptr,
@@ -168,7 +168,7 @@ bool flecs_value_array_count_mismatch(
 
     ecs_entity_t elem_type;
     const void *elems;
-    if (!flecs_value_collection_elems(
+    if (!flecs_value_collection_get(
         world, src->type, src->ptr, &elem_type, &elems, src_count))
     {
         return false;
@@ -211,7 +211,6 @@ static int flecs_value_copy_map(
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, src_type->type);
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-    bool is_alloc = ti->size > ECS_SIZEOF(ecs_map_val_t);
 
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
     if (ecs_meta_push(&cur)) {
@@ -239,7 +238,7 @@ static int flecs_value_copy_map(
                 return -1;
             }
 
-            const void *value = is_alloc ? ecs_map_ptr(&it) : &it.res[1];
+            const void *value = flecs_meta_map_elem_ptr(ti->size, &it.res[1]);
             if (flecs_value_copy_elem(
                 world, &cur, src_type->type, ti, value))
             {
@@ -263,7 +262,7 @@ static int flecs_value_copy_collection(
     ecs_entity_t elem_type;
     const void *elems;
     int32_t i, count;
-    if (!flecs_value_collection_elems(
+    if (!flecs_value_collection_get(
         world, src->type, src->ptr, &elem_type, &elems, &count))
     {
         return -1;
@@ -423,65 +422,78 @@ int flecs_value_unary(
     case EcsTokLt: *(bool*)out = l < r; return 0;\
     case EcsTokLtEq: *(bool*)out = l <= r; return 0;
 
-#define FLECS_VALUE_INTEGER(T)\
-    case EcsTokMod: *(T*)out = (T)(l % r); return 0;\
+#define FLECS_VALUE_INTEGER(T, W)\
+    case EcsTokAdd: *(T*)out = (T)((uint64_t)l + (uint64_t)r); return 0;\
+    case EcsTokSub: *(T*)out = (T)((uint64_t)l - (uint64_t)r); return 0;\
+    case EcsTokMul: *(T*)out = (T)((uint64_t)l * (uint64_t)r); return 0;\
     case EcsTokBitwiseAnd: *(T*)out = (T)(l & r); return 0;\
     case EcsTokBitwiseOr: *(T*)out = (T)(l | r); return 0;\
     case EcsTokBitwiseXor: *(T*)out = (T)(l ^ r); return 0;\
-    case EcsTokShiftLeft: *(T*)out = (T)(l << r); return 0;\
-    case EcsTokShiftRight: *(T*)out = (T)(l >> r); return 0;
+    case EcsTokShiftLeft: *(T*)out = (T)((uint64_t)l << (r & 63)); return 0;\
+    case EcsTokShiftRight: *(T*)out = (T)((W)l >> (r & 63)); return 0;
 
-#define FLECS_VALUE_FLOAT(T)
+#define FLECS_VALUE_SIGNED(T)\
+    case EcsTokDiv: *(T*)out = (T)(r == -1 ? 0 - (uint64_t)l : (uint64_t)(l / r)); return 0;\
+    case EcsTokMod: *(T*)out = (T)(r == -1 ? 0 : l % r); return 0;\
+    FLECS_VALUE_INTEGER(T, int64_t)
 
-#define FLECS_VALUE_ARITHMETIC(T)\
+#define FLECS_VALUE_UNSIGNED(T)\
+    case EcsTokDiv: *(T*)out = (T)(l / r); return 0;\
+    case EcsTokMod: *(T*)out = (T)(l % r); return 0;\
+    FLECS_VALUE_INTEGER(T, uint64_t)
+
+#define FLECS_VALUE_FLOAT(T)\
     case EcsTokAdd: *(T*)out = (T)(l + r); return 0;\
     case EcsTokSub: *(T*)out = (T)(l - r); return 0;\
     case EcsTokMul: *(T*)out = (T)(l * r); return 0;\
     case EcsTokDiv: *(T*)out = (T)(l / r); return 0;
 
-#define FLECS_VALUE_BINARY(T, ARITHMETIC, INTEGER)\
+#define FLECS_VALUE_NONE(T)
+
+#define FLECS_VALUE_BINARY(T, OPS)\
 static int flecs_value_binary_##T(\
     const void *left, const void *right, void *out, ecs_token_kind_t operator)\
 {\
     T l = *(const T*)left, r = *(const T*)right;\
     switch (operator) {\
     FLECS_VALUE_COMPARE(T)\
-    ARITHMETIC(T)\
-    INTEGER(T)\
+    OPS(T)\
     default: ecs_abort(ECS_INTERNAL_ERROR, "invalid binary operator");\
     }\
     return -1;\
 }
 
-FLECS_VALUE_BINARY(ecs_i8_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_i16_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_i32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_i64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u8_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u16_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_u64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_iptr_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
-FLECS_VALUE_BINARY(ecs_uptr_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_INTEGER)
+FLECS_VALUE_BINARY(ecs_i8_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_i16_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_i32_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_i64_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_u8_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_u16_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_u32_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_u64_t, FLECS_VALUE_UNSIGNED)
+FLECS_VALUE_BINARY(ecs_iptr_t, FLECS_VALUE_SIGNED)
+FLECS_VALUE_BINARY(ecs_uptr_t, FLECS_VALUE_UNSIGNED)
 #if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wfloat-equal"
 #endif
-FLECS_VALUE_BINARY(ecs_f32_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_f64_t, FLECS_VALUE_ARITHMETIC, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_f32_t, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_f64_t, FLECS_VALUE_FLOAT)
 #if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
 #pragma GCC diagnostic pop
 #endif
-FLECS_VALUE_BINARY(ecs_char_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_bool_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_entity_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_id_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
-FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_FLOAT, FLECS_VALUE_FLOAT)
+FLECS_VALUE_BINARY(ecs_char_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_bool_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_entity_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_id_t, FLECS_VALUE_NONE)
+FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_NONE)
 
 #undef FLECS_VALUE_BINARY
-#undef FLECS_VALUE_ARITHMETIC
 #undef FLECS_VALUE_INTEGER
+#undef FLECS_VALUE_SIGNED
+#undef FLECS_VALUE_UNSIGNED
 #undef FLECS_VALUE_FLOAT
+#undef FLECS_VALUE_NONE
 #undef FLECS_VALUE_COMPARE
 
 int flecs_value_binary(
@@ -588,9 +600,6 @@ char* flecs_string_escape(
             if (ptr[1] == '{') { /* Escape string interpolation delimiter */
                 ch = '{';
                 ptr += 2;
-            } else if (ptr[1] == '$') { /* Escape string interpolation var */
-                ch = '$';
-                ptr += 2;
             } else {
                 int32_t len;
                 ptr = flecs_chrparse(ptr, out, &len);
@@ -690,7 +699,12 @@ const ecs_script_var_t* flecs_expr_var_check(
         return NULL;
     }
 
-    ecs_assert(var->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
+    if (var->value.type != node->node.type) {
+        flecs_expr_visit_error(script, node,
+            "type of variable '%s' changed after parsing", node->name);
+        return NULL;
+    }
+
     return var;
 }
 
@@ -723,9 +737,7 @@ int flecs_expr_element_get(
             return -1;
         }
 
-        *out = node->elem_size > ECS_SIZEOF(ecs_map_val_t)
-            ? (void*)(uintptr_t)val[0]
-            : (void*)val;
+        *out = flecs_meta_map_elem_ptr(node->elem_size, val);
         return 0;
     }
 
@@ -832,7 +844,7 @@ int flecs_expr_range_eval(
         return -1;
     }
 
-    int32_t i, count = to - from;
+    int64_t i, count = (int64_t)to - from;
     for (i = 0; i < count; i ++) {
         if (i) {
             if (ecs_meta_next(&cur)) {
@@ -884,18 +896,6 @@ int flecs_expr_swizzle_set(
     }
 
     return 0;
-}
-
-bool flecs_value_collection_get(
-    const ecs_world_t *world,
-    ecs_entity_t type,
-    const void *ptr,
-    ecs_entity_t *elem_type,
-    const void **elems,
-    int32_t *count)
-{
-    return flecs_value_collection_elems(
-        world, type, ptr, elem_type, elems, count);
 }
 
 static void flecs_value_vec_splice_priv(
@@ -971,68 +971,10 @@ void flecs_value_vec_splice(
     ecs_vec_fini(NULL, &tmp, size);
 }
 
-static void* flecs_value_map_value_ptr(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_val_t *val)
-{
-    if (elem_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        return (void*)(uintptr_t)val[0];
-    }
-
-    return val;
-}
-
-void flecs_value_map_insert(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const void *value)
-{
-    ecs_map_init_if(map, NULL);
-    int32_t count = ecs_map_count(map);
-    ecs_map_val_t *val = ecs_map_ensure(map, key);
-    if (count != ecs_map_count(map)) {
-        if (elem_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-            val[0] = (ecs_map_val_t)(uintptr_t)ecs_os_calloc(elem_ti->size);
-        } else {
-            val[0] = 0;
-        }
-
-        flecs_type_info_ctor(flecs_value_map_value_ptr(elem_ti, val), 1, elem_ti);
-    }
-
-    flecs_type_info_copy(flecs_value_map_value_ptr(elem_ti, val), value, 1,
-        elem_ti);
-}
-
-bool flecs_value_map_remove(
-    const ecs_type_info_t *elem_ti,
-    ecs_map_t *map,
-    ecs_map_key_t key)
-{
-    if (!ecs_map_is_init(map)) {
-        return false;
-    }
-
-    ecs_map_val_t *val = ecs_map_get(map, key);
-    if (!val) {
-        return false;
-    }
-
-    void *ptr = flecs_value_map_value_ptr(elem_ti, val);
-    flecs_type_info_dtor(ptr, 1, elem_ti);
-    if (elem_ti->size > ECS_SIZEOF(ecs_map_val_t)) {
-        ecs_os_free(ptr);
-    }
-
-    ecs_map_remove(map, key);
-    return true;
-}
-
 static int flecs_value_concat_string(
     const ecs_value_t *left,
     const ecs_value_t *right,
-    ecs_value_t *out)
+    void *out)
 {
     const char *l = *(char**)left->ptr, *r = *(char**)right->ptr;
     ecs_size_t l_len = l ? ecs_os_strlen(l) : 0;
@@ -1047,24 +989,23 @@ static int flecs_value_concat_string(
     }
 
     result[l_len + r_len] = '\0';
-    ecs_os_free(*(char**)out->ptr);
-    *(char**)out->ptr = result;
+    ecs_os_free(*(char**)out);
+    *(char**)out = result;
     return 0;
 }
 
 static int flecs_value_concat_map(
     ecs_world_t *world,
+    const ecs_expr_binary_t *node,
     const ecs_value_t *left,
     const ecs_value_t *right,
-    ecs_value_t *out)
+    void *out)
 {
-    const EcsMap *map_type = ecs_get(world, out->type, EcsMap);
-    ecs_assert(map_type != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(left->type == out->type, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(right->type == out->type, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(left->type == node->node.type, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(right->type == node->node.type, ECS_INTERNAL_ERROR, NULL);
 
-    const ecs_type_info_t *ti = ecs_get_type_info(world, out->type);
-    const ecs_type_info_t *elem_ti = ecs_get_type_info(world, map_type->type);
+    const ecs_type_info_t *ti = node->node.type_info;
+    const ecs_type_info_t *elem_ti = node->concat_elem_ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(elem_ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
@@ -1073,52 +1014,36 @@ static int flecs_value_concat_map(
 
     const ecs_map_t *src = right->ptr;
     if (ecs_map_is_init(src)) {
-        bool is_alloc = elem_ti->size > ECS_SIZEOF(ecs_map_val_t);
         ecs_map_iter_t it = ecs_map_iter(src);
         while (ecs_map_next(&it)) {
-            const void *value = is_alloc ? ecs_map_ptr(&it) : &it.res[1];
-            flecs_value_map_insert(elem_ti, result, ecs_map_key(&it), value);
+            flecs_type_info_copy(
+                flecs_meta_map_ensure(result, ecs_map_key(&it), elem_ti),
+                flecs_meta_map_elem_ptr(elem_ti->size, &it.res[1]), 1, elem_ti);
         }
     }
 
-    flecs_type_info_move(out->ptr, result, 1, ti);
+    flecs_type_info_move(out, result, 1, ti);
     ecs_ptr_free_w_type_info(world, ti, result);
     return 0;
 }
 
 static int flecs_value_concat_vector(
-    ecs_world_t *world,
+    const ecs_expr_binary_t *node,
     const ecs_value_t *left,
     const ecs_value_t *right,
-    ecs_value_t *out)
+    void *out)
 {
-    const EcsVector *vector_type = ecs_get(world, out->type, EcsVector);
-    ecs_assert(vector_type != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    const ecs_type_info_t *ti = ecs_get_type_info(world, out->type);
-    const ecs_type_info_t *elem_ti = ecs_get_type_info(
-        world, vector_type->type);
+    const ecs_type_info_t *ti = node->node.type_info;
+    const ecs_type_info_t *elem_ti = node->concat_elem_ti;
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(elem_ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_entity_t elem_type;
-    const void *l_elems = NULL, *r_elems = NULL;
-    int32_t l_count = 0, r_count = 0;
-    if (!flecs_value_collection_elems(
-        world, left->type, left->ptr, &elem_type, &l_elems, &l_count))
-    {
-        return -1;
-    }
-
-    ecs_assert(elem_type == vector_type->type, ECS_INTERNAL_ERROR, NULL);
-
-    if (!flecs_value_collection_elems(
-        world, right->type, right->ptr, &elem_type, &r_elems, &r_count))
-    {
-        return -1;
-    }
-
-    ecs_assert(elem_type == vector_type->type, ECS_INTERNAL_ERROR, NULL);
+    const void *l_elems, *r_elems;
+    int32_t l_count, r_count;
+    flecs_value_collection_elems_get(node->left_kind, node->left_array_count,
+        left->ptr, &l_elems, &l_count);
+    flecs_value_collection_elems_get(node->right_kind, node->right_array_count,
+        right->ptr, &r_elems, &r_count);
 
     ecs_vec_t result;
     ecs_vec_init(NULL, &result, elem_ti->size, l_count + r_count);
@@ -1126,27 +1051,30 @@ static int flecs_value_concat_vector(
     flecs_value_vec_splice(elem_ti, &result, l_count, l_count,
         r_elems, r_count);
 
-    flecs_type_info_dtor(out->ptr, 1, ti);
-    *(ecs_vec_t*)out->ptr = result;
+    flecs_type_info_dtor(out, 1, ti);
+    *(ecs_vec_t*)out = result;
     return 0;
 }
 
 int flecs_value_concat(
     const ecs_script_t *script,
+    const ecs_expr_binary_t *node,
     const ecs_value_t *left,
     const ecs_value_t *right,
-    ecs_value_t *out)
+    void *out)
 {
-    ecs_world_t *world = script->world;
-    if (out->type == ecs_id(ecs_string_t)) {
+    switch(node->concat) {
+    case EcsExprConcatString:
         return flecs_value_concat_string(left, right, out);
+    case EcsExprConcatMap:
+        return flecs_value_concat_map(script->world, node, left, right, out);
+    case EcsExprConcatVector:
+        return flecs_value_concat_vector(node, left, right, out);
+    case EcsExprConcatNone:
+        break;
     }
 
-    if (ecs_has(world, out->type, EcsMap)) {
-        return flecs_value_concat_map(world, left, right, out);
-    }
-
-    return flecs_value_concat_vector(world, left, right, out);
+    ecs_abort(ECS_INTERNAL_ERROR, NULL);
 }
 
 #endif

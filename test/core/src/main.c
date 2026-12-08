@@ -208,6 +208,8 @@ void Entity_entity_w_existing_id_and_double_dot(void);
 void Entity_entity_w_large_id_name(void);
 void Entity_toggle_component(void);
 void Entity_toggle_component_before_add(void);
+void Entity_entity_init_w_name_of_deleted_id(void);
+void Entity_entity_init_w_invalid_id_name(void);
 
 // Testsuite 'Each'
 void Each_each_tag(void);
@@ -231,6 +233,7 @@ void Each_each_dont_fragment_empty(void);
 void Each_each_rel_wildcard_w_dont_fragment_component_tgt(void);
 void Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
 void Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed(void);
+void Each_each_any_pair(void);
 
 // Testsuite 'Iter'
 void Iter_page_iter_0_0(void);
@@ -293,6 +296,8 @@ void Iter_worker_iter_w_fini(void);
 void Iter_rule_page_iter_w_fini(void);
 void Iter_rule_worker_iter_w_fini(void);
 void Iter_uncached_query_w_many_vars_no_leak(void);
+void Iter_get_var_deleted_entity(void);
+void Iter_field_column_dont_fragment(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_has_2_lvl(void);
@@ -490,6 +495,8 @@ void New_w_Count_new_w_table_w_childof_ordered_children(void);
 void New_w_Count_bulk_init_tag_w_data(void);
 void New_w_Count_bulk_init_w_table_on_add_observer(void);
 void New_w_Count_bulk_init_w_table_sparse(void);
+void New_w_Count_bulk_init_w_table_from_table_find_w_with(void);
+void New_w_Count_bulk_init_w_data_for_id_not_in_table(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -810,6 +817,9 @@ void Sparse_dont_fragment_tag_w_cyclic_with(void);
 void Sparse_dont_fragment_pair_w_cyclic_with(void);
 void Sparse_dont_fragment_emplace_pair_get_target(void);
 void Sparse_dont_fragment_emplace_exclusive_pair(void);
+void Sparse_dont_fragment_exclusive_remove_stale_tgt(void);
+void Sparse_field_at_no_data_field(void);
+void Sparse_instantiate_parent_child_w_inherited(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_convert_storage_childof_observer(void);
@@ -964,6 +974,7 @@ void NonFragmentingChildOf_instantiate_tree_3_children(void);
 void NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash(void);
 void NonFragmentingChildOf_instantiate_w_dont_inherit(void);
 void NonFragmentingChildOf_instantiate_w_inherit(void);
+void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void);
 void NonFragmentingChildOf_instantiate_w_auto_override(void);
 void NonFragmentingChildOf_instantiate_w_isa(void);
 void NonFragmentingChildOf_instantiate_tree_twice(void);
@@ -1146,6 +1157,10 @@ void NonFragmentingChildOf_instantiate_children_copy_prefab_variant(void);
 void NonFragmentingChildOf_instantiate_children_inherit(void);
 void NonFragmentingChildOf_instantiate_children_dont_inherit(void);
 void NonFragmentingChildOf_instantiate_children_dont_inherit_nested(void);
+void NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target(void);
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent(void);
+void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage(void);
+void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -1269,6 +1284,7 @@ void Hierarchies_defer_batch_remove_childof_w_add_name(void);
 void Hierarchies_defer_batch_remove_add_childof_same_pair_named(void);
 void Hierarchies_add_path_w_sep_null_path(void);
 void Hierarchies_add_parent_wo_value_add_component(void);
+void Hierarchies_get_parent_parent_wo_value(void);
 
 // Testsuite 'OrderedChildren'
 void OrderedChildren_iter_no_children(void);
@@ -1325,6 +1341,7 @@ void OrderedChildren_clone_child_delete_clone(void);
 void OrderedChildren_clone_child_delete_parent(void);
 void OrderedChildren_clone_child_fini(void);
 void OrderedChildren_clone_child_w_parent_component_sibling_remove_parent(void);
+void OrderedChildren_add_ordered_children_after_prefab_w_children(void);
 
 // Testsuite 'Has'
 void Has_1_of_1(void);
@@ -1609,6 +1626,9 @@ void OnDelete_remove_all_w_on_remove_removing_other_w_stage(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child(void);
 void OnDelete_delete_parent_w_on_remove_removing_other_from_child_w_stage(void);
 void OnDelete_delete_rel_w_dont_fragment_component_tgt(void);
+void OnDelete_dont_fragment_delete_target_w_child(void);
+void OnDelete_delete_builtin_childof(void);
+void OnDelete_delete_builtin_any(void);
 
 // Testsuite 'Set'
 void Set_set_empty(void);
@@ -1653,6 +1673,7 @@ void Set_emplace_existing_w_check(void);
 void Set_emplace_pair(void);
 void Set_set_w_on_add_adding_other(void);
 void Set_set_w_on_add_adding_other_w_stage(void);
+void Set_set_id_w_wrong_size(void);
 
 // Testsuite 'Lookup'
 void Lookup_setup(void);
@@ -1743,6 +1764,8 @@ void Lookup_duplicate_names_different_scopes(void);
 void Lookup_set_duplicate_name_via_explicit_id(void);
 void Lookup_set_duplicate_name_then_reparent_owner(void);
 void Lookup_set_duplicate_name_resets_to_self(void);
+void Lookup_lookup_name_w_trailing_backslash(void);
+void Lookup_lookup_id_w_trailing_name(void);
 
 // Testsuite 'Singleton'
 void Singleton_add_singleton(void);
@@ -1929,6 +1952,8 @@ void ComponentLifecycle_ctor_move_dtor_flags(void);
 void ComponentLifecycle_move_dtor_flags(void);
 void ComponentLifecycle_cmp_flags(void);
 void ComponentLifecycle_equals_flags(void);
+void ComponentLifecycle_cmp_wo_cmp_hook(void);
+void ComponentLifecycle_equals_wo_equals_hook(void);
 void ComponentLifecycle_on_replace_w_get_mut(void);
 void ComponentLifecycle_on_replace_w_ensure(void);
 void ComponentLifecycle_on_replace_w_emplace(void);
@@ -1991,6 +2016,12 @@ void ComponentLifecycle_delete_nonlast_dtor_only(void);
 void ComponentLifecycle_remove_nonlast_dtor_only(void);
 void ComponentLifecycle_remove_other_nonlast_dtor_only(void);
 void ComponentLifecycle_add_nonlast_dtor_only(void);
+void ComponentLifecycle_set_size_of_component_in_use(void);
+void ComponentLifecycle_set_alignment_of_component_in_use(void);
+void ComponentLifecycle_set_size_of_relationship_in_use(void);
+void ComponentLifecycle_set_size_of_component_w_hooks_after_use(void);
+void ComponentLifecycle_set_size_of_component_not_in_use(void);
+void ComponentLifecycle_set_same_size_of_component_in_use(void);
 
 // Testsuite 'Pairs'
 void Pairs_disable_toggle_component_and_toggle_pair(void);
@@ -2160,6 +2191,7 @@ void Pairs_dont_fragment_rel_w_component_tgt(void);
 void Pairs_dont_fragment_rel_w_component_tgt_mixed(void);
 void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void);
 void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void);
+void Pairs_add_traversable_pair_cycle(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -2716,6 +2748,12 @@ void Observer_not_term_on_remove_other_entity_matches_dont_fragment(void);
 void Observer_on_add_dont_fragment_rel_w_var_target(void);
 void Observer_up_observer_propagated_other_rel_restores_state(void);
 void Observer_emit_parent_component_whole_table(void);
+void Observer_global_observer_run_w_iter_next(void);
+void Observer_on_add_up_isa_adds_to_base(void);
+void Observer_on_add_up_isa_removes_from_base(void);
+void Observer_on_add_up_isa_removes_from_base_propagate(void);
+void Observer_on_add_up_isa_adds_to_base_propagate(void);
+void Observer_yield_existing_deletes_other_observer(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -2845,6 +2883,7 @@ void Monitor_delete_pair_target_in_use(void);
 void Monitor_dont_keep_alive_delete_pair_target(void);
 void Monitor_dont_keep_alive_single_term_delete_target(void);
 void Monitor_not_only_w_run_bypass_query(void);
+void Monitor_monitor_adds_to_entity_from_entity_init(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -3079,6 +3118,8 @@ void Prefab_instantiate_children_dont_inherit(void);
 void Prefab_instantiate_children_dont_inherit_nested(void);
 void Prefab_instantiate_children_dont_inherit_prefab_variant(void);
 void Prefab_instantiate_children_change_policy(void);
+void Prefab_add_override_after_base_remove(void);
+void Prefab_instantiate_child_id_w_deleted_slot(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -3274,6 +3315,12 @@ void World_delete_empty_tables_w_offset(void);
 void World_delete_empty_tables_w_offset_out_of_range(void);
 void World_delete_empty_tables_w_offset_wrap_around(void);
 void World_delete_empty_tables_return_value(void);
+void World_set_stage_count_0(void);
+void World_add_to_world_while_readonly(void);
+void World_bulk_init_while_readonly(void);
+void World_range_make_alive_recycled_id_of_inactive_range(void);
+void World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range(void);
+void World_set_invalid_frame_settings(void);
 
 // Testsuite 'ExclusiveAccess'
 void ExclusiveAccess_self(void);
@@ -3622,6 +3669,11 @@ void Commands_defer_remove_wildcard_set_pair(void);
 void Commands_defer_set_interleaved_entities(void);
 void Commands_defer_ensure_remove_wildcard_ensure_pair(void);
 void Commands_defer_remove_two_set_other_get_before_merge(void);
+void Commands_stage_free_w_pending_commands(void);
+void Commands_discard_set_name_cmd_during_fini(void);
+void Commands_merge_cmds_for_deleted_component(void);
+void Commands_merge_event_cmd_for_deleted_event_type(void);
+void Commands_discard_event_cmd_for_deleted_event_type(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -3761,6 +3813,10 @@ void Table_empty_flag_clear(void);
 void Table_empty_flag_bulk_init(void);
 void Table_empty_flag_table_clear(void);
 void Table_empty_flag_on_delete_delete_children(void);
+void Table_add_id_readonly(void);
+void Table_remove_id_readonly(void);
+void Table_find_readonly(void);
+void Table_swap_rows_out_of_range(void);
 
 // Testsuite 'Poly'
 void Poly_on_set_poly_observer(void);
@@ -3822,6 +3878,8 @@ void Internals_cond_timedwait_timeout(void);
 void Internals_cond_timedwait_zero_timeout(void);
 void Internals_cond_timedwait_signal(void);
 void Internals_cond_timedwait_broadcast(void);
+void Internals_thread_join_returns_result(void);
+void Internals_task_join_returns_result(void);
 
 // Testsuite 'Error'
 void Error_setup(void);
@@ -3844,6 +3902,7 @@ void Error_log_collect_errors(void);
 void Error_log_collect_errors_nested_capture(void);
 void Error_log_collect_errors_nested(void);
 void Error_log_collect_errors_restores_level(void);
+void Error_log_pop_after_level_change(void);
 
 // Testsuite 'StackAlloc'
 void StackAlloc_init_fini(void);
@@ -4640,6 +4699,14 @@ bake_test_case Entity_testcases[] = {
     {
         "toggle_component_before_add",
         Entity_toggle_component_before_add
+    },
+    {
+        "entity_init_w_name_of_deleted_id",
+        Entity_entity_init_w_name_of_deleted_id
+    },
+    {
+        "entity_init_w_invalid_id_name",
+        Entity_entity_init_w_invalid_id_name
     }
 };
 
@@ -4727,6 +4794,10 @@ bake_test_case Each_testcases[] = {
     {
         "each_dont_fragment_rel_wildcard_w_component_tgt_mixed",
         Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed
+    },
+    {
+        "each_any_pair",
+        Each_each_any_pair
     }
 };
 
@@ -4970,6 +5041,14 @@ bake_test_case Iter_testcases[] = {
     {
         "uncached_query_w_many_vars_no_leak",
         Iter_uncached_query_w_many_vars_no_leak
+    },
+    {
+        "get_var_deleted_entity",
+        Iter_get_var_deleted_entity
+    },
+    {
+        "field_column_dont_fragment",
+        Iter_field_column_dont_fragment
     }
 };
 
@@ -5729,6 +5808,14 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_init_w_table_sparse",
         New_w_Count_bulk_init_w_table_sparse
+    },
+    {
+        "bulk_init_w_table_from_table_find_w_with",
+        New_w_Count_bulk_init_w_table_from_table_find_w_with
+    },
+    {
+        "bulk_init_w_data_for_id_not_in_table",
+        New_w_Count_bulk_init_w_data_for_id_not_in_table
     }
 };
 
@@ -6985,6 +7072,18 @@ bake_test_case Sparse_testcases[] = {
     {
         "dont_fragment_emplace_exclusive_pair",
         Sparse_dont_fragment_emplace_exclusive_pair
+    },
+    {
+        "dont_fragment_exclusive_remove_stale_tgt",
+        Sparse_dont_fragment_exclusive_remove_stale_tgt
+    },
+    {
+        "field_at_no_data_field",
+        Sparse_field_at_no_data_field
+    },
+    {
+        "instantiate_parent_child_w_inherited",
+        Sparse_instantiate_parent_child_w_inherited
     }
 };
 
@@ -7596,6 +7695,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_w_inherit",
         NonFragmentingChildOf_instantiate_w_inherit
+    },
+    {
+        "instantiate_w_inherit_on_set_hook",
+        NonFragmentingChildOf_instantiate_w_inherit_on_set_hook
     },
     {
         "instantiate_w_auto_override",
@@ -8324,6 +8427,22 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_children_dont_inherit_nested",
         NonFragmentingChildOf_instantiate_children_dont_inherit_nested
+    },
+    {
+        "delete_parent_after_remove_all_wildcard_target",
+        NonFragmentingChildOf_delete_parent_after_remove_all_wildcard_target
+    },
+    {
+        "on_remove_add_isa_to_deleted_parent",
+        NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent
+    },
+    {
+        "on_remove_add_isa_to_deleted_parent_w_stage",
+        NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage
+    },
+    {
+        "prefab_get_target_after_delete_instance_children",
+        NonFragmentingChildOf_prefab_get_target_after_delete_instance_children
     }
 };
 
@@ -8807,6 +8926,10 @@ bake_test_case Hierarchies_testcases[] = {
     {
         "add_parent_wo_value_add_component",
         Hierarchies_add_parent_wo_value_add_component
+    },
+    {
+        "get_parent_parent_wo_value",
+        Hierarchies_get_parent_parent_wo_value
     }
 };
 
@@ -9026,6 +9149,10 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "clone_child_w_parent_component_sibling_remove_parent",
         OrderedChildren_clone_child_w_parent_component_sibling_remove_parent
+    },
+    {
+        "add_ordered_children_after_prefab_w_children",
+        OrderedChildren_add_ordered_children_after_prefab_w_children
     }
 };
 
@@ -10120,6 +10247,18 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_rel_w_dont_fragment_component_tgt",
         OnDelete_delete_rel_w_dont_fragment_component_tgt
+    },
+    {
+        "dont_fragment_delete_target_w_child",
+        OnDelete_dont_fragment_delete_target_w_child
+    },
+    {
+        "delete_builtin_childof",
+        OnDelete_delete_builtin_childof
+    },
+    {
+        "delete_builtin_any",
+        OnDelete_delete_builtin_any
     }
 };
 
@@ -10291,6 +10430,10 @@ bake_test_case Set_testcases[] = {
     {
         "set_w_on_add_adding_other_w_stage",
         Set_set_w_on_add_adding_other_w_stage
+    },
+    {
+        "set_id_w_wrong_size",
+        Set_set_id_w_wrong_size
     }
 };
 
@@ -10642,6 +10785,14 @@ bake_test_case Lookup_testcases[] = {
     {
         "set_duplicate_name_resets_to_self",
         Lookup_set_duplicate_name_resets_to_self
+    },
+    {
+        "lookup_name_w_trailing_backslash",
+        Lookup_lookup_name_w_trailing_backslash
+    },
+    {
+        "lookup_id_w_trailing_name",
+        Lookup_lookup_id_w_trailing_name
     }
 };
 
@@ -11369,6 +11520,14 @@ bake_test_case ComponentLifecycle_testcases[] = {
         ComponentLifecycle_equals_flags
     },
     {
+        "cmp_wo_cmp_hook",
+        ComponentLifecycle_cmp_wo_cmp_hook
+    },
+    {
+        "equals_wo_equals_hook",
+        ComponentLifecycle_equals_wo_equals_hook
+    },
+    {
         "on_replace_w_get_mut",
         ComponentLifecycle_on_replace_w_get_mut
     },
@@ -11615,6 +11774,30 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "add_nonlast_dtor_only",
         ComponentLifecycle_add_nonlast_dtor_only
+    },
+    {
+        "set_size_of_component_in_use",
+        ComponentLifecycle_set_size_of_component_in_use
+    },
+    {
+        "set_alignment_of_component_in_use",
+        ComponentLifecycle_set_alignment_of_component_in_use
+    },
+    {
+        "set_size_of_relationship_in_use",
+        ComponentLifecycle_set_size_of_relationship_in_use
+    },
+    {
+        "set_size_of_component_w_hooks_after_use",
+        ComponentLifecycle_set_size_of_component_w_hooks_after_use
+    },
+    {
+        "set_size_of_component_not_in_use",
+        ComponentLifecycle_set_size_of_component_not_in_use
+    },
+    {
+        "set_same_size_of_component_in_use",
+        ComponentLifecycle_set_same_size_of_component_in_use
     }
 };
 
@@ -12286,6 +12469,10 @@ bake_test_case Pairs_testcases[] = {
     {
         "exclusive_dont_fragment_rel_w_component_tgt",
         Pairs_exclusive_dont_fragment_rel_w_component_tgt
+    },
+    {
+        "add_traversable_pair_cycle",
+        Pairs_add_traversable_pair_cycle
     }
 };
 
@@ -14500,6 +14687,30 @@ bake_test_case Observer_testcases[] = {
     {
         "emit_parent_component_whole_table",
         Observer_emit_parent_component_whole_table
+    },
+    {
+        "global_observer_run_w_iter_next",
+        Observer_global_observer_run_w_iter_next
+    },
+    {
+        "on_add_up_isa_adds_to_base",
+        Observer_on_add_up_isa_adds_to_base
+    },
+    {
+        "on_add_up_isa_removes_from_base",
+        Observer_on_add_up_isa_removes_from_base
+    },
+    {
+        "on_add_up_isa_removes_from_base_propagate",
+        Observer_on_add_up_isa_removes_from_base_propagate
+    },
+    {
+        "on_add_up_isa_adds_to_base_propagate",
+        Observer_on_add_up_isa_adds_to_base_propagate
+    },
+    {
+        "yield_existing_deletes_other_observer",
+        Observer_yield_existing_deletes_other_observer
     }
 };
 
@@ -14987,6 +15198,10 @@ bake_test_case Monitor_testcases[] = {
     {
         "not_only_w_run_bypass_query",
         Monitor_not_only_w_run_bypass_query
+    },
+    {
+        "monitor_adds_to_entity_from_entity_init",
+        Monitor_monitor_adds_to_entity_from_entity_init
     }
 };
 
@@ -15914,6 +16129,14 @@ bake_test_case Prefab_testcases[] = {
     {
         "instantiate_children_change_policy",
         Prefab_instantiate_children_change_policy
+    },
+    {
+        "add_override_after_base_remove",
+        Prefab_add_override_after_base_remove
+    },
+    {
+        "instantiate_child_id_w_deleted_slot",
+        Prefab_instantiate_child_id_w_deleted_slot
     }
 };
 
@@ -16685,6 +16908,30 @@ bake_test_case World_testcases[] = {
     {
         "delete_empty_tables_return_value",
         World_delete_empty_tables_return_value
+    },
+    {
+        "set_stage_count_0",
+        World_set_stage_count_0
+    },
+    {
+        "add_to_world_while_readonly",
+        World_add_to_world_while_readonly
+    },
+    {
+        "bulk_init_while_readonly",
+        World_bulk_init_while_readonly
+    },
+    {
+        "range_make_alive_recycled_id_of_inactive_range",
+        World_range_make_alive_recycled_id_of_inactive_range
+    },
+    {
+        "range_make_alive_one_of_multiple_recycled_ids_of_inactive_range",
+        World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range
+    },
+    {
+        "set_invalid_frame_settings",
+        World_set_invalid_frame_settings
     }
 };
 
@@ -18053,6 +18300,26 @@ bake_test_case Commands_testcases[] = {
     {
         "defer_remove_two_set_other_get_before_merge",
         Commands_defer_remove_two_set_other_get_before_merge
+    },
+    {
+        "stage_free_w_pending_commands",
+        Commands_stage_free_w_pending_commands
+    },
+    {
+        "discard_set_name_cmd_during_fini",
+        Commands_discard_set_name_cmd_during_fini
+    },
+    {
+        "merge_cmds_for_deleted_component",
+        Commands_merge_cmds_for_deleted_component
+    },
+    {
+        "merge_event_cmd_for_deleted_event_type",
+        Commands_merge_event_cmd_for_deleted_event_type
+    },
+    {
+        "discard_event_cmd_for_deleted_event_type",
+        Commands_discard_event_cmd_for_deleted_event_type
     }
 };
 
@@ -18586,6 +18853,22 @@ bake_test_case Table_testcases[] = {
     {
         "empty_flag_on_delete_delete_children",
         Table_empty_flag_on_delete_delete_children
+    },
+    {
+        "add_id_readonly",
+        Table_add_id_readonly
+    },
+    {
+        "remove_id_readonly",
+        Table_remove_id_readonly
+    },
+    {
+        "find_readonly",
+        Table_find_readonly
+    },
+    {
+        "swap_rows_out_of_range",
+        Table_swap_rows_out_of_range
     }
 };
 
@@ -18816,6 +19099,14 @@ bake_test_case Internals_testcases[] = {
     {
         "cond_timedwait_broadcast",
         Internals_cond_timedwait_broadcast
+    },
+    {
+        "thread_join_returns_result",
+        Internals_thread_join_returns_result
+    },
+    {
+        "task_join_returns_result",
+        Internals_task_join_returns_result
     }
 };
 
@@ -18895,6 +19186,10 @@ bake_test_case Error_testcases[] = {
     {
         "log_collect_errors_restores_level",
         Error_log_collect_errors_restores_level
+    },
+    {
+        "log_pop_after_level_change",
+        Error_log_pop_after_level_change
     }
 };
 
@@ -18926,21 +19221,21 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        116,
+        118,
         Entity_testcases
     },
     {
         "Each",
         NULL,
         NULL,
-        21,
+        22,
         Each_testcases
     },
     {
         "Iter",
         NULL,
         NULL,
-        60,
+        62,
         Iter_testcases
     },
     {
@@ -18975,7 +19270,11 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
+<<<<<<< HEAD
         35,
+=======
+        30,
+>>>>>>> 45ec2d9ae9ab7f4d26d40dd00fd3a842c5e3aac3
         New_w_Count_testcases
     },
     {
@@ -19003,7 +19302,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        256,
+        259,
         Sparse_testcases,
         1,
         Sparse_params
@@ -19012,21 +19311,21 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        334,
+        339,
         NonFragmentingChildOf_testcases
     },
     {
         "Hierarchies",
         Hierarchies_setup,
         NULL,
-        120,
+        121,
         Hierarchies_testcases
     },
     {
         "OrderedChildren",
         NULL,
         NULL,
-        54,
+        55,
         OrderedChildren_testcases
     },
     {
@@ -19068,21 +19367,21 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        135,
+        138,
         OnDelete_testcases
     },
     {
         "Set",
         NULL,
         NULL,
-        42,
+        43,
         Set_testcases
     },
     {
         "Lookup",
         Lookup_setup,
         NULL,
-        87,
+        89,
         Lookup_testcases
     },
     {
@@ -19103,14 +19402,14 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        195,
+        203,
         ComponentLifecycle_testcases
     },
     {
         "Pairs",
         NULL,
         NULL,
-        167,
+        168,
         Pairs_testcases
     },
     {
@@ -19124,7 +19423,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        438,
+        444,
         Observer_testcases
     },
     {
@@ -19159,21 +19458,21 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        35,
+        36,
         Monitor_testcases
     },
     {
         "Prefab",
         Prefab_setup,
         NULL,
-        231,
+        233,
         Prefab_testcases
     },
     {
         "World",
         World_setup,
         NULL,
-        192,
+        198,
         World_testcases
     },
     {
@@ -19201,7 +19500,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        200,
+        205,
         Commands_testcases
     },
     {
@@ -19222,7 +19521,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        50,
+        54,
         Table_testcases
     },
     {
@@ -19236,14 +19535,14 @@ static bake_test_suite suites[] = {
         "Internals",
         Internals_setup,
         NULL,
-        52,
+        54,
         Internals_testcases
     },
     {
         "Error",
         Error_setup,
         NULL,
-        19,
+        20,
         Error_testcases
     },
     {

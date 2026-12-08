@@ -240,11 +240,6 @@ static ecs_http_socket_t http_accept(
     return result;
 }
 
-static void http_reply_fini(ecs_http_reply_t* reply) {
-    ecs_assert(reply != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_os_free(reply->body.content);
-}
-
 static void http_connection_free(ecs_http_connection_impl_t *conn) {
     ecs_assert(conn != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(conn->pub.id != 0, ECS_INTERNAL_ERROR, NULL);
@@ -343,6 +338,10 @@ static ecs_http_request_entry_t* http_find_request_entry(
     const char *array,
     int32_t count)
 {
+    if (ECS_EQZERO(srv->cache_timeout)) {
+        return NULL;
+    }
+
     ecs_http_request_key_t key;
     key.array = array;
     key.count = count;
@@ -365,8 +364,6 @@ static void http_request_entry_fini(
     ecs_http_request_entry_t *entry)
 {
     ecs_os_free(entry->content);
-    ecs_os_free(entry->status);
-    ecs_os_free(entry->content_type);
 }
 
 static void http_reply_from_entry(
@@ -375,8 +372,8 @@ static void http_reply_from_entry(
 {
     reply->body = ECS_STRBUF_INIT;
     reply->code = entry->code;
-    reply->status = entry->status;
-    reply->content_type = entry->content_type;
+    reply->status = "OK";
+    reply->content_type = "application/json";
     reply->headers = ECS_STRBUF_INIT;
     ecs_strbuf_appendstrn(&reply->body,
         entry->content, entry->content_length);
@@ -412,9 +409,6 @@ static void http_insert_request_entry(
     entry->content_length = ecs_strbuf_written(&reply->body);
     entry->content = ecs_strbuf_get(&reply->body);
     entry->code = reply->code;
-    entry->status = reply->status ? ecs_os_strdup(reply->status) : NULL;
-    entry->content_type = reply->content_type ?
-        ecs_os_strdup(reply->content_type) : NULL;
     ecs_strbuf_appendstrn(&reply->body, 
             entry->content, entry->content_length);
 }
@@ -655,7 +649,7 @@ static void* http_server_send_queue(void* arg) {
             ecs_os_mutex_unlock(srv->lock);
             /* If the queue is empty, wait so we don't run too fast */
             if (srv->should_run) {
-                ecs_os_sleep(0, wait_ms * 1000 * 1000);
+                ecs_os_sleep(wait_ms / 1000, (wait_ms % 1000) * 1000 * 1000);
             }
         } else {
             ecs_http_socket_t sock = r->sock;
@@ -791,7 +785,6 @@ static void http_send_reply(
     req->content_length = content_length;
 
     /* Take ownership of values */
-    reply->body.content = NULL;
     conn->sock = HTTP_SOCKET_INVALID;
 }
 
@@ -1100,6 +1093,7 @@ static void http_dispatch(
     ecs_check(srv->callback != NULL, ECS_INVALID_OPERATION, 
         "missing request handler for server");
 
+    srv->dispatch_depth ++;
     if (srv->callback((ecs_http_request_t*)req, reply, srv->ctx) == false) {
         reply->code = 404;
         reply->status = "Resource not found";
@@ -1112,10 +1106,15 @@ static void http_dispatch(
         }
     }
 
-    if (req->pub.method == EcsHttpGet) {
+    if (req->pub.method == EcsHttpGet && !ECS_EQZERO(srv->cache_timeout) &&
+        reply->status && !ecs_os_strcmp(reply->status, "OK") && 
+        reply->content_type && 
+        !ecs_os_strcmp(reply->content_type, "application/json"))
+    {
         http_insert_request_entry(srv, req, reply);
     }
 
+    srv->dispatch_depth --;
 error:
     return;
 }
@@ -1128,15 +1127,12 @@ static void http_handle_request(
     ecs_http_connection_impl_t *conn = 
         (ecs_http_connection_impl_t*)req->pub.conn;
 
-    if (req->pub.method != EcsHttpOptions) {
-        http_dispatch(srv, req, &reply);
-        http_send_reply(conn, &reply, false);
-        ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
-    } else {
-        /* Already taken care of */
-    }
+    ecs_assert(req->pub.method != EcsHttpOptions, ECS_INTERNAL_ERROR, NULL);
 
-    http_reply_fini(&reply);
+    http_dispatch(srv, req, &reply);
+    http_send_reply(conn, &reply, false);
+    ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
+
     http_connection_free(conn);
 }
 
@@ -1235,6 +1231,12 @@ const char* ecs_http_get_param(
 ecs_http_server_t* ecs_http_server_init(
     const ecs_http_server_desc_t *desc) 
 {
+    if (desc->send_queue_wait_ms < 0) {
+        ecs_err("http: invalid send_queue_wait_ms (%d), must be >= 0",
+            desc->send_queue_wait_ms);
+        return NULL;
+    }
+
     ecs_http_server_t* srv = ecs_os_calloc_t(ecs_http_server_t);
     if (ecs_os_has_threading()) {
         srv->lock = ecs_os_mutex_new();
@@ -1243,7 +1245,6 @@ ecs_http_server_t* ecs_http_server_init(
     srv->sock = HTTP_SOCKET_INVALID;
 
     srv->should_run = false;
-    srv->initialized = true;
 
     srv->cache_timeout = desc->cache_timeout;
     srv->cache_purge_timeout = desc->cache_purge_timeout;
@@ -1285,6 +1286,11 @@ ecs_http_server_t* ecs_http_server_init(
 void ecs_http_server_fini(
     ecs_http_server_t* srv) 
 {
+    if (srv->dispatch_depth) {
+        ecs_err("cannot fini HTTP server from inside a request callback");
+        return;
+    }
+
     if (srv->should_run) {
         ecs_http_server_stop(srv);
     }
@@ -1302,7 +1308,6 @@ int ecs_http_server_start(
     ecs_http_server_t *srv)
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(srv->initialized, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!srv->should_run, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!srv->thread, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
@@ -1331,8 +1336,6 @@ void ecs_http_server_stop(
     ecs_http_server_t* srv) 
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(srv->initialized, ECS_INVALID_OPERATION, 
-        "cannot stop HTTP server: not initialized");
     ecs_check(srv->should_run, ECS_INVALID_PARAMETER, 
         "cannot stop HTTP server: already stopped/stopping");
     ecs_check(ecs_os_has_threading(), ECS_UNSUPPORTED,
@@ -1372,7 +1375,6 @@ void ecs_http_server_dequeue(
     ecs_ftime_t delta_time)
 {
     ecs_check(srv != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(srv->initialized, ECS_INVALID_PARAMETER, NULL);
     ecs_check(srv->should_run, ECS_INVALID_PARAMETER, NULL);
     
     srv->dequeue_timeout += (double)delta_time;
@@ -1386,10 +1388,8 @@ void ecs_http_server_dequeue(
         ecs_time_measure(&t);
         int32_t request_count = http_dequeue_requests(srv, elapsed);
         srv->requests_processed += request_count;
-        srv->requests_processed_total += request_count;
         double time_spent = ecs_time_measure(&t);
         srv->request_time += time_spent;
-        srv->request_time_total += time_spent;
         srv->dequeue_count ++;
     }
 
@@ -1431,6 +1431,13 @@ int ecs_http_server_http_request(
         return -1;
     }
 
+    bool lock = srv->lock && !srv->dispatch_depth;
+    if (lock) {
+        ecs_os_mutex_lock(srv->lock);
+    }
+
+    http_purge_request_cache(srv, false);
+
     ecs_http_request_entry_t *entry = 
         http_find_request_entry(srv, request.res, request.req_len);
     if (entry) {
@@ -1441,7 +1448,9 @@ int ecs_http_server_http_request(
 
     ecs_os_free(res);
 
-    http_purge_request_cache(srv, false);
+    if (lock) {
+        ecs_os_mutex_unlock(srv->lock);
+    }
 
     return (reply_out->code >= 400) ? -1 : 0;
 }

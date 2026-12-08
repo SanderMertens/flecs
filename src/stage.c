@@ -111,7 +111,6 @@ static void flecs_stage_free(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
-    (void)world;
     flecs_poly_assert(world, ecs_world_t);
     flecs_poly_assert(stage, ecs_stage_t);
 
@@ -126,6 +125,10 @@ static void flecs_stage_free(
     ecs_commands_t *cmd = &stage->cmd_root;
     while (cmd) {
         ecs_commands_t *next = cmd->next;
+        if (!(world->flags & EcsWorldFini)) {
+            stage->cmd = cmd;
+            flecs_defer_purge(world, stage);
+        }
         flecs_commands_fini(stage, cmd);
         if (cmd != &stage->cmd_root) {
             ecs_os_free(cmd);
@@ -194,9 +197,10 @@ void ecs_set_stage_count(
 {
     flecs_poly_assert(world, ecs_world_t);
 
-    /* World must have at least one default stage */
-    ecs_assert(stage_count >= 1 || (world->flags & EcsWorldFini), 
-        ECS_INTERNAL_ERROR, NULL);
+    if (stage_count < 1 && !(world->flags & EcsWorldFini)) {
+        ecs_throw(ECS_INVALID_PARAMETER, "stage count must be at least 1");
+        return;
+    }
 
     const ecs_entity_t *lookup_path = NULL;
     if (world->stage_count >= 1) {

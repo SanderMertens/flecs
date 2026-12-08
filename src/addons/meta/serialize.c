@@ -79,6 +79,36 @@ static void flecs_meta_write_member(
     }
 }
 
+static void flecs_meta_write_key_open(
+    ecs_strbuf_t *str,
+    bool json)
+{
+#ifdef FLECS_JSON
+    if (json) {
+        ecs_strbuf_list_appendch(str, '"');
+        return;
+    }
+#else
+    (void)json;
+#endif
+    ecs_strbuf_list_next(str);
+}
+
+static void flecs_meta_write_key_close(
+    ecs_strbuf_t *str,
+    bool json)
+{
+#ifdef FLECS_JSON
+    if (json) {
+        ecs_strbuf_appendlit(str, "\":");
+        return;
+    }
+#else
+    (void)json;
+#endif
+    ecs_strbuf_appendlit(str, ": ");
+}
+
 static int flecs_meta_write_scope(
     const ecs_world_t *world,
     ecs_meta_op_t *ops,
@@ -135,33 +165,14 @@ static int flecs_meta_write_map(
 
     ecs_map_iter_t it = ecs_map_iter(map);
     while (ecs_map_next(&it)) {
-        ecs_strbuf_t key_buf = ECS_STRBUF_INIT;
-        if (!json) {
-            ecs_strbuf_list_next(str);
-        }
-
-        if (flecs_meta_ser_map_key(
-            world, ops, ecs_map_key(&it), json ? &key_buf : str))
-        {
-            ecs_strbuf_reset(&key_buf);
+        flecs_meta_write_key_open(str, json);
+        if (flecs_meta_ser_map_key(world, ops, ecs_map_key(&it), str)) {
             return -1;
         }
 
-        if (json) {
-            char *key = ecs_strbuf_get(&key_buf);
-            flecs_meta_write_member(str, key, format);
-            ecs_os_free(key);
-        } else {
-            ecs_strbuf_appendlit(str, ": ");
-        }
+        flecs_meta_write_key_close(str, json);
 
-        const void *ptr;
-        if (ops->elem_size > ECS_SIZEOF(ecs_map_val_t)) {
-            ptr = ecs_map_ptr(&it);
-        } else {
-            ptr = &it.res[1];
-        }
-
+        const void *ptr = flecs_meta_map_elem_ptr(ops->elem_size, &it.res[1]);
         if (flecs_meta_write_scope(world, ops, ptr, str, format)) {
             goto error;
         }
@@ -208,24 +219,13 @@ static int flecs_meta_write_value(
         return 0;
     }
 
-    ecs_strbuf_t type_buf = ECS_STRBUF_INIT;
     ecs_strbuf_list_push(str, "{", ", ");
-    if (!json) {
-        ecs_strbuf_list_next(str);
-    }
-
-    if (flecs_meta_value_type_str(world, value->type, json ? &type_buf : str)) {
-        ecs_strbuf_reset(&type_buf);
+    flecs_meta_write_key_open(str, json);
+    if (flecs_meta_value_type_str(world, value->type, str)) {
         return -1;
     }
 
-    if (json) {
-        char *name = ecs_strbuf_get(&type_buf);
-        flecs_meta_write_member(str, name, format);
-        ecs_os_free(name);
-    } else {
-        ecs_strbuf_appendlit(str, ": ");
-    }
+    flecs_meta_write_key_close(str, json);
 
     if (flecs_meta_write_forward(
         world, value->type, value->ptr, str, format))
@@ -333,8 +333,7 @@ static int flecs_meta_write_opaque(
         .ctx = &writer
     };
 
-    ecs_assert(op->is.opaque != NULL, ECS_INTERNAL_ERROR, NULL);
-    if (op->is.opaque(&ser, base)) {
+    if (!op->is.opaque || op->is.opaque(&ser, base)) {
         return -1;
     }
 

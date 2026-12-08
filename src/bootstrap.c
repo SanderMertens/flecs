@@ -119,10 +119,8 @@ error:
 static bool flecs_set_id_flag(
     ecs_world_t *world,
     ecs_component_record_t *cr, 
-    ecs_flags32_t flag,
-    ecs_entity_t trait)
+    ecs_flags32_t flag)
 {
-    (void)trait;
 
     if (!(cr->flags & flag)) {
         cr->flags |= flag;
@@ -207,13 +205,13 @@ void flecs_register_flag_for_trait(
 
             ecs_component_record_t *cr = flecs_components_get(world, e);
             if (cr) {
-                changed |= flecs_set_id_flag(world, cr, flag, trait);
+                changed |= flecs_set_id_flag(world, cr, flag);
             }
 
             cr = flecs_components_get(world, ecs_pair(e, EcsWildcard));
             if (cr) {
                 do {
-                    changed |= flecs_set_id_flag(world, cr, flag, trait);
+                    changed |= flecs_set_id_flag(world, cr, flag);
                 } while ((cr = flecs_component_first_next(cr)));
             }
 
@@ -351,6 +349,26 @@ error:
     return;
 }
 
+static bool flecs_component_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const ecs_type_info_t *ti)
+{
+    return ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+        ecs_id_in_use(world, component) ||
+        ecs_id_in_use(world, ecs_pair(component, EcsWildcard)));
+}
+
+bool flecs_component_layout_locked(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const EcsComponent *c)
+{
+    const ecs_type_info_t *ti = ecs_get_type_info(world, component);
+    return ti && (ti->size != c->size || ti->alignment != c->alignment) &&
+        flecs_component_in_use(world, component, ti);
+}
+
 static void flecs_on_component(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     EcsComponent *c = ecs_field(it, EcsComponent, 0);
@@ -364,7 +382,18 @@ static void flecs_on_component(ecs_iter_t *it) {
             "component id must be smaller than %u", ECS_MAX_COMPONENT_ID);
         (void)component_id;
 
+        const ecs_type_info_t *ti = ecs_get_type_info(world, e);
+
         if (it->event == EcsOnSet) {
+            bool locked = flecs_component_layout_locked(world, e, &c[i]);
+            ecs_assert(!locked, ECS_ALREADY_IN_USE,
+                "cannot change size of component '%s' while in use",
+                flecs_errstr(ecs_get_path(world, e)));
+            if (locked) {
+                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                continue;
+            }
+
             if (flecs_type_info_init_id(
                 world, e, c[i].size, c[i].alignment, NULL))
             {
@@ -378,11 +407,11 @@ static void flecs_on_component(ecs_iter_t *it) {
                 ecs_os_free(path);
             }
             #endif
-            if (!ecs_vec_count(&world->store.marked_ids)) {
-                flecs_type_info_free(world, e);
-            } else {
+            if (ecs_vec_count(&world->store.marked_ids)) {
                 ecs_vec_append_t(&world->allocator, 
                     &world->store.deleted_components, ecs_entity_t)[0] = e;
+            } else if (!flecs_component_in_use(world, e, ti)) {
+                flecs_type_info_free(world, e);
             }
         }
     }
@@ -505,7 +534,7 @@ static ecs_table_t* flecs_bootstrap_component_table(
     ecs_component_record_t *cr = flecs_components_ensure(
         world, ecs_pair_t(EcsIdentifier, EcsWildcard));
     cr->flags |= EcsIdOnInstantiateDontInherit;
-    world->cr_identifier_name = 
+    world->cr_identifier_name =
         flecs_components_ensure(world, ecs_pair_t(EcsIdentifier, EcsName));
     world->cr_childof_0 = flecs_components_ensure(world, 
         ecs_pair(EcsChildOf, 0));
@@ -784,7 +813,6 @@ void flecs_bootstrap(
     /* Builtin predicates */
     flecs_bootstrap_tag(world, EcsPredEq);
     flecs_bootstrap_tag(world, EcsPredMatch);
-    flecs_bootstrap_tag(world, EcsPredLookup);
     flecs_bootstrap_tag(world, EcsScopeOpen);
     flecs_bootstrap_tag(world, EcsScopeClose);
 

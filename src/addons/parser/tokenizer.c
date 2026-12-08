@@ -127,8 +127,9 @@ static char* flecs_tokenizer_write(
     char ch)
 {
     ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (parser->token_end && dst >= parser->token_end) {
+    if (dst >= parser->token_end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, parser->pos),
             "token too long for parser storage");
@@ -361,9 +362,8 @@ static char* flecs_tokenizer_copy(
     const char *end)
 {
     ecs_size_t length = flecs_ito(ecs_size_t, end - start);
-    if (parser->token_end &&
-        (parser->token_cur + length >= parser->token_end))
-    {
+    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (parser->token_cur + length >= parser->token_end) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, parser->pos),
             "token too long for parser storage");
@@ -608,6 +608,7 @@ static const char* flecs_token_scan(
                 parser->token_cur = ECS_CONST_CAST(char*, out->value);
                 out->kind = k;
                 out->value = flecs_tokens[k].spelling;
+                break;
             }
         }
 
@@ -638,6 +639,36 @@ const char* flecs_token(
     }
 
     return result;
+}
+
+const char* flecs_token_peek(
+    const ecs_parser_t *parser,
+    const char *pos,
+    ecs_token_t *out)
+{
+    ecs_parser_t scan = *parser;
+    return flecs_token(&scan, pos, out, true);
+}
+
+const char* flecs_token_skip_group(
+    const ecs_parser_t *parser,
+    const char *pos,
+    ecs_token_kind_t open)
+{
+    ecs_token_kind_t close = open == '(' ? ')' : open == '{' ? '}' : ']';
+    ecs_token_t t;
+    for (int32_t depth = 1; depth; ) {
+        pos = flecs_token_peek(parser, pos, &t);
+        if (!pos || t.kind == EcsTokEnd) {
+            return NULL;
+        }
+
+        depth += (t.kind == open || (close == ']' &&
+            (t.kind == '[' || t.kind == EcsTokHasBracketOpen))) -
+            (t.kind == close);
+    }
+
+    return pos;
 }
 
 void flecs_token_restore(

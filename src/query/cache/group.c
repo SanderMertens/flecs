@@ -231,8 +231,6 @@ ecs_query_cache_match_t* flecs_query_cache_add_table(
     ecs_allocator_t *a = &cache->query->world->allocator;
 
     ecs_query_cache_table_t *qt = flecs_alloc_t(a, ecs_query_cache_table_t);
-    qt->group = group;
-    qt->index = ecs_vec_count(&group->tables);
     ecs_map_insert_ptr(&cache->tables, table->id, qt);
 
     ecs_query_cache_match_t *result = flecs_query_cache_add_table_to_group(

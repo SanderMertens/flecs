@@ -8067,3 +8067,95 @@ void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_tag(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_self_up_isa_2_bases_2_lvl(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position(self|up IsA)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t base = ecs_new(world);
+    ecs_set(world, base, Position, {10, 20});
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, ecs_new(world));
+    ecs_entity_t mid = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add_pair(world, inst, EcsIsA, mid);
+
+    ecs_entity_t found_inst = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == inst) {
+                found_inst = inst;
+                test_uint(base, ecs_field_src(&it, 0));
+            }
+        }
+    }
+
+    test_uint(inst, found_inst);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void DontFragment_cached_wildcard_w_dont_fragment(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, DF);
+    ecs_add_id(world, DF, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, DF);
+    ecs_new_w(world, Bar);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_assert(it.ids[0] != DF);
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void DontFragment_any_entity_w_dont_fragment(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, DF);
+    ecs_add_id(world, DF, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, DF);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ .first.id = EcsAny|EcsIsEntity }},
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

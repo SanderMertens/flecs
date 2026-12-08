@@ -277,7 +277,8 @@ void* ecs_field_at_w_size(
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,
         "use ecs_field to access fields for non-sparse components");
-    ecs_assert(it->row_fields & (1ull << index), ECS_INTERNAL_ERROR, NULL);
+    ecs_check(it->row_fields & (1ull << index), ECS_INVALID_PARAMETER,
+        "field %d has no data", index);
 
     ecs_entity_t src = it->sources[index];
     if (!src) {
@@ -410,16 +411,12 @@ int32_t ecs_field_column(
     }
 
     ecs_entity_t src = it->sources[index];
-    ecs_assert(src != 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_record_t *r = flecs_entities_get(it->world, src);
-    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_record_t *r = src ? flecs_entities_get(it->world, src) : NULL;
     ecs_component_record_t *cr = flecs_components_get(
         it->world, it->ids[index]);
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-    const ecs_table_record_t *tr = flecs_component_get_table(cr, r->table);
-    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-    return tr->index;
+    const ecs_table_record_t *tr = (r && r->table && cr) ?
+        flecs_component_get_table(cr, r->table) : NULL;
+    return tr ? tr->index : -1;
 error:
     return 0;
 }
@@ -749,9 +746,13 @@ void ecs_iter_set_var(
     ecs_check(var_id < FLECS_QUERY_VARIABLE_COUNT_MAX, ECS_INVALID_PARAMETER, NULL);
     ecs_check(var_id < ecs_iter_get_var_count(it), ECS_INVALID_PARAMETER,
         "variable index %d out of bounds", var_id);
-    ecs_check(ecs_iter_get_vars(it) != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_var_t *var = ecs_iter_get_vars(it);
+    if (!var) {
+        ecs_err("cannot set variable of query without terms");
+        goto error;
+    }
 
-    ecs_var_t *var = &ecs_iter_get_vars(it)[var_id];
+    var = &var[var_id];
     var->entity = entity;
 
     ecs_record_t *r = flecs_entities_get(it->world, entity);

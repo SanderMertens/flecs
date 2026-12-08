@@ -459,7 +459,10 @@
                 "set_auto_override_w_implicit_conversion",
                 "children_w_captured_vector_2_tables",
                 "children_w_lvalue_functor_2_tables",
-                "children_w_rel_lvalue_functor_2_tables"
+                "children_w_rel_lvalue_functor_2_tables",
+                "insert_w_observer_that_removes",
+                "insert_w_observer_that_deletes",
+                "entity_type_w_invalid_id_name"
             ]
         }, {
             "id": "OrderedChildren",
@@ -1799,7 +1802,8 @@
                 "ecs_bitmask_macro",
                 "ecs_struct_macro_no_reflection_for_plain_struct",
                 "entity_to_json_w_pretty",
-                "query_to_json_w_pretty"
+                "query_to_json_w_pretty",
+                "untyped_constant_w_invalid_id_name"
             ]
         }, {
             "id": "Table",

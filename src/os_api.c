@@ -18,8 +18,6 @@
 #include <unistd.h>
 #endif
 
-void ecs_os_api_impl(ecs_os_api_t *api);
-
 static bool ecs_os_api_initialized = false;
 static bool ecs_os_api_initializing = false;
 static int ecs_os_api_init_count = 0;
@@ -148,7 +146,6 @@ void flecs_dump_backtrace(
     (void)stream;
 }
 #endif
-#undef HAVE_EXECINFO_H
 
 static void flecs_log_msg(
     int32_t level,

@@ -3733,3 +3733,32 @@ void TemplateInheritance_derived_refers_to_base_child(void) {
 
     ecs_fini(world);
 }
+
+void TemplateInheritance_template_for_derived_struct_w_base_prop(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct B(x: i32)"
+    LINE "struct T : B()"
+    LINE "template T { prop x = 0 }";
+
+    ecs_log_set_level(-4);
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void TemplateInheritance_redefine_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template T { }"
+    LINE "template T { }";
+
+    ecs_log_set_level(-4);
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

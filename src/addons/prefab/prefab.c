@@ -26,12 +26,6 @@ void EcsTreeSpawner_free(EcsTreeSpawner *ptr) {
     }
 }
 
-static ECS_COPY(EcsTreeSpawner, dst, src, {
-    (void)dst;
-    (void)src;
-    ecs_abort(ECS_INVALID_OPERATION, "TreeSpawner component cannot be copied");
-})
-
 static ECS_MOVE(EcsTreeSpawner, dst, src, {
     EcsTreeSpawner_free(dst);
     *dst = *src;
@@ -50,7 +44,7 @@ static void flecs_on_add_prefab(ecs_iter_t *it) {
 
         ecs_component_record_t *cr = flecs_components_get(
             world, ecs_childof(p));
-        if (cr && (cr->flags & EcsIdOrderedChildren)) {
+        if (cr) {
             flecs_ordered_children_set_prefab(world, cr);
         }
 
@@ -156,7 +150,7 @@ void flecs_bootstrap_prefab(
 
     flecs_type_info_init(world, EcsTreeSpawner, {
         .ctor = flecs_default_ctor,
-        .copy = ecs_copy(EcsTreeSpawner),
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL,
         .move = ecs_move(EcsTreeSpawner),
         .dtor = ecs_dtor(EcsTreeSpawner)
     });

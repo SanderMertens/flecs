@@ -53,6 +53,9 @@ void flecs_command_fail(
 #define flecs_command_err(ctx, ...)\
     (ecs_err(__VA_ARGS__), flecs_command_fail(ctx))
 
+EcsCommandSession* flecs_command_session(
+    const ecs_function_ctx_t *ctx);
+
 ecs_entity_t flecs_command_scope(
     const ecs_world_t *world);
 

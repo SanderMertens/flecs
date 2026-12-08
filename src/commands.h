@@ -18,7 +18,6 @@ typedef enum ecs_cmd_kind_t {
     EcsCmdEnsure,
     EcsCmdEnsureDontFragment,
     EcsCmdModified,
-    EcsCmdModifiedNoHook,
     EcsCmdAddModified,
     EcsCmdPath,
     EcsCmdDelete,
@@ -119,7 +118,7 @@ bool flecs_defer_bulk_new(
     const ecs_entity_t **ids_out);
 
 /* Insert path command (sets entity path name). */
-bool flecs_defer_path(
+void flecs_defer_path(
     ecs_stage_t *stage,
     ecs_entity_t parent,
     ecs_entity_t entity,

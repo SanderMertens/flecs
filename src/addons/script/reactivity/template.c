@@ -77,7 +77,7 @@ ecs_entity_t flecs_script_template_type_interface(
     return 0;
 }
 
-static ecs_script_template_t* flecs_script_template_get(
+ecs_script_template_t* flecs_script_template_get(
     const ecs_world_t *world,
     ecs_entity_t template_entity)
 {
@@ -194,9 +194,7 @@ static void flecs_script_template_root_init(
         dst[i].scope_slot = src[template->symbol_offset + i].scope_slot;
     }
 
-    flecs_script_state_resize(&root->state, template->scope_count,
-        template->component_count, template->for_count,
-        template->query_count, template->computed_count);
+    flecs_script_state_resize(&root->state, &template->slots);
 }
 
 static bool flecs_script_template_chain_has(
@@ -1498,7 +1496,12 @@ static int flecs_script_template_override_var(
         }
     }
 
-    ecs_assert(index < count, ECS_INTERNAL_ERROR, NULL);
+    if (index == count) {
+        flecs_script_eval_error(v, node,
+            "prop '%s' of template '%s' is already defined by base type",
+            node->name, ecs_get_name(v->world, template->props.type));
+        return -1;
+    }
 
     if (!node->expr) {
         flecs_script_eval_error(v, node,
@@ -1921,14 +1924,6 @@ bool flecs_script_template_is_mut_type(
     return template && template->muts.type == component;
 }
 
-bool flecs_script_template_interface_accepts(
-    const ecs_world_t *world,
-    ecs_entity_t value,
-    ecs_entity_t interface)
-{
-    return ecs_value_type_accepts(world, interface, value);
-}
-
 char* flecs_script_template_expected_str(
     const ecs_world_t *world,
     ecs_entity_t interface)
@@ -1957,7 +1952,7 @@ const char* flecs_script_template_interface_error(
     ecs_entity_t interface)
 {
     if (value && ecs_is_alive(world, value) &&
-        flecs_script_template_interface_accepts(world, value, interface))
+        ecs_value_type_accepts(world, interface, value))
     {
         return NULL;
     }
@@ -2217,6 +2212,16 @@ int flecs_script_eval_template(
         return -1;
     }
 
+    const EcsScript *existing = ecs_get(v->world, template_entity, EcsScript);
+    if (existing && existing->template_ &&
+        existing->template_->script == v->base.script &&
+        existing->template_->node != node)
+    {
+        flecs_script_eval_error(v, node,
+            "template '%s' is already defined", node->name);
+        return -1;
+    }
+
     ecs_script_template_t *template = flecs_script_template_init(v->base.script);
     template->props.type = template_entity;
     template->node = node;
@@ -2384,7 +2389,12 @@ int flecs_script_template_update_vars(
     ecs_entity_t entity = flecs_script_symbol_entity(v, node->symbol);
     ecs_script_template_t *template = flecs_script_template_get(
         v->world, entity);
-    ecs_assert(template != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (!template) {
+        flecs_script_eval_error(v, node, "template '%s' must be declared in "
+            "a scope with a static name", node->name);
+        return -1;
+    }
+
     int32_t count = ecs_vec_count(&template->capture_sp);
     ecs_assert(count == ecs_vec_count(&template->vars->vars),
         ECS_INTERNAL_ERROR, NULL);

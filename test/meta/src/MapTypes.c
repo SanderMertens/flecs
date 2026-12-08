@@ -257,3 +257,103 @@ void MapTypes_map_bitmask_i32(void) {
 
     ecs_fini(world);
 }
+
+void MapTypes_push_without_key(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{"x", ecs_id(ecs_i32_t)}}
+    });
+
+    ecs_entity_t m = ecs_map_type_init(world, &(ecs_map_desc_t){
+        .key_type = ecs_id(ecs_i32_t),
+        .type = s
+    });
+
+    ecs_map_t v = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, m, &v);
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_int(cur.depth, 1);
+
+    ecs_map_fini(&v);
+    ecs_fini(world);
+}
+
+void MapTypes_remove_map_unregisters_type(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+    test_assert(ecs_has(world, t, EcsType));
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_remove(world, t, EcsMap);
+    test_assert(!ecs_has(world, t, EcsMap));
+    test_assert(!ecs_has(world, t, EcsType));
+    test_assert(!ecs_has(world, t, EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void MapTypes_remove_constants_from_enum_used_as_map_key(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t m = ecs_map_type(world, {
+        .key_type = c,
+        .type = ecs_id(ecs_i32_t)
+    });
+    test_assert(ecs_has(world, m, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, c, EcsConstants);
+}
+
+void MapTypes_remove_struct_used_as_map_value(void) {
+    test_quarantine("8 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t m = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = t
+    });
+    test_assert(ecs_has(world, m, EcsTypeSerializer));
+
+    test_expect_abort();
+    ecs_remove(world, t, EcsStruct);
+}
+
+void MapTypes_delete_enum_used_as_map_key(void) {
+    test_quarantine("8 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_enum(world, { .constants = {{"Red"}, {"Green"}} });
+    ecs_entity_t m = ecs_map_type(world, {
+        .key_type = c,
+        .type = ecs_id(ecs_i32_t)
+    });
+    test_assert(ecs_has(world, m, EcsTypeSerializer));
+
+    ecs_delete(world, c);
+    test_assert(!ecs_is_alive(world, c));
+    test_assert(ecs_has(world, m, EcsMap));
+    test_assert(!ecs_has(world, m, EcsType));
+    test_assert(!ecs_has(world, m, EcsTypeSerializer));
+
+    ecs_fini(world);
+}

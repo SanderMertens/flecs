@@ -174,6 +174,13 @@ void Validator_exceed_max_var_count(void);
 void Validator_query_for_relationship_trait_as_component(void);
 void Validator_query_for_relationship_trait_as_component_2_terms(void);
 void Validator_from_op_w_pair(void);
+void Validator_validate_scope_close_w_this_src(void);
+void Validator_validate_too_many_vars(void);
+void Validator_validate_terms_and_expr_too_many_terms(void);
+void Validator_validate_unresolved_by_name_not_pred(void);
+void Validator_validate_oneof_invalid_target_w_terms(void);
+void Validator_validate_value_pair_wildcard_target(void);
+void Validator_validate_value_pair_any_target(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -1118,6 +1125,8 @@ void Variables_first_var_w_fixed_tgt_id_matching_var_id(void);
 void Variables_same_src_tgt_var_w_fixed_first_id_matching_var_id(void);
 void Variables_same_this_src_tgt_w_fixed_first_id_matching_var_id(void);
 void Variables_pair_w_var_tgt_after_tgt_delete(void);
+void Variables_var_first_any_src_skips_id_flags(void);
+void Variables_set_var_on_query_without_terms(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -1289,6 +1298,11 @@ void Operators_or_w_two_entity_vars(void);
 void Operators_or_singleton_pair(void);
 void Operators_or_w_trivial_terms(void);
 void Operators_or_w_trivial_terms_and_up_term(void);
+void Operators_not_this_tgt_before_and(void);
+void Operators_not_var_src_before_optional(void);
+void Operators_not_var_first_before_name_match(void);
+void Operators_or_3_up_w_vars(void);
+void Operators_or_inherited_and_self_column(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -1364,6 +1378,8 @@ void Transitive_isa_prefab_match_prefab_flag(void);
 void Transitive_isa_prefab_match_prefab_term(void);
 void Transitive_isa_disabled_match_disabled_flag(void);
 void Transitive_isa_disabled_match_disabled_term(void);
+void Transitive_reflexive_component_field(void);
+void Transitive_transitive_cycle(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_setup(void);
@@ -1542,6 +1558,8 @@ void BuiltinPredicates_match_any(void);
 void BuiltinPredicates_this_neq_id_written_after_eq(void);
 void BuiltinPredicates_this_neq_id_written_same_table_twice(void);
 void BuiltinPredicates_2_or_w_eq_wildcard(void);
+void BuiltinPredicates_eq_neq_0_iter(void);
+void BuiltinPredicates_var_only_wildcard_pred(void);
 
 // Testsuite 'Scopes'
 void Scopes_setup(void);
@@ -1964,6 +1982,13 @@ void Cached_delete_table_w_on_table_delete_observer_creating_tables(void);
 void Cached_create_cached_query_while_readonly(void);
 void Cached_create_uncached_query_while_readonly(void);
 void Cached_up_fields_w_this_constrained(void);
+void Cached_value_pair_wildcard(void);
+void Cached_value_pair_wildcard_no_detect_changes(void);
+void Cached_value_pair_any_no_detect_changes(void);
+void Cached_value_pair_wildcard_cache_all_no_detect_changes(void);
+void Cached_or_w_uncacheable_term(void);
+void Cached_not_only_match_new_table(void);
+void Cached_not_only_unmatch_deleted_table(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -2085,6 +2110,7 @@ void GroupBy_group_by_recreate_group_after_rematch_ordered(void);
 void GroupBy_group_by_recreate_one_group_after_rematch_ordered(void);
 void GroupBy_recreate_after_remove_all_ordered(void);
 void GroupBy_group_by_parent_depth_ordered(void);
+void GroupBy_set_this_var_w_op_before_cache(void);
 
 // Testsuite 'MemberTarget'
 void MemberTarget_setup(void);
@@ -2151,6 +2177,9 @@ void MemberTarget_var_written_member_wildcard(void);
 void MemberTarget_var_written_member_neq(void);
 void MemberTarget_var_written_member_neq_no_matches(void);
 void MemberTarget_var_written_member_neq_all_matches(void);
+void MemberTarget_invalid_member_src_and_from(void);
+void MemberTarget_this_member_var_zero_value_and_empty_table(void);
+void MemberTarget_scope_member_var_src_detect_changes(void);
 
 // Testsuite 'Toggle'
 void Toggle_setup(void);
@@ -2319,6 +2348,9 @@ void Toggle_toggle_0_src_only_term(void);
 void Toggle_toggle_0_src(void);
 void Toggle_remove_toggle_from_table_w_other_toggle_and_entity(void);
 void Toggle_this_toggle_after_or_chain(void);
+void Toggle_toggle_var_src(void);
+void Toggle_this_toggle_w_not_this_target(void);
+void Toggle_this_toggle_w_not_this_target_set_var(void);
 
 // Testsuite 'Sparse'
 void Sparse_setup(void);
@@ -2520,6 +2552,9 @@ void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_query_before_a
 void DontFragment_fixed_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
 void DontFragment_this_dont_fragment_rel_wildcard_w_component_tgt_mixed(void);
 void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_tag(void);
+void DontFragment_self_up_isa_2_bases_2_lvl(void);
+void DontFragment_cached_wildcard_w_dont_fragment(void);
+void DontFragment_any_entity_w_dont_fragment(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -2940,6 +2975,7 @@ void OrderBy_order_empty_table_only_2_tables(void);
 void OrderBy_sort_w_or_term_before_order_by_term(void);
 void OrderBy_sort_after_set_shared_component(void);
 void OrderBy_sort_w_scope_term(void);
+void OrderBy_order_by_or_term(void);
 
 // Testsuite 'OrderByEntireTable'
 void OrderByEntireTable_sort_by_component(void);
@@ -3699,6 +3735,34 @@ bake_test_case Validator_testcases[] = {
     {
         "from_op_w_pair",
         Validator_from_op_w_pair
+    },
+    {
+        "validate_scope_close_w_this_src",
+        Validator_validate_scope_close_w_this_src
+    },
+    {
+        "validate_too_many_vars",
+        Validator_validate_too_many_vars
+    },
+    {
+        "validate_terms_and_expr_too_many_terms",
+        Validator_validate_terms_and_expr_too_many_terms
+    },
+    {
+        "validate_unresolved_by_name_not_pred",
+        Validator_validate_unresolved_by_name_not_pred
+    },
+    {
+        "validate_oneof_invalid_target_w_terms",
+        Validator_validate_oneof_invalid_target_w_terms
+    },
+    {
+        "validate_value_pair_wildcard_target",
+        Validator_validate_value_pair_wildcard_target
+    },
+    {
+        "validate_value_pair_any_target",
+        Validator_validate_value_pair_any_target
     }
 };
 
@@ -7429,6 +7493,14 @@ bake_test_case Variables_testcases[] = {
     {
         "pair_w_var_tgt_after_tgt_delete",
         Variables_pair_w_var_tgt_after_tgt_delete
+    },
+    {
+        "var_first_any_src_skips_id_flags",
+        Variables_var_first_any_src_skips_id_flags
+    },
+    {
+        "set_var_on_query_without_terms",
+        Variables_set_var_on_query_without_terms
     }
 };
 
@@ -8104,6 +8176,26 @@ bake_test_case Operators_testcases[] = {
     {
         "or_w_trivial_terms_and_up_term",
         Operators_or_w_trivial_terms_and_up_term
+    },
+    {
+        "not_this_tgt_before_and",
+        Operators_not_this_tgt_before_and
+    },
+    {
+        "not_var_src_before_optional",
+        Operators_not_var_src_before_optional
+    },
+    {
+        "not_var_first_before_name_match",
+        Operators_not_var_first_before_name_match
+    },
+    {
+        "or_3_up_w_vars",
+        Operators_or_3_up_w_vars
+    },
+    {
+        "or_inherited_and_self_column",
+        Operators_or_inherited_and_self_column
     }
 };
 
@@ -8399,6 +8491,14 @@ bake_test_case Transitive_testcases[] = {
     {
         "isa_disabled_match_disabled_term",
         Transitive_isa_disabled_match_disabled_term
+    },
+    {
+        "reflexive_component_field",
+        Transitive_reflexive_component_field
+    },
+    {
+        "transitive_cycle",
+        Transitive_transitive_cycle
     }
 };
 
@@ -9093,6 +9193,14 @@ bake_test_case BuiltinPredicates_testcases[] = {
     {
         "2_or_w_eq_wildcard",
         BuiltinPredicates_2_or_w_eq_wildcard
+    },
+    {
+        "eq_neq_0_iter",
+        BuiltinPredicates_eq_neq_0_iter
+    },
+    {
+        "var_only_wildcard_pred",
+        BuiltinPredicates_var_only_wildcard_pred
     }
 };
 
@@ -10753,6 +10861,34 @@ bake_test_case Cached_testcases[] = {
     {
         "up_fields_w_this_constrained",
         Cached_up_fields_w_this_constrained
+    },
+    {
+        "value_pair_wildcard",
+        Cached_value_pair_wildcard
+    },
+    {
+        "value_pair_wildcard_no_detect_changes",
+        Cached_value_pair_wildcard_no_detect_changes
+    },
+    {
+        "value_pair_any_no_detect_changes",
+        Cached_value_pair_any_no_detect_changes
+    },
+    {
+        "value_pair_wildcard_cache_all_no_detect_changes",
+        Cached_value_pair_wildcard_cache_all_no_detect_changes
+    },
+    {
+        "or_w_uncacheable_term",
+        Cached_or_w_uncacheable_term
+    },
+    {
+        "not_only_match_new_table",
+        Cached_not_only_match_new_table
+    },
+    {
+        "not_only_unmatch_deleted_table",
+        Cached_not_only_unmatch_deleted_table
     }
 };
 
@@ -11227,6 +11363,10 @@ bake_test_case GroupBy_testcases[] = {
     {
         "group_by_parent_depth_ordered",
         GroupBy_group_by_parent_depth_ordered
+    },
+    {
+        "set_this_var_w_op_before_cache",
+        GroupBy_set_this_var_w_op_before_cache
     }
 };
 
@@ -11482,6 +11622,18 @@ bake_test_case MemberTarget_testcases[] = {
     {
         "var_written_member_neq_all_matches",
         MemberTarget_var_written_member_neq_all_matches
+    },
+    {
+        "invalid_member_src_and_from",
+        MemberTarget_invalid_member_src_and_from
+    },
+    {
+        "this_member_var_zero_value_and_empty_table",
+        MemberTarget_this_member_var_zero_value_and_empty_table
+    },
+    {
+        "scope_member_var_src_detect_changes",
+        MemberTarget_scope_member_var_src_detect_changes
     }
 };
 
@@ -12145,6 +12297,18 @@ bake_test_case Toggle_testcases[] = {
     {
         "this_toggle_after_or_chain",
         Toggle_this_toggle_after_or_chain
+    },
+    {
+        "toggle_var_src",
+        Toggle_toggle_var_src
+    },
+    {
+        "this_toggle_w_not_this_target",
+        Toggle_this_toggle_w_not_this_target
+    },
+    {
+        "this_toggle_w_not_this_target_set_var",
+        Toggle_this_toggle_w_not_this_target_set_var
     }
 };
 
@@ -12931,6 +13095,18 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag",
         DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_tag
+    },
+    {
+        "self_up_isa_2_bases_2_lvl",
+        DontFragment_self_up_isa_2_bases_2_lvl
+    },
+    {
+        "cached_wildcard_w_dont_fragment",
+        DontFragment_cached_wildcard_w_dont_fragment
+    },
+    {
+        "any_entity_w_dont_fragment",
+        DontFragment_any_entity_w_dont_fragment
     }
 };
 
@@ -14597,6 +14773,10 @@ bake_test_case OrderBy_testcases[] = {
     {
         "sort_w_scope_term",
         OrderBy_sort_w_scope_term
+    },
+    {
+        "order_by_or_term",
+        OrderBy_order_by_or_term
     }
 };
 
@@ -15056,7 +15236,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        165,
+        172,
         Validator_testcases
     },
     {
@@ -15104,7 +15284,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        234,
+        236,
         Variables_testcases,
         1,
         Variables_params
@@ -15113,7 +15293,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        168,
+        173,
         Operators_testcases,
         1,
         Operators_params
@@ -15122,7 +15302,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        73,
+        75,
         Transitive_testcases
     },
     {
@@ -15138,7 +15318,7 @@ static bake_test_suite suites[] = {
         "BuiltinPredicates",
         BuiltinPredicates_setup,
         NULL,
-        96,
+        98,
         BuiltinPredicates_testcases,
         1,
         BuiltinPredicates_params
@@ -15172,7 +15352,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        172,
+        179,
         Cached_testcases
     },
     {
@@ -15186,14 +15366,14 @@ static bake_test_suite suites[] = {
         "GroupBy",
         NULL,
         NULL,
-        35,
+        36,
         GroupBy_testcases
     },
     {
         "MemberTarget",
         MemberTarget_setup,
         NULL,
-        63,
+        66,
         MemberTarget_testcases,
         1,
         MemberTarget_params
@@ -15202,7 +15382,7 @@ static bake_test_suite suites[] = {
         "Toggle",
         Toggle_setup,
         NULL,
-        165,
+        168,
         Toggle_testcases,
         1,
         Toggle_params
@@ -15220,7 +15400,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        160,
+        163,
         DontFragment_testcases,
         1,
         DontFragment_params
@@ -15238,7 +15418,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        48,
+        49,
         OrderBy_testcases
     },
     {

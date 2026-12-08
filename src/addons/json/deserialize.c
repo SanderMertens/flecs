@@ -14,7 +14,6 @@ typedef struct {
     ecs_vec_t ids;
     ecs_map_t anonymous_ids;
     ecs_map_t missing_reflection;
-    const char *expr;
 } ecs_from_json_ctx_t;
 
 static void flecs_from_json_ctx_init(
@@ -109,15 +108,6 @@ static ecs_entity_t flecs_json_lookup_id(
     return flecs_json_lookup(world, 0, name, desc);
 }
 
-static void flecs_json_mark_reserved(
-    ecs_map_t *anonymous_ids,
-    ecs_entity_t e)
-{
-    ecs_entity_t *reserved = ecs_map_ensure(anonymous_ids, e);
-    ecs_assert(reserved[0] == 0, ECS_INTERNAL_ERROR, NULL);
-    reserved[0] = 0;
-}
-
 static ecs_entity_t flecs_json_ensure_entity(
     ecs_world_t *world,
     const char *name,
@@ -126,56 +116,39 @@ static ecs_entity_t flecs_json_ensure_entity(
     ecs_entity_t e = 0;
     ecs_map_t *anonymous_ids = ctx;
 
-    if (flecs_name_is_id(name)) {
-        /* Anonymous entity, find or create mapping to new id */
-        ecs_entity_t ser_id = flecs_ito(ecs_entity_t, atoll(&name[1]));
-        if (!(uint32_t)ser_id || (ser_id & ECS_ID_FLAGS_MASK)) {
+    ecs_entity_t ser_id;
+    if (flecs_name_to_id(name, ecs_os_strlen(name), &ser_id)) {
+        if (!(uint32_t)ser_id ||
+            (ser_id & ~(ECS_ENTITY_MASK | ECS_GENERATION_MASK)))
+        {
             return 0;
         }
 
         ecs_entity_t *deser_id = ecs_map_get(anonymous_ids, ser_id);
-        if (deser_id) {
-            if (!deser_id[0]) {
-                /* Id is already issued by deserializer, create new id */
-                deser_id[0] = flecs_json_new_id(world, ser_id);
-
-                /* Mark new id as reserved */
-                flecs_json_mark_reserved(anonymous_ids, deser_id[0]);
-            } else {
-                /* Id mapping exists */
-            }
-        } else {
-            /* Id has not yet been issued by deserializer, which means it's safe
-             * to use. This allows the deserializer to bind to existing 
-             * anonymous ids, as they will never be reissued. */
-            deser_id = ecs_map_ensure(anonymous_ids, ser_id);
-            if (!ecs_exists(world, ser_id) || 
-               (ecs_is_alive(world, ser_id) && !ecs_get_name(world, ser_id))) 
-            {
-                /* Only use existing id if it's alive or doesn't exist yet. The 
-                 * id could have been recycled for another entity 
-                 * Also don't use existing id if the existing entity is not
-                 * anonymous. */
-                deser_id[0] = ser_id;
-                ecs_make_alive(world, ser_id);
-            } else {
-                /* If id exists and is not alive, create a new id */
-                deser_id[0] = flecs_json_new_id(world, ser_id);
-
-                /* Mark new id as reserved */
-                flecs_json_mark_reserved(anonymous_ids, deser_id[0]);
-            }
+        if (deser_id && deser_id[0]) {
+            return deser_id[0];
         }
 
-        e = deser_id[0];
+        if (!deser_id && (!ecs_exists(world, ser_id) ||
+           (ecs_is_alive(world, ser_id) && !ecs_get_name(world, ser_id))))
+        {
+            e = ser_id;
+            ecs_make_alive(world, e);
+        } else {
+            e = flecs_json_new_id(world, ser_id);
+        }
+
+        ecs_map_ensure(anonymous_ids, ser_id)[0] = e;
     } else {
         e = ecs_lookup_path_w_sep(world, 0, name, ".", NULL, false);
-        if (!e) {
-            e = ecs_entity(world, { .name = name });
-            flecs_json_mark_reserved(anonymous_ids, e);
+        if (e) {
+            return e;
         }
+
+        e = ecs_entity(world, { .name = name });
     }
 
+    ecs_map_ensure(anonymous_ids, e);
     return e;
 }
 
@@ -194,6 +167,10 @@ static bool flecs_json_has_id(
     const ecs_from_json_ctx_t *ctx,
     ecs_id_t id)
 {
+    if (!ecs_vec_count(&ctx->ids)) {
+        return false;
+    }
+
     return bsearch(&id, ecs_vec_first(&ctx->ids),
         flecs_itosize(ecs_vec_count(&ctx->ids)), sizeof(ecs_id_t),
         flecs_id_qsort_cmp) != NULL;
@@ -322,7 +299,7 @@ static const char* flecs_json_deser_components(
     ecs_json_token_t token_kind;
     char token[ECS_MAX_TOKEN_SIZE];
 
-    const char *expr = ctx->expr, *lah;
+    const char *expr = desc->expr, *lah;
 
     json = flecs_json_expect(json, JsonObjectOpen, token, desc);
     if (!json) {
@@ -351,7 +328,9 @@ static const char* flecs_json_deser_components(
         } else {
             char token_buffer[ECS_MAX_TOKEN_SIZE * 2];
             ecs_term_t term = {0};
-            if (!flecs_term_parse(world, NULL, token, token_buffer, &term)) {
+            if (!flecs_term_parse(world, NULL, token, token_buffer,
+                ECS_SIZEOF(token_buffer), &term))
+            {
                 goto error;
             }
 
@@ -379,27 +358,26 @@ static const char* flecs_json_deser_components(
                 ECS_PAIR_FIRST(id) == ecs_id(EcsIdentifier) &&
                 ECS_PAIR_SECOND(id) != EcsAlias;
             const char *next = NULL;
-            if (ti) {
+            if (ti && !skip) {
                 void *ptr = ecs_ensure_id(world, e, id, flecs_ito(size_t, ti->size));
-                if (!skip) {
-                    next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
-                    if (next) {
-                        ecs_modified_id(world, e, id);
-                    }
+                next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
+                if (next) {
+                    ecs_modified_id(world, e, id);
                 }
             }
 
             if (!next) {
-                if (!skip || !ti) {
+                if (!skip) {
                     flecs_json_missing_reflection(world, id, json, ctx, desc);
                     if (desc->strict) {
                         goto error;
                     }
                 }
 
-                json = flecs_parse_ws_eol(json);
-                next = flecs_json_skip_object(json + 1, token, desc);
+                next = flecs_json_skip_value(json, token);
                 if (!next) {
+                    ecs_parser_error(desc->name, expr, json - expr,
+                        "invalid json");
                     goto error;
                 }
 
@@ -440,7 +418,7 @@ static const char* flecs_entity_from_json(
 {
     ecs_json_token_t token_kind;
     char token[ECS_MAX_TOKEN_SIZE];
-    const char *expr = ctx->expr;
+    const char *expr = desc->expr;
     static const char *fields[] = {
         "parent", "name", "id", "version", "has_alerts", "tags", "pairs", "components"
     };
@@ -526,14 +504,16 @@ static const char* flecs_entity_from_json(
                 goto error;
             }
 
-            int64_t id_value = atoll(token);
-            if (id_value < 0) {
+            uint64_t id_value = strtoull(token, NULL, 10);
+            if (token[0] == '-' ||
+                id_value > (field == Version ? UINT16_MAX : UINT32_MAX))
+            {
                 ecs_parser_error(desc->name, expr, json - expr,
                     "invalid value for %s", fields[field]);
                 goto error;
             }
 
-            serialized_id |= (uint64_t)id_value << (field == Version ? 32 : 0);
+            serialized_id |= id_value << (field == Version ? 32 : 0);
             has_id = true;
             break;
         case Alerts:
@@ -578,8 +558,12 @@ end:
             for (int32_t i = 0; i < type->count; i ++) {
                 ecs_id_t id = type->array[i];
                 if (!flecs_json_has_id(ctx, id)) {
-                    ecs_assert(ecs_get_target(world, e, EcsChildOf, 0)
-                        != EcsFlecsCore, ECS_INVALID_OPERATION, NULL);
+                    if (ecs_has_pair(world, e, EcsChildOf, EcsFlecsCore)) {
+                        ecs_parser_error(desc->name, expr, 0,
+                            "cannot remove components from builtin entity");
+                        json = NULL;
+                        break;
+                    }
                     ecs_remove_id(stage, e, id);
                 }
             }
@@ -619,12 +603,13 @@ const char* ecs_entity_from_json(
         desc = *desc_arg;
     }
 
-    desc.expr = json;
+    if (!desc.expr) {
+        desc.expr = json;
+    }
 
     ecs_allocator_t *a = &world->allocator;
     ecs_from_json_ctx_t ctx;
     flecs_from_json_ctx_init(a, &ctx);
-    ctx.expr = json;
 
     if (!desc.lookup_action) {
         desc.lookup_action = flecs_json_ensure_entity;
@@ -650,14 +635,15 @@ const char* ecs_world_from_json(
         desc = *desc_arg;
     }
 
-    desc.expr = json;
+    if (!desc.expr) {
+        desc.expr = json;
+    }
 
     ecs_allocator_t *a = &world->allocator;
     ecs_from_json_ctx_t ctx;
     flecs_from_json_ctx_init(a, &ctx);
 
-    const char *expr = json, *lah;
-    ctx.expr = expr;
+    const char *expr = desc.expr, *lah;
 
     if (!desc.lookup_action) {
         desc.lookup_action = flecs_json_ensure_entity;
@@ -717,7 +703,7 @@ const char* ecs_world_from_json_file(
     const char *filename,
     const ecs_from_json_desc_t *desc)
 {
-    char *json = flecs_load_from_file(filename);
+    char *json = flecs_load_from_file(filename, NULL);
     if (!json) {
         ecs_err("file not found: %s", filename);
         return NULL;

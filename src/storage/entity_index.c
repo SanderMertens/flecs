@@ -185,17 +185,19 @@ ecs_record_t* flecs_entity_index_ensure(
     return r;
 }
 
-void flecs_entity_index_remove(
+void flecs_entity_index_remove_w_record(
     ecs_entity_index_t *index,
-    uint64_t entity)
+    uint64_t entity,
+    ecs_record_t *r)
 {
-    ecs_record_t *r = flecs_entity_index_try_get(index, entity);
-    if (!r) {
+    int32_t dense = r->dense;
+    if (!dense || dense >= index->alive_count ||
+        ecs_vec_get_t(&index->dense, uint64_t, dense)[0] != entity)
+    {
         /* Entity was not alive, nothing else to be done. */
         return;
     }
 
-    int32_t dense = r->dense;
     int32_t i_swap = -- index->alive_count;
     uint64_t *e_swap_ptr = ecs_vec_get_t(&index->dense, uint64_t, i_swap);
     uint64_t e_swap = e_swap_ptr[0];
@@ -215,6 +217,16 @@ void flecs_entity_index_remove(
 #ifdef FLECS_ENTITY_RANGES
     flecs_entity_ranges_on_delete(index, entity, r);
 #endif
+}
+
+void flecs_entity_index_remove(
+    ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    ecs_record_t *r = flecs_entity_index_try_get_any(index, entity);
+    if (r) {
+        flecs_entity_index_remove_w_record(index, entity, r);
+    }
 }
 
 void flecs_entity_index_make_alive(

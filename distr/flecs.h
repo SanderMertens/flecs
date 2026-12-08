@@ -638,7 +638,7 @@
 
 #ifdef FLECS_QUERY_PLANS
 /** @def FLECS_QUERY_VARIABLE_COUNT_MAX
- * Maximum number of query variables per query. Should not exceed 128. */
+ * Maximum number of query variables per query. Should not exceed 64. */
 #ifndef FLECS_QUERY_VARIABLE_COUNT_MAX
 #define FLECS_QUERY_VARIABLE_COUNT_MAX 64
 #endif
@@ -794,9 +794,7 @@ extern "C" {
 
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
-#define EcsIterNoResults               (1u << 2u)  /* Iterator has no results. */
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
-#define EcsIterIgnoreThis              (1u << 4u)  /* Only evaluate non-this terms. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
 #define EcsIterHasCondSet              (1u << 6u)  /* Does the iterator have conditionally set fields. */
 #define EcsIterProfile                 (1u << 7u)  /* Profile iterator performance. */
@@ -816,7 +814,6 @@ extern "C" {
 #define EcsIterOpCtxSplit              (1u << 22u) /* Query op contexts were allocated separately from other iterator data. */
 
 /* Same as event flags. */
-#define EcsIterTableOnly               (1u << 20u)  /* Result only populates the table. */
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Event flags (used by ecs_event_desc_t::flags)
@@ -907,7 +904,6 @@ extern "C" {
 #define EcsTableNotQueryable           (1u << 10u)  /* Table should never be returned by queries. */
 #define EcsTableHasCtors               (1u << 11u)
 #define EcsTableHasDtors               (1u << 12u)
-#define EcsTableHasCopy                (1u << 13u)
 #define EcsTableHasMove                (1u << 14u)
 #define EcsTableHasToggle              (1u << 15u)
 
@@ -932,9 +928,6 @@ extern "C" {
 /* Composite table flags */
 #define EcsTableHasLifecycle     (EcsTableHasCtors | EcsTableHasDtors)
 #define EcsTableIsComplex        (EcsTableHasLifecycle | EcsTableHasToggle | EcsTableHasSparse)
-#define EcsTableHasAddActions    (EcsTableHasIsA | EcsTableHasCtors | EcsTableHasOnAdd | EcsTableHasOnSet)
-#define EcsTableHasRemoveActions (EcsTableHasIsA | EcsTableHasDtors | EcsTableHasOnRemove)
-#define EcsTableEdgeFlags        (EcsTableHasOnAdd | EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableAddEdgeFlags     (EcsTableHasOnAdd | EcsTableHasSparse | EcsTableHasUpNotify)
 #define EcsTableRemoveEdgeFlags  (EcsTableHasOnRemove | EcsTableHasSparse | EcsTableHasOrderedChildren | EcsTableHasUpNotify)
 #define EcsTableRemoveActionFlags (EcsTableHasParent | EcsTableHasOrderedChildren | EcsTableHasTraversable | EcsTableHasBuiltins)
@@ -2605,7 +2598,6 @@ typedef struct ecs_stack_page_t {
     void *data; /**< Pointer to the page data. */
     struct ecs_stack_page_t *next; /**< Next page in the list. */
     int16_t sp; /**< Current stack pointer within the page. */
-    uint32_t id; /**< Page identifier. */
 } ecs_stack_page_t;
 
 /** Cursor that marks a position in the stack allocator for later restoration. */
@@ -3125,9 +3117,6 @@ void* flecs_dup(
 
 #ifndef FLECS_USE_OS_ALLOC
 
-/** Get the dynamic allocator from an object. */
-#define flecs_allocator(obj) (&obj->allocators.dyn)
-
 /** Allocate memory of a given size. */
 #define flecs_alloc(a, size) flecs_balloc(flecs_allocator_get(a, size))
 
@@ -3290,7 +3279,7 @@ extern "C" {
 #define ECS_STRBUF_SMALL_STRING_SIZE (512)
 
 /** Maximum nesting depth for list operations. */
-#define ECS_STRBUF_MAX_LIST_DEPTH (32)
+#define ECS_STRBUF_MAX_LIST_DEPTH (64)
 
 /** Element tracking for nested list appends. */
 typedef struct ecs_strbuf_list_elem {
@@ -4774,7 +4763,7 @@ struct ecs_observer_t {
 #define ECS_TYPE_HOOK_CMP_ILLEGAL            ECS_CAST(ecs_flags32_t, 1 << 19)
 #define ECS_TYPE_HOOK_EQUALS_ILLEGAL         ECS_CAST(ecs_flags32_t, 1 << 20)
 
-/* Internal debug flag that indicates type hooks have been invoked */
+/* Internal flag that indicates type hooks have been invoked */
 #define ECS_TYPE_HOOK_IN_USE                 ECS_CAST(ecs_flags32_t, 1 << 21)
 
 /* All valid hook flags */
@@ -5003,7 +4992,6 @@ typedef struct ecs_query_op_profile_t {
 /* Trivial query iterator context. */
 typedef struct ecs_query_trivial_ctx_t {
     ecs_table_cache_iter_t it;
-    const ecs_table_record_t *tr;
     int32_t start_from;
     int32_t first_to_eval;
 } ecs_query_trivial_ctx_t;
@@ -5476,22 +5464,9 @@ void flecs_check_exclusive_world_access_read(
 #endif
 
 FLECS_API
-bool flecs_commands_end(
+void flecs_commands_end(
     ecs_world_t *world,
     ecs_stage_t *stage);
-
-#ifdef FLECS_JOURNAL
-/** Get the current value of the operation counter.
- * The journaling addon keeps track of an operation counter, which is incremented
- * for each operation. Applications can use this counter to run up to the point
- * where an error occurs for easier debugging.
- * This value is not thread-safe.
- * 
- * @return The operation counter.
- */
-FLECS_API
-int flecs_journal_get_counter(void);
-#endif
 
 /** Calculate an offset from an address. */
 #ifdef __cplusplus
@@ -6616,7 +6591,6 @@ typedef struct EcsParent {
 
 /** Component with data to instantiate a non-fragmenting tree. */
 typedef struct {
-    const char *child_name; /**< Name of the prefab child. */
     ecs_table_t *table;     /**< Table in which the child will be stored. */
     uint32_t child;         /**< Prefab child entity (without generation). */
     int32_t parent_index;   /**< Index into the children vector. */
@@ -6937,9 +6911,6 @@ FLECS_API extern const ecs_entity_t EcsPredEq;
 
 /** Marker used to indicate `$var == "name"` matching in queries. */
 FLECS_API extern const ecs_entity_t EcsPredMatch;
-
-/** Marker used to indicate `$var ~= "pattern"` matching in queries. */
-FLECS_API extern const ecs_entity_t EcsPredLookup;
 
 /** Marker used to indicate the start of a scope (`{`) in queries. */
 FLECS_API extern const ecs_entity_t EcsScopeOpen;
@@ -18259,7 +18230,6 @@ ecs_script_future_t* ecs_async_function_call(
  */
 typedef struct EcsScriptConstVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptConstVar;
 
 /** Mut component.
@@ -18269,7 +18239,6 @@ typedef struct EcsScriptConstVar {
  */
 typedef struct EcsScriptMutVar {
     ecs_value_t value;
-    const ecs_type_info_t *type_info;
 } EcsScriptMutVar;
 
 struct ecs_script_function_t {
@@ -18880,9 +18849,9 @@ int ecs_script_update(
  * set when the script is created with ecs_script_desc_t::filename. When the
  * script has no filename the operation fails.
  *
- * Unlike ecs_script_update(), the new code is parsed before the entities of the
- * old version are deleted. When parsing fails the world is left untouched and
- * the parser error is stored in EcsScript::error.
+ * When the new code fails to parse, the entities of the old version are left
+ * untouched, EcsScript::code is set to the new code and the parser error is
+ * stored in EcsScript::error.
  *
  * @param world The world.
  * @param script The script entity.
@@ -22803,8 +22772,6 @@ static const flecs::entity_t DontFragment = EcsDontFragment;
 static const flecs::entity_t PredEq = EcsPredEq;
 /** PredMatch query predicate. */
 static const flecs::entity_t PredMatch = EcsPredMatch;
-/** PredLookup query predicate. */
-static const flecs::entity_t PredLookup = EcsPredLookup;
 
 /** ScopeOpen query scope marker. */
 static const flecs::entity_t ScopeOpen = EcsScopeOpen;
@@ -26995,19 +26962,9 @@ inline void set(world_t *world, flecs::entity_t entity, T&& value, flecs::id_t i
     _::write_component<ecs_cpp_set>(world, entity, FLECS_FWD(value), id);
 }
 
-template <typename T>
-inline void set(world_t *world, flecs::entity_t entity, const T& value, flecs::id_t id) {
-    _::write_component<ecs_cpp_set>(world, entity, value, id);
-}
-
 template <typename T, typename A>
 inline void set(world_t *world, entity_t entity, A&& value) {
     flecs::set(world, entity, _::value_cast<T>(FLECS_FWD(value)), _::type<T>::id(world));
-}
-
-template <typename T, typename A>
-inline void set(world_t *world, entity_t entity, const A& value) {
-    flecs::set(world, entity, _::value_cast<T>(value), _::type<T>::id(world));
 }
 
 template <typename T>
@@ -27015,19 +26972,9 @@ inline void assign(world_t *world, flecs::entity_t entity, T&& value, flecs::id_
     _::write_component<ecs_cpp_assign>(world, entity, FLECS_FWD(value), id);
 }
 
-template <typename T>
-inline void assign(world_t *world, flecs::entity_t entity, const T& value, flecs::id_t id) {
-    _::write_component<ecs_cpp_assign>(world, entity, value, id);
-}
-
 template <typename T, typename A>
 inline void assign(world_t *world, entity_t entity, A&& value) {
     flecs::assign(world, entity, _::value_cast<T>(FLECS_FWD(value)), _::type<T>::id(world));
-}
-
-template <typename T, typename A>
-inline void assign(world_t *world, entity_t entity, const A& value) {
-    flecs::assign(world, entity, _::value_cast<T>(value), _::type<T>::id(world));
 }
 
 /** Emplace a component value, constructing it in place.
@@ -27472,16 +27419,10 @@ struct world {
         flecs::set(world_, id.owner(world_), _::value_cast<T...>(FLECS_FWD(value)), id.id);
     }
 
-    template <typename... T, typename A = _::value_type_t<T...>, if_not_t<is_callable<A>::value> = 0>
-    void set(const A& value) const {
-        auto id = _::value_id<T...>(world_, value);
-        flecs::set(world_, id.owner(world_), _::value_cast<T...>(value), id.id);
-    }
-
     template <typename First, typename Second>
     void set(Second second, First&& value) const {
         auto id = _::make_id<First>(world_, second);
-        flecs::set(world_, id.owner(world_), value, id.id);
+        flecs::set(world_, id.owner(world_), FLECS_FWD(value), id.id);
     }
 
     template <typename First, typename Second>
@@ -30689,14 +30630,6 @@ struct entity_builder : entity_view {
         return to_base();
     }
 
-    template <typename... T, typename A = _::value_type_t<T...>>
-    const Self& set_auto_override(const A& value) const {
-        auto id = _::value_id<T...>(this->world_, value);
-        this->auto_override(id.id);
-        flecs::set(this->world_, this->id_, _::value_cast<T...>(value), id.id);
-        return to_base();
-    }
-
     template <typename First>
     const Self& set_auto_override(flecs::entity_t second, First&& value) const {
         auto id = _::make_id<First>(this->world_, second);
@@ -30873,13 +30806,6 @@ struct entity_builder : entity_view {
         return to_base();
     }
 
-    template <typename... T, typename A = _::value_type_t<T...>>
-    const Self& set(const A& value) const {
-        auto id = _::value_id<T...>(this->world_, value);
-        flecs::set(this->world_, this->id_, _::value_cast<T...>(value), id.id);
-        return to_base();
-    }
-
     template <typename First, typename Second>
     const Self& set(Second second, First&& value) const {
         auto id = _::make_id<First>(this->world_, second);
@@ -30918,13 +30844,6 @@ struct entity_builder : entity_view {
     const Self& assign(A&& value) const {
         auto id = _::value_id<T...>(this->world_, value);
         flecs::assign(this->world_, this->id_, _::value_cast<T...>(FLECS_FWD(value)), id.id);
-        return to_base();
-    }
-
-    template <typename... T, typename A = _::value_type_t<T...>>
-    const Self& assign(const A& value) const {
-        auto id = _::value_id<T...>(this->world_, value);
-        flecs::assign(this->world_, this->id_, _::value_cast<T...>(value), id.id);
         return to_base();
     }
 
@@ -31748,8 +31667,6 @@ private:
     }
 };
 
-struct delegate { };
-
 template <typename T, bool Ref = false>
 struct each_field {
     const flecs::iter_t *iter_;
@@ -31805,7 +31722,7 @@ struct each_field {
 
 // Type that handles passing components to each callbacks.
 template <typename Func, typename ... Components>
-struct each_delegate : public delegate {
+struct each_delegate {
     using Terms = typename field_ptrs<Components ...>::array;
 
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
@@ -31941,7 +31858,7 @@ public:
 };
 
 template <typename Func, typename T>
-struct validate_delegate : public delegate {
+struct validate_delegate {
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
     explicit validate_delegate(Func&& func) noexcept
         : func_(FLECS_MOV(func)) { }
@@ -31978,7 +31895,7 @@ struct find_delegate : each_delegate<Func, Components...> {
 ////////////////////////////////////////////////////////////////////////////////
 
 template <typename Func>
-struct run_delegate : delegate {
+struct run_delegate {
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
     explicit run_delegate(Func&& func) noexcept 
         : func_(FLECS_MOV(func)) { }
@@ -32010,7 +31927,7 @@ struct run_delegate : delegate {
 ////////////////////////////////////////////////////////////////////////////////
 
 template <typename Func, typename Event = void>
-struct entity_observer_delegate : delegate {
+struct entity_observer_delegate {
     template <typename F>
     explicit entity_observer_delegate(F&& func) noexcept
         : func_(FLECS_FWD(func)) { }
@@ -32099,8 +32016,11 @@ struct entity_with_delegate_impl<arg_list<Args...>> {
             ecs_assert(record != nullptr, ECS_INVALID_PARAMETER, nullptr);
             flecs_add_ids(world, entity, ids.ptr(), static_cast<int32_t>(sizeof...(Args)));
             table = record->table;
-            if (!get_ptrs(world, entity, record, table, ids, ptrs)) {
-                ecs_abort(ECS_INTERNAL_ERROR, nullptr);
+            if (!table || !get_ptrs(world, entity, record, table, ids, ptrs)) {
+                ecs_assert(false, ECS_INVALID_OPERATION,
+                    "components inserted on entity were removed during the "
+                    "operation, make sure not to remove them in hooks/observers");
+                return false;
             }
             ECS_TABLE_LOCK(world, table);
         } else {
@@ -32752,7 +32672,7 @@ untyped_component& constant(
     desc.name = name;
     desc.parent = id_;
     ecs_entity_t eid = ecs_entity_init(world_, &desc);
-    ecs_assert(eid != 0, ECS_INTERNAL_ERROR, nullptr);
+    ecs_assert(eid != 0, ECS_INVALID_OPERATION, "%s", name);
 
     ecs_set_id(world_, eid, 
         ecs_pair(flecs::Constant, _::type<T>::id(world_)), sizeof(T),
@@ -32773,7 +32693,7 @@ untyped_component& bit(
     desc.name = name;
     desc.parent = id_;
     ecs_entity_t eid = ecs_entity_init(world_, &desc);
-    ecs_assert(eid != 0, ECS_INTERNAL_ERROR, nullptr);
+    ecs_assert(eid != 0, ECS_INVALID_OPERATION, "%s", name);
 
     ecs_set_id(world_, eid, 
         ecs_pair(flecs::Constant, _::type<T>::id(world_)), sizeof(T),
@@ -33085,7 +33005,7 @@ component<T>& constant(const char *name, T value) {
     desc.name = name;
     desc.parent = id_;
     ecs_entity_t eid = ecs_entity_init(world_, &desc);
-    ecs_assert(eid != 0, ECS_INTERNAL_ERROR, nullptr);
+    ecs_assert(eid != 0, ECS_INVALID_OPERATION, "%s", name);
 
     flecs::id_t pair = ecs_pair(flecs::Constant, _::type<U>::id(world_));
     U *ptr = static_cast<U*>(ecs_ensure_id(world_, eid, pair, sizeof(U)));
@@ -34303,7 +34223,8 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
     flecs::id_t pattern, const Func& func)
 {
     auto real_world = const_cast<flecs::world_t*>(ecs_get_world(world));
-    const ecs_table_t *table = ecs_get_table(world, entity);
+    const ecs_record_t *r = flecs_entities_get(real_world, entity);
+    const ecs_table_t *table = r ? r->table : nullptr;
     const ecs_type_t *type = table ? ecs_table_get_type(table) : nullptr;
     if (type) {
         const auto ids = type->array;
@@ -34319,7 +34240,6 @@ void each_id(flecs::world_t *world, flecs::entity_t entity,
             func(id);
         }
     }
-    const ecs_record_t *r = flecs_entities_get(real_world, entity);
     if (r && (r->row & EcsEntityHasDontFragment)) {
         if constexpr (Match) {
             if (ECS_IS_PAIR(pattern) &&

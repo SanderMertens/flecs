@@ -49,7 +49,6 @@ flecs_component_ptr_t flecs_ensure(
 
 flecs_component_ptr_t flecs_get_mut(
     const ecs_world_t *world,
-    ecs_entity_t entity,
     ecs_entity_t id,
     ecs_record_t *r,
     ecs_size_t size);
@@ -121,8 +120,7 @@ void flecs_commit(
 void flecs_modified_id_if(
     ecs_world_t *world,
     ecs_entity_t entity,
-    ecs_id_t id,
-    bool invoke_hook);
+    ecs_id_t id);
 
 /* Like regular set, but uses move instead of copy. */
 void flecs_set_id_move(
@@ -145,12 +143,6 @@ void flecs_remove_id_now(
     ecs_id_t component);
 
 void flecs_add_id(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_id_t id);
-
-/* Remove single component id. */
-void flecs_remove_id(
     ecs_world_t *world,
     ecs_entity_t entity,
     ecs_id_t id);
@@ -181,7 +173,6 @@ ecs_table_range_t flecs_range_from_entity(
 
 ecs_entity_t flecs_set_identifier(
     ecs_world_t *world,
-    ecs_stage_t *stage,
     ecs_entity_t entity,
     ecs_entity_t tag,
     const char *name);
