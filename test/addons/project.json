@@ -711,7 +711,8 @@
                 "query_value_pair_source",
                 "put_component_value_copy_illegal_type",
                 "query_name_poly_observer_without_observer",
-                "put_component_wildcard_id"
+                "put_component_wildcard_id",
+                "query_match_entity_w_empty_name"
             ]
         }, {
             "id": "Metrics",

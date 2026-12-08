@@ -1571,6 +1571,10 @@ void BuiltinPredicates_this_neq_id_written_same_table_twice(void);
 void BuiltinPredicates_2_or_w_eq_wildcard(void);
 void BuiltinPredicates_eq_neq_0_iter(void);
 void BuiltinPredicates_var_only_wildcard_pred(void);
+void BuiltinPredicates_this_match_eq_w_empty_name(void);
+void BuiltinPredicates_this_match_neq_w_empty_name(void);
+void BuiltinPredicates_var_match_eq_w_empty_name(void);
+void BuiltinPredicates_var_match_neq_w_empty_name(void);
 
 // Testsuite 'Scopes'
 void Scopes_setup(void);
@@ -9266,6 +9270,22 @@ bake_test_case BuiltinPredicates_testcases[] = {
     {
         "var_only_wildcard_pred",
         BuiltinPredicates_var_only_wildcard_pred
+    },
+    {
+        "this_match_eq_w_empty_name",
+        BuiltinPredicates_this_match_eq_w_empty_name
+    },
+    {
+        "this_match_neq_w_empty_name",
+        BuiltinPredicates_this_match_neq_w_empty_name
+    },
+    {
+        "var_match_eq_w_empty_name",
+        BuiltinPredicates_var_match_eq_w_empty_name
+    },
+    {
+        "var_match_neq_w_empty_name",
+        BuiltinPredicates_var_match_neq_w_empty_name
     }
 };
 
@@ -15423,7 +15443,7 @@ static bake_test_suite suites[] = {
         "BuiltinPredicates",
         BuiltinPredicates_setup,
         NULL,
-        98,
+        102,
         BuiltinPredicates_testcases,
         1,
         BuiltinPredicates_params

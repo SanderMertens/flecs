@@ -1814,7 +1814,8 @@
                 "set_duplicate_name_then_reparent_owner",
                 "set_duplicate_name_resets_to_self",
                 "lookup_name_w_trailing_backslash",
-                "lookup_id_w_trailing_name"
+                "lookup_id_w_trailing_name",
+                "delete_entity_w_empty_name"
             ]
         }, {
             "id": "Singleton",

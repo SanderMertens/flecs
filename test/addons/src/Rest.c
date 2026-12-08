@@ -3962,3 +3962,25 @@ void Rest_query_value_pair_source(void) {
     ecs_fini(world);
 }
 
+void Rest_query_match_entity_w_empty_name(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity(world, { .name = "e" });
+    ecs_entity_t n = ecs_new(world);
+    ecs_add_pair(world, n, ecs_id(EcsIdentifier), EcsName);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=%24this%20~%3D%20%22e%22", NULL, &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(reply_str, "\"name\":\"e\"") != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+

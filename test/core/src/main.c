@@ -1760,6 +1760,7 @@ void Lookup_set_duplicate_name_then_reparent_owner(void);
 void Lookup_set_duplicate_name_resets_to_self(void);
 void Lookup_lookup_name_w_trailing_backslash(void);
 void Lookup_lookup_id_w_trailing_name(void);
+void Lookup_delete_entity_w_empty_name(void);
 
 // Testsuite 'Singleton'
 void Singleton_add_singleton(void);
@@ -10766,6 +10767,10 @@ bake_test_case Lookup_testcases[] = {
     {
         "lookup_id_w_trailing_name",
         Lookup_lookup_id_w_trailing_name
+    },
+    {
+        "delete_entity_w_empty_name",
+        Lookup_delete_entity_w_empty_name
     }
 };
 
@@ -19362,7 +19367,7 @@ static bake_test_suite suites[] = {
         "Lookup",
         Lookup_setup,
         NULL,
-        89,
+        90,
         Lookup_testcases
     },
     {
