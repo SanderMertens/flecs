@@ -83461,8 +83461,8 @@ static void flecs_query_compute_op_ctx_ranges(
     ecs_query_impl_t *query)
 {
     int32_t i, count = query->op_count;
-    int32_t zero_first = -1, zero_last = -1;
-    int32_t fini_first = -1, fini_last = -1;
+    int32_t zero_first = (query->pub.flags & EcsQueryTrivialSparse) ? 0 : -1;
+    int32_t zero_last = -1, fini_first = -1, fini_last = -1;
 
     for (i = 0; i < count; i ++) {
         ecs_query_op_kind_t kind = query->ops[i].kind;
