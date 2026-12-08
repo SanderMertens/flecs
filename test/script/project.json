@@ -1180,6 +1180,7 @@
                 "template_instance_reactive_after_block_done",
                 "template_nested_in_template_instance",
                 "template_block_error_frees_task",
+                "template_block_deletes_own_instance",
                 "error_while_outside_async",
                 "error_while_in_script_root",
                 "error_assign_outside_async",

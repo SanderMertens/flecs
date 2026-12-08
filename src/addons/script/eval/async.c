@@ -1001,6 +1001,7 @@ void ecs_script_task_cancel(
     }
 
     task->status = EcsScriptTaskCancelled;
+    task->async->cancelled = true;
     flecs_script_task_cancel_future(task);
 error:
     return;

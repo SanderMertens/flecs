@@ -51413,6 +51413,7 @@ typedef struct flecs_script_async_state_t {
     ecs_entity_t entity;
     ecs_script_future_t *thrown;
     const ecs_script_node_t *throw_node;
+    bool cancelled; /* Task was cancelled while it ran, stop before next statement */
 } flecs_script_async_state_t;
 #endif
 
@@ -99108,6 +99109,7 @@ void ecs_script_task_cancel(
     }
 
     task->status = EcsScriptTaskCancelled;
+    task->async->cancelled = true;
     flecs_script_task_cancel_future(task);
 error:
     return;
@@ -104496,6 +104498,12 @@ static int flecs_script_step_scope(
     int32_t count = ecs_vec_count(&scope->stmts);
 
     while (frame->pc < count) {
+#ifdef FLECS_SCRIPT_ASYNC
+        if (r->async.cancelled) {
+            return 1;
+        }
+#endif
+
         ecs_script_node_t *stmt = nodes[frame->pc];
         v->base.prev = frame->pc ? nodes[frame->pc - 1] : NULL;
         v->base.next = (frame->pc + 1) < count ? nodes[frame->pc + 1] : NULL;
@@ -104774,6 +104782,15 @@ static flecs_script_run_status_t flecs_script_runner_exec(
         {
             return FlecsScriptRunError;
         }
+
+#ifdef FLECS_SCRIPT_ASYNC
+        /* Code that runs from an async block (like a function it calls) can
+         * delete the instance that owns the block, which cancels it. Stop
+         * before the next statement, as if the block was suspended. */
+        if (r->async.cancelled) {
+            return FlecsScriptRunSuspended;
+        }
+#endif
 
         flecs_script_frame_t *frame = flecs_script_frame_at(r, r->frame_count - 1);
         int res;
@@ -127040,6 +127057,14 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         }
         case EcsIrExprBegin:
+#ifdef FLECS_SCRIPT_ASYNC
+            /* Statements of an async block are expressions. Stop before the
+             * next one when the block was cancelled while it ran. */
+            if (vm->async.cancelled && base == 0) {
+                vm->pc = pc;
+                return FlecsScriptRunSuspended;
+            }
+#endif
             flecs_ir_expr_begin(vm, op, pc);
             break;
         case EcsIrExprEnd:

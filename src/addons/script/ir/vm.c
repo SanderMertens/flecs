@@ -2991,6 +2991,14 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         }
         case EcsIrExprBegin:
+#ifdef FLECS_SCRIPT_ASYNC
+            /* Statements of an async block are expressions. Stop before the
+             * next one when the block was cancelled while it ran. */
+            if (vm->async.cancelled && base == 0) {
+                vm->pc = pc;
+                return FlecsScriptRunSuspended;
+            }
+#endif
             flecs_ir_expr_begin(vm, op, pc);
             break;
         case EcsIrExprEnd:

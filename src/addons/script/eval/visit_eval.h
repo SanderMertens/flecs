@@ -215,6 +215,7 @@ typedef struct flecs_script_async_state_t {
     ecs_entity_t entity;
     ecs_script_future_t *thrown;
     const ecs_script_node_t *throw_node;
+    bool cancelled; /* Task was cancelled while it ran, stop before next statement */
 } flecs_script_async_state_t;
 #endif
 

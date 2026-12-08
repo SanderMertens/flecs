@@ -53,6 +53,32 @@ static void ab_cancel_callback(
     ab_cancel_count ++;
 }
 
+static int32_t ab_mark_count;
+
+static void ab_delete_callback(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)result;
+    ecs_delete(ctx->world, *(ecs_entity_t*)argv[0].ptr);
+}
+
+static void ab_mark_callback(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    (void)argv;
+    (void)result;
+    ab_mark_count ++;
+}
+
 typedef struct { float x, y; } ab_Position;
 
 void AsyncBlock_parse_async_block(void) {
@@ -10827,6 +10853,75 @@ void AsyncBlock_assign_enum_to_other_enum_var(void) {
     const EcsScript *comp = ecs_get(world, s, EcsScript);
     test_assert(comp != NULL);
     test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_template_block_deletes_own_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_os_zeromem(ab_futures);
+    ab_future_count = 0;
+    ab_cancel_count = 0;
+    ab_mark_count = 0;
+
+    ecs_async_function(world, {
+        .name = "fetch",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"v", ecs_id(ecs_i32_t)}},
+        .callback = ab_fetch_callback,
+        .cancel = ab_cancel_callback
+    });
+
+    ecs_function(world, {
+        .name = "delete",
+        .params = {{"e", ecs_id(ecs_entity_t)}},
+        .callback = ab_delete_callback
+    });
+
+    ecs_function(world, {
+        .name = "mark",
+        .callback = ab_mark_callback
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "template T {"
+            LINE "  mut m = 0"
+            LINE "  async {"
+            LINE "    while true {"
+            LINE "      const r = await fetch(1)"
+            LINE "      delete(this)"
+            LINE "      mark()"
+            LINE "      m = r"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "e { T: {} }",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+    test_int(ab_future_count, 1);
+
+    ecs_value_t v = ecs_value(ecs_i32_t, {10});
+    test_int(ecs_script_future_resolve(ab_futures[0], &v), 0);
+    ecs_script_future_release(ab_futures[0]);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+    test_assert(!ecs_is_alive(world, e));
+    test_int(ab_mark_count, 0);
+    test_int(ab_future_count, 1);
+    test_int(ab_cancel_count, 0);
+
+    test_int(ecs_script_tasks_progress(world), 0);
+    test_int(ab_mark_count, 0);
 
     ecs_fini(world);
 }

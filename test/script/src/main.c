@@ -1158,6 +1158,7 @@ void AsyncBlock_template_block_assign_updates_local(void);
 void AsyncBlock_template_instance_reactive_after_block_done(void);
 void AsyncBlock_template_nested_in_template_instance(void);
 void AsyncBlock_template_block_error_frees_task(void);
+void AsyncBlock_template_block_deletes_own_instance(void);
 void AsyncBlock_error_while_outside_async(void);
 void AsyncBlock_error_while_in_script_root(void);
 void AsyncBlock_error_assign_outside_async(void);
@@ -9595,6 +9596,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "template_block_error_frees_task",
         AsyncBlock_template_block_error_frees_task
+    },
+    {
+        "template_block_deletes_own_instance",
+        AsyncBlock_template_block_deletes_own_instance
     },
     {
         "error_while_outside_async",
@@ -24973,7 +24978,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        216,
+        217,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
