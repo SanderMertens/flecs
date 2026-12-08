@@ -4569,7 +4569,9 @@ int flecs_expr_visit_type(
         cur = ecs_meta_cursor(script->world, desc->type, NULL);
     }
 
-    return flecs_expr_visit_type_priv(script, node_ptr, &cur, desc);
+    bool valid = !desc->type || cur.valid;
+    return (flecs_expr_visit_type_priv(script, node_ptr, &cur, desc) ||
+        (!valid && (*node_ptr)->type != desc->type)) ? -1 : 0;
 }
 
 #endif
