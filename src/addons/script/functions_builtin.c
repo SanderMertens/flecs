@@ -107,6 +107,22 @@ static void flecs_meta_entity_has(
     *(ecs_bool_t*)result->ptr = ecs_has_id(ctx->world, entity, id);
 }
 
+static void flecs_meta_entity_target(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result) 
+{
+    (void)argc;
+    ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
+    if (!flecs_meta_entity_valid(ctx, entity)) {
+        return;
+    }
+
+    ecs_entity_t rel = *(ecs_entity_t*)argv[1].ptr;
+    *(ecs_entity_t*)result->ptr = ecs_get_target(ctx->world, entity, rel, 0);
+}
+
 static void flecs_meta_entity_lookup(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -209,6 +225,11 @@ void flecs_script_register_builtin_functions(
         .params = {{ .name = "component", .type = ecs_id(ecs_id_t) }},
         .return_type = ecs_id(ecs_bool_t),
         .callback = flecs_meta_entity_has
+    }, {
+        .name = "target",
+        .params = {{ .name = "relationship", .type = ecs_id(ecs_entity_t) }},
+        .return_type = ecs_id(ecs_entity_t),
+        .callback = flecs_meta_entity_target
     }, {
         .name = "lookup",
         .params = {{ .name = "path", .type = ecs_id(ecs_string_t) }},

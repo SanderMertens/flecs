@@ -14554,3 +14554,58 @@ void Expr_bitwise_not_uptr(void) {
 
     ecs_fini(world);
 }
+
+void Expr_entity_target_func(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+    ecs_entity_t foo = ecs_entity(world, { .name = "foo" });
+    ecs_add_pair(world, foo, rel, tgt);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "foo.target(Rel)", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_entity_t));
+    test_assert(v.ptr != NULL);
+    test_uint(*(ecs_entity_t*)v.ptr, tgt);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
+void Expr_entity_target_func_no_target(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+    test_assert(rel != 0);
+    ecs_entity_t foo = ecs_entity(world, { .name = "foo" });
+    test_assert(foo != 0);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "foo.target(Rel)", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_entity_t));
+    test_assert(v.ptr != NULL);
+    test_uint(*(ecs_entity_t*)v.ptr, 0);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
+void Expr_entity_target_func_childof(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_entity_t foo = ecs_entity(world, { .name = "parent.foo" });
+    test_assert(foo != 0);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "parent.foo.target(flecs.core.ChildOf)", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_entity_t));
+    test_uint(*(ecs_entity_t*)v.ptr, parent);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
