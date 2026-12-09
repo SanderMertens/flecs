@@ -4475,6 +4475,7 @@ void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
 void Edit_source_entity_id_is_literal(void);
 void Edit_source_entity_id_expr_not_literal(void);
+void Edit_set_member_of_vector_element(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -22739,6 +22740,10 @@ bake_test_case Edit_testcases[] = {
     {
         "source_entity_id_expr_not_literal",
         Edit_source_entity_id_expr_not_literal
+    },
+    {
+        "set_member_of_vector_element",
+        Edit_set_member_of_vector_element
     }
 };
 
@@ -25709,7 +25714,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        127,
+        128,
         Edit_testcases,
         1,
         Edit_params

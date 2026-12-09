@@ -4619,7 +4619,8 @@
                 "set_null_entity_member",
                 "set_null_entity_positional",
                 "source_entity_id_is_literal",
-                "source_entity_id_expr_not_literal"
+                "source_entity_id_expr_not_literal",
+                "set_member_of_vector_element"
             ]
         }, {
             "id": "EditTemplate",

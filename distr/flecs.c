@@ -71610,8 +71610,11 @@ static int flecs_script_edit_member_find(
             }
 
             const EcsArray *array = type ? ecs_get(world, type, EcsArray) : NULL;
+            const EcsVector *vector = type ? ecs_get(world, type, EcsVector) : NULL;
             if (array) {
                 next_type = array->type;
+            } else if (vector) {
+                next_type = vector->type;
             }
             target = flecs_ito(int32_t, index);
             next_path = num_end + 1;
