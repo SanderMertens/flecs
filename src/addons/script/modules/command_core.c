@@ -300,6 +300,12 @@ static void flecs_command_schema_value(
         return;
     }
 
+    if (!ecs_value_type_accepts(ctx->world, 0, type)) {
+        flecs_command_err(ctx, "'%s' cannot be stored in a value",
+            flecs_errstr(ecs_get_path(ctx->world, type)));
+        return;
+    }
+
     *(ecs_value_t*)result->ptr = ecs_value_new(ctx->world, type);
 }
 

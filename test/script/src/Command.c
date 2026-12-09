@@ -1156,6 +1156,30 @@ void Command_schema_value(void) {
     ecs_fini(world);
 }
 
+void Command_schema_value_ctor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_CTOR_ILLEGAL
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "schema_value Point");
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "'Point' cannot be stored in a value");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
 void Command_cd_pwd(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

@@ -4731,6 +4731,7 @@
                 "set_ctor_illegal",
                 "emit_ctor_illegal",
                 "emit_wildcard_event",
+                "schema_value_ctor_illegal",
                 "cd_pwd",
                 "cd_parent",
                 "cd_parent_parent",

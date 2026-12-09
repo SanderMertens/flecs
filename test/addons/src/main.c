@@ -712,6 +712,7 @@ void Rest_put_component_parent_value_0(void);
 void Rest_put_component_vector_elem_dtor_illegal(void);
 void Rest_shell_emit_wildcard_event(void);
 void Rest_shell_script_remove_zero_component(void);
+void Rest_shell_schema_value_ctor_illegal(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3480,6 +3481,10 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_script_remove_zero_component",
         Rest_shell_script_remove_zero_component
+    },
+    {
+        "shell_schema_value_ctor_illegal",
+        Rest_shell_schema_value_ctor_illegal
     }
 };
 
@@ -3964,7 +3969,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        166,
+        167,
         Rest_testcases
     },
     {
