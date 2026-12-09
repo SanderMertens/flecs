@@ -719,6 +719,10 @@ void flecs_script_flush_pending(
         return;
     }
 
+    if (world->flags & EcsWorldReadonly) {
+        return;
+    }
+
     if (rt->pending_active) {
         if (rt->template_depth) {
             flecs_script_pending_run(world, rt, rt->pending_start, true);

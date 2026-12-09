@@ -7805,6 +7805,18 @@ static void ReactivitySetFromSystem(ecs_iter_t *it) {
         reactivity_sys_component);
 }
 
+static void ReactivityModifiedOnWorldFromSystem(ecs_iter_t *it) {
+    if (reactivity_sys_done) {
+        return;
+    }
+    reactivity_sys_done = true;
+    ecs_f32_t *ptr = ecs_get_mut_id(it->world, reactivity_sys_target,
+        reactivity_sys_component);
+    ptr[0] = 30;
+    ecs_modified_id(it->world, reactivity_sys_target,
+        reactivity_sys_component);
+}
+
 static void ReactivitySetValueFromSystem(ecs_iter_t *it) {
     if (reactivity_sys_done) {
         return;
@@ -16211,6 +16223,58 @@ void Reactivity_dyn_reads_two_templates_same_entity(void) {
 
     ecs_add_id(world, x, a);
     test_int(*(const int32_t*)ecs_get_id(world, c2, kind), 2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_template_ref_modified_on_world_from_system_reevaluates(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){10});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Panel {"
+            LINE "  child { Position: {source[Mass].value, 0} }"
+            LINE "}"
+            LINE "Panel instance()"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "instance.child");
+    test_assert(child != 0);
+    const Position *p = ecs_get_id(world, child, position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+
+    reactivity_sys_target = source;
+    reactivity_sys_component = mass;
+    reactivity_sys_done = false;
+    ECS_SYSTEM(world, ReactivityModifiedOnWorldFromSystem, EcsOnUpdate, 0);
+
+    ecs_progress(world, 0);
+
+    child = ecs_lookup(world, "instance.child");
+    test_assert(child != 0);
+    p = ecs_get_id(world, child, position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
 
     ecs_fini(world);
 }

@@ -47,6 +47,12 @@ static void flecs_stage_merge(
         }
     }
 
+#ifdef FLECS_SCRIPT
+    if (!world->flush_depth) {
+        flecs_script_flush_pending(world);
+    }
+#endif
+
     if (measure_frame_time) {
         world->info.merge_time_total += (ecs_ftime_t)ecs_time_measure(&t_start);
     }
