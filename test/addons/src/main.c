@@ -693,6 +693,7 @@ void Rest_type_info_opaque_as_type_reset(void);
 void Rest_instantiate_prefab_w_failed_script_observer(void);
 void Rest_call_map_param_vector_expr(void);
 void Rest_call_map_param_non_numeric_key_cast(void);
+void Rest_query_value_pair_oneof_relationship(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3385,6 +3386,10 @@ bake_test_case Rest_testcases[] = {
     {
         "call_map_param_non_numeric_key_cast",
         Rest_call_map_param_non_numeric_key_cast
+    },
+    {
+        "query_value_pair_oneof_relationship",
+        Rest_query_value_pair_oneof_relationship
     }
 };
 
@@ -3869,7 +3874,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        147,
+        148,
         Rest_testcases
     },
     {

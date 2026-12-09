@@ -186,6 +186,7 @@ void Validator_validate_and_from_component(void);
 void Validator_validate_or_from_component(void);
 void Validator_validate_not_from_component(void);
 void Validator_validate_auto_override_pair(void);
+void Validator_validate_value_pair_oneof(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -3818,6 +3819,10 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_auto_override_pair",
         Validator_validate_auto_override_pair
+    },
+    {
+        "validate_value_pair_oneof",
+        Validator_validate_value_pair_oneof
     }
 };
 
@@ -15411,7 +15416,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        177,
+        178,
         Validator_testcases
     },
     {
