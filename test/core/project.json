@@ -2214,6 +2214,7 @@
                 "force_target_on_relationship",
                 "force_target_on_target",
                 "disable_w_toggle_pair_rel_target_traits",
+                "disable_toggle_pair_without_component_record",
                 "relationship_with_exclusive",
                 "add_value_pair",
                 "add_value_pairs",

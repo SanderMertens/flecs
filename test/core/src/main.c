@@ -2151,6 +2151,7 @@ void Pairs_force_target_on_component(void);
 void Pairs_force_target_on_relationship(void);
 void Pairs_force_target_on_target(void);
 void Pairs_disable_w_toggle_pair_rel_target_traits(void);
+void Pairs_disable_toggle_pair_without_component_record(void);
 void Pairs_relationship_with_exclusive(void);
 void Pairs_add_value_pair(void);
 void Pairs_add_value_pairs(void);
@@ -12304,6 +12305,10 @@ bake_test_case Pairs_testcases[] = {
         Pairs_disable_w_toggle_pair_rel_target_traits
     },
     {
+        "disable_toggle_pair_without_component_record",
+        Pairs_disable_toggle_pair_without_component_record
+    },
+    {
         "relationship_with_exclusive",
         Pairs_relationship_with_exclusive
     },
@@ -19370,7 +19375,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        168,
+        169,
         Pairs_testcases
     },
     {

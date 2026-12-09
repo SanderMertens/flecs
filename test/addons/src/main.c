@@ -643,6 +643,7 @@ void Rest_query_and_from_component(void);
 void Rest_command_schema_type_wo_kind_component(void);
 void Rest_put_component_enum_constant_w_string_value(void);
 void Rest_query_row_field_dont_fragment_inherit_wildcard(void);
+void Rest_toggle_pair_without_component_record(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3135,6 +3136,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_row_field_dont_fragment_inherit_wildcard",
         Rest_query_row_field_dont_fragment_inherit_wildcard
+    },
+    {
+        "toggle_pair_without_component_record",
+        Rest_toggle_pair_without_component_record
     }
 };
 
@@ -3619,7 +3624,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        98,
+        99,
         Rest_testcases
     },
     {

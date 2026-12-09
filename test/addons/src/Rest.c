@@ -3422,3 +3422,27 @@ void Rest_query_row_field_dont_fragment_inherit_wildcard(void) {
 
     ecs_fini(world);
 }
+
+void Rest_toggle_pair_without_component_record(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsCanToggle);
+    ecs_entity(world, { .name = "Tgt" });
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/toggle/e?component=(Rel,Tgt)&enable=false", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_entity_t tgt = ecs_lookup(world, "Tgt");
+    test_bool(false, ecs_is_enabled_id(world, e, ecs_pair(Rel, tgt)));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
