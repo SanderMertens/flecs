@@ -672,7 +672,8 @@ static bool flecs_rest_call(
         return true;
     }
 
-    if (!func->callback || !ecs_get_type_info(world, func->return_type)) {
+    const ecs_type_info_t *rti = ecs_get_type_info(world, func->return_type);
+    if (!func->callback || !rti || (rti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL)) {
         flecs_reply_error(reply, "function '%s' cannot be called synchronously", path);
         reply->code = 400;
         return true;
@@ -689,9 +690,10 @@ static bool flecs_rest_call(
             goto done;
         }
 
-        if (!ecs_get_type_info(world, params[i].type)) {
+        const ecs_type_info_t *ti = ecs_get_type_info(world, params[i].type);
+        if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL)) {
             flecs_reply_error(reply, "invalid type for argument '%s'", params[i].name);
-            reply->code = 500;
+            reply->code = 400;
             goto done;
         }
 
