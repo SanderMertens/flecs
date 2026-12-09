@@ -4869,7 +4869,14 @@
                 "multi_command_history_errors_per_command",
                 "multi_command_help",
                 "query_sparse",
-                "query_derived_component"
+                "query_derived_component",
+                "script_update_emits_on_set",
+                "script_save_emits_on_set",
+                "script_reeval_error_emits_on_set",
+                "script_errors_is_reactive",
+                "scripts_is_reactive",
+                "script_read_is_reactive",
+                "script_get_is_reactive"
             ]
         }, {
             "id": "CommandResource",

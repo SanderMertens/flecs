@@ -382,6 +382,10 @@ void flecs_script_report_error(
         return;
     }
 
+    const EcsScript *prev = ecs_get(world, e, EcsScript);
+    bool had_error = prev && prev->error;
+    char *prev_error = had_error ? ecs_os_strdup(prev->error) : NULL;
+
     EcsScript *s = flecs_script_set_error(world, e, failed ? error : NULL,
         failed ? "failed to evaluate script" : NULL);
     if (failed) {
@@ -389,6 +393,14 @@ void flecs_script_report_error(
     } else {
         ecs_os_free(error);
     }
+
+    if ((prev_error == NULL) != (s->error == NULL) ||
+        (prev_error && ecs_os_strcmp(prev_error, s->error)))
+    {
+        ecs_modified(world, e, EcsScript);
+    }
+
+    ecs_os_free(prev_error);
 }
 
 static ecs_script_t* flecs_script_update_parse_code(
@@ -725,6 +737,10 @@ done_free:
     }
 
 done:
+    if (!instance && ecs_is_alive(world, e) && ecs_has(world, e, EcsScript)) {
+        ecs_modified(world, e, EcsScript);
+    }
+
     ecs_vec_fini_t(NULL, &prev_includes, ecs_entity_t);
     if (is_defer) {
         flecs_resume_readonly(real_world, &srs);

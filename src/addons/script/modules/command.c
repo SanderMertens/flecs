@@ -1253,7 +1253,8 @@ void flecs_command_register(
             .parent = scope,
             .return_type = cmd->return_type,
             .callback = cmd->callback,
-            .ctx = cmd->ctx
+            .ctx = cmd->ctx,
+            .reactive = cmd->reactive
         };
 
         ecs_os_memcpy_n(desc.params, cmd->params, ecs_script_parameter_t, 4);

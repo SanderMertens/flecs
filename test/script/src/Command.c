@@ -5112,3 +5112,286 @@ void Command_script_where_template(void) {
 
     ecs_fini(world);
 }
+
+static int32_t command_script_set_count = 0;
+
+static void command_on_script_set(ecs_iter_t *it) {
+    command_script_set_count += it->count;
+}
+
+void Command_script_update_emits_on_set(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "a {}"
+    });
+    test_assert(s != 0);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(EcsScript) }},
+        .events = { EcsOnSet },
+        .callback = command_on_script_set
+    });
+
+    command_script_set_count = 0;
+    test_int(ecs_script_update(world, s, 0, "b {}"), 0);
+    test_int(command_script_set_count, 1);
+    test_str(ecs_get(world, s, EcsScript)->code, "b {}");
+
+    test_assert(ecs_script_update(world, s, 0, "b { Foo }") != 0);
+    test_int(command_script_set_count, 2);
+    test_assert(ecs_get(world, s, EcsScript)->error != NULL);
+
+    test_int(ecs_script_update(world, s, 0, "c {}"), 0);
+    test_int(command_script_set_count, 3);
+    test_assert(ecs_get(world, s, EcsScript)->error == NULL);
+
+    ecs_fini(world);
+}
+
+void Command_script_save_emits_on_set(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    command_files[0].name = "s.flecs";
+    strcpy(command_files[0].content, "a {}\n");
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .filename = "s.flecs"
+    });
+    test_assert(s != 0);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(EcsScript) }},
+        .events = { EcsOnSet },
+        .callback = command_on_script_set
+    });
+
+    test_int(ecs_script_update(world, s, 0, "b {}\n"), 0);
+
+    command_script_set_count = 0;
+    test_int(ecs_script_save(world, s), 0);
+    test_int(command_script_set_count, 1);
+    test_str(ecs_get(world, s, EcsScript)->saved_code, "b {}\n");
+
+    ecs_fini(world);
+}
+
+void Command_script_reeval_error_emits_on_set(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+            HEAD "const list: f32[] = [10, 20]"
+            LINE "out { Mass: {list[src[Mass].value]} }"
+    });
+    test_assert(s != 0);
+    test_assert(ecs_get(world, s, EcsScript)->error == NULL);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(EcsScript) }},
+        .events = { EcsOnSet },
+        .callback = command_on_script_set
+    });
+
+    command_script_set_count = 0;
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){0});
+    test_int(command_script_set_count, 0);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){5});
+    test_int(command_script_set_count, 1);
+    test_assert(ecs_get(world, s, EcsScript)->error != NULL);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){1});
+    test_int(command_script_set_count, 2);
+    test_assert(ecs_get(world, s, EcsScript)->error == NULL);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){0});
+    test_int(command_script_set_count, 2);
+
+    ecs_fini(world);
+}
+
+void Command_script_errors_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t b = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e {}"
+    });
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "out { Mass: {script_errors().count()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "view.out");
+    if (!out) {
+        out = ecs_lookup(world, "out");
+    }
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    test_assert(ecs_script_update(world, b, 0, "e { Foo }") != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    test_int(ecs_script_update(world, b, 0, "e {}"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_fini(world);
+}
+
+void Command_scripts_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    command_files[0].name = "s.flecs";
+    strcpy(command_files[0].content, "a {}\n");
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .filename = "s.flecs"
+    });
+    test_assert(s != 0);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "const root: entity = 0"
+            LINE "out { Mass: {scripts(root).filter((i) -> { i.unsaved }).count()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    test_int(ecs_script_update(world, s, 0, "b {}\n"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    test_int(ecs_script_save(world, s), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_entity_t t = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "t" }),
+        .code = "c {}"
+    });
+    test_assert(t != 0);
+    test_int(ecs_script_update(world, t, 0, "d {}"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    ecs_delete(world, t);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_fini(world);
+}
+
+void Command_script_read_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "a {}"
+    });
+    test_assert(s != 0);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "const src: entity = s"
+            LINE "out { Mass: {script_read(src).count()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    test_int(ecs_script_update(world, s, 0, "a {}\nb {}\nc {}"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 3);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t label = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {{"text", ecs_id(ecs_string_t)}}
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "e { Position: {1, 2} }"
+    });
+    test_assert(s != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "const target: entity = e"
+            LINE "out { Label: {script_get(target, Position).value} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_str(*(char**)ecs_get_id(world, out, label), "{1, 2}");
+
+    test_int(ecs_script_update(world, s, 0, "e { Position: {3, 4} }"), 0);
+    out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_str(*(char**)ecs_get_id(world, out, label), "{3, 4}");
+
+    ecs_fini(world);
+}

@@ -200,6 +200,8 @@ static void flecs_command_scripts(
         return;
     }
 
+    ecs_function_read(ctx, 0, ecs_id(EcsScript));
+
     ecs_vec_t scripts;
     ecs_vec_init_t(NULL, &scripts, ecs_entity_t, 0);
     flecs_command_collect_scripts(world, scope, false, &scripts);
@@ -228,9 +230,10 @@ static void flecs_command_script_read(
     ecs_value_t *result)
 {
     (void)argc;
-    const EcsScript *s = flecs_command_get_script(
-        ctx, flecs_command_arg(argv, 0, ecs_entity_t));
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
     if (s) {
+        ecs_function_read(ctx, script, ecs_id(EcsScript));
         flecs_command_lines_append(result->ptr, s->code, 1, -1);
     }
 }
@@ -351,6 +354,10 @@ static void flecs_command_script_get(
     }
 
     ecs_entity_t owner = ecs_script_entity_owner(world, e);
+    if (owner) {
+        ecs_function_read(ctx, owner, ecs_id(EcsScript));
+    }
+
     const EcsScript *s = owner ? ecs_get(world, owner, EcsScript) : NULL;
     if (!s || !s->script) {
         return;
@@ -574,6 +581,8 @@ static void flecs_command_script_errors(
     (void)argc;
     (void)argv;
     ecs_world_t *world = ctx->world;
+    ecs_function_read(ctx, 0, ecs_id(EcsScript));
+
     ecs_vec_t scripts;
     ecs_vec_init_t(NULL, &scripts, ecs_entity_t, 0);
     flecs_command_collect_scripts(world, 0, true, &scripts);
@@ -1027,10 +1036,10 @@ void flecs_command_script_import(
         { "scripts", flecs_command_scripts, script_info_vec,
             "Scripts in descendants", {
             { "scope", entity_t, true,
-                "Scope to search (default: session scope)" }}},
+                "Scope to search (default: session scope)" }}, .reactive = true },
         { "script_read", flecs_command_script_read, line_vec,
             "Read the code of a script", {
-            { "script", entity_t, false, "Script" }}},
+            { "script", entity_t, false, "Script" }}, .reactive = true },
         { "script_grep", flecs_command_script_grep, script_match_vec,
             "Find lines in script code", {
             { "text", string_t, false, "Text to find" },
@@ -1041,7 +1050,7 @@ void flecs_command_script_import(
             "Script statement that declares an entity", {
             { "entity", entity_t, false, "Entity" }}},
         { "script_errors", flecs_command_script_errors, script_error_vec,
-            "Scripts with errors" },
+            "Scripts with errors", .reactive = true },
         { "script_replace", flecs_command_script_replace, line_vec,
             "Replace text in script, returns the changed lines", {
             { "script", entity_t, false, "Script" },
@@ -1078,7 +1087,7 @@ void flecs_command_script_import(
             { "entity", entity_t, false, "Entity" },
             { "component", id_t, false, "Component" },
             { "member", string_t, true,
-                "Member path, for the text of one member" }}},
+                "Member path, for the text of one member" }}, .reactive = true },
         { "script_set_member", flecs_command_script_set_member,
             ecs_id(ecs_shell_script_line_t),
             "Set a member of a component in the script that declares the "

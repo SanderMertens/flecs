@@ -4714,6 +4714,13 @@ void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
 void Command_query_derived_component(void);
+void Command_script_update_emits_on_set(void);
+void Command_script_save_emits_on_set(void);
+void Command_script_reeval_error_emits_on_set(void);
+void Command_script_errors_is_reactive(void);
+void Command_scripts_is_reactive(void);
+void Command_script_read_is_reactive(void);
+void Command_script_get_is_reactive(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23596,6 +23603,34 @@ bake_test_case Command_testcases[] = {
     {
         "query_derived_component",
         Command_query_derived_component
+    },
+    {
+        "script_update_emits_on_set",
+        Command_script_update_emits_on_set
+    },
+    {
+        "script_save_emits_on_set",
+        Command_script_save_emits_on_set
+    },
+    {
+        "script_reeval_error_emits_on_set",
+        Command_script_reeval_error_emits_on_set
+    },
+    {
+        "script_errors_is_reactive",
+        Command_script_errors_is_reactive
+    },
+    {
+        "scripts_is_reactive",
+        Command_scripts_is_reactive
+    },
+    {
+        "script_read_is_reactive",
+        Command_script_read_is_reactive
+    },
+    {
+        "script_get_is_reactive",
+        Command_script_get_is_reactive
     }
 };
 
@@ -25410,7 +25445,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        164,
+        171,
         Command_testcases
     },
     {

@@ -40,6 +40,7 @@ typedef struct flecs_command_desc_t {
     const char *brief;
     ecs_script_parameter_t params[4];
     void *ctx;
+    bool reactive;
 } flecs_command_desc_t;
 
 void flecs_command_register(
