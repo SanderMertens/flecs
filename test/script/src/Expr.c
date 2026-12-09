@@ -14582,8 +14582,6 @@ void Expr_int_overflow_shift_and_division(void) {
 }
 
 void Expr_cast_int_literal_to_narrower_int(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
