@@ -156,6 +156,14 @@ static int flecs_script_include_node(
         ecs_entity_t include_entity = ecs_new_from_path_w_sep(
             v->world, 0, entity_path, "/", "/");
         ecs_os_free(entity_path);
+        if (!include_entity) {
+            ecs_set_scope(v->world, prev_scope);
+            flecs_script_eval_error(v, node,
+                "invalid include path '%s'", node->filename);
+            result = -1;
+            goto done;
+        }
+
         rt->include_depth ++;
         ecs_entity_t e = ecs_script_init(v->world, &(ecs_script_desc_t){
             .entity = include_entity,
