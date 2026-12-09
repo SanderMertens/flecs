@@ -4669,6 +4669,7 @@ void Command_multi_command_history(void);
 void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
+void Command_query_none_sparse(void);
 void Command_script_reload_parse_error(void);
 void Command_cd_from_script(void);
 void Command_keyboard_event_var_arg(void);
@@ -23383,6 +23384,10 @@ bake_test_case Command_testcases[] = {
         Command_query_sparse
     },
     {
+        "query_none_sparse",
+        Command_query_none_sparse
+    },
+    {
         "script_reload_parse_error",
         Command_script_reload_parse_error
     },
@@ -25208,7 +25213,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        158,
+        159,
         Command_testcases
     },
     {

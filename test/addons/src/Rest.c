@@ -4933,3 +4933,36 @@ void Rest_query_value_pair_oneof_relationship(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_shell_query_none_sparse_field(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(0, ecs_script_run(world, NULL,
+    "struct S(x: f32)\n"
+    "S { Sparse }\n"
+    "e { S: {1} }\n", NULL));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", path,
+        "query \"[none] S\"", &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

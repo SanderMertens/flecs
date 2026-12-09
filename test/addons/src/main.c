@@ -695,6 +695,7 @@ void Rest_call_map_param_vector_expr(void);
 void Rest_call_map_param_non_numeric_key_cast(void);
 void Rest_query_value_pair_oneof_relationship(void);
 void Rest_query_info_value_pair_target(void);
+void Rest_shell_query_none_sparse_field(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3395,6 +3396,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_info_value_pair_target",
         Rest_query_info_value_pair_target
+    },
+    {
+        "shell_query_none_sparse_field",
+        Rest_shell_query_none_sparse_field
     }
 };
 
@@ -3879,7 +3884,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        149,
+        150,
         Rest_testcases
     },
     {
