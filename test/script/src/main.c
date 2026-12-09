@@ -2594,6 +2594,8 @@ void Expr_vector_func_add_w_i64_w_literal(void);
 void Expr_vector_func_add_w_f32_w_literal(void);
 void Expr_vector_func_add_w_f64_w_literal(void);
 void Expr_vector_func_add_w_struct(void);
+void Expr_vector_func_add_w_vector(void);
+void Expr_vector_func_add_w_vector_different_lengths(void);
 void Expr_vector_add_struct_int_literal(void);
 void Expr_vector_add_struct_float_literal(void);
 void Expr_vector_add_struct_i32(void);
@@ -15315,6 +15317,14 @@ bake_test_case Expr_testcases[] = {
         Expr_vector_func_add_w_struct
     },
     {
+        "vector_func_add_w_vector",
+        Expr_vector_func_add_w_vector
+    },
+    {
+        "vector_func_add_w_vector_different_lengths",
+        Expr_vector_func_add_w_vector_different_lengths
+    },
+    {
         "vector_add_struct_int_literal",
         Expr_vector_add_struct_int_literal
     },
@@ -25276,7 +25286,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        526,
+        528,
         Expr_testcases,
         2,
         Expr_params

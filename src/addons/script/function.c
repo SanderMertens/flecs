@@ -708,6 +708,51 @@ error:
     return -1;
 }
 
+int flecs_expr_vector_function_call(
+    const ecs_script_t *script,
+    const ecs_expr_function_t *node,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *out)
+{
+    ecs_world_t *world = script->world;
+    int32_t i, method = node->node.kind == EcsExprMethod;
+    const EcsScriptFunction *f = ecs_get_id(world, node->calldata.function,
+        method ? ecs_id(EcsScriptMethod) : ecs_id(EcsScriptFunction));
+    const ecs_script_parameter_t *params = ecs_vec_first(&f->params);
+    ecs_value_t *vector_argv = ecs_os_alloca_n(ecs_value_t, argc + method);
+    ecs_os_memcpy_n(vector_argv, argv, ecs_value_t, argc + method);
+    ecs_function_calldata_t calldata = node->calldata;
+
+    for (i = 0; i < argc; i ++) {
+        if (params[i].type == EcsScriptVectorType) {
+            ecs_vec_t *vec = vector_argv[i + method].ptr;
+            if (calldata.vector_elem_count != -1 &&
+                calldata.vector_elem_count != ecs_vec_count(vec))
+            {
+                flecs_expr_visit_error(script, node,
+                    "vector arguments of '%s' have different lengths",
+                    node->function_name);
+                return -1;
+            }
+
+            calldata.vector_elem_count = ecs_vec_count(vec);
+            vector_argv[i + method].ptr = ecs_vec_first(vec);
+        }
+    }
+
+    ecs_value_t vector_out = *out;
+    if (f->return_type == EcsScriptVectorType) {
+        ecs_vec_set_count(NULL, out->ptr, ecs_get_type_info(world,
+            ecs_get(world, node->node.type, EcsVector)->type)->size,
+            calldata.vector_elem_count);
+        vector_out.ptr = ecs_vec_first(out->ptr);
+    }
+
+    return flecs_function_calldata_invoke(
+        world, &calldata, argc, vector_argv, &vector_out);
+}
+
 #ifdef FLECS_SCRIPT_ASYNC
 ecs_script_future_t* ecs_async_function_call(
     ecs_world_t *world,

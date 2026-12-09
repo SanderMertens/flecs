@@ -2657,6 +2657,8 @@
                 "vector_func_add_w_f32_w_literal",
                 "vector_func_add_w_f64_w_literal",
                 "vector_func_add_w_struct",
+                "vector_func_add_w_vector",
+                "vector_func_add_w_vector_different_lengths",
                 "vector_add_struct_int_literal",
                 "vector_add_struct_float_literal",
                 "vector_add_struct_i32",

@@ -5938,8 +5938,6 @@ void Expr_vector_func_sum_w_array(void) {
 }
 
 void Expr_vector_func_sum_w_vector(void) {
-    test_quarantine("2 Feb 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t func = ecs_function(world, {
@@ -6411,6 +6409,122 @@ void Expr_vector_func_add_w_struct(void) {
     test_int(((Position*)v.ptr)->y, 60);
 
     ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_vector_func_add_w_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t func = ecs_function(world, {
+        .name = "add",
+        .return_type = EcsScriptVectorType,
+        .params = {
+            { "a", EcsScriptVectorType },
+            { "b", EcsScriptVectorType },
+        },
+        .vector_callbacks = {
+            [EcsI32] = fn_add_i32,
+            [EcsI64] = fn_add_i64,
+            [EcsF32] = fn_add_f32,
+            [EcsF64] = fn_add_f64
+        }
+    });
+
+    test_assert(func != 0);
+
+    ecs_entity_t ecs_id(IntVec) = ecs_vector(world, {
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+
+    ecs_script_var_t *foo = ecs_script_vars_define(vars, "foo", IntVec);
+    test_assert(foo != NULL);
+    ecs_vec_t *foo_vec = foo->value.ptr;
+    ecs_vec_init_t(NULL, foo_vec, int32_t, 3);
+    ecs_vec_set_count_t(NULL, foo_vec, int32_t, 3);
+    int32_t *foo_array = ecs_vec_first(foo_vec);
+    foo_array[0] = 10;
+    foo_array[1] = 20;
+    foo_array[2] = 30;
+
+    ecs_script_var_t *bar = ecs_script_vars_define(vars, "bar", IntVec);
+    test_assert(bar != NULL);
+    ecs_vec_t *bar_vec = bar->value.ptr;
+    ecs_vec_init_t(NULL, bar_vec, int32_t, 3);
+    ecs_vec_set_count_t(NULL, bar_vec, int32_t, 3);
+    int32_t *bar_array = ecs_vec_first(bar_vec);
+    bar_array[0] = 1;
+    bar_array[1] = 2;
+    bar_array[2] = 3;
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding, .vars = vars };
+    test_assert(ecs_expr_run(world, "add(foo, bar)", &v, &desc) != NULL);
+    test_uint(v.type, ecs_id(IntVec));
+    ecs_vec_t *result = v.ptr;
+    test_int(ecs_vec_count(result), 3);
+    int32_t *result_array = ecs_vec_first(result);
+    test_int(result_array[0], 11);
+    test_int(result_array[1], 22);
+    test_int(result_array[2], 33);
+
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_vector_func_add_w_vector_different_lengths(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t func = ecs_function(world, {
+        .name = "add",
+        .return_type = EcsScriptVectorType,
+        .params = {
+            { "a", EcsScriptVectorType },
+            { "b", EcsScriptVectorType },
+        },
+        .vector_callbacks = {
+            [EcsI32] = fn_add_i32,
+            [EcsI64] = fn_add_i64,
+            [EcsF32] = fn_add_f32,
+            [EcsF64] = fn_add_f64
+        }
+    });
+
+    test_assert(func != 0);
+
+    ecs_entity_t ecs_id(IntVec) = ecs_vector(world, {
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+
+    ecs_script_var_t *foo = ecs_script_vars_define(vars, "foo", IntVec);
+    test_assert(foo != NULL);
+    ecs_vec_t *foo_vec = foo->value.ptr;
+    ecs_vec_init_t(NULL, foo_vec, int32_t, 3);
+    ecs_vec_set_count_t(NULL, foo_vec, int32_t, 3);
+
+    ecs_script_var_t *bar = ecs_script_vars_define(vars, "bar", IntVec);
+    test_assert(bar != NULL);
+    ecs_vec_t *bar_vec = bar->value.ptr;
+    ecs_vec_init_t(NULL, bar_vec, int32_t, 2);
+    ecs_vec_set_count_t(NULL, bar_vec, int32_t, 2);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding, .vars = vars };
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, "add(foo, bar)", &v, &desc) == NULL);
+
+    if (v.ptr) {
+        ecs_ptr_free(world, v.type, v.ptr);
+    }
 
     ecs_script_vars_fini(vars);
 
