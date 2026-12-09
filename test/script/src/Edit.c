@@ -1361,7 +1361,7 @@ void Edit_set_append_to_empty_scope(void) {
     char *result = ecs_script_edits_apply(edits);
     test_str(result,
         HEAD "foo {"
-        LINE "    Position: {x: 30, y: 40}"
+        LINE "  Position: {x: 30, y: 40}"
         LINE "}");
 
     ecs_os_free(result);
@@ -4906,8 +4906,8 @@ void Edit_set_append_to_one_line_scope_two_components(void) {
     char *result = ecs_script_edits_apply(edits);
     test_str(result,
         HEAD "bar {"
-        LINE "    Position: {x: 30, y: 40}"
-        LINE "    Velocity: {x: 1, y: 2}"
+        LINE "  Position: {x: 30, y: 40}"
+        LINE "  Velocity: {x: 1, y: 2}"
         LINE "}");
 
     ecs_os_free(result);
@@ -4955,7 +4955,7 @@ void Edit_set_null_entity_member(void) {
     test_str(result,
         HEAD "bar {}"
         LINE "foo {"
-        LINE "    Refs: {a: 0, b: bar}"
+        LINE "  Refs: {a: 0, b: bar}"
         LINE "}");
 
     ecs_script_free(script);

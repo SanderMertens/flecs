@@ -72019,7 +72019,7 @@ static char* flecs_script_edit_child_indent(
     if (step < 0 || (!step && strchr(indent, 0x09))) {
         ecs_strbuf_appendlit(&buf, "\t");
     } else if (!step) {
-        ecs_strbuf_appendlit(&buf, "    ");
+        ecs_strbuf_appendlit(&buf, "  ");
     } else {
         int32_t i;
         for (i = 0; i < step; i ++) {
