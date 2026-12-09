@@ -2187,7 +2187,8 @@ static int flecs_ir_call(
     }
 
     return flecs_expr_function_call(&vm->v.base.script->pub, node,
-        (op->flags & EcsIrCallMethod) ? count - 1 : count, argv, out);
+        vm->v.run_refs, (op->flags & EcsIrCallMethod) ? count - 1 : count,
+        argv, out);
 }
 
 static inline int flecs_ir_init_check(

@@ -154,6 +154,7 @@ typedef struct ecs_expr_function_t {
     ecs_expr_initializer_t *args;
     const char *function_name;
     ecs_function_calldata_t calldata;
+    uint64_t dyn_input;
     bool is_stmt;
 } ecs_expr_function_t;
 

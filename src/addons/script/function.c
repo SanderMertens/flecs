@@ -712,6 +712,7 @@ static ecs_entity_t flecs_script_function_init(
     f->ctx = desc->ctx;
     f->is_event = false;
     f->is_mut = desc->is_mut;
+    f->reactive = desc->reactive;
 
     flecs_script_function_parse_args(desc, &f->params);
 
@@ -920,6 +921,28 @@ static int flecs_script_function_call(
     return 0;
 error:
     return -1;
+}
+
+void ecs_function_read(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t component)
+{
+    ecs_check(ctx != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_script_read(ctx->world, entity, component, false);
+error:
+    return;
+}
+
+void ecs_function_read_has(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t component)
+{
+    ecs_check(ctx != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_script_read(ctx->world, entity, component, true);
+error:
+    return;
 }
 
 int ecs_function_call(

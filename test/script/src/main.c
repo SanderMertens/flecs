@@ -3792,6 +3792,21 @@ void Reactivity_query_loop_pair_read_child_created_w_name(void);
 void Reactivity_template_more_than_64_consts_memoized(void);
 void Reactivity_template_more_than_64_consts_chain(void);
 void Reactivity_more_than_64_consts_memoized(void);
+void Reactivity_reactive_function_call(void);
+void Reactivity_non_reactive_function_call_not_reevaluated(void);
+void Reactivity_reactive_function_call_only_reevaluates_call(void);
+void Reactivity_reactive_function_call_follows_argument(void);
+void Reactivity_reactive_function_read_any_entity(void);
+void Reactivity_reactive_function_read_has_wildcard(void);
+void Reactivity_user_function_dynamic_read(void);
+void Reactivity_user_function_calls_reactive_function(void);
+void Reactivity_user_function_static_read_not_dynamic(void);
+void Reactivity_has_method_w_id_var(void);
+void Reactivity_name_method_follows_rename(void);
+void Reactivity_path_method_follows_parent_rename(void);
+void Reactivity_reactive_function_call_in_template(void);
+void Reactivity_reactive_function_call_in_for(void);
+void Reactivity_reactive_function_call_in_async_not_tracked(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20006,6 +20021,66 @@ bake_test_case Reactivity_testcases[] = {
     {
         "more_than_64_consts_memoized",
         Reactivity_more_than_64_consts_memoized
+    },
+    {
+        "reactive_function_call",
+        Reactivity_reactive_function_call
+    },
+    {
+        "non_reactive_function_call_not_reevaluated",
+        Reactivity_non_reactive_function_call_not_reevaluated
+    },
+    {
+        "reactive_function_call_only_reevaluates_call",
+        Reactivity_reactive_function_call_only_reevaluates_call
+    },
+    {
+        "reactive_function_call_follows_argument",
+        Reactivity_reactive_function_call_follows_argument
+    },
+    {
+        "reactive_function_read_any_entity",
+        Reactivity_reactive_function_read_any_entity
+    },
+    {
+        "reactive_function_read_has_wildcard",
+        Reactivity_reactive_function_read_has_wildcard
+    },
+    {
+        "user_function_dynamic_read",
+        Reactivity_user_function_dynamic_read
+    },
+    {
+        "user_function_calls_reactive_function",
+        Reactivity_user_function_calls_reactive_function
+    },
+    {
+        "user_function_static_read_not_dynamic",
+        Reactivity_user_function_static_read_not_dynamic
+    },
+    {
+        "has_method_w_id_var",
+        Reactivity_has_method_w_id_var
+    },
+    {
+        "name_method_follows_rename",
+        Reactivity_name_method_follows_rename
+    },
+    {
+        "path_method_follows_parent_rename",
+        Reactivity_path_method_follows_parent_rename
+    },
+    {
+        "reactive_function_call_in_template",
+        Reactivity_reactive_function_call_in_template
+    },
+    {
+        "reactive_function_call_in_for",
+        Reactivity_reactive_function_call_in_for
+    },
+    {
+        "reactive_function_call_in_async_not_tracked",
+        Reactivity_reactive_function_call_in_async_not_tracked
     }
 };
 
@@ -25222,7 +25297,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        267,
+        282,
         Reactivity_testcases,
         1,
         Reactivity_params

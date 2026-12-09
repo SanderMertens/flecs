@@ -1002,7 +1002,11 @@ static int flecs_script_template_run(
         }
     }
 
-    if (flecs_script_eval_run(&runner, &template->node->node)) {
+    ecs_vec_t *prev_reads = rt->reads;
+    rt->reads = NULL;
+    int run = flecs_script_eval_run(&runner, &template->node->node);
+    rt->reads = prev_reads;
+    if (run) {
         goto done_vars;
     }
 

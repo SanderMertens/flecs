@@ -3893,7 +3893,22 @@
                 "query_loop_pair_read_child_created_w_name",
                 "template_more_than_64_consts_memoized",
                 "template_more_than_64_consts_chain",
-                "more_than_64_consts_memoized"
+                "more_than_64_consts_memoized",
+                "reactive_function_call",
+                "non_reactive_function_call_not_reevaluated",
+                "reactive_function_call_only_reevaluates_call",
+                "reactive_function_call_follows_argument",
+                "reactive_function_read_any_entity",
+                "reactive_function_read_has_wildcard",
+                "user_function_dynamic_read",
+                "user_function_calls_reactive_function",
+                "user_function_static_read_not_dynamic",
+                "has_method_w_id_var",
+                "name_method_follows_rename",
+                "path_method_follows_parent_rename",
+                "reactive_function_call_in_template",
+                "reactive_function_call_in_for",
+                "reactive_function_call_in_async_not_tracked"
             ]
         }, {
             "id": "ConstVar",

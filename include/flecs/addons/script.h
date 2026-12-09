@@ -259,6 +259,7 @@ struct ecs_script_function_t {
     ecs_ctx_free_t binding_ctx_free;
     bool is_event;
     bool is_mut;
+    bool reactive;
 };
 
 /** Function component.
@@ -1709,6 +1710,11 @@ typedef struct ecs_function_desc_t {
     void *ctx;
 
     bool is_mut;
+
+    /** The function reads data of the world, and reports what it reads with
+     * ecs_function_read() and ecs_function_read_has(). A reactive script
+     * evaluates a call to the function again when that data changes. */
+    bool reactive;
 } ecs_function_desc_t;
 
 /** Create new function.
@@ -1733,6 +1739,41 @@ int ecs_function_call(
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *result);
+
+/** Report a component value a reactive function reads.
+ * When a reactive script calls a function created with the reactive flag, the
+ * script evaluates the call again when the component is set. An entity of 0
+ * reports a read of the component on any entity, such as by a query.
+ *
+ * Outside of a reactive call this operation does nothing.
+ *
+ * @param ctx The context of the function call.
+ * @param entity The entity the component is read from, 0 for any entity.
+ * @param component The component.
+ */
+FLECS_API
+void ecs_function_read(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t component);
+
+/** Report whether an entity has a component, as read by a reactive function.
+ * When a reactive script calls a function created with the reactive flag, the
+ * script evaluates the call again when the component is added to or removed
+ * from the entity. A wildcard component reports a read of every component of
+ * the entity. An entity of 0 reports a read on any entity.
+ *
+ * Outside of a reactive call this operation does nothing.
+ *
+ * @param ctx The context of the function call.
+ * @param entity The entity, 0 for any entity.
+ * @param component The component, or a wildcard.
+ */
+FLECS_API
+void ecs_function_read_has(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t component);
 
 /** Create new method. 
  * This operation creates a new method that can be called from a script. A 

@@ -2735,14 +2735,23 @@ void flecs_script_user_function_ctx_free(
     ecs_os_free(uf);
 }
 
+typedef struct flecs_script_function_refs_t {
+    ecs_vec_t refs;
+    bool reactive;
+} flecs_script_function_refs_t;
+
 static int flecs_script_function_ref(
     const ecs_script_ref_t *ref,
     ecs_expr_node_t *dynamic,
     void *ctx)
 {
-    (void)dynamic;
+    flecs_script_function_refs_t *fn_refs = ctx;
     if (ref->entity) {
-        flecs_script_ref_ensure(ctx, ref);
+        flecs_script_ref_ensure(&fn_refs->refs, ref);
+    }
+
+    if (dynamic) {
+        fn_refs->reactive = true;
     }
 
     return 0;
@@ -2751,12 +2760,12 @@ static int flecs_script_function_ref(
 static int flecs_script_function_scope_refs(
     const ecs_script_t *script,
     const ecs_script_scope_t *scope,
-    ecs_vec_t *refs);
+    flecs_script_function_refs_t *refs);
 
 static int flecs_script_function_expr_refs(
     const ecs_script_t *script,
     ecs_expr_node_t *expr,
-    ecs_vec_t *refs)
+    flecs_script_function_refs_t *refs)
 {
     if (!expr) {
         return 0;
@@ -2768,7 +2777,7 @@ static int flecs_script_function_expr_refs(
 static int flecs_script_function_node_refs(
     const ecs_script_t *script,
     ecs_script_node_t *node,
-    ecs_vec_t *refs)
+    flecs_script_function_refs_t *refs)
 {
     switch(node->kind) {
     case EcsAstScope:
@@ -2838,7 +2847,7 @@ static int flecs_script_function_node_refs(
 static int flecs_script_function_scope_refs(
     const ecs_script_t *script,
     const ecs_script_scope_t *scope,
-    ecs_vec_t *refs)
+    flecs_script_function_refs_t *refs)
 {
     if (!scope) {
         return 0;
@@ -2862,13 +2871,13 @@ int flecs_script_eval_function(
 {
     ecs_world_t *world = v->world;
 
-    ecs_vec_t fn_refs;
-    ecs_vec_init_t(NULL, &fn_refs, ecs_script_ref_t, 0);
+    flecs_script_function_refs_t fn_refs = {0};
+    ecs_vec_init_t(NULL, &fn_refs.refs, ecs_script_ref_t, 0);
 
     if (flecs_script_function_scope_refs(
         &v->base.script->pub, node->body, &fn_refs))
     {
-        ecs_vec_fini_t(NULL, &fn_refs, ecs_script_ref_t);
+        ecs_vec_fini_t(NULL, &fn_refs.refs, ecs_script_ref_t);
         return -1;
     }
 
@@ -2877,7 +2886,7 @@ int flecs_script_eval_function(
     uf->script = &v->base.script->pub;
     v->base.script->refcount ++;
     uf->node = node;
-    uf->refs = fn_refs;
+    uf->refs = fn_refs.refs;
     uf->using = ecs_vec_copy_t(NULL, &v->r->using, ecs_entity_t);
 
     EcsScriptFunction *fcomp = ecs_ensure(world, fn_entity, EcsScriptFunction);
@@ -2887,6 +2896,7 @@ int flecs_script_eval_function(
 
     fcomp->binding_ctx = uf;
     fcomp->binding_ctx_free = flecs_script_user_function_ctx_free;
+    fcomp->reactive = fn_refs.reactive;
     ecs_modified(world, fn_entity, EcsScriptFunction);
 
     return 0;
@@ -4376,9 +4386,13 @@ int flecs_script_eval(
         runner.v.run_refs = &impl->run_refs;
         flecs_script_eval_begin(&runner.v, input,
             flecs_script_state_next(&impl->state));
+        ecs_script_runtime_t *rt = flecs_script_runtime_get(script->world);
+        ecs_vec_t *prev_reads = rt->reads;
+        rt->reads = NULL;
         runtime->eval_depth ++;
         r = flecs_script_eval_run(&runner, &impl->root->node);
         runtime->eval_depth --;
+        rt->reads = prev_reads;
     }
 
     flecs_script_runner_fini(&runner, &priv_desc);

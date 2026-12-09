@@ -722,6 +722,9 @@ static ecs_entity_t flecs_script_create_ref_observer(
             if (!ref->is_resolve) {
                 desc.events[1] = EcsOnRemove;
             }
+        } else if (!ref->entity && !ref->is_resolve) {
+            desc.events[1] = EcsOnAdd;
+            desc.events[2] = EcsOnRemove;
         }
     }
 
@@ -859,7 +862,7 @@ void flecs_script_update_dyn_observers(
             continue;
         }
 
-        if (!ecs_is_alive(world, old_refs[i].entity)) {
+        if (old_refs[i].entity && !ecs_is_alive(world, old_refs[i].entity)) {
             continue;
         }
 
@@ -870,7 +873,7 @@ void flecs_script_update_dyn_observers(
     }
 
     for (i = 0; i < new_count; i ++) {
-        if (!ecs_is_alive(world, new_refs[i].entity)) {
+        if (new_refs[i].entity && !ecs_is_alive(world, new_refs[i].entity)) {
             continue;
         }
 

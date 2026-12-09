@@ -87,6 +87,9 @@ struct ecs_script_runtime_t {
     int32_t update_depth;
     bool resolving;
     bool error;
+
+    ecs_vec_t *reads;
+    uint64_t reads_input;
 };
 
 ecs_script_runtime_t* flecs_script_runtime_get(
@@ -110,6 +113,12 @@ void flecs_script_runtime_error_reset(
 
 void ecs_script_runtime_clear(
     ecs_script_runtime_t *r);
+
+void flecs_script_read(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    bool is_has);
 
 static inline FLECS_ALWAYS_INLINE
 int flecs_function_calldata_invoke(
@@ -145,6 +154,7 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_expr_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *run_refs,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -160,9 +170,26 @@ int flecs_expr_function_call(
     }
 #endif
 
-    if (flecs_function_calldata_invoke(
-        script->world, &node->calldata, argc, argv, out))
-    {
+    ecs_script_runtime_t *rt = NULL;
+    ecs_vec_t *prev_reads = NULL;
+    uint64_t prev_input = 0;
+    if (node->dyn_input && run_refs) {
+        rt = flecs_script_runtime_get(script->world);
+        prev_reads = rt->reads;
+        prev_input = rt->reads_input;
+        rt->reads = run_refs;
+        rt->reads_input = node->dyn_input;
+    }
+
+    int result = flecs_function_calldata_invoke(
+        script->world, &node->calldata, argc, argv, out);
+
+    if (rt) {
+        rt->reads = prev_reads;
+        rt->reads_input = prev_input;
+    }
+
+    if (result) {
         flecs_expr_visit_error(script, node,
             "error in script %s '%s'", kind, node->function_name);
         return -1;

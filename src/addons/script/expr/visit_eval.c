@@ -651,7 +651,10 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_function_visit_eval(
         }
     }
 
-    if (flecs_expr_function_call(ctx->script, node, argc, argv, &out->value)) {
+    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    if (flecs_expr_function_call(ctx->script, node, v ? v->run_refs : NULL,
+        argc, argv, &out->value))
+    {
         return -1;
     }
 

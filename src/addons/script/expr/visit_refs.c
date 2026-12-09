@@ -110,6 +110,18 @@ static int flecs_expr_ref_visit(
             }
         }
 
+        if (n->calldata.function) {
+            const EcsScriptFunction *fn = ecs_get_id(script->world,
+                n->calldata.function, node->kind == EcsExprMethod
+                    ? ecs_id(EcsScriptMethod) : ecs_id(EcsScriptFunction));
+            if (fn && fn->reactive) {
+                ecs_script_ref_t ref = {0};
+                if (ctx->action(&ref, node, ctx->ctx)) {
+                    return -1;
+                }
+            }
+        }
+
         return 0;
     }
     case EcsExprMutate: {

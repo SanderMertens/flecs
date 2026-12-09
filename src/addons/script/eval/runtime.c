@@ -130,6 +130,19 @@ void flecs_script_runtime_error_reset(
     r->error = false;
 }
 
+void flecs_script_read(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    bool is_has)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    if (r->reads) {
+        flecs_script_record_dyn_ref(
+            r->reads, entity, component, r->reads_input, is_has);
+    }
+}
+
 void ecs_script_runtime_clear(
     ecs_script_runtime_t *r)
 {

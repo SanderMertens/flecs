@@ -58,7 +58,16 @@ static void flecs_meta_entity_name(
         return;
     }
 
+    ecs_function_read(ctx, entity, ecs_pair(ecs_id(EcsIdentifier), EcsName));
     *(char**)result->ptr = ecs_os_strdup(ecs_get_name(ctx->world, entity));
+}
+
+static void flecs_meta_entity_read_parent(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity)
+{
+    ecs_function_read_has(ctx, entity, ecs_childof(EcsWildcard));
+    ecs_function_read(ctx, entity, ecs_id(EcsParent));
 }
 
 static void flecs_meta_entity_path(
@@ -71,6 +80,13 @@ static void flecs_meta_entity_path(
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
     if (!flecs_meta_entity_valid(ctx, entity)) {
         return;
+    }
+
+    ecs_entity_t e = entity;
+    while (e) {
+        ecs_function_read(ctx, e, ecs_pair(ecs_id(EcsIdentifier), EcsName));
+        flecs_meta_entity_read_parent(ctx, e);
+        e = ecs_get_parent(ctx->world, e);
     }
 
     *(char**)result->ptr = ecs_get_path(ctx->world, entity);
@@ -88,6 +104,7 @@ static void flecs_meta_entity_parent(
         return;
     }
 
+    flecs_meta_entity_read_parent(ctx, entity);
     *(ecs_entity_t*)result->ptr = ecs_get_parent(ctx->world, entity);
 }
 
@@ -104,6 +121,7 @@ static void flecs_meta_entity_has(
     }
 
     ecs_id_t id = *(ecs_id_t*)argv[1].ptr;
+    ecs_function_read_has(ctx, entity, id);
     *(ecs_bool_t*)result->ptr = ecs_has_id(ctx->world, entity, id);
 }
 
@@ -120,6 +138,12 @@ static void flecs_meta_entity_target(
     }
 
     ecs_entity_t rel = *(ecs_entity_t*)argv[1].ptr;
+    if (rel == EcsChildOf) {
+        flecs_meta_entity_read_parent(ctx, entity);
+    } else {
+        ecs_function_read_has(ctx, entity, ecs_pair(rel, EcsWildcard));
+    }
+
     *(ecs_entity_t*)result->ptr = ecs_get_target(ctx->world, entity, rel, 0);
 }
 
@@ -223,23 +247,28 @@ void flecs_script_register_builtin_functions(
 
     ecs_function_desc_t entity_methods[] = {{
         .name = "name",
+        .reactive = true,
         .return_type = ecs_id(ecs_string_t),
         .callback = flecs_meta_entity_name
     }, {
         .name = "path",
+        .reactive = true,
         .return_type = ecs_id(ecs_string_t),
         .callback = flecs_meta_entity_path
     }, {
         .name = "parent",
+        .reactive = true,
         .return_type = ecs_id(ecs_entity_t),
         .callback = flecs_meta_entity_parent
     }, {
         .name = "has",
+        .reactive = true,
         .params = {{ .name = "component", .type = ecs_id(ecs_id_t) }},
         .return_type = ecs_id(ecs_bool_t),
         .callback = flecs_meta_entity_has
     }, {
         .name = "target",
+        .reactive = true,
         .params = {{ .name = "relationship", .type = ecs_id(ecs_entity_t) }},
         .return_type = ecs_id(ecs_entity_t),
         .callback = flecs_meta_entity_target

@@ -812,6 +812,8 @@ const void* flecs_expr_component_get(
             node->dyn_input, false);
     }
 
+    flecs_script_read(world, entity, component, false);
+
     const void *ptr = ecs_get_id(world, entity, component);
     if (!ptr) {
         flecs_script_missing_component_ref(world, entity, component);
@@ -839,6 +841,8 @@ bool flecs_expr_has_eval(
         flecs_script_record_dyn_ref(v->run_refs, entity, node->id,
             node->dyn_input, true);
     }
+
+    flecs_script_read(world, entity, node->id, true);
 
     return ecs_has_id(world, entity, node->id);
 }
