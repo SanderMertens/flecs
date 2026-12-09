@@ -874,6 +874,7 @@ void Eval_component_initializer_non_copyable_member(void);
 void Eval_script_replaces_own_script_component(void);
 void Eval_reeval_collection_mutate_call_after_type_error(void);
 void Eval_reeval_collection_mutate_call_on_invalid_target(void);
+void Eval_redefine_struct_in_use_as_vector(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8514,6 +8515,10 @@ bake_test_case Eval_testcases[] = {
     {
         "reeval_collection_mutate_call_on_invalid_target",
         Eval_reeval_collection_mutate_call_on_invalid_target
+    },
+    {
+        "redefine_struct_in_use_as_vector",
+        Eval_redefine_struct_in_use_as_vector
     }
 };
 
@@ -25091,7 +25096,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        864,
+        865,
         Eval_testcases,
         1,
         Eval_params

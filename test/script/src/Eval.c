@@ -27323,3 +27323,25 @@ void Eval_reeval_collection_mutate_call_on_invalid_target(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redefine_struct_in_use_as_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct S(x: i32)"
+    LINE "e { S: {1} }"
+    LINE "S { flecs.meta.vector: {type: flecs.meta.i32} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+    test_assert(!ecs_has(world, s, EcsVector));
+    const EcsComponent *c = ecs_get(world, s, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, 4);
+
+    ecs_fini(world);
+}

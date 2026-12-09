@@ -47,6 +47,14 @@ static int flecs_script_meta_type_visit(
     ecs_script_t *script = &v->base.script->pub;
     ecs_expr_initializer_t *node = ctx->initializer;
     const char *name = ecs_get_name(world, ctx->entity);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ctx->entity);
+    const EcsType *t = ecs_get(world, ctx->entity, EcsType);
+
+    if (ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) && t && !t->existing) {
+        flecs_script_eval_error(v, NULL,
+            "cannot redefine %s '%s' while in use", kind_str, name);
+        return -1;
+    }
 
     if (!node || node->node.kind == EcsExprEmptyInitializer) {
         return 0;
