@@ -27367,3 +27367,21 @@ void Eval_reactive_query_var_src_only(void) {
 
     ecs_fini(world);
 }
+
+void Eval_clear_script_w_on_delete_panic_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "Foo { (OnDelete, Panic) }\n"
+            "e { Foo }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_script_update(world, s, 0, "");
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

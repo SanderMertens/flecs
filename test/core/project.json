@@ -1686,7 +1686,9 @@
                 "dont_fragment_delete_target_w_child",
                 "delete_builtin_childof",
                 "delete_builtin_any",
-                "delete_target_w_cached_up_query"
+                "delete_target_w_cached_up_query",
+                "delete_with_panic_component_and_user",
+                "delete_with_panic_target_and_user"
             ]
         }, {
             "id": "Set",

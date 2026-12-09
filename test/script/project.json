@@ -882,7 +882,8 @@
                 "reeval_collection_mutate_call_after_type_error",
                 "reeval_collection_mutate_call_on_invalid_target",
                 "redefine_struct_in_use_as_vector",
-                "reactive_query_var_src_only"
+                "reactive_query_var_src_only",
+                "clear_script_w_on_delete_panic_constraint"
             ]
         }, {
             "id": "Collection",
