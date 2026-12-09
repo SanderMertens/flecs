@@ -1390,6 +1390,48 @@ void Rest_call_argument_expression(void) {
     ecs_fini(world);
 }
 
+static void Rest_return_type_ctor_illegal_func(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+}
+
+void Rest_call_return_type_ctor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_CTOR_ILLEGAL
+    });
+
+    ecs_entity_t f = ecs_function_init(world, &(ecs_function_desc_t){
+        .name = "g",
+        .return_type = t,
+        .callback = Rest_return_type_ctor_illegal_func
+    });
+    test_assert(f != 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/call/g", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_app_enable_rest(void) {
     ecs_world_t *world = ecs_init();
 
@@ -3838,6 +3880,36 @@ void Rest_put_component_wildcard_id(void) {
     test_assert(!ecs_has_pair(world, e, EcsChildOf, EcsWildcard));
 
     ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_call_param_type_ctor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_CTOR_ILLEGAL
+    });
+
+    test_int(ecs_script_run(world, NULL,
+        "fn f(p: Point) -> i32 { 0 }", NULL), 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/call/f?p={x:1}", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
     ecs_fini(world);
 }
 

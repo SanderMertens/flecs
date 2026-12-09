@@ -608,6 +608,7 @@
                 "call_zero_arguments",
                 "call_invalid_argument_after_string",
                 "call_argument_expression",
+                "call_return_type_ctor_illegal",
                 "call_missing_argument",
                 "call_not_found",
                 "entity_not_found_w_dot_sep",
@@ -712,7 +713,8 @@
                 "put_component_value_copy_illegal_type",
                 "query_name_poly_observer_without_observer",
                 "put_component_wildcard_id",
-                "query_match_entity_w_empty_name"
+                "query_match_entity_w_empty_name",
+                "call_param_type_ctor_illegal"
             ]
         }, {
             "id": "Metrics",

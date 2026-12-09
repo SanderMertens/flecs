@@ -558,6 +558,7 @@ void Rest_call_string(void);
 void Rest_call_zero_arguments(void);
 void Rest_call_invalid_argument_after_string(void);
 void Rest_call_argument_expression(void);
+void Rest_call_return_type_ctor_illegal(void);
 void Rest_call_missing_argument(void);
 void Rest_call_not_found(void);
 void Rest_entity_not_found_w_dot_sep(void);
@@ -663,6 +664,7 @@ void Rest_put_component_value_copy_illegal_type(void);
 void Rest_query_name_poly_observer_without_observer(void);
 void Rest_put_component_wildcard_id(void);
 void Rest_query_match_entity_w_empty_name(void);
+void Rest_call_param_type_ctor_illegal(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2817,6 +2819,10 @@ bake_test_case Rest_testcases[] = {
         Rest_call_argument_expression
     },
     {
+        "call_return_type_ctor_illegal",
+        Rest_call_return_type_ctor_illegal
+    },
+    {
         "call_missing_argument",
         Rest_call_missing_argument
     },
@@ -3235,6 +3241,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_match_entity_w_empty_name",
         Rest_query_match_entity_w_empty_name
+    },
+    {
+        "call_param_type_ctor_illegal",
+        Rest_call_param_type_ctor_illegal
     }
 };
 
@@ -3719,7 +3729,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        118,
+        120,
         Rest_testcases
     },
     {
