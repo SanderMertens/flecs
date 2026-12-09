@@ -244,6 +244,7 @@ typedef struct ecs_expr_mutate_t {
     const ecs_type_info_t *elem_ti;
     ecs_entity_t key_type;
     bool is_map;
+    bool is_stmt;
 } ecs_expr_mutate_t;
 
 typedef struct ecs_expr_new_t {
