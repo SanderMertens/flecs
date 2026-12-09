@@ -765,7 +765,8 @@
                 "toggle_builtin_entity",
                 "query_cache_many_up_traversals",
                 "delete_entity_cached_up_term_traversal_target",
-                "shell_mv_builtin_entity"
+                "shell_mv_builtin_entity",
+                "request_commands_capture_after_server_fini"
             ]
         }, {
             "id": "Metrics",

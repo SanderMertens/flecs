@@ -30664,10 +30664,18 @@ static void flecs_rest_cmd_capture_free(
 static void flecs_rest_server_garbage_collect_all(
     ecs_rest_ctx_t *impl)
 {
+    ecs_world_t *world = impl->world;
     ecs_map_iter_t it = ecs_map_iter(&impl->cmd_captures);
 
     while (ecs_map_next(&it)) {
-        flecs_rest_cmd_capture_free(ecs_map_ptr(&it));
+        ecs_rest_cmd_capture_t *capture = ecs_map_ptr(&it);
+        if (world->on_commands_ctx == capture) {
+            world->on_commands = NULL;
+        }
+        if (world->on_commands_ctx_active == capture) {
+            world->on_commands_active = NULL;
+        }
+        flecs_rest_cmd_capture_free(capture);
     }
 
     ecs_map_fini(&impl->cmd_captures);

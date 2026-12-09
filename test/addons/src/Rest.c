@@ -4553,6 +4553,36 @@ void Rest_toggle_builtin_entity(void) {
     ecs_fini(world);
 }
 
+void Rest_request_commands_capture_after_server_fini(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET",
+            "/commands/capture", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    ecs_rest_server_fini(srv);
+
+    for (int i = 0; i < 3; i ++) {
+        ecs_frame_begin(world, 0);
+        ecs_entity_t e = ecs_new(world);
+        ecs_world_t *stage = ecs_get_stage(world, 0);
+        ecs_readonly_begin(world, false);
+        ecs_add_id(stage, e, EcsPrefab);
+        ecs_readonly_end(world);
+        ecs_frame_end(world);
+        test_assert(ecs_has_id(world, e, EcsPrefab));
+    }
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
