@@ -226,6 +226,7 @@ void SystemMisc_locked_storage_mixed_immediate_other(void);
 void SystemMisc_locked_storage_cached_immediate_w_stage_other(void);
 void SystemMisc_locked_storage_mixed_immediate_w_stage_other(void);
 void SystemMisc_init_error_keeps_existing_entity(void);
+void SystemMisc_instantiate_prefab_w_child_system(void);
 
 // Testsuite 'SystemPeriodic'
 void SystemPeriodic_1_type_1_component(void);
@@ -689,6 +690,7 @@ void Rest_query_this_entity_src_up_cached(void);
 void Rest_put_component_value_member_dtor_illegal(void);
 void Rest_put_component_isa_parent_prefab(void);
 void Rest_type_info_opaque_as_type_reset(void);
+void Rest_instantiate_prefab_w_failed_script_observer(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -1631,6 +1633,10 @@ bake_test_case SystemMisc_testcases[] = {
     {
         "init_error_keeps_existing_entity",
         SystemMisc_init_error_keeps_existing_entity
+    },
+    {
+        "instantiate_prefab_w_child_system",
+        SystemMisc_instantiate_prefab_w_child_system
     }
 };
 
@@ -3365,6 +3371,10 @@ bake_test_case Rest_testcases[] = {
     {
         "type_info_opaque_as_type_reset",
         Rest_type_info_opaque_as_type_reset
+    },
+    {
+        "instantiate_prefab_w_failed_script_observer",
+        Rest_instantiate_prefab_w_failed_script_observer
     }
 };
 
@@ -3719,7 +3729,7 @@ static bake_test_suite suites[] = {
         "SystemMisc",
         NULL,
         NULL,
-        90,
+        91,
         SystemMisc_testcases
     },
     {
@@ -3849,7 +3859,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        144,
+        145,
         Rest_testcases
     },
     {
