@@ -978,14 +978,22 @@ void flecs_value_vec_splice(
 #define FLECS_EXPR_CONCAT_MAX_SIZE (1 << 28)
 
 static int flecs_value_concat_string(
+    const ecs_script_t *script,
+    const ecs_expr_binary_t *node,
     const ecs_value_t *left,
     const ecs_value_t *right,
     void *out)
 {
     const char *l = *(char**)left->ptr, *r = *(char**)right->ptr;
-    ecs_size_t l_len = l ? ecs_os_strlen(l) : 0;
-    ecs_size_t r_len = r ? ecs_os_strlen(r) : 0;
-    char *result = ecs_os_malloc(l_len + r_len + 1);
+    size_t l_len = l ? strlen(l) : 0;
+    size_t r_len = r ? strlen(r) : 0;
+    if ((l_len + r_len) >= FLECS_EXPR_CONCAT_MAX_SIZE) {
+        flecs_expr_visit_error(script, node,
+            "string concatenation result is too large");
+        return -1;
+    }
+
+    char *result = ecs_os_malloc((ecs_size_t)(l_len + r_len + 1));
     if (l_len) {
         ecs_os_memcpy(result, l, l_len);
     }
@@ -1080,7 +1088,7 @@ int flecs_value_concat(
 {
     switch(node->concat) {
     case EcsExprConcatString:
-        return flecs_value_concat_string(left, right, out);
+        return flecs_value_concat_string(script, node, left, right, out);
     case EcsExprConcatMap:
         return flecs_value_concat_map(script->world, node, left, right, out);
     case EcsExprConcatVector:
