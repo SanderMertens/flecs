@@ -949,7 +949,6 @@ void Http_slow_client_closed_after_deadline(void) {
 }
 
 void Http_unread_reply_closed_after_deadline(void) {
-    test_quarantine("8 Dec 2026");
     ecs_set_os_api_impl();
 
     ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
@@ -1205,7 +1204,6 @@ void Http_slow_client_closed_after_deadline(void) {
 }
 
 void Http_unread_reply_closed_after_deadline(void) {
-    test_quarantine("8 Dec 2026");
 }
 
 void Http_stop_closes_connection_with_pending_request(void) {
