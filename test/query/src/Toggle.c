@@ -6603,3 +6603,76 @@ void Toggle_toggle_var_src_w_and_term(void) {
 
     ecs_fini(world);
 }
+
+void Toggle_not_toggle_cascade_table_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgl);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_add_id(world, Tgl, EcsCanToggle);
+    ecs_add_pair(world, TagA, EcsOnDelete, EcsDelete);
+    ecs_add_pair(world, TagB, EcsOnDelete, EcsDelete);
+
+    ecs_entity_t e1 = ecs_new_w(world, TagB);
+    ecs_add(world, e1, Tgl);
+    ecs_entity_t e2 = ecs_new_w(world, TagA);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!Tgl, ?Bar(cascade)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, TagA);
+    ecs_delete(world, TagB);
+
+    test_assert(!ecs_is_alive(world, e1));
+    test_assert(!ecs_is_alive(world, e2));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Toggle_not_toggle_cascade_table_create(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgl);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_add_id(world, Tgl, EcsCanToggle);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!Tgl, ?Bar(cascade)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t e1 = ecs_new_w(world, TagA);
+    ecs_entity_t e2 = ecs_new_w(world, TagB);
+    ecs_add(world, e2, Tgl);
+    ecs_enable_id(world, e2, Tgl, false);
+    ecs_entity_t e3 = ecs_new_w(world, TagB);
+    ecs_add(world, e3, Tgl);
+
+    int32_t found_e1 = 0, found_e2 = 0, found_e3 = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            found_e1 += it.entities[i] == e1;
+            found_e2 += it.entities[i] == e2;
+            found_e3 += it.entities[i] == e3;
+        }
+    }
+
+    test_int(found_e1, 1);
+    test_int(found_e2, 1);
+    test_int(found_e3, 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

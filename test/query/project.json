@@ -2462,7 +2462,9 @@
                 "toggle_var_src_w_childof",
                 "toggle_wildcard_src",
                 "toggle_any_src",
-                "toggle_var_src_w_and_term"
+                "toggle_var_src_w_and_term",
+                "not_toggle_cascade_table_delete",
+                "not_toggle_cascade_table_create"
             ]
         }, {
             "id": "Sparse",
