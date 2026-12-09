@@ -1131,6 +1131,17 @@ int flecs_script_eval_entity_enter_w_name(
             goto error;
         }
 
+        const ecs_type_info_t *ti = ecs_get_type_info(v->world, state->eval);
+        const EcsType *t = ecs_get(v->world, state->eval, EcsType);
+        if (node->is_type && t && !t->existing && ti &&
+            (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) &&
+            !ecs_has_id(v->world, state->eval, state->eval_kind))
+        {
+            flecs_script_eval_error(v, node, "cannot redefine '%s' as %s "
+                "while in use", node->name, node->kind);
+            goto error;
+        }
+
         flecs_script_add_entity_kind(
             v, state->eval, state->eval_kind, node->kind_w_expr);
     }

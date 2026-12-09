@@ -27385,3 +27385,42 @@ void Eval_clear_script_w_on_delete_panic_constraint(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redeclare_struct_in_use_as_bitmask(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct S(x: i32)"
+    LINE "e { S: {1} }"
+    LINE "bitmask S(A, B)";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+    test_assert(!ecs_has(world, s, EcsBitmask));
+
+    ecs_fini(world);
+}
+
+void Eval_redeclare_enum_in_use_as_bitmask(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "enum E(A, B)"
+    LINE "e { E: {B} }"
+    LINE "bitmask E(C)";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "E");
+    test_assert(e != 0);
+    test_assert(!ecs_has(world, e, EcsBitmask));
+    test_assert(ecs_lookup(world, "E.C") == 0);
+
+    ecs_fini(world);
+}

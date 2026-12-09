@@ -877,6 +877,8 @@ void Eval_reeval_collection_mutate_call_on_invalid_target(void);
 void Eval_redefine_struct_in_use_as_vector(void);
 void Eval_reactive_query_var_src_only(void);
 void Eval_clear_script_w_on_delete_panic_constraint(void);
+void Eval_redeclare_struct_in_use_as_bitmask(void);
+void Eval_redeclare_enum_in_use_as_bitmask(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8534,6 +8536,14 @@ bake_test_case Eval_testcases[] = {
     {
         "clear_script_w_on_delete_panic_constraint",
         Eval_clear_script_w_on_delete_panic_constraint
+    },
+    {
+        "redeclare_struct_in_use_as_bitmask",
+        Eval_redeclare_struct_in_use_as_bitmask
+    },
+    {
+        "redeclare_enum_in_use_as_bitmask",
+        Eval_redeclare_enum_in_use_as_bitmask
     }
 };
 
@@ -25131,7 +25141,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        867,
+        869,
         Eval_testcases,
         1,
         Eval_params

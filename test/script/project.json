@@ -883,7 +883,9 @@
                 "reeval_collection_mutate_call_on_invalid_target",
                 "redefine_struct_in_use_as_vector",
                 "reactive_query_var_src_only",
-                "clear_script_w_on_delete_panic_constraint"
+                "clear_script_w_on_delete_panic_constraint",
+                "redeclare_struct_in_use_as_bitmask",
+                "redeclare_enum_in_use_as_bitmask"
             ]
         }, {
             "id": "Collection",
