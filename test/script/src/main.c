@@ -4499,6 +4499,7 @@ void Reload_undo_bounded(void);
 void Command_setup(void);
 void Command_session_init(void);
 void Command_session_init_w_desc(void);
+void Command_session_init_after_sessions_deleted(void);
 void Command_get_session_outside_command(void);
 void Command_get_session_in_command(void);
 void Command_custom_command_optional_args(void);
@@ -22681,6 +22682,10 @@ bake_test_case Command_testcases[] = {
         Command_session_init_w_desc
     },
     {
+        "session_init_after_sessions_deleted",
+        Command_session_init_after_sessions_deleted
+    },
+    {
         "get_session_outside_command",
         Command_get_session_outside_command
     },
@@ -25098,7 +25103,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        153,
+        154,
         Command_testcases
     },
     {

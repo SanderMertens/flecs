@@ -1059,8 +1059,8 @@ ecs_entity_t ecs_shell_session_init(
 
     ecs_entity_t session = desc->entity;
     if (!session) {
-        ecs_entity_t parent = ecs_lookup(world, "script.shell.sessions");
-        session = ecs_new_w_pair(world, EcsChildOf, parent);
+        session = ecs_new_w_pair(world, EcsChildOf,
+            ecs_new_from_path(world, 0, "script.shell.sessions"));
     }
 
     EcsCommandSession *s = ecs_ensure(world, session, EcsCommandSession);
@@ -1416,10 +1416,6 @@ void FlecsScriptShellImport(
 #endif
     flecs_command_script_import(world,
         flecs_command_path_init(world, "commands.script"));
-
-    ecs_entity_t prev_scope = ecs_set_scope(world, 0);
-    ecs_entity(world, { .name = "script.shell.sessions" });
-    ecs_set_scope(world, prev_scope);
 
     ecs_singleton_add(world, EcsCommandState);
 }

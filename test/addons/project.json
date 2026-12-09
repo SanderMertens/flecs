@@ -725,7 +725,8 @@
                 "delete_component_from_builtin_entity",
                 "request_commands_frame_negative",
                 "shell_get_copy_illegal_component",
-                "put_component_value_poly_copy"
+                "put_component_value_poly_copy",
+                "shell_session_parent_deleted"
             ]
         }, {
             "id": "Metrics",

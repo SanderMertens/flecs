@@ -4653,6 +4653,7 @@
             "testcases": [
                 "session_init",
                 "session_init_w_desc",
+                "session_init_after_sessions_deleted",
                 "get_session_outside_command",
                 "get_session_in_command",
                 "custom_command_optional_args",

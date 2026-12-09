@@ -676,6 +676,7 @@ void Rest_delete_component_from_builtin_entity(void);
 void Rest_request_commands_frame_negative(void);
 void Rest_shell_get_copy_illegal_component(void);
 void Rest_put_component_value_poly_copy(void);
+void Rest_shell_session_parent_deleted(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3300,6 +3301,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_value_poly_copy",
         Rest_put_component_value_poly_copy
+    },
+    {
+        "shell_session_parent_deleted",
+        Rest_shell_session_parent_deleted
     }
 };
 
@@ -3784,7 +3789,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        131,
+        132,
         Rest_testcases
     },
     {
