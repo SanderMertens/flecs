@@ -733,7 +733,8 @@
                 "put_component_opaque_collection_runtime_struct_elem_without_ensure_element",
                 "put_component_opaque_collection_struct_elem_without_ensure_element",
                 "shell_set_value_ctor_illegal",
-                "shell_result_type_deleted_in_batch"
+                "shell_result_type_deleted_in_batch",
+                "query_toggle_after_this_entity_var"
             ]
         }, {
             "id": "Metrics",

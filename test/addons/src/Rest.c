@@ -4680,3 +4680,23 @@ void Rest_shell_result_type_deleted_in_batch(void) {
 
     ecs_fini(world);
 }
+
+void Rest_query_toggle_after_this_entity_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity(world, { .name = "Rel" });
+    ecs_entity_t tog = ecs_entity(world, { .name = "Tog" });
+    ecs_add_id(world, tog, EcsCanToggle);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=Rel(%24x%2C%20%24this)%2C%20Tog", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
