@@ -3388,3 +3388,37 @@ void Rest_put_component_enum_constant_w_string_value(void) {
 }
 
 
+
+void Rest_query_row_field_dont_fragment_inherit_wildcard(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+        "struct P(x: f32)\n"
+        "P {\n"
+        "  DontFragment\n"
+        "  (OnInstantiate, Inherit)\n"
+        "}\n"
+        "Tgt {}\n"
+        "e {\n"
+        "  (P, Tgt): {4}\n"
+        "}\n";
+    test_int(0, ecs_script_run(world, NULL, code, NULL));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=(P,*)", NULL, &reply));
+    test_int(reply.code, 200);
+
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    test_str(reply_str,
+        "{\"results\":[{\"name\":\"e\", \"fields\":{\"ids\":[[\"P\",\"Tgt\"]], \"values\":[{\"x\":4}]}}]}");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

@@ -2644,7 +2644,9 @@
                 "this_rel_wildcard_w_dont_fragment_component_tgt_w_tag",
                 "self_up_isa_2_bases_2_lvl",
                 "cached_wildcard_w_dont_fragment",
-                "any_entity_w_dont_fragment"
+                "any_entity_w_dont_fragment",
+                "this_self_up_pair_wildcard_inherit",
+                "this_self_up_pair_tgt_var_inherit"
             ]
         }, {
             "id": "NonFragmentingChildOf",
