@@ -2872,7 +2872,11 @@
                 "math_vector_type_arg",
                 "math_perlin2_large_coordinate",
                 "math_clamp_out_of_range_bounds",
-                "math_rng_self_copy"
+                "math_rng_self_copy",
+                "swizzle_string_members",
+                "swizzle_string_members_no_initializer",
+                "swizzle_string_members_component",
+                "swizzle_string_members_array"
             ]
         }, {
             "id": "ExprAst",

@@ -154,7 +154,7 @@ typedef struct ecs_expr_swizzle_t {
     ecs_expr_node_t *left;
     const char *name;
     int32_t count;
-    ecs_size_t elem_size;
+    const ecs_type_info_t *elem_ti;
     uint16_t src[FLECS_EXPR_SWIZZLE_MAX];
     uint16_t dst[FLECS_EXPR_SWIZZLE_MAX];
     bool expand;

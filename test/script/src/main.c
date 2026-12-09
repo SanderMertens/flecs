@@ -2810,6 +2810,10 @@ void Expr_math_vector_type_arg(void);
 void Expr_math_perlin2_large_coordinate(void);
 void Expr_math_clamp_out_of_range_bounds(void);
 void Expr_math_rng_self_copy(void);
+void Expr_swizzle_string_members(void);
+void Expr_swizzle_string_members_no_initializer(void);
+void Expr_swizzle_string_members_component(void);
+void Expr_swizzle_string_members_array(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16083,6 +16087,22 @@ bake_test_case Expr_testcases[] = {
     {
         "math_rng_self_copy",
         Expr_math_rng_self_copy
+    },
+    {
+        "swizzle_string_members",
+        Expr_swizzle_string_members
+    },
+    {
+        "swizzle_string_members_no_initializer",
+        Expr_swizzle_string_members_no_initializer
+    },
+    {
+        "swizzle_string_members_component",
+        Expr_swizzle_string_members_component
+    },
+    {
+        "swizzle_string_members_array",
+        Expr_swizzle_string_members_array
     }
 };
 
@@ -24810,7 +24830,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        499,
+        503,
         Expr_testcases,
         2,
         Expr_params
