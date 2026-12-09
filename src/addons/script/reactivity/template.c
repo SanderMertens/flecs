@@ -535,6 +535,7 @@ static void flecs_script_template_root_clear(
         .world = world,
         .state = &state,
         .instance_template = template,
+        .body_template = template_entity,
         .visit = 1
     };
 

@@ -1863,7 +1863,10 @@
                 "define_template_w_type_error_used_by_other_script",
                 "template_in_dynamic_scope_in_for",
                 "using_entity_deleted_by_template_reinstance",
-                "using_wildcard_child_deleted_by_template_reinstance"
+                "using_wildcard_child_deleted_by_template_reinstance",
+                "template_entity_ref_not_deleted_on_clear",
+                "template_entity_ref_user_entity_not_deleted_on_clear",
+                "template_entity_prop_ref_not_deleted_on_clear"
             ]
         }, {
             "id": "Mut",

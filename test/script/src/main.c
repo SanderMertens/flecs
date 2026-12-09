@@ -1822,6 +1822,9 @@ void Template_define_template_w_type_error_used_by_other_script(void);
 void Template_template_in_dynamic_scope_in_for(void);
 void Template_using_entity_deleted_by_template_reinstance(void);
 void Template_using_wildcard_child_deleted_by_template_reinstance(void);
+void Template_template_entity_ref_not_deleted_on_clear(void);
+void Template_template_entity_ref_user_entity_not_deleted_on_clear(void);
+void Template_template_entity_prop_ref_not_deleted_on_clear(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -12198,6 +12201,18 @@ bake_test_case Template_testcases[] = {
     {
         "using_wildcard_child_deleted_by_template_reinstance",
         Template_using_wildcard_child_deleted_by_template_reinstance
+    },
+    {
+        "template_entity_ref_not_deleted_on_clear",
+        Template_template_entity_ref_not_deleted_on_clear
+    },
+    {
+        "template_entity_ref_user_entity_not_deleted_on_clear",
+        Template_template_entity_ref_user_entity_not_deleted_on_clear
+    },
+    {
+        "template_entity_prop_ref_not_deleted_on_clear",
+        Template_template_entity_prop_ref_not_deleted_on_clear
     }
 };
 
@@ -24929,7 +24944,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        228,
+        231,
         Template_testcases,
         1,
         Template_params
