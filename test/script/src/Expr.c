@@ -15647,3 +15647,21 @@ void Expr_error_copy_non_copyable_component(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_copy_non_copyable_lambda_or_match_result(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+
+    const char *expr_lambda =
+    HEAD "const s = script { }"
+    LINE "const r = [1].map((x) -> { s[flecs.script.Script] })";
+    test_assert(ecs_script_run(world, NULL, expr_lambda, NULL) != 0);
+
+    const char *expr_match =
+    HEAD "const s = script { }"
+    LINE "const r = \"{true ? s[flecs.script.Script] : s[flecs.script.Script]}\"";
+    test_assert(ecs_script_run(world, NULL, expr_match, NULL) != 0);
+
+    ecs_fini(world);
+}

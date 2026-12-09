@@ -2879,7 +2879,8 @@
                 "swizzle_string_members_component",
                 "swizzle_string_members_array",
                 "error_assign_value_to_unreflected_component",
-                "error_copy_non_copyable_component"
+                "error_copy_non_copyable_component",
+                "error_copy_non_copyable_lambda_or_match_result"
             ]
         }, {
             "id": "ExprAst",

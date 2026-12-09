@@ -2772,10 +2772,9 @@ static int flecs_expr_iterate_lambda_visit_type(
     }
 
     int result = flecs_expr_visit_type_priv(
-        script, &lambda->body, &cur, &lambda_desc);
-    if (!result && expected) {
-        result = flecs_expr_cast_to(script, &lambda->body, expected);
-    }
+        script, &lambda->body, &cur, &lambda_desc) ||
+        (expected && flecs_expr_cast_to(script, &lambda->body, expected)) ||
+        flecs_expr_check_copyable(script, lambda->body);
 
     ecs_script_vars_pop(vars);
 
@@ -4293,7 +4292,8 @@ static int flecs_expr_match_visit_type(
     /* Loop over elements again, cast values to result type */
     for (i = 0; i < count; i ++) {
         if (elems[i].expr &&
-            flecs_expr_cast_to(script, &elems[i].expr, node->node.type))
+            (flecs_expr_cast_to(script, &elems[i].expr, node->node.type) ||
+            flecs_expr_check_copyable(script, elems[i].expr)))
         {
             goto error;
         }

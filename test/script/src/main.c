@@ -2817,6 +2817,7 @@ void Expr_swizzle_string_members_component(void);
 void Expr_swizzle_string_members_array(void);
 void Expr_error_assign_value_to_unreflected_component(void);
 void Expr_error_copy_non_copyable_component(void);
+void Expr_error_copy_non_copyable_lambda_or_match_result(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16118,6 +16119,10 @@ bake_test_case Expr_testcases[] = {
     {
         "error_copy_non_copyable_component",
         Expr_error_copy_non_copyable_component
+    },
+    {
+        "error_copy_non_copyable_lambda_or_match_result",
+        Expr_error_copy_non_copyable_lambda_or_match_result
     }
 };
 
@@ -24845,7 +24850,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        505,
+        506,
         Expr_testcases,
         2,
         Expr_params
