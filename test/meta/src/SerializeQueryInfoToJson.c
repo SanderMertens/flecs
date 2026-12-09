@@ -767,3 +767,27 @@ void SerializeQueryInfoToJson_serialize_plan_nontrivial_query(void) {
 
     ecs_fini(world);
 }
+
+void SerializeQueryInfoToJson_1_value_pair(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(ChildOf, @100000), (ChildOf, @1)"
+    });
+
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_to_json_desc_t desc = {
+        .serialize_query_info = true,
+        .dont_serialize_results = true
+    };
+
+    char *json = ecs_iter_to_json(&it, &desc);
+    test_str(json, "{\"query_info\":{\"vars\":[\"this\"], \"terms\":[{\"inout\":\"default\", \"has_value\":false, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"flecs.core.ChildOf\"}, \"second\":{\"value\":100000}, \"flags\":[\"self\"]}, {\"inout\":\"default\", \"has_value\":false, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"flecs.core.ChildOf\"}, \"second\":{\"value\":1}, \"flags\":[\"self\"]}]}}");
+    ecs_os_free(json);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

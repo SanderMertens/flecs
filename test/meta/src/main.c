@@ -1439,6 +1439,7 @@ void SerializeQueryInfoToJson_anonymous_pair_recycled(void);
 void SerializeQueryInfoToJson_anonymous_component_recycled(void);
 void SerializeQueryInfoToJson_serialize_plan_trivial_query(void);
 void SerializeQueryInfoToJson_serialize_plan_nontrivial_query(void);
+void SerializeQueryInfoToJson_1_value_pair(void);
 
 // Testsuite 'MetaUtils'
 void MetaUtils_struct_w_2_i32(void);
@@ -7418,6 +7419,10 @@ bake_test_case SerializeQueryInfoToJson_testcases[] = {
     {
         "serialize_plan_nontrivial_query",
         SerializeQueryInfoToJson_serialize_plan_nontrivial_query
+    },
+    {
+        "1_value_pair",
+        SerializeQueryInfoToJson_1_value_pair
     }
 };
 
@@ -8904,7 +8909,7 @@ static bake_test_suite suites[] = {
         "SerializeQueryInfoToJson",
         NULL,
         NULL,
-        27,
+        28,
         SerializeQueryInfoToJson_testcases
     },
     {

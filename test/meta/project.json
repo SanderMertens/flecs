@@ -1479,7 +1479,8 @@
                 "anonymous_pair_recycled",
                 "anonymous_component_recycled",
                 "serialize_plan_trivial_query",
-                "serialize_plan_nontrivial_query"
+                "serialize_plan_nontrivial_query",
+                "1_value_pair"
             ]
         }, {
             "id": "MetaUtils",
