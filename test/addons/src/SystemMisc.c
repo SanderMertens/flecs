@@ -2415,8 +2415,6 @@ void SystemMisc_locked_storage_mixed_immediate_w_stage_other(void) {
 }
 
 void SystemMisc_init_error_keeps_existing_entity(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t e = ecs_entity(world, { .name = "my_system" });
