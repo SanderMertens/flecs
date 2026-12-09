@@ -55444,7 +55444,10 @@ static void flecs_json_serialize_term(
     flecs_json_memberl(buf, "first");
     flecs_json_serialize_term_ref(world, &term->first, buf);
     
-    if (ECS_TERM_REF_ID(&term->second) || term->second.name || term->second.id & EcsIsEntity) {
+    if (ECS_IS_VALUE_PAIR(term->id)) {
+        flecs_json_memberl(buf, "second");
+        ecs_strbuf_append(buf, "{\"value\":%u}", (uint32_t)ECS_TERM_REF_ID(&term->second));
+    } else if (ECS_TERM_REF_ID(&term->second) || term->second.name || term->second.id & EcsIsEntity) {
         flecs_json_memberl(buf, "second");
         flecs_json_serialize_term_ref(world, &term->second, buf);
     }

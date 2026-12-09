@@ -743,7 +743,8 @@
                 "instantiate_prefab_w_failed_script_observer",
                 "call_map_param_vector_expr",
                 "call_map_param_non_numeric_key_cast",
-                "query_value_pair_oneof_relationship"
+                "query_value_pair_oneof_relationship",
+                "query_info_value_pair_target"
             ]
         }, {
             "id": "Metrics",
