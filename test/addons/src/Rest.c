@@ -5573,3 +5573,40 @@ void Rest_shell_mv_builtin_entity(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_cache_up_trav_and_isa_same_table(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t Inheritable = ecs_entity(world, { .name = "Inheritable" });
+    ecs_add_pair(world, Inheritable, EcsOnInstantiate, EcsInherit);
+    ecs_entity_t Tv = ecs_entity(world, { .name = "Tv" });
+    ecs_add_id(world, Tv, EcsTraversable);
+    ecs_entity(world, { .name = "Bar" });
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_add_id(world, p, Inheritable);
+    ecs_entity_t c = ecs_entity(world, { .name = "c" });
+    ecs_add_pair(world, c, Tv, p);
+    ecs_entity_t e1 = ecs_entity(world, { .name = "e1" });
+    ecs_add_pair(world, e1, EcsIsA, p);
+    ecs_add_pair(world, e1, Tv, c);
+    ecs_entity_t e2 = ecs_entity(world, { .name = "e2" });
+    ecs_add_pair(world, e2, Tv, e1);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=Inheritable(up%20Tv)%2C%20%3FBar(cascade)", NULL, &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    test_assert(strstr(reply_str, "\"name\":\"c\"") != NULL);
+    test_assert(strstr(reply_str, "\"name\":\"e1\"") != NULL);
+    test_assert(strstr(reply_str, "\"name\":\"e2\"") != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

@@ -717,6 +717,7 @@ void Rest_query_cache_many_up_traversals(void);
 void Rest_delete_entity_cached_up_term_traversal_target(void);
 void Rest_shell_mv_builtin_entity(void);
 void Rest_request_commands_capture_after_server_fini(void);
+void Rest_query_cache_up_trav_and_isa_same_table(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3505,6 +3506,10 @@ bake_test_case Rest_testcases[] = {
     {
         "request_commands_capture_after_server_fini",
         Rest_request_commands_capture_after_server_fini
+    },
+    {
+        "query_cache_up_trav_and_isa_same_table",
+        Rest_query_cache_up_trav_and_isa_same_table
     }
 };
 
@@ -3989,7 +3994,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        171,
+        172,
         Rest_testcases
     },
     {
