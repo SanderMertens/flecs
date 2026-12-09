@@ -3704,3 +3704,19 @@ void Function_call_component_wo_callback(void) {
 
     ecs_fini(world);
 }
+
+void Function_fn_param_non_copyable_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "fn f(a: flecs.script.Script) -> i32 {"
+    LINE "  1"
+    LINE "}"
+    LINE "const x = f({})";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

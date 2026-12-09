@@ -105597,6 +105597,14 @@ static int flecs_script_type_function(
         var->value.type = params[i].eval_type;
         var->type_info = ecs_get_type_info(
             t->v->world, params[i].eval_type);
+        if (var->type_info &&
+            (var->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
+        {
+            flecs_script_eval_error(t->v, &params[i].node,
+                "parameter '%s' has non-copyable type '%s'", params[i].name,
+                flecs_errstr(ecs_get_path(t->v->world, params[i].eval_type)));
+            goto done;
+        }
     }
 
     if (flecs_script_type_function_exists(t, node, parent)) {
