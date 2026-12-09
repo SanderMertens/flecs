@@ -691,7 +691,8 @@
                 "shell_input_state_removed",
                 "query_and_from_component",
                 "command_schema_type_wo_kind_component",
-                "put_component_enum_constant_w_string_value"
+                "put_component_enum_constant_w_string_value",
+                "query_row_field_dont_fragment_inherit_wildcard"
             ]
         }, {
             "id": "Metrics",

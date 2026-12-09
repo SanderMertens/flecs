@@ -89110,9 +89110,8 @@ next_up:
         bool up_redo = true;
 
         if (op_ctx->self) {
-            ecs_id_t id = flecs_query_op_get_id(op, ctx);
-            if (flecs_query_sparse_select_id(op, redo, ctx, 
-                (EcsTableNotQueryable|EcsTableIsPrefab|EcsTableIsDisabled), id))
+            if (flecs_query_sparse_select(op, redo, ctx, 
+                (EcsTableNotQueryable|EcsTableIsPrefab|EcsTableIsDisabled)))
             {
                 return true;
             }

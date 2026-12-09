@@ -8159,3 +8159,76 @@ void DontFragment_any_entity_w_dont_fragment(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void DontFragment_this_self_up_pair_wildcard_inherit(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tgt);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair(world, e, Position, Tgt, {10, 20});
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Position, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(ecs_id(Position), Tgt), ecs_field_id(&it, 0));
+    test_uint(0, ecs_field_src(&it, 0));
+    Position *p = ecs_field_at(&it, Position, 0, 0);
+    test_assert(p != NULL);
+    test_int(10, p->x);
+    test_int(20, p->y);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void DontFragment_this_self_up_pair_tgt_var_inherit(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tgt);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair(world, e, Position, Tgt, {10, 20});
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Position, $t)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t t_var = ecs_query_find_var(q, "t");
+    test_assert(t_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(ecs_id(Position), Tgt), ecs_field_id(&it, 0));
+    test_uint(Tgt, ecs_iter_get_var(&it, t_var));
+    Position *p = ecs_field_at(&it, Position, 0, 0);
+    test_assert(p != NULL);
+    test_int(10, p->x);
+    test_int(20, p->y);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
