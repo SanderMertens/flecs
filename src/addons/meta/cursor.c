@@ -1637,7 +1637,7 @@ static int flecs_meta_assign_opaque_number(
             opaque->assign_uint(ptr, flecs_ito(uint64_t, value));
             return 0;
         } else if (opaque->assign_char && (value > 0) && (value < 256)) {
-            opaque->assign_char(ptr, flecs_ito(char, value));
+            opaque->assign_char(ptr, (char)value);
             return 0;
         }
 
@@ -1655,7 +1655,7 @@ static int flecs_meta_assign_opaque_number(
             opaque->assign_int(ptr, flecs_uto(int64_t, value));
             return 0;
         } else if (opaque->assign_char && (value < 256)) {
-            opaque->assign_char(ptr, flecs_uto(char, value));
+            opaque->assign_char(ptr, (char)value);
             return 0;
         }
 

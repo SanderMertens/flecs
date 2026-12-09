@@ -10058,3 +10058,43 @@ void Cursor_set_string_enum_constant_w_invalid_value_type(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_opaque_set_int_to_char_out_of_signed_range(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Opaque_char);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Opaque_char),
+        .type.as_type = ecs_id(ecs_char_t),
+        .type.assign_char = char_set
+    });
+
+    Opaque_char v = { 0 };
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(Opaque_char), &v);
+    test_int(0, ecs_meta_set_int(&cur, 200));
+    test_int((unsigned char)v.value, 200);
+
+    ecs_fini(world);
+}
+
+void Cursor_opaque_set_uint_to_char_out_of_signed_range(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Opaque_char);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Opaque_char),
+        .type.as_type = ecs_id(ecs_char_t),
+        .type.assign_char = char_set
+    });
+
+    Opaque_char v = { 0 };
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(Opaque_char), &v);
+    test_int(0, ecs_meta_set_uint(&cur, 200));
+    test_int((unsigned char)v.value, 200);
+
+    ecs_fini(world);
+}
