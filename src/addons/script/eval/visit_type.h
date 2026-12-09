@@ -53,6 +53,7 @@ typedef struct ecs_script_type_visitor_t {
     ecs_script_entity_t *reopened;
     bool for_static;
     bool for_entity;
+    bool query_loop;
 } ecs_script_type_visitor_t;
 
 int flecs_script_type_scope(

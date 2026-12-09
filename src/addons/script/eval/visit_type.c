@@ -1983,11 +1983,14 @@ static int flecs_script_type_for(
 
     bool old_for_static = t->for_static;
     bool old_for_entity = t->for_entity;
+    bool old_query_loop = t->query_loop;
     t->for_static = true;
     t->for_entity = false;
+    t->query_loop |= node->query != NULL;
     t->for_depth ++;
     int result = flecs_script_type_control_scope(t, node->scope);
     t->for_depth --;
+    t->query_loop = old_query_loop;
     t->for_static = old_for_static;
     t->for_entity = old_for_entity;
     ecs_vec_set_count_t(NULL, &t->interface_vars,
@@ -3289,13 +3292,14 @@ static int flecs_script_type_node(
     ecs_script_node_t *node,
     bool allow_type)
 {
-    if (t->fn_node && (node->kind == EcsAstAwait ||
-        node->kind == EcsAstTry || (node->kind == EcsAstConst &&
-            ((ecs_script_var_node_t*)node)->is_await)))
+    bool is_await = node->kind == EcsAstAwait || (node->kind == EcsAstConst &&
+        ((ecs_script_var_node_t*)node)->is_await);
+    if ((t->fn_node && (is_await || node->kind == EcsAstTry)) ||
+        (t->query_loop && is_await))
     {
-        flecs_script_eval_error(t->v, node,
-            "%s is not allowed in function body",
-            node->kind == EcsAstTry ? "try" : "await");
+        flecs_script_eval_error(t->v, node, "%s is not allowed in %s",
+            is_await ? "await" : "try",
+            t->fn_node ? "function body" : "query loop");
         return -1;
     }
 

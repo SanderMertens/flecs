@@ -10746,3 +10746,93 @@ void AsyncBlock_assign_mut_non_copyable_type(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_query_loop_type_deleted_while_suspended(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "scr" });
+    ecs_entity_t s2 = ecs_entity(world, { .name = "scr2" });
+
+    test_assert(ecs_script(world, {
+        .entity = s2,
+        .code = HEAD "struct P(x: string)"
+            LINE "a { P: {\"aaaaaaaaaaaaaaaaaaaaaaaa\"} }",
+        .ir = ir_enabled
+    }) != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script(world, {
+        .entity = s1,
+        .code = HEAD "using flecs.script"
+            LINE "export mut r: string = \"\""
+            LINE "query q { ?P }"
+            LINE "async {"
+            LINE "  for (e, p) in q {"
+            LINE "    r = \"{r},{p.x}\""
+            LINE "    await next_frame()"
+            LINE "  }"
+            LINE "}",
+        .ir = ir_enabled
+    }) != 0);
+    test_assert(ecs_get(world, s1, EcsScript)->error != NULL);
+    ecs_log_set_level(-1);
+
+    ecs_progress(world, 0.5f);
+
+    test_assert(ecs_script(world, {
+        .entity = s2,
+        .code = HEAD "struct Q(s: string[64])",
+        .ir = ir_enabled
+    }) != 0);
+
+    for (int i = 0; i < 10; i ++) {
+        ecs_progress(world, 0.5f);
+    }
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_error_await_var_in_query_loop(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_async_function(world, {
+        .name = "fetch",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"v", ecs_id(ecs_i32_t)}},
+        .callback = ab_fetch_callback,
+        .cancel = ab_cancel_callback
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "query q { Tag }"
+        LINE "async {"
+        LINE "  for e in q {"
+        LINE "    const v = await fetch(1)"
+        LINE "  }"
+        LINE "}", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_error_await_in_nested_loop_in_query_loop(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "using flecs.script"
+        LINE "query q { Tag }"
+        LINE "async {"
+        LINE "  for e in q {"
+        LINE "    for i in 0..2 {"
+        LINE "      await next_frame()"
+        LINE "    }"
+        LINE "  }"
+        LINE "}", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

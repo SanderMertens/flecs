@@ -1346,7 +1346,10 @@
                 "assign_non_copyable_component",
                 "error_push_non_copyable_type_to_vector",
                 "assign_type_deleted_while_suspended",
-                "assign_mut_non_copyable_type"
+                "assign_mut_non_copyable_type",
+                "query_loop_type_deleted_while_suspended",
+                "error_await_var_in_query_loop",
+                "error_await_in_nested_loop_in_query_loop"
             ]
         }, {
             "id": "Input",
