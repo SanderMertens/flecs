@@ -58292,7 +58292,7 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
             }
 
             if (constraint ? ecs_has(world, constraint, EcsStruct)
-                : ecs_has(world, e, EcsType))
+                : ecs_is_alive(world, e) && ecs_has(world, e, EcsType))
             {
                 return flecs_meta_value_set_type(world, op->type, ptr, e);
             }

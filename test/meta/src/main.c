@@ -714,6 +714,8 @@ void Cursor_value_get_type(void);
 void Cursor_value_invalid_type_name(void);
 void Cursor_value_w_value_type_name(void);
 void Cursor_value_set_null(void);
+void Cursor_value_set_not_alive_entity(void);
+void Cursor_value_set_pair(void);
 void Cursor_value_api_new(void);
 void Cursor_value_api_init(void);
 void Cursor_value_api_init_string(void);
@@ -4532,6 +4534,14 @@ bake_test_case Cursor_testcases[] = {
     {
         "value_set_null",
         Cursor_value_set_null
+    },
+    {
+        "value_set_not_alive_entity",
+        Cursor_value_set_not_alive_entity
+    },
+    {
+        "value_set_pair",
+        Cursor_value_set_pair
     },
     {
         "value_api_new",
@@ -8750,7 +8760,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        312,
+        314,
         Cursor_testcases
     },
     {

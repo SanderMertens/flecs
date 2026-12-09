@@ -741,6 +741,8 @@
                 "value_invalid_type_name",
                 "value_w_value_type_name",
                 "value_set_null",
+                "value_set_not_alive_entity",
+                "value_set_pair",
                 "value_api_new",
                 "value_api_init",
                 "value_api_init_string",

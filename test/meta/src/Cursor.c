@@ -9576,6 +9576,40 @@ void Cursor_value_set_null(void) {
     ecs_fini(world);
 }
 
+void Cursor_value_set_not_alive_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_value_t v = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_value_t), &v);
+    test_int(0, ecs_meta_set_entity(&cur, 5000));
+
+    test_uint(v.type, ecs_id(ecs_entity_t));
+    test_assert(v.ptr != NULL);
+    test_uint(*(ecs_entity_t*)v.ptr, 5000);
+
+    ecs_value_fini(world, &v);
+
+    ecs_fini(world);
+}
+
+void Cursor_value_set_pair(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_id_t pair = ecs_pair(EcsChildOf, EcsFlecs);
+
+    ecs_value_t v = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_value_t), &v);
+    test_int(0, ecs_meta_set_entity(&cur, pair));
+
+    test_uint(v.type, ecs_id(ecs_entity_t));
+    test_assert(v.ptr != NULL);
+    test_uint(*(ecs_entity_t*)v.ptr, pair);
+
+    ecs_value_fini(world, &v);
+
+    ecs_fini(world);
+}
+
 void Cursor_value_api_new(void) {
     ecs_world_t *world = ecs_init();
 
