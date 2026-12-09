@@ -665,6 +665,7 @@ void Rest_query_name_poly_observer_without_observer(void);
 void Rest_put_component_wildcard_id(void);
 void Rest_query_match_entity_w_empty_name(void);
 void Rest_call_param_type_ctor_illegal(void);
+void Rest_get_component_id_zero(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3245,6 +3246,10 @@ bake_test_case Rest_testcases[] = {
     {
         "call_param_type_ctor_illegal",
         Rest_call_param_type_ctor_illegal
+    },
+    {
+        "get_component_id_zero",
+        Rest_get_component_id_zero
     }
 };
 
@@ -3729,7 +3734,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        120,
+        121,
         Rest_testcases
     },
     {
