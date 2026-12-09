@@ -4386,7 +4386,9 @@
                 "prop_default_from_nested_struct_const_member",
                 "interface_prop_deleted_template",
                 "interface_prop_as_tag_deleted_template",
-                "prop_w_own_template_type"
+                "prop_w_own_template_type",
+                "prop_redeclared_in_nested_scope",
+                "mut_redeclared_in_with_scope"
             ]
         }, {
             "id": "TemplateVectorProp",

@@ -6345,3 +6345,43 @@ void TemplateProp_prop_w_own_template_type(void) {
 
     ecs_fini(world);
 }
+
+void TemplateProp_prop_redeclared_in_nested_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template T {"
+    LINE "  prop a: i32 = 1"
+    LINE "  e {"
+    LINE "    prop a: i32 = 2"
+    LINE "  }"
+    LINE "}"
+    LINE "T ok()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
+void TemplateProp_mut_redeclared_in_with_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    const char *expr =
+    HEAD "template T {"
+    LINE "  mut a: i32 = 1"
+    LINE "  with Foo {"
+    LINE "    mut a: i32 = 2"
+    LINE "  }"
+    LINE "}"
+    LINE "T ok()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
