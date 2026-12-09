@@ -3807,6 +3807,7 @@ void Reactivity_path_method_follows_parent_rename(void);
 void Reactivity_reactive_function_call_in_template(void);
 void Reactivity_reactive_function_call_in_for(void);
 void Reactivity_reactive_function_call_in_async_not_tracked(void);
+void Reactivity_instance_updates_after_parent_instance(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20088,6 +20089,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "reactive_function_call_in_async_not_tracked",
         Reactivity_reactive_function_call_in_async_not_tracked
+    },
+    {
+        "instance_updates_after_parent_instance",
+        Reactivity_instance_updates_after_parent_instance
     }
 };
 
@@ -25332,7 +25337,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        282,
+        283,
         Reactivity_testcases,
         1,
         Reactivity_params

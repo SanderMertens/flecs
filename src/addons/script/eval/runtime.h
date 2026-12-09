@@ -39,6 +39,8 @@ struct ecs_script_runtime_t {
      * instead of one event per update. */
     ecs_vec_t pending;
     ecs_map_t pending_index;
+    ecs_map_t pending_instances;
+    ecs_map_t pending_templates;
     int32_t pending_next;
     int32_t pending_start;
     int32_t pending_scan;

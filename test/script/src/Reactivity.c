@@ -14498,6 +14498,29 @@ static void reactivity_read_mass(
     *(ecs_f32_t*)result->ptr = m ? m->value : 0;
 }
 
+static int reactivity_dead_reads = 0;
+
+static void reactivity_read_mass_alive(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t e = *(ecs_entity_t*)argv[0].ptr;
+    ecs_entity_t mass = (ecs_entity_t)(uintptr_t)ctx->ctx;
+    if (!ecs_is_alive(ctx->world, e)) {
+        reactivity_dead_reads ++;
+        *(ecs_f32_t*)result->ptr = -1;
+        return;
+    }
+
+    ecs_function_read_has(ctx, e, mass);
+    ecs_function_read(ctx, e, mass);
+    const Mass *m = ecs_get_id(ctx->world, e, mass);
+    *(ecs_f32_t*)result->ptr = m ? m->value : 0;
+}
+
 static void reactivity_count_mass(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -15151,6 +15174,67 @@ void Reactivity_reactive_function_call_in_async_not_tracked(void) {
     ecs_progress(world, 0);
     test_int(reactivity_read_calls, 1);
     test_int(*(ecs_f32_t*)ecs_get(world, var, EcsScriptMutVar)->value.ptr, 1);
+
+    ecs_fini(world);
+}
+
+void Reactivity_instance_updates_after_parent_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass_alive,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){2});
+
+    ecs_entity_t var = ecs_mut_var(world, {
+        .name = "target",
+        .type = ecs_id(ecs_entity_t),
+        .value = &a
+    });
+    test_assert(var != 0);
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "template Inner {\n"
+            "  prop e: entity = 0\n"
+            "  Mass: {mass_of(e)}\n"
+            "}\n"
+            "template Outer {\n"
+            "  Inner inner(e: target)\n"
+            "}\n"
+            "Outer outer\n"
+    });
+
+    ecs_entity_t inner = ecs_lookup(world, "outer.inner");
+    test_assert(inner != 0);
+    test_int(((const Mass*)ecs_get_id(world, inner, mass))->value, 1);
+
+    reactivity_dead_reads = 0;
+    EcsScriptMutVar *mv = ecs_get_mut(world, var, EcsScriptMutVar);
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_delete(stage, a);
+    *(ecs_entity_t*)mv->value.ptr = b;
+    ecs_modified(stage, var, EcsScriptMutVar);
+    ecs_readonly_end(world);
+
+    test_int(reactivity_dead_reads, 0);
+    test_int(((const Mass*)ecs_get_id(world, inner, mass))->value, 2);
 
     ecs_fini(world);
 }

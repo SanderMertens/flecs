@@ -3908,7 +3908,8 @@
                 "path_method_follows_parent_rename",
                 "reactive_function_call_in_template",
                 "reactive_function_call_in_for",
-                "reactive_function_call_in_async_not_tracked"
+                "reactive_function_call_in_async_not_tracked",
+                "instance_updates_after_parent_instance"
             ]
         }, {
             "id": "ConstVar",
