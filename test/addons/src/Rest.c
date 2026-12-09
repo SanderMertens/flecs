@@ -4376,6 +4376,82 @@ void Rest_call_function_without_return_type(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_invalid_parent_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.core.Parent&value={\"value\":\"e\"}",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_get_parent(world, e) == 0);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+
+void Rest_put_component_parent_value_descendant(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t c = ecs_new_w_parent(world, e, "c");
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.core.Parent&value={\"value\":\"e.c\"}",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_get_parent(world, e) == 0);
+    test_assert(ecs_get_parent(world, c) == e);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_put_component_parent_value_0(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.core.Parent&value={\"value\":0}",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_get_parent(world, e) == 0);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 

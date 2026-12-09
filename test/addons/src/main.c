@@ -706,6 +706,9 @@ void Rest_call_function_without_return_type(void);
 void Rest_query_member_term_non_entity_value_as_var(void);
 void Rest_put_entity_wildcard_parent(void);
 void Rest_shell_script_write_wildcard_entity(void);
+void Rest_put_component_invalid_parent_value(void);
+void Rest_put_component_parent_value_descendant(void);
+void Rest_put_component_parent_value_0(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3450,6 +3453,18 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_script_write_wildcard_entity",
         Rest_shell_script_write_wildcard_entity
+    },
+    {
+        "put_component_invalid_parent_value",
+        Rest_put_component_invalid_parent_value
+    },
+    {
+        "put_component_parent_value_descendant",
+        Rest_put_component_parent_value_descendant
+    },
+    {
+        "put_component_parent_value_0",
+        Rest_put_component_parent_value_0
     }
 };
 
@@ -3934,7 +3949,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        160,
+        163,
         Rest_testcases
     },
     {
