@@ -10689,3 +10689,41 @@ void AsyncBlock_error_push_non_copyable_type_to_vector(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_type_deleted_while_suspended(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "scr" });
+    ecs_entity_t s2 = ecs_entity(world, { .name = "scr2" });
+
+    test_assert(ecs_script(world, {
+        .entity = s2,
+        .code = "struct P(x: f64)",
+        .ir = ir_enabled
+    }) != 0);
+
+    test_assert(ecs_script(world, {
+        .entity = s1,
+        .code = HEAD "using flecs.script"
+            LINE "export mut m: P = {1}"
+            LINE "async {"
+            LINE "  await next_frame()"
+            LINE "  m = {2}"
+            LINE "}",
+        .ir = ir_enabled
+    }) != 0);
+
+    ecs_progress(world, 0.5f);
+
+    test_assert(ecs_script(world, {
+        .entity = s2,
+        .code = "",
+        .ir = ir_enabled
+    }) != 0);
+
+    for (int i = 0; i < 4; i ++) {
+        ecs_progress(world, 0.5f);
+    }
+
+    ecs_fini(world);
+}

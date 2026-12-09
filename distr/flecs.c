@@ -75442,6 +75442,9 @@ int flecs_script_visit_free_node(
         ecs_vec_fini_t(a, &assign->steps, ecs_script_assign_step_t);
         flecs_expr_visit_free(script, assign->expr);
         flecs_expr_visit_free(script, assign->entity);
+        if (assign->eval_ti) {
+            flecs_type_info_release(assign->eval_ti);
+        }
         break;
     }
     case EcsAstTry:
@@ -106546,6 +106549,7 @@ static int flecs_script_type_assign(
 
     node->eval_type = target_type;
     node->eval_ti = ecs_get_type_info(v->world, target_type);
+    flecs_type_info_claim(node->eval_ti);
     node->root_type = var_type;
     return 0;
 }
@@ -116789,7 +116793,6 @@ static int flecs_expr_mutate_visit_type(
 
     node->assign->root_type = var_type;
     node->assign->eval_type = target_type;
-    node->assign->eval_ti = ecs_get_type_info(world, target_type);
 
     const EcsType *type = ecs_get(world, target_type, EcsType);
     ecs_type_kind_t kind = type ? type->kind : EcsPrimitiveType;
