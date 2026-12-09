@@ -2285,7 +2285,12 @@
                 "invalid_member_no_parent",
                 "this_member_eq_optional_any",
                 "this_written_member_eq_optional_any",
-                "invalid_member_non_entity_type"
+                "invalid_member_non_entity_type",
+                "this_member_eq_sparse",
+                "this_member_var_sparse",
+                "this_member_eq_dont_fragment",
+                "this_member_var_dont_fragment",
+                "this_member_neq_dont_fragment"
             ]
         }, {
             "id": "Toggle",

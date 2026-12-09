@@ -4216,3 +4216,205 @@ void MemberTarget_invalid_member_non_entity_type(void) {
 
     ecs_fini(world);
 }
+
+void MemberTarget_this_member_eq_sparse(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+    ecs_add_id(world, ecs_id(Movement), EcsSparse);
+
+    ecs_entity_t member = ecs_lookup(world, "Movement.value");
+    test_assert(member != 0);
+
+    /* ecs_entity_t e1 = */ ecs_insert(world, ecs_value(Movement, { Walking }));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Movement.value, Running)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(ecs_pair(member, Running), ecs_field_id(&it, 0));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void MemberTarget_this_member_var_sparse(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+    ecs_add_id(world, ecs_id(Movement), EcsSparse);
+
+    ecs_entity_t member = ecs_lookup(world, "Movement.value");
+    test_assert(member != 0);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Movement, { Walking }));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Movement.value, $x)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e1, it.entities[0]);
+        test_uint(ecs_pair(member, Walking), ecs_field_id(&it, 0));
+        test_uint(Walking, ecs_iter_get_var(&it, x_var));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(ecs_pair(member, Running), ecs_field_id(&it, 0));
+        test_uint(Running, ecs_iter_get_var(&it, x_var));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void MemberTarget_this_member_eq_dont_fragment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+    ecs_add_id(world, ecs_id(Movement), EcsDontFragment);
+
+    ecs_entity_t member = ecs_lookup(world, "Movement.value");
+    test_assert(member != 0);
+
+    /* ecs_entity_t e1 = */ ecs_insert(world, ecs_value(Movement, { Walking }));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Movement.value, Running)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(ecs_pair(member, Running), ecs_field_id(&it, 0));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void MemberTarget_this_member_var_dont_fragment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    register_types(world);
+    ecs_add_id(world, ecs_id(Movement), EcsDontFragment);
+
+    ecs_entity_t member = ecs_lookup(world, "Movement.value");
+    test_assert(member != 0);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Movement, { Walking }));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Movement.value, $x)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e1, it.entities[0]);
+        test_uint(ecs_pair(member, Walking), ecs_field_id(&it, 0));
+        test_uint(Walking, ecs_iter_get_var(&it, x_var));
+
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(ecs_pair(member, Running), ecs_field_id(&it, 0));
+        test_uint(Running, ecs_iter_get_var(&it, x_var));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void MemberTarget_this_member_neq_dont_fragment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+    ECS_TAG(world, Foo);
+
+    register_types(world);
+    ecs_add_id(world, ecs_id(Movement), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Movement, { Walking }));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Movement, { Running }));
+    ecs_entity_t e3 = ecs_insert(world, ecs_value(Movement, { Sitting }));
+    ecs_add(world, e1, Foo);
+    ecs_add(world, e2, Foo);
+    ecs_add(world, e3, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, !(Movement.value, Running)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    {
+        bool found[3] = {false};
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) {
+            for (int i = 0; i < it.count; i ++) {
+                test_assert(it.entities[i] != e2);
+                found[0] |= it.entities[i] == e1;
+                found[2] |= it.entities[i] == e3;
+            }
+        }
+        test_bool(true, found[0]);
+        test_bool(true, found[2]);
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

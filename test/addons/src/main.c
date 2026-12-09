@@ -719,6 +719,7 @@ void Rest_shell_mv_builtin_entity(void);
 void Rest_request_commands_capture_after_server_fini(void);
 void Rest_query_cache_up_trav_and_isa_same_table(void);
 void Rest_put_component_parent_without_value(void);
+void Rest_query_member_term_sparse_component(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3515,6 +3516,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_parent_without_value",
         Rest_put_component_parent_without_value
+    },
+    {
+        "query_member_term_sparse_component",
+        Rest_query_member_term_sparse_component
     }
 };
 
@@ -3999,7 +4004,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        173,
+        174,
         Rest_testcases
     },
     {
