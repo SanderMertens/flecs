@@ -3581,6 +3581,7 @@ void Query_query_stmt_in_interpolated_string_w_traversal(void);
 void Query_self_up_traversal(void);
 void Query_var_set_to_wildcard_matches_non_fragmenting_target(void);
 void Query_auto_override_term_cached_table_delete(void);
+void Query_not_toggle_term_cached_table_delete(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
@@ -19161,6 +19162,10 @@ bake_test_case Query_testcases[] = {
     {
         "auto_override_term_cached_table_delete",
         Query_auto_override_term_cached_table_delete
+    },
+    {
+        "not_toggle_term_cached_table_delete",
+        Query_not_toggle_term_cached_table_delete
     }
 };
 
@@ -25168,7 +25173,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        58,
+        59,
         Query_testcases,
         1,
         Query_params

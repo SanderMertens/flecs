@@ -1538,3 +1538,37 @@ void Query_auto_override_term_cached_table_delete(void) {
 
     ecs_fini(world);
 }
+
+void Query_not_toggle_term_cached_table_delete(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tgl);
+    ECS_TAG(world, Bar);
+    ecs_add_id(world, Tgl, EcsCanToggle);
+
+    ecs_entity_t w = ecs_entity(world, { .name = "w" });
+    ecs_entity_t q = ecs_entity(world, { .name = "q" });
+
+    test_assert(ecs_script(world, {
+        .entity = w,
+        .code =
+            HEAD "TagA {}"
+            LINE "a {"
+            LINE "  TagA"
+            LINE "  Tgl"
+            LINE "}"
+            LINE "TagB {}"
+            LINE "b {"
+            LINE "  TagB"
+            LINE "}"
+    }) != 0);
+
+    test_assert(ecs_script(world, {
+        .entity = q,
+        .code = "query q { !Tgl, ?Bar(cascade) }"
+    }) != 0);
+
+    test_assert(ecs_script(world, { .entity = w, .code = "" }) != 0);
+
+    ecs_fini(world);
+}

@@ -80257,6 +80257,12 @@ ecs_query_cache_t* flecs_query_cache_init(
          * in the descriptor, so use the terms array from the query. */
         ecs_os_memcpy_n(observer_desc.query.terms, q->terms, 
             ecs_term_t, q->term_count);
+        for (int32_t i = 0; i < q->term_count; i ++) {
+            ecs_term_t *term = &observer_desc.query.terms[i];
+            if ((term->flags_ & EcsTermIsToggle) && term->oper == EcsNot) {
+                term->oper = EcsOptional;
+            }
+        }
         observer_desc.query.expr = NULL; /* Already parsed */
         observer_desc.query.flags |= EcsQueryTableOnly;
 
