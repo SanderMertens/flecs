@@ -15161,9 +15161,15 @@ void Expr_cast_float_const_to_int_saturate(void) {
     ecs_fini(world);
 }
 
-void Expr_cast_int_literal_to_int_limits(void) {
-    test_quarantine("8 Dec 2026");
+#if UINTPTR_MAX == UINT32_MAX
+#define PTR_MAX_LITERALS "2147483647, 4294967295"
+#define PTR_MIN_LITERAL "-2147483648"
+#else
+#define PTR_MAX_LITERALS "9223372036854775807, 18446744073709551615"
+#define PTR_MIN_LITERAL "-9223372036854775808"
+#endif
 
+void Expr_cast_int_literal_to_int_limits(void) {
     ecs_world_t *world = ecs_init();
 
     typedef struct {
@@ -15200,7 +15206,7 @@ void Expr_cast_int_literal_to_int_limits(void) {
     const char *ptr = ecs_expr_run(world,
         "{127, 32767, 2147483647, 9223372036854775807, "
         "255, 65535, 4294967295, 18446744073709551615, "
-        "9223372036854775807, 18446744073709551615}",
+        PTR_MAX_LITERALS "}",
         &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
     test_assert(ptr != NULL);
     test_assert(!ptr[0]);
@@ -15213,12 +15219,12 @@ void Expr_cast_int_literal_to_int_limits(void) {
     test_uint(v.u16, UINT16_MAX);
     test_uint(v.u32, UINT32_MAX);
     test_uint(v.u64, UINT64_MAX);
-    test_int(v.iptr, INT64_MAX);
-    test_uint(v.uptr, UINT64_MAX);
+    test_int(v.iptr, INTPTR_MAX);
+    test_uint(v.uptr, UINTPTR_MAX);
 
     ptr = ecs_expr_run(world,
         "{-128, -32768, -2147483648, -9223372036854775808, "
-        "0, 0, 0, 0, -9223372036854775808, 0}",
+        "0, 0, 0, 0, " PTR_MIN_LITERAL ", 0}",
         &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
     test_assert(ptr != NULL);
     test_assert(!ptr[0]);
@@ -15231,7 +15237,7 @@ void Expr_cast_int_literal_to_int_limits(void) {
     test_uint(v.u16, 0);
     test_uint(v.u32, 0);
     test_uint(v.u64, 0);
-    test_int(v.iptr, INT64_MIN);
+    test_int(v.iptr, INTPTR_MIN);
     test_uint(v.uptr, 0);
 
     ecs_fini(world);
