@@ -61,7 +61,7 @@ char* flecs_script_ptr_to_expr_precise(
     bool positional)
 {
     return flecs_ptr_to_str(world, type, ptr,
-        positional ? EcsMetaExprPrecisePositional : EcsMetaExprPrecise);
+        positional ? EcsMetaExprPositional : EcsMetaExpr);
 }
 
 char* ecs_ptr_to_expr(

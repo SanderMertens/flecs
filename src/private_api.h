@@ -231,6 +231,11 @@ void flecs_json_append_escaped_ch(
     ecs_strbuf_t *buf,
     char ch);
 
+void flecs_strbuf_appendflt32(
+    ecs_strbuf_t *buf,
+    float v,
+    char nan_delim);
+
 /* Test whether entity name is an entity id (starts with a #). */
 bool flecs_name_is_id(
     const char *name);

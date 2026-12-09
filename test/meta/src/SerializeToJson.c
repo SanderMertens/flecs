@@ -511,7 +511,7 @@ void SerializeToJson_struct_double_large(void) {
         T value = {1.9885e30};
         char *expr = ecs_ptr_to_json(world, t, &value);
         test_assert(expr != NULL);
-        test_str(expr, "{\"x\":\"1.98849999999e30\"}");
+        test_str(expr, "{\"x\":\"1.9885e30\"}");
         ecs_os_free(expr);
     }
 
@@ -2998,4 +2998,161 @@ void SerializeToJson_pretty_scalar(void) {
 
 void SerializeToJson_pretty_null(void) {
     test_assert(ecs_json_pretty(NULL) == NULL);
+}
+
+void SerializeToJson_struct_float_shortest(void) {
+    typedef struct {
+        ecs_f32_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    {
+        T value = {0.2f};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":0.2}");
+        ecs_os_free(json);
+    }
+    {
+        T value = {6.8f};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":6.8}");
+        ecs_os_free(json);
+    }
+    {
+        T value = {5.6f};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":5.6}");
+        ecs_os_free(json);
+    }
+    {
+        T value = {16777216.0f};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":16777216}");
+        ecs_os_free(json);
+    }
+    {
+        T value = {3.4028235e38f};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":\"3.4028235e38\"}");
+        ecs_os_free(json);
+    }
+    {
+        T value = {1e-45f};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":\"1e-45\"}");
+        ecs_os_free(json);
+    }
+
+    ecs_fini(world);
+}
+
+void SerializeToJson_struct_double_shortest(void) {
+    typedef struct {
+        ecs_f64_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"x", ecs_id(ecs_f64_t)}
+        }
+    });
+
+    {
+        T value = {0.1};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":0.1}");
+        ecs_os_free(json);
+    }
+    {
+        volatile double a = 0.1, b = 0.2;
+        T value = {a + b};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":0.30000000000000004}");
+        ecs_os_free(json);
+    }
+    {
+        T value = {1e-20};
+        char *json = ecs_ptr_to_json(world, t, &value);
+        test_str(json, "{\"x\":\"1e-20\"}");
+        ecs_os_free(json);
+    }
+
+    ecs_fini(world);
+}
+
+void SerializeToJson_struct_float_roundtrip(void) {
+    typedef struct {
+        ecs_f32_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    uint32_t i;
+    for (i = 1; i < 0x7F800000; i += 104729) {
+        uint32_t bits[2] = { i, i | 0x80000000 };
+        int j;
+        for (j = 0; j < 2; j ++) {
+            T value, out = {0};
+            memcpy(&value.x, &bits[j], sizeof(float));
+            char *json = ecs_ptr_to_json(world, t, &value);
+            test_assert(json != NULL);
+            const char *ptr = ecs_ptr_from_json(world, t, &out, json, NULL);
+            test_assert(ptr != NULL);
+            test_assert(!memcmp(&value.x, &out.x, sizeof(float)));
+            ecs_os_free(json);
+        }
+    }
+
+    ecs_fini(world);
+}
+
+void SerializeToJson_struct_double_roundtrip(void) {
+    typedef struct {
+        ecs_f64_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"x", ecs_id(ecs_f64_t)}
+        }
+    });
+
+    uint64_t i;
+    for (i = 1; i < 0x7FF0000000000000; i += 0x0000DEADBEEF1234) {
+        uint64_t bits[2] = { i, i | 0x8000000000000000 };
+        int j;
+        for (j = 0; j < 2; j ++) {
+            T value, out = {0};
+            memcpy(&value.x, &bits[j], sizeof(double));
+            char *json = ecs_ptr_to_json(world, t, &value);
+            test_assert(json != NULL);
+            const char *ptr = ecs_ptr_from_json(world, t, &out, json, NULL);
+            test_assert(ptr != NULL);
+            test_assert(!memcmp(&value.x, &out.x, sizeof(double)));
+            ecs_os_free(json);
+        }
+    }
+
+    ecs_fini(world);
 }

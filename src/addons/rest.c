@@ -1265,7 +1265,11 @@ static void flecs_rest_array_append_(
     for (i = t + 1; i <= (t + ECS_STAT_WINDOW); i ++) {
         int32_t index = i % ECS_STAT_WINDOW;
         ecs_strbuf_list_next(reply);
-        ecs_strbuf_appendflt(reply, (double)values[index], '"');
+        if (sizeof(ecs_float_t) == sizeof(float)) {
+            flecs_strbuf_appendflt32(reply, (float)values[index], '"');
+        } else {
+            ecs_strbuf_appendflt(reply, (double)values[index], '"');
+        }
     }
 
     ecs_strbuf_list_pop(reply, "]");

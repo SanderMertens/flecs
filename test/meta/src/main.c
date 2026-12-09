@@ -955,6 +955,10 @@ void SerializeToJson_struct_double_nan(void);
 void SerializeToJson_struct_double_inf(void);
 void SerializeToJson_struct_double_large(void);
 void SerializeToJson_struct_double_large_e(void);
+void SerializeToJson_struct_float_shortest(void);
+void SerializeToJson_struct_double_shortest(void);
+void SerializeToJson_struct_float_roundtrip(void);
+void SerializeToJson_struct_double_roundtrip(void);
 void SerializeToJson_struct_enum(void);
 void SerializeToJson_struct_bitmask(void);
 void SerializeToJson_struct_i32_i32(void);
@@ -5420,6 +5424,22 @@ bake_test_case SerializeToJson_testcases[] = {
         SerializeToJson_struct_double_large_e
     },
     {
+        "struct_float_shortest",
+        SerializeToJson_struct_float_shortest
+    },
+    {
+        "struct_double_shortest",
+        SerializeToJson_struct_double_shortest
+    },
+    {
+        "struct_float_roundtrip",
+        SerializeToJson_struct_float_roundtrip
+    },
+    {
+        "struct_double_roundtrip",
+        SerializeToJson_struct_double_roundtrip
+    },
+    {
         "struct_enum",
         SerializeToJson_struct_enum
     },
@@ -8424,7 +8444,7 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        103,
+        107,
         SerializeToJson_testcases
     },
     {

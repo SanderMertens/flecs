@@ -66,7 +66,7 @@ static int flecs_meta_ser_scalar(
         ecs_strbuf_appendint(str, *(const int64_t*)ptr);
         break;
     case EcsOpF32:
-        ecs_strbuf_appendflt(str, (double)*(const float*)ptr, 0);
+        flecs_strbuf_appendflt32(str, *(const float*)ptr, 0);
         break;
     case EcsOpF64:
         ecs_strbuf_appendflt(str, *(const double*)ptr, 0);

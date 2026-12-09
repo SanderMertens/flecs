@@ -105,6 +105,12 @@ void Strbuf_append_nan_delim(void);
 void Strbuf_append_inf_delim(void);
 void Strbuf_append_int64_min(void);
 void Strbuf_append_flt_2_pow_63(void);
+void Strbuf_append_flt_shortest(void);
+void Strbuf_append_flt_small(void);
+void Strbuf_append_flt_large(void);
+void Strbuf_append_flt_negative(void);
+void Strbuf_append_flt_negative_zero(void);
+void Strbuf_append_flt_exp_delim(void);
 void Strbuf_grow_alloc_fails(void);
 void Strbuf_grow_past_1gb(void);
 
@@ -481,6 +487,30 @@ bake_test_case Strbuf_testcases[] = {
         Strbuf_append_flt_2_pow_63
     },
     {
+        "append_flt_shortest",
+        Strbuf_append_flt_shortest
+    },
+    {
+        "append_flt_small",
+        Strbuf_append_flt_small
+    },
+    {
+        "append_flt_large",
+        Strbuf_append_flt_large
+    },
+    {
+        "append_flt_negative",
+        Strbuf_append_flt_negative
+    },
+    {
+        "append_flt_negative_zero",
+        Strbuf_append_flt_negative_zero
+    },
+    {
+        "append_flt_exp_delim",
+        Strbuf_append_flt_exp_delim
+    },
+    {
         "grow_alloc_fails",
         Strbuf_grow_alloc_fails
     },
@@ -527,7 +557,7 @@ static bake_test_suite suites[] = {
         "Strbuf",
         Strbuf_setup,
         NULL,
-        40,
+        46,
         Strbuf_testcases
     },
     {

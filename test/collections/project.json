@@ -114,6 +114,12 @@
                 "append_inf_delim",
                 "append_int64_min",
                 "append_flt_2_pow_63",
+                "append_flt_shortest",
+                "append_flt_small",
+                "append_flt_large",
+                "append_flt_negative",
+                "append_flt_negative_zero",
+                "append_flt_exp_delim",
                 "grow_alloc_fails",
                 "grow_past_1gb"
             ]

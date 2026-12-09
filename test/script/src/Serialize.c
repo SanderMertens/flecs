@@ -2864,3 +2864,146 @@ void Serialize_string_w_curly_brace_not_escaped(void) {
 
     ecs_fini(world);
 }
+
+void Serialize_float_shortest(void) {
+    typedef struct {
+        ecs_f32_t x, y, z;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)},
+            {"z", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    {
+    T value = {60, 0.2f, 60};
+    char *expr = ecs_ptr_to_expr(world, t, &value);
+    test_assert(expr != NULL);
+    test_str(expr, "{x: 60, y: 0.2, z: 60}");
+    ecs_os_free(expr);
+    }
+
+    {
+    T value = {6.8f, 2.4f, 5.6f};
+    char *expr = ecs_ptr_to_expr(world, t, &value);
+    test_assert(expr != NULL);
+    test_str(expr, "{x: 6.8, y: 2.4, z: 5.6}");
+    ecs_os_free(expr);
+    }
+
+    {
+    T value = {-0.1f, 1e-7f, 3.4028235e38f};
+    char *expr = ecs_ptr_to_expr(world, t, &value);
+    test_assert(expr != NULL);
+    test_str(expr, "{x: -0.1, y: 0.0000001, z: 3.4028235e38}");
+    ecs_os_free(expr);
+    }
+
+    {
+    T value = {0.2f, 6.8f, 1e-45f};
+    char *expr = ecs_ptr_to_str(world, t, &value);
+    test_assert(expr != NULL);
+    test_str(expr, "{x: 0.2, y: 6.8, z: 1e-45}");
+    ecs_os_free(expr);
+    }
+
+    ecs_fini(world);
+}
+
+void Serialize_double_shortest(void) {
+    ecs_world_t *world = ecs_init();
+
+    {
+    ecs_f64_t value = 0.1;
+    char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f64_t), &value);
+    test_assert(expr != NULL);
+    test_str(expr, "0.1");
+    ecs_os_free(expr);
+    }
+
+    {
+    volatile ecs_f64_t a = 0.1, b = 0.2;
+    ecs_f64_t value = a + b;
+    char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f64_t), &value);
+    test_assert(expr != NULL);
+    test_str(expr, "0.30000000000000004");
+    ecs_os_free(expr);
+    }
+
+    {
+    ecs_f64_t value = (ecs_f64_t)0.2f;
+    char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f64_t), &value);
+    test_assert(expr != NULL);
+    test_str(expr, "0.20000000298023224");
+    ecs_os_free(expr);
+    }
+
+    {
+    ecs_f64_t value = 1e-20;
+    char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f64_t), &value);
+    test_assert(expr != NULL);
+    test_str(expr, "1e-20");
+    ecs_os_free(expr);
+    }
+
+    {
+    ecs_f64_t value = 1e21;
+    char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f64_t), &value);
+    test_assert(expr != NULL);
+    test_str(expr, "1e21");
+    ecs_os_free(expr);
+    }
+
+    ecs_fini(world);
+}
+
+void Serialize_float_roundtrip(void) {
+    ecs_world_t *world = ecs_init();
+
+    uint32_t i;
+    for (i = 1; i < 0x7F800000; i += 104729) {
+        uint32_t bits[2] = { i, i | 0x80000000 };
+        int j;
+        for (j = 0; j < 2; j ++) {
+            ecs_f32_t value, out = 0;
+            memcpy(&value, &bits[j], sizeof(float));
+            char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f32_t), &value);
+            test_assert(expr != NULL);
+            const char *ptr = ecs_expr_run(
+                world, expr, &ecs_value_ptr(ecs_f32_t, &out), NULL);
+            test_assert(ptr != NULL);
+            test_assert(!memcmp(&value, &out, sizeof(float)));
+            ecs_os_free(expr);
+        }
+    }
+
+    ecs_fini(world);
+}
+
+void Serialize_double_roundtrip(void) {
+    ecs_world_t *world = ecs_init();
+
+    uint64_t i;
+    for (i = 1; i < 0x7FF0000000000000; i += 0x0000DEADBEEF1234) {
+        uint64_t bits[2] = { i, i | 0x8000000000000000 };
+        int j;
+        for (j = 0; j < 2; j ++) {
+            ecs_f64_t value, out = 0;
+            memcpy(&value, &bits[j], sizeof(double));
+            char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_f64_t), &value);
+            test_assert(expr != NULL);
+            const char *ptr = ecs_expr_run(
+                world, expr, &ecs_value_ptr(ecs_f64_t, &out), NULL);
+            test_assert(ptr != NULL);
+            test_assert(!memcmp(&value, &out, sizeof(double)));
+            ecs_os_free(expr);
+        }
+    }
+
+    ecs_fini(world);
+}

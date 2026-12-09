@@ -2569,6 +2569,7 @@ void Expr_vector_add_struct_struct_const_vars(void);
 void Expr_vector_shift_struct_int(void);
 void Expr_vector_add_struct_incompatible_struct(void);
 void Expr_interpolate_string_w_i32_var(void);
+void Expr_interpolate_string_w_f32_struct_var(void);
 void Expr_interpolate_string_w_string_var(void);
 void Expr_interpolate_string_w_null_string_var(void);
 void Expr_interpolate_string_w_null_string_member(void);
@@ -2861,6 +2862,10 @@ void Serialize_float_nan(void);
 void Serialize_float_inf(void);
 void Serialize_double_nan(void);
 void Serialize_double_inf(void);
+void Serialize_float_shortest(void);
+void Serialize_double_shortest(void);
+void Serialize_float_roundtrip(void);
+void Serialize_double_roundtrip(void);
 void Serialize_struct_enum(void);
 void Serialize_struct_bitmask(void);
 void Serialize_struct_i32(void);
@@ -15235,6 +15240,10 @@ bake_test_case Expr_testcases[] = {
         Expr_interpolate_string_w_i32_var
     },
     {
+        "interpolate_string_w_f32_struct_var",
+        Expr_interpolate_string_w_f32_struct_var
+    },
+    {
         "interpolate_string_w_string_var",
         Expr_interpolate_string_w_string_var
     },
@@ -16382,6 +16391,22 @@ bake_test_case Serialize_testcases[] = {
     {
         "double_inf",
         Serialize_double_inf
+    },
+    {
+        "float_shortest",
+        Serialize_float_shortest
+    },
+    {
+        "double_shortest",
+        Serialize_double_shortest
+    },
+    {
+        "float_roundtrip",
+        Serialize_float_roundtrip
+    },
+    {
+        "double_roundtrip",
+        Serialize_double_roundtrip
     },
     {
         "struct_enum",
@@ -25375,7 +25400,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        489,
+        490,
         Expr_testcases,
         2,
         Expr_params
@@ -25400,7 +25425,7 @@ static bake_test_suite suites[] = {
         "Serialize",
         NULL,
         NULL,
-        93,
+        97,
         Serialize_testcases
     },
     {

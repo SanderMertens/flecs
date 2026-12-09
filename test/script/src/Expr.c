@@ -14717,3 +14717,33 @@ void Expr_null_string_member_eq_neq(void) {
 
     ecs_fini(world);
 }
+
+void Expr_interpolate_string_w_f32_struct_var(void) {
+    typedef struct {
+        ecs_f32_t x, y;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+
+    ecs_script_var_t *v = ecs_script_vars_define_id(vars, "foo", t);
+    test_assert(v != NULL);
+    *(T*)v->value.ptr = (T){0.2f, 6.8f};
+
+    char *result = ecs_script_string_interpolate(world, "$foo {$foo}", vars);
+    test_assert(result != NULL);
+    test_str(result, "{x: 0.2, y: 6.8} {x: 0.2, y: 6.8}");
+    ecs_os_free(result);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}

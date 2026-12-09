@@ -21,45 +21,6 @@ static int flecs_meta_write_forward(
     ecs_strbuf_t *str,
     flecs_meta_format_t format);
 
-#if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wfloat-equal"
-#endif
-
-static void flecs_meta_flt_to_str(
-    char *buf,
-    int32_t size,
-    double value,
-    bool is_f32)
-{
-    if (value == 0) {
-        ecs_os_strcpy(buf, "0");
-        return;
-    }
-
-    int32_t precision = is_f32 ? 6 : 15;
-    int32_t max_precision = is_f32 ? 9 : 17;
-
-    for (; precision < max_precision; precision ++) {
-        ecs_os_snprintf(buf, size, "%.*g", precision, value);
-        if (is_f32) {
-            if ((float)strtod(buf, NULL) == (float)value) {
-                return;
-            }
-        } else {
-            if (strtod(buf, NULL) == value) {
-                return;
-            }
-        }
-    }
-
-    ecs_os_snprintf(buf, size, "%.*g", max_precision, value);
-}
-
-#if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
-#pragma GCC diagnostic pop
-#endif
-
 static void flecs_meta_write_member(
     ecs_strbuf_t *str,
     const char *name,
@@ -72,9 +33,7 @@ static void flecs_meta_write_member(
     }
 #endif
     ecs_strbuf_list_next(str);
-    if (format != EcsMetaExprPositional &&
-        format != EcsMetaExprPrecisePositional)
-    {
+    if (format != EcsMetaExprPositional) {
         ecs_strbuf_append(str, "%s: ", name);
     }
 }
@@ -387,26 +346,16 @@ static int flecs_meta_write_primitive(
             return 0;
         }
         case EcsOpF32:
+            flecs_strbuf_appendflt32(str, *(const float*)ptr, '"');
+            return 0;
         case EcsOpF64:
-            ecs_strbuf_appendflt(str, kind == EcsOpF32
-                ? (double)*(const float*)ptr : *(const double*)ptr, '"');
+            ecs_strbuf_appendflt(str, *(const double*)ptr, '"');
             return 0;
         default:
             break;
         }
     }
 #endif
-    if ((format == EcsMetaExprPrecise || format == EcsMetaExprPrecisePositional)
-        && (kind == EcsOpF32 || kind == EcsOpF64))
-    {
-        char buf[32];
-        bool is_f32 = kind == EcsOpF32;
-        flecs_meta_flt_to_str(buf, 32, is_f32
-            ? (double)*(const float*)ptr : *(const double*)ptr, is_f32);
-        ecs_strbuf_appendstr(str, buf);
-        return 0;
-    }
-
     if (kind <= EcsOpPrimitive || kind > EcsMetaTypeOpKindLast) {
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }

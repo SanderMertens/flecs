@@ -2853,7 +2853,7 @@ void Edit_set_f32_small_exponent(void) {
 
     test_str(result,
         HEAD "foo {"
-        LINE "  Position: {1e-07, 1.5}"
+        LINE "  Position: {0.0000001, 1.5}"
         LINE "}");
 
     ecs_os_free(result);

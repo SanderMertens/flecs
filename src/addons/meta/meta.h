@@ -46,10 +46,8 @@ int flecs_value_blit_u64(
 typedef enum flecs_meta_format_t {
     EcsMetaStr,
     EcsMetaExpr,
-    EcsMetaExprPrecise,
     EcsMetaJson,
-    EcsMetaExprPositional,
-    EcsMetaExprPrecisePositional
+    EcsMetaExprPositional
 } flecs_meta_format_t;
 
 int flecs_meta_serialize(
