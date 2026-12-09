@@ -1502,13 +1502,9 @@ static int flecs_expr_mutate_action(
 
     switch(node->kind) {
     case EcsExprMutatePush:
-        for (i = 0; i < c->arg_count; i ++) {
-            flecs_value_vec_splice(elem_ti, vec, count + i, count + i,
-                c->args[i].ptr, 1);
-        }
-        break;
     case EcsExprMutateInsert: {
-        int64_t index = *(int64_t*)c->args[0].ptr;
+        int32_t first = node->kind == EcsExprMutateInsert;
+        int64_t index = first ? *(int64_t*)c->args[0].ptr : count;
         if (index < 0 || index > count) {
             flecs_expr_visit_error(c->script, node,
                 "cannot insert at index %" PRId64 " in vector '%s' with "
@@ -1516,10 +1512,16 @@ static int flecs_expr_mutate_action(
             return -1;
         }
 
-        for (i = 1; i < c->arg_count; i ++) {
-            int32_t at = (int32_t)index + i - 1;
-            flecs_value_vec_splice(elem_ti, vec, at, at, c->args[i].ptr, 1);
+        ecs_vec_t tmp = {0};
+        for (i = first; i < c->arg_count; i ++) {
+            flecs_value_vec_splice(elem_ti, &tmp, i - first, i - first,
+                c->args[i].ptr, 1);
         }
+
+        flecs_value_vec_splice(elem_ti, vec, (int32_t)index, (int32_t)index,
+            ecs_vec_first(&tmp), ecs_vec_count(&tmp));
+        flecs_value_vec_splice(elem_ti, &tmp, 0, ecs_vec_count(&tmp), NULL, 0);
+        ecs_vec_fini(NULL, &tmp, size);
         break;
     }
     case EcsExprMutatePop:

@@ -2902,7 +2902,9 @@
                 "error_nested_right_operand_binary_chain_depth",
                 "error_vector_expr_to_map_output",
                 "map_var_enum_key_to_int_key_map",
-                "map_var_int_key_to_enum_key_map"
+                "map_var_int_key_to_enum_key_map",
+                "push_args_alias_vector",
+                "insert_args_alias_vector"
             ]
         }, {
             "id": "ExprAst",
