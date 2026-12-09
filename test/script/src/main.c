@@ -4584,6 +4584,8 @@ void Command_emit(void);
 void Command_emit_value(void);
 void Command_emit_value_no_type(void);
 void Command_add_remove(void);
+void Command_add_childof_cycle(void);
+void Command_add_isa_cycle(void);
 void Command_new(void);
 void Command_new_in_scope(void);
 void Command_new_existing(void);
@@ -23044,6 +23046,14 @@ bake_test_case Command_testcases[] = {
         Command_add_remove
     },
     {
+        "add_childof_cycle",
+        Command_add_childof_cycle
+    },
+    {
+        "add_isa_cycle",
+        Command_add_isa_cycle
+    },
+    {
         "new",
         Command_new
     },
@@ -25213,7 +25223,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        159,
+        161,
         Command_testcases
     },
     {

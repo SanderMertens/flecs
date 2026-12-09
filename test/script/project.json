@@ -4738,6 +4738,8 @@
                 "emit_value",
                 "emit_value_no_type",
                 "add_remove",
+                "add_childof_cycle",
+                "add_isa_cycle",
                 "new",
                 "new_in_scope",
                 "new_existing",

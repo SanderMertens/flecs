@@ -5080,3 +5080,35 @@ void Rest_query_not_scope_this_entity_then_this_term(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_shell_add_childof_cycle(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", path,
+        "add e (flecs.core.ChildOf, e)", &reply);
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(!ecs_has_pair(world, e, EcsChildOf, e));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
