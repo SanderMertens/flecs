@@ -687,6 +687,7 @@ void Rest_shell_result_type_deleted_in_batch(void);
 void Rest_query_toggle_after_this_entity_var(void);
 void Rest_query_this_entity_src_up_cached(void);
 void Rest_put_component_value_member_dtor_illegal(void);
+void Rest_put_component_isa_parent_prefab(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3355,6 +3356,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_value_member_dtor_illegal",
         Rest_put_component_value_member_dtor_illegal
+    },
+    {
+        "put_component_isa_parent_prefab",
+        Rest_put_component_isa_parent_prefab
     }
 };
 
@@ -3839,7 +3844,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        142,
+        143,
         Rest_testcases
     },
     {

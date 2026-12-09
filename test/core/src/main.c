@@ -2197,6 +2197,7 @@ void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void);
 void Pairs_add_traversable_pair_cycle(void);
 void Pairs_id_creates_cycle_isa(void);
 void Pairs_id_creates_cycle_traversable(void);
+void Pairs_id_creates_cycle_isa_ancestor(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -12509,6 +12510,10 @@ bake_test_case Pairs_testcases[] = {
     {
         "id_creates_cycle_traversable",
         Pairs_id_creates_cycle_traversable
+    },
+    {
+        "id_creates_cycle_isa_ancestor",
+        Pairs_id_creates_cycle_isa_ancestor
     }
 };
 
@@ -19485,7 +19490,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        171,
+        172,
         Pairs_testcases
     },
     {

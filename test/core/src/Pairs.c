@@ -4474,3 +4474,20 @@ void Pairs_id_creates_cycle_traversable(void) {
 
     ecs_fini(world);
 }
+
+void Pairs_id_creates_cycle_isa_ancestor(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_entity_t d = ecs_new_w_pair(world, EcsChildOf, c);
+    ecs_entity_t q = ecs_new_w_id(world, EcsPrefab);
+
+    test_bool(true, flecs_id_creates_cycle(world, c, ecs_isa(p)));
+    test_bool(true, flecs_id_creates_cycle(world, d, ecs_isa(p)));
+    test_bool(true, flecs_id_creates_cycle(world, d, ecs_isa(c)));
+    test_bool(false, flecs_id_creates_cycle(world, p, ecs_isa(c)));
+    test_bool(false, flecs_id_creates_cycle(world, c, ecs_isa(q)));
+
+    ecs_fini(world);
+}
