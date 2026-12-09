@@ -28905,6 +28905,11 @@ static bool flecs_rest_put_component(
     bool locked = valid && id == ecs_id(EcsComponent) &&
         flecs_component_layout_locked(world, e, ptr);
     char *err = NULL;
+    if (valid && id == ecs_id(EcsParent)) {
+        ecs_entity_t parent = ((EcsParent*)ptr)->value;
+        valid = parent && ecs_is_alive(world, parent) &&
+            !flecs_id_creates_cycle(world, e, ecs_childof(parent));
+    }
     if (valid && !locked) {
         ecs_log_start_capture(false);
         ecs_set_id(world, e, id, flecs_ito(size_t, ti->size), ptr);
