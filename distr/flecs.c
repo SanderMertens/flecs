@@ -116582,6 +116582,14 @@ static int flecs_expr_iterate_visit_type(
 
     node->elem_ti = ecs_get_type_info(world, node->elem_type);
 
+    if ((kind == EcsExprIterateFilter || kind >= EcsExprIterateFirst) &&
+        (node->elem_ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
+    {
+        flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
+            flecs_errstr(ecs_get_path(world, node->elem_type)));
+        goto error;
+    }
+
     if (kind == EcsExprIterateMapValues &&
         node->collection_kind != EcsMapType)
     {

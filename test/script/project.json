@@ -2926,7 +2926,8 @@
                 "error_slice_non_copyable_member_elements",
                 "error_vector_concat_result_too_large",
                 "has_on_custom_entity_primitive",
-                "has_on_custom_id_primitive"
+                "has_on_custom_id_primitive",
+                "error_collection_method_non_copyable_elements"
             ]
         }, {
             "id": "ExprAst",
