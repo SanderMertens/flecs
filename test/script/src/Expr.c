@@ -15428,8 +15428,6 @@ void Expr_math_vector_var_arg(void) {
 }
 
 void Expr_math_vector_type_arg(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
 #ifdef FLECS_SCRIPT_MATH
