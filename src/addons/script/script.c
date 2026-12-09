@@ -16,6 +16,7 @@ ECS_COMPONENT_DECLARE(EcsScriptFunction);
 ECS_COMPONENT_DECLARE(EcsScriptMethod);
 ECS_DECLARE(EcsScriptVectorType);
 ECS_DECLARE(EcsScriptIncludedBy);
+ECS_DECLARE(EcsScriptReconcileDelete);
 
 static void flecs_script_undo_fini(
     ecs_vec_t *undo)
@@ -659,6 +660,7 @@ static int flecs_script_update_impl(
     ecs_vec_init_t(NULL, &prev_includes, ecs_entity_t, 0);
     if (!instance) {
         flecs_script_includes_get(world, e, &prev_includes);
+        flecs_script_reconcile_cycle_push(world);
     }
 
     /* Parse the new version before anything in the world is deleted, so a
@@ -672,10 +674,27 @@ static int flecs_script_update_impl(
         }
     }
 
+    ecs_script_impl_t *prev_impl = NULL;
+    if (!instance) {
+        const EcsScript *cur = ecs_get(world, e, EcsScript);
+        if (cur && cur->script && !cur->template_) {
+            ecs_script_impl_t *cur_impl = flecs_script_impl(cur->script);
+            if (cur_impl->entity == e && cur_impl->compiled &&
+                !cur_impl->evaluating)
+            {
+                prev_impl = cur_impl;
+                prev_impl->refcount ++;
+            }
+        }
+    }
+
     const char *name = ecs_get_name(world, e);
     if (flecs_script_update_parse(
         world, e, instance, code, preparsed, push_undo))
     {
+        if (prev_impl) {
+            ecs_script_free(&prev_impl->pub);
+        }
         result = -1;
         goto done;
     }
@@ -686,10 +705,17 @@ static int flecs_script_update_impl(
         flecs_script_mut_vars_save(world, e);
     }
 
-    ecs_script_clear(world, e, instance);
+    ecs_script_reconcile_t *plan = NULL;
+    if (prev_impl) {
+        const EcsScript *cur = ecs_get(world, e, EcsScript);
+        plan = flecs_script_reconcile_begin(world, e, prev_impl,
+            flecs_script_impl(cur->script));
+    } else {
+        ecs_script_clear(world, e, instance);
+    }
 
 #ifdef FLECS_DEBUG
-    {
+    if (!plan) {
         ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
         ecs_assert(!ecs_iter_is_true(&it), ECS_INTERNAL_ERROR, NULL);
     }
@@ -710,6 +736,10 @@ static int flecs_script_update_impl(
         flecs_script_tag(e, instance), UINT64_MAX, &eval_result);
     flecs_script_missing_component_pop(world, parsed_impl, missing_start,
         eval_result_code != 0 && !instance);
+
+    if (plan) {
+        flecs_script_reconcile_end(plan, eval_result_code == 0);
+    }
 
     if (!ecs_is_alive(world, e)) {
         parsed_impl->evaluating = false;
@@ -757,6 +787,10 @@ done:
     }
 
     ecs_vec_fini_t(NULL, &prev_includes, ecs_entity_t);
+    if (!instance) {
+        flecs_script_reconcile_cycle_pop(world);
+    }
+
     if (is_defer) {
         flecs_resume_readonly(real_world, &srs);
     }
@@ -951,6 +985,7 @@ void FlecsScriptImport(
     ECS_COMPONENT_DEFINE(world, EcsScriptVisitor);
     ECS_TAG_DEFINE(world, EcsScriptVectorType);
     ECS_TAG_DEFINE(world, EcsScriptIncludedBy);
+    ECS_TAG_DEFINE(world, EcsScriptReconcileDelete);
     ecs_add_id(world, EcsScriptIncludedBy, EcsPairIsTag);
     ecs_add_pair(world, ecs_id(EcsScriptVisitor), EcsOnInstantiate,
         EcsDontInherit);

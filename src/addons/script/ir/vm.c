@@ -1454,6 +1454,12 @@ static int flecs_ir_component_end(
         return 0;
     }
 
+    if (flecs_script_reconcile_unchanged(v, node, src, id, ti, value)) {
+        flecs_script_track_component(
+            v, &node->node, desc->component_slot, id);
+        return 0;
+    }
+
     flecs_ir_prof(EcsIrProfileComponentSet);
     if (v->entity->pending) {
         flecs_ir_bulk_set(vm, v->entity, id, ti, value);

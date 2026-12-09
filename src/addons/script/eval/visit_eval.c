@@ -483,6 +483,10 @@ ecs_entity_t flecs_script_new_entity(
         flecs_script_dependency_add(v->base.script, result);
     }
 
+    if (result) {
+        flecs_script_reconcile_entered(v, result);
+    }
+
     return result;
 }
 
@@ -1885,7 +1889,7 @@ int flecs_script_eval_tag_id(
         if (flecs_script_set_template_ref(v, node, src, id)) {
             return -1;
         }
-    } else {
+    } else if (!flecs_script_reconcile_retained(v, node, src, id)) {
         ecs_add_id(v->world, src, id);
     }
 
@@ -1988,7 +1992,7 @@ int flecs_script_eval_component_add(
         if (flecs_script_set_template_ref(v, node, src, id)) {
             return -1;
         }
-    } else {
+    } else if (!flecs_script_reconcile_retained(v, node, src, id)) {
         ecs_add_id(v->world, src, id);
     }
 
@@ -2095,7 +2099,11 @@ static int flecs_script_eval_component(
             return -1;
         }
 
-        if (needs_set) {
+        if (flecs_script_reconcile_unchanged(
+            v, node, src, node->id.eval, ti, value.ptr))
+        {
+            flecs_type_info_dtor(value.ptr, 1, ti);
+        } else if (needs_set) {
             ecs_set_id(v->world, src, node->id.eval,
                 flecs_itosize(ti->size), value.ptr);
             flecs_type_info_dtor(value.ptr, 1, ti);

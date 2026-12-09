@@ -4701,6 +4701,7 @@ void Command_script_save(void);
 void Command_script_save_conflict(void);
 void Command_script_save_as(void);
 void Command_script_reload(void);
+void Command_script_clear(void);
 void Command_script_undo(void);
 void Command_focus_blur(void);
 void Command_click(void);
@@ -5100,6 +5101,29 @@ void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
 void CollectionOps_push_number_to_enum_vector(void);
 void CollectionOps_push_enum_to_number_vector(void);
+
+// Testsuite 'Reconcile'
+void Reconcile_setup(void);
+void Reconcile_keep_entity_ids(void);
+void Reconcile_unchanged_component_not_set(void);
+void Reconcile_remove_component(void);
+void Reconcile_remove_tag(void);
+void Reconcile_add_component(void);
+void Reconcile_delete_undeclared_entity(void);
+void Reconcile_rename_entity(void);
+void Reconcile_keep_child_ids(void);
+void Reconcile_child_order(void);
+void Reconcile_conditional_entity_recreated(void);
+void Reconcile_for_entity_recreated(void);
+void Reconcile_anonymous_entity_recreated(void);
+void Reconcile_prefab_change_updates_instance(void);
+void Reconcile_change_base(void);
+void Reconcile_with_block(void);
+void Reconcile_change_var(void);
+void Reconcile_template_instance(void);
+void Reconcile_failed_update(void);
+void Reconcile_restore_modified_value(void);
+void Reconcile_empty_update_deletes_template_entities(void);
 
 bake_test_case Eval_testcases[] = {
     {
@@ -23582,6 +23606,10 @@ bake_test_case Command_testcases[] = {
         Command_script_reload
     },
     {
+        "script_clear",
+        Command_script_clear
+    },
+    {
         "script_undo",
         Command_script_undo
     },
@@ -25129,6 +25157,89 @@ bake_test_case CollectionOps_testcases[] = {
     }
 };
 
+bake_test_case Reconcile_testcases[] = {
+    {
+        "keep_entity_ids",
+        Reconcile_keep_entity_ids
+    },
+    {
+        "unchanged_component_not_set",
+        Reconcile_unchanged_component_not_set
+    },
+    {
+        "remove_component",
+        Reconcile_remove_component
+    },
+    {
+        "remove_tag",
+        Reconcile_remove_tag
+    },
+    {
+        "add_component",
+        Reconcile_add_component
+    },
+    {
+        "delete_undeclared_entity",
+        Reconcile_delete_undeclared_entity
+    },
+    {
+        "rename_entity",
+        Reconcile_rename_entity
+    },
+    {
+        "keep_child_ids",
+        Reconcile_keep_child_ids
+    },
+    {
+        "child_order",
+        Reconcile_child_order
+    },
+    {
+        "conditional_entity_recreated",
+        Reconcile_conditional_entity_recreated
+    },
+    {
+        "for_entity_recreated",
+        Reconcile_for_entity_recreated
+    },
+    {
+        "anonymous_entity_recreated",
+        Reconcile_anonymous_entity_recreated
+    },
+    {
+        "prefab_change_updates_instance",
+        Reconcile_prefab_change_updates_instance
+    },
+    {
+        "change_base",
+        Reconcile_change_base
+    },
+    {
+        "with_block",
+        Reconcile_with_block
+    },
+    {
+        "change_var",
+        Reconcile_change_var
+    },
+    {
+        "template_instance",
+        Reconcile_template_instance
+    },
+    {
+        "failed_update",
+        Reconcile_failed_update
+    },
+    {
+        "restore_modified_value",
+        Reconcile_restore_modified_value
+    },
+    {
+        "empty_update_deletes_template_entities",
+        Reconcile_empty_update_deletes_template_entities
+    }
+};
+
 const char* Eval_ir_param[] = {"disabled", "enabled"};
 bake_test_param Eval_params[] = {
     {"ir", (char**)Eval_ir_param, 2}
@@ -25294,6 +25405,11 @@ bake_test_param Lambda_params[] = {
 const char* CollectionOps_ir_param[] = {"disabled", "enabled"};
 bake_test_param CollectionOps_params[] = {
     {"ir", (char**)CollectionOps_ir_param, 2}
+};
+
+const char* Reconcile_ir_param[] = {"disabled", "enabled"};
+bake_test_param Reconcile_params[] = {
+    {"ir", (char**)Reconcile_ir_param, 2}
 };
 
 static bake_test_suite suites[] = {
@@ -25590,7 +25706,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        179,
+        180,
         Command_testcases
     },
     {
@@ -25642,9 +25758,18 @@ static bake_test_suite suites[] = {
         CollectionOps_testcases,
         1,
         CollectionOps_params
+    },
+    {
+        "Reconcile",
+        Reconcile_setup,
+        NULL,
+        20,
+        Reconcile_testcases,
+        1,
+        Reconcile_params
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("script", argc, argv, suites, 40);
+    return bake_test_run("script", argc, argv, suites, 41);
 }

@@ -19917,10 +19917,10 @@ void Eval_script_update_w_on_remove_observer_that_moves_script_entity(void) {
 
     ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
         .entity = ecs_entity(world, { .name = "main" }),
-        .code = "e { Tag }\n"
+        .code = "old { Tag }\n"
     });
     test_assert(s != 0);
-    test_assert(ecs_lookup(world, "e") != 0);
+    test_assert(ecs_lookup(world, "old") != 0);
 
     script_entity_under_update = s;
 

@@ -3149,7 +3149,7 @@ void Include_include_managed_reload_include_reevaluates_sibling(void) {
     test_assert(ecs_lookup(world, "wall") != 0);
     ecs_entity_t window_2 = ecs_lookup(world, "window");
     test_assert(window_2 != 0);
-    test_assert(window_2 != window);
+    test_assert(window_2 == window);
 
     ecs_entity_t screen = ecs_lookup(world, "hud.screen");
     test_assert(screen != 0);
@@ -3268,7 +3268,7 @@ void Include_include_managed_reload_include_restores_children_of_sibling(void) {
 
     ecs_entity_t gate_2 = ecs_lookup(world, "gate");
     test_assert(gate_2 != 0);
-    test_assert(gate_2 != gate);
+    test_assert(gate_2 == gate);
 
     ecs_entity_t pylon_0 = ecs_lookup(world, "gate.pylon_0");
     ecs_entity_t pylon_1 = ecs_lookup(world, "gate.pylon_1");

@@ -73,6 +73,10 @@ struct ecs_script_runtime_t {
      * (such as template instantiation) inherits it. */
     ecs_id_t current_tag;
 
+    struct ecs_script_reconcile_t *reconcile;
+    ecs_map_t *reconcile_changed;
+    int32_t reconcile_depth;
+
     char *error_name;
     int32_t include_depth;
 

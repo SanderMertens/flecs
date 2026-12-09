@@ -4857,6 +4857,7 @@
                 "script_save_conflict",
                 "script_save_as",
                 "script_reload",
+                "script_clear",
                 "script_undo",
                 "focus_blur",
                 "click",
@@ -5280,6 +5281,34 @@
                 "copy_collection_elem_error",
                 "push_number_to_enum_vector",
                 "push_enum_to_number_vector"
+            ]
+        }, {
+            "id": "Reconcile",
+            "params": {
+                "ir": ["disabled", "enabled"]
+            },
+            "setup": true,
+            "testcases": [
+                "keep_entity_ids",
+                "unchanged_component_not_set",
+                "remove_component",
+                "remove_tag",
+                "add_component",
+                "delete_undeclared_entity",
+                "rename_entity",
+                "keep_child_ids",
+                "child_order",
+                "conditional_entity_recreated",
+                "for_entity_recreated",
+                "anonymous_entity_recreated",
+                "prefab_change_updates_instance",
+                "change_base",
+                "with_block",
+                "change_var",
+                "template_instance",
+                "failed_update",
+                "restore_modified_value",
+                "empty_update_deletes_template_entities"
             ]
         }]
     }

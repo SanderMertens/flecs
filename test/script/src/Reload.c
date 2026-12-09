@@ -552,7 +552,7 @@ void Reload_prefab_inherited_by_entity_of_other_script_same_code(void) {
 
     ecs_entity_t hull_2 = ecs_lookup(world, "mats.Hull");
     test_assert(hull_2 != 0);
-    test_assert(hull_2 != hull);
+    test_assert(hull_2 == hull);
 
     ecs_entity_t core = ecs_lookup(world, "core");
     test_assert(core != 0);
@@ -635,7 +635,7 @@ void Reload_conditional_isa_of_other_script(void) {
     ecs_entity_t dead_2 = ecs_lookup(world, "mats.Dead");
     test_assert(hull_2 != 0);
     test_assert(dead_2 != 0);
-    test_assert(dead_2 != dead);
+    test_assert(dead_2 == dead);
 
     core = ecs_lookup(world, "core");
     test_assert(core != 0);
@@ -694,7 +694,7 @@ void Reload_entity_in_component_value_of_other_script(void) {
 
     ecs_entity_t window_2 = ecs_lookup(world, "window");
     test_assert(window_2 != 0);
-    test_assert(window_2 != window);
+    test_assert(window_2 == window);
 
     ecs_entity_t screen = ecs_lookup(world, "hud.screen");
     test_assert(screen != 0);
@@ -745,7 +745,7 @@ void Reload_children_of_entity_of_other_script(void) {
 
     ecs_entity_t gate_2 = ecs_lookup(world, "gate");
     test_assert(gate_2 != 0);
-    test_assert(gate_2 != gate);
+    test_assert(gate_2 == gate);
 
     ecs_entity_t pylon_0 = ecs_lookup(world, "gate.pylon_0");
     ecs_entity_t pylon_1 = ecs_lookup(world, "gate.pylon_1");
@@ -1047,8 +1047,9 @@ void Reload_dependent_evaluated_once(void) {
     ecs_entity_t c = ecs_script(world, {
         .entity = ecs_entity(world, { .name = "c_script" }),
         .code =
+            "const vx = 1\n"
             "leaf {\n"
-            "  Velocity: {x: 1, y: 2}\n"
+            "  Velocity: {x: $vx, y: 2}\n"
             "  ReloadRef: {target: mid}\n"
             "}\n"
             "leaf_2 { ReloadRef: {target: base} }\n"
@@ -1118,7 +1119,8 @@ void Reload_cyclic_dependents(void) {
     ecs_entity_t b = ecs_script(world, {
         .entity = ecs_entity(world, { .name = "b_script" }),
         .code =
-            "b_ent { Velocity: {x: 1, y: 2} }\n"
+            "const vx = 1\n"
+            "b_ent { Velocity: {x: $vx, y: 2} }\n"
             "a_ent {\n"
             "  from_b {}\n"
             "}\n"
@@ -1145,7 +1147,8 @@ void Reload_cyclic_dependents(void) {
 
     count = 0;
     test_int(0, ecs_script_reload(world, b,
-        "b_ent { Velocity: {x: 1, y: 2} }\n"
+        "const vx = 1\n"
+        "b_ent { Velocity: {x: $vx, y: 2} }\n"
         "a_ent {\n"
         "  from_b {}\n"
         "}\n"));
@@ -1438,8 +1441,9 @@ void Reload_failed_dependent_evaluated_once_after_fix(void) {
     ecs_entity_t hud = ecs_script(world, {
         .entity = ecs_entity(world, { .name = "hud_script" }),
         .code =
+            "const vx = 1\n"
             "screen {\n"
-            "  Velocity: {x: 1, y: 2}\n"
+            "  Velocity: {x: $vx, y: 2}\n"
             "  ReloadRef: {target: window}\n"
             "}\n"
     });
@@ -1473,7 +1477,7 @@ void Reload_failed_dependent_evaluated_once_after_fix(void) {
 
     ecs_entity_t window_2 = ecs_lookup(world, "window");
     test_assert(window_2 != 0);
-    test_assert(window_2 != window);
+    test_assert(window_2 == window);
     screen = ecs_lookup(world, "screen");
     test_assert(screen != 0);
     r = ecs_get(world, screen, ReloadRef);

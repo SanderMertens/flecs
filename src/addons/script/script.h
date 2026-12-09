@@ -197,6 +197,42 @@ int flecs_script_update(
     const char *code,
     ecs_script_runtime_t *eval_runtime);
 
+typedef struct ecs_script_reconcile_t ecs_script_reconcile_t;
+
+ecs_script_reconcile_t* flecs_script_reconcile_begin(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_script_impl_t *prev,
+    ecs_script_impl_t *next);
+
+void flecs_script_reconcile_end(
+    ecs_script_reconcile_t *plan,
+    bool success);
+
+bool flecs_script_reconcile_retained(
+    const ecs_script_eval_visitor_t *v,
+    const void *node,
+    ecs_entity_t src,
+    ecs_id_t id);
+
+bool flecs_script_reconcile_unchanged(
+    const ecs_script_eval_visitor_t *v,
+    const void *node,
+    ecs_entity_t src,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    const void *value);
+
+void flecs_script_reconcile_cycle_push(
+    ecs_world_t *world);
+
+void flecs_script_reconcile_cycle_pop(
+    ecs_world_t *world);
+
+void flecs_script_reconcile_entered(
+    const ecs_script_eval_visitor_t *v,
+    ecs_entity_t entity);
+
 void flecs_script_report_error(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -252,6 +288,8 @@ extern ECS_COMPONENT_DECLARE(EcsScriptMutVarInit);
 /* Relationship from a managed script that an include loaded to each managed
  * script that includes it. The script is unloaded once no script includes it. */
 extern ECS_DECLARE(EcsScriptIncludedBy);
+
+extern ECS_DECLARE(EcsScriptReconcileDelete);
 
 void flecs_script_mut_vars_save(
     ecs_world_t *world,

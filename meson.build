@@ -126,6 +126,7 @@ flecs_src = files(
     'src/addons/script/expr/visit_to_str.c',
     'src/addons/script/expr/visit_type.c',
     'src/addons/script/edit.c',
+    'src/addons/script/reconcile.c',
     'src/addons/script/ir/compile.c',
     'src/addons/script/ir/to_str.c',
     'src/addons/script/ir/vm.c',

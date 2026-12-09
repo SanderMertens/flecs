@@ -1071,6 +1071,22 @@ static void flecs_command_script_reload(
     }
 }
 
+static void flecs_command_script_clear(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)result;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    if (!flecs_command_get_script(ctx, script)) {
+        return;
+    }
+
+    ecs_script_clear(ctx->world, script, 0);
+}
+
 static void flecs_command_script_undo(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -1198,6 +1214,9 @@ void flecs_command_script_import(
                 "File to save to (default: script file)" }}},
         { "script_reload", flecs_command_script_reload, 0,
             "Reload script from file", {
+            { "script", entity_t, false, "Script" }}},
+        { "script_clear", flecs_command_script_clear, 0,
+            "Delete the entities created by a script", {
             { "script", entity_t, false, "Script" }}},
         { "script_undo", flecs_command_script_undo, 0,
             "Undo the last change to the script code", {
