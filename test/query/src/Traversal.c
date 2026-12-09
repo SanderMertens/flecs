@@ -14163,14 +14163,17 @@ void Traversal_this_up_isa_inherited_value_pair(void) {
 
 static int64_t fini_alloc_bytes = 0;
 static bool fini_alloc_count = false;
+
 static void* fini_malloc(ecs_size_t size) {
     if (fini_alloc_count) fini_alloc_bytes += size;
     return malloc(size);
 }
+
 static void* fini_realloc(void *ptr, ecs_size_t size) {
     if (fini_alloc_count) fini_alloc_bytes += size;
     return realloc(ptr, size);
 }
+
 static void* fini_calloc(ecs_size_t size) {
     if (fini_alloc_count) fini_alloc_bytes += size;
     return calloc(1, size);
@@ -14299,5 +14302,44 @@ void Traversal_this_written_up_cycle_w_match(void) {
 
     ecs_query_fini(q);
 
+    ecs_fini(world);
+}
+
+void Traversal_up_trav_and_isa_same_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Inheritable);
+    ECS_TAG(world, Tv);
+    ecs_add_pair(world, Inheritable, EcsOnInstantiate, EcsInherit);
+    ecs_add_id(world, Tv, EcsTraversable);
+
+    ecs_entity_t p = ecs_new_w(world, Inheritable);
+    ecs_entity_t c = ecs_new_w_pair(world, Tv, p);
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_add_pair(world, e1, Tv, c);
+    ecs_entity_t e2 = ecs_new_w_pair(world, Tv, e1);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Inheritable(up Tv)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t c_count = 0, e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_uint(p, ecs_field_src(&it, 0));
+        for (int32_t i = 0; i < it.count; i ++) {
+            c_count += it.entities[i] == c;
+            e1_count += it.entities[i] == e1;
+            e2_count += it.entities[i] == e2;
+        }
+    }
+
+    test_int(c_count, 1);
+    test_int(e1_count, 1);
+    test_int(e2_count, 1);
+
+    ecs_query_fini(q);
     ecs_fini(world);
 }

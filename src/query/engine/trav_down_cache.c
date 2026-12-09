@@ -95,6 +95,9 @@ static void flecs_trav_entity_down_isa(
         return;
     }
 
+    ecs_component_record_t *cr_trav_wc = flecs_components_get(
+        world, ecs_pair(trav, EcsWildcard));
+
     ecs_table_cache_iter_t it;
     if (flecs_table_cache_iter(&cr_isa->cache, &it, EcsTableNotEmpty)) {
         const ecs_table_cache_elem_t *elem;
@@ -109,6 +112,11 @@ static void flecs_trav_entity_down_isa(
                 continue;
             }
 
+            const ecs_table_record_t *tr = flecs_component_get_table(
+                cr_trav_wc, table);
+            bool trav_reachable = tr && ecs_search_relation(world, table, 
+                tr->index, cr_with->id, trav, EcsUp, NULL, NULL, NULL) != -1;
+
             const ecs_entity_t *entities = ecs_table_entities(table);
             int32_t i, count = ecs_table_count(table);
             for (i = 0; i < count; i ++) {
@@ -122,7 +130,7 @@ static void flecs_trav_entity_down_isa(
                 if (flags & EcsEntityIsTraversable) {
                     ecs_component_record_t *cr_trav = flecs_components_get(world, 
                         ecs_pair(trav, e));
-                    if (cr_trav) {
+                    if (cr_trav && !trav_reachable) {
                         flecs_trav_entity_down(world, a, cache, dst, trav,
                             cr_trav, cr_with, self, empty);
                     }
