@@ -706,7 +706,8 @@
                 "query_cached_wildcard_dont_fragment",
                 "query_cache_wildcard_childof_after_wildcard",
                 "query_transitive_lookup_var_src",
-                "put_component_opaque_collection_without_ensure_element"
+                "put_component_opaque_collection_without_ensure_element",
+                "toggle_id_with_flags"
             ]
         }, {
             "id": "Metrics",

@@ -28883,14 +28883,7 @@ static bool flecs_rest_toggle(
 
     const char *component = ecs_http_get_param(req, "component");
 
-    ecs_entity_t rel = 0;
-    if (ECS_IS_PAIR(id)) {
-        rel = ecs_pair_first(world, id);
-    } else {
-        rel = id & ECS_COMPONENT_MASK;
-    }
-
-    if (!ecs_has_id(world, rel, EcsCanToggle)) {
+    if (!(flecs_component_get_flags(world, id) & EcsIdCanToggle)) {
         flecs_reply_error(reply, "cannot toggle component '%s'", component);
         reply->code = 400;
         return true;
