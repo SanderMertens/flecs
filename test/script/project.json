@@ -4725,6 +4725,7 @@
                 "delete",
                 "mv",
                 "mv_errors",
+                "mv_wildcard_parent",
                 "man",
                 "eval",
                 "eval_error",
