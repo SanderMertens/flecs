@@ -3040,3 +3040,24 @@ void Include_include_managed_invalid_entity_path_fails(void) {
 
     ecs_fini(world);
 }
+
+void Include_include_managed_builtin_scope_fails(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "include flecs/core/x\n"
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(s != 0);
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script != NULL);
+    test_assert(script->error != NULL);
+
+    test_assert(ecs_lookup_path_w_sep(
+        world, 0, "flecs/core/x.flecs", "/", NULL, false) == 0);
+
+    ecs_fini(world);
+}
