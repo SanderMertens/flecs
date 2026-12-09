@@ -769,7 +769,9 @@
                 "request_commands_capture_after_server_fini",
                 "query_cache_up_trav_and_isa_same_table",
                 "put_component_parent_without_value",
-                "query_member_term_sparse_component"
+                "query_member_term_sparse_component",
+                "delete_ordered_children_w_parent_component_children",
+                "delete_wildcard_w_ordered_children_w_parent_component_children"
             ]
         }, {
             "id": "Metrics",
