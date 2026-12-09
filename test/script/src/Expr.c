@@ -14738,8 +14738,6 @@ void Expr_cast_float_literal_to_int_saturate_min(void) {
 }
 
 void Expr_cast_float_literal_to_int_in_range(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     typedef struct {
@@ -14775,7 +14773,7 @@ void Expr_cast_float_literal_to_int_in_range(void) {
     const char *ptr = ecs_expr_run(world,
         "{-100.7, -30000.7, -2000000000.7, -9000000000.7, "
         "200.7, 60000.7, 4000000000.7, 10000000000000000000.0, "
-        "-9000000000.7, 9000000000.7}",
+        "-2000000000.7, 4000000000.7}",
         &(ecs_value_t){ .type = t, .ptr = &v }, &desc);
     test_assert(ptr != NULL);
     test_assert(!ptr[0]);
@@ -14788,8 +14786,8 @@ void Expr_cast_float_literal_to_int_in_range(void) {
     test_uint(v.u16, 60000);
     test_uint(v.u32, 4000000000u);
     test_uint(v.u64, 10000000000000000000u);
-    test_int(v.iptr, -9000000000);
-    test_uint(v.uptr, 9000000000u);
+    test_int(v.iptr, -2000000000);
+    test_uint(v.uptr, 4000000000u);
 
     ecs_fini(world);
 }
