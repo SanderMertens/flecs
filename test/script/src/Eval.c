@@ -27151,3 +27151,31 @@ void Eval_value_member_w_not_alive_entity(void) {
 
     ecs_fini(world);
 }
+
+void Eval_using_entity_deleted_between_evals(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t foo = ecs_entity(world, { .name = "Foo" });
+    ecs_entity_t bar = ecs_entity(world, { .name = "Bar", .parent = foo });
+
+    const char *expr =
+    HEAD "using Foo"
+    LINE "const n = \"Bar\""
+    LINE "e { \"{n}\" }";
+
+    ecs_script_t *script = ecs_script_parse(world, NULL, expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) == 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, bar));
+
+    ecs_delete(world, foo);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}

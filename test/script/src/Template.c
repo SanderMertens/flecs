@@ -10759,3 +10759,46 @@ void Template_template_in_dynamic_scope_in_for(void) {
 
     ecs_fini(world);
 }
+
+void Template_using_entity_deleted_by_template_reinstance(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "template T {\n"
+        "  prop x = 1\n"
+        "  if $x == 1 { c {} }\n"
+        "}\n"
+        "e { T }\n", &ir_desc, NULL) == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "using e.c\n"
+        "const ee: entity = e\n"
+        "const n = \"Tag\"\n"
+        "$ee { T: {x: 2} }\n"
+        "f { \"{n}\" }\n", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Template_using_wildcard_child_deleted_by_template_reinstance(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "template T {\n"
+        "  prop x = 1\n"
+        "  if $x == 1 { c {} }\n"
+        "}\n"
+        "e { T }\n", &ir_desc, NULL) == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "using e.*\n"
+        "const ee: entity = e\n"
+        "const n = \"Tag\"\n"
+        "$ee { T: {x: 2} }\n"
+        "f { \"{n}\" }\n", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
