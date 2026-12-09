@@ -1193,7 +1193,9 @@
                 "on_remove_add_isa_to_deleted_parent",
                 "on_remove_add_isa_to_deleted_parent_w_stage",
                 "prefab_get_target_after_delete_instance_children",
-                "id_creates_cycle_parent"
+                "id_creates_cycle_parent",
+                "cached_childof_term_match_new_parent_table",
+                "cached_childof_term_delete_parent_table"
             ]
         }, {
             "id": "Hierarchies",

@@ -9397,3 +9397,65 @@ void NonFragmentingChildOf_defer_add_childof_then_set_parent_to_prev_parent(void
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_cached_childof_term_match_new_parent_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ecs_add_id(world, Foo, EcsDontFragment);
+
+    ecs_entity_t p = ecs_new(world);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_childof(p) }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t c = ecs_new_w_parent(world, p, NULL);
+    ecs_add(world, c, Bar);
+    ecs_add(world, c, Foo);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], c);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_cached_childof_term_delete_parent_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ecs_add_id(world, Foo, EcsDontFragment);
+
+    ecs_entity_t TagA = ecs_new(world);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_new_w_parent(world, p, NULL);
+    ecs_add_id(world, c, TagA);
+    ecs_add(world, c, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_childof(p) }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, c);
+    ecs_delete(world, TagA);
+    ecs_new_w(world, Bar);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

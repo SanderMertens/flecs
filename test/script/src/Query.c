@@ -1608,3 +1608,51 @@ void Query_for_bind_non_copyable_field(void) {
 
     ecs_fini(world);
 }
+
+void Query_childof_term_cached_parent_table_delete(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagC);
+
+    ecs_entity_t df = ecs_entity(world, { .name = "DF" });
+    ecs_add_id(world, df, EcsDontFragment);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t base = ecs_entity(world, { .name = "base" });
+    ecs_entity_t a = ecs_new_w_parent(world, base, "a");
+    ecs_add(world, a, TagA);
+    ecs_add_id(world, a, df);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "query q { DF, (flecs.core.ChildOf, base), ?Bar(cascade) }"
+            LINE "if src[Mass].value > 0 {"
+            LINE "  for e in q {"
+            LINE "    \"m_{e.name()}\" {}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(s != 0);
+
+    ecs_delete(world, a);
+    ecs_delete(world, TagA);
+    ecs_new_w_id(world, TagC);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){2});
+
+    test_assert(ecs_lookup(world, "m_a") == 0);
+
+    ecs_fini(world);
+}

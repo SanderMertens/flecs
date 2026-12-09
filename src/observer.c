@@ -263,9 +263,16 @@ static void flecs_observer_update_registration(
         flecs_observer_update_id(world, o, offset, id, delta);
     }
 
-    if (term && term->trav == EcsChildOf && (q->flags & EcsQueryTableOnly)) {
+    if (!term || !(q->flags & EcsQueryTableOnly)) {
+        return;
+    }
+
+    if (term->trav == EcsChildOf || ECS_HAS_RELATION(id, EcsChildOf)) {
         flecs_observer_update_id(world, o, offsetof(ecs_event_id_record_t, self),
             ecs_id(EcsParent), delta);
+    }
+
+    if (term->trav == EcsChildOf) {
         flecs_observer_update_id(world, o, offsetof(ecs_event_id_record_t, self),
             ecs_pair(EcsChildOf, EcsWildcard), delta);
     }

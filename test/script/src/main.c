@@ -3591,6 +3591,7 @@ void Query_auto_override_term_cached_table_delete(void);
 void Query_not_toggle_term_cached_table_delete(void);
 void Query_for_field_after_body_grows_table(void);
 void Query_for_bind_non_copyable_field(void);
+void Query_childof_term_cached_parent_table_delete(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
@@ -19213,6 +19214,10 @@ bake_test_case Query_testcases[] = {
     {
         "for_bind_non_copyable_field",
         Query_for_bind_non_copyable_field
+    },
+    {
+        "childof_term_cached_parent_table_delete",
+        Query_childof_term_cached_parent_table_delete
     }
 };
 
@@ -25228,7 +25233,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        61,
+        62,
         Query_testcases,
         1,
         Query_params

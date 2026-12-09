@@ -3687,7 +3687,8 @@
                 "auto_override_term_cached_table_delete",
                 "not_toggle_term_cached_table_delete",
                 "for_field_after_body_grows_table",
-                "for_bind_non_copyable_field"
+                "for_bind_non_copyable_field",
+                "childof_term_cached_parent_table_delete"
             ]
         }, {
             "id": "Reactivity",
