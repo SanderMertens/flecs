@@ -233,7 +233,8 @@
                 "locked_storage_mixed_immediate_other",
                 "locked_storage_cached_immediate_w_stage_other",
                 "locked_storage_mixed_immediate_w_stage_other",
-                "init_error_keeps_existing_entity"
+                "init_error_keeps_existing_entity",
+                "instantiate_prefab_w_child_system"
             ]
         }, {
             "id": "SystemPeriodic",
@@ -738,7 +739,8 @@
                 "query_this_entity_src_up_cached",
                 "put_component_value_member_dtor_illegal",
                 "put_component_isa_parent_prefab",
-                "type_info_opaque_as_type_reset"
+                "type_info_opaque_as_type_reset",
+                "instantiate_prefab_w_failed_script_observer"
             ]
         }, {
             "id": "Metrics",

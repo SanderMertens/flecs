@@ -4803,3 +4803,45 @@ void Rest_type_info_opaque_as_type_reset(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_instantiate_prefab_w_failed_script_observer(void) {
+    ecs_world_t *world = ecs_init();
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT", "/script/P",
+        "e { Foo }\n", &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/component/P?component=flecs.core.Prefab", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", "/entity/i", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    reply = ECS_HTTP_REPLY_INIT;
+    int r = ecs_http_server_request(srv, "PUT",
+        "/component/i?component=(flecs.core.IsA,P)", NULL, &reply);
+    int code = reply.code;
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+    if (r == 0) {
+        test_int(code, 200);
+    } else {
+        test_int(r, -1);
+        test_int(code, 400);
+    }
+
+    ecs_entity_t i = ecs_lookup(world, "i");
+    test_assert(i != 0);
+    test_assert(ecs_is_alive(world, i));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

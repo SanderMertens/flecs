@@ -2434,3 +2434,23 @@ void SystemMisc_init_error_keeps_existing_entity(void) {
 
     ecs_fini(world);
 }
+
+void SystemMisc_instantiate_prefab_w_child_system(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t s = ecs_system(world, {
+        .entity = ecs_entity(world, { .parent = p }),
+        .query.terms = {{ Foo }},
+        .callback = Dummy
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    test_assert(ecs_is_alive(world, i));
+    test_assert(ecs_has_pair(world, s, ecs_id(EcsPoly), EcsSystem));
+
+    ecs_fini(world);
+}
