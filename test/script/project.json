@@ -1343,7 +1343,8 @@
                 "disabled_script_keeps_app_tasks",
                 "error_assign_unresolved_entity",
                 "error_await_deleted_event",
-                "assign_non_copyable_component"
+                "assign_non_copyable_component",
+                "error_push_non_copyable_type_to_vector"
             ]
         }, {
             "id": "Input",

@@ -116759,7 +116759,9 @@ static int flecs_expr_mutate_visit_type(
             return -1;
         }
 
-        if (flecs_expr_cast_to(script, &elems[i].value, arg_type)) {
+        if (flecs_expr_cast_to(script, &elems[i].value, arg_type) ||
+            flecs_expr_check_copyable(script, elems[i].value))
+        {
             return -1;
         }
     }
