@@ -5733,3 +5733,38 @@ void Command_script_remove_last_singleton(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_text(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "x {}\ny {}\n"
+    });
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "z {}"
+    });
+
+    ecs_entity(world, { .name = "e" });
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_text a");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr,
+        "x {}\ny {}\n");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_text b");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, "z {}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_text e");
+    test_int(ecs_vec_count(&r.errors), 1);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}

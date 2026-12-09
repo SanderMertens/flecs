@@ -134578,6 +134578,21 @@ static void flecs_command_script_read(
     }
 }
 
+static void flecs_command_script_text(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
+    if (s) {
+        ecs_function_read(ctx, script, ecs_id(EcsScript));
+        *(char**)result->ptr = ecs_os_strdup(s->code ? s->code : "");
+    }
+}
+
 static void flecs_command_script_grep_one(
     ecs_entity_t script,
     const EcsScript *s,
@@ -135406,6 +135421,9 @@ void flecs_command_script_import(
                 "Scope to search (default: session scope)" }}, .reactive = true },
         { "script_read", flecs_command_script_read, line_vec,
             "Read the code of a script", {
+            { "script", entity_t, false, "Script" }}, .reactive = true },
+        { "script_text", flecs_command_script_text, string_t,
+            "Code of a script as it is, with its final newline", {
             { "script", entity_t, false, "Script" }}, .reactive = true },
         { "script_grep", flecs_command_script_grep, script_match_vec,
             "Find lines in script code", {

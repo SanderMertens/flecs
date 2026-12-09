@@ -4681,6 +4681,7 @@ void Command_script_set_member(void);
 void Command_script_set_member_multiline(void);
 void Command_script_set_member_error(void);
 void Command_script_source(void);
+void Command_script_text(void);
 void Command_script_insert(void);
 void Command_script_insert_in_script(void);
 void Command_script_insert_error(void);
@@ -23548,6 +23549,10 @@ bake_test_case Command_testcases[] = {
         Command_script_source
     },
     {
+        "script_text",
+        Command_script_text
+    },
+    {
         "script_insert",
         Command_script_insert
     },
@@ -25811,7 +25816,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        180,
+        181,
         Command_testcases
     },
     {

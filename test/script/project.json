@@ -4837,6 +4837,7 @@
                 "script_set_member_multiline",
                 "script_set_member_error",
                 "script_source",
+                "script_text",
                 "script_insert",
                 "script_insert_in_script",
                 "script_insert_error",
