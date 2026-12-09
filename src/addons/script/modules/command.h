@@ -80,6 +80,10 @@ bool flecs_command_check_alive(
     const ecs_function_ctx_t *ctx,
     ecs_entity_t entity);
 
+bool flecs_command_check_id(
+    const ecs_function_ctx_t *ctx,
+    ecs_id_t id);
+
 ecs_entity_t flecs_command_value_type(
     const ecs_world_t *world,
     ecs_id_t id);

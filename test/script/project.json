@@ -4797,6 +4797,7 @@
                 "script_set_not_declared",
                 "script_set_ctor_illegal",
                 "script_remove",
+                "script_remove_zero_component",
                 "script_delete",
                 "script_sync",
                 "script_diff",

@@ -123043,6 +123043,10 @@ bool flecs_command_check_alive(
     const ecs_function_ctx_t *ctx,
     ecs_entity_t entity);
 
+bool flecs_command_check_id(
+    const ecs_function_ctx_t *ctx,
+    ecs_id_t id);
+
 ecs_entity_t flecs_command_value_type(
     const ecs_world_t *world,
     ecs_id_t id);
@@ -123350,6 +123354,19 @@ bool flecs_command_check_alive(
 {
     if (!entity || !ecs_is_alive(ctx->world, entity)) {
         flecs_command_err(ctx, "entity #%u is not alive", (uint32_t)entity);
+        return false;
+    }
+
+    return true;
+}
+
+bool flecs_command_check_id(
+    const ecs_function_ctx_t *ctx,
+    ecs_id_t id)
+{
+    if (!id || !ecs_id_is_valid(ctx->world, id)) {
+        flecs_command_err(ctx, "invalid component '%s'",
+            flecs_errstr(ecs_id_str(ctx->world, id)));
         return false;
     }
 
@@ -124859,19 +124876,6 @@ static void flecs_command_clear(
     if (s) {
         flecs_command_history_clear(s);
     }
-}
-
-static bool flecs_command_check_id(
-    const ecs_function_ctx_t *ctx,
-    ecs_id_t id)
-{
-    if (!id || !ecs_id_is_valid(ctx->world, id)) {
-        flecs_command_err(ctx, "invalid component '%s'",
-            flecs_errstr(ecs_id_str(ctx->world, id)));
-        return false;
-    }
-
-    return true;
 }
 
 static void flecs_command_get(
@@ -127233,7 +127237,9 @@ static void flecs_command_script_remove(
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_entity_t owner = 0;
     const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
-    if (!s) {
+    if (!s || (!ctx->ctx &&
+        !flecs_command_check_id(ctx, flecs_command_arg(argv, 1, ecs_id_t))))
+    {
         return;
     }
 

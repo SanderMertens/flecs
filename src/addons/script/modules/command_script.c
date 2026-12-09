@@ -581,7 +581,9 @@ static void flecs_command_script_remove(
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_entity_t owner = 0;
     const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
-    if (!s) {
+    if (!s || (!ctx->ctx &&
+        !flecs_command_check_id(ctx, flecs_command_arg(argv, 1, ecs_id_t))))
+    {
         return;
     }
 
