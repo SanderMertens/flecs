@@ -5663,3 +5663,58 @@ void Rest_query_member_term_sparse_component(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_delete_ordered_children_w_parent_component_children(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_add_id(world, parent, EcsOrderedChildren);
+    ecs_entity_t child = ecs_new(world);
+    ecs_set(world, child, EcsParent, { parent });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    int r = ecs_http_server_request(srv, "DELETE",
+        "/component/parent?component=flecs.core.OrderedChildren",
+        NULL, &reply);
+    int code = reply.code;
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+    test_int(r, -1);
+    test_int(code, 400);
+
+    test_assert(ecs_has_id(world, parent, EcsOrderedChildren));
+    test_assert(ecs_get_parent(world, child) == parent);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_delete_wildcard_w_ordered_children_w_parent_component_children(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_add_id(world, parent, EcsOrderedChildren);
+    ecs_entity_t child = ecs_new(world);
+    ecs_set(world, child, EcsParent, { parent });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    int r = ecs_http_server_request(srv, "DELETE",
+        "/component/parent?component=*", NULL, &reply);
+    int code = reply.code;
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+    test_int(r, -1);
+    test_int(code, 400);
+
+    test_assert(ecs_has_id(world, parent, EcsOrderedChildren));
+    test_assert(ecs_get_parent(world, child) == parent);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

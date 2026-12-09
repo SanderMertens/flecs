@@ -28967,6 +28967,16 @@ static bool flecs_rest_delete_component(
         return true;
     }
 
+    ecs_component_record_t *cr = flecs_components_get(world, ecs_childof(e));
+    if (ecs_id_match(EcsOrderedChildren, id) && cr &&
+        flecs_component_has_non_fragmenting_childof(cr))
+    {
+        flecs_reply_error(reply, "cannot remove OrderedChildren from '%s' "
+            "while it has children with the Parent component", path);
+        reply->code = 400;
+        return true;
+    }
+
     ecs_remove_id(world, e, id);
 
     return true;
