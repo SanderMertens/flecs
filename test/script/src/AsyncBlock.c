@@ -10727,3 +10727,22 @@ void AsyncBlock_assign_type_deleted_while_suspended(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_mut_non_copyable_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "export mut m: flecs.script.Script = {}"
+            LINE "async {"
+            LINE "  m = {}"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+
+    ecs_progress(world, 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

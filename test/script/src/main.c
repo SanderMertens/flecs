@@ -1324,6 +1324,7 @@ void AsyncBlock_error_await_deleted_event(void);
 void AsyncBlock_assign_non_copyable_component(void);
 void AsyncBlock_error_push_non_copyable_type_to_vector(void);
 void AsyncBlock_assign_type_deleted_while_suspended(void);
+void AsyncBlock_assign_mut_non_copyable_type(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -10262,6 +10263,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "assign_type_deleted_while_suspended",
         AsyncBlock_assign_type_deleted_while_suspended
+    },
+    {
+        "assign_mut_non_copyable_type",
+        AsyncBlock_assign_mut_non_copyable_type
     }
 };
 
@@ -24993,7 +24998,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        214,
+        215,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
