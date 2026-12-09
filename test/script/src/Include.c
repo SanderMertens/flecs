@@ -3028,3 +3028,15 @@ void Include_include_waits_for_component_on_entity(void) {
 
     ecs_fini(world);
 }
+
+void Include_include_managed_invalid_entity_path_fails(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_entity(world, { .name = "main" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0, "include #99999\n") != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

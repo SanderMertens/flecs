@@ -3226,6 +3226,7 @@ void Include_include_managed_missing_file_w_other_include_sets_error(void);
 void Include_include_managed_same_relative_path_different_dir(void);
 void Include_include_template_waits_for_component_on_entity(void);
 void Include_include_waits_for_component_on_entity(void);
+void Include_include_managed_invalid_entity_path_fails(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -17784,6 +17785,10 @@ bake_test_case Include_testcases[] = {
     {
         "include_waits_for_component_on_entity",
         Include_include_waits_for_component_on_entity
+    },
+    {
+        "include_managed_invalid_entity_path_fails",
+        Include_include_managed_invalid_entity_path_fails
     }
 };
 
@@ -25221,7 +25226,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        69,
+        70,
         Include_testcases,
         1,
         Include_params
