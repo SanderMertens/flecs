@@ -3436,6 +3436,7 @@ ecs_entity_t flecs_set_identifier(
     ecs_entity_t tag,
     const char *name);
 
+FLECS_DBG_API
 bool flecs_id_creates_cycle(
     const ecs_world_t *world,
     ecs_entity_t e,
@@ -4497,14 +4498,16 @@ char* flecs_constraint_traits_violation(
     const ecs_world_t *world,
     ecs_id_t id);
 #else
-#define flecs_constraint_traits_violation(world, id) ((char*)NULL)
+#define flecs_constraint_traits_violation(world, id) \
+    ((void)(world), (void)(id), (char*)NULL)
 #endif
 
 #else
 
 #define flecs_get_oneof(world, e) ((void)(world), (void)(e), 0)
 #define flecs_bootstrap_constraint_traits(world) (void)world
-#define flecs_constraint_traits_violation(world, id) ((char*)NULL)
+#define flecs_constraint_traits_violation(world, id) \
+    ((void)(world), (void)(id), (char*)NULL)
 
 #endif
 
@@ -10904,6 +10907,7 @@ error:
     return 0;
 }
 
+FLECS_DBG_API
 bool flecs_id_creates_cycle(
     const ecs_world_t *world,
     ecs_entity_t e,
@@ -30720,7 +30724,7 @@ static bool flecs_rest_get_commands_request(
     ecs_map_init_if(&impl->cmd_captures, &world->allocator);
     const ecs_rest_cmd_capture_t *capture = ecs_map_get_deref(
         &impl->cmd_captures, ecs_rest_cmd_capture_t, 
-        flecs_ito(uint64_t, frame));
+        (uint64_t)frame);
 
     if (!capture) {
         flecs_reply_error(reply, "no capture for frame %d", frame);
@@ -37506,7 +37510,7 @@ static int flecs_term_verify(
     }
 
 #ifdef FLECS_CONSTRAINT_TRAITS
-    if (!ECS_IS_PAIR(id) && !ecs_id_is_wildcard(id) &&
+    if (!ECS_HAS_ID_FLAG(id, PAIR) && !ecs_id_is_wildcard(id) &&
         ecs_has_id(world, id & ECS_COMPONENT_MASK, EcsRelationship))
     {
         flecs_query_validator_error(ctx,
@@ -73204,6 +73208,7 @@ ecs_script_t* flecs_script_parse_init(
     ecs_script_impl_t *impl = flecs_script_impl(script);
 
     *parser = (ecs_parser_t){
+        .world = world,
         .name = script->name,
         .code = script->code,
         .pos = script->code,
@@ -101022,11 +101027,6 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_emit(
     ecs_script_emit_t *node)
 {
 #ifdef FLECS_SCRIPT_ASYNC
-    if (!ecs_is_alive(v->world, node->event)) {
-        flecs_script_eval_error(v, node, "event '%s' was deleted", node->name);
-        return -1;
-    }
-
     if (!node->has_payload) {
         bool value = true;
         flecs_script_event_emit(v->world, node->event, node->eval_type, &value);
@@ -119339,7 +119339,6 @@ static void flecs_irc_compile_stmt(
     case EcsAstEmit: {
         ecs_script_emit_t *n = (ecs_script_emit_t*)node;
         int32_t begin = flecs_irc_expr_begin(c, node);
-        flecs_irc_emit(c, EcsIrEmit, -1, 1, 0, node);
         int32_t value = n->has_payload
             ? flecs_irc_compile_tmp(c, n->expr) : -1;
         flecs_irc_emit(c, EcsIrEmit, value, 0, 0, node);
@@ -121111,15 +121110,6 @@ static int flecs_ir_emit_event(
 #ifdef FLECS_SCRIPT_ASYNC
     ecs_script_eval_visitor_t *v = &vm->v;
     const ecs_script_emit_t *node = op->node;
-    if (!ecs_is_alive(v->world, node->event)) {
-        flecs_ir_error(vm, op->node, "event '%s' was deleted", node->name);
-        return -1;
-    }
-
-    if (op->b) {
-        return 0;
-    }
-
     if (op->a == -1) {
         bool value = true;
         flecs_script_event_emit(v->world, node->event, node->eval_type, &value);
@@ -132625,7 +132615,6 @@ ECS_COMPONENT_DECLARE(EcsScriptTemplateRoot);
 ECS_DECLARE(EcsScriptTemplate);
 ECS_DECLARE(EcsScriptTemplateManual);
 ECS_DECLARE(EcsScriptTemplatePending);
-static ECS_TAG_DECLARE(EcsScriptTemplateBase);
 void flecs_script_template_ref_set(
     ecs_world_t *world,
     ecs_value_t *ref,
@@ -133935,12 +133924,6 @@ static void flecs_script_template_on_add(
         world, template->base))
     {
         template->refcount += it->count;
-        ecs_entity_t base = ecs_get_target(
-            world, template->props.type, EcsIsA, 0);
-        if (base) {
-            ecs_add_pair(it->stage, template->props.type,
-                EcsScriptTemplateBase, base);
-        }
     }
 
     if (it->count == 1 && flecs_stage_is_ensure_add(
@@ -134089,8 +134072,6 @@ static void flecs_script_template_on_remove(
         template->refcount -= it->count;
         if (template->refcount <= 0) {
             template->refcount = 0;
-            ecs_remove_pair(world, template_entity,
-                EcsScriptTemplateBase, EcsWildcard);
             flecs_script_ref_observers_clear(world,
                 &ecs_get_mut(world, template_entity, EcsScript)->observers);
         }
@@ -135072,8 +135053,6 @@ void flecs_script_template_import(
     ECS_TAG_DEFINE(world, EcsScriptTemplate);
     ECS_TAG_DEFINE(world, EcsScriptTemplateManual);
     ECS_TAG_DEFINE(world, EcsScriptTemplatePending);
-    ECS_TAG_DEFINE(world, EcsScriptTemplateBase);
-    ecs_add_pair(world, EcsScriptTemplateBase, EcsOnDeleteTarget, EcsDelete);
 
     ecs_add_id(world, EcsScriptTemplatePending, EcsPairIsTag);
     ecs_add_pair(world, EcsScriptTemplatePending, EcsOnInstantiate, EcsDontInherit);

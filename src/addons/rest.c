@@ -2355,7 +2355,7 @@ static bool flecs_rest_get_commands_request(
     ecs_map_init_if(&impl->cmd_captures, &world->allocator);
     const ecs_rest_cmd_capture_t *capture = ecs_map_get_deref(
         &impl->cmd_captures, ecs_rest_cmd_capture_t, 
-        flecs_ito(uint64_t, frame));
+        (uint64_t)frame);
 
     if (!capture) {
         flecs_reply_error(reply, "no capture for frame %d", frame);

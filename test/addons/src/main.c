@@ -673,6 +673,7 @@ void Rest_get_component_id_zero(void);
 void Rest_query_named_dont_fragment_invalid_vars(void);
 void Rest_disable_module_rest_without_server(void);
 void Rest_delete_component_from_builtin_entity(void);
+void Rest_request_commands_frame_negative(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3285,6 +3286,10 @@ bake_test_case Rest_testcases[] = {
     {
         "delete_component_from_builtin_entity",
         Rest_delete_component_from_builtin_entity
+    },
+    {
+        "request_commands_frame_negative",
+        Rest_request_commands_frame_negative
     }
 };
 
@@ -3769,7 +3774,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        128,
+        129,
         Rest_testcases
     },
     {
