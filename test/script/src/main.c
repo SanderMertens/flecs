@@ -866,6 +866,7 @@ void Eval_eval_module_deleted_after_parse(void);
 void Eval_opaque_assign_char_out_of_signed_range(void);
 void Eval_value_member_w_not_alive_entity(void);
 void Eval_using_entity_deleted_between_evals(void);
+void Eval_redeclare_struct_in_use(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8429,6 +8430,10 @@ bake_test_case Eval_testcases[] = {
     {
         "using_entity_deleted_between_evals",
         Eval_using_entity_deleted_between_evals
+    },
+    {
+        "redeclare_struct_in_use",
+        Eval_redeclare_struct_in_use
     }
 };
 
@@ -24826,7 +24831,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        856,
+        857,
         Eval_testcases,
         1,
         Eval_params
