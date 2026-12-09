@@ -644,6 +644,7 @@ void Rest_command_schema_type_wo_kind_component(void);
 void Rest_put_component_enum_constant_w_string_value(void);
 void Rest_query_row_field_dont_fragment_inherit_wildcard(void);
 void Rest_toggle_pair_without_component_record(void);
+void Rest_get_pipeline_stats_deleted_system(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3140,6 +3141,10 @@ bake_test_case Rest_testcases[] = {
     {
         "toggle_pair_without_component_record",
         Rest_toggle_pair_without_component_record
+    },
+    {
+        "get_pipeline_stats_deleted_system",
+        Rest_get_pipeline_stats_deleted_system
     }
 };
 
@@ -3624,7 +3629,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        99,
+        100,
         Rest_testcases
     },
     {
