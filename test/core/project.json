@@ -1685,7 +1685,8 @@
                 "delete_rel_w_dont_fragment_component_tgt",
                 "dont_fragment_delete_target_w_child",
                 "delete_builtin_childof",
-                "delete_builtin_any"
+                "delete_builtin_any",
+                "delete_target_w_cached_up_query"
             ]
         }, {
             "id": "Set",

@@ -699,7 +699,6 @@
                 "toggle_pair_without_component_record",
                 "get_pipeline_stats_deleted_system",
                 "query_value_pair_transitive_relationship",
-                "query_cache_many_up_traversals",
                 "query_member_term_without_struct_parent",
                 "query_member_term_without_target",
                 "put_component_value_dtor_illegal",
@@ -763,7 +762,9 @@
                 "shell_emit_wildcard_event",
                 "shell_script_remove_zero_component",
                 "shell_schema_value_ctor_illegal",
-                "toggle_builtin_entity"
+                "toggle_builtin_entity",
+                "query_cache_many_up_traversals",
+                "delete_entity_cached_up_term_traversal_target"
             ]
         }, {
             "id": "Metrics",
