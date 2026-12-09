@@ -1990,8 +1990,16 @@ int ecs_script_edits_remove(
     }
 
     int32_t offset, length;
-    flecs_script_edit_line_span(edits->script->code, stmt->pos, stmt->end,
-        &offset, &length);
+    if (entity == EcsVariable && node->scope &&
+        ecs_vec_count(&node->scope->stmts) == 1)
+    {
+        flecs_script_edit_line_span(edits->script->code, node->node.pos,
+            node->node.end, &offset, &length);
+        flecs_script_edit_collapse_blank(edits->script->code, &offset, &length);
+    } else {
+        flecs_script_edit_line_span(edits->script->code, stmt->pos, stmt->end,
+            &offset, &length);
+    }
 
     flecs_script_edit_add(edits, entity, component, FlecsScriptEditRemove,
         offset, length, ecs_os_strdup(""));

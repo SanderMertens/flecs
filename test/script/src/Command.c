@@ -5663,3 +5663,47 @@ void Command_script_remove_singleton(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_remove_last_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+        LINE "$ {"
+        LINE "  Velocity: {3, 4}"
+        LINE "}"
+        LINE
+        LINE "e {}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_remove $ Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+        LINE "e {}"
+        LINE);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    test_assert(ecs_has_id(world, position, position));
+
+    ecs_fini(world);
+}

@@ -4898,7 +4898,8 @@
                 "script_set_singleton_second_scope",
                 "script_set_singleton_not_declared",
                 "script_set_member_singleton",
-                "script_remove_singleton"
+                "script_remove_singleton",
+                "script_remove_last_singleton"
             ]
         }, {
             "id": "CommandResource",

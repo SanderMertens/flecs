@@ -4743,6 +4743,7 @@ void Command_script_set_singleton_second_scope(void);
 void Command_script_set_singleton_not_declared(void);
 void Command_script_set_member_singleton(void);
 void Command_script_remove_singleton(void);
+void Command_script_remove_last_singleton(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23741,6 +23742,10 @@ bake_test_case Command_testcases[] = {
     {
         "script_remove_singleton",
         Command_script_remove_singleton
+    },
+    {
+        "script_remove_last_singleton",
+        Command_script_remove_last_singleton
     }
 };
 
@@ -25555,7 +25560,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        178,
+        179,
         Command_testcases
     },
     {
