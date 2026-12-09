@@ -25747,7 +25747,9 @@ static int32_t flecs_log_last_err_line = 0;
 static int32_t flecs_log_last_err_column = 0;
 static int32_t flecs_parser_err_line = 0;
 static int32_t flecs_parser_err_column = 0;
+#ifdef FLECS_DEBUG
 static ecs_os_api_log_t flecs_log_prev_log = NULL;
+#endif
 static ecs_os_api_log_t flecs_log_prev_fatal_log = NULL;
 static bool flecs_log_prev_color = false;
 static int flecs_log_prev_level = 0;
@@ -25784,7 +25786,11 @@ static void flecs_set_prev_log(
     ecs_os_api_log_t prev_log,
     bool try)
 {
+#ifdef FLECS_DEBUG
     flecs_log_prev_log = try ? NULL : prev_log;
+#else
+    (void)try;
+#endif
     flecs_log_prev_fatal_log = prev_log;
 }
 
@@ -25863,7 +25869,6 @@ void ecs_log_start_capture(bool try) {
     flecs_parser_err_line = 0;
     flecs_parser_err_column = 0;
     flecs_log_prev_color = ecs_log_enable_colors(false);
-    flecs_log_prev_log = ecs_os_api.log_;
     flecs_log_prev_level = ecs_os_api.log_level_;
     flecs_set_prev_log(ecs_os_api.log_, try);
     ecs_os_api.log_ = flecs_log_capture_log;
