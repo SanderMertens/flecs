@@ -202,8 +202,6 @@ void TemplateProp_interface_prop_in_with_w_initializer(void) {
 }
 
 void TemplateProp_interface_prop_dollar_initializer(void) {
-    test_quarantine("1 Sep 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
