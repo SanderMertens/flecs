@@ -4374,8 +4374,6 @@ void Validator_validate_unresolved_by_name_not_pred(void) {
 }
 
 void Validator_validate_oneof_invalid_target_w_terms(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Parent);

@@ -1563,10 +1563,11 @@ bool flecs_query_finalize_simple(
         }
 
 #ifdef FLECS_CONSTRAINT_TRAITS
-        ecs_entity_t component = id & ECS_COMPONENT_MASK;
-        if (component && !ECS_IS_PAIR(id) &&
-            ecs_is_alive(world, component) &&
-            ecs_has_id(world, component, EcsRelationship))
+        ecs_entity_t component = ECS_IS_PAIR(id) ? flecs_entities_get_alive(
+            world, ECS_PAIR_FIRST(id)) : id & ECS_COMPONENT_MASK;
+        if (component && ecs_is_alive(world, component) && (ECS_IS_PAIR(id) ?
+            flecs_get_oneof(world, component) != 0 :
+            ecs_has_id(world, component, EcsRelationship)))
         {
             return false; /* Slow path reports the error */
         }
