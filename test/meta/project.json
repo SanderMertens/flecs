@@ -618,6 +618,7 @@
                 "opaque_set_array",
                 "opaque_set_array_2_of_3_elems",
                 "opaque_set_array_empty",
+                "opaque_set_array_out_of_bounds",
                 "opaque_set_int_to_uint",
                 "opaque_set_uint_to_int",
                 "opaque_set_float_to_int",

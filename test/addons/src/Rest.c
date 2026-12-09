@@ -4058,6 +4058,52 @@ void Rest_shell_session_parent_deleted(void) {
     ecs_fini(world);
 }
 
+typedef struct {
+    int32_t elems[3];
+} ZzOpaqueArray;
+
+static void* ZzOpaqueArray_ensure(void *ptr, size_t index) {
+    ZzOpaqueArray *data = ptr;
+    if (index >= 3) {
+        return NULL;
+    }
+    return &data->elems[index];
+}
+
+void Rest_put_component_opaque_array_elem_out_of_bounds(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ZzOpaqueArray);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(ZzOpaqueArray),
+        .type.as_type = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 3 }),
+        .type.ensure_element = ZzOpaqueArray_ensure
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=ZzOpaqueArray&value=%5B1%2C2%2C3%2C4%5D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has(world, e, ZzOpaqueArray));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 

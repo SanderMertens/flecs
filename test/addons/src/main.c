@@ -677,6 +677,7 @@ void Rest_request_commands_frame_negative(void);
 void Rest_shell_get_copy_illegal_component(void);
 void Rest_put_component_value_poly_copy(void);
 void Rest_shell_session_parent_deleted(void);
+void Rest_put_component_opaque_array_elem_out_of_bounds(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3305,6 +3306,10 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_session_parent_deleted",
         Rest_shell_session_parent_deleted
+    },
+    {
+        "put_component_opaque_array_elem_out_of_bounds",
+        Rest_put_component_opaque_array_elem_out_of_bounds
     }
 };
 
@@ -3789,7 +3794,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        132,
+        133,
         Rest_testcases
     },
     {
