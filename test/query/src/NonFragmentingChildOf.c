@@ -25201,3 +25201,93 @@ void NonFragmentingChildOf_wildcard_pair_childof_wildcard(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_not_childof_self_up_parent_wo_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, Tgt);
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, EcsParent);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_childof(Tgt), .src.id = EcsSelf|EcsUp, .oper = EcsNot }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    bool found_c = false, found_e = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            found_c |= it.entities[i] == c;
+            found_e |= it.entities[i] == e;
+        }
+    }
+    test_bool(found_c, false);
+    test_bool(found_e, true);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_up_parent_wo_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p = ecs_new_w(world, Tgt);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add(world, c, Foo);
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    ecs_add(world, e, EcsParent);
+    test_uint(0, ecs_get_parent(world, e));
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { Tgt, .src.id = EcsUp }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_childof_up_grandparent_wo_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, Tgt);
+    ecs_entity_t gc = ecs_new_w_pair(world, EcsChildOf, c);
+    ecs_add(world, gc, Foo);
+    ecs_entity_t e = ecs_new_w_pair(world, Foo, Tgt);
+    ecs_add(world, e, EcsParent);
+    ecs_entity_t ec = ecs_new_w_pair(world, EcsChildOf, e);
+    ecs_add(world, ec, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_childof(Tgt), .src.id = EcsUp }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(gc, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

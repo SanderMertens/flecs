@@ -5610,3 +5610,30 @@ void Rest_query_cache_up_trav_and_isa_same_table(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_put_component_parent_without_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.core.Parent", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/world", NULL, &reply));
+    test_int(reply.code, 200);
+    char *json = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(json, "\"name\":\"e\"") != NULL);
+    ecs_os_free(json);
+
+    test_uint(0, ecs_get_parent(world, e));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
