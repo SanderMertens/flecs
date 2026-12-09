@@ -298,6 +298,8 @@ void Iter_rule_worker_iter_w_fini(void);
 void Iter_uncached_query_w_many_vars_no_leak(void);
 void Iter_get_var_deleted_entity(void);
 void Iter_field_column_dont_fragment(void);
+void Iter_set_var_to_wildcard_dont_fragment(void);
+void Iter_set_var_to_wildcard_matches_all_values(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_has_2_lvl(void);
@@ -5051,6 +5053,14 @@ bake_test_case Iter_testcases[] = {
     {
         "field_column_dont_fragment",
         Iter_field_column_dont_fragment
+    },
+    {
+        "set_var_to_wildcard_dont_fragment",
+        Iter_set_var_to_wildcard_dont_fragment
+    },
+    {
+        "set_var_to_wildcard_matches_all_values",
+        Iter_set_var_to_wildcard_matches_all_values
     }
 };
 
@@ -19245,7 +19255,7 @@ static bake_test_suite suites[] = {
         "Iter",
         NULL,
         NULL,
-        62,
+        64,
         Iter_testcases
     },
     {

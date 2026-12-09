@@ -13776,7 +13776,10 @@ void ecs_iter_set_var(
         var->range.count = 0;
     }
 
-    it->constrained_vars |= 1llu << var_id;
+    /* A wildcard matches any value, so it doesn't constrain the variable */
+    if (!ecs_id_is_wildcard(entity)) {
+        it->constrained_vars |= 1llu << var_id;
+    }
 #else
     ecs_check(var_id == 0, ECS_UNSUPPORTED,
         "setting variables other than $this requires the FLECS_QUERY_PLANS addon");

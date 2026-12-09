@@ -3152,3 +3152,75 @@ void Iter_field_column_dont_fragment(void) {
 
     ecs_fini(world);
 }
+
+void Iter_set_var_to_wildcard_dont_fragment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t df = ecs_new(world);
+    ecs_add_id(world, df, EcsDontFragment);
+    ecs_entity_t tag = ecs_new(world);
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t c = ecs_new(world);
+    ecs_entity_t d = ecs_new(world);
+    ecs_add_pair(world, c, df, a);
+    ecs_add_pair(world, d, tag, a);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ .first.name = "$r", .src.id = d, .second.id = a }}
+    });
+    test_assert(q != NULL);
+
+    int32_t r_var = ecs_query_find_var(q, "r");
+    test_assert(r_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, r_var, EcsWildcard);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(ecs_pair(tag, a), ecs_field_id(&it, 0));
+    test_uint(tag, ecs_iter_get_var(&it, r_var));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Iter_set_var_to_wildcard_matches_all_values(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t foo = ecs_new(world);
+    ecs_entity_t tag_1 = ecs_new(world);
+    ecs_entity_t tag_2 = ecs_new(world);
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t e1 = ecs_new_w_id(world, foo);
+    ecs_entity_t e2 = ecs_new_w_id(world, foo);
+    ecs_add_pair(world, e1, tag_1, a);
+    ecs_add_pair(world, e2, tag_2, a);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { .id = foo, .src.name = "$x" },
+            { .first.name = "$r", .src.name = "$x", .second.id = a }
+        }
+    });
+    test_assert(q != NULL);
+
+    int32_t r_var = ecs_query_find_var(q, "r");
+    test_assert(r_var != -1);
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_set_var(&it, r_var, EcsWildcard);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(e1, ecs_iter_get_var(&it, x_var));
+    test_uint(tag_1, ecs_iter_get_var(&it, r_var));
+    test_bool(true, ecs_query_next(&it));
+    test_uint(e2, ecs_iter_get_var(&it, x_var));
+    test_uint(tag_2, ecs_iter_get_var(&it, r_var));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
