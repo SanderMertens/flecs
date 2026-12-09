@@ -9132,3 +9132,34 @@ void Cached_many_up_traversals(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Cached_up_w_this_entity_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_entity_t e = ecs_new_w(world, TagB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { .id = TagA, .src.id = EcsThis|EcsIsEntity|EcsUp },
+            { .id = TagB }
+        },
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+    test_assert(!(q->terms[0].flags_ & EcsTermIsCacheable));
+    test_assert(q->terms[1].flags_ & EcsTermIsCacheable);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_add(world, e, TagA);
+    it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

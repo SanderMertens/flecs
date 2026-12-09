@@ -2010,6 +2010,7 @@ void Cached_or_w_uncacheable_term(void);
 void Cached_not_only_match_new_table(void);
 void Cached_not_only_unmatch_deleted_table(void);
 void Cached_many_up_traversals(void);
+void Cached_up_w_this_entity_src(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -11007,6 +11008,10 @@ bake_test_case Cached_testcases[] = {
     {
         "many_up_traversals",
         Cached_many_up_traversals
+    },
+    {
+        "up_w_this_entity_src",
+        Cached_up_w_this_entity_src
     }
 };
 
@@ -15522,7 +15527,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        180,
+        181,
         Cached_testcases
     },
     {
