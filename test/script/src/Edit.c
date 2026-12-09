@@ -4601,6 +4601,35 @@ void Edit_from_scene_skip_added_component(void) {
     ecs_fini(world);
 }
 
+void Edit_from_scene_skip_deleted_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *code =
+    HEAD "foo {"
+    LINE "  Position: {10, 20}"
+    LINE "}";
+
+    ecs_entity_t s = ecs_script(world, { .code = code, .ir = ir_enabled });
+    test_assert(s != 0);
+
+    ecs_delete(world, ecs_id(Position));
+
+    test_int(0, ecs_script_from_scene(world, s));
+    test_str(ecs_get(world, s, EcsScript)->code, code);
+
+    ecs_fini(world);
+}
+
 void Edit_from_scene_skip_template_body(void) {
     ecs_world_t *world = ecs_init();
 

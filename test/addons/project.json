@@ -685,7 +685,8 @@
                 "put_component_name_wo_value",
                 "put_component_parent_wo_value",
                 "command_history_offset_overflow",
-                "component_endpoint_errors"
+                "component_endpoint_errors",
+                "shell_script_sync_deleted_component"
             ]
         }, {
             "id": "Metrics",
