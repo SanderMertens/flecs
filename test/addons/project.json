@@ -767,7 +767,8 @@
                 "delete_entity_cached_up_term_traversal_target",
                 "shell_mv_builtin_entity",
                 "request_commands_capture_after_server_fini",
-                "query_cache_up_trav_and_isa_same_table"
+                "query_cache_up_trav_and_isa_same_table",
+                "put_component_parent_without_value"
             ]
         }, {
             "id": "Metrics",

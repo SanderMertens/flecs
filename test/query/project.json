@@ -3065,7 +3065,10 @@
                 "this_up_not_up_parents_in_same_table",
                 "or_up_terms_no_match",
                 "or_up_terms_match_parent",
-                "wildcard_pair_childof_wildcard"
+                "wildcard_pair_childof_wildcard",
+                "not_childof_self_up_parent_wo_value",
+                "up_parent_wo_value",
+                "childof_up_grandparent_wo_value"
             ]
         }, {
             "id": "OrderBy",

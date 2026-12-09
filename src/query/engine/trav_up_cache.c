@@ -82,6 +82,10 @@ static void flecs_trav_table_up_w(
     ecs_component_record_t *cr_trav,
     ecs_trav_up_t *up)
 {
+    if (!src) {
+        goto not_found;
+    }
+
     ecs_record_t *src_record = flecs_entities_get_any(world, src);
     ecs_table_t *table = src_record->table;
     if (!table) {
@@ -261,6 +265,10 @@ int flecs_query_up_reachable(
         });
 
         parent = p->value;
+        if (!parent) {
+            goto not_found;
+        }
+
         r = flecs_entities_get_any(world, parent);
     } else {
         int16_t index = table->childof_index;
