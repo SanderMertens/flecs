@@ -3515,3 +3515,34 @@ void Rest_query_value_pair_transitive_relationship(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_cache_many_up_traversals(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity(world, { .name = "Foo" });
+    for (int i = 0; i < 16; i ++) {
+        char name[8];
+        ecs_os_snprintf(name, sizeof(name), "R%d", i);
+        ecs_entity_t r = ecs_entity(world, { .name = name });
+        ecs_add_id(world, r, EcsTraversable);
+    }
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=Foo(cascade)%2CFoo(up%20R0)%2CFoo(up%20R1)%2CFoo(up%20R2)"
+        "%2CFoo(up%20R3)%2CFoo(up%20R4)%2CFoo(up%20R5)%2CFoo(up%20R6)"
+        "%2CFoo(up%20R7)%2CFoo(up%20R8)%2CFoo(up%20R9)%2CFoo(up%20R10)"
+        "%2CFoo(up%20R11)%2CFoo(up%20R12)%2CFoo(up%20R13)%2CFoo(up%20R14)"
+        "%2CFoo(up%20R15)",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

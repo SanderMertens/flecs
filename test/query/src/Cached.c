@@ -9102,3 +9102,33 @@ void Cached_not_only_unmatch_deleted_table(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Cached_many_up_traversals(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t parent = ecs_new_w(world, Foo);
+    ecs_entity_t child = ecs_new(world);
+
+    ecs_query_desc_t desc = { .cache_kind = EcsQueryCacheAuto };
+    for (int i = 0; i < 17; i ++) {
+        ecs_entity_t r = ecs_new_w_id(world, EcsTraversable);
+        ecs_add_pair(world, child, r, parent);
+        desc.terms[i].id = Foo;
+        desc.terms[i].src.id = EcsUp;
+        desc.terms[i].trav = r;
+    }
+
+    ecs_query_t *q = ecs_query_init(world, &desc);
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], child);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

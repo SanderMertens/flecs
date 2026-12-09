@@ -695,7 +695,8 @@
                 "query_row_field_dont_fragment_inherit_wildcard",
                 "toggle_pair_without_component_record",
                 "get_pipeline_stats_deleted_system",
-                "query_value_pair_transitive_relationship"
+                "query_value_pair_transitive_relationship",
+                "query_cache_many_up_traversals"
             ]
         }, {
             "id": "Metrics",
