@@ -3552,6 +3552,7 @@ try_function:
     }
 
     node->node.type = func_data->return_type;
+    ecs_os_zeromem(&node->calldata);
     node->calldata.function = func;
     node->calldata.is.callback = func_data->callback;
 #ifdef FLECS_SCRIPT_ASYNC
@@ -3559,7 +3560,6 @@ try_function:
     node->calldata.async_cancel = func_data->async_cancel;
 #endif
     node->calldata.ctx = func_data->ctx;
-    node->calldata.vector_elem_count = 0;
 
     if (!func_data->return_type && !node->is_stmt) {
         flecs_expr_visit_error(script, node,
