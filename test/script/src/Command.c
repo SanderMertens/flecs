@@ -2939,6 +2939,40 @@ void Command_script_remove(void) {
     ecs_fini(world);
 }
 
+void Command_script_remove_zero_component(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "Tag {}"
+        LINE "e {"
+        LINE "  Tag"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_remove e 0");
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0], "invalid component '#0'");
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "Tag {}"
+        LINE "e {"
+        LINE "  Tag"
+        LINE "}"
+        LINE);
+    test_assert(ecs_has_id(world,
+        ecs_lookup(world, "e"), ecs_lookup(world, "Tag")));
+
+    ecs_fini(world);
+}
+
 void Command_script_delete(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

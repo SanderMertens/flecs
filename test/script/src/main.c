@@ -4643,6 +4643,7 @@ void Command_script_set(void);
 void Command_script_set_not_declared(void);
 void Command_script_set_ctor_illegal(void);
 void Command_script_remove(void);
+void Command_script_remove_zero_component(void);
 void Command_script_delete(void);
 void Command_script_sync(void);
 void Command_script_diff(void);
@@ -23295,6 +23296,10 @@ bake_test_case Command_testcases[] = {
         Command_script_remove
     },
     {
+        "script_remove_zero_component",
+        Command_script_remove_zero_component
+    },
+    {
         "script_delete",
         Command_script_delete
     },
@@ -25288,7 +25293,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        162,
+        163,
         Command_testcases
     },
     {

@@ -760,7 +760,8 @@
                 "put_component_parent_value_descendant",
                 "put_component_parent_value_0",
                 "put_component_vector_elem_dtor_illegal",
-                "shell_emit_wildcard_event"
+                "shell_emit_wildcard_event",
+                "shell_script_remove_zero_component"
             ]
         }, {
             "id": "Metrics",
