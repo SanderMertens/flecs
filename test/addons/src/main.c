@@ -645,6 +645,7 @@ void Rest_put_component_enum_constant_w_string_value(void);
 void Rest_query_row_field_dont_fragment_inherit_wildcard(void);
 void Rest_toggle_pair_without_component_record(void);
 void Rest_get_pipeline_stats_deleted_system(void);
+void Rest_query_value_pair_transitive_relationship(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3145,6 +3146,10 @@ bake_test_case Rest_testcases[] = {
     {
         "get_pipeline_stats_deleted_system",
         Rest_get_pipeline_stats_deleted_system
+    },
+    {
+        "query_value_pair_transitive_relationship",
+        Rest_query_value_pair_transitive_relationship
     }
 };
 
@@ -3629,7 +3634,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        100,
+        101,
         Rest_testcases
     },
     {

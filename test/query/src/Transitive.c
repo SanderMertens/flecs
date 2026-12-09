@@ -5464,3 +5464,74 @@ void Transitive_transitive_cycle(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Transitive_this_src_value_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTransitive);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_add_id(world, e1, ecs_value_pair(Rel, 1234567));
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_id(world, e2, ecs_value_pair(Rel, 100));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Rel, @1234567)"
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_value_pair(Rel, 1234567), ecs_field_id(&it, 0));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Transitive_this_src_value_pair_w_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTransitive);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_add_id(world, e1, ecs_value_pair(Rel, 1234567));
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_id(world, e2, ecs_value_pair(Rel, 100));
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ .id = ecs_value_pair(Rel, 1234567) }}
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_value_pair(Rel, 1234567), ecs_field_id(&it, 0));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Transitive_isa_this_src_value_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_new(world);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "IsA($this, @0)"
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

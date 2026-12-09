@@ -773,7 +773,7 @@ int flecs_term_finalize(
         }
 
         if (first_table) {
-            if (ecs_term_ref_is_set(second)) {
+            if (ecs_term_ref_is_set(second) && !ECS_IS_VALUE_PAIR(term->id)) {
                 /* Add traversal flags for transitive relationships */
                 if (!((second_flags & EcsTraverseFlags) == EcsSelf)) {
                     if (!((src->id & EcsIsVariable) && (src_id == EcsAny))) {
@@ -1686,7 +1686,7 @@ bool flecs_query_finalize_simple(
         has_this = true;
 #endif
 
-        if (ECS_IS_PAIR(id)) {
+        if (ECS_IS_PAIR(id) && !ECS_IS_VALUE_PAIR(id)) {
             if (first == EcsChildOf) {
                 if (term->oper == EcsAnd) {
                     term->flags_ |= EcsTermNonFragmentingChildOf;
