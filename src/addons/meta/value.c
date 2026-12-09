@@ -425,7 +425,8 @@ bool ecs_value_type_accepts(
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, type);
     if (!ti || (ti->hooks.flags & (ECS_TYPE_HOOK_CTOR_ILLEGAL|
-        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL)))
+        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL|
+        ECS_TYPE_HOOK_DTOR_ILLEGAL)))
     {
         return false;
     }

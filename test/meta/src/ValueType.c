@@ -2200,3 +2200,24 @@ void ValueType_deser_json_member_unresolved(void) {
 
     ecs_fini(world);
 }
+
+void ValueType_accepts_dtor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_DTOR_ILLEGAL
+    });
+    ecs_struct(world, {
+        .entity = c,
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { 0 });
+
+    test_bool(false, ecs_value_type_accepts(world, t, c));
+    test_bool(false, ecs_value_type_accepts(world, 0, c));
+
+    ecs_fini(world);
+}

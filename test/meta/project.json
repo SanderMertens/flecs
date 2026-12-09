@@ -1836,6 +1836,7 @@
                 "struct_set_string_lookup_action",
                 "accepts_copy_illegal",
                 "accepts_ctor_illegal",
+                "accepts_dtor_illegal",
                 "init_w_copy_illegal_constraint",
                 "unconstrained_set_string_copy_illegal",
                 "struct_w_value_member_copy_illegal",

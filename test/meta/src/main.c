@@ -1779,6 +1779,7 @@ void ValueType_struct_set_string_zero(void);
 void ValueType_struct_set_string_lookup_action(void);
 void ValueType_accepts_copy_illegal(void);
 void ValueType_accepts_ctor_illegal(void);
+void ValueType_accepts_dtor_illegal(void);
 void ValueType_init_w_copy_illegal_constraint(void);
 void ValueType_unconstrained_set_string_copy_illegal(void);
 void ValueType_struct_w_value_member_copy_illegal(void);
@@ -8738,6 +8739,10 @@ bake_test_case ValueType_testcases[] = {
         ValueType_accepts_ctor_illegal
     },
     {
+        "accepts_dtor_illegal",
+        ValueType_accepts_dtor_illegal
+    },
+    {
         "init_w_copy_illegal_constraint",
         ValueType_init_w_copy_illegal_constraint
     },
@@ -8950,7 +8955,7 @@ static bake_test_suite suites[] = {
         "ValueType",
         NULL,
         NULL,
-        87,
+        88,
         ValueType_testcases
     }
 };

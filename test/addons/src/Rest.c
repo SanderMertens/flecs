@@ -4718,3 +4718,35 @@ void Rest_query_this_entity_src_up_cached(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_put_component_value_member_dtor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "C" }),
+        .type.size = 4, .type.alignment = 4,
+        .type.hooks.flags = ECS_TYPE_HOOK_DTOR_ILLEGAL
+    });
+    ecs_struct(world, { .entity = c, .members = {{ "x", ecs_id(ecs_i32_t) }} });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=flecs.meta.value&value="
+        "%7B%22C%22%3A%7B%22x%22%3A1%7D%7D",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(!ecs_has(world, e, ecs_value_t));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

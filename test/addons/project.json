@@ -735,7 +735,8 @@
                 "shell_set_value_ctor_illegal",
                 "shell_result_type_deleted_in_batch",
                 "query_toggle_after_this_entity_var",
-                "query_this_entity_src_up_cached"
+                "query_this_entity_src_up_cached",
+                "put_component_value_member_dtor_illegal"
             ]
         }, {
             "id": "Metrics",
