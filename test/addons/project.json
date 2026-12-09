@@ -750,7 +750,8 @@
                 "query_toggle_non_this_src",
                 "query_row_field_derived_sparse_component",
                 "query_not_scope_this_entity_then_this_term",
-                "shell_add_childof_cycle"
+                "shell_add_childof_cycle",
+                "call_function_without_return_type"
             ]
         }, {
             "id": "Metrics",

@@ -29127,8 +29127,11 @@ static bool flecs_rest_call(
         return true;
     }
 
-    const ecs_type_info_t *rti = ecs_get_type_info(world, func->return_type);
-    if (!func->callback || !rti || (rti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL)) {
+    const ecs_type_info_t *rti = func->return_type ?
+        ecs_get_type_info(world, func->return_type) : NULL;
+    if (!func->callback || (func->return_type &&
+        (!rti || (rti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL))))
+    {
         flecs_reply_error(reply, "function '%s' cannot be called synchronously", path);
         reply->code = 400;
         return true;
@@ -29188,7 +29191,7 @@ static bool flecs_rest_call(
     flecs_log_capture_push(true);
     bool ok = ecs_function_call(world, function, param_count, args, &result) == 0;
     flecs_rest_reply_capture(reply, ok);
-    if (ok) {
+    if (ok && result.type) {
         if (ecs_ptr_to_json_buf(
             world, result.type, result.ptr, &reply->body))
         {
