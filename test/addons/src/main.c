@@ -692,6 +692,7 @@ void Rest_put_component_isa_parent_prefab(void);
 void Rest_type_info_opaque_as_type_reset(void);
 void Rest_instantiate_prefab_w_failed_script_observer(void);
 void Rest_call_map_param_vector_expr(void);
+void Rest_call_map_param_non_numeric_key_cast(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3380,6 +3381,10 @@ bake_test_case Rest_testcases[] = {
     {
         "call_map_param_vector_expr",
         Rest_call_map_param_vector_expr
+    },
+    {
+        "call_map_param_non_numeric_key_cast",
+        Rest_call_map_param_non_numeric_key_cast
     }
 };
 
@@ -3864,7 +3869,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        146,
+        147,
         Rest_testcases
     },
     {

@@ -205,9 +205,6 @@ static int flecs_value_copy_map(
 {
     const EcsMap *src_type = ecs_get(world, src->type, EcsMap);
     const EcsMap *dst_type = ecs_get(world, dst->type, EcsMap);
-    if (!src_type || !dst_type) {
-        return -1;
-    }
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, src_type->type);
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -255,9 +252,11 @@ static int flecs_value_copy_collection(
     ecs_value_t *dst,
     const ecs_value_t *src)
 {
-    if (ecs_has(world, src->type, EcsMap) ||
-        ecs_has(world, dst->type, EcsMap))
-    {
+    if (!flecs_expr_explicit_cast_allowed(world, src->type, dst->type)) {
+        return -1;
+    }
+
+    if (ecs_has(world, src->type, EcsMap)) {
         return flecs_value_copy_map(world, dst, src);
     }
 

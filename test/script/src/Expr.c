@@ -15811,3 +15811,77 @@ void Expr_error_vector_expr_to_map_output(void) {
 
     ecs_fini(world);
 }
+
+void Expr_map_var_enum_key_to_int_key_map(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t color = ecs_enum(world, {
+        .entity = ecs_entity(world, { .name = "Color" }),
+        .constants = {{ .name = "Red" }, { .name = "Green" }}
+    });
+
+    ecs_entity_t color_map = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "ColorMap" }),
+        .key_type = color,
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t int_map = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "IntMap" }),
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define_id(vars, "m", color_map);
+    ecs_map_init_if(var->value.ptr, NULL);
+    *(int32_t*)ecs_map_ensure((ecs_map_t*)var->value.ptr, 0) = 1;
+
+    ecs_log_set_level(-4);
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .type = int_map, .disable_folding = disable_folding };
+    ecs_value_t v = { .type = int_map, .ptr = ecs_ptr_new(world, int_map) };
+    test_assert(ecs_expr_run(world, "$m", &v, &desc) == NULL);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}
+
+void Expr_map_var_int_key_to_enum_key_map(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t color = ecs_enum(world, {
+        .entity = ecs_entity(world, { .name = "Color" }),
+        .constants = {{ .name = "Red" }, { .name = "Green" }}
+    });
+
+    ecs_entity_t color_map = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "ColorMap" }),
+        .key_type = color,
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t int_map = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "IntMap" }),
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define_id(vars, "m", int_map);
+    ecs_map_init_if(var->value.ptr, NULL);
+    *(int32_t*)ecs_map_ensure((ecs_map_t*)var->value.ptr, 0) = 1;
+
+    ecs_log_set_level(-4);
+
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .type = color_map, .disable_folding = disable_folding };
+    ecs_value_t v = { .type = color_map, .ptr = ecs_ptr_new(world, color_map) };
+    test_assert(ecs_expr_run(world, "$m", &v, &desc) == NULL);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_script_vars_fini(vars);
+    ecs_fini(world);
+}

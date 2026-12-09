@@ -2837,6 +2837,8 @@ void Expr_error_vector_func_w_id_arg(void);
 void Expr_error_nested_paren_binary_chain_depth(void);
 void Expr_error_nested_right_operand_binary_chain_depth(void);
 void Expr_error_vector_expr_to_map_output(void);
+void Expr_map_var_enum_key_to_int_key_map(void);
+void Expr_map_var_int_key_to_enum_key_map(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16229,6 +16231,14 @@ bake_test_case Expr_testcases[] = {
     {
         "error_vector_expr_to_map_output",
         Expr_error_vector_expr_to_map_output
+    },
+    {
+        "map_var_enum_key_to_int_key_map",
+        Expr_map_var_enum_key_to_int_key_map
+    },
+    {
+        "map_var_int_key_to_enum_key_map",
+        Expr_map_var_int_key_to_enum_key_map
     }
 };
 
@@ -25000,7 +25010,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        513,
+        515,
         Expr_testcases,
         2,
         Expr_params

@@ -741,7 +741,8 @@
                 "put_component_isa_parent_prefab",
                 "type_info_opaque_as_type_reset",
                 "instantiate_prefab_w_failed_script_observer",
-                "call_map_param_vector_expr"
+                "call_map_param_vector_expr",
+                "call_map_param_non_numeric_key_cast"
             ]
         }, {
             "id": "Metrics",
