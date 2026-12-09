@@ -696,7 +696,8 @@
                 "toggle_pair_without_component_record",
                 "get_pipeline_stats_deleted_system",
                 "query_value_pair_transitive_relationship",
-                "query_cache_many_up_traversals"
+                "query_cache_many_up_traversals",
+                "query_member_term_without_struct_parent"
             ]
         }, {
             "id": "Metrics",

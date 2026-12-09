@@ -647,6 +647,7 @@ void Rest_toggle_pair_without_component_record(void);
 void Rest_get_pipeline_stats_deleted_system(void);
 void Rest_query_value_pair_transitive_relationship(void);
 void Rest_query_cache_many_up_traversals(void);
+void Rest_query_member_term_without_struct_parent(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3155,6 +3156,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_cache_many_up_traversals",
         Rest_query_cache_many_up_traversals
+    },
+    {
+        "query_member_term_without_struct_parent",
+        Rest_query_member_term_without_struct_parent
     }
 };
 
@@ -3639,7 +3644,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        102,
+        103,
         Rest_testcases
     },
     {

@@ -37803,6 +37803,12 @@ int flecs_term_finalize(
                             "require a variable source and no *From operator");
                         return -1;
                     }
+                    ecs_entity_t parent = ecs_get_parent(world, first_entity);
+                    if (!parent || !ecs_has(world, parent, EcsComponent)) {
+                        flecs_query_validator_error(ctx, 
+                            "parent of member is not a component");
+                        return -1;
+                    }
                     term->flags_ |= EcsTermIsMember;
                 }
             }
@@ -84602,7 +84608,7 @@ static bool flecs_query_select_all(
 }
 
 #ifdef FLECS_META
-static int flecs_query_compile_begin_member_term(
+static void flecs_query_compile_begin_member_term(
     ecs_world_t *world,
     ecs_term_t *term,
     ecs_query_compile_ctx_t *ctx,
@@ -84618,16 +84624,6 @@ static int flecs_query_compile_begin_member_term(
 
     /* Replace term id with member parent (the component) */
     ecs_entity_t component = ecs_get_parent(world, first_id);
-    if (!component) {
-        ecs_err("member without parent in query");
-        return -1;
-    }
-
-    if (!ecs_has(world, component, EcsComponent)) {
-        ecs_err("parent of member is not a component");
-        return -1;
-    }
-
     bool second_wildcard = 
         (ECS_TERM_REF_ID(&term->second) == EcsWildcard || 
             ECS_TERM_REF_ID(&term->second) == EcsAny) &&
@@ -84644,8 +84640,6 @@ static int flecs_query_compile_begin_member_term(
          * does have the component, but doesn't match the member. */
         term->oper = EcsOptional;
     }
-
-    return 0;
 }
 
 static int flecs_query_compile_end_member_term(
@@ -84762,14 +84756,13 @@ error:
     return -1;
 }
 #else
-static int flecs_query_compile_begin_member_term(
+static void flecs_query_compile_begin_member_term(
     ecs_world_t *world,
     ecs_term_t *term,
     ecs_query_compile_ctx_t *ctx,
     ecs_entity_t first_id)
 {
     (void)world; (void)term; (void)ctx; (void)first_id;
-    return 0;
 }
 
 static int flecs_query_compile_end_member_term(

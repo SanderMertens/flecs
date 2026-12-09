@@ -826,6 +826,12 @@ int flecs_term_finalize(
                             "require a variable source and no *From operator");
                         return -1;
                     }
+                    ecs_entity_t parent = ecs_get_parent(world, first_entity);
+                    if (!parent || !ecs_has(world, parent, EcsComponent)) {
+                        flecs_query_validator_error(ctx, 
+                            "parent of member is not a component");
+                        return -1;
+                    }
                     term->flags_ |= EcsTermIsMember;
                 }
             }
