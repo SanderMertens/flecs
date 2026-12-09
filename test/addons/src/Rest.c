@@ -4357,6 +4357,25 @@ void Rest_query_row_field_derived_sparse_component(void) {
     ecs_fini(world);
 }
 
+void Rest_call_function_without_return_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(ecs_script_run(world, NULL, "fn f() { }", NULL), 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/call/f", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
