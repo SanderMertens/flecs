@@ -9293,3 +9293,70 @@ void NonFragmentingChildOf_instantiate_tree_after_add_to_nested_prefab_child(voi
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_instantiate_tree_w_recycled_component_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t comp = ecs_new(world);
+    while (ECS_GENERATION(comp) != (uint32_t)EcsParentDepth) {
+        ecs_delete(world, comp);
+        comp = ecs_new(world);
+    }
+
+    comp = ecs_component_init(world, &(ecs_component_desc_t){
+        .entity = comp,
+        .type.size = ECS_SIZEOF(Position),
+        .type.alignment = ECS_ALIGNOF(Position)
+    });
+    test_assert(comp != 0);
+    test_uint(ECS_GENERATION(comp), EcsParentDepth);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+    ecs_set_id(world, p_c, comp, sizeof(Position), &(Position){11, 21});
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t children = ecs_get_ordered_children(world, i);
+    test_int(children.count, 1);
+    ecs_entity_t i_c = children.ids[0];
+    test_assert(ecs_owns_id(world, i_c, comp));
+    const Position *v = ecs_get_id(world, i_c, comp);
+    test_assert(v != NULL);
+    test_int(v->x, 11);
+    test_int(v->y, 21);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_instantiate_childof_tree_w_recycled_dont_inherit_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t comp = ecs_new(world);
+    while (ECS_GENERATION(comp) != (uint32_t)EcsChildOf) {
+        ecs_delete(world, comp);
+        comp = ecs_new(world);
+    }
+
+    comp = ecs_component_init(world, &(ecs_component_desc_t){
+        .entity = comp,
+        .type.size = ECS_SIZEOF(Position),
+        .type.alignment = ECS_ALIGNOF(Position)
+    });
+    test_assert(comp != 0);
+    ecs_add_pair(world, comp, EcsOnInstantiate, EcsDontInherit);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_set_id(world, p_c, comp, sizeof(Position), &(Position){11, 21});
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_iter_t it = ecs_children(world, i);
+    test_bool(true, ecs_children_next(&it));
+    test_int(it.count, 1);
+    ecs_entity_t i_c = it.entities[0];
+    test_bool(false, ecs_children_next(&it));
+    test_assert(!ecs_owns_id(world, i_c, comp));
+    test_assert(!ecs_has_id(world, i_c, comp));
+
+    ecs_fini(world);
+}

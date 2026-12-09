@@ -45,7 +45,7 @@ static ecs_type_t flecs_prefab_spawner_build_type(
             continue;
         }
 
-        ecs_entity_t rel = ECS_PAIR_FIRST(id);
+        ecs_entity_t rel = ECS_IS_PAIR(id) ? ECS_PAIR_FIRST(id) : 0;
         if (!copy && rel == EcsIsA) {
             /* If prefab child has IsA relationships, they will be inherited 
              * through the (IsA, prefab_child) relationship (added below). */

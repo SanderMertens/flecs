@@ -998,6 +998,8 @@
                 "instantiate_tree_after_add_to_prefab_child",
                 "instantiate_tree_after_remove_from_prefab_child",
                 "instantiate_tree_after_add_to_nested_prefab_child",
+                "instantiate_tree_w_recycled_component_id",
+                "instantiate_childof_tree_w_recycled_dont_inherit_id",
                 "instantiate_tree_at_depth_1_w_parent",
                 "instantiate_tree_at_depth_2_w_parent",
                 "instantiate_tree_at_depth_n_w_parent",

@@ -284,7 +284,7 @@ static void flecs_instantiate_children(
          * the instantiated children by name. The ChildOf pair is replaced later
          * with the instance parent. */
         if ((id != ecs_pair(ecs_id(EcsIdentifier), EcsName)) &&
-            ECS_PAIR_FIRST(id) != EcsChildOf) 
+            !ECS_HAS_RELATION(id, EcsChildOf)) 
         {
             ecs_table_record_t *tr = &child_table->_->records[i];
             ecs_component_record_t *cr = tr->hdr.cr;
