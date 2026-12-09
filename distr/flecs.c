@@ -67421,7 +67421,7 @@ static bool flecs_term_ref(flecs_term_parser_t *p, ecs_term_ref_t *ref) {
         return flecs_term_trav(p, ref);
     }
 
-    if (p->token.kind == '@') {
+    if (p->token.kind == '@' && ref == &p->parser->term->second) {
         p->parser->term->id = ECS_VALUE_PAIR;
         if (!flecs_term_next(p)) return false;
         if (p->token.kind == EcsTokMul) {

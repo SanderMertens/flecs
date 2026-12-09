@@ -496,6 +496,7 @@ void Parser_unknown_trav_flag(void);
 void Parser_unknown_trav_flag_after_flag(void);
 void Parser_unknown_inout_kind(void);
 void Parser_extra_trav_relationship(void);
+void Parser_value_pair_source(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -5038,6 +5039,10 @@ bake_test_case Parser_testcases[] = {
     {
         "extra_trav_relationship",
         Parser_extra_trav_relationship
+    },
+    {
+        "value_pair_source",
+        Parser_value_pair_source
     }
 };
 
@@ -15343,7 +15348,7 @@ static bake_test_suite suites[] = {
         "Parser",
         NULL,
         NULL,
-        308,
+        309,
         Parser_testcases
     },
     {

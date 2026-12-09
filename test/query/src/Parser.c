@@ -7179,3 +7179,24 @@ void Parser_extra_trav_relationship(void) {
 
     ecs_fini(world);
 }
+
+void Parser_value_pair_source(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo(@1234567)"
+    });
+
+    if (q) {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) { }
+        ecs_query_fini(q);
+    }
+
+    test_assert(q == NULL);
+
+    ecs_fini(world);
+}
