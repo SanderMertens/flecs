@@ -47,7 +47,8 @@ typedef enum flecs_meta_format_t {
     EcsMetaStr,
     EcsMetaExpr,
     EcsMetaJson,
-    EcsMetaExprPositional
+    EcsMetaScript,
+    EcsMetaScriptPositional
 } flecs_meta_format_t;
 
 int flecs_meta_serialize(

@@ -4870,3 +4870,191 @@ void Edit_set_append_to_one_line_scope_two_components(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Edit_set_null_entity_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t a;
+        ecs_entity_t b;
+    } Refs;
+
+    ECS_COMPONENT(world, Refs);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Refs),
+        .members = {
+            {"a", ecs_id(ecs_entity_t)},
+            {"b", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "bar {}"
+    LINE "foo {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t bar = ecs_lookup(world, "bar");
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(bar != 0);
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Refs v = {0, bar};
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Refs), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "bar {}"
+        LINE "foo {"
+        LINE "    Refs: {a: 0, b: bar}"
+        LINE "}");
+
+    ecs_script_free(script);
+    script = ecs_script_parse(world, "test", result, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    const Refs *r = ecs_get(world, foo, Refs);
+    test_assert(r != NULL);
+    test_uint(r->a, 0);
+    test_uint(r->b, bar);
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_null_entity_positional(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t a;
+        ecs_id_t b;
+    } Refs;
+
+    ECS_COMPONENT(world, Refs);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Refs),
+        .members = {
+            {"a", ecs_id(ecs_entity_t)},
+            {"b", ecs_id(ecs_id_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "bar {}"
+    LINE "foo {"
+    LINE "  Refs: {bar, bar}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Refs v = {0, 0};
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Refs), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "bar {}"
+        LINE "foo {"
+        LINE "  Refs: {0, 0}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_source_entity_id_is_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t a;
+        ecs_entity_t b;
+    } Refs;
+
+    ECS_COMPONENT(world, Refs);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Refs),
+        .members = {
+            {"a", ecs_id(ecs_entity_t)},
+            {"b", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "bar {}"
+    LINE "foo {"
+    LINE "  Refs: {a: #0, b: bar}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_component_source(script, foo, ecs_id(Refs), &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Refs), "a", &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Refs), "b", &src));
+    test_bool(true, src.constant);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_source_entity_id_expr_not_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t a;
+    } Refs;
+
+    ECS_COMPONENT(world, Refs);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Refs),
+        .members = {
+            {"a", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "bar { child {} }"
+    LINE "foo {"
+    LINE "  Refs: {a: #0.lookup(\"bar.child\")}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Refs), "a", &src));
+    test_bool(false, src.constant);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}

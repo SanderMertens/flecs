@@ -4468,6 +4468,10 @@ void Edit_save_no_filename(void);
 void Edit_save_not_a_script(void);
 void Edit_set_append_no_scope_two_components(void);
 void Edit_set_append_to_one_line_scope_two_components(void);
+void Edit_set_null_entity_member(void);
+void Edit_set_null_entity_positional(void);
+void Edit_source_entity_id_is_literal(void);
+void Edit_source_entity_id_expr_not_literal(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -22704,6 +22708,22 @@ bake_test_case Edit_testcases[] = {
     {
         "set_append_to_one_line_scope_two_components",
         Edit_set_append_to_one_line_scope_two_components
+    },
+    {
+        "set_null_entity_member",
+        Edit_set_null_entity_member
+    },
+    {
+        "set_null_entity_positional",
+        Edit_set_null_entity_positional
+    },
+    {
+        "source_entity_id_is_literal",
+        Edit_source_entity_id_is_literal
+    },
+    {
+        "source_entity_id_expr_not_literal",
+        Edit_source_entity_id_expr_not_literal
     }
 };
 
@@ -25674,7 +25694,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        122,
+        126,
         Edit_testcases,
         1,
         Edit_params

@@ -57783,7 +57783,8 @@ typedef enum flecs_meta_format_t {
     EcsMetaStr,
     EcsMetaExpr,
     EcsMetaJson,
-    EcsMetaExprPositional
+    EcsMetaScript,
+    EcsMetaScriptPositional
 } flecs_meta_format_t;
 
 int flecs_meta_serialize(
@@ -63508,7 +63509,7 @@ static void flecs_meta_write_member(
     }
 #endif
     ecs_strbuf_list_next(str);
-    if (format != EcsMetaExprPositional) {
+    if (format != EcsMetaScriptPositional) {
         ecs_strbuf_append(str, "%s: ", name);
     }
 }
@@ -63756,8 +63757,8 @@ static int flecs_meta_write_opaque(
 
     flecs_meta_writer_t writer = {
         .str = str, .is_collection = is_collection,
-        .format = format == EcsMetaJson ? EcsMetaJson :
-            format >= EcsMetaExprPositional ? EcsMetaExprPositional : EcsMetaExpr
+        .format = format == EcsMetaJson || format >= EcsMetaScript ?
+            format : EcsMetaExpr
     };
 
     ecs_serializer_t ser = {
@@ -63831,6 +63832,13 @@ static int flecs_meta_write_primitive(
         }
     }
 #endif
+    if (format >= EcsMetaScript && (kind == EcsOpEntity || kind == EcsOpId) &&
+        !*(const ecs_id_t*)ptr)
+    {
+        ecs_strbuf_appendch(str, '0');
+        return 0;
+    }
+
     if (kind <= EcsOpPrimitive || kind > EcsMetaTypeOpKindLast) {
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }
@@ -71355,6 +71363,13 @@ static bool flecs_script_edit_text_is_literal(
                 pos[0] == '.' || ((pos[0] == '-' || pos[0] == '+') &&
                     (pos[-1] == 'e' || pos[-1] == 'E'))))
             {
+                pos ++;
+            }
+        } else if (c == '#' && (pos + 1) < end &&
+            isdigit((unsigned char)pos[1]))
+        {
+            pos ++;
+            while (pos < end && isdigit((unsigned char)pos[0])) {
                 pos ++;
             }
         } else if (c == '-') {
@@ -79109,7 +79124,7 @@ char* flecs_script_ptr_to_expr_precise(
     bool positional)
 {
     return flecs_ptr_to_str(world, type, ptr,
-        positional ? EcsMetaExprPositional : EcsMetaExpr);
+        positional ? EcsMetaScriptPositional : EcsMetaScript);
 }
 
 char* ecs_ptr_to_expr(

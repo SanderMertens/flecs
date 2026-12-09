@@ -781,6 +781,13 @@ static bool flecs_script_edit_text_is_literal(
             {
                 pos ++;
             }
+        } else if (c == '#' && (pos + 1) < end &&
+            isdigit((unsigned char)pos[1]))
+        {
+            pos ++;
+            while (pos < end && isdigit((unsigned char)pos[0])) {
+                pos ++;
+            }
         } else if (c == '-') {
             const char *next = flecs_script_edit_skip_ws(pos + 1, end);
             result = next < end &&

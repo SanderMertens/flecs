@@ -33,7 +33,7 @@ static void flecs_meta_write_member(
     }
 #endif
     ecs_strbuf_list_next(str);
-    if (format != EcsMetaExprPositional) {
+    if (format != EcsMetaScriptPositional) {
         ecs_strbuf_append(str, "%s: ", name);
     }
 }
@@ -281,8 +281,8 @@ static int flecs_meta_write_opaque(
 
     flecs_meta_writer_t writer = {
         .str = str, .is_collection = is_collection,
-        .format = format == EcsMetaJson ? EcsMetaJson :
-            format >= EcsMetaExprPositional ? EcsMetaExprPositional : EcsMetaExpr
+        .format = format == EcsMetaJson || format >= EcsMetaScript ?
+            format : EcsMetaExpr
     };
 
     ecs_serializer_t ser = {
@@ -356,6 +356,13 @@ static int flecs_meta_write_primitive(
         }
     }
 #endif
+    if (format >= EcsMetaScript && (kind == EcsOpEntity || kind == EcsOpId) &&
+        !*(const ecs_id_t*)ptr)
+    {
+        ecs_strbuf_appendch(str, '0');
+        return 0;
+    }
+
     if (kind <= EcsOpPrimitive || kind > EcsMetaTypeOpKindLast) {
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }
