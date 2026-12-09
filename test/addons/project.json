@@ -737,7 +737,8 @@
                 "query_toggle_after_this_entity_var",
                 "query_this_entity_src_up_cached",
                 "put_component_value_member_dtor_illegal",
-                "put_component_isa_parent_prefab"
+                "put_component_isa_parent_prefab",
+                "type_info_opaque_as_type_reset"
             ]
         }, {
             "id": "Metrics",

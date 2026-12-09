@@ -93942,6 +93942,7 @@ static void flecs_set_opaque_type(ecs_iter_t *it) {
         if (!as_type || !ecs_has(world, as_type, EcsTypeSerializer)) {
             ecs_err("opaque type '%s' has no mapping type with reflection",
                 ecs_get_name(world, e));
+            ecs_remove(it->stage, e, EcsOpaque);
             continue;
         }
 

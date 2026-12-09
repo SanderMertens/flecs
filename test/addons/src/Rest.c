@@ -4774,3 +4774,32 @@ void Rest_put_component_isa_parent_prefab(void) {
 
     ecs_fini(world);
 }
+
+void Rest_type_info_opaque_as_type_reset(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+        "struct S(x: f32)\n"
+        "Op {\n"
+        "  flecs.core.Component: {size: 4, alignment: 4}\n"
+        "  flecs.meta.opaque: {as_type: S}\n"
+        "}\n";
+    test_int(0, ecs_script_run(world, NULL, code, NULL));
+
+    ecs_log_set_level(-4);
+    ecs_script_run(world, NULL,
+        "Op { flecs.meta.opaque: {as_type: #0} }\n", NULL);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "GET", "/type_info/Op", NULL, &reply);
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

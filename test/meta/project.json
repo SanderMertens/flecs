@@ -1558,7 +1558,8 @@
                 "remove_opaque_unregisters_type",
                 "remove_struct_used_as_opaque_type",
                 "delete_struct_used_as_opaque_type",
-                "push_struct_elem_without_ensure_element"
+                "push_struct_elem_without_ensure_element",
+                "reset_opaque_as_type_to_invalid"
             ]
         }, {
             "id": "StructInheritance",
