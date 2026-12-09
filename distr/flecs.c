@@ -134142,12 +134142,14 @@ int flecs_script_template_eval_var(
     ecs_script_template_vars_t *vars = mut ?
         &template->muts : &template->props;
 
-    if (ecs_vec_count(&v->vars->vars) >
-        ecs_vec_count(&template->members) - template->inherited_count)
+    if (v->base.nodes[v->base.depth - 2] !=
+            (ecs_script_node_t*)template->node->scope ||
+        ecs_vec_count(&v->vars->vars) >
+            ecs_vec_count(&template->members) - template->inherited_count)
     {
         flecs_script_eval_error(v, node,
-            "const variables declared before %s '%s' (props and muts must "
-            "come first)", mut ? "mut" : "prop", node->name);
+            "%s '%s' must be declared at the start of the template scope",
+            mut ? "mut" : "prop", node->name);
         return -1;
     }
 

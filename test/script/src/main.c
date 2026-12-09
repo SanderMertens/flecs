@@ -4257,6 +4257,8 @@ void TemplateProp_prop_default_from_nested_struct_const_member(void);
 void TemplateProp_interface_prop_deleted_template(void);
 void TemplateProp_interface_prop_as_tag_deleted_template(void);
 void TemplateProp_prop_w_own_template_type(void);
+void TemplateProp_prop_redeclared_in_nested_scope(void);
+void TemplateProp_mut_redeclared_in_with_scope(void);
 
 // Testsuite 'TemplateVectorProp'
 void TemplateVectorProp_setup(void);
@@ -21780,6 +21782,14 @@ bake_test_case TemplateProp_testcases[] = {
     {
         "prop_w_own_template_type",
         TemplateProp_prop_w_own_template_type
+    },
+    {
+        "prop_redeclared_in_nested_scope",
+        TemplateProp_prop_redeclared_in_nested_scope
+    },
+    {
+        "mut_redeclared_in_with_scope",
+        TemplateProp_mut_redeclared_in_with_scope
     }
 };
 
@@ -25121,7 +25131,7 @@ static bake_test_suite suites[] = {
         "TemplateProp",
         TemplateProp_setup,
         NULL,
-        158,
+        160,
         TemplateProp_testcases,
         1,
         TemplateProp_params
