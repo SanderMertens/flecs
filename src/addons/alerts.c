@@ -484,6 +484,8 @@ ecs_entity_t ecs_alert_init(
     ecs_world_t *world,
     const ecs_alert_desc_t *desc)
 {
+    ecs_entity_t result = 0;
+    ecs_query_t *q = NULL;
     flecs_poly_assert(world, ecs_world_t);
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(desc->_canary == 0, ECS_INVALID_PARAMETER,
@@ -491,7 +493,7 @@ ecs_entity_t ecs_alert_init(
     ecs_check(!desc->query.entity || desc->entity == desc->query.entity, 
         ECS_INVALID_PARAMETER, NULL);
 
-    ecs_entity_t result = desc->entity;
+    result = desc->entity;
     if (!result) {
         result = ecs_new(world);
     }
@@ -499,16 +501,15 @@ ecs_entity_t ecs_alert_init(
     ecs_query_desc_t private_desc = desc->query;
     private_desc.entity = result;
 
-    ecs_query_t *q = ecs_query_init(world, &private_desc);
+    q = ecs_query_init(world, &private_desc);
     if (!q) {
         ecs_err("failed to create alert query");
-        return 0;
+        goto error;
     }
 
     if (!(q->flags & EcsQueryMatchThis)) {
         ecs_err("alert query must have at least one '$this' term");
-        ecs_query_fini(q);
-        return 0;
+        goto error;
     }
 
     /* Initialize Alert component which identifies entity as alert */
@@ -609,20 +610,6 @@ ecs_entity_t ecs_alert_init(
         alert->var_id = var_id;
     }
 
-    ecs_modified(world, result, EcsAlert);
-
-    /* Register alert as metric */
-    ecs_add(world, result, EcsMetric);
-    ecs_add_pair(world, result, EcsMetric, EcsCounter);
-
-    /* Add severity to alert */
-    ecs_entity_t severity = desc->severity;
-    if (!severity) {
-        severity = EcsAlertError;
-    }
-
-    ecs_add_pair(world, result, ecs_id(EcsAlert), severity);
-
     if (desc->doc_name) {
 #ifdef FLECS_DOC
         ecs_doc_set_name(world, result, desc->doc_name);
@@ -641,10 +628,27 @@ ecs_entity_t ecs_alert_init(
 #endif
     }
 
+    ecs_modified(world, result, EcsAlert);
+
+    /* Register alert as metric */
+    ecs_add(world, result, EcsMetric);
+    ecs_add_pair(world, result, EcsMetric, EcsCounter);
+
+    /* Add severity to alert */
+    ecs_entity_t severity = desc->severity;
+    if (!severity) {
+        severity = EcsAlertError;
+    }
+
+    ecs_add_pair(world, result, ecs_id(EcsAlert), severity);
+
     return result;
 error:
-    if (result) {
+    if (result && !desc->entity) {
         ecs_delete(world, result);
+    } else if (q) {
+        ecs_remove(world, result, EcsAlert);
+        ecs_remove_pair(world, result, ecs_id(EcsPoly), EcsQuery);
     }
     return 0;
 }

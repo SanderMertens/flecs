@@ -2603,8 +2603,6 @@ void Alerts_alert_counts(void) {
 }
 
 void Alerts_init_error_keeps_existing_entity(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_IMPORT(world, FlecsAlerts);
@@ -2666,6 +2664,30 @@ void Alerts_alert_component_wo_severity(void) {
 
     test_int(ecs_get_alert_count(world, e, q), 0);
     test_int(ecs_count(world, EcsAlertInstance), 0);
+
+    ecs_fini(world);
+}
+
+void Alerts_init_no_this_error_keeps_existing_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsAlerts);
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "my_alert" });
+    ecs_entity_t src = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t alert = ecs_alert(world, {
+        .entity = e,
+        .query.terms = {{ .id = ecs_id(Position), .src.id = src }}
+    });
+    test_assert(alert == 0);
+
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has(world, e, EcsAlert));
+    test_assert(!ecs_has_pair(world, e, ecs_id(EcsPoly), EcsQuery));
 
     ecs_fini(world);
 }
