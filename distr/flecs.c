@@ -109379,6 +109379,54 @@ static void flecs_expr_cast_##S##_##D(void *dst, const void *src) {\
     *(D*)dst = (D)*(const S*)src;\
 }
 
+/* Casting an out of range float to an integer is undefined behavior in C, and
+ * produces different results on different platforms. Saturate instead, and
+ * cast NaN to 0. */
+static int64_t flecs_expr_f64_to_i64(
+    double v,
+    int64_t min,
+    int64_t max)
+{
+    if (v > (double)min) {
+        return (v >= (double)max) ? max : (int64_t)v;
+    }
+
+    return (v <= (double)min) ? min : 0;
+}
+
+static uint64_t flecs_expr_f64_to_u64(
+    double v,
+    uint64_t max)
+{
+    if (v > 0) {
+        return (v >= (double)max) ? max : (uint64_t)v;
+    }
+
+    return 0;
+}
+
+#define FLECS_EXPR_CAST_SAT_I(S, D, MIN, MAX)\
+static void flecs_expr_cast_##S##_##D(void *dst, const void *src) {\
+    *(D*)dst = (D)flecs_expr_f64_to_i64((double)*(const S*)src, MIN, MAX);\
+}
+
+#define FLECS_EXPR_CAST_SAT_U(S, D, MAX)\
+static void flecs_expr_cast_##S##_##D(void *dst, const void *src) {\
+    *(D*)dst = (D)flecs_expr_f64_to_u64((double)*(const S*)src, MAX);\
+}
+
+#define FLECS_EXPR_CAST_FLOAT_SOURCE(S)\
+    FLECS_EXPR_CAST_SAT_I(S, int8_t, INT8_MIN, INT8_MAX)\
+    FLECS_EXPR_CAST_SAT_I(S, int16_t, INT16_MIN, INT16_MAX)\
+    FLECS_EXPR_CAST_SAT_I(S, int32_t, INT32_MIN, INT32_MAX)\
+    FLECS_EXPR_CAST_SAT_I(S, int64_t, INT64_MIN, INT64_MAX)\
+    FLECS_EXPR_CAST_SAT_U(S, uint8_t, UINT8_MAX)\
+    FLECS_EXPR_CAST_SAT_U(S, uint16_t, UINT16_MAX)\
+    FLECS_EXPR_CAST_SAT_U(S, uint32_t, UINT32_MAX)\
+    FLECS_EXPR_CAST_SAT_U(S, uint64_t, UINT64_MAX)\
+    FLECS_EXPR_CAST(S, float)\
+    FLECS_EXPR_CAST(S, double)
+
 #define FLECS_EXPR_CAST_TARGETS(M, S)\
     M(S, int8_t)\
     M(S, int16_t)\
@@ -109399,11 +109447,14 @@ FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint8_t)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint16_t)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint32_t)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, uint64_t)
-FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, float)
-FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, double)
+FLECS_EXPR_CAST_FLOAT_SOURCE(float)
+FLECS_EXPR_CAST_FLOAT_SOURCE(double)
 FLECS_EXPR_CAST_TARGETS(FLECS_EXPR_CAST, bool)
 
 #undef FLECS_EXPR_CAST
+#undef FLECS_EXPR_CAST_SAT_I
+#undef FLECS_EXPR_CAST_SAT_U
+#undef FLECS_EXPR_CAST_FLOAT_SOURCE
 #define FLECS_EXPR_CAST_ENTRY(S, D) flecs_expr_cast_##S##_##D,
 
 flecs_expr_cast_t flecs_expr_cast_handler(
