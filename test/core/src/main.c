@@ -3852,6 +3852,7 @@ void Error_log_collect_errors(void);
 void Error_log_collect_errors_nested_capture(void);
 void Error_log_collect_errors_nested(void);
 void Error_log_collect_errors_restores_level(void);
+void Error_log_collect_errors_nested_forwards_log(void);
 
 // Testsuite 'StackAlloc'
 void StackAlloc_init_fini(void);
@@ -18935,6 +18936,10 @@ bake_test_case Error_testcases[] = {
     {
         "log_collect_errors_restores_level",
         Error_log_collect_errors_restores_level
+    },
+    {
+        "log_collect_errors_nested_forwards_log",
+        Error_log_collect_errors_nested_forwards_log
     }
 };
 
@@ -19283,7 +19288,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        19,
+        20,
         Error_testcases
     },
     {

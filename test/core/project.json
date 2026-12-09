@@ -3953,7 +3953,8 @@
                 "log_collect_errors",
                 "log_collect_errors_nested_capture",
                 "log_collect_errors_nested",
-                "log_collect_errors_restores_level"
+                "log_collect_errors_restores_level",
+                "log_collect_errors_nested_forwards_log"
             ]
         }, {
             "id": "StackAlloc",

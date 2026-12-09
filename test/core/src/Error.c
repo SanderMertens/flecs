@@ -212,3 +212,41 @@ void Error_log_collect_errors_restores_level(void) {
     ecs_os_free(ecs_vec_get_t(&errors, char*, 0)[0]);
     ecs_vec_fini_t(NULL, &errors, char*);
 }
+
+static int forwarded_logs = 0;
+
+static void count_log(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg)
+{
+    (void)level; (void)file; (void)line; (void)msg;
+    forwarded_logs ++;
+}
+
+void Error_log_collect_errors_nested_forwards_log(void) {
+    ecs_vec_t outer, inner;
+    ecs_vec_init_t(NULL, &outer, char*, 0);
+    ecs_vec_init_t(NULL, &inner, char*, 0);
+
+    ecs_os_api_log_t prev_log = ecs_os_api.log_;
+    int prev_level = ecs_log_set_level(0);
+    ecs_os_api.log_ = count_log;
+    forwarded_logs = 0;
+
+    ecs_log_start_collect_errors(&outer);
+    ecs_log_start_collect_errors(&inner);
+    ecs_trace("trace");
+    ecs_log_stop_collect_errors();
+    ecs_log_stop_collect_errors();
+
+    ecs_os_api.log_ = prev_log;
+    ecs_log_set_level(prev_level);
+
+    test_int(forwarded_logs, 1);
+    test_int(ecs_vec_count(&outer), 0);
+    test_int(ecs_vec_count(&inner), 0);
+    ecs_vec_fini_t(NULL, &outer, char*);
+    ecs_vec_fini_t(NULL, &inner, char*);
+}
