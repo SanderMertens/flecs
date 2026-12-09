@@ -2864,6 +2864,7 @@ void Expr_error_slice_non_copyable_member_elements(void);
 void Expr_error_vector_concat_result_too_large(void);
 void Expr_has_on_custom_entity_primitive(void);
 void Expr_has_on_custom_id_primitive(void);
+void Expr_error_collection_method_non_copyable_elements(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16377,6 +16378,10 @@ bake_test_case Expr_testcases[] = {
     {
         "has_on_custom_id_primitive",
         Expr_has_on_custom_id_primitive
+    },
+    {
+        "error_collection_method_non_copyable_elements",
+        Expr_error_collection_method_non_copyable_elements
     }
 };
 
@@ -25200,7 +25205,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        522,
+        523,
         Expr_testcases,
         2,
         Expr_params

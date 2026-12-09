@@ -16033,3 +16033,18 @@ void Expr_has_on_custom_id_primitive(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_collection_method_non_copyable_elements(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct W(sc: flecs.script.Script, n: i32)"
+    LINE "fn mk(x: i32) -> i32 { x }"
+    LINE "const v: W[] = [{n: mk(1)}, {n: mk(2)}]"
+    LINE "const r = v.first().n";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, expr, NULL) != 0);
+
+    ecs_fini(world);
+}
