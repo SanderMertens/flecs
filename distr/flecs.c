@@ -28729,9 +28729,9 @@ static bool flecs_rest_put_component(
     }
 
     /* The value is copied into the component, which aborts for types that
-     * cannot be copied. */
-    if (ti->hooks.flags &
-        (ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL))
+     * cannot be copied. The temporary value also needs to be destructed. */
+    if (ti->hooks.flags & (ECS_TYPE_HOOK_DTOR_ILLEGAL|
+        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL))
     {
         flecs_reply_error(reply,
             "cannot assign a value to component '%s'", component);
