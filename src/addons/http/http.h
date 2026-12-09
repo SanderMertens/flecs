@@ -22,6 +22,7 @@ typedef SOCKET ecs_http_socket_t;
 #include <strings.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <poll.h>
 #ifdef __FreeBSD__
 #include <netinet/in.h>
 #endif
@@ -40,9 +41,6 @@ typedef int ecs_http_socket_t;
 
 /* Number of dequeues before purging */
 #define ECS_HTTP_CONNECTION_PURGE_RETRY_COUNT (5)
-
-/* Number of retries receiving request */
-#define ECS_HTTP_REQUEST_RECV_RETRY (10)
 
 /* Minimum interval between dequeueing requests (ms) */
 #define ECS_HTTP_MIN_DEQUEUE_INTERVAL (50)
@@ -139,6 +137,7 @@ typedef struct {
     ecs_http_connection_t pub;
     ecs_http_socket_t sock;
     ecs_http_request_impl_t request;
+    ecs_http_fragment_t frag;
 
     /* Connection is purged after both the timeout expires and the connection has
      * exceeded the retry count. This ensures that a connection does not
