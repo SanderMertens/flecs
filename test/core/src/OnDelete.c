@@ -3751,3 +3751,40 @@ void OnDelete_delete_target_w_cached_up_query(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void OnDelete_delete_with_panic_component_and_user(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t foo = ecs_new_w_pair(world, EcsOnDelete, EcsPanic);
+    ecs_add(world, foo, Tag);
+    ecs_entity_t e = ecs_new_w_id(world, foo);
+    ecs_add(world, e, Tag);
+
+    ecs_delete_with(world, Tag);
+
+    test_assert(!ecs_is_alive(world, foo));
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void OnDelete_delete_with_panic_target_and_user(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t rel = ecs_new_w_pair(world, EcsOnDeleteTarget, EcsPanic);
+    ecs_entity_t t = ecs_new_w(world, Tag);
+    ecs_entity_t e = ecs_new_w_pair(world, rel, t);
+    ecs_add(world, e, Tag);
+
+    ecs_delete_with(world, Tag);
+
+    test_assert(!ecs_is_alive(world, t));
+    test_assert(!ecs_is_alive(world, e));
+    test_assert(ecs_is_alive(world, rel));
+
+    ecs_fini(world);
+}

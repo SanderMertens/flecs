@@ -876,6 +876,7 @@ void Eval_reeval_collection_mutate_call_after_type_error(void);
 void Eval_reeval_collection_mutate_call_on_invalid_target(void);
 void Eval_redefine_struct_in_use_as_vector(void);
 void Eval_reactive_query_var_src_only(void);
+void Eval_clear_script_w_on_delete_panic_constraint(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8526,6 +8527,10 @@ bake_test_case Eval_testcases[] = {
     {
         "reactive_query_var_src_only",
         Eval_reactive_query_var_src_only
+    },
+    {
+        "clear_script_w_on_delete_panic_constraint",
+        Eval_clear_script_w_on_delete_panic_constraint
     }
 };
 
@@ -25111,7 +25116,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        866,
+        867,
         Eval_testcases,
         1,
         Eval_params

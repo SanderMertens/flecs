@@ -18055,14 +18055,22 @@ static void flecs_component_mark_for_delete(
             ecs_entity_t cur_action = flecs_get_delete_action(table, tr, action,
                 delete_target);
 
-            /* If this is a Delete action, recursively mark ids & tables */
             if (cur_action == EcsDelete) {
                 table->flags |= EcsTableMarkedForDelete;
+            } else if (cur_action == EcsPanic) {
+                flecs_throw_invalid_delete(world, id);
+            }
+        }
+    }
+
+    if (flecs_table_cache_iter(&cr->cache, &it, EcsTableNotEmpty)) {
+        const ecs_table_cache_elem_t *elem;
+        while ((elem = flecs_table_cache_next(&it))) {
+            ecs_table_t *table = elem->table;
+            if (table->flags & EcsTableMarkedForDelete) {
                 ecs_log_push_2();
                 flecs_targets_mark_for_delete(world, table, force_delete);
                 ecs_log_pop_2();
-            } else if (cur_action == EcsPanic) {
-                flecs_throw_invalid_delete(world, id);
             }
         }
     }
