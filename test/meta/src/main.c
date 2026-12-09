@@ -1792,6 +1792,12 @@ void ValueType_struct_w_value_member_copy_illegal(void);
 void ValueType_struct_w_value_member_try_unresolved(void);
 void ValueType_deser_json_member_copy_illegal(void);
 void ValueType_deser_json_member_unresolved(void);
+void ValueType_set_int_deleted_struct_constraint(void);
+void ValueType_set_string_deleted_struct_constraint(void);
+void ValueType_set_int_deleted_component_constraint(void);
+void ValueType_set_value_deleted_struct_constraint(void);
+void ValueType_member_deleted_struct_constraint(void);
+void ValueType_accepts_deleted_struct_constraint(void);
 
 bake_test_case PrimitiveTypes_testcases[] = {
     {
@@ -8795,6 +8801,30 @@ bake_test_case ValueType_testcases[] = {
     {
         "deser_json_member_unresolved",
         ValueType_deser_json_member_unresolved
+    },
+    {
+        "set_int_deleted_struct_constraint",
+        ValueType_set_int_deleted_struct_constraint
+    },
+    {
+        "set_string_deleted_struct_constraint",
+        ValueType_set_string_deleted_struct_constraint
+    },
+    {
+        "set_int_deleted_component_constraint",
+        ValueType_set_int_deleted_component_constraint
+    },
+    {
+        "set_value_deleted_struct_constraint",
+        ValueType_set_value_deleted_struct_constraint
+    },
+    {
+        "member_deleted_struct_constraint",
+        ValueType_member_deleted_struct_constraint
+    },
+    {
+        "accepts_deleted_struct_constraint",
+        ValueType_accepts_deleted_struct_constraint
     }
 };
 
@@ -8985,7 +9015,7 @@ static bake_test_suite suites[] = {
         "ValueType",
         NULL,
         NULL,
-        88,
+        94,
         ValueType_testcases
     }
 };

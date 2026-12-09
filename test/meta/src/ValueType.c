@@ -2221,3 +2221,200 @@ void ValueType_accepts_dtor_illegal(void) {
 
     ecs_fini(world);
 }
+
+void ValueType_set_int_deleted_struct_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { .type = x });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    ecs_delete(world, x);
+    test_assert(!ecs_is_alive(world, x));
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_ok(ecs_meta_push(&cur));
+    test_ok(ecs_meta_member(&cur, "v"));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_set_int(&cur, 5));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_set_string_deleted_struct_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { .type = x });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    ecs_delete(world, x);
+    test_assert(!ecs_is_alive(world, x));
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_ok(ecs_meta_push(&cur));
+    test_ok(ecs_meta_member(&cur, "v"));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_set_string(&cur, "X"));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_set_int_deleted_component_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .type.size = 4, .type.alignment = 4
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { .type = x });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    ecs_delete(world, x);
+    test_assert(!ecs_is_alive(world, x));
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_ok(ecs_meta_push(&cur));
+    test_ok(ecs_meta_member(&cur, "v"));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_set_int(&cur, 1));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_set_value_deleted_struct_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { .type = x });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    ecs_delete(world, x);
+    test_assert(!ecs_is_alive(world, x));
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    int32_t i = 5;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_ok(ecs_meta_push(&cur));
+    test_ok(ecs_meta_member(&cur, "v"));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_set_value(&cur, &(ecs_value_t){
+        .type = ecs_id(ecs_i32_t), .ptr = &i }));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_member_deleted_struct_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Y" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { .type = x });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", t }}
+    });
+
+    ecs_delete(world, x);
+    test_assert(!ecs_is_alive(world, x));
+
+    typedef struct { ecs_value_t v; } S;
+    S value = {0};
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, s, &value);
+    test_ok(ecs_meta_push(&cur));
+    test_ok(ecs_meta_member(&cur, "v"));
+    test_ok(ecs_meta_push(&cur));
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_member(&cur, "Y"));
+
+    test_uint(value.v.type, 0);
+    test_assert(value.v.ptr == NULL);
+
+    ecs_fini(world);
+}
+
+void ValueType_accepts_deleted_struct_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t y = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Y" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t t = ecs_value_type(world, { .type = x });
+
+    ecs_delete(world, x);
+    test_assert(!ecs_is_alive(world, x));
+
+    test_bool(false, ecs_value_type_accepts(world, t, y));
+    test_bool(false, ecs_value_type_accepts(world, t, ecs_id(ecs_i32_t)));
+
+    ecs_fini(world);
+}
