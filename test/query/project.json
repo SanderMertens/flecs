@@ -2067,7 +2067,8 @@
                 "or_w_uncacheable_term",
                 "not_only_match_new_table",
                 "not_only_unmatch_deleted_table",
-                "many_up_traversals"
+                "many_up_traversals",
+                "up_w_this_entity_src"
             ]
         }, {
             "id": "ChangeDetection",

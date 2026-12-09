@@ -685,6 +685,7 @@ void Rest_put_component_opaque_collection_struct_elem_without_ensure_element(voi
 void Rest_shell_set_value_ctor_illegal(void);
 void Rest_shell_result_type_deleted_in_batch(void);
 void Rest_query_toggle_after_this_entity_var(void);
+void Rest_query_this_entity_src_up_cached(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3345,6 +3346,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_toggle_after_this_entity_var",
         Rest_query_toggle_after_this_entity_var
+    },
+    {
+        "query_this_entity_src_up_cached",
+        Rest_query_this_entity_src_up_cached
     }
 };
 
@@ -3829,7 +3834,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        140,
+        141,
         Rest_testcases
     },
     {

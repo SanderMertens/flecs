@@ -25785,7 +25785,7 @@ int flecs_term_finalize(
     bool table_match = !(term->flags_ & (EcsTermTransitive|
         EcsTermReflexive|EcsTermIsMember|EcsTermDontFragment)) &&
         !flecs_query_is_builtin_pred(first_entity);
-    bool cacheable_term = table_match && ECS_TERM_REF_ID(src) == EcsThis &&
+    bool cacheable_term = table_match && ecs_term_match_this(term) &&
         term->id != ecs_childof(0);
     bool trivial_term = table_match && !(term->flags_ & EcsTermIdInherited) &&
         term->oper == EcsAnd &&
