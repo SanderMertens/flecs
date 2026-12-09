@@ -4966,3 +4966,24 @@ void Rest_shell_query_none_sparse_field(void) {
 
     ecs_fini(world);
 }
+
+void Rest_delete_component_invalid_pair(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity(world, { .name = "e" });
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "DELETE",
+        "/component/e?component=(ChildOf,#0)", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
