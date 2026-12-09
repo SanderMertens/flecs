@@ -1003,7 +1003,6 @@ void Http_unread_reply_closed_after_deadline(void) {
 }
 
 void Http_stop_closes_connection_with_pending_request(void) {
-    test_quarantine("8 Dec 2026");
     ecs_set_os_api_impl();
     signal(SIGPIPE, SIG_IGN);
 
@@ -1210,7 +1209,6 @@ void Http_unread_reply_closed_after_deadline(void) {
 }
 
 void Http_stop_closes_connection_with_pending_request(void) {
-    test_quarantine("8 Dec 2026");
 }
 
 void Http_connections_over_cap_are_served(void) {
