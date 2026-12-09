@@ -654,6 +654,7 @@ void Rest_query_member_optional_any_target(void);
 void Rest_put_component_childof_self(void);
 void Rest_put_component_isa_self(void);
 void Rest_query_cached_wildcard_dont_fragment(void);
+void Rest_query_cache_wildcard_childof_after_wildcard(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3190,6 +3191,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_cached_wildcard_dont_fragment",
         Rest_query_cached_wildcard_dont_fragment
+    },
+    {
+        "query_cache_wildcard_childof_after_wildcard",
+        Rest_query_cache_wildcard_childof_after_wildcard
     }
 };
 
@@ -3674,7 +3679,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        109,
+        110,
         Rest_testcases
     },
     {

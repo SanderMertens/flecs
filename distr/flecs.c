@@ -83109,10 +83109,10 @@ static void flecs_query_insert_cache_search(
                 continue;
             }
 
-            if (term->flags_ & EcsTermNonFragmentingChildOf) {
-                if (!term->trav) {
-                    childof_term = i;
-                }
+            if ((term->flags_ & EcsTermNonFragmentingChildOf) && !term->trav) {
+                childof_term = i;
+            } else {
+                cached |= (1ull << i);
             }
 
             if (term->trav == EcsChildOf) {
@@ -83120,7 +83120,6 @@ static void flecs_query_insert_cache_search(
             }
 
             *compiled |= (1ull << i);
-            cached |= (1ull << i);
         }
     }
 
