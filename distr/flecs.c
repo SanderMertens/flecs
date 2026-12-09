@@ -28575,7 +28575,7 @@ static bool flecs_rest_parse_entity_component(
 
     if (!component && component_required) {
         flecs_reply_error(reply, "missing 'component' parameter");
-    } else if (component && !flecs_id_parse(world, path, component, id_out)) {
+    } else if (component && (!flecs_id_parse(world, path, component, id_out) || !*id_out)) {
         flecs_reply_error(reply, "unresolved component '%s'", component);
     } else {
         return true;
