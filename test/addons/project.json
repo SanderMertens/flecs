@@ -762,7 +762,8 @@
                 "put_component_vector_elem_dtor_illegal",
                 "shell_emit_wildcard_event",
                 "shell_script_remove_zero_component",
-                "shell_schema_value_ctor_illegal"
+                "shell_schema_value_ctor_illegal",
+                "toggle_builtin_entity"
             ]
         }, {
             "id": "Metrics",

@@ -713,6 +713,7 @@ void Rest_put_component_vector_elem_dtor_illegal(void);
 void Rest_shell_emit_wildcard_event(void);
 void Rest_shell_script_remove_zero_component(void);
 void Rest_shell_schema_value_ctor_illegal(void);
+void Rest_toggle_builtin_entity(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3485,6 +3486,10 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_schema_value_ctor_illegal",
         Rest_shell_schema_value_ctor_illegal
+    },
+    {
+        "toggle_builtin_entity",
+        Rest_toggle_builtin_entity
     }
 };
 
@@ -3969,7 +3974,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        167,
+        168,
         Rest_testcases
     },
     {
