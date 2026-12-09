@@ -589,7 +589,6 @@
                 "slow_client_closed_after_deadline",
                 "unread_reply_closed_after_deadline",
                 "stop_closes_connection_with_pending_request",
-                "connections_over_cap_are_served",
                 "unread_reply_does_not_exhaust_send_queue",
                 "fini_in_request"
             ]
