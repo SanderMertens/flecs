@@ -710,6 +710,7 @@ void Rest_put_component_invalid_parent_value(void);
 void Rest_put_component_parent_value_descendant(void);
 void Rest_put_component_parent_value_0(void);
 void Rest_put_component_vector_elem_dtor_illegal(void);
+void Rest_shell_emit_wildcard_event(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3470,6 +3471,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_vector_elem_dtor_illegal",
         Rest_put_component_vector_elem_dtor_illegal
+    },
+    {
+        "shell_emit_wildcard_event",
+        Rest_shell_emit_wildcard_event
     }
 };
 
@@ -3954,7 +3959,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        164,
+        165,
         Rest_testcases
     },
     {

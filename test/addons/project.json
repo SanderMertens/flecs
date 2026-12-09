@@ -759,7 +759,8 @@
                 "put_component_invalid_parent_value",
                 "put_component_parent_value_descendant",
                 "put_component_parent_value_0",
-                "put_component_vector_elem_dtor_illegal"
+                "put_component_vector_elem_dtor_illegal",
+                "shell_emit_wildcard_event"
             ]
         }, {
             "id": "Metrics",

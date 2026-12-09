@@ -124864,6 +124864,11 @@ static void flecs_command_emit(
         return;
     }
 
+    if (event == EcsWildcard) {
+        flecs_command_err(ctx, "cannot emit wildcard event");
+        return;
+    }
+
     ecs_entity_t type = flecs_command_value_type(world, event);
     if (!type) {
         if (expr) {

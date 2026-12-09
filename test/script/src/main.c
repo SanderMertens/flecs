@@ -4572,6 +4572,7 @@ void Command_schema_not_a_type(void);
 void Command_schema_value(void);
 void Command_set_ctor_illegal(void);
 void Command_emit_ctor_illegal(void);
+void Command_emit_wildcard_event(void);
 void Command_cd_pwd(void);
 void Command_cd_parent(void);
 void Command_cd_parent_parent(void);
@@ -23009,6 +23010,10 @@ bake_test_case Command_testcases[] = {
         Command_emit_ctor_illegal
     },
     {
+        "emit_wildcard_event",
+        Command_emit_wildcard_event
+    },
+    {
         "cd_pwd",
         Command_cd_pwd
     },
@@ -25278,7 +25283,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        161,
+        162,
         Command_testcases
     },
     {
