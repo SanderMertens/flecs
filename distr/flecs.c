@@ -117676,6 +117676,11 @@ static int flecs_expr_slice_visit_type(
     node->collection_kind = array ? EcsArrayType : EcsVectorType;
     node->array_count = array ? array->count : 0;
     node->elem_ti = ecs_get_type_info(world, elem);
+    if (node->elem_ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
+        flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
+            flecs_errstr(ecs_get_path(world, elem)));
+        return -1;
+    }
 
     return 0;
 }

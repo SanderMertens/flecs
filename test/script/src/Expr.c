@@ -15935,3 +15935,33 @@ void Expr_insert_args_alias_vector(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_slice_non_copyable_elements(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct W(sc: flecs.script.Script, n: i32)"
+    LINE "fn mk(x: i32) -> i32 { x }"
+    LINE "const v: W[] = [{n: mk(1)}, {n: mk(2)}]"
+    LINE "const r = v[0..1].count()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, expr, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Expr_error_slice_non_copyable_member_elements(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct W(sc: flecs.script.Script, n: i32)"
+    LINE "struct C(v: W[])"
+    LINE "e { C: {v: [{n: 1}, {n: 2}]} }"
+    LINE "const r = e[C].v[0..1].count()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, expr, NULL) != 0);
+
+    ecs_fini(world);
+}

@@ -2846,6 +2846,8 @@ void Expr_map_var_enum_key_to_int_key_map(void);
 void Expr_map_var_int_key_to_enum_key_map(void);
 void Expr_push_args_alias_vector(void);
 void Expr_insert_args_alias_vector(void);
+void Expr_error_slice_non_copyable_elements(void);
+void Expr_error_slice_non_copyable_member_elements(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16279,6 +16281,14 @@ bake_test_case Expr_testcases[] = {
     {
         "insert_args_alias_vector",
         Expr_insert_args_alias_vector
+    },
+    {
+        "error_slice_non_copyable_elements",
+        Expr_error_slice_non_copyable_elements
+    },
+    {
+        "error_slice_non_copyable_member_elements",
+        Expr_error_slice_non_copyable_member_elements
     }
 };
 
@@ -25070,7 +25080,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        517,
+        519,
         Expr_testcases,
         2,
         Expr_params

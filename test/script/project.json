@@ -2908,7 +2908,9 @@
                 "map_var_enum_key_to_int_key_map",
                 "map_var_int_key_to_enum_key_map",
                 "push_args_alias_vector",
-                "insert_args_alias_vector"
+                "insert_args_alias_vector",
+                "error_slice_non_copyable_elements",
+                "error_slice_non_copyable_member_elements"
             ]
         }, {
             "id": "ExprAst",
