@@ -897,7 +897,6 @@ void Http_unsupported_method_counts_as_invalid(void) {
 }
 
 void Http_half_closed_request_closes_connection(void) {
-    test_quarantine("8 Dec 2026");
     ecs_set_os_api_impl();
 
     ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
@@ -1183,7 +1182,6 @@ void Http_unsupported_method_counts_as_invalid(void) {
 }
 
 void Http_half_closed_request_closes_connection(void) {
-    test_quarantine("8 Dec 2026");
 }
 
 void Http_slow_client_closed_after_deadline(void) {
