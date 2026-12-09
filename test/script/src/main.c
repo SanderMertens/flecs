@@ -2828,6 +2828,8 @@ void Expr_error_cast_to_type_wo_reflection(void);
 void Expr_error_empty_initializer_type_wo_type_info(void);
 void Expr_equality_on_custom_primitive(void);
 void Expr_error_vector_func_w_id_arg(void);
+void Expr_error_nested_paren_binary_chain_depth(void);
+void Expr_error_nested_right_operand_binary_chain_depth(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16182,6 +16184,14 @@ bake_test_case Expr_testcases[] = {
     {
         "error_vector_func_w_id_arg",
         Expr_error_vector_func_w_id_arg
+    },
+    {
+        "error_nested_paren_binary_chain_depth",
+        Expr_error_nested_paren_binary_chain_depth
+    },
+    {
+        "error_nested_right_operand_binary_chain_depth",
+        Expr_error_nested_right_operand_binary_chain_depth
     }
 };
 
@@ -24945,7 +24955,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        510,
+        512,
         Expr_testcases,
         2,
         Expr_params
