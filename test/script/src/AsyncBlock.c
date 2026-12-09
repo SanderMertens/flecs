@@ -10665,3 +10665,27 @@ void AsyncBlock_assign_non_copyable_component(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_error_push_non_copyable_type_to_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "const s = script { }"
+            LINE "export mut v: flecs.script.Script[] = []"
+            LINE "async {"
+            LINE "  v.push(s[flecs.script.Script])"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+
+    ecs_script_tasks_progress(world);
+    ecs_log_set_level(-1);
+
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
