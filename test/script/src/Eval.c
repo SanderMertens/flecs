@@ -27345,3 +27345,25 @@ void Eval_redefine_struct_in_use_as_vector(void) {
 
     ecs_fini(world);
 }
+
+void Eval_reactive_query_var_src_only(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_id(world, e, tag);
+
+    ecs_log_set_level(-4);
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "query q { Tag($x) }"
+            LINE "for v in q {"
+            LINE "  \"m_{v.name()}\" {}"
+            LINE "}"
+    });
+
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}

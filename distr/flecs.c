@@ -131571,6 +131571,7 @@ static void flecs_script_query_observe(
     const ecs_query_t *q = node->query;
     ecs_query_desc_t desc = { .flags = EcsQueryDontKeepAlive };
     int32_t i;
+    bool observable = false;
     if (!flecs_script_query_bound(world, &slot->value)) {
         return;
     }
@@ -131584,6 +131585,9 @@ static void flecs_script_query_observe(
         if (src) {
             flecs_script_query_ref_set(&term->src, src);
         }
+
+        observable |= ecs_term_match_this(term) ||
+            !(term->src.id & EcsIsVariable);
 
         ecs_entity_t first = flecs_script_query_ref_bound(
             node, &slot->value, &term->first);
@@ -131600,6 +131604,10 @@ static void flecs_script_query_observe(
         if (second) {
             flecs_script_query_ref_set(&term->second, second);
         }
+    }
+
+    if (!observable) {
+        return;
     }
 
     slot->observers[0] = flecs_script_query_observer_init(

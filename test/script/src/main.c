@@ -875,6 +875,7 @@ void Eval_script_replaces_own_script_component(void);
 void Eval_reeval_collection_mutate_call_after_type_error(void);
 void Eval_reeval_collection_mutate_call_on_invalid_target(void);
 void Eval_redefine_struct_in_use_as_vector(void);
+void Eval_reactive_query_var_src_only(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8519,6 +8520,10 @@ bake_test_case Eval_testcases[] = {
     {
         "redefine_struct_in_use_as_vector",
         Eval_redefine_struct_in_use_as_vector
+    },
+    {
+        "reactive_query_var_src_only",
+        Eval_reactive_query_var_src_only
     }
 };
 
@@ -25096,7 +25101,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        865,
+        866,
         Eval_testcases,
         1,
         Eval_params

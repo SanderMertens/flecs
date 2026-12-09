@@ -881,7 +881,8 @@
                 "script_replaces_own_script_component",
                 "reeval_collection_mutate_call_after_type_error",
                 "reeval_collection_mutate_call_on_invalid_target",
-                "redefine_struct_in_use_as_vector"
+                "redefine_struct_in_use_as_vector",
+                "reactive_query_var_src_only"
             ]
         }, {
             "id": "Collection",
