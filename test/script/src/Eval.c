@@ -27244,3 +27244,30 @@ void Eval_script_visitor_wo_callback_dynamic_id(void) {
 
     ecs_fini(world);
 }
+
+void Eval_component_initializer_non_copyable_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t nc = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "NonCopyable" }),
+        .members = {{ .name = "x", .type = ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_set_hooks_id(world, nc, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
+    });
+
+    const char *expr =
+    HEAD "struct W(sc: NonCopyable, n: i32)"
+    LINE "e { W: {n: 10} }";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
+
+    ecs_entity_t w = ecs_lookup(world, "W");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(w != 0);
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, w));
+
+    ecs_fini(world);
+}

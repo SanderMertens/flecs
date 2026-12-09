@@ -870,6 +870,7 @@ void Eval_reeval_method_on_replaced_left_after_type_error(void);
 void Eval_reeval_template_after_failed_compile_deleted_template(void);
 void Eval_script_visitor_wo_callback(void);
 void Eval_script_visitor_wo_callback_dynamic_id(void);
+void Eval_component_initializer_non_copyable_member(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8484,6 +8485,10 @@ bake_test_case Eval_testcases[] = {
     {
         "script_visitor_wo_callback_dynamic_id",
         Eval_script_visitor_wo_callback_dynamic_id
+    },
+    {
+        "component_initializer_non_copyable_member",
+        Eval_component_initializer_non_copyable_member
     }
 };
 
@@ -25021,7 +25026,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        860,
+        861,
         Eval_testcases,
         1,
         Eval_params
