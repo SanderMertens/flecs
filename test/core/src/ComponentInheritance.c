@@ -1637,3 +1637,66 @@ void ComponentInheritance_depth_w_derived_pairs_non_contiguous(void) {
 
     ecs_fini(world);
 }
+
+void ComponentInheritance_field_at_sparse_derived(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Unit);
+    ECS_COMPONENT(world, Warrior);
+    ecs_add_id(world, ecs_id(Unit), EcsSparse);
+    ecs_add_id(world, ecs_id(Warrior), EcsSparse);
+    ecs_add_pair(world, ecs_id(Warrior), EcsIsA, ecs_id(Unit));
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Warrior, {.hp = 10, .dmg = 20});
+
+    ecs_query_t *q = ecs_query(world, { .terms = {{ ecs_id(Unit) }} });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_id(Warrior), ecs_field_id(&it, 0));
+    const Unit *u = ecs_field_at(&it, Unit, 0, 0);
+    test_assert(u != NULL);
+    test_int(u->hp, 10);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void ComponentInheritance_field_at_sparse_derived_up(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Unit);
+    ECS_COMPONENT(world, Warrior);
+    ecs_add_id(world, ecs_id(Unit), EcsSparse);
+    ecs_add_id(world, ecs_id(Warrior), EcsSparse);
+    ecs_add_pair(world, ecs_id(Unit), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Warrior), EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, ecs_id(Warrior), EcsIsA, ecs_id(Unit));
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_set(world, p, Warrior, {.hp = 10, .dmg = 20});
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, p);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Unit), .src.id = EcsUp, .trav = EcsIsA }} });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(p, ecs_field_src(&it, 0));
+    test_uint(ecs_id(Warrior), ecs_field_id(&it, 0));
+    const Unit *u = ecs_field_at(&it, Unit, 0, 0);
+    test_assert(u != NULL);
+    test_int(u->hp, 10);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

@@ -373,6 +373,8 @@ void ComponentInheritance_pair_rel_multi(void);
 void ComponentInheritance_pair_rel_wildcard(void);
 void ComponentInheritance_pair_rel_wildcard_unrelated(void);
 void ComponentInheritance_depth_w_derived_pairs_non_contiguous(void);
+void ComponentInheritance_field_at_sparse_derived(void);
+void ComponentInheritance_field_at_sparse_derived_up(void);
 
 // Testsuite 'Search'
 void Search_search(void);
@@ -5344,6 +5346,14 @@ bake_test_case ComponentInheritance_testcases[] = {
     {
         "depth_w_derived_pairs_non_contiguous",
         ComponentInheritance_depth_w_derived_pairs_non_contiguous
+    },
+    {
+        "field_at_sparse_derived",
+        ComponentInheritance_field_at_sparse_derived
+    },
+    {
+        "field_at_sparse_derived_up",
+        ComponentInheritance_field_at_sparse_derived_up
     }
 };
 
@@ -19242,7 +19252,7 @@ static bake_test_suite suites[] = {
         "ComponentInheritance",
         NULL,
         NULL,
-        73,
+        75,
         ComponentInheritance_testcases
     },
     {

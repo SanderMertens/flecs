@@ -385,7 +385,9 @@
                 "pair_rel_multi",
                 "pair_rel_wildcard",
                 "pair_rel_wildcard_unrelated",
-                "depth_w_derived_pairs_non_contiguous"
+                "depth_w_derived_pairs_non_contiguous",
+                "field_at_sparse_derived",
+                "field_at_sparse_derived_up"
             ]
         }, {
             "id": "Search",

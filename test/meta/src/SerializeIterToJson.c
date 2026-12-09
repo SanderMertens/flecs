@@ -3337,3 +3337,69 @@ void SerializeIterToJson_serialize_parent_error_no_leak(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void SerializeIterToJson_serialize_sparse_derived_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t base = ecs_struct(world, {
+        .entity = ecs_entity(world, {.name = "Base"}),
+        .members = {{"x", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t derived = ecs_entity(world, {.name = "Derived"});
+    ecs_add_pair(world, derived, EcsIsA, base);
+    ecs_struct(world, {
+        .entity = derived,
+        .members = {{"y", ecs_id(ecs_f64_t)}}
+    });
+    ecs_add_id(world, base, EcsSparse);
+    ecs_add_id(world, derived, EcsSparse);
+
+    ecs_entity_t e = ecs_entity(world, {.name = "e"});
+    struct { ecs_f32_t x; ecs_f64_t y; } v = {1, 2};
+    ecs_set_id(world, e, derived, sizeof(v), &v);
+
+    ecs_query_t *q = ecs_query(world, {.terms = {{base}}});
+    ecs_iter_t it = ecs_query_iter(world, q);
+    char *json = ecs_iter_to_json(&it, NULL);
+    test_json(json, "{\"results\":[{\"name\":\"e\", \"fields\":{\"values\":[{\"x\":1, \"y\":2}]}}]}");
+    ecs_os_free(json);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void SerializeIterToJson_serialize_sparse_derived_component_up(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t base = ecs_struct(world, {
+        .entity = ecs_entity(world, {.name = "Base"}),
+        .members = {{"x", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t derived = ecs_entity(world, {.name = "Derived"});
+    ecs_add_pair(world, derived, EcsIsA, base);
+    ecs_struct(world, {
+        .entity = derived,
+        .members = {{"y", ecs_id(ecs_f64_t)}}
+    });
+    ecs_add_id(world, base, EcsSparse);
+    ecs_add_id(world, derived, EcsSparse);
+    ecs_add_pair(world, base, EcsOnInstantiate, EcsInherit);
+    ecs_add_pair(world, derived, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_entity(world, {.name = "p"});
+    ecs_add_id(world, p, EcsPrefab);
+    struct { ecs_f32_t x; ecs_f64_t y; } v = {1, 2};
+    ecs_set_id(world, p, derived, sizeof(v), &v);
+    ecs_entity_t e = ecs_entity(world, {.name = "e"});
+    ecs_add_pair(world, e, EcsIsA, p);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{base, .src.id = EcsUp, .trav = EcsIsA}}});
+    ecs_iter_t it = ecs_query_iter(world, q);
+    char *json = ecs_iter_to_json(&it, NULL);
+    test_json(json, "{\"results\":[{\"name\":\"e\", \"fields\":{\"sources\":[\"p\"], \"values\":[{\"x\":1, \"y\":2}]}}]}");
+    ecs_os_free(json);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
