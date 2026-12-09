@@ -27424,3 +27424,34 @@ void Eval_redeclare_enum_in_use_as_bitmask(void) {
 
     ecs_fini(world);
 }
+
+void Eval_new_unresolved_entity_name_reeval(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_script_t *s = ecs_script_parse(world, NULL,
+        "const x = new { \"a{10}$x\" {} }", NULL, NULL);
+    test_assert(s != NULL);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    ecs_log_set_level(-1);
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}
+
+void Eval_interpolated_name_unresolved_var_reeval(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_script_t *s = ecs_script_parse(world, NULL,
+        "\"a{10}$x\" {}", NULL, NULL);
+    test_assert(s != NULL);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    ecs_log_set_level(-1);
+    test_assert(ecs_lookup(world, "a10") == 0);
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}

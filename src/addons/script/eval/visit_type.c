@@ -3520,6 +3520,8 @@ int flecs_script_visit_type_entity_expr(
         t->function_scope = false;
         t->async_scope = old_fn_node ? false : old_async_scope;
         t->fn_node = NULL;
+        int32_t prev_unresolved = ecs_vec_count(
+            &v->base.script->unresolved_refs);
         int result = flecs_script_type_entity(t, entity, false);
         if (old_function_scope) {
             entity->symbol = -1;
@@ -3528,7 +3530,8 @@ int flecs_script_visit_type_entity_expr(
         t->function_scope = old_function_scope;
         t->async_scope = old_async_scope;
         t->fn_node = old_fn_node;
-        return result;
+        return result || ecs_vec_count(
+            &v->base.script->unresolved_refs) > prev_unresolved;
     }
 
     ecs_script_eval_desc_t eval_desc = {

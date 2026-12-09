@@ -724,7 +724,7 @@ static int flecs_expr_interpolated_string_visit_type(
 {
     ecs_script_impl_t *impl = flecs_script_impl(script);
     ecs_allocator_t *a = &impl->allocator;
-    char *ptr, *frag = NULL;
+    char *ptr, *frag = NULL, *token_remaining = impl->token_remaining;
     char ch;
 
     if (ecs_vec_count(&node->fragments)) {
@@ -786,16 +786,14 @@ static int flecs_expr_interpolated_string_visit_type(
                     goto error;
                 }
 
-                ecs_size_t var_name_pos = flecs_ito(int32_t, var_name - node->value);
-                var_name = &node->buffer[var_name_pos];
-                ecs_size_t var_name_end = flecs_ito(int32_t, ptr - node->value);
-                node->buffer[var_name_end] = '\0';
+                ch = ptr[0];
+                ptr[0] = '\0';
+                var_name = flecs_strdup(a, var_name);
+                ptr[0] = ch;
 
                 ecs_expr_variable_t *var = flecs_expr_variable_from(
                     script, (ecs_expr_node_t*)node, var_name);
-                if (!var) {
-                    goto error;
-                }
+                var->owns_name = true;
 
                 *result = (ecs_expr_node_t*)var;
             } else {
@@ -931,6 +929,17 @@ static int flecs_expr_interpolated_string_visit_type(
 
     return 0;
 error:
+    ecs_os_memcpy(node->value, node->buffer, node->buffer_size);
+    impl->token_remaining = token_remaining;
+    fragments = ecs_vec_first(&node->fragments);
+    count = ecs_vec_count(&node->fragments);
+    for (i = 0; i < count; i ++) {
+        flecs_expr_visit_free(script, fragments[i].expr);
+        flecs_expr_visit_free(script, fragments[i].format.width);
+        flecs_expr_visit_free(script, fragments[i].format.precision);
+    }
+
+    ecs_vec_clear(&node->fragments);
     return -1;
 }
 
