@@ -1164,7 +1164,8 @@
                 "same_this_src_tgt_w_fixed_first_id_matching_var_id",
                 "pair_w_var_tgt_after_tgt_delete",
                 "var_first_any_src_skips_id_flags",
-                "set_var_on_query_without_terms"
+                "set_var_on_query_without_terms",
+                "cond_written_var_as_src_after_optional"
             ]
         }, {
             "id": "Operators",
