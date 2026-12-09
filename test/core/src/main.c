@@ -3821,6 +3821,7 @@ void Poly_on_set_poly_observer(void);
 void Poly_on_set_poly_query(void);
 void Poly_on_set_poly_system(void);
 void Poly_free_query_entity(void);
+void Poly_poly_copy_illegal(void);
 
 // Testsuite 'Internals'
 void Internals_setup(void);
@@ -18878,6 +18879,10 @@ bake_test_case Poly_testcases[] = {
     {
         "free_query_entity",
         Poly_free_query_entity
+    },
+    {
+        "poly_copy_illegal",
+        Poly_poly_copy_illegal
     }
 };
 
@@ -19514,7 +19519,7 @@ static bake_test_suite suites[] = {
         "Poly",
         NULL,
         NULL,
-        4,
+        5,
         Poly_testcases
     },
     {

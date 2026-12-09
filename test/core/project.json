@@ -3917,7 +3917,8 @@
                 "on_set_poly_observer",
                 "on_set_poly_query",
                 "on_set_poly_system",
-                "free_query_entity"
+                "free_query_entity",
+                "poly_copy_illegal"
             ]
         }, {
             "id": "Internals",

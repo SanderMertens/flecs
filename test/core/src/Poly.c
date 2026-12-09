@@ -115,3 +115,14 @@ void Poly_free_query_entity(void) {
 
     ecs_fini(world);
 }
+
+void Poly_poly_copy_illegal(void) {
+    ecs_world_t *world = ecs_mini();
+
+    const ecs_type_info_t *ti = ecs_get_type_info(
+        world, ecs_pair_t(EcsPoly, EcsQuery));
+    test_assert(ti != NULL);
+    test_assert(ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL);
+
+    ecs_fini(world);
+}
