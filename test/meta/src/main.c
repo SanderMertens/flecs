@@ -735,6 +735,8 @@ void Cursor_vector_elem_out_of_range(void);
 void Cursor_set_float_out_of_range_64bit(void);
 void Cursor_set_string_enum_constant_w_string_value(void);
 void Cursor_set_string_enum_constant_w_invalid_value_type(void);
+void Cursor_opaque_set_int_to_char_out_of_signed_range(void);
+void Cursor_opaque_set_uint_to_char_out_of_signed_range(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4614,6 +4616,14 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_string_enum_constant_w_invalid_value_type",
         Cursor_set_string_enum_constant_w_invalid_value_type
+    },
+    {
+        "opaque_set_int_to_char_out_of_signed_range",
+        Cursor_opaque_set_int_to_char_out_of_signed_range
+    },
+    {
+        "opaque_set_uint_to_char_out_of_signed_range",
+        Cursor_opaque_set_uint_to_char_out_of_signed_range
     }
 };
 
@@ -8740,7 +8750,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        310,
+        312,
         Cursor_testcases
     },
     {

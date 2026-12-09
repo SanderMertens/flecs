@@ -27095,3 +27095,31 @@ void Eval_eval_module_deleted_after_parse(void) {
 
     ecs_fini(world);
 }
+
+typedef struct { char value; } OpaqueChar;
+
+static void OpaqueChar_assign_char(void *ptr, char value) {
+    ((OpaqueChar*)ptr)->value = value;
+}
+
+void Eval_opaque_assign_char_out_of_signed_range(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueChar);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueChar),
+        .type.as_type = ecs_id(ecs_char_t),
+        .type.assign_char = OpaqueChar_assign_char
+    });
+
+    test_assert(ecs_script_run_w_desc(world, NULL, "e { OpaqueChar: 200 }", &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const OpaqueChar *v = ecs_get(world, e, OpaqueChar);
+    test_assert(v != NULL);
+    test_int((unsigned char)v->value, 200);
+
+    ecs_fini(world);
+}
