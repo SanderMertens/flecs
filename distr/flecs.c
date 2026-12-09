@@ -124964,6 +124964,12 @@ static void flecs_command_add(
         return;
     }
 
+    if (flecs_id_creates_cycle(ctx->world, e, id)) {
+        flecs_command_err(ctx, "cannot add '%s': creates a cycle",
+            flecs_errstr(ecs_id_str(ctx->world, id)));
+        return;
+    }
+
     ecs_add_id(ctx->world, e, id);
     *(ecs_id_t*)result->ptr = id;
 }
@@ -125067,12 +125073,9 @@ static void flecs_command_mv(
         return;
     }
 
-    ecs_entity_t cur;
-    for (cur = parent; cur; cur = ecs_get_parent(world, cur)) {
-        if (cur == e) {
-            flecs_command_err(ctx, "cannot move entity into itself");
-            return;
-        }
+    if (flecs_id_creates_cycle(world, e, ecs_pair(EcsChildOf, parent))) {
+        flecs_command_err(ctx, "cannot move entity into itself");
+        return;
     }
 
     ecs_entity_t existing = ecs_lookup_child(world, parent, name);

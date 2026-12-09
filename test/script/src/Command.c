@@ -4665,3 +4665,50 @@ void Command_script_set_ctor_illegal(void) {
 
     ecs_fini(world);
 }
+
+void Command_add_childof_cycle(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity(world, { .name = "e.child" });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "add e (flecs.core.ChildOf, e)");
+    test_int(ecs_vec_count(&r.errors), 1);
+    ecs_shell_result_fini(world, &r);
+    test_assert(!ecs_has_pair(world, e, EcsChildOf, e));
+
+    r = ecs_shell_run(world, session, "add e (flecs.core.ChildOf, e.child)");
+    test_int(ecs_vec_count(&r.errors), 1);
+    ecs_shell_result_fini(world, &r);
+    test_assert(ecs_get_parent(world, e) == 0);
+
+    ecs_fini(world);
+}
+
+void Command_add_isa_cycle(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t f = ecs_entity(world, { .name = "f" });
+    ecs_add_pair(world, f, EcsIsA, e);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "add e (flecs.core.IsA, e)");
+    test_int(ecs_vec_count(&r.errors), 1);
+    ecs_shell_result_fini(world, &r);
+    test_assert(!ecs_has_pair(world, e, EcsIsA, e));
+
+    r = ecs_shell_run(world, session, "add e (flecs.core.IsA, f)");
+    test_int(ecs_vec_count(&r.errors), 1);
+    ecs_shell_result_fini(world, &r);
+    test_assert(!ecs_has_pair(world, e, EcsIsA, f));
+
+    ecs_fini(world);
+}
