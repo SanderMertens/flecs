@@ -3576,6 +3576,35 @@ void Rest_query_member_term_without_target(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_value_dtor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_DTOR_ILLEGAL
+    });
+
+    ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=Point&value={\"x\":1}", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
