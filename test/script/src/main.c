@@ -5133,6 +5133,18 @@ void Reconcile_failed_update(void);
 void Reconcile_restore_modified_value(void);
 void Reconcile_empty_update_deletes_template_entities(void);
 
+// Testsuite 'Decls'
+void Decls_template(void);
+void Decls_template_base(void);
+void Decls_prefab(void);
+void Decls_prefab_children_not_found(void);
+void Decls_template_children_not_found(void);
+void Decls_in_entity_scope(void);
+void Decls_module(void);
+void Decls_conditional_not_found(void);
+void Decls_includes(void);
+void Decls_creates_no_entities(void);
+
 bake_test_case Eval_testcases[] = {
     {
         "2_components_same_line_w_semicolon",
@@ -25452,6 +25464,49 @@ bake_test_param Reconcile_params[] = {
     {"ir", (char**)Reconcile_ir_param, 2}
 };
 
+bake_test_case Decls_testcases[] = {
+    {
+        "template",
+        Decls_template
+    },
+    {
+        "template_base",
+        Decls_template_base
+    },
+    {
+        "prefab",
+        Decls_prefab
+    },
+    {
+        "prefab_children_not_found",
+        Decls_prefab_children_not_found
+    },
+    {
+        "template_children_not_found",
+        Decls_template_children_not_found
+    },
+    {
+        "in_entity_scope",
+        Decls_in_entity_scope
+    },
+    {
+        "module",
+        Decls_module
+    },
+    {
+        "conditional_not_found",
+        Decls_conditional_not_found
+    },
+    {
+        "includes",
+        Decls_includes
+    },
+    {
+        "creates_no_entities",
+        Decls_creates_no_entities
+    }
+};
+
 static bake_test_suite suites[] = {
     {
         "Eval",
@@ -25807,9 +25862,16 @@ static bake_test_suite suites[] = {
         Reconcile_testcases,
         1,
         Reconcile_params
+    },
+    {
+        "Decls",
+        NULL,
+        NULL,
+        10,
+        Decls_testcases
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("script", argc, argv, suites, 41);
+    return bake_test_run("script", argc, argv, suites, 42);
 }

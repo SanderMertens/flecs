@@ -935,6 +935,70 @@ int32_t ecs_script_tokenize(
     ecs_vec_t *tokens);
 
 
+/* Declarations (templates and prefabs a script declares, without evaluating it) */
+
+/** Kind of a declaration that ecs_script_decls_init() finds. */
+typedef enum ecs_script_decl_kind_t {
+    EcsScriptDeclTemplate,      /**< A template statement. */
+    EcsScriptDeclPrefab         /**< A prefab: a prefab statement, or an entity with the Prefab tag. */
+} ecs_script_decl_kind_t;
+
+/** A prop of a template declaration. */
+typedef struct ecs_script_decl_prop_t {
+    char *name;                 /**< Name of the prop. */
+    char *type;                 /**< Type as written, NULL when the prop has none. */
+    char *value;                /**< Default value as written, NULL when the prop has none. */
+} ecs_script_decl_prop_t;
+
+/** A template or prefab that a script declares. */
+typedef struct ecs_script_decl_t {
+    ecs_script_decl_kind_t kind; /**< Template or prefab. */
+    char *path;                 /**< Path of the declared entity: the module of the script and the
+                                 *   names of the scopes it is declared in, then its name. */
+    char *base;                 /**< Base template or prefab as written, NULL for none. */
+    int32_t line;               /**< Line of the statement (1 based). */
+    int32_t column;             /**< Column of the statement (1 based). */
+    ecs_vec_t props;            /**< vec<ecs_script_decl_prop_t>, the props of a template. */
+} ecs_script_decl_t;
+
+/** The declarations of a script, see ecs_script_decls_init(). */
+typedef struct ecs_script_decls_t {
+    ecs_vec_t decls;            /**< vec<ecs_script_decl_t>, in the order of the code. */
+    ecs_vec_t includes;         /**< vec<char*>, the include statements of the script, as written. */
+} ecs_script_decls_t;
+
+/** Find the templates and prefabs a parsed script declares.
+ * The operation walks the statements of a script returned by ecs_script_parse()
+ * without evaluating it, so it neither needs the entities the script refers to
+ * nor creates any.
+ *
+ * A declaration is found in the scope of the script and in the scopes of the
+ * named entities it declares, whose names prefix its path, as does a module
+ * statement. Declarations inside a template, a prefab, a conditional, a loop or
+ * an entity with a computed name are not found: they are not reusable on their
+ * own. The include statements of the script are found anywhere outside those.
+ *
+ * The result must be freed with ecs_script_decls_fini(), also when the
+ * operation fails.
+ *
+ * @param script The parsed script.
+ * @param decls Receives the declarations.
+ * @return Zero if success, non-zero if the script has no statements.
+ */
+FLECS_API
+int ecs_script_decls_init(
+    const ecs_script_t *script,
+    ecs_script_decls_t *decls);
+
+/** Free the declarations found by ecs_script_decls_init().
+ *
+ * @param decls The declarations.
+ */
+FLECS_API
+void ecs_script_decls_fini(
+    ecs_script_decls_t *decls);
+
+
 /* Managed scripts (script associated with entity that outlives the function) */
 
 /** Used with ecs_script_init(). */

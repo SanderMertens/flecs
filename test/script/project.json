@@ -5318,6 +5318,20 @@
                 "restore_modified_value",
                 "empty_update_deletes_template_entities"
             ]
+        }, {
+            "id": "Decls",
+            "testcases": [
+                "template",
+                "template_base",
+                "prefab",
+                "prefab_children_not_found",
+                "template_children_not_found",
+                "in_entity_scope",
+                "module",
+                "conditional_not_found",
+                "includes",
+                "creates_no_entities"
+            ]
         }]
     }
 }
