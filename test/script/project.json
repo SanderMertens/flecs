@@ -1426,7 +1426,10 @@
                 "keyboard_event_set_copies_key",
                 "key_down_event_owns_key",
                 "keyboard_event_component_no_leak",
-                "keyboard_event_var_no_leak"
+                "keyboard_event_var_no_leak",
+                "get_mouse_state_after_state_removed",
+                "mouse_event_after_state_removed",
+                "keyboard_event_after_state_removed"
             ]
         }, {
             "id": "TryCatch",

@@ -1400,6 +1400,9 @@ void Input_keyboard_event_set_copies_key(void);
 void Input_key_down_event_owns_key(void);
 void Input_keyboard_event_component_no_leak(void);
 void Input_keyboard_event_var_no_leak(void);
+void Input_get_mouse_state_after_state_removed(void);
+void Input_mouse_event_after_state_removed(void);
+void Input_keyboard_event_after_state_removed(void);
 
 // Testsuite 'TryCatch'
 void TryCatch_setup(void);
@@ -10500,6 +10503,18 @@ bake_test_case Input_testcases[] = {
     {
         "keyboard_event_var_no_leak",
         Input_keyboard_event_var_no_leak
+    },
+    {
+        "get_mouse_state_after_state_removed",
+        Input_get_mouse_state_after_state_removed
+    },
+    {
+        "mouse_event_after_state_removed",
+        Input_mouse_event_after_state_removed
+    },
+    {
+        "keyboard_event_after_state_removed",
+        Input_keyboard_event_after_state_removed
     }
 };
 
@@ -24717,7 +24732,7 @@ static bake_test_suite suites[] = {
         "Input",
         Input_setup,
         NULL,
-        85,
+        88,
         Input_testcases,
         1,
         Input_params

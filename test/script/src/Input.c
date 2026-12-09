@@ -5376,3 +5376,50 @@ void Input_keyboard_event_var_no_leak(void) {
 
     ecs_fini(world);
 }
+
+void Input_get_mouse_state_after_state_removed(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t state = ecs_lookup(world, "flecs.script.input.InputState");
+    test_assert(state != 0);
+    ecs_remove_id(world, state, state);
+
+    EcsScriptMouseEvent last;
+    ecs_entity_t pressed = 1;
+    test_bool(false, ecs_script_get_mouse_state(world, &last, &pressed));
+    test_uint(0, pressed);
+
+    ecs_fini(world);
+}
+
+void Input_mouse_event_after_state_removed(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t state = ecs_lookup(world, "flecs.script.input.InputState");
+    test_assert(state != 0);
+    ecs_remove_id(world, state, state);
+
+    ecs_script_mouse_event(world, &(EcsScriptMouseEvent){
+        .target = e, .buttons = 1 });
+    test_uint(e, ecs_script_get_focus(world));
+
+    ecs_fini(world);
+}
+
+void Input_keyboard_event_after_state_removed(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t state = ecs_lookup(world, "flecs.script.input.InputState");
+    test_assert(state != 0);
+    ecs_remove_id(world, state, state);
+
+    ecs_script_event_result_t r = ecs_script_keyboard_event(world,
+        &(EcsScriptKeyboardEvent){ .key = "Enter", .down = true });
+    test_int(0, r.resolved);
+
+    ecs_fini(world);
+}
