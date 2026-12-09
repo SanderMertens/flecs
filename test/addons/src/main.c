@@ -683,6 +683,7 @@ void Rest_shell_mv_wildcard_parent(void);
 void Rest_put_component_opaque_collection_runtime_struct_elem_without_ensure_element(void);
 void Rest_put_component_opaque_collection_struct_elem_without_ensure_element(void);
 void Rest_shell_set_value_ctor_illegal(void);
+void Rest_shell_result_type_deleted_in_batch(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3335,6 +3336,10 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_set_value_ctor_illegal",
         Rest_shell_set_value_ctor_illegal
+    },
+    {
+        "shell_result_type_deleted_in_batch",
+        Rest_shell_result_type_deleted_in_batch
     }
 };
 
@@ -3819,7 +3824,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        138,
+        139,
         Rest_testcases
     },
     {

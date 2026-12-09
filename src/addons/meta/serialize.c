@@ -194,7 +194,7 @@ static int flecs_meta_write_value(
     const ecs_value_t *value = base;
     bool json = format == EcsMetaJson;
 
-    if (!value->type) {
+    if (!value->type || !ecs_is_alive(world, value->type)) {
         if (json) {
             ecs_strbuf_appendlit(str, "null");
         } else {

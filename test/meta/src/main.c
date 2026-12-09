@@ -1086,6 +1086,7 @@ void SerializeToJson_value_vector(void);
 void SerializeToJson_value_map(void);
 void SerializeToJson_struct_w_value(void);
 void SerializeToJson_value_roundtrip(void);
+void SerializeToJson_value_deleted_type(void);
 void SerializeToJson_ecs_struct_1_member(void);
 void SerializeToJson_ecs_struct_2_members(void);
 void SerializeToJson_ecs_struct_3_members(void);
@@ -6030,6 +6031,10 @@ bake_test_case SerializeToJson_testcases[] = {
         SerializeToJson_value_roundtrip
     },
     {
+        "value_deleted_type",
+        SerializeToJson_value_deleted_type
+    },
+    {
         "ecs_struct_1_member",
         SerializeToJson_ecs_struct_1_member
     },
@@ -8854,7 +8859,7 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        103,
+        104,
         SerializeToJson_testcases
     },
     {
