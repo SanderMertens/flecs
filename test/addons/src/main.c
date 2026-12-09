@@ -537,6 +537,7 @@ void Http_slow_client_does_not_block_others(void);
 void Http_unread_reply_does_not_block_others(void);
 void Http_invalid_request_closes_connection(void);
 void Http_unsupported_method_closes_connection(void);
+void Http_unsupported_method_counts_as_invalid(void);
 void Http_half_closed_request_closes_connection(void);
 void Http_slow_client_closed_after_deadline(void);
 void Http_unread_reply_closed_after_deadline(void);
@@ -2811,6 +2812,10 @@ bake_test_case Http_testcases[] = {
         Http_unsupported_method_closes_connection
     },
     {
+        "unsupported_method_counts_as_invalid",
+        Http_unsupported_method_counts_as_invalid
+    },
+    {
         "half_closed_request_closes_connection",
         Http_half_closed_request_closes_connection
     },
@@ -4057,7 +4062,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        29,
+        30,
         Http_testcases
     },
     {

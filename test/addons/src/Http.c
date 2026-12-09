@@ -807,7 +807,6 @@ void Http_invalid_request_closes_connection(void) {
 }
 
 void Http_unsupported_method_closes_connection(void) {
-    test_quarantine("8 Dec 2026");
     ecs_set_os_api_impl();
 
     ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
@@ -849,6 +848,50 @@ void Http_unsupported_method_closes_connection(void) {
 
     test_bool(closed, true);
     test_int(len, 0);
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_unsupported_method_counts_as_invalid(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27807,
+        .callback = OnRequestBig
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27807);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int64_t invalid_count = ecs_http_request_invalid_count;
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+    const char *req = "FOO /foo HTTP/1.1\r\n\r\n";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    bool closed = false;
+    int i;
+    for (i = 0; i < 50; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.01);
+        ssize_t n = recv(sock, buf, sizeof(buf), MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            closed = true;
+            break;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    close(sock);
+
+    test_bool(closed, true);
+    test_int(ecs_http_request_invalid_count, invalid_count + 1);
 
     ecs_http_server_fini(srv);
 }
@@ -1134,7 +1177,9 @@ void Http_invalid_request_closes_connection(void) {
 }
 
 void Http_unsupported_method_closes_connection(void) {
-    test_quarantine("8 Dec 2026");
+}
+
+void Http_unsupported_method_counts_as_invalid(void) {
 }
 
 void Http_half_closed_request_closes_connection(void) {
