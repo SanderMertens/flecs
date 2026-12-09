@@ -679,6 +679,7 @@ void Rest_put_component_value_poly_copy(void);
 void Rest_shell_session_parent_deleted(void);
 void Rest_put_component_opaque_array_elem_out_of_bounds(void);
 void Rest_query_not_dont_fragment_wildcard_src(void);
+void Rest_shell_mv_wildcard_parent(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3315,6 +3316,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_not_dont_fragment_wildcard_src",
         Rest_query_not_dont_fragment_wildcard_src
+    },
+    {
+        "shell_mv_wildcard_parent",
+        Rest_shell_mv_wildcard_parent
     }
 };
 
@@ -3799,7 +3804,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        134,
+        135,
         Rest_testcases
     },
     {

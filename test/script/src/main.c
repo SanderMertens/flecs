@@ -4571,6 +4571,7 @@ void Command_new_existing(void);
 void Command_delete(void);
 void Command_mv(void);
 void Command_mv_errors(void);
+void Command_mv_wildcard_parent(void);
 void Command_man(void);
 void Command_eval(void);
 void Command_eval_error(void);
@@ -22970,6 +22971,10 @@ bake_test_case Command_testcases[] = {
         Command_mv_errors
     },
     {
+        "mv_wildcard_parent",
+        Command_mv_wildcard_parent
+    },
+    {
         "man",
         Command_man
     },
@@ -25103,7 +25108,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        154,
+        155,
         Command_testcases
     },
     {

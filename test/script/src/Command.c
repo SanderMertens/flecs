@@ -1919,6 +1919,33 @@ void Command_mv_errors(void) {
     ecs_fini(world);
 }
 
+void Command_mv_wildcard_parent(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "mv e *.f");
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "parent '*' does not exist");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "mv e _.f");
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "parent '_' does not exist");
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get_name(world, e), "e");
+    test_uint(ecs_get_parent(world, e), 0);
+
+    ecs_fini(world);
+}
+
 void Command_man(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

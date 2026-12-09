@@ -124908,7 +124908,7 @@ static void flecs_command_mv(
             flecs_ito(int32_t, name - path), path);
         parent = ecs_lookup_path_w_sep(
             world, 0, parent_path, ".", NULL, false);
-        if (!parent) {
+        if (!parent || ecs_id_is_wildcard(parent)) {
             ecs_err("parent '%s' does not exist", parent_path);
             ecs_os_free(parent_path);
             flecs_command_fail(ctx);
