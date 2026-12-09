@@ -839,6 +839,9 @@ void FlecsScriptImport(
     ecs_set_name_prefix(world, "Ecs");
     ECS_COMPONENT_DEFINE(world, EcsScript);
     ECS_COMPONENT_DEFINE(world, EcsScriptVisitor);
+    ecs_set_hooks(world, EcsScriptVisitor, {
+        .ctor = flecs_default_ctor
+    });
     ECS_TAG_DEFINE(world, EcsScriptVectorType);
     ecs_add_pair(world, ecs_id(EcsScriptVisitor), EcsOnInstantiate,
         EcsDontInherit);

@@ -27236,3 +27236,31 @@ void Eval_reeval_template_after_failed_compile_deleted_template(void) {
 
     ecs_fini(world);
 }
+
+void Eval_script_visitor_wo_callback(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "Foo { flecs.script.ScriptVisitor }", &ir_desc, NULL) != 0);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "e { Foo: {} }", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
+void Eval_script_visitor_wo_callback_dynamic_id(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const v = flecs.script.ScriptVisitor\n"
+        "Foo { $v }", &ir_desc, NULL) == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "e { Foo: {} }", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

@@ -869,6 +869,8 @@ void Eval_using_entity_deleted_between_evals(void);
 void Eval_redeclare_struct_in_use(void);
 void Eval_reeval_method_on_replaced_left_after_type_error(void);
 void Eval_reeval_template_after_failed_compile_deleted_template(void);
+void Eval_script_visitor_wo_callback(void);
+void Eval_script_visitor_wo_callback_dynamic_id(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8478,6 +8480,14 @@ bake_test_case Eval_testcases[] = {
     {
         "reeval_template_after_failed_compile_deleted_template",
         Eval_reeval_template_after_failed_compile_deleted_template
+    },
+    {
+        "script_visitor_wo_callback",
+        Eval_script_visitor_wo_callback
+    },
+    {
+        "script_visitor_wo_callback_dynamic_id",
+        Eval_script_visitor_wo_callback_dynamic_id
     }
 };
 
@@ -25011,7 +25021,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        859,
+        861,
         Eval_testcases,
         1,
         Eval_params
