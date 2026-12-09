@@ -1093,6 +1093,8 @@
                 "lookup_eq_var",
                 "lookup_neq_var",
                 "lookup_unresolved_dependent",
+                "lookup_from_table_transitive",
+                "lookup_from_entity_transitive",
                 "check_vars_this",
                 "check_vars_var",
                 "check_vars_wildcard",

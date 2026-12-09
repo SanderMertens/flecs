@@ -3771,3 +3771,27 @@ void Rest_query_cache_wildcard_childof_after_wildcard(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_transitive_lookup_var_src(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+    ecs_add_id(world, rel, EcsTransitive);
+
+    ecs_entity_t e = ecs_new_w_id(world, tag);
+    ecs_entity_t b = ecs_entity(world, { .name = "b", .parent = e });
+    ecs_add_pair(world, b, rel, e);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=Tag%2C%20Rel(%24this.b%2C%20%24y)", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
