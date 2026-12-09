@@ -25165,3 +25165,39 @@ void NonFragmentingChildOf_wildcard_children_w_disabled_pair_child(void) {
 void NonFragmentingChildOf_wildcard_children_w_prefab_pair_child(void) {
     WildcardChildrenWithFilter(EcsPrefab, 2);
 }
+
+void NonFragmentingChildOf_wildcard_pair_childof_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add_pair(world, c1, Rel, Tgt);
+    ecs_entity_t c2 = ecs_new_w_parent(world, p, NULL);
+    ecs_add_pair(world, c2, Rel, Tgt);
+    ecs_new_w_pair(world, Rel, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Rel, *), (ChildOf, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c1, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_childof(p), ecs_field_id(&it, 1));
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c2, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_childof(p), ecs_field_id(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

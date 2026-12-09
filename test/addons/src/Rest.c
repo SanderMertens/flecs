@@ -3751,3 +3751,23 @@ void Rest_query_cache_many_up_traversals(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_cache_wildcard_childof_after_wildcard(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity(world, { .name = "Rel" });
+    ecs_entity(world, { .name = "Tag" });
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=(Rel%2C%20*)%2C%20(ChildOf%2C%20*)%2C%20Tag(cascade)",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
