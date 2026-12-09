@@ -1573,8 +1573,6 @@ void SerializeEntityToJson_serialize_id_recycled(void) {
 }
 
 void SerializeEntityToJson_serialize_union_target(void) {
-    test_quarantine("25 Jun 2025");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t Rel = ecs_entity(world, { .name = "Rel" });
