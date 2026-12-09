@@ -26762,8 +26762,6 @@ void Eval_add_tag_in_if_to_entity_owned_by_other_script(void) {
 }
 
 void Eval_retype_member_of_struct_owned_by_other_script(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t a = ecs_entity(world, { .name = "a" });
