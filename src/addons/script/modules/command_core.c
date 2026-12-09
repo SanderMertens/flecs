@@ -590,6 +590,13 @@ static void flecs_command_mv(
         return;
     }
 
+    if (e == EcsFlecs || e == EcsFlecsCore ||
+        (ecs_get_table(world, e)->flags & EcsTableHasBuiltins))
+    {
+        flecs_command_err(ctx, "cannot move builtin entity");
+        return;
+    }
+
     if (!path || !path[0]) {
         flecs_command_err(ctx, "invalid path for mv");
         return;

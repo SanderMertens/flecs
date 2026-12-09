@@ -715,6 +715,7 @@ void Rest_shell_schema_value_ctor_illegal(void);
 void Rest_toggle_builtin_entity(void);
 void Rest_query_cache_many_up_traversals(void);
 void Rest_delete_entity_cached_up_term_traversal_target(void);
+void Rest_shell_mv_builtin_entity(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3495,6 +3496,10 @@ bake_test_case Rest_testcases[] = {
     {
         "delete_entity_cached_up_term_traversal_target",
         Rest_delete_entity_cached_up_term_traversal_target
+    },
+    {
+        "shell_mv_builtin_entity",
+        Rest_shell_mv_builtin_entity
     }
 };
 
@@ -3979,7 +3984,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        169,
+        170,
         Rest_testcases
     },
     {

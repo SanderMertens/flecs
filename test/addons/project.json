@@ -764,7 +764,8 @@
                 "shell_schema_value_ctor_illegal",
                 "toggle_builtin_entity",
                 "query_cache_many_up_traversals",
-                "delete_entity_cached_up_term_traversal_target"
+                "delete_entity_cached_up_term_traversal_target",
+                "shell_mv_builtin_entity"
             ]
         }, {
             "id": "Metrics",

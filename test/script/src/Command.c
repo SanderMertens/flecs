@@ -1970,6 +1970,32 @@ void Command_mv_wildcard_parent(void) {
     ecs_fini(world);
 }
 
+void Command_mv_builtin_entity(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity(world, { .name = "p" });
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    const char *cmds[] = {
+        "mv flecs x", "mv flecs.core p.core", "mv flecs.core.ChildOf p.X" };
+
+    for (int i = 0; i < 3; i ++) {
+        ecs_shell_result_t r = ecs_shell_run(world, session, cmds[i]);
+        test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+        test_int(ecs_vec_count(&r.errors), 1);
+        test_str(ecs_vec_first_t(&r.errors, char*)[0],
+            "cannot move builtin entity");
+        ecs_shell_result_fini(world, &r);
+    }
+
+    test_assert(ecs_lookup(world, "flecs") == EcsFlecs);
+    test_assert(ecs_lookup(world, "flecs.core") == EcsFlecsCore);
+    test_assert(ecs_lookup(world, "flecs.core.ChildOf") == EcsChildOf);
+
+    ecs_fini(world);
+}
+
 void Command_man(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
