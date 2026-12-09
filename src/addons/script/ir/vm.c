@@ -1605,7 +1605,7 @@ static int flecs_ir_init_swizzle(
     const ecs_expr_swizzle_t *swizzle = op->imm.ptr;
     ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
     ecs_script_ir_reg_t *left = flecs_ir_reg(vm, op->c);
-    ecs_size_t size = swizzle->elem_size;
+    ecs_size_t size = swizzle->elem_ti->size;
     uintptr_t dst_size = dst->ti
         ? flecs_uto(uintptr_t, dst->ti->size)
         : UINTPTR_MAX;
@@ -1618,8 +1618,8 @@ static int flecs_ir_init_swizzle(
             return -1;
         }
 
-        ecs_os_memcpy(ECS_OFFSET(dst->value.ptr, offset),
-            ECS_OFFSET(left->value.ptr, swizzle->src[s]), size);
+        flecs_type_info_copy(ECS_OFFSET(dst->value.ptr, offset),
+            ECS_OFFSET(left->value.ptr, swizzle->src[s]), 1, swizzle->elem_ti);
     }
 
     return 0;
@@ -2344,12 +2344,12 @@ static flecs_script_run_status_t flecs_ir_exec(
             const ecs_expr_swizzle_t *node = op->node;
             ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
             ecs_script_ir_reg_t *src = flecs_ir_reg(vm, op->b);
-            void *out = flecs_ir_reg_out_raw(vm, op, dst);
-            ecs_size_t size = node->elem_size;
+            void *out = flecs_ir_reg_out(vm, op, dst);
+            ecs_size_t size = node->elem_ti->size;
             int32_t i;
             for (i = 0; i < node->count; i ++) {
-                ecs_os_memcpy(ECS_OFFSET(out, i * size),
-                    ECS_OFFSET(src->value.ptr, node->src[i]), size);
+                flecs_type_info_copy(ECS_OFFSET(out, i * size),
+                    ECS_OFFSET(src->value.ptr, node->src[i]), 1, node->elem_ti);
             }
 
             break;

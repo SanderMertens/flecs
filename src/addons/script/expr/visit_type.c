@@ -3667,7 +3667,7 @@ static int flecs_expr_member_try_swizzle(
     ecs_expr_swizzle_t *swizzle = flecs_expr_swizzle_from(
         script, (ecs_expr_node_t*)node, node->left, name);
     swizzle->count = swizzle_count;
-    swizzle->elem_size = eti->size;
+    swizzle->elem_ti = eti;
     ecs_os_memcpy_n(swizzle->src, offsets, uint16_t, swizzle_count);
     swizzle->node.type = result_type;
 

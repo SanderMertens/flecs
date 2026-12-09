@@ -15524,3 +15524,101 @@ void Expr_math_rng_self_copy(void) {
 
     ecs_fini(world);
 }
+
+void Expr_swizzle_string_members(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct T(x: string, y: string)"
+    LINE "const t: T = {\"a\", \"b\"}"
+    LINE "const u: T = {t.yx}"
+    LINE "e { T: u }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(t != 0);
+    test_assert(e != 0);
+    char **v = ecs_get_mut_id(world, e, t);
+    test_assert(v != NULL);
+    test_str(v[0], "b");
+    test_str(v[1], "a");
+
+    ecs_fini(world);
+}
+
+void Expr_swizzle_string_members_no_initializer(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct T(x: string, y: string)"
+    LINE "const t: T = {\"a\", \"b\"}"
+    LINE "const u = t.yx"
+    LINE "e { T: u }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(t != 0);
+    test_assert(e != 0);
+    char **v = ecs_get_mut_id(world, e, t);
+    test_assert(v != NULL);
+    test_str(v[0], "b");
+    test_str(v[1], "a");
+
+    ecs_fini(world);
+}
+
+void Expr_swizzle_string_members_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct T(x: string, y: string)"
+    LINE "const t: T = {\"a\", \"b\"}"
+    LINE "e { T: t.yx }"
+    LINE "f { T: {t.yx} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t f = ecs_lookup(world, "f");
+    test_assert(t != 0);
+    test_assert(e != 0);
+    test_assert(f != 0);
+    char **v = ecs_get_mut_id(world, e, t);
+    test_assert(v != NULL);
+    test_str(v[0], "b");
+    test_str(v[1], "a");
+    v = ecs_get_mut_id(world, f, t);
+    test_assert(v != NULL);
+    test_str(v[0], "b");
+    test_str(v[1], "a");
+
+    ecs_fini(world);
+}
+
+void Expr_swizzle_string_members_array(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct T(x: string, y: string)"
+    LINE "const t: T = {\"a\", \"b\"}"
+    LINE "const v: T[] = [t.yx, t.xx]"
+    LINE "e { T: v[1] }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(t != 0);
+    test_assert(e != 0);
+    char **v = ecs_get_mut_id(world, e, t);
+    test_assert(v != NULL);
+    test_str(v[0], "a");
+    test_str(v[1], "a");
+
+    ecs_fini(world);
+}

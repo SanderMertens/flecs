@@ -211,7 +211,7 @@ static int flecs_expr_initializer_eval_static(
                 goto error;
             }
 
-            ecs_size_t size = swizzle->elem_size;
+            ecs_size_t size = swizzle->elem_ti->size;
             int32_t s;
             for (s = 0; s < swizzle->count; s ++) {
                 uintptr_t offset = elem->offset + swizzle->dst[s];
@@ -222,8 +222,9 @@ static int flecs_expr_initializer_eval_static(
                     goto error;
                 }
 
-                ecs_os_memcpy(ECS_OFFSET(value, offset),
-                    ECS_OFFSET(left->value.ptr, swizzle->src[s]), size);
+                flecs_type_info_copy(ECS_OFFSET(value, offset),
+                    ECS_OFFSET(left->value.ptr, swizzle->src[s]), 1,
+                    swizzle->elem_ti);
             }
 
             continue;
@@ -751,15 +752,14 @@ static int flecs_expr_swizzle_visit_eval(
         return -1;
     }
 
-    ecs_size_t size = node->elem_size;
+    ecs_size_t size = node->elem_ti->size;
     int32_t i;
     for (i = 0; i < node->count; i ++) {
-        ecs_os_memcpy(ECS_OFFSET(out->value.ptr, i * size),
-            ECS_OFFSET(expr->value.ptr, node->src[i]), size);
+        flecs_type_info_copy(ECS_OFFSET(out->value.ptr, i * size),
+            ECS_OFFSET(expr->value.ptr, node->src[i]), 1, node->elem_ti);
     }
 
     out->value.type = node->node.type;
-    out->owned = false;
     return 0;
 }
 
