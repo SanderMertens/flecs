@@ -871,7 +871,8 @@
                 "eval_function_deleted_after_parse",
                 "eval_module_deleted_after_parse",
                 "opaque_assign_char_out_of_signed_range",
-                "value_member_w_not_alive_entity"
+                "value_member_w_not_alive_entity",
+                "using_entity_deleted_between_evals"
             ]
         }, {
             "id": "Collection",
@@ -1857,7 +1858,9 @@
                 "define_template_used_by_other_script",
                 "define_template_w_run_used_by_other_script",
                 "define_template_w_type_error_used_by_other_script",
-                "template_in_dynamic_scope_in_for"
+                "template_in_dynamic_scope_in_for",
+                "using_entity_deleted_by_template_reinstance",
+                "using_wildcard_child_deleted_by_template_reinstance"
             ]
         }, {
             "id": "Mut",

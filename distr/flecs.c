@@ -98591,11 +98591,10 @@ int flecs_script_symbol_lookup(
         if (!result && v) {
             int32_t i, using_count = ecs_vec_count(&v->r->using);
             ecs_entity_t *using = ecs_vec_first(&v->r->using);
-            for (i = using_count - 1; i >= 0; i --) {
-                result = ecs_lookup_path_w_sep(
-                    world, using[i], name, NULL, NULL, false);
-                if (result) {
-                    break;
+            for (i = using_count - 1; i >= 0 && !result; i --) {
+                if (ecs_is_alive(world, using[i])) {
+                    result = ecs_lookup_path_w_sep(
+                        world, using[i], name, NULL, NULL, false);
                 }
             }
         }

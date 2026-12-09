@@ -865,6 +865,7 @@ void Eval_eval_function_deleted_after_parse(void);
 void Eval_eval_module_deleted_after_parse(void);
 void Eval_opaque_assign_char_out_of_signed_range(void);
 void Eval_value_member_w_not_alive_entity(void);
+void Eval_using_entity_deleted_between_evals(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1816,6 +1817,8 @@ void Template_define_template_used_by_other_script(void);
 void Template_define_template_w_run_used_by_other_script(void);
 void Template_define_template_w_type_error_used_by_other_script(void);
 void Template_template_in_dynamic_scope_in_for(void);
+void Template_using_entity_deleted_by_template_reinstance(void);
+void Template_using_wildcard_child_deleted_by_template_reinstance(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -8417,6 +8420,10 @@ bake_test_case Eval_testcases[] = {
     {
         "value_member_w_not_alive_entity",
         Eval_value_member_w_not_alive_entity
+    },
+    {
+        "using_entity_deleted_between_evals",
+        Eval_using_entity_deleted_between_evals
     }
 };
 
@@ -12158,6 +12165,14 @@ bake_test_case Template_testcases[] = {
     {
         "template_in_dynamic_scope_in_for",
         Template_template_in_dynamic_scope_in_for
+    },
+    {
+        "using_entity_deleted_by_template_reinstance",
+        Template_using_entity_deleted_by_template_reinstance
+    },
+    {
+        "using_wildcard_child_deleted_by_template_reinstance",
+        Template_using_wildcard_child_deleted_by_template_reinstance
     }
 };
 
@@ -24786,7 +24801,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        855,
+        856,
         Eval_testcases,
         1,
         Eval_params
@@ -24849,7 +24864,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        226,
+        228,
         Template_testcases,
         1,
         Template_params
