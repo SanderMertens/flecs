@@ -4191,7 +4191,6 @@ void Sparse_target_for_self_sparse_component(void) {
 }
 
 void Sparse_target_for_base_sparse_component(void) {
-    if (!fragment) test_quarantine("April 7 2025");
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
