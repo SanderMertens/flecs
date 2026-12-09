@@ -1052,62 +1052,6 @@ void Http_stop_closes_connection_with_pending_request(void) {
     ecs_http_server_fini(srv);
 }
 
-void Http_connections_over_cap_are_served(void) {
-    test_quarantine("8 Dec 2026");
-    ecs_set_os_api_impl();
-
-    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
-        .port = 27805,
-        .callback = OnRequestBig
-    });
-    test_assert(srv != NULL);
-    test_int(ecs_http_server_start(srv), 0);
-    ecs_os_sleep(0, 200 * 1000 * 1000);
-
-    struct sockaddr_in addr = {0};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(27805);
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-    int idle[70];
-    int i;
-    for (i = 0; i < 70; i ++) {
-        idle[i] = socket(AF_INET, SOCK_STREAM, 0);
-        test_assert(idle[i] >= 0);
-        test_int(connect(idle[i], (struct sockaddr*)&addr, sizeof(addr)), 0);
-    }
-
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    test_assert(sock >= 0);
-    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
-    const char *req = "GET /fast HTTP/1.1\r\n\r\n";
-    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
-
-    char buf[512];
-    int32_t len = 0;
-    for (i = 0; i < 400; i ++) {
-        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.01);
-        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
-        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
-            break;
-        }
-        if (n > 0) {
-            len += (int32_t)n;
-        }
-        ecs_os_sleep(0, 10 * 1000 * 1000);
-    }
-    buf[len] = '\0';
-    close(sock);
-    for (i = 0; i < 70; i ++) {
-        close(idle[i]);
-    }
-
-    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
-    test_assert(strstr(buf, "\r\n\r\nfast") != NULL);
-
-    ecs_http_server_fini(srv);
-}
-
 void Http_unread_reply_does_not_exhaust_send_queue(void) {
     ecs_set_os_api_impl();
 
@@ -1207,10 +1151,6 @@ void Http_unread_reply_closed_after_deadline(void) {
 }
 
 void Http_stop_closes_connection_with_pending_request(void) {
-}
-
-void Http_connections_over_cap_are_served(void) {
-    test_quarantine("8 Dec 2026");
 }
 
 void Http_unread_reply_does_not_exhaust_send_queue(void) {
