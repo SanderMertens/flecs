@@ -2683,6 +2683,8 @@
                 "component_elem_expr",
                 "component_expr_string",
                 "component_expr_pair",
+                "null_string_var_eq_neq",
+                "null_string_member_eq_neq",
                 "component_member_expr_string",
                 "component_elem_expr_string",
                 "component_inline_elem_expr_string",

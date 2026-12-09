@@ -14654,3 +14654,66 @@ void Expr_component_expr_pair(void) {
 
     ecs_fini(world);
 }
+
+void Expr_null_string_var_eq_neq(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *var = ecs_script_vars_define(
+        vars, "foo", ecs_string_t);
+    *(ecs_string_t*)var->value.ptr = NULL;
+    var = ecs_script_vars_define(vars, "bar", ecs_string_t);
+    *(ecs_string_t*)var->value.ptr = NULL;
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+
+    const char *exprs[] = {
+        "$foo == \"\"", "$foo != \"\"",
+        "$foo == \"x\"", "$foo != \"x\"",
+        "\"x\" == $foo", "\"x\" != $foo",
+        "$foo == $bar", "$foo != $bar"
+    };
+    bool expect[] = { true, false, false, true, false, true, true, false };
+
+    int32_t i;
+    for (i = 0; i < 8; i ++) {
+        bool r = !expect[i];
+        ecs_value_t v = { .type = ecs_id(ecs_bool_t), .ptr = &r };
+        test_assert(ecs_expr_run(world, exprs[i], &v, &desc) != NULL);
+        test_bool(r, expect[i]);
+    }
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_null_string_member_eq_neq(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Named" }),
+        .members = {
+            {"name", ecs_id(ecs_string_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const n: Named = {}"
+    LINE "const a = n.name == \"\""
+    LINE "const b = n.name != \"\""
+    LINE "const c = n.name != \"x\""
+    LINE "const d = n.name == \"x\""
+    LINE "e { Named: {name: \"{a} {b} {c} {d}\"} }";
+
+    ecs_script_eval_desc_t desc = ir_desc;
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const char **name = (const char**)ecs_get_id(world, e, ecs_lookup(world, "Named"));
+    test_assert(name != NULL);
+    test_str(*name, "true false true false");
+
+    ecs_fini(world);
+}

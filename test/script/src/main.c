@@ -2620,6 +2620,8 @@ void Expr_component_member_expr(void);
 void Expr_component_elem_expr(void);
 void Expr_component_expr_string(void);
 void Expr_component_expr_pair(void);
+void Expr_null_string_var_eq_neq(void);
+void Expr_null_string_member_eq_neq(void);
 void Expr_component_member_expr_string(void);
 void Expr_component_elem_expr_string(void);
 void Expr_component_inline_elem_expr_string(void);
@@ -15391,6 +15393,14 @@ bake_test_case Expr_testcases[] = {
         Expr_component_expr_pair
     },
     {
+        "null_string_var_eq_neq",
+        Expr_null_string_var_eq_neq
+    },
+    {
+        "null_string_member_eq_neq",
+        Expr_null_string_member_eq_neq
+    },
+    {
         "component_member_expr_string",
         Expr_component_member_expr_string
     },
@@ -25135,7 +25145,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        487,
+        489,
         Expr_testcases,
         2,
         Expr_params

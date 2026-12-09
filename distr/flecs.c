@@ -113490,11 +113490,10 @@ int flecs_value_binary(
     }
 
     if (right->type == ecs_id(ecs_string_t)) {
-        char *l = *(char**)left->ptr, *r = *(char**)right->ptr;
+        const char *l = *(char**)left->ptr, *r = *(char**)right->ptr;
         ecs_assert(operator == EcsTokEq || operator == EcsTokNeq, ECS_INTERNAL_ERROR, NULL);
-        *(bool*)out->ptr = l && r
-            ? (operator == EcsTokEq ? !ecs_os_strcmp(l, r) : ecs_os_strcmp(l, r) != 0)
-            : l == r;
+        bool eq = !ecs_os_strcmp(l ? l : "", r ? r : "");
+        *(bool*)out->ptr = operator == EcsTokEq ? eq : !eq;
         return 0;
     }
 
