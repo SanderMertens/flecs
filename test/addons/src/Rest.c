@@ -4137,6 +4137,122 @@ void Rest_shell_mv_wildcard_parent(void) {
     ecs_fini(world);
 }
 
+static size_t ZzRtElemVec_count(const void *ptr) {
+    (void)ptr;
+    return 0;
+}
+
+void Rest_put_component_opaque_collection_runtime_struct_elem_without_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t elem = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "ZzRtElem" }),
+        .members = {
+            { "a", ecs_id(ecs_i32_t) },
+            { "b", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_entity_t vec = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "ZzRtElemVec" }),
+        .type.size = ECS_SIZEOF(ecs_vec_t),
+        .type.alignment = ECS_ALIGNOF(ecs_vec_t)
+    });
+
+    ecs_opaque(world, {
+        .entity = vec,
+        .type.as_type = ecs_vector(world, { .type = elem }),
+        .type.count = ZzRtElemVec_count
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=ZzRtElemVec&value="
+            "%5B%7B%22b%22%3A10%7D%5D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has_id(world, e, vec));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+typedef struct {
+    int32_t a;
+    int32_t b;
+} ZzElem;
+
+typedef struct {
+    int32_t count;
+    ZzElem *elems;
+} ZzElemVec;
+
+static size_t ZzElemVec_count(const void *ptr) {
+    return (size_t)((const ZzElemVec*)ptr)->count;
+}
+
+static int ZzElemVec_serialize(const ecs_serializer_t *s, const void *ptr) {
+    (void)s; (void)ptr;
+    return 0;
+}
+
+void Rest_put_component_opaque_collection_struct_elem_without_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ZzElem);
+    ECS_COMPONENT(world, ZzElemVec);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ZzElem),
+        .members = {
+            { "a", ecs_id(ecs_i32_t) },
+            { "b", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_opaque(world, {
+        .entity = ecs_id(ZzElemVec),
+        .type.as_type = ecs_vector(world, { .type = ecs_id(ZzElem) }),
+        .type.serialize = ZzElemVec_serialize,
+        .type.count = ZzElemVec_count
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=ZzElemVec&value="
+            "%5B%7B%22b%22%3A10%7D%5D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has(world, e, ZzElemVec));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 

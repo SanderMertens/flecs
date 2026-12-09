@@ -49,6 +49,7 @@ typedef struct {
 } Struct_w_IntVec;
 
 // Custom serializer functions
+
 static int Int32_serialize(const ecs_serializer_t *ser, const void *ptr) {
     test_assert(ser != NULL);
     test_assert(ptr != NULL);
@@ -1302,6 +1303,39 @@ void OpaqueTypes_delete_struct_used_as_opaque_type(void) {
     test_assert(ecs_has(world, ecs_id(OpaqueStruct), EcsOpaque));
     test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsType));
     test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsTypeSerializer));
+
+    ecs_fini(world);
+}
+
+void OpaqueTypes_push_struct_elem_without_ensure_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT_DEFINE(world, Position);
+    ECS_COMPONENT(world, StructVec);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) },
+            { "y", ecs_id(ecs_i32_t) },
+        }
+    });
+
+    ecs_opaque(world, {
+        .entity = ecs_id(StructVec),
+        .type.as_type = ecs_vector(world, { .type = ecs_id(Position) }),
+        .type.count = StructVec_count
+    });
+
+    StructVec v = {0};
+
+    ecs_log_set_level(-4);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(StructVec), &v);
+    test_int(0, ecs_meta_push(&cur));
+    test_assert(0 != ecs_meta_push(&cur));
+    test_assert(NULL == ecs_ptr_from_json(world, ecs_id(StructVec), &v,
+        "[{\"y\": 10}]", NULL));
+    test_int(v.count, 0);
 
     ecs_fini(world);
 }
