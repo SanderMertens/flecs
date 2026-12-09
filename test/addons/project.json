@@ -731,7 +731,8 @@
                 "query_not_dont_fragment_wildcard_src",
                 "shell_mv_wildcard_parent",
                 "put_component_opaque_collection_runtime_struct_elem_without_ensure_element",
-                "put_component_opaque_collection_struct_elem_without_ensure_element"
+                "put_component_opaque_collection_struct_elem_without_ensure_element",
+                "shell_set_value_ctor_illegal"
             ]
         }, {
             "id": "Metrics",

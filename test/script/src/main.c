@@ -4543,6 +4543,8 @@ void Command_cat(void);
 void Command_schema(void);
 void Command_schema_not_a_type(void);
 void Command_schema_value(void);
+void Command_set_ctor_illegal(void);
+void Command_emit_ctor_illegal(void);
 void Command_cd_pwd(void);
 void Command_cd_parent(void);
 void Command_cd_parent_parent(void);
@@ -4608,6 +4610,7 @@ void Command_script_patch_anchor_not_found(void);
 void Command_script_edit_reload_error(void);
 void Command_script_set(void);
 void Command_script_set_not_declared(void);
+void Command_script_set_ctor_illegal(void);
 void Command_script_remove(void);
 void Command_script_delete(void);
 void Command_script_sync(void);
@@ -22860,6 +22863,14 @@ bake_test_case Command_testcases[] = {
         Command_schema_value
     },
     {
+        "set_ctor_illegal",
+        Command_set_ctor_illegal
+    },
+    {
+        "emit_ctor_illegal",
+        Command_emit_ctor_illegal
+    },
+    {
         "cd_pwd",
         Command_cd_pwd
     },
@@ -23118,6 +23129,10 @@ bake_test_case Command_testcases[] = {
     {
         "script_set_not_declared",
         Command_script_set_not_declared
+    },
+    {
+        "script_set_ctor_illegal",
+        Command_script_set_ctor_illegal
     },
     {
         "script_remove",
@@ -25113,7 +25128,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        155,
+        158,
         Command_testcases
     },
     {

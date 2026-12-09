@@ -682,6 +682,7 @@ void Rest_query_not_dont_fragment_wildcard_src(void);
 void Rest_shell_mv_wildcard_parent(void);
 void Rest_put_component_opaque_collection_runtime_struct_elem_without_ensure_element(void);
 void Rest_put_component_opaque_collection_struct_elem_without_ensure_element(void);
+void Rest_shell_set_value_ctor_illegal(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3330,6 +3331,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_opaque_collection_struct_elem_without_ensure_element",
         Rest_put_component_opaque_collection_struct_elem_without_ensure_element
+    },
+    {
+        "shell_set_value_ctor_illegal",
+        Rest_shell_set_value_ctor_illegal
     }
 };
 
@@ -3814,7 +3819,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        137,
+        138,
         Rest_testcases
     },
     {
