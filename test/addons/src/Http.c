@@ -704,7 +704,6 @@ void Http_slow_client_does_not_block_others(void) {
 }
 
 void Http_unread_reply_does_not_block_others(void) {
-    test_quarantine("8 Dec 2026");
     ecs_set_os_api_impl();
 
     ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
@@ -1110,12 +1109,84 @@ void Http_connections_over_cap_are_served(void) {
 
     ecs_http_server_fini(srv);
 }
+
+void Http_unread_reply_does_not_exhaust_send_queue(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27806,
+        .callback = OnRequestBig
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27806);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int slow = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(slow >= 0);
+    test_int(connect(slow, (struct sockaddr*)&addr, sizeof(addr)), 0);
+    const char *big = "GET /big HTTP/1.1\r\n\r\n";
+    test_int(send(slow, big, strlen(big), 0), (int)strlen(big));
+
+    int i, j, round;
+    for (i = 0; i < 20; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.06);
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+
+    const char *req = "GET /fast HTTP/1.1\r\n\r\n";
+    for (round = 0; round < 3; round ++) {
+        int socks[100];
+        char bufs[100][256];
+        int32_t lens[100] = {0};
+        bool done[100] = {false};
+        int32_t done_count = 0;
+
+        for (j = 0; j < 100; j ++) {
+            socks[j] = socket(AF_INET, SOCK_STREAM, 0);
+            test_assert(socks[j] >= 0);
+            test_int(connect(socks[j], (struct sockaddr*)&addr, sizeof(addr)), 0);
+            test_int(send(socks[j], req, strlen(req), 0), (int)strlen(req));
+        }
+
+        for (i = 0; i < 1000 && done_count < 100; i ++) {
+            ecs_http_server_dequeue(srv, (ecs_ftime_t)0.06);
+            for (j = 0; j < 100; j ++) {
+                if (done[j]) {
+                    continue;
+                }
+                ssize_t n = recv(socks[j], bufs[j] + lens[j],
+                    sizeof(bufs[j]) - 1 - lens[j], MSG_DONTWAIT);
+                if (n > 0) {
+                    lens[j] += (int32_t)n;
+                } else if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
+                    done[j] = true;
+                    done_count ++;
+                }
+            }
+            ecs_os_sleep(0, 5 * 1000 * 1000);
+        }
+
+        for (j = 0; j < 100; j ++) {
+            close(socks[j]);
+            bufs[j][lens[j]] = '\0';
+            test_assert(strstr(bufs[j], "HTTP/1.1 200 OK\r\n") == bufs[j]);
+            test_assert(strstr(bufs[j], "\r\n\r\nfast") != NULL);
+        }
+    }
+
+    close(slow);
+    ecs_http_server_fini(srv);
+}
 #else
 void Http_slow_client_does_not_block_others(void) {
 }
 
 void Http_unread_reply_does_not_block_others(void) {
-    test_quarantine("8 Dec 2026");
 }
 
 void Http_invalid_request_closes_connection(void) {
@@ -1144,6 +1215,9 @@ void Http_stop_closes_connection_with_pending_request(void) {
 
 void Http_connections_over_cap_are_served(void) {
     test_quarantine("8 Dec 2026");
+}
+
+void Http_unread_reply_does_not_exhaust_send_queue(void) {
 }
 #endif
 
