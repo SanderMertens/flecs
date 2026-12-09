@@ -9327,8 +9327,6 @@ void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
 }
 
 void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_get_api();
     os_api.abort_ = prefab_get_target_abort;
