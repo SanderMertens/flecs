@@ -34669,6 +34669,17 @@ bool ecs_query_next(
     return false;
 
 yield:
+    /* Derived components can differ in storage from the queried component */
+    if (impl->pub.flags & EcsQueryHasComponentInheritance) {
+        int8_t i;
+        for (i = 0; i < it->field_count; i ++) {
+            const ecs_table_record_t *tr = it->trs[i];
+            if (tr && tr->hdr.cr && (impl->pub.data_fields & (1llu << i))) {
+                ECS_TERMSET_COND(it->row_fields, 1llu << i,
+                    tr->hdr.cr->flags & EcsIdSparse);
+            }
+        }
+    }
     return true;
 }
 

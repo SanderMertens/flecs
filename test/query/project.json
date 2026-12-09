@@ -1516,7 +1516,9 @@
                 "cached_match_derived_table_added_after",
                 "cached_unmatch_derived_table_on_delete",
                 "inheritable_trait_terms_query_before_derived",
-                "query_base_and_derived_same_table"
+                "query_base_and_derived_same_table",
+                "sparse_base_non_sparse_derived",
+                "non_sparse_base_sparse_derived"
             ]
         }, {
             "id": "BuiltinPredicates",

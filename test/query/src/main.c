@@ -1475,6 +1475,8 @@ void ComponentInheritance_cached_match_derived_table_added_after(void);
 void ComponentInheritance_cached_unmatch_derived_table_on_delete(void);
 void ComponentInheritance_inheritable_trait_terms_query_before_derived(void);
 void ComponentInheritance_query_base_and_derived_same_table(void);
+void ComponentInheritance_sparse_base_non_sparse_derived(void);
+void ComponentInheritance_non_sparse_base_sparse_derived(void);
 
 // Testsuite 'BuiltinPredicates'
 void BuiltinPredicates_setup(void);
@@ -8928,6 +8930,14 @@ bake_test_case ComponentInheritance_testcases[] = {
     {
         "query_base_and_derived_same_table",
         ComponentInheritance_query_base_and_derived_same_table
+    },
+    {
+        "sparse_base_non_sparse_derived",
+        ComponentInheritance_sparse_base_non_sparse_derived
+    },
+    {
+        "non_sparse_base_sparse_derived",
+        ComponentInheritance_non_sparse_base_sparse_derived
     }
 };
 
@@ -15599,7 +15609,7 @@ static bake_test_suite suites[] = {
         "ComponentInheritance",
         ComponentInheritance_setup,
         NULL,
-        76,
+        78,
         ComponentInheritance_testcases,
         1,
         ComponentInheritance_params

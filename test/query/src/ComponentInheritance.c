@@ -4983,3 +4983,63 @@ void ComponentInheritance_query_base_and_derived_same_table(void) {
     ecs_query_fini(r);
     ecs_fini(world);
 }
+
+void ComponentInheritance_sparse_base_non_sparse_derived(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Weight);
+    ECS_COMPONENT(world, HeavyWeight);
+    ecs_add_pair(world, ecs_id(HeavyWeight), EcsIsA, ecs_id(Weight));
+    ecs_add_id(world, ecs_id(Weight), EcsSparse);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_set(world, e1, HeavyWeight, {.value = 10, .bonus = 3});
+
+    ecs_query_t *r = ecs_query(world, {
+        .cache_kind = cache_kind, .expr = "Weight" });
+    test_assert(r != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, r);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_id(HeavyWeight), ecs_field_id(&it, 0));
+    test_assert(!(it.row_fields & 1));
+    const Weight *w = ecs_base_field(&it, Weight, 0);
+    test_assert(w != NULL);
+    test_int(w->value, 10);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(r);
+    ecs_fini(world);
+}
+
+void ComponentInheritance_non_sparse_base_sparse_derived(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Weight);
+    ECS_COMPONENT(world, HeavyWeight);
+    ecs_add_id(world, ecs_id(HeavyWeight), EcsSparse);
+    ecs_add_pair(world, ecs_id(HeavyWeight), EcsIsA, ecs_id(Weight));
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_set(world, e1, HeavyWeight, {.value = 10, .bonus = 3});
+
+    ecs_query_t *r = ecs_query(world, {
+        .cache_kind = cache_kind, .expr = "Weight" });
+    test_assert(r != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, r);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_id(HeavyWeight), ecs_field_id(&it, 0));
+    test_assert(it.row_fields & 1);
+    const Weight *w = ecs_field_at(&it, Weight, 0, 0);
+    test_assert(w != NULL);
+    test_int(w->value, 10);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(r);
+    ecs_fini(world);
+}
