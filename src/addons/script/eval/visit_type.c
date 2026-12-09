@@ -1283,6 +1283,12 @@ static int flecs_script_type_check_component_expr(
     ecs_script_component_t *node,
     ecs_entity_t *type)
 {
+    if (*type == ecs_id(EcsScript)) {
+        flecs_script_eval_error(t->v, node,
+            "cannot set value of '%s' from a script", node->id.first);
+        return -1;
+    }
+
     ecs_expr_initializer_t *init = NULL;
     if (node->expr && (node->expr->kind == EcsExprInitializer ||
          node->expr->kind == EcsExprEmptyInitializer))

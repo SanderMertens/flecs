@@ -27271,3 +27271,17 @@ void Eval_component_initializer_non_copyable_member(void) {
 
     ecs_fini(world);
 }
+
+void Eval_script_replaces_own_script_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "main { flecs.script.Script: {} }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(s != 0);
+
+    ecs_fini(world);
+}
