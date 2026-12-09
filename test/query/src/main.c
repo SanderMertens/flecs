@@ -2215,6 +2215,11 @@ void MemberTarget_invalid_member_no_parent(void);
 void MemberTarget_this_member_eq_optional_any(void);
 void MemberTarget_this_written_member_eq_optional_any(void);
 void MemberTarget_invalid_member_non_entity_type(void);
+void MemberTarget_this_member_eq_sparse(void);
+void MemberTarget_this_member_var_sparse(void);
+void MemberTarget_this_member_eq_dont_fragment(void);
+void MemberTarget_this_member_var_dont_fragment(void);
+void MemberTarget_this_member_neq_dont_fragment(void);
 
 // Testsuite 'Toggle'
 void Toggle_setup(void);
@@ -11827,6 +11832,26 @@ bake_test_case MemberTarget_testcases[] = {
     {
         "invalid_member_non_entity_type",
         MemberTarget_invalid_member_non_entity_type
+    },
+    {
+        "this_member_eq_sparse",
+        MemberTarget_this_member_eq_sparse
+    },
+    {
+        "this_member_var_sparse",
+        MemberTarget_this_member_var_sparse
+    },
+    {
+        "this_member_eq_dont_fragment",
+        MemberTarget_this_member_eq_dont_fragment
+    },
+    {
+        "this_member_var_dont_fragment",
+        MemberTarget_this_member_var_dont_fragment
+    },
+    {
+        "this_member_neq_dont_fragment",
+        MemberTarget_this_member_neq_dont_fragment
     }
 };
 
@@ -15638,7 +15663,7 @@ static bake_test_suite suites[] = {
         "MemberTarget",
         MemberTarget_setup,
         NULL,
-        71,
+        76,
         MemberTarget_testcases,
         1,
         MemberTarget_params

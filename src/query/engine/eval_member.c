@@ -39,12 +39,15 @@ static bool flecs_query_member_cmp(
     if (!redo) {
         row = op_ctx->each.row = range.offset;
 
-        /* Get data ptr starting from offset 0 so we can use row to index */
-        range.offset = 0;
+        /* The first time this runs, the field id is the component that the
+         * previous operation matched. */
+        if (!op_ctx->cr) {
+            op_ctx->cr = flecs_components_get(ctx->world, it->ids[field_index]);
+        }
 
         /* Populate data field so we have the array we can compare the member
-         * value against. */
-        data = op_ctx->data = 
+         * value against. Sparse components are not stored in table columns. */
+        data = op_ctx->data = (op_ctx->cr->flags & EcsIdSparse) ? NULL :
             ecs_table_get_column(range.table, it->trs[field_index]->column, 0);
 
         it->ids[field_index] = ctx->query->pub.terms[op->term_index].id;
@@ -76,7 +79,8 @@ static bool flecs_query_member_cmp(
 
     for (; row < end; row ++) {
         e = entities[row];
-        val = ECS_OFFSET(ECS_ELEM(data, size, row), offset);
+        val = ECS_OFFSET(data ? ECS_ELEM(data, size, row) :
+            flecs_sparse_get(op_ctx->cr->sparse, size, e), offset);
         if (second_written ? ((val[0] == second || second == EcsWildcard) != neq)
             : (val[0] != 0))
         {

@@ -394,6 +394,7 @@ typedef struct {
 /* Member equality context */
 typedef struct {
     ecs_query_each_ctx_t each;
+    ecs_component_record_t *cr;
     void *data;
 } ecs_query_membereq_ctx_t;
 

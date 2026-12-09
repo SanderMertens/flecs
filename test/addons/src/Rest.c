@@ -5637,3 +5637,29 @@ void Rest_put_component_parent_without_value(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_member_term_sparse_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run(world, NULL,
+        "struct Ref {\n"
+        "  tgt { member: {entity} }\n"
+        "}\n"
+        "Ref { Sparse }\n"
+        "t {}\n"
+        "e { Ref: {t} }\n", NULL) == 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=(Ref.tgt%2C%20t)", NULL, &reply));
+    test_int(reply.code, 200);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(reply_str, "\"name\":\"e\"") != NULL);
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

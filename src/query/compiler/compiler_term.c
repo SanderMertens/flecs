@@ -846,6 +846,11 @@ static void flecs_query_compile_begin_member_term(
     term->second.id = 0;
     term->id = component;
 
+    /* Match the component itself, which may not fragment */
+    if (flecs_component_get_flags(world, component) & EcsIdDontFragment) {
+        term->flags_ |= EcsTermDontFragment;
+    }
+
     ctx->oper = (ecs_oper_kind_t)term->oper;
     if (term->oper == EcsNot && !second_wildcard) {
         /* When matching a member term with not operator, we need to cover both
