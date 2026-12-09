@@ -877,7 +877,8 @@
                 "reeval_template_after_failed_compile_deleted_template",
                 "script_visitor_wo_callback",
                 "script_visitor_wo_callback_dynamic_id",
-                "component_initializer_non_copyable_member"
+                "component_initializer_non_copyable_member",
+                "script_replaces_own_script_component"
             ]
         }, {
             "id": "Collection",
@@ -2232,7 +2233,8 @@
                 "entity_name_entity_var",
                 "entity_name_string_var",
                 "entity_name_var_w_kind",
-                "entity_name_var_w_base"
+                "entity_name_var_w_base",
+                "set_script_component"
             ]
         }, {
             "id": "Format",

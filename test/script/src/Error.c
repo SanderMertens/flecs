@@ -2154,7 +2154,6 @@ void Error_annotation_without_entity(void) {
     ecs_fini(world);
 }
 
-
 void Error_annotation_to_unresolved_identifier(void) {
     ecs_world_t *world = ecs_init();
 
@@ -3157,7 +3156,6 @@ void Error_on_set_error_logged(void) {
     ecs_os_free(os_stub_log_message);
     os_stub_log_message = NULL;
 }
-
 
 void Error_struct_member_negative_count(void) {
     ecs_world_t *world = ecs_init();
@@ -5279,7 +5277,6 @@ void Error_unary_not_on_struct_value(void) {
     ecs_fini(world);
 }
 
-
 void Error_binary_left_operand_struct_vs_entity(void) {
     ecs_world_t *world = ecs_init();
 
@@ -5306,7 +5303,6 @@ void Error_binary_left_operand_struct_vs_entity(void) {
     ecs_script_vars_fini(vars);
     ecs_fini(world);
 }
-
 
 void Error_binary_right_operand_struct_vs_entity(void) {
     ecs_world_t *world = ecs_init();
@@ -5364,7 +5360,6 @@ void Error_collection_literal_enum_element_vs_entity(void) {
     ecs_script_vars_fini(vars);
     ecs_fini(world);
 }
-
 
 void Error_function_argument_struct_value(void) {
     ecs_world_t *world = ecs_init();
@@ -5430,7 +5425,6 @@ void Error_match_case_enum_vs_entity(void) {
     ecs_fini(world);
 }
 
-
 void Error_match_case_value_struct_vs_entity(void) {
     ecs_world_t *world = ecs_init();
 
@@ -5463,7 +5457,6 @@ void Error_match_case_value_struct_vs_entity(void) {
     ecs_fini(world);
 }
 
-
 void Error_range_from_struct_value(void) {
     ecs_world_t *world = ecs_init();
 
@@ -5489,7 +5482,6 @@ void Error_range_from_struct_value(void) {
     ecs_script_vars_fini(vars);
     ecs_fini(world);
 }
-
 
 void Error_range_to_struct_value(void) {
     ecs_world_t *world = ecs_init();
@@ -6322,6 +6314,20 @@ void Error_entity_name_var_w_base(void) {
     test_assert(result.error != NULL);
     test_assert(strstr(result.error, "cannot be used as entity name") != NULL);
     ecs_os_free(result.error);
+
+    ecs_fini(world);
+}
+
+void Error_set_script_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "e { flecs.script.Script: {} }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e == 0 || !ecs_has(world, e, EcsScript));
 
     ecs_fini(world);
 }

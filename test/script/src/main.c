@@ -871,6 +871,7 @@ void Eval_reeval_template_after_failed_compile_deleted_template(void);
 void Eval_script_visitor_wo_callback(void);
 void Eval_script_visitor_wo_callback_dynamic_id(void);
 void Eval_component_initializer_non_copyable_member(void);
+void Eval_script_replaces_own_script_component(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -2181,6 +2182,7 @@ void Error_entity_name_entity_var(void);
 void Error_entity_name_string_var(void);
 void Error_entity_name_var_w_kind(void);
 void Error_entity_name_var_w_base(void);
+void Error_set_script_component(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -8492,6 +8494,10 @@ bake_test_case Eval_testcases[] = {
     {
         "component_initializer_non_copyable_member",
         Eval_component_initializer_non_copyable_member
+    },
+    {
+        "script_replaces_own_script_component",
+        Eval_script_replaces_own_script_component
     }
 };
 
@@ -13651,6 +13657,10 @@ bake_test_case Error_testcases[] = {
     {
         "entity_name_var_w_base",
         Error_entity_name_var_w_base
+    },
+    {
+        "set_script_component",
+        Error_set_script_component
     }
 };
 
@@ -25041,7 +25051,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        861,
+        862,
         Eval_testcases,
         1,
         Eval_params
@@ -25122,7 +25132,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        269,
+        270,
         Error_testcases,
         1,
         Error_params
