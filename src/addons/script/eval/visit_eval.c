@@ -2528,7 +2528,12 @@ static int flecs_script_assign_copy_action(
     const flecs_script_assign_ctx_t *c = ctx;
     if (dst != c->src) {
         ecs_assert(node->eval_ti != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_ptr_copy_w_type_info(v->world, node->eval_ti, dst, c->src);
+        if (node->eval_ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
+            flecs_type_info_move(dst, ECS_CONST_CAST(void*, c->src), 1,
+                node->eval_ti);
+        } else {
+            ecs_ptr_copy_w_type_info(v->world, node->eval_ti, dst, c->src);
+        }
     }
 
     return 0;
