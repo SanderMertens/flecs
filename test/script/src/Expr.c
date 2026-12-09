@@ -15985,3 +15985,51 @@ void Expr_error_vector_concat_result_too_large(void) {
 
     ecs_fini(world);
 }
+
+void Expr_has_on_custom_entity_primitive(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(v: bool)"
+    LINE "struct Pos(x: f32)"
+    LINE "primitive MyEntity(kind: Entity)"
+    LINE "foo { Pos: {10} }"
+    LINE "const a: MyEntity = foo"
+    LINE "e { Result: {a?[Pos]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(result != 0);
+    test_assert(e != 0);
+    const bool *r = ecs_get_id(world, e, result);
+    test_assert(r != NULL);
+    test_bool(r[0], true);
+
+    ecs_fini(world);
+}
+
+void Expr_has_on_custom_id_primitive(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(v: bool)"
+    LINE "struct Pos(x: f32)"
+    LINE "primitive MyId(kind: Id)"
+    LINE "foo { Pos: {10} }"
+    LINE "const a: MyId = foo"
+    LINE "e { Result: {a?[Pos]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(result != 0);
+    test_assert(e != 0);
+    const bool *r = ecs_get_id(world, e, result);
+    test_assert(r != NULL);
+    test_bool(r[0], true);
+
+    ecs_fini(world);
+}
