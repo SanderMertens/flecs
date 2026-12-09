@@ -759,7 +759,9 @@
                 "push_exceeds_max_depth",
                 "pop_after_failed_push",
                 "vector_elem_out_of_range",
-                "set_float_out_of_range_64bit"
+                "set_float_out_of_range_64bit",
+                "set_string_enum_constant_w_string_value",
+                "set_string_enum_constant_w_invalid_value_type"
             ]
         }, {
             "id": "DeserializeFromJson",

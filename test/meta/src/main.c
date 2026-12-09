@@ -733,6 +733,8 @@ void Cursor_push_exceeds_max_depth(void);
 void Cursor_pop_after_failed_push(void);
 void Cursor_vector_elem_out_of_range(void);
 void Cursor_set_float_out_of_range_64bit(void);
+void Cursor_set_string_enum_constant_w_string_value(void);
+void Cursor_set_string_enum_constant_w_invalid_value_type(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4604,6 +4606,14 @@ bake_test_case Cursor_testcases[] = {
     {
         "set_float_out_of_range_64bit",
         Cursor_set_float_out_of_range_64bit
+    },
+    {
+        "set_string_enum_constant_w_string_value",
+        Cursor_set_string_enum_constant_w_string_value
+    },
+    {
+        "set_string_enum_constant_w_invalid_value_type",
+        Cursor_set_string_enum_constant_w_invalid_value_type
     }
 };
 
@@ -8730,7 +8740,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        308,
+        310,
         Cursor_testcases
     },
     {

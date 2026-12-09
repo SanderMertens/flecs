@@ -3339,3 +3339,52 @@ void Rest_command_schema_type_wo_kind_component(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_put_component_enum_constant_w_string_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(0, ecs_script_run(world, NULL,
+        "enum Color(Red, Green)\n"
+        "struct S(c: Color)\n"
+        "e {}\n", NULL));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "PUT",
+            "/entity/Color/Blue", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        ecs_http_server_request(srv, "PUT",
+            "/component/Color/Blue"
+            "?component=(flecs.core.constant,flecs.meta.string)"
+            "&value=%22Blue%22", NULL, &reply);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=S&value=%7B%22c%22%3A%22Blue%22%7D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "e"),
+        ecs_lookup(world, "S")));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+
