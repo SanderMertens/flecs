@@ -3742,8 +3742,6 @@ void Pipeline_custom_pipeline_optional_system_term(void) {
 }
 
 void Pipeline_run_pipeline_wo_state(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_SYSTEM(world, SysA, EcsOnUpdate, 0);
