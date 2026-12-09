@@ -10486,20 +10486,6 @@ error:
     return;
 }
 
-#if defined(FLECS_DEBUG) || defined(FLECS_KEEP_ASSERT)
-static bool flecs_can_toggle(
-    ecs_world_t *world,
-    ecs_id_t component)
-{
-    ecs_component_record_t *cr = flecs_components_get(world, component);
-    if (!cr) {
-        return ecs_has_id(world, component, EcsCanToggle);
-    }
-
-    return (cr->flags & EcsIdCanToggle) != 0;
-}
-#endif
-
 void ecs_enable_id(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -10512,7 +10498,8 @@ void ecs_enable_id(
 
     ecs_check(ecs_is_valid(world, entity), ECS_INVALID_PARAMETER, NULL);
     flecs_assert_component_valid(world, entity, component, "enable_component");
-    ecs_check(flecs_can_toggle(world, component), ECS_INVALID_OPERATION, 
+    ecs_check(flecs_component_get_flags(world, component) & EcsIdCanToggle,
+        ECS_INVALID_OPERATION,
         "cannot enable/disable component '%s' as it does not have the CanToggle trait",
             flecs_errstr(ecs_id_str(world, component)));
 

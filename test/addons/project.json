@@ -692,7 +692,8 @@
                 "query_and_from_component",
                 "command_schema_type_wo_kind_component",
                 "put_component_enum_constant_w_string_value",
-                "query_row_field_dont_fragment_inherit_wildcard"
+                "query_row_field_dont_fragment_inherit_wildcard",
+                "toggle_pair_without_component_record"
             ]
         }, {
             "id": "Metrics",

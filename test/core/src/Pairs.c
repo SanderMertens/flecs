@@ -4423,3 +4423,20 @@ void Pairs_add_traversable_pair_cycle(void) {
     test_expect_abort();
     ecs_add_pair(world, a, rel, b);
 }
+
+void Pairs_disable_toggle_pair_without_component_record(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_add_id(world, rel, EcsCanToggle);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_enable_id(world, e, ecs_pair(rel, tgt), false);
+    test_bool(false, ecs_is_enabled_id(world, e, ecs_pair(rel, tgt)));
+
+    ecs_enable_id(world, e, ecs_pair(rel, tgt), true);
+    test_bool(true, ecs_is_enabled_id(world, e, ecs_pair(rel, tgt)));
+
+    ecs_fini(world);
+}
