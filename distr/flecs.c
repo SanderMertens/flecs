@@ -50011,6 +50011,7 @@ typedef struct ecs_expr_mutate_t {
     const ecs_type_info_t *elem_ti;
     ecs_entity_t key_type;
     bool is_map;
+    bool is_stmt;
 } ecs_expr_mutate_t;
 
 typedef struct ecs_expr_new_t {
@@ -116850,7 +116851,6 @@ static int flecs_expr_mutate_target(
 static int flecs_expr_mutate_visit_type(
     ecs_script_t *script,
     ecs_expr_mutate_t *node,
-    bool is_stmt,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
@@ -116986,7 +116986,7 @@ static int flecs_expr_mutate_visit_type(
     if (node->kind == EcsExprMutatePop) {
         node->node.type = node->elem_type;
     } else {
-        if (!is_stmt) {
+        if (!node->is_stmt) {
             flecs_expr_visit_error(script, node,
                 "'%s' does not return a value", name);
             return -1;
@@ -116998,22 +116998,25 @@ static int flecs_expr_mutate_visit_type(
     return 0;
 }
 
-static int flecs_expr_mutate_from_function(
+static ecs_expr_mutate_t* flecs_expr_mutate_from_function(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
     ecs_expr_member_t *replaced_member,
-    ecs_expr_mutate_kind_t kind,
-    const ecs_expr_eval_desc_t *desc)
+    ecs_expr_mutate_kind_t kind)
 {
     ecs_expr_function_t *fn = (ecs_expr_function_t*)*node_ptr;
     ecs_expr_mutate_t *result = flecs_expr_mutate_from(
         script, (ecs_expr_node_t*)fn, kind);
     result->function_name = fn->function_name;
+    result->is_stmt = fn->is_stmt;
+
+    if (flecs_expr_mutate_target(script, result, fn->left)) {
+        flecs_expr_visit_free(script, (ecs_expr_node_t*)result);
+        return NULL;
+    }
+
     result->args = fn->args;
     fn->args = NULL;
-    bool is_stmt = fn->is_stmt;
-
-    int ret = flecs_expr_mutate_target(script, result, fn->left);
 
     if (replaced_member) {
         replaced_member->left = NULL;
@@ -117022,12 +117025,7 @@ static int flecs_expr_mutate_from_function(
 
     flecs_expr_visit_free(script, (ecs_expr_node_t*)fn);
     *node_ptr = (ecs_expr_node_t*)result;
-
-    if (ret) {
-        return -1;
-    }
-
-    return flecs_expr_mutate_visit_type(script, result, is_stmt, desc);
+    return result;
 }
 
 static int flecs_expr_function_visit_type(
@@ -117146,8 +117144,14 @@ static int flecs_expr_function_visit_type(
                 if (!func && flecs_expr_mutate_kind_from_name(
                     node->function_name, &mutate_kind))
                 {
-                    return flecs_expr_mutate_from_function(
-                        script, node_ptr, replaced_member, mutate_kind, desc);
+                    ecs_expr_mutate_t *mutate =
+                        flecs_expr_mutate_from_function(script, node_ptr,
+                            replaced_member, mutate_kind);
+                    if (!mutate) {
+                        goto error;
+                    }
+
+                    return flecs_expr_mutate_visit_type(script, mutate, desc);
                 }
             }
         }
@@ -118232,6 +118236,8 @@ static int flecs_expr_visit_type_ex(
             script, (ecs_expr_slice_t*)node, desc);
         break;
     case EcsExprMutate:
+        r = flecs_expr_mutate_visit_type(
+            script, (ecs_expr_mutate_t*)node, desc);
         break;
     case EcsExprCast:
     case EcsExprCastNumber:

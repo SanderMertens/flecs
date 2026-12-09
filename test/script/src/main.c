@@ -872,6 +872,8 @@ void Eval_script_visitor_wo_callback(void);
 void Eval_script_visitor_wo_callback_dynamic_id(void);
 void Eval_component_initializer_non_copyable_member(void);
 void Eval_script_replaces_own_script_component(void);
+void Eval_reeval_collection_mutate_call_after_type_error(void);
+void Eval_reeval_collection_mutate_call_on_invalid_target(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8498,6 +8500,14 @@ bake_test_case Eval_testcases[] = {
     {
         "script_replaces_own_script_component",
         Eval_script_replaces_own_script_component
+    },
+    {
+        "reeval_collection_mutate_call_after_type_error",
+        Eval_reeval_collection_mutate_call_after_type_error
+    },
+    {
+        "reeval_collection_mutate_call_on_invalid_target",
+        Eval_reeval_collection_mutate_call_on_invalid_target
     }
 };
 
@@ -25051,7 +25061,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        862,
+        864,
         Eval_testcases,
         1,
         Eval_params

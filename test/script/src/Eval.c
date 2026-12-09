@@ -27285,3 +27285,41 @@ void Eval_script_replaces_own_script_component(void) {
 
     ecs_fini(world);
 }
+
+void Eval_reeval_collection_mutate_call_after_type_error(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_t *s = ecs_script_parse(world, NULL,
+        "const v = [1, 2]\n"
+        "const x = v.push(3)\n", NULL, NULL);
+    test_assert(s != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}
+
+void Eval_reeval_collection_mutate_call_on_invalid_target(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_t *s = ecs_script_parse(world, NULL,
+        "const v = [1, 2]\n"
+        "async {\n"
+        "  const x = v[0..1].pop()\n"
+        "}\n", NULL, NULL);
+    test_assert(s != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}
