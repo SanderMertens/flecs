@@ -80160,6 +80160,11 @@ ecs_query_cache_t* flecs_query_cache_init(
         observer_desc.query.expr = NULL; /* Already parsed */
         observer_desc.query.flags |= EcsQueryTableOnly;
 
+        for (int32_t i = 0; i < q->term_count; i ++) {
+            /* Cache matches ids without flags, so observe ids without flags */
+            observer_desc.query.terms[i].id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+        }
+
         result->observer = flecs_observer_init(world, entity, &observer_desc);
         if (!result->observer) {
             goto error;

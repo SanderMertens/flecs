@@ -9103,6 +9103,79 @@ void Cached_not_only_unmatch_deleted_table(void) {
     ecs_fini(world);
 }
 
+void Cached_auto_override_term_table_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+
+    ecs_entity_t b = ecs_new_w(world, TagB);
+    ecs_add(world, b, Foo);
+    ecs_add_id(world, b, ECS_AUTO_OVERRIDE | Foo);
+    ecs_entity_t a = ecs_new_w(world, TagA);
+    ecs_add(world, a, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ECS_AUTO_OVERRIDE | Foo },
+            { Bar, .src.id = EcsCascade, .oper = EcsOptional }
+        }
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, a);
+    ecs_delete(world, TagA);
+    ecs_new_w(world, TagC);
+    ecs_delete(world, b);
+    ecs_delete(world, TagB);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Cached_toggle_term_table_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+    ecs_add_id(world, Foo, EcsCanToggle);
+
+    ecs_entity_t b = ecs_new_w(world, TagB);
+    ecs_add(world, b, Foo);
+    ecs_enable_id(world, b, Foo, false);
+    ecs_entity_t a = ecs_new_w(world, TagA);
+    ecs_add(world, a, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ECS_TOGGLE | Foo },
+            { Bar, .src.id = EcsCascade, .oper = EcsOptional }
+        }
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, a);
+    ecs_delete(world, TagA);
+    ecs_new_w(world, TagC);
+    ecs_delete(world, b);
+    ecs_delete(world, TagB);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
 void Cached_many_up_traversals(void) {
     ecs_world_t *world = ecs_mini();
 
