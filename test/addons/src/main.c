@@ -658,6 +658,7 @@ void Rest_query_cache_wildcard_childof_after_wildcard(void);
 void Rest_query_transitive_lookup_var_src(void);
 void Rest_put_component_opaque_collection_without_ensure_element(void);
 void Rest_toggle_id_with_flags(void);
+void Rest_query_value_pair_source(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3210,6 +3211,10 @@ bake_test_case Rest_testcases[] = {
     {
         "toggle_id_with_flags",
         Rest_toggle_id_with_flags
+    },
+    {
+        "query_value_pair_source",
+        Rest_query_value_pair_source
     }
 };
 
@@ -3694,7 +3699,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        113,
+        114,
         Rest_testcases
     },
     {
