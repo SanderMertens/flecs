@@ -2867,6 +2867,8 @@ void Expr_has_on_custom_entity_primitive(void);
 void Expr_has_on_custom_id_primitive(void);
 void Expr_error_collection_method_non_copyable_elements(void);
 void Expr_error_string_concat_result_too_large(void);
+void Expr_error_iterate_collection_mutated_by_lambda(void);
+void Expr_error_iterate_collection_mutated_by_function_in_lambda(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16393,6 +16395,14 @@ bake_test_case Expr_testcases[] = {
     {
         "error_string_concat_result_too_large",
         Expr_error_string_concat_result_too_large
+    },
+    {
+        "error_iterate_collection_mutated_by_lambda",
+        Expr_error_iterate_collection_mutated_by_lambda
+    },
+    {
+        "error_iterate_collection_mutated_by_function_in_lambda",
+        Expr_error_iterate_collection_mutated_by_function_in_lambda
     }
 };
 
@@ -25220,7 +25230,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        524,
+        526,
         Expr_testcases,
         2,
         Expr_params

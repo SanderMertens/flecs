@@ -2929,7 +2929,9 @@
                 "has_on_custom_entity_primitive",
                 "has_on_custom_id_primitive",
                 "error_collection_method_non_copyable_elements",
-                "error_string_concat_result_too_large"
+                "error_string_concat_result_too_large",
+                "error_iterate_collection_mutated_by_lambda",
+                "error_iterate_collection_mutated_by_function_in_lambda"
             ]
         }, {
             "id": "ExprAst",

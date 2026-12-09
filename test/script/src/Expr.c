@@ -16068,3 +16068,38 @@ void Expr_error_string_concat_result_too_large(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_iterate_collection_mutated_by_lambda(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "fn f() -> i32 {"
+    LINE "  mut v: string[][] = [[\"a\"], [\"b\"], [\"c\"]]"
+    LINE "  const w = v.map((x) -> { x[0] + v.pop()[0] })"
+    LINE "  0"
+    LINE "}"
+    LINE "const r = f()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Expr_error_iterate_collection_mutated_by_function_in_lambda(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "export mut v: string[][] = [[\"a\"], [\"b\"], [\"c\"]]"
+    LINE "fn g() -> string {"
+    LINE "  v.pop()[0]"
+    LINE "}"
+    LINE "async {"
+    LINE "  const w = v.map((x) -> { x[0] + g() })"
+    LINE "}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

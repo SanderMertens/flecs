@@ -116359,7 +116359,8 @@ static int flecs_expr_function_mut_check(
     if (!t || !t->async_scope) {
         flecs_expr_visit_error(script, node,
             "function '%s' modifies state and can only be called from an "
-            "async block or a function", node->function_name);
+            "async block or a function, not from a lambda",
+            node->function_name);
         return -1;
     }
 
@@ -116569,6 +116570,13 @@ static int flecs_expr_iterate_lambda_visit_type(
     ecs_expr_eval_desc_t lambda_desc = *desc;
     lambda_desc.vars = vars;
 
+    ecs_script_eval_visitor_t *v = desc->script_visitor;
+    ecs_script_type_visitor_t *t = v ? v->type_visitor : NULL;
+    bool async_scope = t && t->async_scope;
+    if (t) {
+        t->async_scope = false;
+    }
+
     ecs_entity_t expected = 0;
     if (is_reduce) {
         expected = node->acc_type;
@@ -116592,6 +116600,9 @@ static int flecs_expr_iterate_lambda_visit_type(
         flecs_expr_check_copyable(script, lambda->body);
 
     ecs_script_vars_pop(vars);
+    if (t) {
+        t->async_scope = async_scope;
+    }
 
     if (result) {
         return -1;
@@ -116982,7 +116993,7 @@ static int flecs_expr_mutate_visit_type(
     if (!t || !t->async_scope) {
         flecs_expr_visit_error(script, node,
             "'%s' modifies a collection and can only be called from an "
-            "async block or a function", name);
+            "async block or a function, not from a lambda", name);
         return -1;
     }
 
