@@ -117934,6 +117934,14 @@ static int flecs_expr_has_visit_type(
                 flecs_errstr(ecs_get_path(script->world, node->left->type)));
             goto error;
         }
+
+        const EcsPrimitive *p = ecs_get(
+            script->world, node->left->type, EcsPrimitive);
+        if (flecs_expr_cast_to(script, &node->left, p->kind == EcsId ?
+            ecs_id(ecs_id_t) : ecs_id(ecs_entity_t)))
+        {
+            goto error;
+        }
     }
 
     flecs_expr_unresolved_component_ref(script, desc, &node->node,
