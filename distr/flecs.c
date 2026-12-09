@@ -56717,7 +56717,7 @@ static int flecs_meta_array_bounds_check(
     ecs_assert(cursor->scope != scope, ECS_INTERNAL_ERROR, NULL);
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_meta_op_kind_t kind = flecs_cursor_get_collection_kind(scope);
-    if (parent->elem < 0 || (parent->ptr && !scope->opaque &&
+    if (parent->elem < 0 || (parent->ptr &&
         parent->elem >= (kind == EcsOpPushVector ? INT32_MAX /
             flecs_cursor_get_elem_size(scope) : parent->elem_count)))
     {
@@ -56749,10 +56749,6 @@ int ecs_meta_next(
         parent->elem ++;
 
         scope->ops_cur = 0;
-
-        if (scope->opaque) {
-            return 0;
-        }
 
         if (flecs_meta_array_bounds_check(cursor, scope)) {
             return -1;
@@ -57796,7 +57792,7 @@ int ecs_meta_push(
     next_scope->type = op->type;
     next_scope->members = op->is.members;
 
-    if (!next_scope->opaque) {
+    if (!next_scope->opaque || op->kind == EcsOpPushArray) {
         if (op->kind == EcsOpPushStruct) {
             ecs_assert(next_scope->members != NULL, ECS_INTERNAL_ERROR, NULL);
         } else 

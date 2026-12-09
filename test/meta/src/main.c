@@ -591,6 +591,7 @@ void Cursor_opaque_set_nested_opaque_struct(void);
 void Cursor_opaque_set_array(void);
 void Cursor_opaque_set_array_2_of_3_elems(void);
 void Cursor_opaque_set_array_empty(void);
+void Cursor_opaque_set_array_out_of_bounds(void);
 void Cursor_opaque_set_int_to_uint(void);
 void Cursor_opaque_set_uint_to_int(void);
 void Cursor_opaque_set_float_to_int(void);
@@ -4056,6 +4057,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "opaque_set_array_empty",
         Cursor_opaque_set_array_empty
+    },
+    {
+        "opaque_set_array_out_of_bounds",
+        Cursor_opaque_set_array_out_of_bounds
     },
     {
         "opaque_set_int_to_uint",
@@ -8830,7 +8835,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        317,
+        318,
         Cursor_testcases
     },
     {

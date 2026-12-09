@@ -5281,6 +5281,35 @@ void Cursor_opaque_set_array_empty(void) {
     ecs_fini(world);
 }
 
+void Cursor_opaque_set_array_out_of_bounds(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueArray);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueArray),
+        .type.as_type = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 3 }),
+        .type.ensure_element = OpaqueArray_ensure
+    });
+
+    OpaqueArray v = { 0 };
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(OpaqueArray), &v);
+    test_int(0, ecs_meta_push(&cur));
+    test_int(0, ecs_meta_set_int(&cur, 10));
+    test_int(0, ecs_meta_next(&cur));
+    test_int(0, ecs_meta_set_int(&cur, 20));
+    test_int(0, ecs_meta_next(&cur));
+    test_int(0, ecs_meta_set_int(&cur, 30));
+    ecs_log_set_level(-4);
+    test_int(-1, ecs_meta_next(&cur));
+
+    test_int(v.el_1, 10);
+    test_int(v.el_2, 20);
+    test_int(v.el_3, 30);
+
+    ecs_fini(world);
+}
+
 void Cursor_opaque_set_uint_to_int(void) {
     ecs_world_t *world = ecs_init();
 
