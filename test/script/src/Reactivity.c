@@ -15238,3 +15238,36 @@ void Reactivity_instance_updates_after_parent_instance(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_reactive_function_read_pair_target_deleted(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t target = ecs_new(world);
+    ecs_id_t pair = ecs_pair(mass, target);
+    ecs_entity_t src = ecs_new(world);
+    ecs_set_id(world, src, pair, sizeof(Mass), &(Mass){1});
+
+    ecs_function(world, {
+        .name = "total_mass",
+        .return_type = ecs_id(ecs_f32_t),
+        .callback = reactivity_count_mass,
+        .ctx = (void*)(uintptr_t)pair,
+        .reactive = true
+    });
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .code = "out { Mass: {total_mass()} }"
+    }) != 0);
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    ecs_delete(world, target);
+    test_bool(ecs_is_alive(world, target), false);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_fini(world);
+}

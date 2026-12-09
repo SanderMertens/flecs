@@ -3797,6 +3797,7 @@ void Reactivity_non_reactive_function_call_not_reevaluated(void);
 void Reactivity_reactive_function_call_only_reevaluates_call(void);
 void Reactivity_reactive_function_call_follows_argument(void);
 void Reactivity_reactive_function_read_any_entity(void);
+void Reactivity_reactive_function_read_pair_target_deleted(void);
 void Reactivity_reactive_function_read_has_wildcard(void);
 void Reactivity_user_function_dynamic_read(void);
 void Reactivity_user_function_calls_reactive_function(void);
@@ -20051,6 +20052,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_reactive_function_read_any_entity
     },
     {
+        "reactive_function_read_pair_target_deleted",
+        Reactivity_reactive_function_read_pair_target_deleted
+    },
+    {
         "reactive_function_read_has_wildcard",
         Reactivity_reactive_function_read_has_wildcard
     },
@@ -25337,7 +25342,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        283,
+        284,
         Reactivity_testcases,
         1,
         Reactivity_params

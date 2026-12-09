@@ -785,6 +785,7 @@ static ecs_entity_t flecs_script_create_ref_observer(
     const ecs_script_ref_t *ref)
 {
     ecs_observer_desc_t desc = {
+        .query.flags = EcsQueryDontKeepAlive,
         .events = { EcsOnSet },
         .callback = ref->is_resolve
             ? flecs_script_resolve_on_set

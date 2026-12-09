@@ -3899,6 +3899,7 @@
                 "reactive_function_call_only_reevaluates_call",
                 "reactive_function_call_follows_argument",
                 "reactive_function_read_any_entity",
+                "reactive_function_read_pair_target_deleted",
                 "reactive_function_read_has_wildcard",
                 "user_function_dynamic_read",
                 "user_function_calls_reactive_function",
