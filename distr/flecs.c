@@ -29519,24 +29519,15 @@ static bool flecs_rest_reply_existing_query(
     bool try = false;
     flecs_rest_bool_param(req, "try", &try);
 
-    ecs_query_t *q = NULL;
-    const EcsPoly *poly_comp = ecs_get_pair(world, qe, EcsPoly, EcsQuery);
-    if (!poly_comp) {
-        poly_comp = ecs_get_pair(world, qe, EcsPoly, EcsObserver);
-        if (poly_comp) {
-            q = ((ecs_observer_t*)poly_comp->poly)->query;
-        } else {
-            flecs_reply_error(reply, 
-                "resolved identifier '%s' is not a query", name);
-            reply->code = 400;
-            return true;
-        }
-    } else {
-        q = poly_comp->poly;
+    ecs_query_t *q = flecs_poly_get(world, qe, ecs_query_t);
+    const ecs_observer_t *o = ecs_observer_get(world, qe);
+    if (!q && o) {
+        q = o->query;
     }
 
     if (!q) {
-        flecs_reply_error(reply, "query '%s' is not initialized", name);
+        flecs_reply_error(reply, 
+            "resolved identifier '%s' is not a query", name);
         reply->code = 400;
         return true;
     }

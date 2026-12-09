@@ -709,7 +709,8 @@
                 "put_component_opaque_collection_without_ensure_element",
                 "toggle_id_with_flags",
                 "query_value_pair_source",
-                "put_component_value_copy_illegal_type"
+                "put_component_value_copy_illegal_type",
+                "query_name_poly_observer_without_observer"
             ]
         }, {
             "id": "Metrics",

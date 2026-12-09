@@ -660,6 +660,7 @@ void Rest_put_component_opaque_collection_without_ensure_element(void);
 void Rest_toggle_id_with_flags(void);
 void Rest_query_value_pair_source(void);
 void Rest_put_component_value_copy_illegal_type(void);
+void Rest_query_name_poly_observer_without_observer(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3220,6 +3221,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_value_copy_illegal_type",
         Rest_put_component_value_copy_illegal_type
+    },
+    {
+        "query_name_poly_observer_without_observer",
+        Rest_query_name_poly_observer_without_observer
     }
 };
 
@@ -3704,7 +3709,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        115,
+        116,
         Rest_testcases
     },
     {
