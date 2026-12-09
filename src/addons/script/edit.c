@@ -184,7 +184,7 @@ static ecs_script_entity_t* flecs_script_edit_find(
         flecs_script_edit_walk_t walk = {flecs_script_edit_index_entity, impl};
         flecs_script_edit_walk(impl->root, &walk);
         impl->entity_index_valid = true;
-        impl->entity_index_visit = impl->state.visit;
+        impl->entity_index_visit = impl->evaluating ? -1 : impl->state.visit;
     }
 
     return ecs_map_get_ptr(&impl->entity_index, entity);

@@ -4468,6 +4468,7 @@ void Edit_save_no_filename(void);
 void Edit_save_not_a_script(void);
 void Edit_set_append_no_scope_two_components(void);
 void Edit_set_append_to_one_line_scope_two_components(void);
+void Edit_owner_lookup_during_eval(void);
 void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
 void Edit_source_entity_id_is_literal(void);
@@ -22710,6 +22711,10 @@ bake_test_case Edit_testcases[] = {
         Edit_set_append_to_one_line_scope_two_components
     },
     {
+        "owner_lookup_during_eval",
+        Edit_owner_lookup_during_eval
+    },
+    {
         "set_null_entity_member",
         Edit_set_null_entity_member
     },
@@ -25694,7 +25699,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        126,
+        127,
         Edit_testcases,
         1,
         Edit_params

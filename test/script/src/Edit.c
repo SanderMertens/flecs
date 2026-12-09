@@ -2520,6 +2520,51 @@ void Edit_apply_result_runs(void) {
     ecs_fini(world);
 }
 
+static void Edit_owner_on_set(ecs_iter_t *it) {
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        ecs_script_entity_owner(it->world, it->entities[i]);
+    }
+}
+
+void Edit_owner_lookup_during_eval(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .code =
+            HEAD "a { Position: {1, 2} }"
+            LINE "b {}"
+    });
+
+    test_assert(s != 0);
+    test_uint(ecs_script_entity_owner(world, ecs_lookup(world, "b")), s);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Edit_owner_on_set
+    });
+
+    test_int(0, ecs_script_update(world, s, 0,
+        HEAD "a { Position: {3, 4} }"
+        LINE "b {}"));
+
+    test_uint(ecs_script_entity_owner(world, ecs_lookup(world, "a")), s);
+    test_uint(ecs_script_entity_owner(world, ecs_lookup(world, "b")), s);
+
+    ecs_fini(world);
+}
+
 void Edit_apply_deleted_entity_gone(void) {
     ecs_world_t *world = ecs_init();
 

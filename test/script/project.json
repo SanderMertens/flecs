@@ -4613,6 +4613,7 @@
                 "save_not_a_script",
                 "set_append_no_scope_two_components",
                 "set_append_to_one_line_scope_two_components",
+                "owner_lookup_during_eval",
                 "set_null_entity_member",
                 "set_null_entity_positional",
                 "source_entity_id_is_literal",
