@@ -110422,6 +110422,7 @@ static int flecs_value_concat_map(
 }
 
 static int flecs_value_concat_vector(
+    const ecs_script_t *script,
     const ecs_expr_binary_t *node,
     const ecs_value_t *left,
     const ecs_value_t *right,
@@ -110438,6 +110439,12 @@ static int flecs_value_concat_vector(
         left->ptr, &l_elems, &l_count);
     flecs_value_collection_elems_get(node->right_kind, node->right_array_count,
         right->ptr, &r_elems, &r_count);
+
+    if (((int64_t)l_count + r_count) * elem_ti->size > INT32_MAX) {
+        flecs_expr_visit_error(script, node,
+            "result of concatenation is too large");
+        return -1;
+    }
 
     ecs_vec_t result;
     ecs_vec_init(NULL, &result, elem_ti->size, l_count + r_count);
@@ -110463,7 +110470,7 @@ int flecs_value_concat(
     case EcsExprConcatMap:
         return flecs_value_concat_map(script->world, node, left, right, out);
     case EcsExprConcatVector:
-        return flecs_value_concat_vector(node, left, right, out);
+        return flecs_value_concat_vector(script, node, left, right, out);
     case EcsExprConcatNone:
         break;
     }

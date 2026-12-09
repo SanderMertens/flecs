@@ -2920,7 +2920,8 @@
                 "push_args_alias_vector",
                 "insert_args_alias_vector",
                 "error_slice_non_copyable_elements",
-                "error_slice_non_copyable_member_elements"
+                "error_slice_non_copyable_member_elements",
+                "error_vector_concat_result_too_large"
             ]
         }, {
             "id": "ExprAst",
