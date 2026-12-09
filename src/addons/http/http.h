@@ -65,6 +65,7 @@ typedef struct ecs_http_send_request_t {
     char *content;
     int32_t content_length;
     int32_t sent;
+    uint64_t time;
 } ecs_http_send_request_t;
 
 typedef struct ecs_http_send_queue_t {

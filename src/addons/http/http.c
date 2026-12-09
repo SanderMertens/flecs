@@ -583,10 +583,14 @@ static void* http_server_send_queue(void* arg) {
             }
 
             ecs_size_t written = http_send(r->sock, buf + sent, len - sent, 0);
-            if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) &&
+                (double)(ecs_os_now() - r->time) <
+                    ECS_HTTP_CONNECTION_PURGE_TIMEOUT * 1e9)
+            {
                 continue;
             }
 
+            r->time = ecs_os_now();
             idle = false;
             if (written >= 0 && (r->sent += written) <
                 (r->header_length + r->content_length))
@@ -713,6 +717,7 @@ static void http_send_reply(
     req->content = content;
     req->content_length = content_length;
     req->sent = 0;
+    req->time = ecs_os_now();
 
     /* Take ownership of values */
     conn->sock = HTTP_SOCKET_INVALID;
