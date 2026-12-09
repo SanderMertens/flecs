@@ -4400,7 +4400,6 @@ void Rest_put_component_invalid_parent_value(void) {
     ecs_fini(world);
 }
 
-
 void Rest_put_component_parent_value_descendant(void) {
     ecs_world_t *world = ecs_init();
 
@@ -4450,7 +4449,6 @@ void Rest_put_component_parent_value_0(void) {
 
     ecs_fini(world);
 }
-
 
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
@@ -5296,5 +5294,50 @@ void Rest_shell_script_write_wildcard_entity(void) {
     test_assert(!ecs_has(world, EcsWildcard, EcsScript));
 
     ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_put_component_vector_elem_dtor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_DTOR_ILLEGAL
+    });
+
+    ecs_entity_t v = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "V" }),
+        .type = t
+    });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", v }}
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=S&value="
+            "%7B%22v%22%3A%5B%7B%22x%22%3A1%7D%5D%7D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has_id(world, e, s));
+
+    ecs_rest_server_fini(srv);
+
     ecs_fini(world);
 }

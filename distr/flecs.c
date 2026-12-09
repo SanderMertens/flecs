@@ -56614,6 +56614,11 @@ static void* flecs_meta_cursor_get_ptr(
 
             if (kind == EcsOpPushVector) {
                 if (parent->elem >= parent->elem_count) {
+                    if (op->type_info->hooks.flags &
+                        (ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL))
+                    {
+                        return NULL;
+                    }
                     ecs_vec_t *vec = cursor->scope[0].ptr ?
                         flecs_meta_cursor_get_ptr(world, cursor, parent) : NULL;
                     if (vec) {

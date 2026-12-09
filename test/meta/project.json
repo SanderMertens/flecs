@@ -769,7 +769,9 @@
                 "set_string_enum_constant_w_string_value",
                 "set_string_enum_constant_w_invalid_value_type",
                 "opaque_set_int_to_char_out_of_signed_range",
-                "opaque_set_uint_to_char_out_of_signed_range"
+                "opaque_set_uint_to_char_out_of_signed_range",
+                "vector_elem_dtor_illegal",
+                "vector_elem_ctor_illegal"
             ]
         }, {
             "id": "DeserializeFromJson",
