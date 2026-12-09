@@ -1342,7 +1342,8 @@
                 "delete_disabled_script_cancels_block",
                 "disabled_script_keeps_app_tasks",
                 "error_assign_unresolved_entity",
-                "error_await_deleted_event"
+                "error_await_deleted_event",
+                "assign_non_copyable_component"
             ]
         }, {
             "id": "Input",
