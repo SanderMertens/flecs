@@ -1603,6 +1603,7 @@ void Function_type_args_invalid_param_type(void);
 void Function_type_args_to_str(void);
 void Function_copy_preserves_is_mut_is_event(void);
 void Function_call_component_wo_callback(void);
+void Function_fn_param_non_copyable_type(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -11375,6 +11376,10 @@ bake_test_case Function_testcases[] = {
     {
         "call_component_wo_callback",
         Function_call_component_wo_callback
+    },
+    {
+        "fn_param_non_copyable_type",
+        Function_fn_param_non_copyable_type
     }
 };
 
@@ -25140,7 +25145,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        135,
+        136,
         Function_testcases,
         1,
         Function_params
