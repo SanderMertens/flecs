@@ -1180,6 +1180,7 @@
                 "template_instance_reactive_after_block_done",
                 "template_nested_in_template_instance",
                 "template_block_error_frees_task",
+                "script_block_error_stops_block",
                 "template_block_deletes_own_instance",
                 "error_while_outside_async",
                 "error_while_in_script_root",
@@ -1611,7 +1612,11 @@
                 "type_args_return",
                 "type_args_invalid_param_type",
                 "type_args_to_str",
-                "copy_preserves_is_mut_is_event"
+                "copy_preserves_is_mut_is_event",
+                "error_fails_script",
+                "error_in_script_function",
+                "error_skips_rest_of_function",
+                "error_call_after_error"
             ]
         }, {
             "id": "Template",

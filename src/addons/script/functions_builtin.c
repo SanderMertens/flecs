@@ -156,6 +156,19 @@ static void flecs_meta_core_pair(
     *(ecs_id_t*)result->ptr = ecs_pair(first, second);
 }
 
+static void flecs_meta_core_error(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result) 
+{
+    (void)argc;
+    (void)result;
+    const char *message = *(const char**)argv[0].ptr;
+    ecs_err("%s", message ? message : "error");
+    flecs_script_runtime_get(ctx->world)->error = true;
+}
+
 #ifdef FLECS_DOC
 
 #define FLECS_DOC_FUNC(name)\
@@ -253,6 +266,16 @@ void flecs_script_register_builtin_functions(
         },
         .return_type = ecs_id(ecs_id_t),
         .callback = flecs_meta_core_pair
+    });
+
+    ecs_function(world, {
+        .name = "error",
+        .parent = ecs_entity(world, { .name = "core" }),
+        .params = {
+            { .name = "message", .type = ecs_id(ecs_string_t) }
+        },
+        .return_type = ecs_id(ecs_bool_t),
+        .callback = flecs_meta_core_error
     });
 
 #ifdef FLECS_DOC

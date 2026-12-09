@@ -10925,3 +10925,41 @@ void AsyncBlock_template_block_deletes_own_instance(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_script_block_error_stops_block(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.script"
+            LINE "export mut a: i32 = 0"
+            LINE "export mut b: i32 = 0"
+            LINE "async {"
+            LINE "  a = 1"
+            LINE "  core.error(\"stopped\")"
+            LINE "  b = 1"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_log_set_level(-4);
+    ecs_script_tasks_progress(world);
+    ecs_log_set_level(-1);
+    test_int(ecs_script_tasks_progress(world), 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    ecs_value_t av = ecs_mut_var_get(world, a);
+    ecs_value_t bv = ecs_mut_var_get(world, b);
+    test_assert(av.ptr != NULL);
+    test_assert(bv.ptr != NULL);
+    test_int(*(ecs_i32_t*)av.ptr, 1);
+    test_int(*(ecs_i32_t*)bv.ptr, 0);
+
+    ecs_fini(world);
+}

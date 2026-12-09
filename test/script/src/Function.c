@@ -3687,3 +3687,132 @@ void Function_copy_preserves_is_mut_is_event(void) {
 
     ecs_fini(world);
 }
+
+void Function_error_fails_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.script"
+    LINE "const x = core.error(\"value out of range\")"
+    LINE "Foo {}";
+
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error, "value out of range") != NULL);
+    test_assert(strstr(result.error, "unresolved") == NULL);
+    ecs_os_free(result.error);
+
+    test_assert(ecs_lookup(world, "Foo") == 0);
+
+    ecs_fini(world);
+}
+
+void Function_error_in_script_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.script"
+    LINE "fn checked(v: i32) -> i32 {"
+    LINE "  if v < 0 {"
+    LINE "    core.error(\"negative value {v}\")"
+    LINE "  }"
+    LINE "  v * 2"
+    LINE "}"
+    LINE "const a = checked(3)"
+    LINE "const b = checked(-4)"
+    LINE "Bar {}";
+
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error, "negative value -4") != NULL);
+    ecs_os_free(result.error);
+
+    test_assert(ecs_lookup(world, "Bar") == 0);
+
+    ecs_fini(world);
+}
+
+void Function_error_skips_rest_of_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t foo = ecs_entity(world, { .name = "Foo" });
+    ecs_set(world, foo, Position, {1, 2});
+
+    const char *expr =
+    HEAD "using flecs.script"
+    LINE "fn move(x: f32) -> f32 {"
+    LINE "  if x < 0 {"
+    LINE "    core.error(\"cannot move to {x}\")"
+    LINE "  }"
+    LINE "  Foo[Position].x = x"
+    LINE "  x"
+    LINE "}";
+
+    ecs_script_t *s = ecs_script_parse(world, NULL, expr, NULL, NULL);
+    test_assert(s != NULL);
+    test_assert(ecs_script_eval(s, &ir_desc, NULL) == 0);
+
+    ecs_entity_t move = ecs_lookup(world, "move");
+    test_assert(move != 0);
+
+    float arg = 5, out = 0;
+    ecs_value_t argv = { ecs_id(ecs_f32_t), &arg };
+    ecs_value_t result = { ecs_id(ecs_f32_t), &out };
+    test_assert(ecs_function_call(world, move, 1, &argv, &result) == 0);
+
+    arg = -1;
+    ecs_log_set_level(-4);
+    test_assert(ecs_function_call(world, move, 1, &argv, &result) != 0);
+
+    const Position *p = ecs_get(world, foo, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 2);
+
+    ecs_script_free(s);
+    ecs_fini(world);
+}
+
+void Function_error_call_after_error(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "using flecs.script"
+    LINE "fn checked(v: i32) -> i32 {"
+    LINE "  if v < 0 {"
+    LINE "    core.error(\"negative value {v}\")"
+    LINE "  }"
+    LINE "  v"
+    LINE "}";
+
+    ecs_script_t *s = ecs_script_parse(world, NULL, expr, NULL, NULL);
+    test_assert(s != NULL);
+    test_assert(ecs_script_eval(s, &ir_desc, NULL) == 0);
+
+    ecs_entity_t checked = ecs_lookup(world, "checked");
+    test_assert(checked != 0);
+
+    int32_t arg = -1, out = 0;
+    ecs_value_t argv = { ecs_id(ecs_i32_t), &arg };
+    ecs_value_t result = { ecs_id(ecs_i32_t), &out };
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_function_call(world, checked, 1, &argv, &result) != 0);
+
+    arg = 7;
+    test_assert(ecs_function_call(world, checked, 1, &argv, &result) == 0);
+    test_int(out, 7);
+
+    ecs_script_free(s);
+    ecs_fini(world);
+}

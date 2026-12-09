@@ -1158,6 +1158,7 @@ void AsyncBlock_template_block_assign_updates_local(void);
 void AsyncBlock_template_instance_reactive_after_block_done(void);
 void AsyncBlock_template_nested_in_template_instance(void);
 void AsyncBlock_template_block_error_frees_task(void);
+void AsyncBlock_script_block_error_stops_block(void);
 void AsyncBlock_template_block_deletes_own_instance(void);
 void AsyncBlock_error_while_outside_async(void);
 void AsyncBlock_error_while_in_script_root(void);
@@ -1575,6 +1576,10 @@ void Function_type_args_return(void);
 void Function_type_args_invalid_param_type(void);
 void Function_type_args_to_str(void);
 void Function_copy_preserves_is_mut_is_event(void);
+void Function_error_fails_script(void);
+void Function_error_in_script_function(void);
+void Function_error_skips_rest_of_function(void);
+void Function_error_call_after_error(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -9610,6 +9615,10 @@ bake_test_case AsyncBlock_testcases[] = {
         AsyncBlock_template_block_error_frees_task
     },
     {
+        "script_block_error_stops_block",
+        AsyncBlock_script_block_error_stops_block
+    },
+    {
         "template_block_deletes_own_instance",
         AsyncBlock_template_block_deletes_own_instance
     },
@@ -11249,6 +11258,22 @@ bake_test_case Function_testcases[] = {
     {
         "copy_preserves_is_mut_is_event",
         Function_copy_preserves_is_mut_is_event
+    },
+    {
+        "error_fails_script",
+        Function_error_fails_script
+    },
+    {
+        "error_in_script_function",
+        Function_error_in_script_function
+    },
+    {
+        "error_skips_rest_of_function",
+        Function_error_skips_rest_of_function
+    },
+    {
+        "error_call_after_error",
+        Function_error_call_after_error
     }
 };
 
@@ -25038,7 +25063,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        217,
+        218,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
@@ -25065,7 +25090,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        134,
+        138,
         Function_testcases,
         1,
         Function_params
