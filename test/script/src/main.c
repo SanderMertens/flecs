@@ -4552,12 +4552,14 @@ void Command_cd_relative_not_found(void);
 void Command_ls_parent(void);
 void Command_get(void);
 void Command_get_not_present(void);
+void Command_get_copy_illegal(void);
 void Command_set(void);
 void Command_set_partial(void);
 void Command_set_nested_partial(void);
 void Command_set_invalid_value(void);
 void Command_modified(void);
 void Command_modified_not_present(void);
+void Command_modified_copy_illegal(void);
 void Command_emit(void);
 void Command_emit_value(void);
 void Command_emit_value_no_type(void);
@@ -22891,6 +22893,10 @@ bake_test_case Command_testcases[] = {
         Command_get_not_present
     },
     {
+        "get_copy_illegal",
+        Command_get_copy_illegal
+    },
+    {
         "set",
         Command_set
     },
@@ -22913,6 +22919,10 @@ bake_test_case Command_testcases[] = {
     {
         "modified_not_present",
         Command_modified_not_present
+    },
+    {
+        "modified_copy_illegal",
+        Command_modified_copy_illegal
     },
     {
         "emit",
@@ -25088,7 +25098,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        151,
+        153,
         Command_testcases
     },
     {

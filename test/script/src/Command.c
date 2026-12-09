@@ -1404,6 +1404,29 @@ void Command_get_not_present(void) {
     ecs_fini(world);
 }
 
+void Command_get_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_entity(world, { .name = "s" });
+    test_assert(ecs_script_update(world, s, 0, "e {}") == 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "get s flecs.script.Script");
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "'flecs.script.Script' is not a component with a value");
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_script_update(world, s, 0, "f {}") == 0);
+    test_assert(ecs_lookup(world, "f") != 0);
+
+    ecs_fini(world);
+}
+
 void Command_set(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
@@ -1578,6 +1601,28 @@ void Command_modified_not_present(void) {
     ecs_shell_result_fini(world, &r);
 
     test_int(command_on_set_invoked, 0);
+
+    ecs_fini(world);
+}
+
+void Command_modified_copy_illegal(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_entity(world, { .name = "s" });
+    test_assert(ecs_script_update(world, s, 0, "e {}") == 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "modified s flecs.script.Script");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->type, 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_script_update(world, s, 0, "f {}") == 0);
+    test_assert(ecs_lookup(world, "f") != 0);
 
     ecs_fini(world);
 }

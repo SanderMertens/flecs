@@ -723,7 +723,8 @@
                 "query_named_dont_fragment_invalid_vars",
                 "disable_module_rest_without_server",
                 "delete_component_from_builtin_entity",
-                "request_commands_frame_negative"
+                "request_commands_frame_negative",
+                "shell_get_copy_illegal_component"
             ]
         }, {
             "id": "Metrics",

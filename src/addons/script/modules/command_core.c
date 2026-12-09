@@ -374,7 +374,7 @@ static void flecs_command_get(
         return;
     }
 
-    ecs_entity_t type = ecs_get_typeid(world, id);
+    ecs_entity_t type = flecs_command_value_type(world, id);
     const void *ptr = type ? ecs_get_id(world, e, id) : NULL;
     if (!ptr) {
         if (!type) {
@@ -447,7 +447,7 @@ static void flecs_command_modified(
     ecs_modified_id(world, e, id);
 
     const void *ptr = ecs_get_id(world, e, id);
-    if (ptr) {
+    if (ptr && (type = flecs_command_value_type(world, id))) {
         *(ecs_value_t*)result->ptr = ecs_value_init(world, type, ptr);
     }
 }
