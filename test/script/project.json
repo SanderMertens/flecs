@@ -3681,7 +3681,9 @@
                 "self_up_traversal",
                 "var_set_to_wildcard_matches_non_fragmenting_target",
                 "auto_override_term_cached_table_delete",
-                "not_toggle_term_cached_table_delete"
+                "not_toggle_term_cached_table_delete",
+                "for_field_after_body_grows_table",
+                "for_bind_non_copyable_field"
             ]
         }, {
             "id": "Reactivity",

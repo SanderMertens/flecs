@@ -136,7 +136,7 @@ typedef struct flecs_script_for_query_t {
     int32_t count;
     int8_t fields[FLECS_SCRIPT_FOR_VAR_MAX];
     const ecs_type_info_t *ti[FLECS_SCRIPT_FOR_VAR_MAX];
-    void *defaults[FLECS_SCRIPT_FOR_VAR_MAX];
+    void *values[FLECS_SCRIPT_FOR_VAR_MAX];
     int32_t field_count;
     ecs_entity_t entity;
     ecs_entity_t *entities;
