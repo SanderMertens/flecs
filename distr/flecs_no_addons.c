@@ -11620,7 +11620,9 @@ void* ecs_field_at_w_size(
         src = it->entities[row];
     }
 
-    return flecs_sparse_get(cr->sparse, flecs_uto(int32_t, size), src);
+    const ecs_sparse_t *sparse = cr->sparse;
+    (void)size;
+    return flecs_sparse_get(sparse, sparse->size, src);
 error:
     return NULL;
 }

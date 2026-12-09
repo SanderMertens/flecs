@@ -1334,7 +1334,9 @@
                 "serialize_table_dont_fragment_no_leak",
                 "serialize_sparse_each",
                 "serialize_w_pretty",
-                "serialize_parent_error_no_leak"
+                "serialize_parent_error_no_leak",
+                "serialize_sparse_derived_component",
+                "serialize_sparse_derived_component_up"
             ]
         }, {
             "id": "SerializeIterToRowJson",

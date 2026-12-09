@@ -4321,6 +4321,42 @@ void Rest_query_info_value_pair_target(void) {
     ecs_fini(world);
 }
 
+void Rest_query_row_field_derived_sparse_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+        "struct Base(x: f32)\n"
+        "Base {\n"
+        "  Sparse\n"
+        "}\n"
+        "struct Derived : Base(y: f64)\n"
+        "Derived {\n"
+        "  Sparse\n"
+        "}\n"
+        "e {\n"
+        "  Derived: {x: 1, y: 2}\n"
+        "}\n";
+    test_int(0, ecs_script_run(world, NULL, code, NULL));
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=Base", NULL, &reply));
+    test_int(reply.code, 200);
+
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    test_str(reply_str,
+        "{\"results\":[{\"name\":\"e\", \"fields\":{\"values\":[{\"x\":1, \"y\":2}]}}]}");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
