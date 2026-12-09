@@ -635,6 +635,7 @@
                 "struct_w_value_member",
                 "struct_w_value_member_w_type",
                 "struct_w_value_member_reassign",
+                "struct_w_value_member_w_struct_at_offset",
                 "value_component",
                 "value_const_var",
                 "var_w_value_name",

@@ -145,7 +145,7 @@ static void* flecs_meta_cursor_get_ptr(
             /* A type was selected for the value scope. Return pointer to
              * the value of the value. */
             ecs_value_t *v = scope->ptr;
-            if (!v) {
+            if (!v || !cursor->scope[0].ptr) {
                 return NULL;
             }
 

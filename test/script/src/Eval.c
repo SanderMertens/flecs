@@ -17594,6 +17594,56 @@ void Eval_struct_w_value_member_w_type(void) {
     ecs_fini(world);
 }
 
+void Eval_struct_w_value_member_w_struct_at_offset(void) {
+    typedef struct {
+        int64_t a;
+        ecs_value_t v;
+    } S;
+
+    typedef struct {
+        int32_t x;
+        int32_t y;
+    } Point;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Point) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) },
+            { "y", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_entity_t ecs_id(S) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {
+            { "a", ecs_id(ecs_i64_t) },
+            { "v", ecs_id(ecs_value_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "e {"
+    LINE "  S: {a: 1, v: {Point: {x: 10, y: 20}}}"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    const S *s = ecs_get_id(world, e, ecs_id(S));
+    test_assert(s != NULL);
+    test_int(s->a, 1);
+    test_uint(s->v.type, ecs_id(Point));
+    test_assert(s->v.ptr != NULL);
+    test_int(((Point*)s->v.ptr)->x, 10);
+    test_int(((Point*)s->v.ptr)->y, 20);
+
+    ecs_fini(world);
+}
+
 void Eval_struct_w_value_member_reassign(void) {
     typedef struct {
         ecs_value_t v;
