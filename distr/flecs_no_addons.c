@@ -2062,6 +2062,7 @@ ecs_entity_t flecs_set_identifier(
     ecs_entity_t tag,
     const char *name);
 
+FLECS_DBG_API
 bool flecs_id_creates_cycle(
     const ecs_world_t *world,
     ecs_entity_t e,
@@ -2904,7 +2905,8 @@ void flecs_register_flag_for_trait(
 
 #define flecs_get_oneof(world, e) ((void)(world), (void)(e), 0)
 #define flecs_bootstrap_constraint_traits(world) (void)world
-#define flecs_constraint_traits_violation(world, id) ((char*)NULL)
+#define flecs_constraint_traits_violation(world, id) \
+    ((void)(world), (void)(id), (char*)NULL)
 
 #define flecs_bootstrap_trait(world, name)\
     flecs_bootstrap_tag(world, name)
@@ -9242,6 +9244,7 @@ error:
     return 0;
 }
 
+FLECS_DBG_API
 bool flecs_id_creates_cycle(
     const ecs_world_t *world,
     ecs_entity_t e,
@@ -26007,12 +26010,14 @@ static int flecs_query_finalize_terms(
             }
         }
 
-        const ecs_type_info_t *ti = cr ? cr->type_info : ecs_get_type_info(world, term->id);
+        const ecs_type_info_t *ti = term->oper >= EcsAndFrom ? NULL :
+            cr ? cr->type_info : ecs_get_type_info(world, term->id);
         bool other_type = false;
         int32_t field = term->field_index;
         q->ids[field] = other_type ? 0 : term->id;
         if (other_type) {
             q->sizes[field] = 0;
+            q->data_fields &= (ecs_termset_t)~(1llu << field);
         } else if (ti && (!cr || !ECS_HAS_RELATION(cr->id, EcsWildcard))) {
             q->sizes[field] = ti->size;
             q->ids[field] = cr ? cr->id : term->id;
@@ -26028,12 +26033,13 @@ static int flecs_query_finalize_terms(
             }
         }
 
-        if (!nodata_term && (term->flags_ & EcsTermIsOr)) {
-            nodata_term = other_type;
-            q->data_fields &= (ecs_termset_t)~(1llu << field);
-        }
+        nodata_term |= other_type;
 
         if ((term->flags_ & EcsTermIsMember) && !scope_nesting) {
+            if (!ECS_IS_PAIR(term->id)) {
+                flecs_query_validator_error(&ctx, "member term requires a target");
+                return -1;
+            }
             nodata_term = false;
         }
 
