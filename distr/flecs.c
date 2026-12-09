@@ -106314,7 +106314,8 @@ static int flecs_script_type_assign_component(
         return -1;
     }
 
-    if (!ecs_get_type_info(v->world, symbol.entity)) {
+    const ecs_type_info_t *ti = ecs_get_type_info(v->world, symbol.entity);
+    if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL)) {
         flecs_script_eval_error(v, node,
             "cannot assign to '%s': '%s' is not a component with a value",
             node->name, name);

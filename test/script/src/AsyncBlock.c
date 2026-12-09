@@ -9979,7 +9979,6 @@ void AsyncBlock_error_assign_index_not_number(void) {
     ecs_fini(world);
 }
 
-
 void AsyncBlock_error_assign_tag(void) {
     ecs_world_t *world = ecs_init();
 
@@ -9994,8 +9993,6 @@ void AsyncBlock_error_assign_tag(void) {
 
     ecs_fini(world);
 }
-
-
 
 void AsyncBlock_error_assign_dead_entity(void) {
     ecs_world_t *world = ecs_init();
@@ -10025,7 +10022,6 @@ void AsyncBlock_error_assign_dead_entity(void) {
 
     ecs_fini(world);
 }
-
 
 void AsyncBlock_error_assign_index_eval(void) {
     ecs_world_t *world = ecs_init();
@@ -10647,6 +10643,25 @@ void AsyncBlock_error_await_deleted_event(void) {
     test_assert(ecs_script_eval(script, NULL, NULL) != 0);
 
     ecs_script_free(script);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_non_copyable_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "async {\n"
+            "  main[flecs.script.Script] = {}\n"
+            "}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_script_tasks_progress(world);
+    ecs_log_set_level(-1);
 
     ecs_fini(world);
 }
