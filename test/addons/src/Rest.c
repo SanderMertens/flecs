@@ -3820,3 +3820,30 @@ void Rest_query_transitive_lookup_var_src(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_toggle_id_with_flags(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsCanToggle);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_set(world, e, Position, {10, 20});
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/toggle/e?component=auto_override|Position&enable=false",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_is_enabled(world, e, Position));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+

@@ -657,6 +657,7 @@ void Rest_query_cached_wildcard_dont_fragment(void);
 void Rest_query_cache_wildcard_childof_after_wildcard(void);
 void Rest_query_transitive_lookup_var_src(void);
 void Rest_put_component_opaque_collection_without_ensure_element(void);
+void Rest_toggle_id_with_flags(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3205,6 +3206,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_opaque_collection_without_ensure_element",
         Rest_put_component_opaque_collection_without_ensure_element
+    },
+    {
+        "toggle_id_with_flags",
+        Rest_toggle_id_with_flags
     }
 };
 
@@ -3689,7 +3694,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        112,
+        113,
         Rest_testcases
     },
     {
