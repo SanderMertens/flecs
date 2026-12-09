@@ -47655,7 +47655,7 @@ static int http_accept_connections(
             goto done;
         }
 
-        http_sock_nonblock(sock, true);
+        http_sock_nonblock(sock);
 
         srv->sock = sock;
 
