@@ -702,6 +702,7 @@ void Rest_query_row_field_derived_sparse_component(void);
 void Rest_query_not_scope_this_entity_then_this_term(void);
 void Rest_shell_add_childof_cycle(void);
 void Rest_call_function_without_return_type(void);
+void Rest_query_member_term_non_entity_value_as_var(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3430,6 +3431,10 @@ bake_test_case Rest_testcases[] = {
     {
         "call_function_without_return_type",
         Rest_call_function_without_return_type
+    },
+    {
+        "query_member_term_non_entity_value_as_var",
+        Rest_query_member_term_non_entity_value_as_var
     }
 };
 
@@ -3914,7 +3919,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        156,
+        157,
         Rest_testcases
     },
     {

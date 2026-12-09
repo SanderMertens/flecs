@@ -5131,3 +5131,29 @@ void Rest_shell_add_childof_cycle(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_member_term_non_entity_value_as_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    test_assert(ecs_script_run(world, NULL,
+        "Foo {}\n"
+        "struct Pos {\n"
+        "  x { member: {f32} }\n"
+        "  y { member: {f32} }\n"
+        "}\n"
+        "e { Pos: {1, 2} }\n", NULL) == 0);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "GET",
+        "/query?expr=Pos.x(%24y%2C%20%24x)%2C%20Foo(%24x)", NULL, &reply);
+    test_assert(reply.code == 400 || reply.code == 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

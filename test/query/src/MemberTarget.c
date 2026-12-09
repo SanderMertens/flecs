@@ -4184,3 +4184,35 @@ void MemberTarget_invalid_member_no_parent(void) {    ecs_world_t *world = ecs_m
 
     ecs_fini(world);
 }
+
+void MemberTarget_invalid_member_non_entity_type(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    typedef struct {
+        float x;
+        float y;
+    } Position;
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        },
+        .create_member_entities = true
+    });
+
+    ecs_insert(world, ecs_value(Position, { 1, 2 }));
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Position.x($y, $x)", .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "(Position.y, *)", .cache_kind = cache_kind }));
+
+    ecs_fini(world);
+}
