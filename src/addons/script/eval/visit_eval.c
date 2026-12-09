@@ -1507,8 +1507,11 @@ int flecs_script_eval_component_visit(
         .ctx = visitor->ctx
     };
 
-    ecs_assert(visitor->visit != NULL, ECS_INVALID_OPERATION,
-        "EcsScriptVisitor component without visit callback");
+    if (!visitor->visit) {
+        flecs_script_eval_error(v, node,
+            "'%s' has a ScriptVisitor without visit callback", node->id.first);
+        return -1;
+    }
 
     return visitor->visit(&ctx);
 }

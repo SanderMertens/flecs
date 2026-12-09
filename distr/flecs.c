@@ -74341,6 +74341,9 @@ void FlecsScriptImport(
     ecs_set_name_prefix(world, "Ecs");
     ECS_COMPONENT_DEFINE(world, EcsScript);
     ECS_COMPONENT_DEFINE(world, EcsScriptVisitor);
+    ecs_set_hooks(world, EcsScriptVisitor, {
+        .ctor = flecs_default_ctor
+    });
     ECS_TAG_DEFINE(world, EcsScriptVectorType);
     ecs_add_pair(world, ecs_id(EcsScriptVisitor), EcsOnInstantiate,
         EcsDontInherit);
@@ -100010,8 +100013,11 @@ int flecs_script_eval_component_visit(
         .ctx = visitor->ctx
     };
 
-    ecs_assert(visitor->visit != NULL, ECS_INVALID_OPERATION,
-        "EcsScriptVisitor component without visit callback");
+    if (!visitor->visit) {
+        flecs_script_eval_error(v, node,
+            "'%s' has a ScriptVisitor without visit callback", node->id.first);
+        return -1;
+    }
 
     return visitor->visit(&ctx);
 }
@@ -104225,6 +104231,9 @@ static int flecs_script_type_id(
         if (first && second) {
             id->eval = id->flag | ecs_pair(first, second);
         }
+    } else if (first == ecs_id(EcsScriptVisitor)) {
+        flecs_script_eval_error(t->v, node, "cannot add '%s'", id->first);
+        return -1;
     } else if (first) {
         id->eval = id->flag | first;
     }

@@ -875,7 +875,9 @@
                 "using_entity_deleted_between_evals",
                 "redeclare_struct_in_use",
                 "reeval_method_on_replaced_left_after_type_error",
-                "reeval_template_after_failed_compile_deleted_template"
+                "reeval_template_after_failed_compile_deleted_template",
+                "script_visitor_wo_callback",
+                "script_visitor_wo_callback_dynamic_id"
             ]
         }, {
             "id": "Collection",
