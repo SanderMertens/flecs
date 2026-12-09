@@ -16048,3 +16048,23 @@ void Expr_error_collection_method_non_copyable_elements(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_string_concat_result_too_large(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Out(v: i32)"
+    LINE "fn f() -> i32 {"
+    LINE "  mut v: string = \"ab\""
+    LINE "  for i in 0..31 {"
+    LINE "    v += v"
+    LINE "  }"
+    LINE "  0"
+    LINE "}"
+    LINE "e { Out: {f()} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

@@ -2927,7 +2927,8 @@
                 "error_vector_concat_result_too_large",
                 "has_on_custom_entity_primitive",
                 "has_on_custom_id_primitive",
-                "error_collection_method_non_copyable_elements"
+                "error_collection_method_non_copyable_elements",
+                "error_string_concat_result_too_large"
             ]
         }, {
             "id": "ExprAst",
