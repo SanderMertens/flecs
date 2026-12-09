@@ -84977,7 +84977,6 @@ int flecs_query_compile_term(
     bool src_is_wildcard = src_is_var && 
         (ECS_TERM_REF_ID(&term->src) == EcsWildcard ||
             ECS_TERM_REF_ID(&term->src) == EcsAny);
-    bool src_is_lookup = false;
     bool builtin_pred = flecs_term_is_builtin_pred(term);
     bool is_optional = (term->oper == EcsOptional);
     bool is_or = flecs_term_is_or(q, term);
@@ -85098,8 +85097,8 @@ int flecs_query_compile_term(
 
     bool src_written = true;
     if (src_is_var) {
-        src_is_lookup = query->vars[op.src.var].lookup != NULL;
-        src_written = flecs_query_is_written(op.src.var, ctx->written);
+        src_written = query->vars[op.src.var].lookup != NULL ||
+            flecs_query_is_written(op.src.var, ctx->written);
     }
 
     /* Insert each instructions for table -> entity variable if needed */
@@ -85126,7 +85125,7 @@ int flecs_query_compile_term(
     /* If an optional or not term is inserted for a source that's not been 
      * written to yet, insert instruction that selects all entities so we have
      * something to match the optional/not against. */
-    if (src_is_var && !src_written && !src_is_wildcard && !src_is_lookup) {
+    if (src_is_var && !src_written && !src_is_wildcard) {
         src_written = flecs_query_select_all(q, term, &op, op.src.var, ctx);
     }
 
@@ -85194,10 +85193,7 @@ int flecs_query_compile_term(
      * queries that are evaluated against written sources can use Wildcard 
      * records, which is what the AndAny instruction does. */
     } else if (!src_written && term->id == EcsAny && op.kind == EcsQueryAndAny) {
-        /* Lookup variables ($var.child_name) are always written */
-        if (!src_is_lookup) {
-            op.kind = EcsQueryAll; /* Uses Any (_) component record */
-        }
+        op.kind = EcsQueryAll; /* Uses Any (_) component record */
     }
 
     /* If this is a transitive term and both the target and source are unknown,

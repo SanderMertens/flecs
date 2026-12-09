@@ -1063,6 +1063,8 @@ void Variables_lookup_assign_var(void);
 void Variables_lookup_eq_var(void);
 void Variables_lookup_neq_var(void);
 void Variables_lookup_unresolved_dependent(void);
+void Variables_lookup_from_table_transitive(void);
+void Variables_lookup_from_entity_transitive(void);
 void Variables_check_vars_this(void);
 void Variables_check_vars_var(void);
 void Variables_check_vars_wildcard(void);
@@ -7263,6 +7265,14 @@ bake_test_case Variables_testcases[] = {
     {
         "lookup_unresolved_dependent",
         Variables_lookup_unresolved_dependent
+    },
+    {
+        "lookup_from_table_transitive",
+        Variables_lookup_from_table_transitive
+    },
+    {
+        "lookup_from_entity_transitive",
+        Variables_lookup_from_entity_transitive
     },
     {
         "check_vars_this",
@@ -15374,7 +15384,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        236,
+        238,
         Variables_testcases,
         1,
         Variables_params

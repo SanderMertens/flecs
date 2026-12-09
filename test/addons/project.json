@@ -704,7 +704,8 @@
                 "put_component_childof_self",
                 "put_component_isa_self",
                 "query_cached_wildcard_dont_fragment",
-                "query_cache_wildcard_childof_after_wildcard"
+                "query_cache_wildcard_childof_after_wildcard",
+                "query_transitive_lookup_var_src"
             ]
         }, {
             "id": "Metrics",
