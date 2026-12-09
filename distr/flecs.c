@@ -134791,7 +134791,7 @@ int flecs_script_eval_template(
 {
     ecs_entity_t template_entity = node->symbol != -1
         ? flecs_script_symbol_entity(v, node->symbol) : 0;
-    if (!template_entity) {
+    if (!ecs_is_valid(v->world, template_entity)) {
         template_entity = flecs_script_create_entity(v, node->name);
         if (node->symbol != -1 && template_entity) {
             flecs_script_symbol_set(v, node->symbol, template_entity);

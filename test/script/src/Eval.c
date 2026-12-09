@@ -27213,3 +27213,26 @@ void Eval_reeval_method_on_replaced_left_after_type_error(void) {
 
     ecs_fini(world);
 }
+
+void Eval_reeval_template_after_failed_compile_deleted_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_t *s = ecs_script_parse(world, NULL,
+        "template T {}\n"
+        "const x = nope\n", NULL, NULL);
+    test_assert(s != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_delete(world, t);
+
+    test_assert(ecs_script_eval(s, NULL, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_script_free(s);
+
+    ecs_fini(world);
+}
