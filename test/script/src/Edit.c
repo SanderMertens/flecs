@@ -1405,7 +1405,7 @@ void Edit_set_append_no_scope(void) {
     test_str(result,
         HEAD "parent {"
         LINE "  Kind foo {"
-        LINE "      Position: {x: 30, y: 40}"
+        LINE "    Position: {x: 30, y: 40}"
         LINE "  }"
         LINE "}");
 
@@ -4852,8 +4852,8 @@ void Edit_set_append_no_scope_two_components(void) {
     test_str(result,
         HEAD "parent {"
         LINE "  Kind foo {"
-        LINE "      Position: {x: 30, y: 40}"
-        LINE "      Velocity: {x: 1, y: 2}"
+        LINE "    Position: {x: 30, y: 40}"
+        LINE "    Velocity: {x: 1, y: 2}"
         LINE "  }"
         LINE "}");
 
@@ -5156,6 +5156,92 @@ void Edit_set_member_of_vector_element(void) {
     test_str(result,
         HEAD "foo {"
         LINE "  Bag: {items: [{name: \"a\", count: 1}, {name: \"c\", count: 2}]}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_append_no_scope_four_spaces(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_init(world, &(ecs_entity_desc_t){ .name = "Kind" });
+
+    const char *expr =
+    HEAD "parent {"
+    LINE "    Kind foo"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Position v = {30, 40};
+    test_int(0, ecs_script_edits_set(
+        edits, ecs_lookup(world, "parent.foo"), ecs_id(Position), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "parent {"
+        LINE "    Kind foo {"
+        LINE "        Position: {x: 30, y: 40}"
+        LINE "    }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_append_no_scope_tabs(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_init(world, &(ecs_entity_desc_t){ .name = "Kind" });
+
+    const char *expr =
+    HEAD "parent {"
+    LINE "\tKind foo"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Position v = {30, 40};
+    test_int(0, ecs_script_edits_set(
+        edits, ecs_lookup(world, "parent.foo"), ecs_id(Position), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "parent {"
+        LINE "\tKind foo {"
+        LINE "\t\tPosition: {x: 30, y: 40}"
+        LINE "\t}"
         LINE "}");
 
     ecs_os_free(result);

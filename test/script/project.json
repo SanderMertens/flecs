@@ -4614,6 +4614,8 @@
                 "save_no_filename",
                 "save_not_a_script",
                 "set_append_no_scope_two_components",
+                "set_append_no_scope_four_spaces",
+                "set_append_no_scope_tabs",
                 "set_append_to_one_line_scope_two_components",
                 "owner_lookup_during_eval",
                 "set_null_entity_member",

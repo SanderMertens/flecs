@@ -71962,15 +71962,69 @@ static char* flecs_script_edit_indent_str(
     return result;
 }
 
+static int32_t flecs_script_edit_indent_step(
+    const char *code)
+{
+    int32_t step = 0;
+    bool comment = false;
+    const char *line = code;
+
+    while (line && line[0]) {
+        const char *cur = line;
+        while (cur[0] == ' ' || cur[0] == '\t') {
+            cur ++;
+        }
+
+        int32_t len = flecs_ito(int32_t, cur - line);
+        bool content = cur[0] && cur[0] != '\n' && cur[0] != '\r';
+        if (!comment && content && len) {
+            if (line[0] == '\t') {
+                if (!step) {
+                    return -1;
+                }
+            } else if (!step || len < step) {
+                step = len;
+            }
+        }
+
+        const char *end = strchr(cur, '\n');
+        const char *stop = end ? end : cur + ecs_os_strlen(cur);
+        for (; cur < stop; cur ++) {
+            if (!comment && cur[0] == '/' && cur[1] == '/') {
+                break;
+            }
+            if (!comment && cur[0] == '/' && cur[1] == '*') {
+                comment = true;
+                cur ++;
+            } else if (comment && cur[0] == '*' && cur[1] == '/') {
+                comment = false;
+                cur ++;
+            }
+        }
+
+        line = end ? end + 1 : NULL;
+    }
+
+    return step;
+}
+
 static char* flecs_script_edit_child_indent(
+    const char *code,
     const char *indent)
 {
     ecs_strbuf_t buf = ECS_STRBUF_INIT;
     ecs_strbuf_appendstr(&buf, indent);
-    if (strchr(indent, 0x09)) {
+
+    int32_t step = flecs_script_edit_indent_step(code);
+    if (step < 0 || (!step && strchr(indent, 0x09))) {
         ecs_strbuf_appendlit(&buf, "\t");
-    } else {
+    } else if (!step) {
         ecs_strbuf_appendlit(&buf, "    ");
+    } else {
+        int32_t i;
+        for (i = 0; i < step; i ++) {
+            ecs_strbuf_appendlit(&buf, " ");
+        }
     }
 
     return ecs_strbuf_get(&buf);
@@ -72321,7 +72375,7 @@ static int flecs_script_edit_set_text(
     }
 
     char *indent = flecs_script_edit_indent_str(code, node->node.pos);
-    char *child_indent = flecs_script_edit_child_indent(indent);
+    char *child_indent = flecs_script_edit_child_indent(code, indent);
 
     ecs_script_scope_t *scope = node->scope;
     ecs_strbuf_t buf = ECS_STRBUF_INIT;

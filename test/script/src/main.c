@@ -4469,6 +4469,8 @@ void Edit_save(void);
 void Edit_save_no_filename(void);
 void Edit_save_not_a_script(void);
 void Edit_set_append_no_scope_two_components(void);
+void Edit_set_append_no_scope_four_spaces(void);
+void Edit_set_append_no_scope_tabs(void);
 void Edit_set_append_to_one_line_scope_two_components(void);
 void Edit_owner_lookup_during_eval(void);
 void Edit_set_null_entity_member(void);
@@ -22730,6 +22732,14 @@ bake_test_case Edit_testcases[] = {
         Edit_set_append_no_scope_two_components
     },
     {
+        "set_append_no_scope_four_spaces",
+        Edit_set_append_no_scope_four_spaces
+    },
+    {
+        "set_append_no_scope_tabs",
+        Edit_set_append_no_scope_tabs
+    },
+    {
         "set_append_to_one_line_scope_two_components",
         Edit_set_append_to_one_line_scope_two_components
     },
@@ -25292,6 +25302,49 @@ bake_test_case Reconcile_testcases[] = {
     }
 };
 
+bake_test_case Decls_testcases[] = {
+    {
+        "template",
+        Decls_template
+    },
+    {
+        "template_base",
+        Decls_template_base
+    },
+    {
+        "prefab",
+        Decls_prefab
+    },
+    {
+        "prefab_children_not_found",
+        Decls_prefab_children_not_found
+    },
+    {
+        "template_children_not_found",
+        Decls_template_children_not_found
+    },
+    {
+        "in_entity_scope",
+        Decls_in_entity_scope
+    },
+    {
+        "module",
+        Decls_module
+    },
+    {
+        "conditional_not_found",
+        Decls_conditional_not_found
+    },
+    {
+        "includes",
+        Decls_includes
+    },
+    {
+        "creates_no_entities",
+        Decls_creates_no_entities
+    }
+};
+
 const char* Eval_ir_param[] = {"disabled", "enabled"};
 bake_test_param Eval_params[] = {
     {"ir", (char**)Eval_ir_param, 2}
@@ -25462,49 +25515,6 @@ bake_test_param CollectionOps_params[] = {
 const char* Reconcile_ir_param[] = {"disabled", "enabled"};
 bake_test_param Reconcile_params[] = {
     {"ir", (char**)Reconcile_ir_param, 2}
-};
-
-bake_test_case Decls_testcases[] = {
-    {
-        "template",
-        Decls_template
-    },
-    {
-        "template_base",
-        Decls_template_base
-    },
-    {
-        "prefab",
-        Decls_prefab
-    },
-    {
-        "prefab_children_not_found",
-        Decls_prefab_children_not_found
-    },
-    {
-        "template_children_not_found",
-        Decls_template_children_not_found
-    },
-    {
-        "in_entity_scope",
-        Decls_in_entity_scope
-    },
-    {
-        "module",
-        Decls_module
-    },
-    {
-        "conditional_not_found",
-        Decls_conditional_not_found
-    },
-    {
-        "includes",
-        Decls_includes
-    },
-    {
-        "creates_no_entities",
-        Decls_creates_no_entities
-    }
 };
 
 static bake_test_suite suites[] = {
@@ -25769,7 +25779,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        128,
+        130,
         Edit_testcases,
         1,
         Edit_params
