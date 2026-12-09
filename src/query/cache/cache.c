@@ -368,35 +368,22 @@ static int flecs_query_cache_rematch_observers_init(
         ot->inout = EcsInOutNone;
         ot->src.id = EcsThis|EcsIsVariable|EcsUp;
 
-        ecs_id_t ancestry_ids[2] = {
-            ecs_pair(term->trav, EcsWildcard),
-            ecs_pair(EcsIsA, EcsWildcard)
-        };
-
-        int32_t a, a_count = (term->trav != EcsIsA) ? 2 : 1;
-        for (a = 0; a < a_count; a ++) {
-            int32_t t;
-            for (t = 0; t < ancestry_term_count; t ++) {
-                ecs_term_t *at = &ancestry_desc.query.terms[t];
-                if (at->id == ancestry_ids[a] && at->trav == term->trav) {
-                    break;
-                }
+        int32_t t;
+        for (t = 0; t < ancestry_term_count; t ++) {
+            if (ancestry_desc.query.terms[t].trav == term->trav) {
+                break;
             }
-
-            if (t != ancestry_term_count) {
-                continue;
-            }
-
-            ecs_assert(ancestry_term_count < FLECS_TERM_COUNT_MAX,
-                ECS_INTERNAL_ERROR, NULL);
-
-            ecs_term_t *at = &ancestry_desc.query.terms[
-                ancestry_term_count ++];
-            at->id = ancestry_ids[a];
-            at->src.id = EcsThis|EcsIsVariable|EcsUp;
-            at->trav = term->trav;
-            at->inout = EcsInOutNone;
         }
+
+        if (t != ancestry_term_count) {
+            continue;
+        }
+
+        ecs_term_t *at = &ancestry_desc.query.terms[ancestry_term_count ++];
+        at->id = ecs_pair(term->trav, EcsWildcard);
+        at->src.id = EcsThis|EcsIsVariable|EcsUp;
+        at->trav = term->trav;
+        at->inout = EcsInOutNone;
     }
 
     if (!term_count) {

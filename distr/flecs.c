@@ -79661,35 +79661,22 @@ static int flecs_query_cache_rematch_observers_init(
         ot->inout = EcsInOutNone;
         ot->src.id = EcsThis|EcsIsVariable|EcsUp;
 
-        ecs_id_t ancestry_ids[2] = {
-            ecs_pair(term->trav, EcsWildcard),
-            ecs_pair(EcsIsA, EcsWildcard)
-        };
-
-        int32_t a, a_count = (term->trav != EcsIsA) ? 2 : 1;
-        for (a = 0; a < a_count; a ++) {
-            int32_t t;
-            for (t = 0; t < ancestry_term_count; t ++) {
-                ecs_term_t *at = &ancestry_desc.query.terms[t];
-                if (at->id == ancestry_ids[a] && at->trav == term->trav) {
-                    break;
-                }
+        int32_t t;
+        for (t = 0; t < ancestry_term_count; t ++) {
+            if (ancestry_desc.query.terms[t].trav == term->trav) {
+                break;
             }
-
-            if (t != ancestry_term_count) {
-                continue;
-            }
-
-            ecs_assert(ancestry_term_count < FLECS_TERM_COUNT_MAX,
-                ECS_INTERNAL_ERROR, NULL);
-
-            ecs_term_t *at = &ancestry_desc.query.terms[
-                ancestry_term_count ++];
-            at->id = ancestry_ids[a];
-            at->src.id = EcsThis|EcsIsVariable|EcsUp;
-            at->trav = term->trav;
-            at->inout = EcsInOutNone;
         }
+
+        if (t != ancestry_term_count) {
+            continue;
+        }
+
+        ecs_term_t *at = &ancestry_desc.query.terms[ancestry_term_count ++];
+        at->id = ecs_pair(term->trav, EcsWildcard);
+        at->src.id = EcsThis|EcsIsVariable|EcsUp;
+        at->trav = term->trav;
+        at->inout = EcsInOutNone;
     }
 
     if (!term_count) {
@@ -101042,6 +101029,11 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_emit(
     ecs_script_emit_t *node)
 {
 #ifdef FLECS_SCRIPT_ASYNC
+    if (!ecs_is_alive(v->world, node->event)) {
+        flecs_script_eval_error(v, node, "event '%s' was deleted", node->name);
+        return -1;
+    }
+
     if (!node->has_payload) {
         bool value = true;
         flecs_script_event_emit(v->world, node->event, node->eval_type, &value);
@@ -119325,6 +119317,7 @@ static void flecs_irc_compile_stmt(
     case EcsAstEmit: {
         ecs_script_emit_t *n = (ecs_script_emit_t*)node;
         int32_t begin = flecs_irc_expr_begin(c, node);
+        flecs_irc_emit(c, EcsIrEmit, -1, 1, 0, node);
         int32_t value = n->has_payload
             ? flecs_irc_compile_tmp(c, n->expr) : -1;
         flecs_irc_emit(c, EcsIrEmit, value, 0, 0, node);
@@ -121096,6 +121089,15 @@ static int flecs_ir_emit_event(
 #ifdef FLECS_SCRIPT_ASYNC
     ecs_script_eval_visitor_t *v = &vm->v;
     const ecs_script_emit_t *node = op->node;
+    if (!ecs_is_alive(v->world, node->event)) {
+        flecs_ir_error(vm, op->node, "event '%s' was deleted", node->name);
+        return -1;
+    }
+
+    if (op->b) {
+        return 0;
+    }
+
     if (op->a == -1) {
         bool value = true;
         flecs_script_event_emit(v->world, node->event, node->eval_type, &value);
