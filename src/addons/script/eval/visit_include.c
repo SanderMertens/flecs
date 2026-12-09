@@ -152,6 +152,15 @@ static int flecs_script_include_node(
             goto done;
         }
 
+        /* Entities in flecs.core are builtin and cannot be deleted */
+        if (!ecs_os_strncmp(entity_path, "flecs/core/", 11)) {
+            flecs_script_eval_error(v, node,
+                "cannot include '%s' in builtin scope", entity_path);
+            ecs_os_free(entity_path);
+            result = -1;
+            goto done;
+        }
+
         ecs_entity_t prev_scope = ecs_set_scope(v->world, 0);
         ecs_entity_t include_entity = ecs_new_from_path_w_sep(
             v->world, 0, entity_path, "/", "/");
