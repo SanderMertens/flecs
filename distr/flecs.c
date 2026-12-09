@@ -28845,6 +28845,7 @@ typedef struct ecs_http_send_request_t {
     int32_t header_length;
     char *content;
     int32_t content_length;
+    int32_t sent;
 } ecs_http_send_request_t;
 
 typedef struct ecs_http_send_queue_t {
@@ -46879,28 +46880,13 @@ static void http_sock_cloexec(ecs_http_socket_t sock) {
 #endif
 }
 
-static void http_sock_nonblock(ecs_http_socket_t sock, bool enable) {
+static void http_sock_nonblock(ecs_http_socket_t sock) {
     (void)sock;
-    (void)enable;
 #ifdef ECS_TARGET_POSIX
-    int flags;
-    flags = fcntl(sock,F_GETFL,0);
-    if (flags == -1) {
+    int flags = fcntl(sock, F_GETFL, 0);
+    if (flags == -1 || fcntl(sock, F_SETFL, flags | O_NONBLOCK) == -1) {
         ecs_warn("http: failed to set socket NONBLOCK: %s",
             ecs_os_strerror(errno));
-        return;
-    }
-
-    if (enable) {
-        flags = fcntl(sock, F_SETFL, flags | O_NONBLOCK);
-    } else {
-        flags = fcntl(sock, F_SETFL, flags & ~O_NONBLOCK);
-    }
-
-    if (flags == -1) {
-        ecs_warn("http: failed to set socket NONBLOCK: %s",
-            ecs_os_strerror(errno));
-        return;
     }
 #endif
 }
@@ -47328,77 +47314,69 @@ static ecs_http_send_request_t* http_send_queue_post(
     return result;
 }
 
-static ecs_http_send_request_t* http_send_queue_get(
-    ecs_http_server_t *srv)
-{
-    ecs_os_mutex_lock(srv->lock);
-    ecs_http_send_queue_t *sq = &srv->send_queue;
-    if (sq->tail == sq->head) {
-        return NULL;
-    }
-
-    int32_t next = (sq->tail + 1) % ECS_HTTP_SEND_QUEUE_MAX;
-    ecs_http_send_request_t *result = &sq->requests[sq->tail];
-    sq->tail = next;
-    return result;
-}
-
 static void* http_server_send_queue(void* arg) {
     ecs_http_server_t *srv = arg;
-    int32_t wait_ms = srv->send_queue.wait_ms;
+    ecs_http_send_queue_t *sq = &srv->send_queue;
+    int32_t wait_ms = sq->wait_ms;
 
     /* Run for as long as the server is running or there are messages. When the
      * server is stopping, no new messages will be enqueued */
-    while (srv->should_run || (srv->send_queue.head != srv->send_queue.tail)) {
-        ecs_http_send_request_t* r = http_send_queue_get(srv);
-        if (!r) {
-            ecs_os_mutex_unlock(srv->lock);
-            /* If the queue is empty, wait so we don't run too fast */
-            if (srv->should_run) {
-                ecs_os_sleep(wait_ms / 1000, (wait_ms % 1000) * 1000 * 1000);
+    while (srv->should_run || (sq->head != sq->tail)) {
+        ecs_os_mutex_lock(srv->lock);
+        int32_t i, head = sq->head;
+        ecs_os_mutex_unlock(srv->lock);
+
+        bool idle = true;
+        for (i = sq->tail; i != head; i = (i + 1) % ECS_HTTP_SEND_QUEUE_MAX) {
+            ecs_http_send_request_t *r = &sq->requests[i];
+            char *buf = r->headers;
+            int32_t len = r->header_length, sent = r->sent;
+            if (sent >= len) {
+                buf = r->content;
+                sent -= len;
+                len = r->content_length;
             }
-        } else {
-            ecs_http_socket_t sock = r->sock;
-            char *headers = r->headers;
-            int32_t headers_length = r->header_length;
-            char *content = r->content;
-            int32_t content_length = r->content_length;
-            ecs_os_mutex_unlock(srv->lock);
 
-            if (http_socket_is_valid(sock)) {
-                bool error = false;
+            ecs_size_t written = http_send(r->sock, buf + sent, len - sent, 0);
+            if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                continue;
+            }
 
-                http_sock_nonblock(sock, false);
+            idle = false;
+            if (written >= 0 && (r->sent += written) <
+                (r->header_length + r->content_length))
+            {
+                continue;
+            }
 
-                /* Write headers */
-                ecs_size_t written = http_send(sock, headers, headers_length, 0);
-                if (written != headers_length) {
-                    ecs_err("http: failed to write HTTP response headers: %s",
-                        ecs_os_strerror(errno));
-                    ecs_os_linc(&ecs_http_send_error_count);
-                    error = true;
-                } else if (content_length >= 0) {
-                    /* Write content */
-                    written = http_send(sock, content, content_length, 0);
-                    if (written != content_length) {
-                        ecs_err("http: failed to write HTTP response body: %s",
-                            ecs_os_strerror(errno));
-                        ecs_os_linc(&ecs_http_send_error_count);
-                        error = true;
-                    }
-                }
-
-                if (!error) {
-                    ecs_os_linc(&ecs_http_send_ok_count);
-                }
-
-                http_close(&sock);
+            if (written < 0) {
+                ecs_err("http: failed to write HTTP response: %s",
+                    ecs_os_strerror(errno));
+                ecs_os_linc(&ecs_http_send_error_count);
             } else {
-                ecs_err("http: invalid socket\n");
+                ecs_os_linc(&ecs_http_send_ok_count);
             }
 
-            ecs_os_free(content);
-            ecs_os_free(headers);
+            http_close(&r->sock);
+            ecs_os_free(r->content);
+            ecs_os_free(r->headers);
+        }
+
+        int32_t w = head;
+        ecs_os_mutex_lock(srv->lock);
+        for (i = head; i != sq->tail; ) {
+            i = (i + ECS_HTTP_SEND_QUEUE_MAX - 1) % ECS_HTTP_SEND_QUEUE_MAX;
+            if (http_socket_is_valid(sq->requests[i].sock)) {
+                w = (w + ECS_HTTP_SEND_QUEUE_MAX - 1) % ECS_HTTP_SEND_QUEUE_MAX;
+                sq->requests[w] = sq->requests[i];
+            }
+        }
+        sq->tail = w;
+        ecs_os_mutex_unlock(srv->lock);
+
+        /* Wait if no data could be sent so we don't run too fast */
+        if (idle) {
+            ecs_os_sleep(wait_ms / 1000, (wait_ms % 1000) * 1000 * 1000);
         }
     }
     return NULL;
@@ -47489,6 +47467,7 @@ static void http_send_reply(
     req->header_length = headers_length;
     req->content = content;
     req->content_length = content_length;
+    req->sent = 0;
 
     /* Take ownership of values */
     conn->sock = HTTP_SOCKET_INVALID;
@@ -47563,7 +47542,7 @@ static void http_init_connection(
     ecs_size_t remote_addr_len) 
 {
     http_sock_keep_alive(sock_conn);
-    http_sock_nonblock(sock_conn, true);
+    http_sock_nonblock(sock_conn);
 
     /* Create new connection */
     ecs_os_mutex_lock(srv->lock);

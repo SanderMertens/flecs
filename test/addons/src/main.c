@@ -542,6 +542,7 @@ void Http_slow_client_closed_after_deadline(void);
 void Http_unread_reply_closed_after_deadline(void);
 void Http_stop_closes_connection_with_pending_request(void);
 void Http_connections_over_cap_are_served(void);
+void Http_unread_reply_does_not_exhaust_send_queue(void);
 void Http_fini_in_request(void);
 
 // Testsuite 'Rest'
@@ -2831,6 +2832,10 @@ bake_test_case Http_testcases[] = {
         Http_connections_over_cap_are_served
     },
     {
+        "unread_reply_does_not_exhaust_send_queue",
+        Http_unread_reply_does_not_exhaust_send_queue
+    },
+    {
         "fini_in_request",
         Http_fini_in_request
     }
@@ -4057,7 +4062,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        29,
+        30,
         Http_testcases
     },
     {
