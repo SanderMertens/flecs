@@ -3342,7 +3342,6 @@ void Rest_query_and_from_component(void) {
     ecs_fini(world);
 }
 
-
 void Rest_command_schema_type_wo_kind_component(void) {
     ecs_world_t *world = ecs_init();
 
@@ -3428,8 +3427,6 @@ void Rest_put_component_enum_constant_w_string_value(void) {
 
     ecs_fini(world);
 }
-
-
 
 void Rest_query_row_field_dont_fragment_inherit_wildcard(void) {
     ecs_world_t *world = ecs_init();
@@ -4116,3 +4113,35 @@ void Rest_query_match_entity_w_empty_name(void) {
     ecs_fini(world);
 }
 
+void Rest_disable_module_rest_without_server(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsRest);
+
+    ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=flecs.rest.Rest", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "PUT",
+            "/component/flecs/rest?component=flecs.core.Disabled", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    test_assert(ecs_has_id(world, ecs_lookup(world, "flecs.rest"), EcsDisabled));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

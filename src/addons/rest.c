@@ -2673,27 +2673,19 @@ static void DequeueRest(ecs_iter_t *it) {
 }
 
 static void DisableRest(ecs_iter_t *it) {
-    ecs_world_t *world = it->world;
-
-    ecs_iter_t rit = ecs_each_id(world, ecs_id(EcsRest));
-
-    if (it->event == EcsOnAdd) {
-        /* REST module was disabled */
-        while (ecs_each_next(&rit)) {
-            EcsRest *rest = ecs_field(&rit, EcsRest, 0);
-            int i;
-            for (i = 0; i < rit.count; i ++) {
-                ecs_rest_ctx_t *ctx = rest[i].impl;
-                ecs_http_server_stop(ctx->srv);
+    ecs_iter_t rit = ecs_each_id(it->world, ecs_id(EcsRest));
+    while (ecs_each_next(&rit)) {
+        EcsRest *rest = ecs_field(&rit, EcsRest, 0);
+        int i;
+        for (i = 0; i < rit.count; i ++) {
+            ecs_rest_ctx_t *ctx = rest[i].impl;
+            if (!ctx) {
+                continue;
             }
-        }
-    } else if (it->event == EcsOnRemove) {
-        /* REST module was enabled */
-        while (ecs_each_next(&rit)) {
-            EcsRest *rest = ecs_field(&rit, EcsRest, 0);
-            int i;
-            for (i = 0; i < rit.count; i ++) {
-                ecs_rest_ctx_t *ctx = rest[i].impl;
+
+            if (it->event == EcsOnAdd) {
+                ecs_http_server_stop(ctx->srv);
+            } else {
                 ecs_http_server_start(ctx->srv);
             }
         }

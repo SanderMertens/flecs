@@ -716,7 +716,8 @@
                 "query_match_entity_w_empty_name",
                 "call_param_type_ctor_illegal",
                 "get_component_id_zero",
-                "query_named_dont_fragment_invalid_vars"
+                "query_named_dont_fragment_invalid_vars",
+                "disable_module_rest_without_server"
             ]
         }, {
             "id": "Metrics",

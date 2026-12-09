@@ -667,6 +667,7 @@ void Rest_query_match_entity_w_empty_name(void);
 void Rest_call_param_type_ctor_illegal(void);
 void Rest_get_component_id_zero(void);
 void Rest_query_named_dont_fragment_invalid_vars(void);
+void Rest_disable_module_rest_without_server(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3255,6 +3256,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_named_dont_fragment_invalid_vars",
         Rest_query_named_dont_fragment_invalid_vars
+    },
+    {
+        "disable_module_rest_without_server",
+        Rest_disable_module_rest_without_server
     }
 };
 
@@ -3739,7 +3744,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        122,
+        123,
         Rest_testcases
     },
     {
