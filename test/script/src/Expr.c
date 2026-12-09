@@ -15885,3 +15885,53 @@ void Expr_map_var_int_key_to_enum_key_map(void) {
     ecs_script_vars_fini(vars);
     ecs_fini(world);
 }
+
+void Expr_push_args_alias_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct R(s: string)"
+    LINE "fn f() -> string {"
+    LINE "  mut v: string[] = [\"a\", \"b\"]"
+    LINE "  v.push(v[1], v[0])"
+    LINE "  v[2] + v[3]"
+    LINE "}"
+    LINE "e { R: {f()} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t r = ecs_lookup(world, "R");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(r != 0);
+    test_assert(e != 0);
+    char **v = ecs_get_mut_id(world, e, r);
+    test_assert(v != NULL);
+    test_str(v[0], "ba");
+
+    ecs_fini(world);
+}
+
+void Expr_insert_args_alias_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct R(s: string)"
+    LINE "fn f() -> string {"
+    LINE "  mut v: string[] = [\"a\", \"b\"]"
+    LINE "  v.insert(0, v[1], v[0])"
+    LINE "  v[0] + v[1] + v[2] + v[3]"
+    LINE "}"
+    LINE "e { R: {f()} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t r = ecs_lookup(world, "R");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(r != 0);
+    test_assert(e != 0);
+    char **v = ecs_get_mut_id(world, e, r);
+    test_assert(v != NULL);
+    test_str(v[0], "baab");
+
+    ecs_fini(world);
+}
