@@ -4036,3 +4036,27 @@ void MemberTarget_scope_member_var_src_detect_changes(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void MemberTarget_invalid_member_no_parent(void) {    ecs_world_t *world = ecs_mini();
+
+    ECS_IMPORT(world, FlecsMeta);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t m = ecs_entity(world, { .name = "Mbr" });
+    ecs_set(world, m, EcsMember, { .type = ecs_id(ecs_entity_t) });
+    test_assert(ecs_has(world, m, EcsMember));
+
+    test_assert(NULL == ecs_query(world, {
+        .terms = {{ .first.id = m, .second.id = e, .src.name = "$x" }},
+        .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "Mbr($x, *)", .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "!Mbr($x, *)", .cache_kind = cache_kind }));
+    test_assert(NULL == ecs_query(world, {
+        .expr = "?Mbr($x, *)", .cache_kind = cache_kind }));
+
+    ecs_fini(world);
+}

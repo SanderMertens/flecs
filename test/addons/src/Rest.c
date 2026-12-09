@@ -3516,6 +3516,27 @@ void Rest_query_value_pair_transitive_relationship(void) {
     ecs_fini(world);
 }
 
+void Rest_query_member_term_without_struct_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run(world, NULL,
+        "e {}\n"
+        "Mbr { flecs.meta.member: {type: flecs.meta.entity} }\n", NULL) == 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/query?expr=Mbr(%24x%2C%20e)", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
