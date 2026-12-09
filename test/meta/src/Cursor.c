@@ -2535,7 +2535,6 @@ void Cursor_struct_set_2_array_w_struct_w_array_i32(void) {
     ecs_fini(world);
 }
 
-
 void Cursor_struct_member_i32(void) {
     typedef struct {
         ecs_i32_t x;
@@ -4001,7 +4000,6 @@ void Cursor_vector_struct_w_dtor_grow_shrink(void) {
 
     ecs_fini(world);
 }
-
 
 void Cursor_vector_move_primitive(void) {
     ecs_world_t *world = ecs_init();
@@ -10246,6 +10244,58 @@ void Cursor_opaque_set_uint_to_char_out_of_signed_range(void) {
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(Opaque_char), &v);
     test_int(0, ecs_meta_set_uint(&cur, 200));
     test_int((unsigned char)v.value, 200);
+
+    ecs_fini(world);
+}
+
+void Cursor_vector_elem_dtor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_DTOR_ILLEGAL
+    });
+
+    ecs_entity_t v = ecs_vector(world, { .type = t });
+
+    ecs_vec_t value = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, v, &value);
+    test_ok(ecs_meta_push(&cur));
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_int(value.count, 0);
+
+    ecs_vec_fini(NULL, &value, 4);
+
+    ecs_fini(world);
+}
+
+void Cursor_vector_elem_ctor_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ "x", ecs_id(ecs_i32_t) }}
+    });
+    ecs_set_hooks_id(world, t, &(ecs_type_hooks_t){
+        .flags = ECS_TYPE_HOOK_CTOR_ILLEGAL
+    });
+
+    ecs_entity_t v = ecs_vector(world, { .type = t });
+
+    ecs_vec_t value = {0};
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, v, &value);
+    test_ok(ecs_meta_push(&cur));
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_push(&cur));
+    test_int(value.count, 0);
+
+    ecs_vec_fini(NULL, &value, 4);
 
     ecs_fini(world);
 }
