@@ -1132,7 +1132,6 @@ void Expr_struct_result_explicit_members(void) {
     ecs_fini(world);
 }
 
-
 void Expr_struct_result_explicit_members_reverse(void) {
     ecs_world_t *world = ecs_init();
 
@@ -8723,7 +8722,6 @@ void Expr_var_member_inline_elem_member_expr(void) {
     ecs_fini(world);
 }
 
-
 void Expr_component_expr_in_object(void) {
     ecs_world_t *world = ecs_init();
 
@@ -15739,6 +15737,56 @@ void Expr_error_vector_func_w_id_arg(void) {
 
     ecs_log_set_level(-4);
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Expr_error_nested_paren_binary_chain_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 60; i ++) {
+        ecs_strbuf_appendch(&buf, '(');
+    }
+    ecs_strbuf_appendch(&buf, '1');
+    for (int i = 0; i < 60; i ++) {
+        for (int j = 0; j < 500; j ++) {
+            ecs_strbuf_appendstr(&buf, "+1");
+        }
+        ecs_strbuf_appendch(&buf, ')');
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    ecs_value_t v = {0};
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, expr, &v, NULL) == NULL);
+    ecs_log_set_level(-1);
+    ecs_os_free(expr);
+
+    ecs_fini(world);
+}
+
+void Expr_error_nested_right_operand_binary_chain_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    for (int i = 0; i < 60; i ++) {
+        ecs_strbuf_appendstr(&buf, "1+(");
+    }
+    ecs_strbuf_appendch(&buf, '1');
+    for (int i = 0; i < 60; i ++) {
+        ecs_strbuf_appendch(&buf, ')');
+        for (int j = 0; j < 400; j ++) {
+            ecs_strbuf_appendstr(&buf, "+1");
+        }
+    }
+    char *expr = ecs_strbuf_get(&buf);
+
+    ecs_value_t v = {0};
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world, expr, &v, NULL) == NULL);
+    ecs_log_set_level(-1);
+    ecs_os_free(expr);
 
     ecs_fini(world);
 }

@@ -108368,7 +108368,6 @@ static const char* flecs_script_parse_rhs(
     ecs_expr_node_t **out)
 {
     const char *last_pos = pos;
-    int16_t chain_depth = parser->chain_depth;
 
     do {
         TokenFramePush();
@@ -108596,10 +108595,8 @@ static const char* flecs_script_parse_rhs(
         TokenFramePop();
     } while (pos != last_pos);
 
-    parser->chain_depth = chain_depth;
     return pos;
 error:
-    parser->chain_depth = chain_depth;
     return NULL;
 }
 
@@ -108854,6 +108851,10 @@ const char* flecs_script_parse_expr(
             flecs_parser_errpos(parser, pos),
             "maximum expression nesting depth exceeded");
         return NULL;
+    }
+
+    if (!parser->expr_depth) {
+        parser->chain_depth = 0;
     }
 
     parser->expr_depth ++;
