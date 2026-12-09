@@ -872,7 +872,8 @@
                 "eval_module_deleted_after_parse",
                 "opaque_assign_char_out_of_signed_range",
                 "value_member_w_not_alive_entity",
-                "using_entity_deleted_between_evals"
+                "using_entity_deleted_between_evals",
+                "redeclare_struct_in_use"
             ]
         }, {
             "id": "Collection",

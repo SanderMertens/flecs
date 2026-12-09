@@ -18551,7 +18551,6 @@ void Eval_using_cleared_after_script(void) {
     ecs_fini(world);
 }
 
-
 void Eval_export_mut_var(void) {
     ecs_world_t *world = ecs_init();
 
@@ -19649,7 +19648,6 @@ void Eval_has_expr_in_if(void) {
 
     ecs_fini(world);
 }
-
 
 void Eval_const_bool_from_optional_component(void) {
     typedef struct {
@@ -21097,6 +21095,7 @@ void Eval_struct_w_64_members(void) {
 
     ecs_fini(world);
 }
+
 void Eval_enum_w_duplicate_constant_values(void) {
     ecs_world_t *world = ecs_init();
 
@@ -27177,5 +27176,25 @@ void Eval_using_entity_deleted_between_evals(void) {
     test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
 
     ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Eval_redeclare_struct_in_use(void) {
+    test_quarantine("9 Dec 2026");
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "struct S(x: f32)\n"
+        "e { S: {1} }\n"
+        "struct S(x: f32, y: f32)\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+    const EcsComponent *c = ecs_get(world, s, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, 4);
+
     ecs_fini(world);
 }
