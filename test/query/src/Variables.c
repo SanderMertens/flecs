@@ -13984,3 +13984,32 @@ void Variables_set_var_on_query_without_terms(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Variables_cond_written_var_as_src_after_optional(void) {
+    test_quarantine("9 Dec 2026");
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, ?(Rel, $y), Rel($y, $z), Foo($z)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t z_var = ecs_query_find_var(q, "z");
+    test_assert(z_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e);
+    test_uint(ecs_iter_get_var(&it, z_var), e);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
