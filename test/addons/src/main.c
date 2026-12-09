@@ -705,6 +705,7 @@ void Rest_shell_add_childof_cycle(void);
 void Rest_call_function_without_return_type(void);
 void Rest_query_member_term_non_entity_value_as_var(void);
 void Rest_put_entity_wildcard_parent(void);
+void Rest_shell_script_write_wildcard_entity(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3445,6 +3446,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_entity_wildcard_parent",
         Rest_put_entity_wildcard_parent
+    },
+    {
+        "shell_script_write_wildcard_entity",
+        Rest_shell_script_write_wildcard_entity
     }
 };
 
@@ -3929,7 +3934,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        159,
+        160,
         Rest_testcases
     },
     {

@@ -461,8 +461,11 @@ static void flecs_command_script_write(
         }
     }
 
-    ecs_script(world, { .entity = script, .code = code ? code : "" });
-    *(ecs_entity_t*)result->ptr = script;
+    if (!(*(ecs_entity_t*)result->ptr = ecs_script(
+        world, { .entity = script, .code = code ? code : "" })))
+    {
+        flecs_command_fail(ctx);
+    }
 }
 
 static void flecs_command_script_patch(
