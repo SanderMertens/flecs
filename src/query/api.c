@@ -526,20 +526,83 @@ error:
     return false;
 }
 
-static bool flecs_query_table_has_self_ids(
+static bool flecs_query_term_is_self_parent(
+    const ecs_term_t *term)
+{
+    if (term->oper != EcsAnd || !ecs_term_match_this(term)) {
+        return false;
+    }
+
+    if ((term->src.id & EcsTraverseFlags) != EcsSelf) {
+        return false;
+    }
+
+    if (term->flags_ & (EcsTermIsScope|EcsTermIsOr)) {
+        return false;
+    }
+
+    if (!ECS_IS_PAIR(term->id) || ECS_PAIR_FIRST(term->id) != EcsChildOf) {
+        return false;
+    }
+
+    return ECS_PAIR_SECOND(term->id) != 0 && !ecs_id_is_wildcard(term->id);
+}
+
+static bool flecs_query_range_has_parent(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    int32_t offset,
+    int32_t count,
+    ecs_id_t pair)
+{
+    if (table->flags & EcsTableHasChildOf) {
+        return ecs_table_get_type_index(world, table, pair) != -1;
+    }
+
+    if (!(table->flags & EcsTableHasParent)) {
+        return false;
+    }
+
+    if (!count) {
+        return true;
+    }
+
+    uint32_t parent = (uint32_t)ECS_PAIR_SECOND(pair);
+    const EcsParent *parents = ecs_table_get_column(table,
+        table->component_map[ecs_id(EcsParent)] - 1, offset);
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        if ((uint32_t)parents[i].value == parent) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_query_range_has_self_ids(
     const ecs_query_t *q,
-    const ecs_table_t *table)
+    const ecs_table_t *table,
+    int32_t offset,
+    int32_t count)
 {
     if (!flecs_table_bloom_filter_test(table, q->bloom_filter)) {
         return false;
     }
 
     const ecs_term_t *terms = q->terms;
-    int32_t i, count = q->term_count;
-    for (i = 0; i < count; i ++) {
+    int32_t i, term_count = q->term_count;
+    for (i = 0; i < term_count; i ++) {
         const ecs_term_t *term = &terms[i];
 
         if (!(term->flags_ & EcsTermIsTrivial)) {
+            if (flecs_query_term_is_self_parent(term) &&
+                !flecs_query_range_has_parent(
+                    q->world, table, offset, count, term->id))
+            {
+                return false;
+            }
+
             continue;
         }
 
@@ -574,7 +637,7 @@ bool ecs_query_has_table(
     flecs_poly_assert(q, ecs_query_t);
     ecs_check(q->flags & EcsQueryMatchThis, ECS_INVALID_PARAMETER, NULL);
 
-    if (!flecs_query_table_has_self_ids(q, table)) {
+    if (!flecs_query_range_has_self_ids(q, table, 0, 0)) {
         /* Safe, only used for statistics */
         ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
         return false;
@@ -586,6 +649,92 @@ bool ecs_query_has_table(
     return ecs_query_next(it);
 error:
     return false;
+}
+
+static bool flecs_query_term_ref_is_var(
+    const ecs_term_ref_t *ref)
+{
+    return (ref->id & EcsIsVariable) &&
+        ECS_TERM_REF_ID(ref) != EcsWildcard;
+}
+
+int flecs_query_table_match_self(
+    const ecs_query_t *q,
+    const ecs_table_t *table)
+{
+    if (!(q->flags & EcsQueryMatchThis) ||
+        (q->flags & (EcsQueryHasPred|EcsQueryHasScopes)))
+    {
+        return -1;
+    }
+
+    const ecs_world_t *world = q->world;
+    const ecs_term_t *terms = q->terms;
+    int32_t i, count = q->term_count;
+    for (i = 0; i < count; i ++) {
+        const ecs_term_t *term = &terms[i];
+        int16_t oper = term->oper;
+        if (oper == EcsOptional) {
+            continue;
+        }
+
+        if (oper != EcsAnd && oper != EcsNot) {
+            return -1;
+        }
+
+        if (!ecs_term_match_this(term) || term->trav ||
+            ((term->src.id & EcsTraverseFlags) != EcsSelf))
+        {
+            return -1;
+        }
+
+        if (term->flags_ & (EcsTermIsScope|EcsTermIsOr|EcsTermIsToggle|
+            EcsTermIsSparse|EcsTermDontFragment|EcsTermMatchDontFragment|
+            EcsTermTransitive|EcsTermReflexive|EcsTermIdInherited|
+            EcsTermIsMember|EcsTermMatchAny|EcsTermMatchAnySrc))
+        {
+            return -1;
+        }
+
+        if (flecs_query_term_ref_is_var(&term->first) ||
+            flecs_query_term_ref_is_var(&term->second))
+        {
+            return -1;
+        }
+
+        ecs_id_t id = term->id;
+        bool has;
+        if (ECS_IS_PAIR(id) && ECS_PAIR_FIRST(id) == EcsChildOf) {
+            ecs_entity_t tgt = ECS_PAIR_SECOND(id);
+            if (!tgt) {
+                return -1;
+            }
+
+            if (tgt == EcsWildcard) {
+                has = (table->flags &
+                    (EcsTableHasChildOf|EcsTableHasParent)) != 0;
+            } else if (table->flags & EcsTableHasChildOf) {
+                has = ecs_table_get_type_index(world, table, id) != -1;
+            } else if (table->flags & EcsTableHasParent) {
+                if (oper == EcsNot) {
+                    return -1;
+                }
+
+                has = true;
+            } else {
+                has = false;
+            }
+        } else {
+            ecs_component_record_t *cr = flecs_components_get(world, id);
+            has = cr && flecs_component_get_table(cr, table) != NULL;
+        }
+
+        if (has != (oper == EcsAnd)) {
+            return 0;
+        }
+    }
+
+    return 1;
 }
 
 bool ecs_query_has_range(
@@ -605,7 +754,9 @@ bool ecs_query_has_range(
         }
     }
 
-    if (!flecs_query_table_has_self_ids(q, table)) {
+    if (!flecs_query_range_has_self_ids(
+        q, table, range->offset, range->count))
+    {
         /* Safe, only used for statistics */
         ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
         return false;

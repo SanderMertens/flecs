@@ -389,6 +389,34 @@ static void flecs_query_iter_layout(
     }
 }
 
+static ecs_query_op_ctx_t* flecs_query_iter_op_ctx_alloc(
+    ecs_iter_t *it,
+    ecs_size_t size)
+{
+    if (size <= FLECS_STACK_PAGE_SIZE) {
+        return flecs_iter_alloc(it, size, ECS_ALIGNOF(ecs_query_op_ctx_t));
+    }
+
+    ecs_world_t *world = it->stage;
+    ecs_stage_t *stage = flecs_stage_from_world(&world);
+    return flecs_alloc(&stage->allocator, size);
+}
+
+static void flecs_query_iter_op_ctx_free(
+    ecs_iter_t *it,
+    ecs_query_op_ctx_t *op_ctx,
+    ecs_size_t size)
+{
+    if (size <= FLECS_STACK_PAGE_SIZE) {
+        flecs_iter_free(op_ctx, size);
+        return;
+    }
+
+    ecs_world_t *world = it->stage;
+    ecs_stage_t *stage = flecs_stage_from_world(&world);
+    flecs_free(&stage->allocator, size, op_ctx);
+}
+
 static void flecs_query_iter_alloc(
     ecs_iter_t *it,
     const ecs_query_impl_t *impl)
@@ -447,8 +475,7 @@ static void flecs_query_iter_alloc(
     if (l.op_ctx) {
         ecs_query_op_ctx_t *op_ctx;
         if (l.op_ctx_split) {
-            op_ctx = flecs_iter_alloc(it, l.op_ctx_size,
-                ECS_ALIGNOF(ecs_query_op_ctx_t));
+            op_ctx = flecs_query_iter_op_ctx_alloc(it, l.op_ctx_size);
         } else {
             op_ctx = (ecs_query_op_ctx_t*)(void*)(buf + l.op_ctx_offset);
         }
@@ -721,7 +748,7 @@ static void flecs_query_iter_fini(
         ecs_query_iter_layout_t l;
         flecs_query_iter_layout(flecs_query_impl(q), &l);
         ecs_assert(l.op_ctx_split, ECS_INTERNAL_ERROR, NULL);
-        flecs_iter_free(qit->op_ctx, l.op_ctx_size);
+        flecs_query_iter_op_ctx_free(it, qit->op_ctx, l.op_ctx_size);
         flecs_iter_free(qit->written, l.total);
     }
 

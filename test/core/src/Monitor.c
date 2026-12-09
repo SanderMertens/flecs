@@ -1313,3 +1313,409 @@ void Monitor_not_only_w_run_bypass_query(void) {
 
     ecs_fini(world);
 }
+
+void Monitor_childof_not_add_remove_not(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t other = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w_pair(world, EcsChildOf, parent);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_entity_t u = ecs_new_w_pair(world, EcsChildOf, other);
+    ecs_add(world, u, Tag);
+    ecs_remove(world, u, Tag);
+    ecs_entity_t r = ecs_new(world);
+    ecs_add(world, r, Tag);
+    ecs_remove(world, r, Tag);
+    test_int(ctx.count, 1);
+
+    ecs_add(world, e, Tag);
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 3);
+    test_uint(ctx.events[2], EcsOnAdd);
+    test_uint(ctx.entities[2], e);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_add_remove_not_nonfragmenting(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t other = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w_parent(world, parent, NULL);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_entity_t u = ecs_new_w_parent(world, other, NULL);
+    ecs_add(world, u, Tag);
+    ecs_remove(world, u, Tag);
+    test_int(ctx.count, 1);
+
+    ecs_add(world, e, Tag);
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 3);
+    test_uint(ctx.events[2], EcsOnAdd);
+    test_uint(ctx.entities[2], e);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_sibling_nonfragmenting(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t other = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t u = ecs_new_w_parent(world, other, NULL);
+    ecs_entity_t e1 = ecs_new_w_parent(world, parent, NULL);
+    ecs_entity_t e2 = ecs_new_w_parent(world, parent, NULL);
+    test_int(ctx.count, 2);
+    test_uint(ctx.entities[0], e1);
+    test_uint(ctx.entities[1], e2);
+
+    ecs_add(world, u, Tag);
+    test_int(ctx.count, 2);
+
+    ecs_add(world, e2, Tag);
+    test_int(ctx.count, 3);
+    test_uint(ctx.events[2], EcsOnRemove);
+    test_uint(ctx.entities[2], e2);
+
+    ecs_add(world, e1, Tag);
+    test_int(ctx.count, 4);
+    test_uint(ctx.events[3], EcsOnRemove);
+    test_uint(ctx.entities[3], e1);
+
+    ecs_remove(world, u, Tag);
+    test_int(ctx.count, 4);
+
+    ecs_remove(world, e1, Tag);
+    test_int(ctx.count, 5);
+    test_uint(ctx.events[4], EcsOnAdd);
+    test_uint(ctx.entities[4], e1);
+
+    ecs_remove(world, e2, Tag);
+    test_int(ctx.count, 6);
+    test_uint(ctx.events[5], EcsOnAdd);
+    test_uint(ctx.entities[5], e2);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_reparent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t other = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w_pair(world, EcsChildOf, other);
+    test_int(ctx.count, 0);
+
+    ecs_add_pair(world, e, EcsChildOf, parent);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_add_pair(world, e, EcsChildOf, other);
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_add(world, e, Tag);
+    ecs_add_pair(world, e, EcsChildOf, parent);
+    test_int(ctx.count, 2);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 3);
+    test_uint(ctx.events[2], EcsOnAdd);
+    test_uint(ctx.entities[2], e);
+
+    ecs_add(world, e, Tag);
+    test_int(ctx.count, 4);
+    test_uint(ctx.events[3], EcsOnRemove);
+    test_uint(ctx.entities[3], e);
+
+    ecs_add_pair(world, e, EcsChildOf, other);
+    test_int(ctx.count, 4);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_reparent_nonfragmenting(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t other = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w_parent(world, other, NULL);
+    test_int(ctx.count, 0);
+
+    ecs_set(world, e, EcsParent, {parent});
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_set(world, e, EcsParent, {other});
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_add(world, e, Tag);
+    ecs_set(world, e, EcsParent, {parent});
+    test_int(ctx.count, 2);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 3);
+    test_uint(ctx.events[2], EcsOnAdd);
+    test_uint(ctx.entities[2], e);
+
+    ecs_add(world, e, Tag);
+    test_int(ctx.count, 4);
+    test_uint(ctx.events[3], EcsOnRemove);
+    test_uint(ctx.entities[3], e);
+
+    ecs_set(world, e, EcsParent, {other});
+    test_int(ctx.count, 4);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_new_w_not(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_table_t *table = ecs_table_add_id(
+        world, NULL, ecs_pair(EcsChildOf, parent));
+    table = ecs_table_add_id(world, table, Tag);
+    ecs_entity_t e = ecs_new_w_table(world, table);
+    test_assert(ecs_has(world, e, Tag));
+    test_int(ctx.count, 0);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_entity_t e2 = ecs_new_w_pair(world, EcsChildOf, parent);
+    test_int(ctx.count, 2);
+
+    ecs_add(world, e2, Tag);
+    test_int(ctx.count, 3);
+
+    ecs_delete(world, e2);
+    test_int(ctx.count, 3);
+
+    ecs_delete(world, e1);
+    test_int(ctx.count, 4);
+    test_uint(ctx.events[3], EcsOnRemove);
+    test_uint(ctx.entities[3], e1);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_not_delete_nonfragmenting(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e1 = ecs_new_w_parent(world, parent, NULL);
+    ecs_entity_t e2 = ecs_new_w_parent(world, parent, NULL);
+    test_int(ctx.count, 2);
+
+    ecs_add(world, e2, Tag);
+    test_int(ctx.count, 3);
+
+    ecs_delete(world, e2);
+    test_int(ctx.count, 3);
+
+    ecs_delete(world, e1);
+    test_int(ctx.count, 4);
+    test_uint(ctx.events[3], EcsOnRemove);
+    test_uint(ctx.entities[3], e1);
+
+    ecs_fini(world);
+}
+
+void Monitor_childof_component_not_nonfragmenting(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t other = ecs_new(world);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_pair(EcsChildOf, parent) },
+            { .id = ecs_id(Position) },
+            { .id = Tag, .oper = EcsNot }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w_parent(world, parent, NULL);
+    ecs_entity_t u = ecs_new_w_parent(world, other, NULL);
+    ecs_set(world, u, Position, {1, 2});
+    ecs_add(world, u, Tag);
+    test_int(ctx.count, 0);
+
+    ecs_add(world, e, Tag);
+    test_int(ctx.count, 0);
+
+    ecs_set(world, e, Position, {1, 2});
+    test_int(ctx.count, 0);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_remove(world, e, Position);
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_add(world, e, Tag);
+    ecs_set(world, e, Position, {3, 4});
+    test_int(ctx.count, 2);
+
+    ecs_remove(world, e, Tag);
+    test_int(ctx.count, 3);
+    test_uint(ctx.events[2], EcsOnAdd);
+    test_uint(ctx.entities[2], e);
+
+    ecs_fini(world);
+}

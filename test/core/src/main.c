@@ -2844,6 +2844,15 @@ void Monitor_delete_pair_target_in_use(void);
 void Monitor_dont_keep_alive_delete_pair_target(void);
 void Monitor_dont_keep_alive_single_term_delete_target(void);
 void Monitor_not_only_w_run_bypass_query(void);
+void Monitor_childof_not_add_remove_not(void);
+void Monitor_childof_not_add_remove_not_nonfragmenting(void);
+void Monitor_childof_not_sibling_nonfragmenting(void);
+void Monitor_childof_not_reparent(void);
+void Monitor_childof_not_reparent_nonfragmenting(void);
+void Monitor_childof_not_new_w_not(void);
+void Monitor_childof_not_delete(void);
+void Monitor_childof_not_delete_nonfragmenting(void);
+void Monitor_childof_component_not_nonfragmenting(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -14982,6 +14991,42 @@ bake_test_case Monitor_testcases[] = {
     {
         "not_only_w_run_bypass_query",
         Monitor_not_only_w_run_bypass_query
+    },
+    {
+        "childof_not_add_remove_not",
+        Monitor_childof_not_add_remove_not
+    },
+    {
+        "childof_not_add_remove_not_nonfragmenting",
+        Monitor_childof_not_add_remove_not_nonfragmenting
+    },
+    {
+        "childof_not_sibling_nonfragmenting",
+        Monitor_childof_not_sibling_nonfragmenting
+    },
+    {
+        "childof_not_reparent",
+        Monitor_childof_not_reparent
+    },
+    {
+        "childof_not_reparent_nonfragmenting",
+        Monitor_childof_not_reparent_nonfragmenting
+    },
+    {
+        "childof_not_new_w_not",
+        Monitor_childof_not_new_w_not
+    },
+    {
+        "childof_not_delete",
+        Monitor_childof_not_delete
+    },
+    {
+        "childof_not_delete_nonfragmenting",
+        Monitor_childof_not_delete_nonfragmenting
+    },
+    {
+        "childof_component_not_nonfragmenting",
+        Monitor_childof_component_not_nonfragmenting
     }
 };
 
@@ -19154,7 +19199,7 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        35,
+        44,
         Monitor_testcases
     },
     {

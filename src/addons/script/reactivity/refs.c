@@ -820,6 +820,292 @@ static ecs_entity_t flecs_script_create_ref_observer(
         ref->is_resolve ? 0 : ref->input, name);
 }
 
+typedef struct ecs_script_ref_sub_t {
+    ecs_entity_t instance;
+    uint64_t input;
+    int32_t count;
+} ecs_script_ref_sub_t;
+
+typedef struct ecs_script_ref_shared_t {
+    ecs_entity_t script;
+    ecs_id_t component;
+    ecs_map_t entities;
+    int32_t count;
+    bool is_has;
+} ecs_script_ref_shared_t;
+
+#define FLECS_SCRIPT_REF_SUBS_LOCAL (8)
+
+void flecs_script_ref_index_free(
+    ecs_script_ref_index_t *index)
+{
+    if (!index) {
+        return;
+    }
+
+    ecs_map_fini(&index->has);
+    ecs_map_fini(&index->set);
+    ecs_os_free(index);
+}
+
+static void flecs_script_ref_shared_free(
+    void *ptr)
+{
+    ecs_script_ref_shared_t *shared = ptr;
+    ecs_map_iter_t it = ecs_map_iter(&shared->entities);
+    while (ecs_map_next(&it)) {
+        ecs_vec_t *subs = ecs_map_ptr(&it);
+        ecs_vec_fini_t(NULL, subs, ecs_script_ref_sub_t);
+        ecs_os_free(subs);
+    }
+
+    ecs_map_fini(&shared->entities);
+    ecs_os_free(shared);
+}
+
+static void flecs_script_ref_shared_on_event(
+    ecs_iter_t *it)
+{
+    ecs_script_ref_shared_t *shared = it->ctx;
+    if (!it->entities) {
+        return;
+    }
+
+    ecs_script_ref_sub_t local[FLECS_SCRIPT_REF_SUBS_LOCAL];
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        const ecs_vec_t *subs = ecs_map_get_deref(
+            &shared->entities, ecs_vec_t, it->entities[i]);
+        int32_t j, count = subs ? ecs_vec_count(subs) : 0;
+        if (!count) {
+            continue;
+        }
+
+        ecs_script_ref_sub_t *elems = local;
+        if (count > FLECS_SCRIPT_REF_SUBS_LOCAL) {
+            elems = ecs_os_malloc_n(ecs_script_ref_sub_t, count);
+        }
+
+        ecs_os_memcpy_n(elems, ecs_vec_first(subs),
+            ecs_script_ref_sub_t, count);
+
+        ecs_entity_t script = shared->script;
+        for (j = 0; j < count; j ++) {
+            flecs_script_ref_dispatch(it->world, it->stage, script,
+                elems[j].instance, elems[j].input, 0);
+        }
+
+        if (elems != local) {
+            ecs_os_free(elems);
+        }
+    }
+}
+
+static ecs_script_ref_index_t* flecs_script_ref_index_get(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    bool ensure)
+{
+    if (!script || !ecs_is_alive(world, script)) {
+        return NULL;
+    }
+
+    EcsScript *s = ecs_get_mut(world, script, EcsScript);
+    if (!s) {
+        return NULL;
+    }
+
+    ecs_script_ref_index_t **ptr;
+    if (s->template_) {
+        ptr = &s->template_->dyn_index;
+    } else if (s->script && flecs_script_impl(s->script)->entity == script) {
+        ptr = &flecs_script_impl(s->script)->dyn_index;
+    } else {
+        return NULL;
+    }
+
+    if (!ptr[0] && ensure) {
+        ptr[0] = ecs_os_calloc_t(ecs_script_ref_index_t);
+        ecs_map_init(&ptr[0]->has, NULL);
+        ecs_map_init(&ptr[0]->set, NULL);
+    }
+
+    return ptr[0];
+}
+
+static ecs_script_ref_shared_t* flecs_script_ref_shared_get(
+    const ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t observer,
+    ecs_id_t component,
+    bool is_has)
+{
+    if (!observer || !ecs_is_alive(world, observer)) {
+        return NULL;
+    }
+
+    const ecs_observer_t *o = ecs_observer_get(world, observer);
+    if (!o || o->callback != flecs_script_ref_shared_on_event) {
+        return NULL;
+    }
+
+    ecs_script_ref_shared_t *shared = o->ctx;
+    if (shared->script != script || shared->component != component ||
+        shared->is_has != is_has)
+    {
+        return NULL;
+    }
+
+    return shared;
+}
+
+static ecs_entity_t flecs_script_ref_shared_acquire(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    const ecs_script_ref_t *ref)
+{
+    ecs_script_ref_index_t *index = flecs_script_ref_index_get(
+        world, script, true);
+    if (!index) {
+        return 0;
+    }
+
+    ecs_map_t *map = ref->is_has ? &index->has : &index->set;
+    ecs_map_val_t *existing = ecs_map_get(map, ref->component);
+    ecs_entity_t observer = existing ? (ecs_entity_t)existing[0] : 0;
+    ecs_script_ref_shared_t *shared = flecs_script_ref_shared_get(
+        world, script, observer, ref->component, ref->is_has);
+
+    if (!shared) {
+        shared = ecs_os_calloc_t(ecs_script_ref_shared_t);
+        shared->script = script;
+        shared->component = ref->component;
+        shared->is_has = ref->is_has;
+        ecs_map_init(&shared->entities, NULL);
+
+        ecs_observer_desc_t desc = {
+            .query.flags = EcsQueryDontKeepAlive,
+            .callback = flecs_script_ref_shared_on_event,
+            .ctx = shared,
+            .ctx_free = flecs_script_ref_shared_free
+        };
+
+        desc.query.terms[0].id = ref->component;
+        if (ref->is_has) {
+            desc.events[0] = EcsOnAdd;
+            desc.events[1] = EcsOnRemove;
+        } else {
+            desc.events[0] = EcsOnSet;
+        }
+
+        ecs_entity_t prev_scope = ecs_set_scope(world, script);
+        observer = ecs_observer_init(world, &desc);
+        ecs_set_scope(world, prev_scope);
+
+        if (!observer) {
+            flecs_script_ref_shared_free(shared);
+            return 0;
+        }
+
+        index = flecs_script_ref_index_get(world, script, true);
+        map = ref->is_has ? &index->has : &index->set;
+        ecs_map_ensure(map, ref->component)[0] = observer;
+    }
+
+    ecs_vec_t *subs = ecs_map_ensure_alloc_t(
+        &shared->entities, ecs_vec_t, ref->entity);
+    ecs_vec_init_if_t(subs, ecs_script_ref_sub_t);
+    ecs_script_ref_sub_t *elems = ecs_vec_first(subs);
+    int32_t i, count = ecs_vec_count(subs);
+    for (i = 0; i < count; i ++) {
+        if (elems[i].instance == instance && elems[i].input == ref->input) {
+            break;
+        }
+    }
+
+    if (i == count) {
+        ecs_vec_append_t(NULL, subs, ecs_script_ref_sub_t)[0] =
+            (ecs_script_ref_sub_t){
+                .instance = instance,
+                .input = ref->input
+            };
+        elems = ecs_vec_first(subs);
+    }
+
+    elems[i].count ++;
+    shared->count ++;
+
+    return observer;
+}
+
+static void flecs_script_ref_shared_release(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    const ecs_script_ref_t *ref)
+{
+    ecs_script_ref_shared_t *shared = flecs_script_ref_shared_get(
+        world, script, ref->observer, ref->component, ref->is_has);
+    if (!shared) {
+        return;
+    }
+
+    ecs_vec_t *subs = ecs_map_get_deref(
+        &shared->entities, ecs_vec_t, ref->entity);
+    if (subs) {
+        ecs_script_ref_sub_t *elems = ecs_vec_first(subs);
+        int32_t i, count = ecs_vec_count(subs);
+        for (i = 0; i < count; i ++) {
+            if (elems[i].instance == instance &&
+                elems[i].input == ref->input)
+            {
+                shared->count --;
+                if (!(-- elems[i].count)) {
+                    ecs_vec_remove_t(subs, ecs_script_ref_sub_t, i);
+                }
+                break;
+            }
+        }
+
+        if (!ecs_vec_count(subs)) {
+            ecs_vec_fini_t(NULL, subs, ecs_script_ref_sub_t);
+            ecs_map_remove_free(&shared->entities, ref->entity);
+        }
+    }
+
+    if (!shared->count) {
+        ecs_script_ref_index_t *index = flecs_script_ref_index_get(
+            world, script, false);
+        if (index) {
+            ecs_map_t *map = ref->is_has ? &index->has : &index->set;
+            ecs_map_val_t *existing = ecs_map_get(map, ref->component);
+            if (existing && (ecs_entity_t)existing[0] == ref->observer) {
+                ecs_map_remove(map, ref->component);
+            }
+        }
+
+        ecs_delete(world, ref->observer);
+    }
+}
+
+static void flecs_script_ref_observer_release(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    const ecs_script_ref_t *ref)
+{
+    if (!ref->observer) {
+        return;
+    }
+
+    if (ref->is_shared) {
+        flecs_script_ref_shared_release(world, script, instance, ref);
+    } else if (ecs_is_alive(world, ref->observer)) {
+        ecs_delete(world, ref->observer);
+    }
+}
+
 ecs_entity_t flecs_script_query_observer_init(
     ecs_world_t *world,
     ecs_entity_t script,
@@ -843,7 +1129,8 @@ static void flecs_script_update_ref_observers(
     ecs_entity_t script,
     ecs_entity_t instance,
     ecs_vec_t *refs,
-    ecs_vec_t *observers)
+    ecs_vec_t *observers,
+    bool share)
 {
     ecs_vec_init_if_t(observers, ecs_script_ref_t);
     ecs_script_ref_t *new_refs = ecs_vec_first(refs);
@@ -852,12 +1139,14 @@ static void flecs_script_update_ref_observers(
     for (i = 0; i < new_count; i ++) {
         ecs_script_ref_t value = new_refs[i];
         value.name = value.is_resolve ? value.name : NULL;
+        value.is_shared = share && value.entity && !value.is_resolve;
         ecs_script_ref_t *old_refs = ecs_vec_first(observers);
         int32_t j, old_count = ecs_vec_count(observers);
         for (j = i; j < old_count; j ++) {
             if (old_refs[j].observer &&
                 old_refs[j].input == value.input &&
                 old_refs[j].is_resolve == value.is_resolve &&
+                old_refs[j].is_shared == value.is_shared &&
                 flecs_script_ref_matches(&old_refs[j], &value))
             {
                 break;
@@ -865,8 +1154,16 @@ static void flecs_script_update_ref_observers(
         }
 
         if (j == old_count) {
-            value.observer = flecs_script_create_ref_observer(
-                world, script, instance, &value);
+            if (value.is_shared) {
+                value.observer = flecs_script_ref_shared_acquire(
+                    world, script, instance, &value);
+                value.is_shared = value.observer != 0;
+            }
+
+            if (!value.is_shared) {
+                value.observer = flecs_script_create_ref_observer(
+                    world, script, instance, &value);
+            }
 
             value.name = value.name ? ecs_os_strdup(value.name) : NULL;
             ecs_vec_append_t(NULL, observers, ecs_script_ref_t)[0] = value;
@@ -881,9 +1178,7 @@ static void flecs_script_update_ref_observers(
     ecs_script_ref_t *old_refs = ecs_vec_first(observers);
     int32_t old_count = ecs_vec_count(observers);
     for (i = new_count; i < old_count; i ++) {
-        if (old_refs[i].observer) {
-            ecs_delete(world, old_refs[i].observer);
-        }
+        flecs_script_ref_observer_release(world, script, instance, &old_refs[i]);
 
         if (old_refs[i].is_resolve) {
             ecs_os_free(ECS_CONST_CAST(char*, old_refs[i].name));
@@ -900,7 +1195,7 @@ void flecs_script_observe_refs(
     ecs_vec_t *observers)
 {
     flecs_script_ref_observers_clear(world, observers);
-    flecs_script_update_ref_observers(world, script, 0, refs, observers);
+    flecs_script_update_ref_observers(world, script, 0, refs, observers, false);
 }
 
 void flecs_script_record_dyn_ref(
@@ -972,7 +1267,7 @@ void flecs_script_update_dyn_observers(
     }
 
     flecs_script_update_ref_observers(
-        world, script, instance, &refs, observers);
+        world, script, instance, &refs, observers, true);
 
     ecs_vec_fini_t(NULL, &refs, ecs_script_ref_t);
 }
@@ -1061,7 +1356,7 @@ void flecs_script_update_resolve_observers(
     }
 
     flecs_script_update_ref_observers(
-        world, script, 0, &resolve_refs, observers);
+        world, script, 0, &resolve_refs, observers, false);
 
     ecs_vec_fini_t(NULL, &resolve_refs, ecs_script_ref_t);
 }
@@ -1080,20 +1375,27 @@ void flecs_script_ref_observers_fini(
     ecs_vec_fini_t(NULL, observers, ecs_script_ref_t);
 }
 
-void flecs_script_ref_observers_clear(
+void flecs_script_dyn_observers_clear(
     ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
     ecs_vec_t *observers)
 {
     int32_t i, count = ecs_vec_count(observers);
     ecs_script_ref_t *refs = ecs_vec_first(observers);
     for (i = 0; i < count; i ++) {
-        if (refs[i].observer && ecs_is_alive(world, refs[i].observer)) {
-            ecs_delete(world, refs[i].observer);
-        }
+        flecs_script_ref_observer_release(world, script, instance, &refs[i]);
     }
 
     flecs_script_ref_observers_fini(observers);
     ecs_vec_init_t(NULL, observers, ecs_script_ref_t, 0);
+}
+
+void flecs_script_ref_observers_clear(
+    ecs_world_t *world,
+    ecs_vec_t *observers)
+{
+    flecs_script_dyn_observers_clear(world, 0, 0, observers);
 }
 
 void flecs_script_refs_import(

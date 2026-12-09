@@ -128,6 +128,7 @@ struct ecs_script_impl_t {
     ecs_vec_t script_deps;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
     ecs_script_ir_t *ir;
+    struct ecs_script_ref_index_t *dyn_index;
     ecs_map_t entity_index;
     int32_t entity_index_visit;
     bool entity_index_valid;

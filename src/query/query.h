@@ -46,6 +46,10 @@ int flecs_query_trivial_has_range(
     int32_t offset,
     int32_t count);
 
+int flecs_query_table_match_self(
+    const ecs_query_t *q,
+    const ecs_table_t *table);
+
 /* Internal function for initializing an iterator after vars are constrained */
 void flecs_query_iter_constrain(
     ecs_iter_t *it);

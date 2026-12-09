@@ -64,6 +64,8 @@ struct ecs_script_template_t {
 
     ecs_vec_t owned_ids;
 
+    struct ecs_script_ref_index_t *dyn_index;
+
     uint64_t async_input;
     int32_t symbol_offset;
     int32_t symbol_count;

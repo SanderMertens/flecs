@@ -314,6 +314,8 @@ void ecs_script_free(
             "script freed while tasks are still alive");
         flecs_script_ir_free(impl->ir);
         impl->ir = NULL;
+        flecs_script_ref_index_free(impl->dyn_index);
+        impl->dyn_index = NULL;
         flecs_script_edit_cache_fini(impl);
         flecs_script_visit_free(script);
         flecs_expr_visit_free(script, impl->expr);
@@ -461,10 +463,15 @@ static int flecs_script_update_parse(
     ecs_os_free(s->error);
     s->error = NULL;
 
+    ecs_script_ref_index_t *dyn_index = NULL;
     if (s->script) {
+        ecs_script_impl_t *prev = flecs_script_impl(s->script);
+        if (prev->entity == e) {
+            dyn_index = prev->dyn_index;
+            prev->dyn_index = NULL;
+        }
 #ifdef FLECS_SCRIPT_ASYNC
-        flecs_script_async_tasks_free(
-            &flecs_script_impl(s->script)->async_tasks);
+        flecs_script_async_tasks_free(&prev->async_tasks);
 #endif
         ecs_script_free(s->script);
     }
@@ -476,15 +483,23 @@ static int flecs_script_update_parse(
 
     s->script = parsed;
     if (!parsed) {
+        flecs_script_ref_index_free(dyn_index);
         if (!instance) {
             flecs_script_ref_observers_clear(world, &s->observers);
-            flecs_script_ref_observers_clear(world, &s->dyn_observers);
+            flecs_script_dyn_observers_clear(world, e, 0, &s->dyn_observers);
         }
 
         return -1;
     }
 
-    flecs_script_impl(parsed)->entity = e;
+    ecs_script_impl_t *impl = flecs_script_impl(parsed);
+    impl->entity = e;
+    if (!impl->dyn_index) {
+        impl->dyn_index = dyn_index;
+    } else {
+        flecs_script_ref_index_free(dyn_index);
+    }
+
     return 0;
 }
 
@@ -515,7 +530,7 @@ static void flecs_script_update_error(
         flecs_script_update_resolve_observers(world, e,
             flecs_script_impl(parsed), &s->observers);
         s = ecs_ensure(world, e, EcsScript);
-        flecs_script_ref_observers_clear(world, &s->dyn_observers);
+        flecs_script_dyn_observers_clear(world, e, 0, &s->dyn_observers);
         s = ecs_ensure(world, e, EcsScript);
     }
 

@@ -14,7 +14,13 @@ typedef struct ecs_script_ref_t {
     uint64_t input;
     bool is_has;
     bool is_resolve;
+    bool is_shared;
 } ecs_script_ref_t;
+
+typedef struct ecs_script_ref_index_t {
+    ecs_map_t has;
+    ecs_map_t set;
+} ecs_script_ref_index_t;
 
 typedef struct ecs_script_ref_ctx_t {
     ecs_entity_t script;
@@ -81,6 +87,15 @@ void flecs_script_ref_observers_fini(
 void flecs_script_ref_observers_clear(
     ecs_world_t *world,
     ecs_vec_t *observers);
+
+void flecs_script_dyn_observers_clear(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    ecs_vec_t *observers);
+
+void flecs_script_ref_index_free(
+    ecs_script_ref_index_t *index);
 
 void flecs_script_ref_enqueue(
     ecs_world_t *world,

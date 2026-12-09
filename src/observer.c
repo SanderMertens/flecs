@@ -742,24 +742,33 @@ static void flecs_multi_observer_invoke_intern(
 
     bool match;
     if (is_not) {
-        ecs_table_range_t range = { .table = table };
-        match = flecs_observer_query_has_range(
-            o->query, &range, term, it->event_id, &user_it);
-        if (match) {
-            /* The target table matches but the entity hasn't moved to it yet. 
-             * Now match the not_query, which will populate the iterator with
-             * data from the table the entity is still stored in. This can fail
-             * when other ids changed in the same move or a term is matched per
-             * entity, in which case the observer isn't invoked for this event. */
-            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
-            ecs_iter_fini(&user_it);
-            ecs_table_range_t prev_range = {
-                .table = prev_table,
-                .offset = it->offset,
-                .count = it->count
-            };
+        ecs_table_range_t prev_range = {
+            .table = prev_table,
+            .offset = it->offset,
+            .count = it->count
+        };
+
+        int table_match = flecs_query_table_match_self(o->query, table);
+        if (table_match == -1) {
+            ecs_table_range_t range = { .table = table };
+            match = flecs_observer_query_has_range(
+                o->query, &range, term, it->event_id, &user_it);
+            if (match) {
+                /* The target table matches but the entity hasn't moved to it yet.
+                 * Now match the not_query, which will populate the iterator with
+                 * data from the table the entity is still stored in. This can fail
+                 * when other ids changed in the same move or a term is matched per
+                 * entity, in which case the observer isn't invoked for this event. */
+                user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
+                ecs_iter_fini(&user_it);
+                match = flecs_observer_query_has_range(
+                    impl->not_query, &prev_range, term, it->event_id, &user_it);
+            }
+        } else if (table_match) {
             match = flecs_observer_query_has_range(
                 impl->not_query, &prev_range, term, it->event_id, &user_it);
+        } else {
+            match = false;
         }
     } else {
         int trivial = -1;

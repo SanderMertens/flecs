@@ -3910,7 +3910,20 @@
                 "reactive_function_call_in_template",
                 "reactive_function_call_in_for",
                 "reactive_function_call_in_async_not_tracked",
-                "instance_updates_after_parent_instance"
+                "instance_updates_after_parent_instance",
+                "dyn_has_reads_same_entity",
+                "dyn_has_and_value_reads_same_entity",
+                "dyn_reads_share_observers",
+                "dyn_reads_instance_delete_releases_observers",
+                "dyn_reads_script_delete_releases_observers",
+                "dyn_reads_prop_retarget",
+                "dyn_reads_observed_entity_deleted",
+                "dyn_has_read_inherited",
+                "dyn_has_read_pair_wildcard_shared",
+                "dyn_reads_template_delete_removes_observers",
+                "dyn_reads_template_redefine",
+                "dyn_reads_script_update_error",
+                "dyn_reads_two_templates_same_entity"
             ]
         }, {
             "id": "ConstVar",

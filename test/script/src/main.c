@@ -3809,6 +3809,19 @@ void Reactivity_reactive_function_call_in_template(void);
 void Reactivity_reactive_function_call_in_for(void);
 void Reactivity_reactive_function_call_in_async_not_tracked(void);
 void Reactivity_instance_updates_after_parent_instance(void);
+void Reactivity_dyn_has_reads_same_entity(void);
+void Reactivity_dyn_has_and_value_reads_same_entity(void);
+void Reactivity_dyn_reads_share_observers(void);
+void Reactivity_dyn_reads_instance_delete_releases_observers(void);
+void Reactivity_dyn_reads_script_delete_releases_observers(void);
+void Reactivity_dyn_reads_prop_retarget(void);
+void Reactivity_dyn_reads_observed_entity_deleted(void);
+void Reactivity_dyn_has_read_inherited(void);
+void Reactivity_dyn_has_read_pair_wildcard_shared(void);
+void Reactivity_dyn_reads_template_delete_removes_observers(void);
+void Reactivity_dyn_reads_template_redefine(void);
+void Reactivity_dyn_reads_script_update_error(void);
+void Reactivity_dyn_reads_two_templates_same_entity(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20098,6 +20111,58 @@ bake_test_case Reactivity_testcases[] = {
     {
         "instance_updates_after_parent_instance",
         Reactivity_instance_updates_after_parent_instance
+    },
+    {
+        "dyn_has_reads_same_entity",
+        Reactivity_dyn_has_reads_same_entity
+    },
+    {
+        "dyn_has_and_value_reads_same_entity",
+        Reactivity_dyn_has_and_value_reads_same_entity
+    },
+    {
+        "dyn_reads_share_observers",
+        Reactivity_dyn_reads_share_observers
+    },
+    {
+        "dyn_reads_instance_delete_releases_observers",
+        Reactivity_dyn_reads_instance_delete_releases_observers
+    },
+    {
+        "dyn_reads_script_delete_releases_observers",
+        Reactivity_dyn_reads_script_delete_releases_observers
+    },
+    {
+        "dyn_reads_prop_retarget",
+        Reactivity_dyn_reads_prop_retarget
+    },
+    {
+        "dyn_reads_observed_entity_deleted",
+        Reactivity_dyn_reads_observed_entity_deleted
+    },
+    {
+        "dyn_has_read_inherited",
+        Reactivity_dyn_has_read_inherited
+    },
+    {
+        "dyn_has_read_pair_wildcard_shared",
+        Reactivity_dyn_has_read_pair_wildcard_shared
+    },
+    {
+        "dyn_reads_template_delete_removes_observers",
+        Reactivity_dyn_reads_template_delete_removes_observers
+    },
+    {
+        "dyn_reads_template_redefine",
+        Reactivity_dyn_reads_template_redefine
+    },
+    {
+        "dyn_reads_script_update_error",
+        Reactivity_dyn_reads_script_update_error
+    },
+    {
+        "dyn_reads_two_templates_same_entity",
+        Reactivity_dyn_reads_two_templates_same_entity
     }
 };
 
@@ -25342,7 +25407,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        284,
+        297,
         Reactivity_testcases,
         1,
         Reactivity_params

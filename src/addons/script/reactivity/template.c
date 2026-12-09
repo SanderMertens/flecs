@@ -584,10 +584,13 @@ static void flecs_script_template_root_on_remove(
     ecs_world_t *world = it->stage;
     EcsScriptTemplateRoot *roots = ecs_field_w_size(
         it, sizeof(EcsScriptTemplateRoot), 0);
+    ecs_entity_t template_entity = ecs_pair_second(
+        it->world, ecs_field_id(it, 0));
 
     int32_t i;
     for (i = 0; i < it->count; i ++) {
-        flecs_script_ref_observers_clear(world, &roots[i].observers);
+        flecs_script_dyn_observers_clear(world, template_entity,
+            it->entities[i], &roots[i].observers);
         flecs_script_query_slots_clear(&roots[i].state.query_slots);
     }
 }
@@ -2248,6 +2251,7 @@ void flecs_script_template_fini(
     ecs_vec_fini_t(NULL, &template->capture_input,
         ecs_script_template_capture_t);
     ecs_script_vars_fini(template->vars);
+    flecs_script_ref_index_free(template->dyn_index);
     flecs_free_t(a, ecs_script_template_t, template);
 }
 
@@ -2390,6 +2394,8 @@ int flecs_script_eval_template(
         if (script->template_) {
             template->refcount = script->template_->refcount;
             template->generation = script->template_->generation + 1;
+            template->dyn_index = script->template_->dyn_index;
+            script->template_->dyn_index = NULL;
             flecs_script_ref_observers_clear(v->world, &script->observers);
             flecs_script_template_fini(
                 flecs_script_impl(script->script), script->template_);
