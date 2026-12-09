@@ -641,6 +641,7 @@ void Rest_query_or_component_then_tag(void);
 void Rest_shell_input_state_removed(void);
 void Rest_query_and_from_component(void);
 void Rest_command_schema_type_wo_kind_component(void);
+void Rest_put_component_enum_constant_w_string_value(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3125,6 +3126,10 @@ bake_test_case Rest_testcases[] = {
     {
         "command_schema_type_wo_kind_component",
         Rest_command_schema_type_wo_kind_component
+    },
+    {
+        "put_component_enum_constant_w_string_value",
+        Rest_put_component_enum_constant_w_string_value
     }
 };
 
@@ -3609,7 +3614,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        96,
+        97,
         Rest_testcases
     },
     {

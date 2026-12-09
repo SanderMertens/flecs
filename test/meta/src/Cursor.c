@@ -10013,3 +10013,48 @@ void Cursor_set_float_out_of_range_64bit(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_set_string_enum_constant_w_string_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum(world, {
+        .constants = {{ "Red" }, { "Green" }}
+    });
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t blue = ecs_entity(world, { .name = "Blue", .parent = e });
+    const char *str = "Blue";
+    ecs_set_id(world, blue, ecs_pair(EcsConstant, ecs_id(ecs_string_t)),
+        sizeof(ecs_string_t), &str);
+
+    int32_t value = 1;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_fail(ecs_meta_set_string(&cur, "Blue"));
+    test_int(value, 1);
+
+    test_ok(ecs_meta_set_string(&cur, "Red"));
+    test_int(value, 0);
+
+    ecs_fini(world);
+}
+
+void Cursor_set_string_enum_constant_w_invalid_value_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_enum(world, {
+        .constants = {{ "Red" }, { "Green" }}
+    });
+    test_assert(e != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t blue = ecs_entity(world, { .name = "Blue", .parent = e });
+    ecs_set_pair_second(world, blue, EcsConstant, ecs_i64_t, {5});
+
+    int32_t value = 1;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, e, &value);
+    test_fail(ecs_meta_set_string(&cur, "Blue"));
+    test_int(value, 1);
+
+    ecs_fini(world);
+}

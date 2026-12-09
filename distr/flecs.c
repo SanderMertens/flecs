@@ -60170,60 +60170,27 @@ int flecs_meta_parse_enum(
     void *out,
     const char *value)
 {
-    ecs_value_t v;
+    ecs_assert(constants != NULL, ECS_INTERNAL_ERROR, NULL);
+    uint64_t constant = 0;
+    if (flecs_meta_find_constant(world, constants, value, &constant)) {
+        if (type) {
+            char *path = ecs_get_path(world, type);
+            ecs_err("unresolved enum constant '%s' for type '%s'", value, path);
+            ecs_os_free(path);
+        }
+        return -1;
+    }
 
     if (!type) {
-        ecs_assert(constants != NULL, ECS_INTERNAL_ERROR, NULL);
-        uint64_t constant = 0;
-        if (flecs_meta_find_constant(world, constants, value, &constant)) {
-            goto error;
-        }
-
         *(uint64_t*)out = constant;
         return 0;
     }
 
-    {
-        ecs_entity_t c = ecs_lookup_child(world, type, value);
-
-        if (!c) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("unresolved enum constant '%s' for type '%s'", value, path);
-            ecs_os_free(path);
-            goto error;
-        }
-
-        ecs_entity_t underlying = ecs_get_target(world, c, EcsConstant, 0);
-        if (!underlying) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("'%s' is not an enum constant for type '%s'", value, path);
-            ecs_os_free(path);
-            goto error;
-        }
-
-        const void *cptr = ecs_get_id(world, c, ecs_pair(EcsConstant, underlying));
-        if (!cptr) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("constant '%s' enum '%s' is of an invalid underlying type", 
-                value, path);
-            ecs_os_free(path);
-            goto error;
-        }
-
-        v = (ecs_value_t) {
-            .ptr = ECS_CONST_CAST(void*, cptr),
-            .type = underlying
-        };
-    }
-
+    const ecs_enum_constant_t *c = ecs_map_get_deref(
+        constants, ecs_enum_constant_t, constant);
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    if (ecs_meta_set_value(&cur, &v)) {
-        goto error;
-    }
-
-    return 0;
-error:
-    return -1;
+    return c->value_unsigned ? ecs_meta_set_uint(&cur, c->value_unsigned) :
+        ecs_meta_set_int(&cur, c->value);
 }
 
 #endif
