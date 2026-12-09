@@ -436,7 +436,8 @@ bool ecs_value_type_accepts(
         return true;
     }
 
-    return flecs_struct_is_derived_from(world, type, constraint);
+    return ecs_is_alive(world, constraint) &&
+        flecs_struct_is_derived_from(world, type, constraint);
 }
 
 static void flecs_set_value_type(ecs_iter_t *it) {

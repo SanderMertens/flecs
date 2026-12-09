@@ -724,6 +724,7 @@ void Rest_delete_ordered_children_w_parent_component_children(void);
 void Rest_delete_wildcard_w_ordered_children_w_parent_component_children(void);
 void Rest_query_row_field_sparse_mismatch_derived_component(void);
 void Rest_query_pair_target_var_value_pair(void);
+void Rest_put_component_value_deleted_constraint(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3540,6 +3541,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_pair_target_var_value_pair",
         Rest_query_pair_target_var_value_pair
+    },
+    {
+        "put_component_value_deleted_constraint",
+        Rest_put_component_value_deleted_constraint
     }
 };
 
@@ -4024,7 +4029,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        178,
+        179,
         Rest_testcases
     },
     {

@@ -1848,7 +1848,13 @@
                 "struct_w_value_member_copy_illegal",
                 "struct_w_value_member_try_unresolved",
                 "deser_json_member_copy_illegal",
-                "deser_json_member_unresolved"
+                "deser_json_member_unresolved",
+                "set_int_deleted_struct_constraint",
+                "set_string_deleted_struct_constraint",
+                "set_int_deleted_component_constraint",
+                "set_value_deleted_struct_constraint",
+                "member_deleted_struct_constraint",
+                "accepts_deleted_struct_constraint"
             ]
         }]
     }

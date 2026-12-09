@@ -5773,3 +5773,54 @@ void Rest_query_pair_target_var_value_pair(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_put_component_value_deleted_constraint(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "X" }),
+        .members = {{ "a", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_entity_t v = ecs_value_type(world, {
+        .entity = ecs_entity(world, { .name = "V" }),
+        .type = x
+    });
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", v }}
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "DELETE",
+            "/entity/X", NULL, &reply));
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_is_alive(world, x));
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        /* value = {"v":5} */
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=S&value=%7B%22v%22%3A5%7D",
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    test_assert(!ecs_has_id(world, e, s));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
