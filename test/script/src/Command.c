@@ -196,6 +196,27 @@ void Command_session_init_w_desc(void) {
     ecs_fini(world);
 }
 
+void Command_session_init_after_sessions_deleted(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t first = ecs_shell_session_init(world, NULL);
+    test_assert(first != 0);
+
+    ecs_delete(world, ecs_lookup(world, "script.shell.sessions"));
+    test_assert(!ecs_is_alive(world, first));
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    test_assert(session != 0);
+
+    ecs_entity_t sessions = ecs_lookup(world, "script.shell.sessions");
+    test_assert(sessions != 0);
+    test_uint(ecs_get_parent(world, session), sessions);
+    test_assert(ecs_has(world, session, EcsCommandSession));
+
+    ecs_fini(world);
+}
+
 void Command_get_session_outside_command(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

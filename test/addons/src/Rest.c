@@ -4034,6 +4034,30 @@ void Rest_put_component_value_poly_copy(void) {
     ecs_fini(world);
 }
 
+void Rest_shell_session_parent_deleted(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", "/shell/session", NULL, &reply));
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "DELETE", "/entity/script/shell/sessions", NULL, &reply);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", "/shell/session", NULL, &reply);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
