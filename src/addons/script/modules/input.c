@@ -104,7 +104,9 @@ static EcsScriptInputState* flecs_script_input_state(
         return NULL;
     }
 
-    return ecs_singleton_get_mut(world, EcsScriptInputState);
+    EcsScriptInputState *state = ecs_singleton_get_mut(
+        world, EcsScriptInputState);
+    return state ? state : ecs_singleton_ensure(world, EcsScriptInputState);
 }
 
 static void flecs_script_input_wait(
@@ -575,10 +577,8 @@ ecs_entity_t ecs_script_get_focus(
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     world = ecs_get_world(world);
-    ecs_check(ecs_id(EcsScriptInputState) != 0, ECS_INVALID_OPERATION,
-        "script input module is not imported");
-    const EcsScriptInputState *state = ecs_singleton_get(
-        world, EcsScriptInputState);
+    const EcsScriptInputState *state = flecs_script_input_state(
+        ECS_CONST_CAST(ecs_world_t*, world));
     ecs_check(state != NULL, ECS_INVALID_OPERATION,
         "script input module is not imported");
     if (state->focus && ecs_is_alive(world, state->focus)) {
@@ -595,10 +595,8 @@ bool ecs_script_get_mouse_state(
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     world = ecs_get_world(world);
-    ecs_check(ecs_id(EcsScriptInputState) != 0, ECS_INVALID_OPERATION,
-        "script input module is not imported");
-    const EcsScriptInputState *state = ecs_singleton_get(
-        world, EcsScriptInputState);
+    const EcsScriptInputState *state = flecs_script_input_state(
+        ECS_CONST_CAST(ecs_world_t*, world));
     ecs_check(state != NULL, ECS_INVALID_OPERATION,
         "script input module is not imported");
 
@@ -628,10 +626,8 @@ int32_t ecs_script_event_listeners(
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!count || kinds_out != NULL, ECS_INVALID_PARAMETER, NULL);
     world = ecs_get_world(world);
-    ecs_check(ecs_id(EcsScriptInputState) != 0, ECS_INVALID_OPERATION,
-        "script input module is not imported");
-    const EcsScriptInputState *state = ecs_singleton_get(
-        world, EcsScriptInputState);
+    const EcsScriptInputState *state = flecs_script_input_state(
+        ECS_CONST_CAST(ecs_world_t*, world));
     ecs_check(state != NULL, ECS_INVALID_OPERATION,
         "script input module is not imported");
 

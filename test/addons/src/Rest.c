@@ -3220,3 +3220,39 @@ void Rest_query_or_component_then_tag(void) {
     ecs_fini(world);
 }
 
+void Rest_shell_input_state_removed(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", path,
+        "rm flecs.script.input.InputState flecs.script.input.InputState",
+        &reply);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", path, "click e", &reply);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
