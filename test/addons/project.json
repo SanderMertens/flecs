@@ -740,7 +740,8 @@
                 "put_component_value_member_dtor_illegal",
                 "put_component_isa_parent_prefab",
                 "type_info_opaque_as_type_reset",
-                "instantiate_prefab_w_failed_script_observer"
+                "instantiate_prefab_w_failed_script_observer",
+                "call_map_param_vector_expr"
             ]
         }, {
             "id": "Metrics",

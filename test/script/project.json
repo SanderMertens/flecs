@@ -2898,7 +2898,8 @@
                 "equality_on_custom_primitive",
                 "error_vector_func_w_id_arg",
                 "error_nested_paren_binary_chain_depth",
-                "error_nested_right_operand_binary_chain_depth"
+                "error_nested_right_operand_binary_chain_depth",
+                "error_vector_expr_to_map_output"
             ]
         }, {
             "id": "ExprAst",

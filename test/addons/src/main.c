@@ -691,6 +691,7 @@ void Rest_put_component_value_member_dtor_illegal(void);
 void Rest_put_component_isa_parent_prefab(void);
 void Rest_type_info_opaque_as_type_reset(void);
 void Rest_instantiate_prefab_w_failed_script_observer(void);
+void Rest_call_map_param_vector_expr(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3375,6 +3376,10 @@ bake_test_case Rest_testcases[] = {
     {
         "instantiate_prefab_w_failed_script_observer",
         Rest_instantiate_prefab_w_failed_script_observer
+    },
+    {
+        "call_map_param_vector_expr",
+        Rest_call_map_param_vector_expr
     }
 };
 
@@ -3859,7 +3864,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        145,
+        146,
         Rest_testcases
     },
     {
