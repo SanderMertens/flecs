@@ -15397,8 +15397,6 @@ void Expr_cast_int_literal_out_of_range_unsigned(void) {
 }
 
 void Expr_math_vector_var_arg(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
 #ifdef FLECS_SCRIPT_MATH
