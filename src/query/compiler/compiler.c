@@ -169,6 +169,7 @@ static int flecs_query_discover_vars(
     ecs_term_t *terms = query->pub.terms;
     int32_t i, anonymous_count = 0, count = query->pub.term_count;
     int32_t anonymous_table_count = 0, scope = 0, scoped_var_index = 0;
+    int32_t not_scopes = 0; /* Bit per scope level, set for not scopes */
     bool table_this = false, entity_before_table_this = false;
 
     /* For This table lookups during discovery. This will be overwritten after
@@ -190,10 +191,12 @@ static int flecs_query_discover_vars(
                 scoped_var_index = ecs_vec_count(vars);
             }
 
-            scope ++;
+            not_scopes |= (term->oper == EcsNot) << scope ++;
             continue;
         } else if (ECS_TERM_REF_ID(first) == EcsScopeClose) {
-            if (!--scope) {
+            ecs_assert(scope > 0, ECS_INTERNAL_ERROR, NULL);
+            not_scopes &= ~(1 << --scope);
+            if (!scope) {
                 /* Any new variables declared after entering a scope should be
                  * marked as anonymous. */
                 int32_t v;
@@ -302,7 +305,7 @@ static int flecs_query_discover_vars(
         bool second_is_this = 
             (ECS_TERM_REF_ID(second) == EcsThis) && (second->id & EcsIsVariable);
 
-        if ((first_is_this || second_is_this) &&
+        if ((first_is_this || second_is_this) && !not_scopes &&
             term->oper != EcsNot && term->oper != EcsOptional)
         {
             if (!table_this) {
