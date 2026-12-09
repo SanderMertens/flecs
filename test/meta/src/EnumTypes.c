@@ -1622,8 +1622,6 @@ void EnumTypes_delete_enum_used_in_struct(void) {
 }
 
 void EnumTypes_delete_scope_w_enum_used_in_struct(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t p = ecs_entity(world, { .name = "p" });
