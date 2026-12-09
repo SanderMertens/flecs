@@ -1138,6 +1138,7 @@ void Variables_pair_w_var_tgt_after_tgt_delete(void);
 void Variables_var_first_any_src_skips_id_flags(void);
 void Variables_set_var_on_query_without_terms(void);
 void Variables_cond_written_var_as_src_after_optional(void);
+void Variables_not_scope_written_var_as_src_after_scope(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -7581,6 +7582,10 @@ bake_test_case Variables_testcases[] = {
     {
         "cond_written_var_as_src_after_optional",
         Variables_cond_written_var_as_src_after_optional
+    },
+    {
+        "not_scope_written_var_as_src_after_scope",
+        Variables_not_scope_written_var_as_src_after_scope
     }
 };
 
@@ -15464,7 +15469,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        239,
+        240,
         Variables_testcases,
         1,
         Variables_params

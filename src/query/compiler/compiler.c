@@ -1306,17 +1306,16 @@ int flecs_query_compile(
             if (var->id && var->kind == EcsVarTable && var->name) {
                 ecs_var_id_t var_id = flecs_query_find_var_id(query, var->name,
                     EcsVarEntity);
-                if (!flecs_query_is_written(var_id, ctx.written)) {
+                if (!flecs_query_is_written(var_id, ctx.written) &&
+                    !flecs_query_var_is_anonymous(query, var_id))
+                {
                     if (!flecs_query_is_written(var->id, ctx.written)) {
                         ecs_err("variable '%s' is not written by any term",
                             var->name);
                         return -1;
                     }
 
-                    /* Skip anonymous variables */
-                    if (!flecs_query_var_is_anonymous(query, var_id)) {
-                        flecs_query_insert_each(var->id, var_id, &ctx, false);
-                    }
+                    flecs_query_insert_each(var->id, var_id, &ctx, false);
                 }
             }
         }

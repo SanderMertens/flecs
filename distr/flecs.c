@@ -1841,6 +1841,7 @@ typedef struct {
     ecs_query_lbl_t lbl_cond_eval;
     ecs_write_flags_t written_or; /* Written flags at start of or chain */
     ecs_write_flags_t cond_written_or; /* Cond written flags at start of or chain */
+    ecs_write_flags_t written_not; /* Written flags at start of not scope */
     bool in_or; /* Whether we're in an or chain */
 } ecs_query_compile_ctrlflow_t;
 
@@ -83789,17 +83790,16 @@ int flecs_query_compile(
             if (var->id && var->kind == EcsVarTable && var->name) {
                 ecs_var_id_t var_id = flecs_query_find_var_id(query, var->name,
                     EcsVarEntity);
-                if (!flecs_query_is_written(var_id, ctx.written)) {
+                if (!flecs_query_is_written(var_id, ctx.written) &&
+                    !flecs_query_var_is_anonymous(query, var_id))
+                {
                     if (!flecs_query_is_written(var->id, ctx.written)) {
                         ecs_err("variable '%s' is not written by any term",
                             var->name);
                         return -1;
                     }
 
-                    /* Skip anonymous variables */
-                    if (!flecs_query_var_is_anonymous(query, var_id)) {
-                        flecs_query_insert_each(var->id, var_id, &ctx, false);
-                    }
+                    flecs_query_insert_each(var->id, var_id, &ctx, false);
                 }
             }
         }
@@ -84642,6 +84642,7 @@ static int flecs_query_compile_0_src(
 
         if (term->oper == EcsNot) {
             ctx->scope_is_not |= (ecs_flags32_t)(1ull << ctx->scope);
+            ctx->cur->written_not = ctx->written;
             flecs_query_begin_block(EcsQueryNot, ctx);
         } else {
             ctx->scope_is_not &= (ecs_flags32_t)~(1ull << ctx->scope);
@@ -84652,6 +84653,7 @@ static int flecs_query_compile_0_src(
         flecs_query_compile_pop(ctx);
         if (ctx->scope_is_not & (ecs_flags32_t)(1ull << (ctx->scope))) {
             flecs_query_end_block(ctx, false);
+            ctx->written = ctx->cur->written_not;
         }
     } else {
         /* Noop */

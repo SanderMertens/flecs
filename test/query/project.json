@@ -1167,7 +1167,8 @@
                 "pair_w_var_tgt_after_tgt_delete",
                 "var_first_any_src_skips_id_flags",
                 "set_var_on_query_without_terms",
-                "cond_written_var_as_src_after_optional"
+                "cond_written_var_as_src_after_optional",
+                "not_scope_written_var_as_src_after_scope"
             ]
         }, {
             "id": "Operators",

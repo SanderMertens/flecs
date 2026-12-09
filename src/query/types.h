@@ -446,6 +446,7 @@ typedef struct {
     ecs_query_lbl_t lbl_cond_eval;
     ecs_write_flags_t written_or; /* Written flags at start of or chain */
     ecs_write_flags_t cond_written_or; /* Cond written flags at start of or chain */
+    ecs_write_flags_t written_not; /* Written flags at start of not scope */
     bool in_or; /* Whether we're in an or chain */
 } ecs_query_compile_ctrlflow_t;
 

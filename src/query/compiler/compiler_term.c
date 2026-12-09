@@ -735,6 +735,7 @@ static int flecs_query_compile_0_src(
 
         if (term->oper == EcsNot) {
             ctx->scope_is_not |= (ecs_flags32_t)(1ull << ctx->scope);
+            ctx->cur->written_not = ctx->written;
             flecs_query_begin_block(EcsQueryNot, ctx);
         } else {
             ctx->scope_is_not &= (ecs_flags32_t)~(1ull << ctx->scope);
@@ -745,6 +746,7 @@ static int flecs_query_compile_0_src(
         flecs_query_compile_pop(ctx);
         if (ctx->scope_is_not & (ecs_flags32_t)(1ull << (ctx->scope))) {
             flecs_query_end_block(ctx, false);
+            ctx->written = ctx->cur->written_not;
         }
     } else {
         /* Noop */
