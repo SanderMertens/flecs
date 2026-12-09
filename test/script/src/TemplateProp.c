@@ -151,8 +151,6 @@ typedef struct {
 } MyStreetLightValue;
 
 void TemplateProp_interface_prop_self_template(void) {
-    test_quarantine("1 Sep 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
