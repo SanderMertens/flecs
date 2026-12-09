@@ -867,6 +867,7 @@ void Eval_opaque_assign_char_out_of_signed_range(void);
 void Eval_value_member_w_not_alive_entity(void);
 void Eval_using_entity_deleted_between_evals(void);
 void Eval_redeclare_struct_in_use(void);
+void Eval_reeval_method_on_replaced_left_after_type_error(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8439,6 +8440,10 @@ bake_test_case Eval_testcases[] = {
     {
         "redeclare_struct_in_use",
         Eval_redeclare_struct_in_use
+    },
+    {
+        "reeval_method_on_replaced_left_after_type_error",
+        Eval_reeval_method_on_replaced_left_after_type_error
     }
 };
 
@@ -24856,7 +24861,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        857,
+        858,
         Eval_testcases,
         1,
         Eval_params

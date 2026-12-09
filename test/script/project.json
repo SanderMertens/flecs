@@ -873,7 +873,8 @@
                 "opaque_assign_char_out_of_signed_range",
                 "value_member_w_not_alive_entity",
                 "using_entity_deleted_between_evals",
-                "redeclare_struct_in_use"
+                "redeclare_struct_in_use",
+                "reeval_method_on_replaced_left_after_type_error"
             ]
         }, {
             "id": "Collection",

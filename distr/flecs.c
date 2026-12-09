@@ -117184,6 +117184,7 @@ error:
         last_elem[0] = '.';
     }
     if (replaced_member) {
+        replaced_member->left = node->left;
         node->left = (ecs_expr_node_t*)replaced_member;
         node->function_name = NULL;
     }
