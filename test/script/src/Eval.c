@@ -27123,3 +27123,31 @@ void Eval_opaque_assign_char_out_of_signed_range(void) {
 
     ecs_fini(world);
 }
+
+void Eval_value_member_w_not_alive_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_value_t v;
+    } S;
+
+    const char *expr =
+    HEAD "struct S(v: value)"
+    LINE "const x: entity = 5000"
+    LINE "e { S: {v: x} }";
+
+    ecs_log_set_level(-4);
+    if (ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0) {
+        ecs_entity_t e = ecs_lookup(world, "e");
+        ecs_entity_t s = ecs_lookup(world, "S");
+        test_assert(e != 0);
+        test_assert(s != 0);
+        const S *ptr = ecs_get_id(world, e, s);
+        test_assert(ptr != NULL);
+        test_uint(ptr->v.type, ecs_id(ecs_entity_t));
+        test_assert(ptr->v.ptr != NULL);
+        test_uint(*(ecs_entity_t*)ptr->v.ptr, 5000);
+    }
+
+    ecs_fini(world);
+}

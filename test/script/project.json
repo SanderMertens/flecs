@@ -870,7 +870,8 @@
                 "add_relationship_as_tag",
                 "eval_function_deleted_after_parse",
                 "eval_module_deleted_after_parse",
-                "opaque_assign_char_out_of_signed_range"
+                "opaque_assign_char_out_of_signed_range",
+                "value_member_w_not_alive_entity"
             ]
         }, {
             "id": "Collection",
