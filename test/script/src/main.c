@@ -2836,6 +2836,7 @@ void Expr_equality_on_custom_primitive(void);
 void Expr_error_vector_func_w_id_arg(void);
 void Expr_error_nested_paren_binary_chain_depth(void);
 void Expr_error_nested_right_operand_binary_chain_depth(void);
+void Expr_error_vector_expr_to_map_output(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -16222,6 +16223,10 @@ bake_test_case Expr_testcases[] = {
     {
         "error_nested_right_operand_binary_chain_depth",
         Expr_error_nested_right_operand_binary_chain_depth
+    },
+    {
+        "error_vector_expr_to_map_output",
+        Expr_error_vector_expr_to_map_output
     }
 };
 
@@ -24985,7 +24990,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        512,
+        513,
         Expr_testcases,
         2,
         Expr_params

@@ -109428,7 +109428,9 @@ static int flecs_value_copy_collection(
     ecs_value_t *dst,
     const ecs_value_t *src)
 {
-    if (ecs_has(world, src->type, EcsMap)) {
+    if (ecs_has(world, src->type, EcsMap) ||
+        ecs_has(world, dst->type, EcsMap))
+    {
         return flecs_value_copy_map(world, dst, src);
     }
 

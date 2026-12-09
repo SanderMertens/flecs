@@ -15790,3 +15790,24 @@ void Expr_error_nested_right_operand_binary_chain_depth(void) {
 
     ecs_fini(world);
 }
+
+void Expr_error_vector_expr_to_map_output(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t type = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t), .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_log_set_level(-4);
+
+    ecs_expr_eval_desc_t desc = {
+        .type = type, .disable_folding = disable_folding
+    };
+    ecs_value_t result = { .type = type };
+    test_assert(ecs_expr_run(world, "[1, 2].sort()", &result, &desc) == NULL);
+    if (result.ptr) {
+        ecs_ptr_free(world, type, result.ptr);
+    }
+
+    ecs_fini(world);
+}
