@@ -4275,6 +4275,31 @@ void Rest_call_map_param_vector_expr(void) {
     ecs_fini(world);
 }
 
+void Rest_call_map_param_non_numeric_key_cast(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_int(ecs_script_run(world, NULL,
+        "enum Color(Red, Green)\n"
+        "struct M(m: map(Color, i32))\n"
+        "e { M: {m: [Red: 1]} }\n"
+        "fn f(m: map(i32, i32)) -> i32 { 0 }", NULL), 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/call/f?m=e%5BM%5D.m", NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
