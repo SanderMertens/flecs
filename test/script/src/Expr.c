@@ -14983,8 +14983,6 @@ void Expr_cast_f64_var_to_int_saturate(void) {
 }
 
 void Expr_cast_nan_to_int(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     typedef struct {
