@@ -6423,3 +6423,69 @@ void Toggle_toggle_wildcard_src(void) {
 void Toggle_toggle_any_src(void) {
 }
 
+void Toggle_toggle_this_after_this_as_pair_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgl);
+    ECS_TAG(world, Rel);
+
+    ecs_add_id(world, Tgl, EcsCanToggle);
+
+    ecs_entity_t e1 = ecs_new_w(world, Tgl);
+    ecs_entity_t e2 = ecs_new_w(world, Tgl);
+    ecs_enable_id(world, e2, Tgl, false);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_add_pair(world, p, Rel, e1);
+    ecs_add_pair(world, p, Rel, e2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Rel($x, $this), Tgl",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e1);
+    test_uint(ecs_iter_get_var(&it, x_var), p);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Toggle_toggle_this_after_this_in_eq_pred(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgl);
+
+    ecs_add_id(world, Tgl, EcsCanToggle);
+
+    ecs_entity_t e1 = ecs_new_w(world, Tgl);
+    ecs_entity_t e2 = ecs_new_w(world, Tgl);
+    ecs_enable_id(world, e2, Tgl, false);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "$x == $this, Tgl",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e1);
+    test_uint(ecs_iter_get_var(&it, x_var), e1);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
