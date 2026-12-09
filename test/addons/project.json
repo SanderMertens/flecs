@@ -754,7 +754,8 @@
                 "shell_add_childof_cycle",
                 "call_function_without_return_type",
                 "query_member_term_non_entity_value_as_var",
-                "put_entity_wildcard_parent"
+                "put_entity_wildcard_parent",
+                "shell_script_write_wildcard_entity"
             ]
         }, {
             "id": "Metrics",

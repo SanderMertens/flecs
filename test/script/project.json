@@ -2223,7 +2223,9 @@
                 "fn_body_scope_too_deep",
                 "nested_script_too_deep",
                 "expr_freed_on_parse_error",
-                "nested_script_w_escaped_using"
+                "nested_script_w_escaped_using",
+                "script_init_w_wildcard_entity",
+                "script_init_w_any_entity"
             ]
         }, {
             "id": "Format",

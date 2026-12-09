@@ -744,7 +744,17 @@ ecs_entity_t ecs_script_init(
         "script has no code or filename");
 
     ecs_entity_t e = desc->entity;
-    if (!e) {
+    if (e) {
+        /* Entities created by the script get the (Script, e) pair */
+        ecs_id_t tag = ecs_pair_t(EcsScript, e);
+        char *violation = flecs_constraint_traits_violation(world, tag);
+        if (!ecs_id_is_valid(world, tag) || violation) {
+            ecs_os_free(violation);
+            ecs_err("cannot use '%s' as script entity",
+                flecs_errstr(ecs_get_path(world, e)));
+            return 0;
+        }
+    } else {
         if (desc->filename) {
             e = ecs_new_from_path_w_sep(world, 0, desc->filename, "/", "/");
         } else {

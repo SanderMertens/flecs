@@ -6242,3 +6242,25 @@ void Error_nested_script_w_escaped_using(void) {
 
     ecs_fini(world);
 }
+
+void Error_script_init_w_wildcard_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_uint(0, ecs_script(world, { .entity = EcsWildcard, .code = "e {}" }));
+    test_assert(!ecs_has(world, EcsWildcard, EcsScript));
+    test_assert(ecs_lookup(world, "e") == 0);
+
+    ecs_fini(world);
+}
+
+void Error_script_init_w_any_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_uint(0, ecs_script(world, { .entity = EcsAny, .code = "e {}" }));
+    test_assert(!ecs_has(world, EcsAny, EcsScript));
+    test_assert(ecs_lookup(world, "e") == 0);
+
+    ecs_fini(world);
+}
