@@ -190,7 +190,8 @@
                 "validate_and_from_component",
                 "validate_or_from_component",
                 "validate_not_from_component",
-                "validate_auto_override_pair"
+                "validate_auto_override_pair",
+                "validate_value_pair_oneof"
             ]
         }, {
             "id": "Parser",

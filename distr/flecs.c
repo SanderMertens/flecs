@@ -37532,7 +37532,9 @@ static int flecs_term_verify(
         if (second_id && !ecs_id_is_wildcard(second_id)) {
             ecs_entity_t oneof = flecs_get_oneof(world, first_id);
             if (oneof) {
-                if (!ecs_has_pair(world, second_id, EcsChildOf, oneof)) {
+                if (ECS_IS_VALUE_PAIR(term->id) ||
+                    !ecs_has_pair(world, second_id, EcsChildOf, oneof))
+                {
                     char *second_str = ecs_get_path(world, second_id);
                     char *oneof_str = ecs_get_path(world, oneof);
                     char *id_str = ecs_id_str(world, term->id);

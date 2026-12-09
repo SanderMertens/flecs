@@ -3920,7 +3920,6 @@ void Validator_validator_2_singleton_terms_match_this(void) {
     ecs_fini(world);
 }
 
-
 void Validator_validator_2_singleton_terms_match_this_w_in(void) {
     ecs_world_t *world = ecs_mini();
     
@@ -4548,6 +4547,19 @@ void Validator_validate_auto_override_pair(void) {
     test_uint(q->terms[0].id, ECS_AUTO_OVERRIDE | ecs_pair(Rel, tgt));
 
     ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_validate_value_pair_oneof(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsOneOf);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "(Rel, @1234567)" }));
+    test_assert(NULL == ecs_query(world, { .expr = "Rel($this, @1234567)" }));
 
     ecs_fini(world);
 }
