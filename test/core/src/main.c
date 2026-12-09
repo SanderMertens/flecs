@@ -961,6 +961,9 @@ void NonFragmentingChildOf_instantiate_w_auto_override(void);
 void NonFragmentingChildOf_instantiate_w_isa(void);
 void NonFragmentingChildOf_instantiate_tree_twice(void);
 void NonFragmentingChildOf_instantiate_tree_twice_different_table(void);
+void NonFragmentingChildOf_instantiate_tree_after_add_to_prefab_child(void);
+void NonFragmentingChildOf_instantiate_tree_after_remove_from_prefab_child(void);
+void NonFragmentingChildOf_instantiate_tree_after_add_to_nested_prefab_child(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_1_w_parent(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_2_w_parent(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_n_w_parent(void);
@@ -7578,6 +7581,18 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_tree_twice_different_table",
         NonFragmentingChildOf_instantiate_tree_twice_different_table
+    },
+    {
+        "instantiate_tree_after_add_to_prefab_child",
+        NonFragmentingChildOf_instantiate_tree_after_add_to_prefab_child
+    },
+    {
+        "instantiate_tree_after_remove_from_prefab_child",
+        NonFragmentingChildOf_instantiate_tree_after_remove_from_prefab_child
+    },
+    {
+        "instantiate_tree_after_add_to_nested_prefab_child",
+        NonFragmentingChildOf_instantiate_tree_after_add_to_nested_prefab_child
     },
     {
         "instantiate_tree_at_depth_1_w_parent",
@@ -18982,7 +18997,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        334,
+        337,
         NonFragmentingChildOf_testcases
     },
     {

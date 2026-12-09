@@ -251,6 +251,10 @@ void flecs_commit(
         emplace_id, evt_flags);
 
     flecs_table_traversable_add(src_table, -is_trav);
+    flecs_tree_spawner_invalidate(world, src_table, &entity, 1);
+    if (!(src_table->flags & EcsTableIsPrefab)) {
+        flecs_tree_spawner_invalidate(world, dst_table, &entity, 1);
+    }
 
     ecs_os_perf_trace_pop("flecs.commit");
 

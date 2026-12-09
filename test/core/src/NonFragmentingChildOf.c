@@ -9191,3 +9191,105 @@ void NonFragmentingChildOf_instantiate_children_dont_inherit_nested(void) {
 
     ecs_fini(world);
 }
+
+static int32_t prefab_child_on_set_count = 0;
+
+static void PrefabChildOnSet(ecs_iter_t *it) {
+    prefab_child_on_set_count += it->count;
+}
+
+void NonFragmentingChildOf_instantiate_tree_after_add_to_prefab_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_set_hooks(world, Velocity, { .on_set = PrefabChildOnSet });
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+    ecs_set(world, p_c, Position, {11, 21});
+
+    ecs_entity_t i1 = ecs_new_w_pair(world, EcsIsA, p);
+    test_int(ecs_get_ordered_children(world, i1).count, 1);
+
+    ecs_set(world, p_c, Velocity, {1, 2});
+    prefab_child_on_set_count = 0;
+
+    ecs_entity_t i2 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i2);
+    test_int(entities.count, 1);
+    ecs_entity_t i_c = entities.ids[0];
+    test_assert(ecs_has_pair(world, i_c, EcsIsA, p_c));
+    test_assert(ecs_owns(world, i_c, Position));
+    test_assert(ecs_owns(world, i_c, Velocity));
+    const Velocity *v = ecs_get(world, i_c, Velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 1);
+    test_int(v->y, 2);
+    test_assert(prefab_child_on_set_count != 0);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_instantiate_tree_after_remove_from_prefab_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_set_hooks(world, Velocity, { .on_set = PrefabChildOnSet });
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+    ecs_set(world, p_c, Position, {11, 21});
+    ecs_set(world, p_c, Velocity, {1, 2});
+
+    ecs_entity_t i1 = ecs_new_w_pair(world, EcsIsA, p);
+    test_int(ecs_get_ordered_children(world, i1).count, 1);
+
+    ecs_remove(world, p_c, Velocity);
+    prefab_child_on_set_count = 0;
+
+    ecs_entity_t i2 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i2);
+    test_int(entities.count, 1);
+    ecs_entity_t i_c = entities.ids[0];
+    test_assert(ecs_owns(world, i_c, Position));
+    test_assert(!ecs_has(world, i_c, Velocity));
+    test_int(prefab_child_on_set_count, 0);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_instantiate_tree_after_add_to_nested_prefab_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_set_hooks(world, Velocity, { .on_set = PrefabChildOnSet });
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+    ecs_entity_t p_gc = ecs_insert(world, ecs_value(EcsParent, { p_c }));
+    ecs_set(world, p_gc, Position, {11, 21});
+
+    ecs_entity_t i1 = ecs_new_w_pair(world, EcsIsA, p);
+    test_int(ecs_get_ordered_children(world, i1).count, 1);
+
+    ecs_set(world, p_gc, Velocity, {1, 2});
+    prefab_child_on_set_count = 0;
+
+    ecs_entity_t i2 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t children = ecs_get_ordered_children(world, i2);
+    test_int(children.count, 1);
+    ecs_entities_t grandchildren = ecs_get_ordered_children(world, children.ids[0]);
+    test_int(grandchildren.count, 1);
+    ecs_entity_t i_gc = grandchildren.ids[0];
+    test_assert(ecs_has_pair(world, i_gc, EcsIsA, p_gc));
+    test_assert(ecs_owns(world, i_gc, Velocity));
+    test_assert(prefab_child_on_set_count != 0);
+
+    ecs_fini(world);
+}

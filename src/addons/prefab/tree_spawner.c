@@ -161,8 +161,7 @@ static void flecs_spawner_transpose_depth(
     }
 }
 
-#ifdef FLECS_DEBUG
-static bool flecs_tree_spawner_is_empty(
+bool flecs_tree_spawner_is_empty(
     const EcsTreeSpawner *ts)
 {
     int32_t i;
@@ -175,6 +174,7 @@ static bool flecs_tree_spawner_is_empty(
     return true;
 }
 
+#ifdef FLECS_DEBUG
 void flecs_tree_spawner_assert_not_instantiated(
     ecs_world_t *world,
     ecs_entity_t parent)
@@ -432,6 +432,47 @@ void flecs_tree_spawner_fini(
     if (ts) {
         EcsTreeSpawner_free(ts);
         ecs_os_zeromem(ts);
+    }
+}
+
+/* Parent of an entity in the hierarchy a tree spawner caches, 0 when it has
+ * none or its Parent component does not point at a live entity yet. */
+static ecs_entity_t flecs_tree_spawner_parent(
+    ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    ecs_entity_t result = 0;
+    const EcsParent *p = ecs_get(world, entity, EcsParent);
+    if (p) {
+        result = p->value;
+    } else {
+        result = ecs_get_target(world, entity, EcsChildOf, 0);
+    }
+
+    if (result && !ecs_is_alive(world, result)) {
+        result = 0;
+    }
+
+    return result;
+}
+
+void flecs_tree_spawner_invalidate(
+    ecs_world_t *world,
+    const ecs_table_t *table,
+    const ecs_entity_t *entities,
+    int32_t count)
+{
+    if (!(table->flags & EcsTableIsPrefab) || (world->flags & EcsWorldFini)) {
+        return;
+    }
+
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t cur = flecs_tree_spawner_parent(world, entities[i]);
+        while (cur) {
+            flecs_tree_spawner_fini(world, cur);
+            cur = flecs_tree_spawner_parent(world, cur);
+        }
     }
 }
 

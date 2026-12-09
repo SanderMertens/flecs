@@ -80,11 +80,23 @@ void flecs_tree_spawner_fini(
     ecs_world_t *world,
     ecs_entity_t parent);
 
+/* Drop the tree spawners of the ancestors of prefab entities whose type
+ * changed, so the next instantiation builds them from the new types. */
+void flecs_tree_spawner_invalidate(
+    ecs_world_t *world,
+    const ecs_table_t *table,
+    const ecs_entity_t *entities,
+    int32_t count);
+
+bool flecs_tree_spawner_is_empty(
+    const EcsTreeSpawner *ts);
+
 void EcsTreeSpawner_free(
     EcsTreeSpawner *ptr);
 
 #else
 #define flecs_tree_spawner_fini(world, parent)
+#define flecs_tree_spawner_invalidate(world, table, entities, count)
 #endif
 
 
