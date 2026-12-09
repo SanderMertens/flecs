@@ -1420,7 +1420,10 @@
                 "isa_disabled_match_disabled_flag",
                 "isa_disabled_match_disabled_term",
                 "reflexive_component_field",
-                "transitive_cycle"
+                "transitive_cycle",
+                "this_src_value_pair",
+                "this_src_value_pair_w_id",
+                "isa_this_src_value_pair"
             ]
         }, {
             "id": "ComponentInheritance",

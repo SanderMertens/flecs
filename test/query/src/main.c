@@ -1384,6 +1384,9 @@ void Transitive_isa_disabled_match_disabled_flag(void);
 void Transitive_isa_disabled_match_disabled_term(void);
 void Transitive_reflexive_component_field(void);
 void Transitive_transitive_cycle(void);
+void Transitive_this_src_value_pair(void);
+void Transitive_this_src_value_pair_w_id(void);
+void Transitive_isa_this_src_value_pair(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_setup(void);
@@ -8521,6 +8524,18 @@ bake_test_case Transitive_testcases[] = {
     {
         "transitive_cycle",
         Transitive_transitive_cycle
+    },
+    {
+        "this_src_value_pair",
+        Transitive_this_src_value_pair
+    },
+    {
+        "this_src_value_pair_w_id",
+        Transitive_this_src_value_pair_w_id
+    },
+    {
+        "isa_this_src_value_pair",
+        Transitive_isa_this_src_value_pair
     }
 };
 
@@ -15332,7 +15347,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        75,
+        78,
         Transitive_testcases
     },
     {
