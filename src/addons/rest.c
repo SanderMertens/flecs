@@ -533,6 +533,12 @@ static bool flecs_rest_toggle(
     flecs_rest_bool_param(req, "enable", &enable);
 
     if (!id) {
+        if (enable && (ecs_get_table(world, e)->flags & EcsTableHasBuiltins)) {
+            flecs_reply_error(reply, "cannot enable builtin entity '%s'", path);
+            reply->code = 400;
+            return true;
+        }
+
         ecs_enable(world, e, enable);
         return true;
     }

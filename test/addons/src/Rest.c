@@ -4522,6 +4522,37 @@ void Rest_shell_schema_value_ctor_illegal(void) {
     ecs_fini(world);
 }
 
+void Rest_toggle_builtin_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "PUT",
+            "/toggle/flecs/core/ChildOf?enable=false", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(-1, ecs_http_server_request(srv, "PUT",
+            "/toggle/flecs/core/ChildOf?enable=true", NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_os_free(ecs_strbuf_get(&reply.body));
+    }
+
+    test_assert(ecs_has_id(world, EcsChildOf, EcsDisabled));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 
