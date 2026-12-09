@@ -1440,3 +1440,19 @@ void Query_update_script_w_query_template_and_child(void) {
 
     ecs_fini(world);
 }
+
+void Query_query_stmt_in_interpolated_string_w_traversal(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    const char *expr =
+    HEAD "const s = \"{new x { query q { Foo(up flecs.core.ChildOf) } }}\""
+    LINE "y {}";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
+    test_assert(ecs_lookup(world, "x") != 0);
+    test_assert(ecs_lookup(world, "y") != 0);
+
+    ecs_fini(world);
+}

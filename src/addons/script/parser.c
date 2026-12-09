@@ -472,7 +472,7 @@ static const char* flecs_script_query_stmt(
     char *token_buffer = ecs_os_malloc(token_buffer_size);
     ecs_term_t *terms = ecs_os_calloc_n(ecs_term_t, FLECS_TERM_COUNT_MAX);
     int32_t term_count = 0;
-    int result = flecs_terms_parse_at(parser->world, parser->name,
+    int result = flecs_terms_parse_at(parser->script->pub.world, parser->name,
         parser->code, start, token_buffer, token_buffer_size,
         terms, &term_count);
     ecs_os_free(terms);
