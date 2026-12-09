@@ -3147,3 +3147,42 @@ void Rest_component_endpoint_errors(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_shell_script_sync_deleted_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t d = ecs_entity(world, { .name = "d" });
+    test_assert(ecs_script_update(world, d, 0, "struct P(x: f32)") == 0);
+    ecs_entity_t s = ecs_entity(world, { .name = "s" });
+    test_assert(ecs_script_update(world, s, 0, "e { P: {1} }") == 0);
+    test_assert(ecs_script_update(world, d, 0, "Q {}") == 0);
+    test_assert(ecs_lookup(world, "P") == 0);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", path,
+        "script_sync s", &reply);
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    const EcsScript *sc = ecs_get(world, s, EcsScript);
+    test_assert(sc != NULL);
+    test_str(sc->code, "e { P: {1} }");
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

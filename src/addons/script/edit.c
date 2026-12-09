@@ -1496,11 +1496,11 @@ static int flecs_script_edit_stmt_changed(
         return 0;
     }
 
-    if (!ECS_IS_PAIR(id) && ecs_has(world, id, EcsScriptVisitor)) {
+    if (!ecs_owns_id(world, entity, id)) {
         return 0;
     }
 
-    if (!ecs_owns_id(world, entity, id)) {
+    if (!ECS_IS_PAIR(id) && ecs_has(world, id, EcsScriptVisitor)) {
         return 0;
     }
 

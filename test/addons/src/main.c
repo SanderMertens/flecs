@@ -636,6 +636,7 @@ void Rest_put_component_name_wo_value(void);
 void Rest_put_component_parent_wo_value(void);
 void Rest_command_history_offset_overflow(void);
 void Rest_component_endpoint_errors(void);
+void Rest_shell_script_sync_deleted_component(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3100,6 +3101,10 @@ bake_test_case Rest_testcases[] = {
     {
         "component_endpoint_errors",
         Rest_component_endpoint_errors
+    },
+    {
+        "shell_script_sync_deleted_component",
+        Rest_shell_script_sync_deleted_component
     }
 };
 
@@ -3584,7 +3589,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        91,
+        92,
         Rest_testcases
     },
     {

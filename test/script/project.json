@@ -4542,6 +4542,7 @@
                 "from_scene_skip_variable_expr",
                 "from_scene_skip_removed_component",
                 "from_scene_skip_added_component",
+                "from_scene_skip_deleted_component",
                 "from_scene_skip_template_body",
                 "from_scene_pair",
                 "from_scene_not_a_script",

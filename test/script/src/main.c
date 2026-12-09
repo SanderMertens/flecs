@@ -4397,6 +4397,7 @@ void Edit_from_scene_updates_entities(void);
 void Edit_from_scene_skip_variable_expr(void);
 void Edit_from_scene_skip_removed_component(void);
 void Edit_from_scene_skip_added_component(void);
+void Edit_from_scene_skip_deleted_component(void);
 void Edit_from_scene_skip_template_body(void);
 void Edit_from_scene_pair(void);
 void Edit_from_scene_not_a_script(void);
@@ -22270,6 +22271,10 @@ bake_test_case Edit_testcases[] = {
         Edit_from_scene_skip_added_component
     },
     {
+        "from_scene_skip_deleted_component",
+        Edit_from_scene_skip_deleted_component
+    },
+    {
         "from_scene_skip_template_body",
         Edit_from_scene_skip_template_body
     },
@@ -24923,7 +24928,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        122,
+        123,
         Edit_testcases,
         1,
         Edit_params
