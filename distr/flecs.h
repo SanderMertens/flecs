@@ -13507,15 +13507,15 @@ typedef struct {
     (ecs_http_reply_t){200, ECS_STRBUF_INIT, "OK", "application/json", ECS_STRBUF_INIT}
 
 /** Global HTTP statistics. */
-extern int64_t ecs_http_request_received_count;       /**< Total number of HTTP requests received. */
-extern int64_t ecs_http_request_invalid_count;        /**< Total number of invalid HTTP requests. */
-extern int64_t ecs_http_request_handled_ok_count;     /**< Total number of successful HTTP requests. */
-extern int64_t ecs_http_request_handled_error_count;  /**< Total number of HTTP requests with errors. */
-extern int64_t ecs_http_request_not_handled_count;    /**< Total number of HTTP requests with an unknown endpoint. */
-extern int64_t ecs_http_request_preflight_count;      /**< Total number of preflight HTTP requests received. */
-extern int64_t ecs_http_send_ok_count;                /**< Total number of HTTP replies successfully sent. */
-extern int64_t ecs_http_send_error_count;             /**< Total number of HTTP replies that failed to send. */
-extern int64_t ecs_http_busy_count;                   /**< Total number of HTTP busy replies. */
+FLECS_API extern int64_t ecs_http_request_received_count;       /**< Total number of HTTP requests received. */
+FLECS_API extern int64_t ecs_http_request_invalid_count;        /**< Total number of invalid HTTP requests. */
+FLECS_API extern int64_t ecs_http_request_handled_ok_count;     /**< Total number of successful HTTP requests. */
+FLECS_API extern int64_t ecs_http_request_handled_error_count;  /**< Total number of HTTP requests with errors. */
+FLECS_API extern int64_t ecs_http_request_not_handled_count;    /**< Total number of HTTP requests with an unknown endpoint. */
+FLECS_API extern int64_t ecs_http_request_preflight_count;      /**< Total number of preflight HTTP requests received. */
+FLECS_API extern int64_t ecs_http_send_ok_count;                /**< Total number of HTTP replies successfully sent. */
+FLECS_API extern int64_t ecs_http_send_error_count;             /**< Total number of HTTP replies that failed to send. */
+FLECS_API extern int64_t ecs_http_busy_count;                   /**< Total number of HTTP busy replies. */
 
 /** Request callback.
  * Invoked for each valid request. The function should populate the reply and

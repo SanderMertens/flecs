@@ -397,11 +397,6 @@ static char* http_decode_request(
 {
     ecs_os_zeromem(req);
     char *res = ecs_strbuf_get(&frag->buf);
-    if (!res || frag->invalid) {
-        ecs_os_free(res);
-        return NULL;
-    }
-
     char *target = strchr(res, ' ') + 1;
     char *end = strchr(target, ' ');
     char *line = strstr(end, "\r\n") + 2;
@@ -513,7 +508,10 @@ static bool http_parse_request(
 
             frag->method = http_parse_method(line,
                 flecs_ito(int32_t, space - line));
-            frag->invalid = frag->method == EcsHttpMethodUnsupported;
+            if (frag->method == EcsHttpMethodUnsupported) {
+                frag->invalid = true;
+                return false;
+            }
         } else if (!line_length) {
             frag->body_offset = end + 1;
         } else if (line_length >= 15 &&
@@ -728,10 +726,6 @@ static bool http_enqueue_request(
 {
     ecs_http_request_impl_t req;
     char *res = http_decode_request(&req, &conn->frag);
-    if (!res) {
-        return false;
-    }
-
     req.pub.conn = (ecs_http_connection_t*)conn;
 
     if (req.pub.method == EcsHttpGet) {
@@ -1363,11 +1357,6 @@ int ecs_http_server_http_request(
 
     ecs_http_request_impl_t request;
     char *res = http_decode_request(&request, &frag);
-    if (!res) {
-        reply_out->code = 400;
-        return -1;
-    }
-
     bool lock = srv->lock && !srv->dispatch_depth;
     if (lock) {
         ecs_os_mutex_lock(srv->lock);
