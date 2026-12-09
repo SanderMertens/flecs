@@ -142667,6 +142667,14 @@ static int flecs_script_template_run(
     flecs_script_eval_visit_init(template->script, v, &desc);
     flecs_script_runner_init(&runner, v);
 
+    ecs_entity_t owner = ecs_get_target(world, instance, ecs_id(EcsScript), 0);
+    v->script_tag = owner ? ecs_pair_t(EcsScript, owner) : 0;
+    v->script_entity = owner;
+
+    ecs_entity_t owner = ecs_get_target(world, instance, ecs_id(EcsScript), 0);
+    v->script_tag = owner ? ecs_pair_t(EcsScript, owner) : 0;
+    v->script_entity = owner;
+
     ecs_vec_t prev_using = v->r->using;
     v->r->using = template->using_;
 

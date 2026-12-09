@@ -3633,6 +3633,7 @@
             },
             "setup": true,
             "testcases": [
+                "template_rerun_by_other_script_keeps_children",
                 "count_array_is_reactive",
                 "count_inline_array_is_reactive",
                 "count_range_is_reactive",

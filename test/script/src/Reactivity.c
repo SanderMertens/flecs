@@ -16278,3 +16278,52 @@ void Reactivity_template_ref_modified_on_world_from_system_reevaluates(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_template_rerun_by_other_script_keeps_children(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){5});
+
+    ecs_entity_t ui = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "ui" }),
+        .code =
+            HEAD "template Panel {"
+            LINE "  if src[Mass].value > 10 {"
+            LINE "    big {}"
+            LINE "  } else {"
+            LINE "    small {}"
+            LINE "  }"
+            LINE "}"
+            LINE "Panel panel()"
+    });
+    test_assert(ui != 0);
+    test_assert(ecs_lookup(world, "panel.small") != 0);
+
+    ecs_entity_t scene = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "scene" }),
+        .code =
+            HEAD "src { Mass: {20} }"
+    });
+    test_assert(scene != 0);
+
+    ecs_entity_t big = ecs_lookup(world, "panel.big");
+    test_assert(big != 0);
+    test_assert(!ecs_has_pair(world, big, ecs_id(EcsScript), scene));
+
+    test_int(0, ecs_script_update(world, scene, 0,
+        HEAD "src { Mass: {20} }"
+        LINE "other {}"));
+
+    test_assert(ecs_is_alive(world, big));
+    test_uint(ecs_lookup(world, "panel.big"), big);
+
+    ecs_fini(world);
+}
