@@ -1514,6 +1514,7 @@ void OpaqueTypes_remove_opaque_unregisters_type(void);
 void OpaqueTypes_remove_struct_used_as_opaque_type(void);
 void OpaqueTypes_delete_struct_used_as_opaque_type(void);
 void OpaqueTypes_push_struct_elem_without_ensure_element(void);
+void OpaqueTypes_reset_opaque_as_type_to_invalid(void);
 
 // Testsuite 'StructInheritance'
 void StructInheritance_base_1_derived_1(void);
@@ -7707,6 +7708,10 @@ bake_test_case OpaqueTypes_testcases[] = {
     {
         "push_struct_elem_without_ensure_element",
         OpaqueTypes_push_struct_elem_without_ensure_element
+    },
+    {
+        "reset_opaque_as_type_to_invalid",
+        OpaqueTypes_reset_opaque_as_type_to_invalid
     }
 };
 
@@ -8913,7 +8918,7 @@ static bake_test_suite suites[] = {
         "OpaqueTypes",
         NULL,
         NULL,
-        36,
+        37,
         OpaqueTypes_testcases
     },
     {

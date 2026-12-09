@@ -1339,3 +1339,34 @@ void OpaqueTypes_push_struct_elem_without_ensure_element(void) {
 
     ecs_fini(world);
 }
+
+void OpaqueTypes_reset_opaque_as_type_to_invalid(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueStruct);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueStruct),
+        .type.as_type = ecs_struct(world, {
+            .members = {
+                {"x", .type = ecs_id(ecs_i32_t)},
+                {"y", .type = ecs_id(ecs_i32_t)}
+            }
+        }),
+        .type.ensure_member = OpaqueStruct_member
+    });
+    test_assert(ecs_has(world, ecs_id(OpaqueStruct), EcsTypeSerializer));
+
+    ecs_log_set_level(-4);
+    ecs_set(world, ecs_id(OpaqueStruct), EcsOpaque, { .as_type = 0 });
+
+    char *json = ecs_type_info_to_json(world, ecs_id(OpaqueStruct));
+    test_str(json, "0");
+    ecs_os_free(json);
+
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsOpaque));
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsType));
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsTypeSerializer));
+
+    ecs_fini(world);
+}
