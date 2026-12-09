@@ -14261,9 +14261,9 @@ static void flecs_observer_update_registration(
             ecs_id(EcsParent), delta);
     }
 
-    if (term->trav == EcsChildOf) {
+    if (term->trav) {
         flecs_observer_update_id(world, o, offsetof(ecs_event_id_record_t, self),
-            ecs_pair(EcsChildOf, EcsWildcard), delta);
+            ecs_pair(term->trav, EcsWildcard), delta);
     }
 }
 

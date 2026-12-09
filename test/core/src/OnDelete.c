@@ -2647,6 +2647,7 @@ void OnDelete_fini_cleanup_order_root_id_w_trait(void) {
 static ECS_COMPONENT_DECLARE(Position);
 
 static int on_remove_velocity = 0;
+
 static void ecs_on_remove(Velocity)(ecs_iter_t *it) {
     on_remove_velocity ++;
     test_assert(ecs_is_alive(it->stage, ecs_id(Position)));
@@ -3721,4 +3722,32 @@ void OnDelete_delete_builtin_any(void) {
 
     test_expect_abort_code(ECS_CONSTRAINT_VIOLATED);
     ecs_delete(world, EcsAny);
+}
+
+void OnDelete_delete_target_w_cached_up_query(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Tv);
+    ecs_add_id(world, Tv, EcsTraversable);
+
+    ecs_entity_t p = ecs_new_w(world, Foo);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add_pair(world, c, Tv, p);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_add_pair(world, e, Tv, c);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo, .src.id = EcsUp, .trav = Tv }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, p);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
 }

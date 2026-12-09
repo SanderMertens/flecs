@@ -5476,3 +5476,41 @@ void Rest_shell_emit_wildcard_event(void) {
 
     ecs_fini(world);
 }
+
+void Rest_delete_entity_cached_up_term_traversal_target(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Tv);
+    ecs_add_id(world, Tv, EcsTraversable);
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_add(world, p, Foo);
+    ecs_entity_t c = ecs_entity(world, { .name = "c", .parent = p });
+    ecs_add_pair(world, c, Tv, p);
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_pair(world, e, EcsIsA, p);
+    ecs_add_pair(world, e, Tv, c);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo(up Tv)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "DELETE", "/entity/p",
+        NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
