@@ -112466,6 +112466,10 @@ static int flecs_expr_fold_eval(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_expr_node_t *node = *node_ptr;
+    if (node->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
+        return 0;
+    }
+
     if (node->kind == EcsExprUnary) {
         ecs_expr_unary_t *unary = (ecs_expr_unary_t*)node;
         ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)unary->expr;

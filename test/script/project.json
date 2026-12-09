@@ -876,7 +876,8 @@
                 "reeval_method_on_replaced_left_after_type_error",
                 "reeval_template_after_failed_compile_deleted_template",
                 "script_visitor_wo_callback",
-                "script_visitor_wo_callback_dynamic_id"
+                "script_visitor_wo_callback_dynamic_id",
+                "component_initializer_non_copyable_member"
             ]
         }, {
             "id": "Collection",
