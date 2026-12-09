@@ -431,6 +431,73 @@ static ecs_script_node_t* flecs_script_edit_find_stmt(
     ecs_script_entity_t *entity,
     ecs_id_t component);
 
+typedef struct flecs_script_edit_singleton_t {
+    ecs_script_impl_t *impl;
+    ecs_id_t component;
+    ecs_script_entity_t *first;
+    ecs_script_entity_t *found;
+} flecs_script_edit_singleton_t;
+
+static int flecs_script_edit_find_singleton_scope(
+    ecs_script_entity_t *node,
+    void *ctx)
+{
+    flecs_script_edit_singleton_t *find = ctx;
+    ecs_script_impl_t *impl = find->impl;
+    if (node->symbol < 0 ||
+        node->symbol >= ecs_vec_count(&impl->state.symbol_slots))
+    {
+        return 0;
+    }
+
+    ecs_script_symbol_slot_t *slot = ecs_vec_get_t(
+        &impl->state.symbol_slots, ecs_script_symbol_slot_t, node->symbol);
+    if (slot->entity != EcsVariable || !node->node.pos || !node->node.end) {
+        return 0;
+    }
+
+    if (!find->first) {
+        find->first = node;
+    }
+
+    if (find->component && flecs_script_edit_find_stmt(node, find->component)) {
+        find->found = node;
+        return 1;
+    }
+
+    return 0;
+}
+
+/* Find the singleton scope ($) that declares a component, or the first
+ * singleton scope of the script when none does. */
+static ecs_script_entity_t* flecs_script_edit_find_singleton(
+    ecs_script_impl_t *impl,
+    ecs_id_t component)
+{
+    flecs_script_edit_singleton_t find = { impl, component, NULL, NULL };
+    flecs_script_edit_walk_t walk = {
+        flecs_script_edit_find_singleton_scope, &find };
+    flecs_script_edit_walk(impl->root, &walk);
+    return find.found ? find.found : find.first;
+}
+
+static ecs_script_entity_t* flecs_script_edit_find_for(
+    ecs_script_impl_t *impl,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    ecs_entity_t *template_out)
+{
+    if (entity == EcsVariable) {
+        if (template_out) {
+            template_out[0] = 0;
+        }
+
+        return flecs_script_edit_find_singleton(impl, component);
+    }
+
+    return flecs_script_edit_find_w_template(impl, entity, template_out);
+}
+
 bool ecs_script_entity_source(
     const ecs_script_t *script,
     ecs_entity_t entity,
@@ -744,8 +811,8 @@ bool ecs_script_component_source(
         ECS_CONST_CAST(ecs_script_t*, script));
 
     ecs_entity_t template_entity = 0;
-    ecs_script_entity_t *node = flecs_script_edit_find_w_template(
-        impl, entity, &template_entity);
+    ecs_script_entity_t *node = flecs_script_edit_find_for(
+        impl, entity, component, &template_entity);
     if (!node) {
         return false;
     }
@@ -1061,8 +1128,8 @@ bool ecs_script_member_source(
     }
 
     ecs_entity_t template_entity = 0;
-    ecs_script_entity_t *node = flecs_script_edit_find_w_template(
-        impl, entity, &template_entity);
+    ecs_script_entity_t *node = flecs_script_edit_find_for(
+        impl, entity, component, &template_entity);
     const char *pos, *end;
     if (!node || !flecs_script_edit_component_value(
         impl, node, component, &pos, &end))
@@ -1535,11 +1602,12 @@ static flecs_script_edit_t* flecs_script_edit_add(
 
 static ecs_script_entity_t* flecs_script_edit_entity(
     ecs_script_edits_t *edits,
-    ecs_entity_t entity)
+    ecs_entity_t entity,
+    ecs_id_t component)
 {
     ecs_script_impl_t *impl = flecs_script_impl(edits->script);
-    ecs_script_entity_t *node = flecs_script_edit_find_w_template(
-        impl, entity, NULL);
+    ecs_script_entity_t *node = flecs_script_edit_find_for(
+        impl, entity, component, NULL);
     if (!node) {
         char *path = ecs_get_path(edits->script->world, entity);
         ecs_err("entity '%s' is not declared by an editable statement in "
@@ -1587,7 +1655,8 @@ static int flecs_script_edit_set_text(
     ecs_script_t *script = edits->script;
     const char *code = script->code;
 
-    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    ecs_script_entity_t *node = flecs_script_edit_entity(
+        edits, entity, component);
     if (!node) {
         return -1;
     }
@@ -1777,7 +1846,8 @@ int ecs_script_edits_set_member(
     ecs_script_t *script = edits->script;
     ecs_script_impl_t *impl = flecs_script_impl(script);
     ecs_world_t *world = script->world;
-    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    ecs_script_entity_t *node = flecs_script_edit_entity(
+        edits, entity, component);
     if (!node) {
         return -1;
     }
@@ -1900,7 +1970,8 @@ int ecs_script_edits_remove(
     ecs_check(edits != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(component != 0, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    ecs_script_entity_t *node = flecs_script_edit_entity(
+        edits, entity, component);
     if (!node) {
         return -1;
     }
@@ -1936,7 +2007,7 @@ int ecs_script_edits_delete(
 {
     ecs_check(edits != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity, 0);
     if (!node) {
         return -1;
     }

@@ -4736,6 +4736,13 @@ void Command_script_errors_is_reactive(void);
 void Command_scripts_is_reactive(void);
 void Command_script_read_is_reactive(void);
 void Command_script_get_is_reactive(void);
+void Command_script_get_singleton(void);
+void Command_script_get_singleton_not_declared(void);
+void Command_script_set_singleton(void);
+void Command_script_set_singleton_second_scope(void);
+void Command_script_set_singleton_not_declared(void);
+void Command_script_set_member_singleton(void);
+void Command_script_remove_singleton(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23706,6 +23713,34 @@ bake_test_case Command_testcases[] = {
     {
         "script_get_is_reactive",
         Command_script_get_is_reactive
+    },
+    {
+        "script_get_singleton",
+        Command_script_get_singleton
+    },
+    {
+        "script_get_singleton_not_declared",
+        Command_script_get_singleton_not_declared
+    },
+    {
+        "script_set_singleton",
+        Command_script_set_singleton
+    },
+    {
+        "script_set_singleton_second_scope",
+        Command_script_set_singleton_second_scope
+    },
+    {
+        "script_set_singleton_not_declared",
+        Command_script_set_singleton_not_declared
+    },
+    {
+        "script_set_member_singleton",
+        Command_script_set_member_singleton
+    },
+    {
+        "script_remove_singleton",
+        Command_script_remove_singleton
     }
 };
 
@@ -25520,7 +25555,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        171,
+        178,
         Command_testcases
     },
     {

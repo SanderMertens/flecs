@@ -129,6 +129,68 @@ static const EcsScript* flecs_command_get_owner(
     return s;
 }
 
+/* Test if an entity is the singleton of a component: the component itself */
+static bool flecs_command_is_singleton(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    ecs_entity_t c = ECS_IS_PAIR(id) ? ecs_pair_first(world, id) : id;
+    return e && e == c;
+}
+
+/* The script that sets a singleton component in a singleton scope ($) */
+static ecs_entity_t flecs_command_singleton_owner(
+    ecs_world_t *world,
+    ecs_id_t id)
+{
+    ecs_iter_t it = ecs_each(world, EcsScript);
+    while (ecs_each_next(&it)) {
+        EcsScript *s = ecs_field(&it, EcsScript, 0);
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            if (!s[i].template_ && s[i].script &&
+                ecs_script_component_source(s[i].script, EcsVariable, id, NULL))
+            {
+                ecs_entity_t owner = it.entities[i];
+                ecs_iter_fini(&it);
+                return owner;
+            }
+        }
+    }
+
+    return 0;
+}
+
+/* The script that declares a component of an entity, and the entity of the
+ * statement: EcsVariable for a singleton set in a singleton scope ($) */
+static const EcsScript* flecs_command_get_component_owner(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t e,
+    ecs_id_t id,
+    ecs_entity_t *owner_out,
+    ecs_entity_t *entity_out)
+{
+    *entity_out = e;
+    if (flecs_command_check_alive(ctx, e) &&
+        flecs_command_is_singleton(ctx->world, e, id))
+    {
+        ecs_entity_t owner = flecs_command_singleton_owner(ctx->world, id);
+        if (!owner) {
+            flecs_command_err(ctx,
+                "singleton '%s' is not set by a managed script",
+                flecs_errstr(ecs_get_path(ctx->world, e)));
+            return NULL;
+        }
+
+        *owner_out = owner;
+        *entity_out = EcsVariable;
+        return ecs_get(ctx->world, owner, EcsScript);
+    }
+
+    return flecs_command_get_owner(ctx, e, owner_out);
+}
+
 static int32_t flecs_command_line_of(
     const char *code,
     int32_t offset)
@@ -353,7 +415,14 @@ static void flecs_command_script_get(
         return;
     }
 
-    ecs_entity_t owner = ecs_script_entity_owner(world, e);
+    ecs_entity_t owner = 0;
+    if (flecs_command_is_singleton(world, e, id)) {
+        owner = flecs_command_singleton_owner(world, id);
+        e = EcsVariable;
+    } else {
+        owner = ecs_script_entity_owner(world, e);
+    }
+
     if (owner) {
         ecs_function_read(ctx, owner, ecs_id(EcsScript));
     }
@@ -764,8 +833,9 @@ static void flecs_command_script_set(
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
     const char *expr = flecs_command_arg(argv, 2, char*);
-    ecs_entity_t owner = 0;
-    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    ecs_entity_t owner = 0, stmt = 0;
+    const EcsScript *s = flecs_command_get_component_owner(
+        ctx, e, id, &owner, &stmt);
     if (!s) {
         return;
     }
@@ -776,10 +846,10 @@ static void flecs_command_script_set(
     }
 
     ecs_script_source_t src = {0};
-    ecs_script_entity_source(s->script, e, &src);
+    ecs_script_entity_source(s->script, stmt, &src);
 
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
-    int r = ecs_script_edits_set(edits, e, id, value.ptr);
+    int r = ecs_script_edits_set(edits, stmt, id, value.ptr);
     ecs_value_fini(world, &value);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
     if (!new_code) {
@@ -818,18 +888,19 @@ static void flecs_command_script_set_member(
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
     const char *member = flecs_command_arg(argv, 2, char*);
     const char *expr = flecs_command_arg(argv, 3, char*);
-    ecs_entity_t owner = 0;
-    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    ecs_entity_t owner = 0, stmt = 0;
+    const EcsScript *s = flecs_command_get_component_owner(
+        ctx, e, id, &owner, &stmt);
     if (!s) {
         return;
     }
 
     ecs_script_source_t src = {0};
-    ecs_script_entity_source(s->script, e, &src);
+    ecs_script_entity_source(s->script, stmt, &src);
 
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
     int r = ecs_script_edits_set_member(
-        edits, e, id, member ? member : "", expr ? expr : "");
+        edits, stmt, id, member ? member : "", expr ? expr : "");
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
     if (!new_code) {
         return;
@@ -871,15 +942,17 @@ static void flecs_command_script_remove(
     (void)argc;
     (void)result;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
-    ecs_entity_t owner = 0;
-    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    ecs_id_t id = ctx->ctx ? 0 : flecs_command_arg(argv, 1, ecs_id_t);
+    ecs_entity_t owner = 0, stmt = e;
+    const EcsScript *s = ctx->ctx ? flecs_command_get_owner(ctx, e, &owner) :
+        flecs_command_get_component_owner(ctx, e, id, &owner, &stmt);
     if (!s) {
         return;
     }
 
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
     int r = ctx->ctx ? ecs_script_edits_delete(edits, e) :
-        ecs_script_edits_remove(edits, e, flecs_command_arg(argv, 1, ecs_id_t));
+        ecs_script_edits_remove(edits, stmt, id);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
     if (new_code) {
         ecs_script_update(ctx->world, owner, 0, new_code);

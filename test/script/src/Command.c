@@ -5395,3 +5395,271 @@ void Command_script_get_is_reactive(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_get_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "e {}"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_get $ Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_int(v->line, 4);
+    test_str(v->value, "{1, 2}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get Position Position y");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_str(v->value, "2");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_singleton_not_declared(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t velocity = ecs_lookup(world, "Velocity");
+    test_assert(velocity != 0);
+    ecs_add_id(world, velocity, velocity);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_get $ Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, 0);
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set $ Position {3, 4}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {3, 4}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    const Position *p = ecs_get_id(world, position, position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_singleton_second_scope(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "e {}"
+        LINE "$ {"
+        LINE "  Velocity: {5, 6}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set $ Velocity {7, 8}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "e {}"
+        LINE "$ {"
+        LINE "  Velocity: {7, 8}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t velocity = ecs_lookup(world, "Velocity");
+    const Position *v = ecs_get_id(world, velocity, velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 7);
+    test_int(v->y, 8);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    const Position *p = ecs_get_id(world, position, position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_singleton_not_declared(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set $ Velocity {5, 6}");
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "singleton 'Velocity' is not set by a managed script");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_member_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {x: 1, y: 2}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set_member $ Position y 9");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {x: 1, y: 9}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    const Position *p = ecs_get_id(world, position, position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 9);
+
+    ecs_fini(world);
+}
+
+void Command_script_remove_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "  Velocity: {3, 4}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_remove $ Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t velocity = ecs_lookup(world, "Velocity");
+    test_assert(!ecs_has_id(world, velocity, velocity));
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    test_assert(ecs_has_id(world, position, position));
+
+    ecs_fini(world);
+}
