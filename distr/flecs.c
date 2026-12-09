@@ -37828,12 +37828,15 @@ int flecs_term_finalize(
 #ifdef FLECS_META
         if (ecs_id(EcsMember) != 0) {
             if (first_entity) {
-                if (ecs_has(world, first_entity, EcsMember)) {
+                const EcsMember *m = ecs_get(world, first_entity, EcsMember);
+                if (m) {
                     if (!flecs_term_ref_var_name(&term->src) ||
-                        term->oper >= EcsAndFrom)
+                        term->oper >= EcsAndFrom ||
+                        m->type != ecs_id(ecs_entity_t))
                     {
-                        flecs_query_validator_error(ctx, "member terms "
-                            "require a variable source and no *From operator");
+                        flecs_query_validator_error(ctx, "member terms require "
+                            "an entity member, a variable source and no *From "
+                            "operator");
                         return -1;
                     }
                     ecs_entity_t parent = ecs_get_parent(world, first_entity);

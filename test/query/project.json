@@ -2277,7 +2277,8 @@
                 "scope_member_var_src_detect_changes",
                 "invalid_member_no_parent",
                 "this_member_eq_optional_any",
-                "this_written_member_eq_optional_any"
+                "this_written_member_eq_optional_any",
+                "invalid_member_non_entity_type"
             ]
         }, {
             "id": "Toggle",
