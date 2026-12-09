@@ -1572,3 +1572,39 @@ void Query_not_toggle_term_cached_table_delete(void) {
 
     ecs_fini(world);
 }
+
+void Query_for_field_after_body_grows_table(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Q(y: string)"
+    LINE "a { Q: {\"aaaa\"} }"
+    LINE "query q { Q }"
+    LINE "for (e, n) in q {"
+    LINE "  for i in 0..20 {"
+    LINE "    \"c_{i}\" { Q: {\"x\"} }"
+    LINE "    \"x_{i}_{n.y}\" {}"
+    LINE "  }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_fini(world);
+}
+
+void Query_for_bind_non_copyable_field(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct W(sc: flecs.script.Script, n: i32)"
+    LINE "a { W: {n: 10} }"
+    LINE "query q { W }"
+    LINE "for (e, w) in q {"
+    LINE "  b {}"
+    LINE "}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

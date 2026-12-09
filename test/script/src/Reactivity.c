@@ -11988,3 +11988,7 @@ void Reactivity_delete_target_of_entity_pair_used_by_script(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Reactivity_for_field_after_body_grows_table(void) {
+}
+

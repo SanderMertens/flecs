@@ -76,10 +76,12 @@ static int flecs_script_for_query_init(
     for (f = 0; f < field_count; f ++) {
         ecs_id_t id = q->ids[fields[f]];
         ecs_entity_t type = ecs_get_typeid(v->world, id);
-        if (!type || !ecs_get_type_info(v->world, type)) {
+        const ecs_type_info_t *ti = type ?
+            ecs_get_type_info(v->world, type) : NULL;
+        if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL)) {
             flecs_script_eval_error(v, node,
-                "cannot bind field %d of query '%s' to loop variable '%s': "
-                "id '%s' has no type", fields[f] + 1, node->query->name,
+                "cannot bind field %d of query '%s' to loop variable '%s': id "
+                "'%s' has no copyable type", fields[f] + 1, node->query->name,
                 node->loop_vars[i], flecs_errstr(ecs_id_str(v->world, id)));
             return -1;
         }
@@ -131,9 +133,9 @@ void flecs_script_for_fini(
 
         int32_t f;
         for (f = 0; f < qs->field_count; f ++) {
-            if (qs->defaults[f]) {
-                flecs_type_info_dtor(qs->defaults[f], 1, qs->ti[f]);
-                ecs_os_free(qs->defaults[f]);
+            if (qs->values[f]) {
+                flecs_type_info_dtor(qs->values[f], 1, qs->ti[f]);
+                ecs_os_free(qs->values[f]);
             }
         }
 
@@ -362,16 +364,20 @@ static void* flecs_script_for_query_field(
         }
     }
 
-    if (!ptr) {
-        if (!qs->defaults[f]) {
-            qs->defaults[f] = ecs_os_malloc(ti->size);
-            flecs_type_info_ctor(qs->defaults[f], 1, ti);
-        }
-
-        ptr = qs->defaults[f];
+    void *value = qs->values[f];
+    if (value) {
+        flecs_type_info_dtor(value, 1, ti);
+    } else {
+        value = qs->values[f] = ecs_os_malloc(ti->size);
     }
 
-    return ECS_CONST_CAST(void*, ptr);
+    if (ptr) {
+        flecs_type_info_copy_ctor(value, ptr, 1, ti);
+    } else {
+        flecs_type_info_ctor(value, 1, ti);
+    }
+
+    return value;
 }
 
 static bool flecs_script_for_query_next(
