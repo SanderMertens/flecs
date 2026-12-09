@@ -1594,6 +1594,9 @@ void Scopes_term_w_not_scope_3_terms_w_or(void);
 void Scopes_term_w_not_scope_2_terms_w_before_after(void);
 void Scopes_optional_operator_for_scope(void);
 void Scopes_max_scope_nesting(void);
+void Scopes_not_scope_this_entity_before_this_src(void);
+void Scopes_not_scope_this_entity_before_this_src_w_var(void);
+void Scopes_scope_this_entity_before_this_src(void);
 
 // Testsuite 'Traversal'
 void Traversal_setup(void);
@@ -9365,6 +9368,18 @@ bake_test_case Scopes_testcases[] = {
     {
         "max_scope_nesting",
         Scopes_max_scope_nesting
+    },
+    {
+        "not_scope_this_entity_before_this_src",
+        Scopes_not_scope_this_entity_before_this_src
+    },
+    {
+        "not_scope_this_entity_before_this_src_w_var",
+        Scopes_not_scope_this_entity_before_this_src_w_var
+    },
+    {
+        "scope_this_entity_before_this_src",
+        Scopes_scope_this_entity_before_this_src
     }
 };
 
@@ -15512,7 +15527,7 @@ static bake_test_suite suites[] = {
         "Scopes",
         Scopes_setup,
         NULL,
-        13,
+        16,
         Scopes_testcases,
         2,
         Scopes_params

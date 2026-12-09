@@ -1646,7 +1646,10 @@
                 "term_w_not_scope_3_terms_w_or",
                 "term_w_not_scope_2_terms_w_before_after",
                 "optional_operator_for_scope",
-                "max_scope_nesting"
+                "max_scope_nesting",
+                "not_scope_this_entity_before_this_src",
+                "not_scope_this_entity_before_this_src_w_var",
+                "scope_this_entity_before_this_src"
             ]
         }, {
             "id": "Traversal",

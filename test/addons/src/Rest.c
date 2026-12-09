@@ -5060,3 +5060,23 @@ void Rest_query_toggle_non_this_src(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_query_not_scope_this_entity_then_this_term(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity(world, { .name = "e" });
+    ecs_new_w_id(world, tag);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/query?expr=!%7BTag(e%2C%20%24this)%7D%2C%20Tag", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

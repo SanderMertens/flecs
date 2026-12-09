@@ -528,3 +528,103 @@ void Scopes_max_scope_nesting(void) {
 
     ecs_fini(world);
 }
+
+void Scopes_not_scope_this_entity_before_this_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t t1 = ecs_new_w(world, Tag);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!{ Rel(e, $this) }, Tag",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(t1, it.entities[0]);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_add_pair(world, e, Rel, t1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Scopes_not_scope_this_entity_before_this_src_w_var(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t t1 = ecs_new_w(world, Tag);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!{ Rel($x, $this) }, Tag",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(t1, it.entities[0]);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, t1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Scopes_scope_this_entity_before_this_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t t1 = ecs_new_w(world, Tag);
+    ecs_new_w(world, Tag);
+    ecs_add_pair(world, e, Rel, t1);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "{ Rel(e, $this) }, Tag",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(t1, it.entities[0]);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

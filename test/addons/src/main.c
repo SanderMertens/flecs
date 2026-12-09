@@ -699,6 +699,7 @@ void Rest_shell_query_none_sparse_field(void);
 void Rest_delete_component_invalid_pair(void);
 void Rest_query_toggle_non_this_src(void);
 void Rest_query_row_field_derived_sparse_component(void);
+void Rest_query_not_scope_this_entity_then_this_term(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3415,6 +3416,10 @@ bake_test_case Rest_testcases[] = {
     {
         "query_row_field_derived_sparse_component",
         Rest_query_row_field_derived_sparse_component
+    },
+    {
+        "query_not_scope_this_entity_then_this_term",
+        Rest_query_not_scope_this_entity_then_this_term
     }
 };
 
@@ -3899,7 +3904,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        153,
+        154,
         Rest_testcases
     },
     {

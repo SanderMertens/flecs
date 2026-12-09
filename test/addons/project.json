@@ -748,7 +748,8 @@
                 "shell_query_none_sparse_field",
                 "delete_component_invalid_pair",
                 "query_toggle_non_this_src",
-                "query_row_field_derived_sparse_component"
+                "query_row_field_derived_sparse_component",
+                "query_not_scope_this_entity_then_this_term"
             ]
         }, {
             "id": "Metrics",
