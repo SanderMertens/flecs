@@ -4143,7 +4143,6 @@ void Template_child_name_from_string_prop(void) {
     ecs_fini(world);
 }
 
-
 void Template_template_w_new_expr_in_const(void) {
     ecs_world_t *world = ecs_init();
 
@@ -7214,6 +7213,7 @@ void Template_deferred_update_from_system(void) {
 }
 
 static int on_pair_count = 0;
+
 static void OnPair(ecs_iter_t *it) {
     on_pair_count += it->count;
 }
@@ -10802,3 +10802,52 @@ void Template_using_wildcard_child_deleted_by_template_reinstance(void) {
     ecs_fini(world);
 }
 
+void Template_template_entity_ref_not_deleted_on_clear(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_entity(world, { .name = "main" });
+    test_assert(ecs_script_update(world, s, 0,
+        "const r: entity = flecs\n"
+        "template T { $r {} }\n"
+        "f { T }\n") == 0);
+
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+    test_assert(ecs_is_alive(world, EcsFlecs));
+
+    ecs_fini(world);
+}
+
+void Template_template_entity_ref_user_entity_not_deleted_on_clear(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t s = ecs_entity(world, { .name = "main" });
+    test_assert(ecs_script_update(world, s, 0,
+        "const r: entity = e\n"
+        "template T { $r {} }\n"
+        "f { T }\n") == 0);
+
+    test_assert(!ecs_has_pair(world, e, EcsScriptTemplate, EcsWildcard));
+
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void Template_template_entity_prop_ref_not_deleted_on_clear(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t s = ecs_entity(world, { .name = "main" });
+    test_assert(ecs_script_update(world, s, 0,
+        "template T { prop p: entity = 0\n $p {} }\n"
+        "f { T: {p: e} }\n") == 0);
+
+    test_assert(!ecs_has_pair(world, e, EcsScriptTemplate, EcsWildcard));
+
+    test_assert(ecs_script_update(world, s, 0, "") == 0);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}

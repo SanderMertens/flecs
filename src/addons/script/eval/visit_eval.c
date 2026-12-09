@@ -1024,8 +1024,8 @@ int flecs_script_eval_entity_enter_w_name(
 
     bool apply_with = state->eval != 0;
     uint64_t for_key = 0;
+    bool is_ref = name && name->type == ecs_id(ecs_entity_t);
     if (node->name_expr) {
-        bool is_ref = name && name->type == ecs_id(ecs_entity_t);
         if (!name || (!is_ref && !*(char**)name->ptr)) {
             flecs_script_eval_error(v, node, "failed to evaluate entity name");
             return -1;
@@ -1097,7 +1097,7 @@ int flecs_script_eval_entity_enter_w_name(
         flecs_script_symbol_set(v, node->symbol, state->eval);
     }
 
-    if (v->body_template && (state->created || v->force)) {
+    if (v->body_template && !is_ref && (state->created || v->force)) {
         ecs_add_pair(
             v->world, state->eval, EcsScriptTemplate, v->body_template);
     }
