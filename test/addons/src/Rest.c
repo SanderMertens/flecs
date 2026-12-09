@@ -5341,3 +5341,35 @@ void Rest_put_component_vector_elem_dtor_illegal(void) {
 
     ecs_fini(world);
 }
+
+void Rest_shell_emit_wildcard_event(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    test_assert(e != 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128], cmd[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+    ecs_os_snprintf(cmd, 128, "emit e #%u", (uint32_t)EcsWildcard);
+
+    ecs_log_set_level(-4);
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", path, cmd, &reply);
+    test_int(reply.code, 400);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

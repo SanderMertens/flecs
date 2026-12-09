@@ -4712,3 +4712,22 @@ void Command_add_isa_cycle(void) {
 
     ecs_fini(world);
 }
+
+void Command_emit_wildcard_event(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity(world, { .name = "e" });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    char cmd[64];
+    ecs_os_snprintf(cmd, 64, "emit e #%u", (uint32_t)EcsWildcard);
+    ecs_shell_result_t r = ecs_shell_run(world, session, cmd);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "cannot emit wildcard event");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
