@@ -3670,7 +3670,8 @@
                 "update_script_w_query_template_and_child",
                 "query_stmt_in_interpolated_string_w_traversal",
                 "self_up_traversal",
-                "var_set_to_wildcard_matches_non_fragmenting_target"
+                "var_set_to_wildcard_matches_non_fragmenting_target",
+                "auto_override_term_cached_table_delete"
             ]
         }, {
             "id": "Reactivity",

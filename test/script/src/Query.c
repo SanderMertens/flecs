@@ -1503,3 +1503,38 @@ void Query_var_set_to_wildcard_matches_non_fragmenting_target(void) {
 
     ecs_fini(world);
 }
+
+void Query_auto_override_term_cached_table_delete(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t w = ecs_entity(world, { .name = "w" });
+    ecs_entity_t q = ecs_entity(world, { .name = "q" });
+
+    test_assert(ecs_script(world, {
+        .entity = w,
+        .code =
+            HEAD "TagB {}"
+            LINE "b {"
+            LINE "  TagB"
+            LINE "  Foo"
+            LINE "  auto_override | Foo"
+            LINE "}"
+            LINE "TagA {}"
+            LINE "a {"
+            LINE "  TagA"
+            LINE "  Foo"
+            LINE "}"
+    }) != 0);
+
+    test_assert(ecs_script(world, {
+        .entity = q,
+        .code = "query q { auto_override | Foo, ?Bar(cascade) }"
+    }) != 0);
+
+    test_assert(ecs_script(world, { .entity = w, .code = "" }) != 0);
+
+    ecs_fini(world);
+}

@@ -2077,7 +2077,9 @@
                 "not_only_match_new_table",
                 "not_only_unmatch_deleted_table",
                 "many_up_traversals",
-                "up_w_this_entity_src"
+                "up_w_this_entity_src",
+                "auto_override_term_table_delete",
+                "toggle_term_table_delete"
             ]
         }, {
             "id": "ChangeDetection",
