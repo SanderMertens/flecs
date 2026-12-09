@@ -879,6 +879,8 @@ void Eval_reactive_query_var_src_only(void);
 void Eval_clear_script_w_on_delete_panic_constraint(void);
 void Eval_redeclare_struct_in_use_as_bitmask(void);
 void Eval_redeclare_enum_in_use_as_bitmask(void);
+void Eval_new_unresolved_entity_name_reeval(void);
+void Eval_interpolated_name_unresolved_var_reeval(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8544,6 +8546,14 @@ bake_test_case Eval_testcases[] = {
     {
         "redeclare_enum_in_use_as_bitmask",
         Eval_redeclare_enum_in_use_as_bitmask
+    },
+    {
+        "new_unresolved_entity_name_reeval",
+        Eval_new_unresolved_entity_name_reeval
+    },
+    {
+        "interpolated_name_unresolved_var_reeval",
+        Eval_interpolated_name_unresolved_var_reeval
     }
 };
 
@@ -25141,7 +25151,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        869,
+        871,
         Eval_testcases,
         1,
         Eval_params
