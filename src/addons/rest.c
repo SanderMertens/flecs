@@ -1485,38 +1485,33 @@ static void flecs_pipeline_stats_to_json(
 
     ecs_pipeline_stats_t *pstats = ecs_map_get_deref(
         &stats->stats, ecs_pipeline_stats_t, e);
-    const EcsPipeline *p = ecs_get(world, e, EcsPipeline);
-    if (!pstats || !p || !p->state) {
+    if (!pstats) {
         goto noresults;
     }
 
     ecs_strbuf_list_push(&reply->body, "[", ",");
 
-    ecs_pipeline_op_t *ops = ecs_vec_first_t(&p->state->ops, ecs_pipeline_op_t);
-    ecs_system_t **systems = ecs_vec_first_t(&p->state->systems, ecs_system_t*);
+    ecs_entity_t *systems = ecs_vec_first_t(&pstats->systems, ecs_entity_t);
     ecs_sync_stats_t *syncs = ecs_vec_first_t(
         &pstats->sync_points, ecs_sync_stats_t);
 
-    int32_t s, o, op_count = ECS_MIN(ecs_vec_count(&p->state->ops), 
-        ecs_vec_count(&pstats->sync_points));
-
-    for (o = 0; o < op_count; o ++) {
-        ecs_pipeline_op_t *op = &ops[o];
-        for (s = op->offset; s < (op->offset + op->count); s ++) {
-            ecs_system_t *system_data = systems[s];
-            ecs_entity_t system = system_data->query->entity;
-            ecs_system_stats_t *sys_stats = ecs_map_get_deref(
-                &system_stats->stats, ecs_system_stats_t, system);
-            if (!ecs_is_alive(world, system) || !sys_stats) {
-                continue;
-            }
-
+    int32_t i, o = 0, count = ecs_vec_count(&pstats->systems);
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t system = systems[i];
+        if (!system) {
             ecs_strbuf_list_next(&reply->body);
-            flecs_system_stats_to_json(world, &reply->body, system, sys_stats);
+            flecs_sync_stats_to_json(reply, pstats, &syncs[o ++]);
+            continue;
+        }
+
+        ecs_system_stats_t *sys_stats = ecs_map_get_deref(
+            &system_stats->stats, ecs_system_stats_t, system);
+        if (!ecs_is_alive(world, system) || !sys_stats) {
+            continue;
         }
 
         ecs_strbuf_list_next(&reply->body);
-        flecs_sync_stats_to_json(reply, pstats, &syncs[o]);
+        flecs_system_stats_to_json(world, &reply->body, system, sys_stats);
     }
 
     ecs_strbuf_list_pop(&reply->body, "]");
