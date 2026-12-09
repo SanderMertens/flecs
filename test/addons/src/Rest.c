@@ -4004,6 +4004,36 @@ void Rest_shell_get_copy_illegal_component(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_value_poly_copy(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t q = ecs_entity(world, { .name = "q" });
+    ecs_query(world, {
+        .entity = q,
+        .expr = "flecs.core.Component"
+    });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/q?component=(flecs.core.Poly,flecs.core.Query)&value={}",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    const EcsPoly *poly = ecs_get_pair(world, q, EcsPoly, EcsQuery);
+    test_assert(poly != NULL);
+    test_assert(poly->poly != NULL);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_query_cache_many_up_traversals(void) {
     ecs_world_t *world = ecs_init();
 

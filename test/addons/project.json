@@ -724,7 +724,8 @@
                 "disable_module_rest_without_server",
                 "delete_component_from_builtin_entity",
                 "request_commands_frame_negative",
-                "shell_get_copy_illegal_component"
+                "shell_get_copy_illegal_component",
+                "put_component_value_poly_copy"
             ]
         }, {
             "id": "Metrics",
