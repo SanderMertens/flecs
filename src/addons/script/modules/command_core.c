@@ -726,7 +726,9 @@ static void flecs_command_query(
                 ecs_id_t id = ecs_field_id(&it, f);
                 ecs_entity_t type = flecs_command_value_type(world, id);
                 ecs_size_t size = it.sizes[f];
-                if (!size || !ecs_field_is_set(&it, f) || !type) {
+                if (!size || !ecs_field_is_set(&it, f) || !type ||
+                    !(q->data_fields & (1llu << f)))
+                {
                     continue;
                 }
 
