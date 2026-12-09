@@ -4643,3 +4643,40 @@ void Rest_shell_set_value_ctor_illegal(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_shell_result_type_deleted_in_batch(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, "main",
+        "using flecs.meta\n"
+        "struct Pos(x: f32)\n"
+        "e { Pos: {1} }\n", NULL) == 0);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *json = ecs_strbuf_get(&reply.body);
+    test_assert(json != NULL);
+    test_assert(!strncmp(json, "{\"session\":", 11));
+    ecs_entity_t session = strtoull(json + 11, NULL, 10);
+    ecs_os_free(json);
+
+    char url[64];
+    ecs_os_snprintf(url, 64, "/shell/session/%llu", (unsigned long long)session);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    ecs_http_server_request(srv, "PUT", url, "get e Pos; rm Pos", &reply);
+    json = ecs_strbuf_get(&reply.body);
+    test_assert(json != NULL);
+    ecs_os_free(json);
+
+    test_assert(ecs_lookup(world, "Pos") == 0);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}

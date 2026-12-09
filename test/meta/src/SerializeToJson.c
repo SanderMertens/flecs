@@ -2999,3 +2999,32 @@ void SerializeToJson_pretty_scalar(void) {
 void SerializeToJson_pretty_null(void) {
     test_assert(ecs_json_pretty(NULL) == NULL);
 }
+
+void SerializeToJson_value_deleted_type(void) {
+    typedef struct {
+        int32_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    T value = {10};
+    ecs_value_t v = ecs_value_init(world, t, &value);
+
+    ecs_delete(world, t);
+
+    char *json = ecs_ptr_to_json(world, ecs_id(ecs_value_t), &v);
+    test_assert(json != NULL);
+    test_str(json, "null");
+    ecs_os_free(json);
+
+    ecs_value_fini(world, &v);
+
+    ecs_fini(world);
+}
