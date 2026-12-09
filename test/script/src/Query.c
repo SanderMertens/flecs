@@ -1363,9 +1363,6 @@ void Query_reactive_bind_first(void) {
     ecs_fini(world);
 }
 
-
-
-
 void Query_comments_and_strings(void) {
     ecs_world_t *world = ecs_init();
 
@@ -1479,6 +1476,30 @@ void Query_self_up_traversal(void) {
 
     test_assert(ecs_lookup(world, "m_parent") != 0);
     test_assert(ecs_lookup(world, "m_child") != 0);
+
+    ecs_fini(world);
+}
+
+void Query_var_set_to_wildcard_matches_non_fragmenting_target(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t df = ecs_entity(world, { .name = "DF" });
+    ecs_add_id(world, df, EcsDontFragment);
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t c = ecs_entity(world, { .name = "c" });
+    ecs_entity_t d = ecs_entity(world, { .name = "d" });
+    ecs_add_pair(world, c, df, a);
+    ecs_add_pair(world, d, tag, a);
+
+    const char *expr =
+    HEAD "const r: entity = #270"
+    LINE "query q { $r(d, a) }"
+    LINE "for e in q {"
+    LINE "  m {}"
+    LINE "}";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
 
     ecs_fini(world);
 }

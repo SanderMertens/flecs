@@ -3571,6 +3571,7 @@ void Query_update_script_w_query(void);
 void Query_update_script_w_query_template_and_child(void);
 void Query_query_stmt_in_interpolated_string_w_traversal(void);
 void Query_self_up_traversal(void);
+void Query_var_set_to_wildcard_matches_non_fragmenting_target(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
@@ -19110,6 +19111,10 @@ bake_test_case Query_testcases[] = {
     {
         "self_up_traversal",
         Query_self_up_traversal
+    },
+    {
+        "var_set_to_wildcard_matches_non_fragmenting_target",
+        Query_var_set_to_wildcard_matches_non_fragmenting_target
     }
 };
 
@@ -25113,7 +25118,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        56,
+        57,
         Query_testcases,
         1,
         Query_params
