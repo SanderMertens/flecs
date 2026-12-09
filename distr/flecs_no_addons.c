@@ -9252,7 +9252,8 @@ bool flecs_id_creates_cycle(
     ecs_entity_t tgt = ecs_pair_second(world, id);
     if (rel != EcsChildOf) {
         return ecs_has_id(world, rel, EcsTraversable) && (tgt == e ||
-            ecs_get_target_for_id(world, tgt, rel, ecs_pair(rel, e)));
+            ecs_get_target_for_id(world, tgt, rel, ecs_pair(rel, e)) ||
+            (rel == EcsIsA && flecs_id_creates_cycle(world, tgt, ecs_childof(e))));
     }
 
     while (tgt) {

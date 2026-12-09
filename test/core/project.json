@@ -2252,7 +2252,8 @@
                 "exclusive_dont_fragment_rel_w_component_tgt",
                 "add_traversable_pair_cycle",
                 "id_creates_cycle_isa",
-                "id_creates_cycle_traversable"
+                "id_creates_cycle_traversable",
+                "id_creates_cycle_isa_ancestor"
             ]
         }, {
            "id": "Trigger",
