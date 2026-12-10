@@ -4541,6 +4541,7 @@ void Edit_set_member_wraps_long_value(void);
 void Edit_set_member_wraps_in_multi_line_value(void);
 void Edit_set_null_string_member(void);
 void Edit_set_f32_member_shortest(void);
+void Edit_source_entity_while_evaluating_many(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -23118,6 +23119,10 @@ bake_test_case Edit_testcases[] = {
     {
         "set_f32_member_shortest",
         Edit_set_f32_member_shortest
+    },
+    {
+        "source_entity_while_evaluating_many",
+        Edit_source_entity_while_evaluating_many
     }
 };
 
@@ -26279,7 +26284,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        138,
+        139,
         Edit_testcases,
         1,
         Edit_params

@@ -5769,3 +5769,69 @@ void Edit_set_member_wraps_in_multi_line_value(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+static int32_t edit_source_lookups = 0;
+static int32_t edit_source_found = 0;
+
+static void edit_source_on_add(ecs_iter_t *it) {
+    ecs_entity_t script_entity = (ecs_entity_t)(uintptr_t)it->ctx;
+    const EcsScript *s = ecs_get(it->world, script_entity, EcsScript);
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        ecs_script_source_t src = {0};
+        const char *name = ecs_get_name(it->world, it->entities[i]);
+        edit_source_lookups ++;
+        if (s && s->script && name &&
+            ecs_script_entity_source(s->script, it->entities[i], &src) &&
+            !ecs_os_strncmp(&s->script->code[src.offset], name,
+                ecs_os_strlen(name)))
+        {
+            edit_source_found ++;
+        }
+    }
+}
+
+void Edit_source_entity_while_evaluating_many(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t script = ecs_entity(world, { .name = "main" });
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = script, .code = "" }) == script);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = tag }},
+        .events = { EcsOnAdd },
+        .callback = edit_source_on_add,
+        .ctx = (void*)(uintptr_t)script
+    });
+
+    const int32_t count = 50000;
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_strbuf_append(&buf, "e_%d { Tag }\n", i);
+    }
+
+    char *code = ecs_strbuf_get(&buf);
+    edit_source_lookups = 0;
+    edit_source_found = 0;
+    test_int(ecs_script_update(world, script, 0, code), 0);
+    test_int(edit_source_lookups, count);
+    test_int(edit_source_found, count);
+
+    const EcsScript *s = ecs_get(world, script, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->script != NULL);
+
+    ecs_script_source_t src = {0};
+    test_bool(true, ecs_script_entity_source(
+        s->script, ecs_lookup(world, "e_0"), &src));
+    test_int(src.line, 1);
+    test_bool(true, ecs_script_entity_source(
+        s->script, ecs_lookup(world, "e_49999"), &src));
+    test_int(src.line, count);
+
+    ecs_os_free(code);
+    ecs_fini(world);
+}

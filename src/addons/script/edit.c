@@ -139,22 +139,111 @@ static int flecs_script_edit_walk(
     return 0;
 }
 
-static int flecs_script_edit_index_entity(
+typedef struct flecs_script_edit_index_t {
+    ecs_script_impl_t *impl;
+    int32_t rank;
+} flecs_script_edit_index_t;
+
+static int flecs_script_edit_index_node(
     ecs_script_entity_t *entity,
     void *ctx)
 {
-    ecs_script_impl_t *impl = ctx;
-    if (entity->symbol >= 0 &&
-        entity->symbol < ecs_vec_count(&impl->state.symbol_slots))
-    {
-        ecs_script_symbol_slot_t *slot = ecs_vec_get_t(
-            &impl->state.symbol_slots, ecs_script_symbol_slot_t, entity->symbol);
-        if (slot->entity && !ecs_map_get(&impl->entity_index, slot->entity)) {
-            ecs_map_insert_ptr(&impl->entity_index, slot->entity, entity);
+    flecs_script_edit_index_t *index = ctx;
+    ecs_script_impl_t *impl = index->impl;
+    int32_t rank = index->rank ++;
+    if (entity->symbol >= 0 && entity->symbol < impl->entity_nodes_count) {
+        ecs_script_entity_t **node = ecs_vec_get_t(
+            &impl->entity_nodes, ecs_script_entity_t*, entity->symbol);
+        if (!node[0]) {
+            node[0] = entity;
+            ecs_vec_get_t(&impl->entity_ranks, int32_t, entity->symbol)[0] =
+                rank;
         }
     }
 
     return 0;
+}
+
+static void flecs_script_edit_index_add(
+    ecs_script_impl_t *impl,
+    int32_t symbol,
+    ecs_entity_t entity)
+{
+    if (!entity || !ecs_vec_get_t(
+        &impl->entity_nodes, ecs_script_entity_t*, symbol)[0])
+    {
+        return;
+    }
+
+    const int32_t *ranks = ecs_vec_first(&impl->entity_ranks);
+    ecs_map_val_t *cur = ecs_map_ensure(&impl->entity_index, entity);
+    if (!cur[0] || ranks[symbol] < ranks[(int32_t)cur[0] - 1]) {
+        cur[0] = (ecs_map_val_t)symbol + 1;
+    }
+}
+
+static void flecs_script_edit_index(
+    ecs_script_impl_t *impl)
+{
+    int32_t i, count = ecs_vec_count(&impl->state.symbol_slots);
+    if (!impl->entity_index_init) {
+        ecs_map_init(&impl->entity_index, NULL);
+        ecs_vec_init_t(NULL, &impl->entity_nodes, ecs_script_entity_t*, 0);
+        ecs_vec_init_t(NULL, &impl->entity_ranks, int32_t, 0);
+        impl->entity_nodes_count = -1;
+        impl->entity_index_init = true;
+    }
+
+    if (impl->entity_nodes_count != count) {
+        ecs_vec_set_count_t(NULL, &impl->entity_nodes,
+            ecs_script_entity_t*, count);
+        ecs_vec_set_count_t(NULL, &impl->entity_ranks, int32_t, count);
+        if (count) {
+            ecs_os_memset_n(ecs_vec_first(&impl->entity_nodes), 0,
+                ecs_script_entity_t*, count);
+        }
+
+        impl->entity_nodes_count = count;
+        flecs_script_edit_index_t index = { impl, 0 };
+        flecs_script_edit_walk_t walk = {flecs_script_edit_index_node, &index};
+        flecs_script_edit_walk(impl->root, &walk);
+    }
+
+    ecs_map_clear(&impl->entity_index);
+    const ecs_script_symbol_slot_t *slots =
+        ecs_vec_first(&impl->state.symbol_slots);
+    for (i = 0; i < count; i ++) {
+        flecs_script_edit_index_add(impl, i, slots[i].entity);
+    }
+
+    impl->entity_index_valid = true;
+    impl->entity_index_visit = impl->state.visit;
+}
+
+void flecs_script_edit_symbol_changed(
+    ecs_script_impl_t *impl,
+    int32_t symbol,
+    ecs_entity_t prev,
+    ecs_entity_t entity)
+{
+    if (!impl->entity_index_valid) {
+        return;
+    }
+
+    if (symbol >= impl->entity_nodes_count) {
+        impl->entity_index_valid = false;
+        return;
+    }
+
+    if (prev) {
+        ecs_map_val_t *cur = ecs_map_get(&impl->entity_index, prev);
+        if (cur && cur[0] == (ecs_map_val_t)symbol + 1) {
+            impl->entity_index_valid = false;
+            return;
+        }
+    }
+
+    flecs_script_edit_index_add(impl, symbol, entity);
 }
 
 static bool flecs_script_edit_is_template_entity(
@@ -180,23 +269,29 @@ static ecs_script_entity_t* flecs_script_edit_find(
         return NULL;
     }
 
-    if (!impl->entity_index_valid || impl->entity_index_visit != impl->state.visit) {
-        ecs_map_fini(&impl->entity_index);
-        ecs_map_init(&impl->entity_index, NULL);
-        flecs_script_edit_walk_t walk = {flecs_script_edit_index_entity, impl};
-        flecs_script_edit_walk(impl->root, &walk);
-        impl->entity_index_valid = true;
-        impl->entity_index_visit = impl->evaluating ? -1 : impl->state.visit;
+    if (!impl->entity_index_valid ||
+        impl->entity_index_visit != impl->state.visit)
+    {
+        flecs_script_edit_index(impl);
     }
 
-    return ecs_map_get_ptr(&impl->entity_index, entity);
+    ecs_map_val_t *symbol = ecs_map_get(&impl->entity_index, entity);
+    if (!symbol) {
+        return NULL;
+    }
+
+    return ecs_vec_get_t(&impl->entity_nodes, ecs_script_entity_t*,
+        (int32_t)symbol[0] - 1)[0];
 }
 
 void flecs_script_edit_cache_fini(
     ecs_script_impl_t *impl)
 {
-    if (impl->entity_index_valid) {
+    if (impl->entity_index_init) {
         ecs_map_fini(&impl->entity_index);
+        ecs_vec_fini_t(NULL, &impl->entity_nodes, ecs_script_entity_t*);
+        ecs_vec_fini_t(NULL, &impl->entity_ranks, int32_t);
+        impl->entity_index_init = false;
         impl->entity_index_valid = false;
     }
 

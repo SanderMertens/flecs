@@ -4685,7 +4685,8 @@
                 "set_member_wraps_long_value",
                 "set_member_wraps_in_multi_line_value",
                 "set_null_string_member",
-                "set_f32_member_shortest"
+                "set_f32_member_shortest",
+                "source_entity_while_evaluating_many"
             ]
         }, {
             "id": "EditTemplate",

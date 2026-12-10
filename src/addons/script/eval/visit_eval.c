@@ -189,7 +189,18 @@ void flecs_script_symbol_set(
     ecs_assert(slot >= 0, ECS_INTERNAL_ERROR, NULL);
 
     ecs_script_symbol_slot_t *symbol = flecs_script_symbol_slot(v, slot);
+    ecs_entity_t prev = symbol->entity;
     symbol->entity = entity;
+    if (prev != entity) {
+        ecs_script_impl_t *impl = v->base.script;
+        if (slot < v->symbol_offset) {
+            flecs_script_edit_symbol_changed(impl, slot, prev, entity);
+        } else if (v->state == &impl->state) {
+            flecs_script_edit_symbol_changed(
+                impl, slot - v->symbol_offset, prev, entity);
+        }
+    }
+
     if (entity && v->scope_slot >= 0) {
         symbol->scope_slot = v->scope_slot;
     }
@@ -4260,6 +4271,11 @@ static void flecs_script_cleanup_slots(
 
         if (!active && ecs_is_alive(v->world, slot->entity)) {
             ecs_delete(v->world, slot->entity);
+        }
+
+        if (v->state == &v->base.script->state) {
+            flecs_script_edit_symbol_changed(
+                v->base.script, i, slot->entity, 0);
         }
 
         ecs_os_zeromem(slot);

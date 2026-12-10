@@ -136,8 +136,12 @@ struct ecs_script_impl_t {
     ecs_script_ir_t *ir;
     struct ecs_script_ref_index_t *dyn_index;
     ecs_map_t entity_index;
+    ecs_vec_t entity_nodes;
+    ecs_vec_t entity_ranks;
+    int32_t entity_nodes_count;
     int32_t entity_index_visit;
     bool entity_index_valid;
+    bool entity_index_init;
     ecs_vec_t line_index; /* vec<int32_t> with the offset of each line start */
     const char *line_index_code; /* Code the line index was built for */
     int32_t line_index_len; /* Length of the code the line index was built for */
@@ -356,6 +360,12 @@ const char* flecs_script_stmt(
 
 void flecs_script_edit_cache_fini(
     ecs_script_impl_t *impl);
+
+void flecs_script_edit_symbol_changed(
+    ecs_script_impl_t *impl,
+    int32_t symbol,
+    ecs_entity_t prev,
+    ecs_entity_t entity);
 
 /* Write the shortest decimal string that parses back to the same value. */
 
