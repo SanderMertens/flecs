@@ -819,7 +819,6 @@
                 "ir_to_str_w_async_block",
                 "tree_parent_w_annot_before_entity",
                 "update_script_from_system",
-                "update_scope_anonymous_new_var",
                 "struct_member_w_vector_type_declared_in_same_script",
                 "struct_member_w_array_type_declared_in_same_script",
                 "vector_type_w_member_struct_declared_in_same_script",
@@ -1872,10 +1871,7 @@
                 "define_template_w_type_error_used_by_other_script",
                 "template_in_dynamic_scope_in_for",
                 "using_entity_deleted_by_template_reinstance",
-                "using_wildcard_child_deleted_by_template_reinstance",
-                "template_entity_ref_not_deleted_on_clear",
-                "template_entity_ref_user_entity_not_deleted_on_clear",
-                "template_entity_prop_ref_not_deleted_on_clear"
+                "using_wildcard_child_deleted_by_template_reinstance"
             ]
         }, {
             "id": "Mut",
@@ -2231,7 +2227,11 @@
                 "expr_freed_on_parse_error",
                 "nested_script_w_escaped_using",
                 "script_init_w_wildcard_entity",
-                "script_init_w_any_entity"
+                "script_init_w_any_entity",
+                "entity_name_entity_var",
+                "entity_name_string_var",
+                "entity_name_var_w_kind",
+                "entity_name_var_w_base"
             ]
         }, {
             "id": "Format",

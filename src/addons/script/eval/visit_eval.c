@@ -959,7 +959,7 @@ static int flecs_script_self_template_check(
 int flecs_script_eval_entity_enter_w_name(
     ecs_script_eval_visitor_t *v,
     ecs_script_entity_t *node,
-    const ecs_value_t *name,
+    const char *name,
     flecs_script_entity_state_t *state)
 {
     state->node = node;
@@ -1024,23 +1024,18 @@ int flecs_script_eval_entity_enter_w_name(
 
     bool apply_with = state->eval != 0;
     uint64_t for_key = 0;
-    bool is_ref = name && name->type == ecs_id(ecs_entity_t);
     if (node->name_expr) {
-        if (!name || (!is_ref && !*(char**)name->ptr)) {
+        if (!name) {
             flecs_script_eval_error(v, node, "failed to evaluate entity name");
             return -1;
         }
 
-        ecs_entity_t eval = is_ref
-            ? *(ecs_entity_t*)name->ptr
-            : flecs_script_create_entity(v, *(char**)name->ptr);
+        ecs_entity_t eval = flecs_script_create_entity(v, name);
         if (!eval) {
             return -1;
         }
 
-        if (is_ref) {
-            flecs_script_apply_with(v, eval);
-        } else if (state->eval && state->eval != eval &&
+        if (state->eval && state->eval != eval &&
             ecs_is_alive(v->world, state->eval) &&
             flecs_script_owns_entity(v, state->eval))
         {
@@ -1097,7 +1092,7 @@ int flecs_script_eval_entity_enter_w_name(
         flecs_script_symbol_set(v, node->symbol, state->eval);
     }
 
-    if (v->body_template && !is_ref && (state->created || v->force)) {
+    if (v->body_template && (state->created || v->force)) {
         ecs_add_pair(
             v->world, state->eval, EcsScriptTemplate, v->body_template);
     }
@@ -1168,18 +1163,14 @@ int flecs_script_eval_entity_enter(
     ecs_script_entity_t *node,
     flecs_script_entity_state_t *state)
 {
-    ecs_value_t name = {0};
-    if (node->name_expr) {
-        name.type = node->name_expr->type;
-        if (flecs_script_eval_expr(v, &node->name_expr, &name)) {
-            return -1;
-        }
+    char *name = NULL;
+    if (node->name_expr && flecs_script_eval_name(v, &node->name_expr, &name)) {
+        return -1;
     }
 
-    int result = flecs_script_eval_entity_enter_w_name(
-        v, node, name.ptr ? &name : NULL, state);
-    if (name.ptr) {
-        ecs_ptr_free(v->world, name.type, name.ptr);
+    int result = flecs_script_eval_entity_enter_w_name(v, node, name, state);
+    if (name) {
+        ecs_os_free(name);
     }
 
     return result;

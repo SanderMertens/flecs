@@ -812,7 +812,6 @@ void Eval_ir_to_str_before_eval(void);
 void Eval_ir_to_str_w_async_block(void);
 void Eval_tree_parent_w_annot_before_entity(void);
 void Eval_update_script_from_system(void);
-void Eval_update_scope_anonymous_new_var(void);
 void Eval_struct_member_w_vector_type_declared_in_same_script(void);
 void Eval_struct_member_w_array_type_declared_in_same_script(void);
 void Eval_vector_type_w_member_struct_declared_in_same_script(void);
@@ -1831,9 +1830,6 @@ void Template_define_template_w_type_error_used_by_other_script(void);
 void Template_template_in_dynamic_scope_in_for(void);
 void Template_using_entity_deleted_by_template_reinstance(void);
 void Template_using_wildcard_child_deleted_by_template_reinstance(void);
-void Template_template_entity_ref_not_deleted_on_clear(void);
-void Template_template_entity_ref_user_entity_not_deleted_on_clear(void);
-void Template_template_entity_prop_ref_not_deleted_on_clear(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -2180,6 +2176,10 @@ void Error_expr_freed_on_parse_error(void);
 void Error_nested_script_w_escaped_using(void);
 void Error_script_init_w_wildcard_entity(void);
 void Error_script_init_w_any_entity(void);
+void Error_entity_name_entity_var(void);
+void Error_entity_name_string_var(void);
+void Error_entity_name_var_w_kind(void);
+void Error_entity_name_var_w_base(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -8254,10 +8254,6 @@ bake_test_case Eval_testcases[] = {
         Eval_update_script_from_system
     },
     {
-        "update_scope_anonymous_new_var",
-        Eval_update_scope_anonymous_new_var
-    },
-    {
         "struct_member_w_vector_type_declared_in_same_script",
         Eval_struct_member_w_vector_type_declared_in_same_script
     },
@@ -12265,18 +12261,6 @@ bake_test_case Template_testcases[] = {
     {
         "using_wildcard_child_deleted_by_template_reinstance",
         Template_using_wildcard_child_deleted_by_template_reinstance
-    },
-    {
-        "template_entity_ref_not_deleted_on_clear",
-        Template_template_entity_ref_not_deleted_on_clear
-    },
-    {
-        "template_entity_ref_user_entity_not_deleted_on_clear",
-        Template_template_entity_ref_user_entity_not_deleted_on_clear
-    },
-    {
-        "template_entity_prop_ref_not_deleted_on_clear",
-        Template_template_entity_prop_ref_not_deleted_on_clear
     }
 };
 
@@ -13643,6 +13627,22 @@ bake_test_case Error_testcases[] = {
     {
         "script_init_w_any_entity",
         Error_script_init_w_any_entity
+    },
+    {
+        "entity_name_entity_var",
+        Error_entity_name_entity_var
+    },
+    {
+        "entity_name_string_var",
+        Error_entity_name_string_var
+    },
+    {
+        "entity_name_var_w_kind",
+        Error_entity_name_var_w_kind
+    },
+    {
+        "entity_name_var_w_base",
+        Error_entity_name_var_w_base
     }
 };
 
@@ -25021,7 +25021,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        861,
+        860,
         Eval_testcases,
         1,
         Eval_params
@@ -25084,7 +25084,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        231,
+        228,
         Template_testcases,
         1,
         Template_params
@@ -25102,7 +25102,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        265,
+        269,
         Error_testcases,
         1,
         Error_params
