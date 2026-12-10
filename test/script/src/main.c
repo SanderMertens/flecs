@@ -3833,6 +3833,8 @@ void Reactivity_dyn_reads_template_delete_removes_observers(void);
 void Reactivity_dyn_reads_template_redefine(void);
 void Reactivity_dyn_reads_script_update_error(void);
 void Reactivity_dyn_reads_two_templates_same_entity(void);
+void Reactivity_query_member_value_term(void);
+void Reactivity_query_member_value_term_bound_loop_var(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20272,6 +20274,14 @@ bake_test_case Reactivity_testcases[] = {
     {
         "dyn_reads_two_templates_same_entity",
         Reactivity_dyn_reads_two_templates_same_entity
+    },
+    {
+        "query_member_value_term",
+        Reactivity_query_member_value_term
+    },
+    {
+        "query_member_value_term_bound_loop_var",
+        Reactivity_query_member_value_term_bound_loop_var
     }
 };
 
@@ -25723,7 +25733,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        299,
+        301,
         Reactivity_testcases,
         1,
         Reactivity_params

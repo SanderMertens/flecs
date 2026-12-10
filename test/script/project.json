@@ -3934,7 +3934,9 @@
                 "dyn_reads_template_delete_removes_observers",
                 "dyn_reads_template_redefine",
                 "dyn_reads_script_update_error",
-                "dyn_reads_two_templates_same_entity"
+                "dyn_reads_two_templates_same_entity",
+                "query_member_value_term",
+                "query_member_value_term_bound_loop_var"
             ]
         }, {
             "id": "ConstVar",

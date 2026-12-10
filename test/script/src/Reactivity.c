@@ -16327,3 +16327,106 @@ void Reactivity_template_rerun_by_other_script_keeps_children(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_query_member_value_term(void) {
+    typedef struct {
+        ecs_entity_t e;
+    } Step;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Step) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Step" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "tgt" });
+    ecs_entity_t other = ecs_entity(world, { .name = "other" });
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "query q { (Step.e, tgt) }"
+            LINE "if q {"
+            LINE "  found {}"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    test_assert(ecs_lookup(world, "found") == 0);
+
+    ecs_set(world, a, Step, {tgt});
+    test_assert(ecs_lookup(world, "found") != 0);
+
+    ecs_set(world, a, Step, {other});
+    test_assert(ecs_lookup(world, "found") == 0);
+
+    ecs_set(world, a, Step, {tgt});
+    test_assert(ecs_lookup(world, "found") != 0);
+
+    ecs_remove(world, a, Step);
+    test_assert(ecs_lookup(world, "found") == 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_query_member_value_term_bound_loop_var(void) {
+    typedef struct {
+        ecs_entity_t e;
+    } Step;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Step) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Step" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t t1 = ecs_entity(world, { .name = "t1" });
+    ecs_entity_t t2 = ecs_entity(world, { .name = "t2" });
+    ecs_add_id(world, t1, tag);
+    ecs_add_id(world, t2, tag);
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set(world, a, Step, {t1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "query targets { Tag }"
+            LINE "for t in targets {"
+            LINE "  query q { (Step.e, $t) }"
+            LINE "  if q {"
+            LINE "    \"m_{t.name()}\" {}"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    test_assert(ecs_lookup(world, "m_t1") != 0);
+    test_assert(ecs_lookup(world, "m_t2") == 0);
+
+    ecs_set(world, b, Step, {t2});
+    test_assert(ecs_lookup(world, "m_t1") != 0);
+    test_assert(ecs_lookup(world, "m_t2") != 0);
+
+    ecs_remove(world, a, Step);
+    test_assert(ecs_lookup(world, "m_t1") == 0);
+    test_assert(ecs_lookup(world, "m_t2") != 0);
+
+    ecs_delete(world, b);
+    test_assert(ecs_lookup(world, "m_t1") == 0);
+    test_assert(ecs_lookup(world, "m_t2") == 0);
+
+    ecs_fini(world);
+}

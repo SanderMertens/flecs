@@ -139754,6 +139754,19 @@ static void flecs_script_query_observe(
             flecs_script_query_ref_set(&term->src, src);
         }
 
+        if (term->flags_ & EcsTermIsMember) {
+            ecs_entity_t member = ECS_TERM_REF_ID(&term->first);
+            term->id = 0;
+            term->flags_ = 0;
+            flecs_script_query_ref_set(&term->first,
+                ecs_get_parent(world, member));
+            ecs_os_zeromem(&term->second);
+            if (term->oper == EcsNot) {
+                term->oper = EcsOptional;
+            }
+            continue;
+        }
+
         ecs_entity_t first = flecs_script_query_ref_bound(
             node, &slot->value, &term->first);
         ecs_entity_t second = flecs_script_query_ref_bound(
