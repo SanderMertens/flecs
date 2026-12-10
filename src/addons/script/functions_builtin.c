@@ -147,6 +147,45 @@ static void flecs_meta_entity_target(
     *(ecs_entity_t*)result->ptr = ecs_get_target(ctx->world, entity, rel, 0);
 }
 
+static void flecs_meta_entity_lookup_read(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent,
+    const char *path)
+{
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    const char *ptr = path;
+    ecs_entity_t cur = parent;
+    for (;;) {
+        char ch = ptr[0];
+        if (ch == '\\' && ptr[1]) {
+            ecs_strbuf_appendch(&buf, ptr[1]);
+            ptr += 2;
+            continue;
+        }
+
+        if (ch && ch != '.') {
+            ecs_strbuf_appendch(&buf, ch);
+            ptr ++;
+            continue;
+        }
+
+        char *name = ecs_strbuf_get(&buf);
+        if (!name || name[0] == '#') {
+            ecs_os_free(name);
+            break;
+        }
+
+        ecs_function_read_child(ctx, cur, name);
+        cur = ecs_lookup_child(ctx->world, cur, name);
+        ecs_os_free(name);
+        if (!cur || !ch) {
+            break;
+        }
+
+        ptr ++;
+    }
+}
+
 static void flecs_meta_entity_lookup(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -154,9 +193,12 @@ static void flecs_meta_entity_lookup(
     ecs_value_t *result) 
 {
     (void)argc;
-    (void)ctx;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
     const char *path = *(char**)argv[1].ptr;
+    if (path) {
+        flecs_meta_entity_lookup_read(ctx, entity, path);
+    }
+
     if (!path) {
         *(ecs_entity_t*)result->ptr = 0;
     } else if (entity) {
@@ -274,6 +316,7 @@ void flecs_script_register_builtin_functions(
         .callback = flecs_meta_entity_target
     }, {
         .name = "lookup",
+        .reactive = true,
         .params = {{ .name = "path", .type = ecs_id(ecs_string_t) }},
         .return_type = ecs_id(ecs_entity_t),
         .callback = flecs_meta_entity_lookup

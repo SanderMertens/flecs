@@ -15,11 +15,13 @@ typedef struct ecs_script_ref_t {
     bool is_has;
     bool is_resolve;
     bool is_shared;
+    bool is_child;
 } ecs_script_ref_t;
 
 typedef struct ecs_script_ref_index_t {
     ecs_map_t has;
     ecs_map_t set;
+    ecs_entity_t child_observer;
 } ecs_script_ref_index_t;
 
 typedef struct ecs_script_ref_ctx_t {
@@ -66,6 +68,12 @@ void flecs_script_record_dyn_ref(
     ecs_id_t component,
     uint64_t input,
     bool is_has);
+
+void flecs_script_record_dyn_child_ref(
+    ecs_vec_t *run_refs,
+    ecs_entity_t parent,
+    const char *name,
+    uint64_t input);
 
 void flecs_script_update_dyn_observers(
     ecs_world_t *world,

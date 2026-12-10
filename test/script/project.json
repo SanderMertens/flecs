@@ -3943,7 +3943,11 @@
                 "dyn_reads_script_update_error",
                 "dyn_reads_two_templates_same_entity",
                 "query_member_value_term",
-                "query_member_value_term_bound_loop_var"
+                "query_member_value_term_bound_loop_var",
+                "lookup_root_entity",
+                "lookup_child_entity",
+                "lookup_from_entity",
+                "lookup_in_function"
             ]
         }, {
             "id": "ConstVar",

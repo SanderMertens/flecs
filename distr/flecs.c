@@ -52220,6 +52220,11 @@ void flecs_script_read(
     ecs_id_t component,
     bool is_has);
 
+void flecs_script_read_child(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name);
+
 static inline FLECS_ALWAYS_INLINE
 int flecs_function_calldata_invoke(
     ecs_world_t *world,
@@ -53349,11 +53354,13 @@ typedef struct ecs_script_ref_t {
     bool is_has;
     bool is_resolve;
     bool is_shared;
+    bool is_child;
 } ecs_script_ref_t;
 
 typedef struct ecs_script_ref_index_t {
     ecs_map_t has;
     ecs_map_t set;
+    ecs_entity_t child_observer;
 } ecs_script_ref_index_t;
 
 typedef struct ecs_script_ref_ctx_t {
@@ -53400,6 +53407,12 @@ void flecs_script_record_dyn_ref(
     ecs_id_t component,
     uint64_t input,
     bool is_has);
+
+void flecs_script_record_dyn_child_ref(
+    ecs_vec_t *run_refs,
+    ecs_entity_t parent,
+    const char *name,
+    uint64_t input);
 
 void flecs_script_update_dyn_observers(
     ecs_world_t *world,
@@ -74207,6 +74220,17 @@ error:
     return;
 }
 
+void ecs_function_read_child(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent,
+    const char *name)
+{
+    ecs_check(ctx != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_script_read_child(ctx->world, parent, name);
+error:
+    return;
+}
+
 int ecs_function_call(
     ecs_world_t *world,
     ecs_entity_t function,
@@ -74505,6 +74529,45 @@ static void flecs_meta_entity_target(
     *(ecs_entity_t*)result->ptr = ecs_get_target(ctx->world, entity, rel, 0);
 }
 
+static void flecs_meta_entity_lookup_read(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent,
+    const char *path)
+{
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    const char *ptr = path;
+    ecs_entity_t cur = parent;
+    for (;;) {
+        char ch = ptr[0];
+        if (ch == '\\' && ptr[1]) {
+            ecs_strbuf_appendch(&buf, ptr[1]);
+            ptr += 2;
+            continue;
+        }
+
+        if (ch && ch != '.') {
+            ecs_strbuf_appendch(&buf, ch);
+            ptr ++;
+            continue;
+        }
+
+        char *name = ecs_strbuf_get(&buf);
+        if (!name || name[0] == '#') {
+            ecs_os_free(name);
+            break;
+        }
+
+        ecs_function_read_child(ctx, cur, name);
+        cur = ecs_lookup_child(ctx->world, cur, name);
+        ecs_os_free(name);
+        if (!cur || !ch) {
+            break;
+        }
+
+        ptr ++;
+    }
+}
+
 static void flecs_meta_entity_lookup(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -74512,9 +74575,12 @@ static void flecs_meta_entity_lookup(
     ecs_value_t *result) 
 {
     (void)argc;
-    (void)ctx;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
     const char *path = *(char**)argv[1].ptr;
+    if (path) {
+        flecs_meta_entity_lookup_read(ctx, entity, path);
+    }
+
     if (!path) {
         *(ecs_entity_t*)result->ptr = 0;
     } else if (entity) {
@@ -74632,6 +74698,7 @@ void flecs_script_register_builtin_functions(
         .callback = flecs_meta_entity_target
     }, {
         .name = "lookup",
+        .reactive = true,
         .params = {{ .name = "path", .type = ecs_id(ecs_string_t) }},
         .return_type = ecs_id(ecs_entity_t),
         .callback = flecs_meta_entity_lookup
@@ -103425,6 +103492,26 @@ void flecs_script_read(
     if (r->reads) {
         flecs_script_record_dyn_ref(
             r->reads, entity, component, r->reads_input, is_has);
+    }
+}
+
+void flecs_script_read_child(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    if (!r->reads || !name) {
+        return;
+    }
+
+    flecs_script_record_dyn_child_ref(
+        r->reads, parent, name, r->reads_input);
+
+    ecs_entity_t child = ecs_lookup_child(world, parent, name);
+    if (child) {
+        flecs_script_record_dyn_ref(r->reads, child,
+            ecs_pair(ecs_id(EcsIdentifier), EcsName), r->reads_input, false);
     }
 }
 
@@ -140218,6 +140305,7 @@ static bool flecs_script_ref_matches(
     return first->entity == second->entity &&
         first->component == second->component &&
         first->is_has == second->is_has &&
+        first->is_child == second->is_child &&
         ((!first->name && !second->name) ||
          (first->name && second->name &&
             !ecs_os_strcmp(first->name, second->name)));
@@ -141307,6 +141395,244 @@ static void flecs_script_ref_shared_release(
     }
 }
 
+typedef struct ecs_script_child_watch_t {
+    ecs_entity_t script;
+    ecs_map_t names;
+    ecs_entity_t observers[3];
+    int32_t observer_count;
+    int32_t count;
+} ecs_script_child_watch_t;
+
+static uint64_t flecs_script_child_name_hash(
+    const char *name)
+{
+    uint64_t hash = flecs_hash(name, ecs_os_strlen(name));
+    return hash ? hash : 1;
+}
+
+static void flecs_script_child_watch_free(
+    void *ptr)
+{
+    ecs_script_child_watch_t *watch = ptr;
+    if (-- watch->observer_count) {
+        return;
+    }
+
+    ecs_map_iter_t it = ecs_map_iter(&watch->names);
+    while (ecs_map_next(&it)) {
+        ecs_vec_t *subs = ecs_map_ptr(&it);
+        ecs_vec_fini_t(NULL, subs, ecs_script_ref_sub_t);
+        ecs_os_free(subs);
+    }
+
+    ecs_map_fini(&watch->names);
+    ecs_os_free(watch);
+}
+
+static void flecs_script_child_watch_on_event(
+    ecs_iter_t *it)
+{
+    ecs_script_child_watch_t *watch = it->ctx;
+    if (!it->entities) {
+        return;
+    }
+
+    ecs_script_ref_sub_t local[FLECS_SCRIPT_REF_SUBS_LOCAL];
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        const char *name = ecs_get_name(it->world, it->entities[i]);
+        if (!name) {
+            continue;
+        }
+
+        const ecs_vec_t *subs = ecs_map_get_deref(&watch->names, ecs_vec_t,
+            flecs_script_child_name_hash(name));
+        int32_t j, count = subs ? ecs_vec_count(subs) : 0;
+        if (!count) {
+            continue;
+        }
+
+        ecs_script_ref_sub_t *elems = local;
+        if (count > FLECS_SCRIPT_REF_SUBS_LOCAL) {
+            elems = ecs_os_malloc_n(ecs_script_ref_sub_t, count);
+        }
+
+        ecs_os_memcpy_n(elems, ecs_vec_first(subs),
+            ecs_script_ref_sub_t, count);
+
+        ecs_entity_t script = watch->script;
+        for (j = 0; j < count; j ++) {
+            flecs_script_ref_dispatch(it->world, it->stage, script,
+                elems[j].instance, elems[j].input, 0);
+        }
+
+        if (elems != local) {
+            ecs_os_free(elems);
+        }
+    }
+}
+
+static ecs_script_child_watch_t* flecs_script_child_watch_get(
+    const ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t observer)
+{
+    if (!observer || !ecs_is_alive(world, observer)) {
+        return NULL;
+    }
+
+    const ecs_observer_t *o = ecs_observer_get(world, observer);
+    if (!o || o->callback != flecs_script_child_watch_on_event) {
+        return NULL;
+    }
+
+    ecs_script_child_watch_t *watch = o->ctx;
+    if (watch->script != script) {
+        return NULL;
+    }
+
+    return watch;
+}
+
+static ecs_entity_t flecs_script_child_watch_acquire(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    const ecs_script_ref_t *ref)
+{
+    ecs_script_ref_index_t *index = flecs_script_ref_index_get(
+        world, script, true);
+    if (!index) {
+        return 0;
+    }
+
+    ecs_script_child_watch_t *watch = flecs_script_child_watch_get(
+        world, script, index->child_observer);
+    if (!watch) {
+        watch = ecs_os_calloc_t(ecs_script_child_watch_t);
+        watch->script = script;
+        ecs_map_init(&watch->names, NULL);
+
+        ecs_observer_desc_t desc[3] = {{
+            .query.terms = {{ .id = ecs_pair_t(EcsIdentifier, EcsName) }},
+            .events = { EcsOnSet, EcsOnRemove }
+        }, {
+            .query.terms = {{ .id = ecs_childof(EcsWildcard) }},
+            .events = { EcsOnAdd }
+        }, {
+            .query.terms = {{ .id = ecs_id(EcsParent) }},
+            .events = { EcsOnSet }
+        }};
+
+        ecs_entity_t prev_scope = ecs_set_scope(world, script);
+        int32_t i;
+        for (i = 0; i < 3; i ++) {
+            desc[i].query.flags = EcsQueryDontKeepAlive;
+            desc[i].callback = flecs_script_child_watch_on_event;
+            desc[i].ctx = watch;
+            desc[i].ctx_free = flecs_script_child_watch_free;
+            watch->observer_count ++;
+            watch->observers[i] = ecs_observer_init(world, &desc[i]);
+            if (!watch->observers[i]) {
+                watch->observer_count --;
+            }
+        }
+        ecs_set_scope(world, prev_scope);
+
+        if (!watch->observers[0] || !watch->observers[1] ||
+            !watch->observers[2])
+        {
+            for (i = 0; i < 3; i ++) {
+                if (watch->observers[i]) {
+                    ecs_delete(world, watch->observers[i]);
+                }
+            }
+            return 0;
+        }
+
+        index = flecs_script_ref_index_get(world, script, true);
+        index->child_observer = watch->observers[0];
+    }
+
+    ecs_vec_t *subs = ecs_map_ensure_alloc_t(
+        &watch->names, ecs_vec_t, ref->component);
+    ecs_vec_init_if_t(subs, ecs_script_ref_sub_t);
+    ecs_script_ref_sub_t *elems = ecs_vec_first(subs);
+    int32_t i, count = ecs_vec_count(subs);
+    for (i = 0; i < count; i ++) {
+        if (elems[i].instance == instance && elems[i].input == ref->input) {
+            break;
+        }
+    }
+
+    if (i == count) {
+        ecs_vec_append_t(NULL, subs, ecs_script_ref_sub_t)[0] =
+            (ecs_script_ref_sub_t){
+                .instance = instance,
+                .input = ref->input
+            };
+        elems = ecs_vec_first(subs);
+    }
+
+    elems[i].count ++;
+    watch->count ++;
+
+    return watch->observers[0];
+}
+
+static void flecs_script_child_watch_release(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_entity_t instance,
+    const ecs_script_ref_t *ref)
+{
+    ecs_script_child_watch_t *watch = flecs_script_child_watch_get(
+        world, script, ref->observer);
+    if (!watch) {
+        return;
+    }
+
+    ecs_vec_t *subs = ecs_map_get_deref(
+        &watch->names, ecs_vec_t, ref->component);
+    if (subs) {
+        ecs_script_ref_sub_t *elems = ecs_vec_first(subs);
+        int32_t i, count = ecs_vec_count(subs);
+        for (i = 0; i < count; i ++) {
+            if (elems[i].instance == instance &&
+                elems[i].input == ref->input)
+            {
+                watch->count --;
+                if (!(-- elems[i].count)) {
+                    ecs_vec_remove_t(subs, ecs_script_ref_sub_t, i);
+                }
+                break;
+            }
+        }
+
+        if (!ecs_vec_count(subs)) {
+            ecs_vec_fini_t(NULL, subs, ecs_script_ref_sub_t);
+            ecs_map_remove_free(&watch->names, ref->component);
+        }
+    }
+
+    if (!watch->count) {
+        ecs_script_ref_index_t *index = flecs_script_ref_index_get(
+            world, script, false);
+        if (index && index->child_observer == ref->observer) {
+            index->child_observer = 0;
+        }
+
+        ecs_entity_t observers[3];
+        ecs_os_memcpy_n(observers, watch->observers, ecs_entity_t, 3);
+        int32_t i;
+        for (i = 0; i < 3; i ++) {
+            if (ecs_is_alive(world, observers[i])) {
+                ecs_delete(world, observers[i]);
+            }
+        }
+    }
+}
+
 static void flecs_script_ref_observer_release(
     ecs_world_t *world,
     ecs_entity_t script,
@@ -141317,7 +141643,9 @@ static void flecs_script_ref_observer_release(
         return;
     }
 
-    if (ref->is_shared) {
+    if (ref->is_child) {
+        flecs_script_child_watch_release(world, script, instance, ref);
+    } else if (ref->is_shared) {
         flecs_script_ref_shared_release(world, script, instance, ref);
     } else if (ecs_is_alive(world, ref->observer)) {
         ecs_delete(world, ref->observer);
@@ -141357,7 +141685,8 @@ static void flecs_script_update_ref_observers(
     for (i = 0; i < new_count; i ++) {
         ecs_script_ref_t value = new_refs[i];
         value.name = value.is_resolve ? value.name : NULL;
-        value.is_shared = share && value.entity && !value.is_resolve;
+        value.is_shared = share && value.entity && !value.is_resolve &&
+            !value.is_child;
         ecs_script_ref_t *old_refs = ecs_vec_first(observers);
         int32_t j, old_count = ecs_vec_count(observers);
         for (j = i; j < old_count; j ++) {
@@ -141372,13 +141701,16 @@ static void flecs_script_update_ref_observers(
         }
 
         if (j == old_count) {
-            if (value.is_shared) {
+            if (value.is_child) {
+                value.observer = flecs_script_child_watch_acquire(
+                    world, script, instance, &value);
+            } else if (value.is_shared) {
                 value.observer = flecs_script_ref_shared_acquire(
                     world, script, instance, &value);
                 value.is_shared = value.observer != 0;
             }
 
-            if (!value.is_shared) {
+            if (!value.is_shared && !value.is_child) {
                 value.observer = flecs_script_create_ref_observer(
                     world, script, instance, &value);
             }
@@ -141428,6 +141760,20 @@ void flecs_script_record_dyn_ref(
         .component = component,
         .input = input,
         .is_has = is_has
+    }, true);
+}
+
+void flecs_script_record_dyn_child_ref(
+    ecs_vec_t *run_refs,
+    ecs_entity_t parent,
+    const char *name,
+    uint64_t input)
+{
+    flecs_script_ref_add(run_refs, &(ecs_script_ref_t){
+        .entity = parent,
+        .component = flecs_script_child_name_hash(name),
+        .input = input,
+        .is_child = true
     }, true);
 }
 

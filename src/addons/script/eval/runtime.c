@@ -147,6 +147,26 @@ void flecs_script_read(
     }
 }
 
+void flecs_script_read_child(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    if (!r->reads || !name) {
+        return;
+    }
+
+    flecs_script_record_dyn_child_ref(
+        r->reads, parent, name, r->reads_input);
+
+    ecs_entity_t child = ecs_lookup_child(world, parent, name);
+    if (child) {
+        flecs_script_record_dyn_ref(r->reads, child,
+            ecs_pair(ecs_id(EcsIdentifier), EcsName), r->reads_input, false);
+    }
+}
+
 void ecs_script_runtime_clear(
     ecs_script_runtime_t *r)
 {

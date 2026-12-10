@@ -126,6 +126,11 @@ void flecs_script_read(
     ecs_id_t component,
     bool is_has);
 
+void flecs_script_read_child(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name);
+
 static inline FLECS_ALWAYS_INLINE
 int flecs_function_calldata_invoke(
     ecs_world_t *world,

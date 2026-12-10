@@ -19825,6 +19825,25 @@ void ecs_function_read_has(
     ecs_entity_t entity,
     ecs_id_t component);
 
+/** Report a lookup of a child by name, as done by a reactive function.
+ * When a reactive script calls a function created with the reactive flag, the
+ * script evaluates the call again when the result of looking up the name in the
+ * parent can change: when an entity with the name is created, deleted, renamed
+ * or moved to another parent, or when the child that was found is renamed. A
+ * parent of 0 reports a lookup of a root entity.
+ *
+ * Outside of a reactive call this operation does nothing.
+ *
+ * @param ctx The context of the function call.
+ * @param parent The parent the name is looked up in, 0 for the root.
+ * @param name The name of the child.
+ */
+FLECS_API
+void ecs_function_read_child(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent,
+    const char *name);
+
 /** Create new method. 
  * This operation creates a new method that can be called from a script. A 
  * method is like a function, except that it can be called on every instance of

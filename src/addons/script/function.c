@@ -945,6 +945,17 @@ error:
     return;
 }
 
+void ecs_function_read_child(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent,
+    const char *name)
+{
+    ecs_check(ctx != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_script_read_child(ctx->world, parent, name);
+error:
+    return;
+}
+
 int ecs_function_call(
     ecs_world_t *world,
     ecs_entity_t function,
