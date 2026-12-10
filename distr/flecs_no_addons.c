@@ -10036,13 +10036,9 @@ static const char* flecs_path_elem(
             if (template_nesting > 0) {
                 template_nesting --;
             }
-        } else if (ch == '\\') {
+        } else if (ch == '\\' && ptr[1]) {
             ptr ++;
             ch = ptr[0];
-            if (!ch) {
-                break;
-            }
-
             escaped = true;
         }
 
