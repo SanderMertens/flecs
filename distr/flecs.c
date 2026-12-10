@@ -9886,6 +9886,8 @@ void ecs_delete(
             /* Merge operations before deleting entity */
             flecs_commands_end(world, stage);
             flecs_commands_begin(world, stage);
+            /* Clean up pairs to entity added by merged operations */
+            flecs_on_delete(world, ecs_pair(EcsWildcard, entity), 0, true, true);
         }
 
         /* Entity is still in use by a query */
