@@ -110068,13 +110068,13 @@ static int flecs_script_type_id_elem(
     int32_t *sp)
 {
     if (name_expr && *name_expr) {
-        if (t->v->template && (*name_expr)->kind == EcsExprInterpolatedString) {
+        if ((*name_expr)->kind == EcsExprInterpolatedString) {
             const char *value = ((ecs_expr_interpolated_string_t*)
                 *name_expr)->value;
             if (flecs_script_is_var_name(value)) {
                 ecs_script_var_t *var = ecs_script_vars_lookup(
                     t->v->vars, &value[1]);
-                ecs_entity_t interface = var
+                ecs_entity_t interface = (var && t->v->template)
                     ? flecs_script_type_var_interface(t, var->sp)
                     : 0;
                 if (interface) {
@@ -110084,6 +110084,14 @@ static int flecs_script_type_id_elem(
                         return -1;
                     }
 
+                    flecs_expr_visit_free(&t->v->base.script->pub, *name_expr);
+                    *name_expr = NULL;
+                    return 0;
+                }
+
+                if (var && var->value.type == ecs_id(ecs_entity_t)) {
+                    *sp = var->sp;
+                    id->dynamic = true;
                     flecs_expr_visit_free(&t->v->base.script->pub, *name_expr);
                     *name_expr = NULL;
                     return 0;

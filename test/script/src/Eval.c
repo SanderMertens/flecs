@@ -26688,3 +26688,55 @@ void Eval_export_const_from_local_const_collection(void) {
 
     ecs_fini(world);
 }
+
+void Eval_pair_w_tgt_dollar_var_in_module(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+    ecs_entity_t root = ecs_entity(world, { .name = "Root" });
+    ecs_entity_t root_world = ecs_entity(world, { .name = "world" });
+    ecs_add_id(world, root_world, root);
+    ecs_entity_t box_world = ecs_entity(world, { .name = "box.world" });
+
+    const char *expr =
+    HEAD "module box.editor"
+    LINE "query roots { Root }"
+    LINE "for r in roots {"
+    LINE "  a { (Rel, $r) }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t a = ecs_lookup(world, "box.editor.a");
+    test_assert(a != 0);
+    test_assert(ecs_has_pair(world, a, rel, root_world));
+    test_assert(!ecs_has_pair(world, a, rel, box_world));
+
+    ecs_fini(world);
+}
+
+void Eval_pair_w_rel_dollar_var_in_module(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+    ecs_entity_t root = ecs_entity(world, { .name = "Root" });
+    ecs_entity_t root_rel = ecs_entity(world, { .name = "rel" });
+    ecs_add_id(world, root_rel, root);
+    ecs_entity_t box_rel = ecs_entity(world, { .name = "box.rel" });
+
+    const char *expr =
+    HEAD "module box.editor"
+    LINE "query roots { Root }"
+    LINE "for r in roots {"
+    LINE "  a { ($r, Tgt) }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t a = ecs_lookup(world, "box.editor.a");
+    test_assert(a != 0);
+    test_assert(ecs_has_pair(world, a, root_rel, tgt));
+    test_assert(!ecs_has_pair(world, a, box_rel, tgt));
+
+    ecs_fini(world);
+}

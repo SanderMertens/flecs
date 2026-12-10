@@ -850,6 +850,8 @@ void Eval_member_initializer_for_enum_component(void);
 void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void);
 void Eval_multiline_collection_literal_as_right_operand(void);
 void Eval_export_const_from_local_const_collection(void);
+void Eval_pair_w_tgt_dollar_var_in_module(void);
+void Eval_pair_w_rel_dollar_var_in_module(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -8510,6 +8512,14 @@ bake_test_case Eval_testcases[] = {
     {
         "export_const_from_local_const_collection",
         Eval_export_const_from_local_const_collection
+    },
+    {
+        "pair_w_tgt_dollar_var_in_module",
+        Eval_pair_w_tgt_dollar_var_in_module
+    },
+    {
+        "pair_w_rel_dollar_var_in_module",
+        Eval_pair_w_rel_dollar_var_in_module
     }
 };
 
@@ -25537,7 +25547,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        840,
+        842,
         Eval_testcases,
         1,
         Eval_params
