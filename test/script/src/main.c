@@ -852,6 +852,11 @@ void Eval_const_w_member_list(void);
 void Eval_const_w_match_value(void);
 void Eval_const_w_function_value(void);
 void Eval_prop_w_conditional_values(void);
+void Eval_component_w_single_value_for_struct(void);
+void Eval_const_w_single_value_for_struct(void);
+void Eval_component_w_single_value_for_vector(void);
+void Eval_const_w_single_value_for_vector(void);
+void Eval_component_and_const_w_single_value_of_type(void);
 void Eval_member_initializer_for_enum_component(void);
 void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void);
 void Eval_multiline_collection_literal_as_right_operand(void);
@@ -8566,6 +8571,26 @@ bake_test_case Eval_testcases[] = {
     {
         "prop_w_conditional_values",
         Eval_prop_w_conditional_values
+    },
+    {
+        "component_w_single_value_for_struct",
+        Eval_component_w_single_value_for_struct
+    },
+    {
+        "const_w_single_value_for_struct",
+        Eval_const_w_single_value_for_struct
+    },
+    {
+        "component_w_single_value_for_vector",
+        Eval_component_w_single_value_for_vector
+    },
+    {
+        "const_w_single_value_for_vector",
+        Eval_const_w_single_value_for_vector
+    },
+    {
+        "component_and_const_w_single_value_of_type",
+        Eval_component_and_const_w_single_value_of_type
     },
     {
         "member_initializer_for_enum_component",
@@ -25777,7 +25802,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        848,
+        853,
         Eval_testcases,
         1,
         Eval_params
