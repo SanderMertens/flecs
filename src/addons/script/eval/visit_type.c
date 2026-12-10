@@ -2785,25 +2785,25 @@ static bool flecs_script_type_is_number(
         p->kind != EcsId;
 }
 
-/* An enum or bitmask value converts to and from a number, like it does when it
- * initializes a typed variable or is passed to a function. */
+/* An enum or bitmask value converts to and from an integer, like it does when
+ * it initializes a typed variable or is passed to a function. */
 static bool flecs_script_type_is_number_compatible(
     const ecs_world_t *world,
     ecs_entity_t type,
     ecs_entity_t target_type)
 {
-    bool is_number = flecs_script_type_is_number(world, type);
-    bool target_is_number = flecs_script_type_is_number(world, target_type);
-    if (is_number && target_is_number) {
+    if (flecs_script_type_is_number(world, type) &&
+        flecs_script_type_is_number(world, target_type))
+    {
         return true;
     }
 
-    if (is_number) {
-        return flecs_expr_is_type_index(world, target_type);
+    if (flecs_expr_is_type_integer(type)) {
+        return flecs_expr_is_type_constant(world, target_type);
     }
 
-    if (target_is_number) {
-        return flecs_expr_is_type_index(world, type);
+    if (flecs_expr_is_type_integer(target_type)) {
+        return flecs_expr_is_type_constant(world, type);
     }
 
     return false;

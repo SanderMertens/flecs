@@ -10963,3 +10963,89 @@ void AsyncBlock_script_block_error_stops_block(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_float_to_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut room: Room = Bridge"
+            LINE "async {"
+            LINE "  room = 1.5"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_float_var_to_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut room: Room = Bridge"
+            LINE "async {"
+            LINE "  const f: f32 = 1"
+            LINE "  room = f"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_enum_to_float_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut value: f32 = 0"
+            LINE "async {"
+            LINE "  const r: Room = Cargo"
+            LINE "  value = r"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_float_to_bitmask_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "bitmask Toppings(Bacon, Lettuce, Tomato)"
+            LINE "export mut toppings: Toppings = Bacon"
+            LINE "async {"
+            LINE "  toppings = 2.5"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}

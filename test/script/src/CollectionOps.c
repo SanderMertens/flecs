@@ -2308,3 +2308,73 @@ void CollectionOps_push_enum_to_number_vector(void) {
 
     ecs_fini(world);
 }
+
+void CollectionOps_push_float_to_enum_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "enum Color(Red, Green, Blue)"
+            LINE "export mut v: Color[] = []"
+            LINE "fn fill() {"
+            LINE "  v.push(1.5)"
+            LINE "}"
+            LINE "async {"
+            LINE "  fill()"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void CollectionOps_insert_float_to_enum_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "enum Color(Red, Green, Blue)"
+            LINE "export mut v: Color[] = []"
+            LINE "fn fill() {"
+            LINE "  const f: f64 = 2"
+            LINE "  v.insert(0, f)"
+            LINE "}"
+            LINE "async {"
+            LINE "  fill()"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void CollectionOps_push_enum_to_float_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "enum Color(Red, Green, Blue)"
+            LINE "export mut v: f32[] = []"
+            LINE "fn fill(c: Color) {"
+            LINE "  v.push(c)"
+            LINE "}"
+            LINE "async {"
+            LINE "  fill(Color.Green)"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}

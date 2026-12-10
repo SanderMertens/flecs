@@ -220,12 +220,19 @@ bool flecs_expr_is_type_number(
     return info->integer || info->floating_point;
 }
 
+bool flecs_expr_is_type_constant(
+    const ecs_world_t *world,
+    ecs_entity_t type)
+{
+    return ecs_has(world, type, EcsEnum) || ecs_has(world, type, EcsBitmask);
+}
+
 bool flecs_expr_is_type_index(
     const ecs_world_t *world,
     ecs_entity_t type)
 {
     return flecs_expr_is_type_number(type) ||
-        ecs_has(world, type, EcsEnum) || ecs_has(world, type, EcsBitmask);
+        flecs_expr_is_type_constant(world, type);
 }
 
 bool flecs_expr_is_type_signed_integer(
@@ -3269,9 +3276,11 @@ static int flecs_expr_mutate_visit_type(
 
         bool value_is_number = flecs_expr_is_type_number(value_type);
         bool arg_is_number = flecs_expr_is_type_number(arg_type);
-        bool number_compatible = (value_is_number &&
-                flecs_expr_is_type_index(world, arg_type)) ||
-            (arg_is_number && flecs_expr_is_type_index(world, value_type));
+        bool number_compatible = (value_is_number && arg_is_number) ||
+            (flecs_expr_is_type_integer(value_type) &&
+                flecs_expr_is_type_constant(world, arg_type)) ||
+            (flecs_expr_is_type_integer(arg_type) &&
+                flecs_expr_is_type_constant(world, value_type));
 
         if (!is_index && value_type != arg_type && !number_compatible &&
             !(flecs_expr_is_type_collection(world, value_type) &&

@@ -963,6 +963,8 @@ const c: Color = Red
 
 Here, `Red` is a resolvable identifier, even though the fully qualified identifier is `Color.Red`. However, because the type of the lvalue is of enum type `Color`, the expression `Red` will be resolved in the scope of `Color`.
 
+A fully qualified enum constant (`Color.Red`) evaluates to a value of the enum type, unless the expression expects an `entity`. This means that `const c = Color.Red` and `colors[Color.Red]` use the value of `Red`, while `const e: entity = Color.Red` is the entity of the constant.
+
 ### Functions
 Expressions can call functions. Functions in Flecs script can have arguments of any type, and must return a value. The following snippet shows examples of function calls:
 

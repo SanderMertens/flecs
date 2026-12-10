@@ -1310,6 +1310,10 @@ void AsyncBlock_remove_w_enum_index(void);
 void AsyncBlock_assign_enum_to_int_var(void);
 void AsyncBlock_assign_int_to_enum_var(void);
 void AsyncBlock_assign_enum_to_other_enum_var(void);
+void AsyncBlock_assign_float_to_enum_var(void);
+void AsyncBlock_assign_float_var_to_enum_var(void);
+void AsyncBlock_assign_enum_to_float_var(void);
+void AsyncBlock_assign_float_to_bitmask_var(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -5135,6 +5139,9 @@ void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
 void CollectionOps_push_number_to_enum_vector(void);
 void CollectionOps_push_enum_to_number_vector(void);
+void CollectionOps_push_float_to_enum_vector(void);
+void CollectionOps_insert_float_to_enum_vector(void);
+void CollectionOps_push_enum_to_float_vector(void);
 
 // Testsuite 'Reconcile'
 void Reconcile_setup(void);
@@ -10355,6 +10362,22 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "assign_enum_to_other_enum_var",
         AsyncBlock_assign_enum_to_other_enum_var
+    },
+    {
+        "assign_float_to_enum_var",
+        AsyncBlock_assign_float_to_enum_var
+    },
+    {
+        "assign_float_var_to_enum_var",
+        AsyncBlock_assign_float_var_to_enum_var
+    },
+    {
+        "assign_enum_to_float_var",
+        AsyncBlock_assign_enum_to_float_var
+    },
+    {
+        "assign_float_to_bitmask_var",
+        AsyncBlock_assign_float_to_bitmask_var
     }
 };
 
@@ -25347,6 +25370,18 @@ bake_test_case CollectionOps_testcases[] = {
     {
         "push_enum_to_number_vector",
         CollectionOps_push_enum_to_number_vector
+    },
+    {
+        "push_float_to_enum_vector",
+        CollectionOps_push_float_to_enum_vector
+    },
+    {
+        "insert_float_to_enum_vector",
+        CollectionOps_insert_float_to_enum_vector
+    },
+    {
+        "push_enum_to_float_vector",
+        CollectionOps_push_enum_to_float_vector
     }
 };
 
@@ -25724,7 +25759,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        218,
+        222,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
@@ -26034,7 +26069,7 @@ static bake_test_suite suites[] = {
         "CollectionOps",
         CollectionOps_setup,
         NULL,
-        109,
+        112,
         CollectionOps_testcases,
         1,
         CollectionOps_params

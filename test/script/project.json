@@ -1331,7 +1331,11 @@
                 "remove_w_enum_index",
                 "assign_enum_to_int_var",
                 "assign_int_to_enum_var",
-                "assign_enum_to_other_enum_var"
+                "assign_enum_to_other_enum_var",
+                "assign_float_to_enum_var",
+                "assign_float_var_to_enum_var",
+                "assign_enum_to_float_var",
+                "assign_float_to_bitmask_var"
             ]
         }, {
             "id": "Input",
@@ -5314,7 +5318,10 @@
                 "single_elem_initializer_invalid",
                 "copy_collection_elem_error",
                 "push_number_to_enum_vector",
-                "push_enum_to_number_vector"
+                "push_enum_to_number_vector",
+                "push_float_to_enum_vector",
+                "insert_float_to_enum_vector",
+                "push_enum_to_float_vector"
             ]
         }, {
             "id": "Reconcile",
