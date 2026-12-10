@@ -20529,6 +20529,9 @@ static bool flecs_component_record_in_use(
 void ecs_shrink(
     ecs_world_t *world)
 {
+    flecs_poly_assert(world, ecs_world_t);
+    flecs_check_exclusive_world_access_write(world);
+
     /* This can invalidate ecs_record_t pointers for entities that are no longer
      * alive. If you're sure an application doesn't store any ecs_record_t ptrs
      * or ecs_ref_t's for not-alive entities, you can uncomment this line. */

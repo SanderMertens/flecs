@@ -141,6 +141,40 @@ void ExclusiveAccess_fini_while_locked_world_unlocked(void) {
     test_assert(true);
 }
 
+static ecs_world_t *shrink_locked_world = NULL;
+static int32_t shrink_locked_table_count = 0;
+
+static void shrink_locked_abort(void) {
+    test_int(ecs_log_last_error(), ECS_ACCESS_VIOLATION);
+    test_int(ecs_get_world_info(shrink_locked_world)->table_count,
+        shrink_locked_table_count);
+    test_abort();
+}
+
+void ExclusiveAccess_shrink_while_locked_world(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_get_api();
+    os_api.abort_ = shrink_locked_abort;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-5);
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+    ecs_delete(world, e);
+
+    shrink_locked_world = world;
+    shrink_locked_table_count = ecs_get_world_info(world)->table_count;
+
+    ecs_exclusive_access_begin(world, NULL);
+    ecs_exclusive_access_end(world, true);
+
+    test_expect_abort();
+    ecs_shrink(world);
+}
+
 static void* thread_exclusive_access_mismatching_end(void *arg) {
     ecs_world_t *world = arg;
     test_expect_abort();

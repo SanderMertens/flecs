@@ -3333,6 +3333,7 @@ void ExclusiveAccess_mismatching_end(void);
 void ExclusiveAccess_lock_world(void);
 void ExclusiveAccess_fini_while_locked_world(void);
 void ExclusiveAccess_fini_while_locked_world_unlocked(void);
+void ExclusiveAccess_shrink_while_locked_world(void);
 void ExclusiveAccess_other_new(void);
 void ExclusiveAccess_other_world_new_low_id(void);
 void ExclusiveAccess_other_delete(void);
@@ -16981,6 +16982,10 @@ bake_test_case ExclusiveAccess_testcases[] = {
         ExclusiveAccess_fini_while_locked_world_unlocked
     },
     {
+        "shrink_while_locked_world",
+        ExclusiveAccess_shrink_while_locked_world
+    },
+    {
         "other_new",
         ExclusiveAccess_other_new
     },
@@ -19495,7 +19500,7 @@ static bake_test_suite suites[] = {
         "ExclusiveAccess",
         NULL,
         NULL,
-        115,
+        116,
         ExclusiveAccess_testcases
     },
     {
