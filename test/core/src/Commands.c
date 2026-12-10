@@ -6225,8 +6225,6 @@ void Commands_merge_cmds_for_deleted_component(void) {
 }
 
 void Commands_merge_event_cmd_for_deleted_event_type(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Velocity);
