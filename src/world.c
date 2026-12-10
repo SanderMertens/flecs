@@ -28,7 +28,8 @@ const ecs_entity_t EcsSystem =                      FLECS_HI_COMPONENT_ID + 2;
 /* Core scopes & entities */
 const ecs_entity_t EcsWorld =                       FLECS_HI_COMPONENT_ID + 3;
 const ecs_entity_t EcsFlecs =                       FLECS_HI_COMPONENT_ID + 4;
-const ecs_entity_t EcsFlecsCore =                   FLECS_HI_COMPONENT_ID + 5;
+#define FLECS_CORE_ID (FLECS_HI_COMPONENT_ID + 5)
+const ecs_entity_t EcsFlecsCore =                   FLECS_CORE_ID;
 const ecs_entity_t EcsModule =                      FLECS_HI_COMPONENT_ID + 7;
 #ifdef FLECS_PREFAB
 const ecs_entity_t EcsPrefab =                      FLECS_HI_COMPONENT_ID + 9;
@@ -199,8 +200,9 @@ const ecs_entity_t ecs_id(EcsRest) =                FLECS_HI_COMPONENT_ID + 121;
 /* Max static id:
  * #define EcsFirstUserEntityId (FLECS_HI_COMPONENT_ID + 128) */
 
-/* Default lookup path */
-static ecs_entity_t ecs_default_lookup_path[2] = { 0, 0 };
+/* Default lookup path. Initialized at compile time and shared by all worlds,
+ * so creating a world doesn't write to it. */
+static const ecs_entity_t ecs_default_lookup_path[2] = { FLECS_CORE_ID, 0 };
 
 /* Declarations for addons. Located in world.c to avoid issues during linking of
  * a static library */
@@ -943,7 +945,8 @@ ecs_world_t *ecs_mini(void) {
     ecs_map_init(&world->prefab_child_indices, a);
 
     ecs_set_stage_count(world, 1);
-    ecs_default_lookup_path[0] = EcsFlecsCore;
+    ecs_assert(ecs_default_lookup_path[0] == EcsFlecsCore,
+        ECS_INTERNAL_ERROR, NULL);
     ecs_set_lookup_path(world, ecs_default_lookup_path);
     flecs_init_store(world);
 

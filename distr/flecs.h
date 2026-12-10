@@ -8985,6 +8985,10 @@ const char* ecs_set_name_prefix(
  * application to push or pop elements to an existing array without invoking the
  * ecs_set_lookup_path() operation again.
  *
+ * The default search path is a read-only array that is shared by all worlds.
+ * An application that wants to push or pop elements must first set a search
+ * path array that it owns.
+ *
  * @param world The world.
  * @param lookup_path 0-terminated array with entity IDs for the lookup path.
  * @return The current lookup path array.
@@ -8997,7 +9001,9 @@ ecs_entity_t* ecs_set_lookup_path(
     const ecs_entity_t *lookup_path);
 
 /** Get the current lookup path.
- * Return the value set by ecs_set_lookup_path().
+ * Return the value set by ecs_set_lookup_path(). If no lookup path was set,
+ * this returns the default lookup path, which is read-only and shared by all
+ * worlds, and must not be modified.
  *
  * @param world The world.
  * @return The current lookup path.
