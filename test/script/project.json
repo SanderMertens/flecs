@@ -3975,7 +3975,16 @@
                 "query_loop_read_component_set_later",
                 "template_prop_has_component_added_later",
                 "script_reload_keeps_export_mut_value",
-                "script_reset_resets_export_mut_value"
+                "script_reset_resets_export_mut_value",
+                "for_entity_vector_insert_keeps_items",
+                "for_entity_vector_reorder_moves_items",
+                "for_entity_array_reorder_moves_items",
+                "for_entity_vector_replace_deletes_item",
+                "for_entity_vector_duplicate_entities",
+                "for_entity_vector_null_element_uses_index",
+                "for_vector_insert_keys_by_index",
+                "for_struct_w_entity_vector_insert_keys_by_index",
+                "template_for_entity_vector_insert_keeps_items"
             ]
         }, {
             "id": "ConstVar",

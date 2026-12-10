@@ -2474,12 +2474,12 @@ When `count` changes from 2 to 3, the entities created for `i = 0` and `i = 1` a
 
 An anonymous entity is identified by the statement that creates it and by the iteration it was created in. The iteration is identified by a key that depends on the kind of loop:
 
-| **Loop**                 | **Iteration key**             |
-|--------------------------|-------------------------------|
-| `for i in from..to`      | The value of `i`              |
-| Array or vector          | The element index             |
-| Map                      | The map key                   |
-| Query                    | The matched entity            |
+| **Loop**                 | **Iteration key**                                                    |
+|--------------------------|----------------------------------------------------------------------|
+| `for i in from..to`      | The value of `i`                                                     |
+| Array or vector          | The element index, or the element for an array or vector of entities |
+| Map                      | The map key                                                          |
+| Query                    | The matched entity                                                   |
 
 In nested loops the key of an iteration includes the keys of the enclosing loops. If a query returns the same entity more than once, each result gets its own entity. A named entity is identified by its name instead:
 

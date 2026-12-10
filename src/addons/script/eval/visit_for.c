@@ -457,6 +457,9 @@ int flecs_script_for_init(
     }
 
     state->elem_size = elem_ti->size;
+    state->entity_key = (state->kind == FlecsScriptForArray ||
+        state->kind == FlecsScriptForVector) &&
+            elem_type == ecs_id(ecs_entity_t);
 
     int32_t i = 0;
     state->key_var = state->index_var = -1;
@@ -678,6 +681,9 @@ bool flecs_script_for_next(
         }
         elem->value.ptr = ECS_OFFSET(state->elems, state->elem_size * i);
         elem->owned = false;
+        if (state->entity_key && *(ecs_entity_t*)elem->value.ptr) {
+            key = *(ecs_entity_t*)elem->value.ptr;
+        }
         break;
     case FlecsScriptForQuery:
         return false;

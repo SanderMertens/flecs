@@ -182,6 +182,7 @@ struct flecs_script_for_state_t {
     ecs_vec_t order;
     flecs_script_for_state_t *prev_order;
     int32_t order_slot;
+    bool entity_key;
     bool force;
     bool run_all;
 };
