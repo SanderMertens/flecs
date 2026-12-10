@@ -4395,7 +4395,7 @@ int flecs_script_eval(
         flecs_script_eval_begin(&runner.v, input,
             flecs_script_state_next(&impl->state));
         ecs_script_runtime_t *rt = flecs_script_runtime_get(script->world);
-        ecs_vec_t *prev_reads = rt->reads;
+        ecs_script_reads_t *prev_reads = rt->reads;
         rt->reads = NULL;
         runtime->eval_depth ++;
         r = flecs_script_eval_run(&runner, &impl->root->node);

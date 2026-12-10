@@ -33,7 +33,7 @@ typedef struct ecs_script_eval_visitor_t {
     uint64_t input;
     uint64_t internal;
     ecs_script_state_t *state;
-    ecs_vec_t *run_refs;
+    ecs_script_reads_t *run_refs;
     int32_t symbol_offset;
     int32_t visit;
     int32_t scope_slot;

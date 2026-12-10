@@ -62,15 +62,24 @@ ecs_entity_t flecs_script_query_observer_init(
     ecs_entity_t event,
     uint64_t input);
 
+void flecs_script_reads_init(
+    ecs_script_reads_t *reads);
+
+void flecs_script_reads_fini(
+    ecs_script_reads_t *reads);
+
+void flecs_script_reads_clear(
+    ecs_script_reads_t *reads);
+
 void flecs_script_record_dyn_ref(
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_entity_t entity,
     ecs_id_t component,
     uint64_t input,
     bool is_has);
 
 void flecs_script_record_dyn_child_ref(
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_entity_t parent,
     const char *name,
     uint64_t input);
@@ -79,7 +88,7 @@ void flecs_script_update_dyn_observers(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance,
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_vec_t *observers,
     uint64_t input);
 

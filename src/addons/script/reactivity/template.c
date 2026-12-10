@@ -889,8 +889,8 @@ static int flecs_script_template_run(
     ecs_vec_t prev_using = v->r->using;
     v->r->using = template->using_;
 
-    ecs_vec_t run_refs;
-    ecs_vec_init_t(NULL, &run_refs, ecs_script_ref_t, 0);
+    ecs_script_reads_t run_refs;
+    flecs_script_reads_init(&run_refs);
 
     ecs_script_scope_t *scope = template->node->scope;
     int32_t root_symbol = template->root_symbol - template->symbol_offset;
@@ -1009,7 +1009,7 @@ static int flecs_script_template_run(
         }
     }
 
-    ecs_vec_t *prev_reads = rt->reads;
+    ecs_script_reads_t *prev_reads = rt->reads;
     rt->reads = NULL;
     int run = flecs_script_eval_run(&runner, &template->node->node);
     rt->reads = prev_reads;
@@ -1039,7 +1039,7 @@ done:
     }
 
     v->r->using = prev_using;
-    ecs_vec_fini_t(NULL, &run_refs, ecs_script_ref_t);
+    flecs_script_reads_fini(&run_refs);
     flecs_script_runner_fini(&runner, &desc);
     flecs_script_runtime_release_call(pool, desc.runtime);
     return result;

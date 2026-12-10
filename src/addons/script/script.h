@@ -103,6 +103,11 @@ typedef struct ecs_script_region_t {
 
 #include "reactivity/state.h"
 
+typedef struct ecs_script_reads_t {
+    ecs_vec_t refs;
+    ecs_map_t index;
+} ecs_script_reads_t;
+
 struct ecs_script_impl_t {
     ecs_script_t pub;
     ecs_entity_t entity; /* Set if script is managed (has EcsScript) */
@@ -117,7 +122,7 @@ struct ecs_script_impl_t {
     int32_t task_refcount;
     ecs_vec_t async_tasks; /* vec<ecs_script_task_t*>, owned */
     ecs_vec_t refs;
-    ecs_vec_t run_refs;
+    ecs_script_reads_t run_refs;
     ecs_script_state_t state;
     ecs_vec_t regions;
     ecs_vec_t internal_ext;

@@ -94,7 +94,7 @@ struct ecs_script_runtime_t {
     bool resolving;
     bool error;
 
-    ecs_vec_t *reads;
+    ecs_script_reads_t *reads;
     uint64_t reads_input;
 };
 
@@ -165,7 +165,7 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_expr_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -182,7 +182,7 @@ int flecs_expr_function_call(
 #endif
 
     ecs_script_runtime_t *rt = NULL;
-    ecs_vec_t *prev_reads = NULL;
+    ecs_script_reads_t *prev_reads = NULL;
     uint64_t prev_input = 0;
     if (node->dyn_input && run_refs) {
         rt = flecs_script_runtime_get(script->world);

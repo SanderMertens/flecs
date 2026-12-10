@@ -108,7 +108,7 @@ ecs_script_t* flecs_script_new(
     result->refcount = 1;
     ecs_vec_init_t(NULL, &result->async_tasks, void*, 0);
     ecs_vec_init_t(NULL, &result->refs, ecs_script_ref_t, 0);
-    ecs_vec_init_t(NULL, &result->run_refs, ecs_script_ref_t, 0);
+    flecs_script_reads_init(&result->run_refs);
     flecs_script_state_init(&result->state);
     ecs_vec_init_t(NULL, &result->regions, ecs_script_region_t, 0);
     ecs_vec_init_t(NULL, &result->internal_ext, uint64_t*, 0);
@@ -321,7 +321,7 @@ void ecs_script_free(
         flecs_script_visit_free(script);
         flecs_expr_visit_free(script, impl->expr);
         ecs_vec_fini_t(NULL, &impl->refs, ecs_script_ref_t);
-        ecs_vec_fini_t(NULL, &impl->run_refs, ecs_script_ref_t);
+        flecs_script_reads_fini(&impl->run_refs);
         flecs_script_state_fini(&impl->state);
         ecs_vec_fini_t(NULL, &impl->regions, ecs_script_region_t);
         {
@@ -552,7 +552,7 @@ static void flecs_script_update_observers(
     s = ecs_ensure(world, e, EcsScript);
     flecs_script_update_dyn_observers(world, e, 0,
         &flecs_script_impl(parsed)->run_refs, &s->dyn_observers, UINT64_MAX);
-    ecs_vec_clear(&flecs_script_impl(parsed)->run_refs);
+    flecs_script_reads_clear(&flecs_script_impl(parsed)->run_refs);
 }
 
 /* Check whether a list of scripts contains a script. */

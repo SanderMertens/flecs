@@ -50668,6 +50668,11 @@ void flecs_script_query_slots_clear(
 
 #endif
 
+typedef struct ecs_script_reads_t {
+    ecs_vec_t refs;
+    ecs_map_t index;
+} ecs_script_reads_t;
+
 struct ecs_script_impl_t {
     ecs_script_t pub;
     ecs_entity_t entity; /* Set if script is managed (has EcsScript) */
@@ -50682,7 +50687,7 @@ struct ecs_script_impl_t {
     int32_t task_refcount;
     ecs_vec_t async_tasks; /* vec<ecs_script_task_t*>, owned */
     ecs_vec_t refs;
-    ecs_vec_t run_refs;
+    ecs_script_reads_t run_refs;
     ecs_script_state_t state;
     ecs_vec_t regions;
     ecs_vec_t internal_ext;
@@ -52188,7 +52193,7 @@ struct ecs_script_runtime_t {
     bool resolving;
     bool error;
 
-    ecs_vec_t *reads;
+    ecs_script_reads_t *reads;
     uint64_t reads_input;
 };
 
@@ -52259,7 +52264,7 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_expr_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -52276,7 +52281,7 @@ int flecs_expr_function_call(
 #endif
 
     ecs_script_runtime_t *rt = NULL;
-    ecs_vec_t *prev_reads = NULL;
+    ecs_script_reads_t *prev_reads = NULL;
     uint64_t prev_input = 0;
     if (node->dyn_input && run_refs) {
         rt = flecs_script_runtime_get(script->world);
@@ -52335,7 +52340,7 @@ typedef struct ecs_script_eval_visitor_t {
     uint64_t input;
     uint64_t internal;
     ecs_script_state_t *state;
-    ecs_vec_t *run_refs;
+    ecs_script_reads_t *run_refs;
     int32_t symbol_offset;
     int32_t visit;
     int32_t scope_slot;
@@ -53401,15 +53406,24 @@ ecs_entity_t flecs_script_query_observer_init(
     ecs_entity_t event,
     uint64_t input);
 
+void flecs_script_reads_init(
+    ecs_script_reads_t *reads);
+
+void flecs_script_reads_fini(
+    ecs_script_reads_t *reads);
+
+void flecs_script_reads_clear(
+    ecs_script_reads_t *reads);
+
 void flecs_script_record_dyn_ref(
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_entity_t entity,
     ecs_id_t component,
     uint64_t input,
     bool is_has);
 
 void flecs_script_record_dyn_child_ref(
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_entity_t parent,
     const char *name,
     uint64_t input);
@@ -53418,7 +53432,7 @@ void flecs_script_update_dyn_observers(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance,
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_vec_t *observers,
     uint64_t input);
 
@@ -78451,7 +78465,7 @@ ecs_script_t* flecs_script_new(
     result->refcount = 1;
     ecs_vec_init_t(NULL, &result->async_tasks, void*, 0);
     ecs_vec_init_t(NULL, &result->refs, ecs_script_ref_t, 0);
-    ecs_vec_init_t(NULL, &result->run_refs, ecs_script_ref_t, 0);
+    flecs_script_reads_init(&result->run_refs);
     flecs_script_state_init(&result->state);
     ecs_vec_init_t(NULL, &result->regions, ecs_script_region_t, 0);
     ecs_vec_init_t(NULL, &result->internal_ext, uint64_t*, 0);
@@ -78664,7 +78678,7 @@ void ecs_script_free(
         flecs_script_visit_free(script);
         flecs_expr_visit_free(script, impl->expr);
         ecs_vec_fini_t(NULL, &impl->refs, ecs_script_ref_t);
-        ecs_vec_fini_t(NULL, &impl->run_refs, ecs_script_ref_t);
+        flecs_script_reads_fini(&impl->run_refs);
         flecs_script_state_fini(&impl->state);
         ecs_vec_fini_t(NULL, &impl->regions, ecs_script_region_t);
         {
@@ -78895,7 +78909,7 @@ static void flecs_script_update_observers(
     s = ecs_ensure(world, e, EcsScript);
     flecs_script_update_dyn_observers(world, e, 0,
         &flecs_script_impl(parsed)->run_refs, &s->dyn_observers, UINT64_MAX);
-    ecs_vec_clear(&flecs_script_impl(parsed)->run_refs);
+    flecs_script_reads_clear(&flecs_script_impl(parsed)->run_refs);
 }
 
 /* Check whether a list of scripts contains a script. */
@@ -108393,7 +108407,7 @@ int flecs_script_eval(
         flecs_script_eval_begin(&runner.v, input,
             flecs_script_state_next(&impl->state));
         ecs_script_runtime_t *rt = flecs_script_runtime_get(script->world);
-        ecs_vec_t *prev_reads = rt->reads;
+        ecs_script_reads_t *prev_reads = rt->reads;
         rt->reads = NULL;
         runtime->eval_depth ++;
         r = flecs_script_eval_run(&runner, &impl->root->node);
@@ -140333,6 +140347,58 @@ static ecs_script_ref_t* flecs_script_ref_add(
     return ref;
 }
 
+void flecs_script_reads_init(
+    ecs_script_reads_t *reads)
+{
+    ecs_vec_init_t(NULL, &reads->refs, ecs_script_ref_t, 0);
+    ecs_map_init(&reads->index, NULL);
+}
+
+void flecs_script_reads_fini(
+    ecs_script_reads_t *reads)
+{
+    ecs_vec_fini_t(NULL, &reads->refs, ecs_script_ref_t);
+    ecs_map_fini(&reads->index);
+}
+
+void flecs_script_reads_clear(
+    ecs_script_reads_t *reads)
+{
+    ecs_vec_clear(&reads->refs);
+    ecs_map_clear(&reads->index);
+}
+
+static void flecs_script_reads_add(
+    ecs_script_reads_t *reads,
+    const ecs_script_ref_t *value)
+{
+    uint64_t key[4] = {
+        value->entity, value->component, value->input,
+        (uint64_t)value->is_has | ((uint64_t)value->is_child << 1)
+    };
+
+    uint64_t hash = flecs_hash(key, ECS_SIZEOF(key));
+    ecs_map_val_t *index = ecs_map_get(&reads->index, hash);
+    if (index) {
+        ecs_script_ref_t *ref = ecs_vec_get_t(
+            &reads->refs, ecs_script_ref_t, (int32_t)index[0]);
+        if (!flecs_script_ref_matches(ref, value) ||
+            ref->input != value->input)
+        {
+            flecs_script_ref_add(&reads->refs, value, true);
+        }
+
+        return;
+    }
+
+    ecs_map_insert(&reads->index, hash,
+        (ecs_map_val_t)ecs_vec_count(&reads->refs));
+    ecs_script_ref_t *ref = ecs_vec_append_t(
+        NULL, &reads->refs, ecs_script_ref_t);
+    *ref = *value;
+    ref->observer = 0;
+}
+
 ecs_script_ref_t* flecs_script_ref_ensure(
     ecs_vec_t *refs,
     const ecs_script_ref_t *value)
@@ -140362,7 +140428,7 @@ static void flecs_script_ref_eval(
     ecs_script_eval_desc_t desc = { .runtime = runtime };
     ecs_script_eval_result_t result = {0};
     ecs_entity_t prev_scope = ecs_set_scope(world, 0);
-    ecs_vec_clear(&impl->run_refs);
+    flecs_script_reads_clear(&impl->run_refs);
     int rc = flecs_script_eval(s->script, &desc,
         ecs_pair_t(EcsScript, script), input, &result);
     ecs_set_scope(world, prev_scope);
@@ -140374,7 +140440,7 @@ static void flecs_script_ref_eval(
             &impl->run_refs, &s->dyn_observers, input);
     }
 
-    ecs_vec_clear(&impl->run_refs);
+    flecs_script_reads_clear(&impl->run_refs);
     flecs_script_report_error(
         world, script, impl->pub.name, rc != 0, result.error);
     flecs_script_runtime_release_call(pool, runtime);
@@ -141757,44 +141823,44 @@ void flecs_script_observe_refs(
 }
 
 void flecs_script_record_dyn_ref(
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_entity_t entity,
     ecs_id_t component,
     uint64_t input,
     bool is_has)
 {
-    flecs_script_ref_add(run_refs, &(ecs_script_ref_t){
+    flecs_script_reads_add(run_refs, &(ecs_script_ref_t){
         .entity = entity,
         .component = component,
         .input = input,
         .is_has = is_has
-    }, true);
+    });
 }
 
 void flecs_script_record_dyn_child_ref(
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_entity_t parent,
     const char *name,
     uint64_t input)
 {
-    flecs_script_ref_add(run_refs, &(ecs_script_ref_t){
+    flecs_script_reads_add(run_refs, &(ecs_script_ref_t){
         .entity = parent,
         .component = flecs_script_child_name_hash(name),
         .input = input,
         .is_child = true
-    }, true);
+    });
 }
 
 void flecs_script_update_dyn_observers(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance,
-    ecs_vec_t *run_refs,
+    ecs_script_reads_t *run_refs,
     ecs_vec_t *observers,
     uint64_t input)
 {
-    ecs_script_ref_t *new_refs = ecs_vec_first(run_refs);
-    int32_t i, new_count = ecs_vec_count(run_refs);
+    ecs_script_ref_t *new_refs = ecs_vec_first(&run_refs->refs);
+    int32_t i, new_count = ecs_vec_count(&run_refs->refs);
 
     if (!new_count && !ecs_vec_count(observers)) {
         return;
@@ -143471,8 +143537,8 @@ static int flecs_script_template_run(
     ecs_vec_t prev_using = v->r->using;
     v->r->using = template->using_;
 
-    ecs_vec_t run_refs;
-    ecs_vec_init_t(NULL, &run_refs, ecs_script_ref_t, 0);
+    ecs_script_reads_t run_refs;
+    flecs_script_reads_init(&run_refs);
 
     ecs_script_scope_t *scope = template->node->scope;
     int32_t root_symbol = template->root_symbol - template->symbol_offset;
@@ -143591,7 +143657,7 @@ static int flecs_script_template_run(
         }
     }
 
-    ecs_vec_t *prev_reads = rt->reads;
+    ecs_script_reads_t *prev_reads = rt->reads;
     rt->reads = NULL;
     int run = flecs_script_eval_run(&runner, &template->node->node);
     rt->reads = prev_reads;
@@ -143621,7 +143687,7 @@ done:
     }
 
     v->r->using = prev_using;
-    ecs_vec_fini_t(NULL, &run_refs, ecs_script_ref_t);
+    flecs_script_reads_fini(&run_refs);
     flecs_script_runner_fini(&runner, &desc);
     flecs_script_runtime_release_call(pool, desc.runtime);
     return result;
