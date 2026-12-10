@@ -5093,8 +5093,9 @@ static void flecs_discard_cmd(
         ecs_os_free(cmd->is._n.entities);
     } else if (cmd->kind == EcsCmdEvent) {
         flecs_free_cmd_event(world, cmd->is._1.value);
+    } else if (cmd->kind == EcsCmdPath) {
+        ecs_os_free(cmd->is._1.value);
     } else {
-        ecs_assert(cmd->kind != EcsCmdEvent, ECS_INTERNAL_ERROR, NULL);
         void *value = cmd->is._1.value;
         if (value) {
             flecs_dtor_value(world, cmd->id, value);
