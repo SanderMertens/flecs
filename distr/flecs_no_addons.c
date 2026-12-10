@@ -829,10 +829,11 @@ ecs_flags32_t flecs_id_flags_get(
     ecs_world_t *world,
     ecs_id_t id);
 
-/* Delete entities in sparse storage */
+/* Delete entities in sparse storage, or remove the id from them */
 void flecs_component_delete_sparse(
     ecs_world_t *world,
-    ecs_component_record_t *cr);
+    ecs_component_record_t *cr,
+    ecs_entity_t action);
 
 void flecs_component_record_init_dont_fragment(
     ecs_world_t *world,
@@ -16167,7 +16168,7 @@ static void flecs_on_delete_clear_sparse(
         }
 
         if (cur->flags & EcsIdOnDeleteTargetDelete) {
-            flecs_component_delete_sparse(world, cur);
+            flecs_component_delete_sparse(world, cur, EcsDelete);
         } else if (cur->flags & EcsIdOnDeleteTargetPanic) {
             flecs_throw_invalid_delete(world, cr->id);
         }
@@ -16273,8 +16274,8 @@ static void flecs_on_delete_clear_entities(
                 flecs_on_delete_clear_sparse(world, cr);
             }
 
-            if ((action == EcsDelete) && (cr->flags & EcsIdDontFragment)) {
-                flecs_component_delete_sparse(world, cr);
+            if (cr->flags & EcsIdDontFragment) {
+                flecs_component_delete_sparse(world, cr, action);
             }
 
             /* User code (from observers) could have enqueued more ids to delete,
@@ -28196,7 +28197,8 @@ void flecs_component_shrink(
 
 void flecs_component_delete_sparse(
     ecs_world_t *world,
-    ecs_component_record_t *cr)
+    ecs_component_record_t *cr,
+    ecs_entity_t action)
 {
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
@@ -28210,7 +28212,11 @@ void flecs_component_delete_sparse(
     ecs_os_memcpy_n(to_delete, entities, ecs_entity_t, count);
 
     for (i = 0; i < count; i ++) {
-        ecs_delete(world, to_delete[i]);
+        if (action == EcsDelete) {
+            ecs_delete(world, to_delete[i]);
+        } else {
+            ecs_remove_id(world, to_delete[i], cr->id);
+        }
     }
 
     ecs_os_free(to_delete);
