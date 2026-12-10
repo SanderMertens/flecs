@@ -14826,3 +14826,88 @@ void Expr_interpolate_member_f32_shortest(void) {
 
     ecs_fini(world);
 }
+
+void Expr_null_string_eq_matches_type_hooks(void) {
+    ecs_world_t *world = ecs_init();
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(ecs_string_t));
+    test_assert(ti != NULL);
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *a = ecs_script_vars_define(vars, "a", ecs_string_t);
+    ecs_script_var_t *b = ecs_script_vars_define(vars, "b", ecs_string_t);
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+
+    const char *values[] = { NULL, "", "x" };
+
+    int32_t i, j;
+    for (i = 0; i < 3; i ++) {
+        for (j = 0; j < 3; j ++) {
+            *(const char**)a->value.ptr = values[i];
+            *(const char**)b->value.ptr = values[j];
+
+            bool equals = ti->hooks.equals(a->value.ptr, b->value.ptr, ti);
+            test_bool(equals, ti->hooks.cmp(a->value.ptr, b->value.ptr, ti) == 0);
+            test_bool(equals, (i == j) || (i < 2 && j < 2));
+
+            bool eq = !equals;
+            ecs_value_t eq_v = { .type = ecs_id(ecs_bool_t), .ptr = &eq };
+            test_assert(ecs_expr_run(world, "$a == $b", &eq_v, &desc) != NULL);
+            test_bool(eq, equals);
+
+            bool neq = equals;
+            ecs_value_t neq_v = { .type = ecs_id(ecs_bool_t), .ptr = &neq };
+            test_assert(ecs_expr_run(world, "$a != $b", &neq_v, &desc) != NULL);
+            test_bool(neq, !equals);
+        }
+    }
+
+    *(const char**)a->value.ptr = NULL;
+    *(const char**)b->value.ptr = NULL;
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_null_string_member_eq_matches_type_hooks(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t named = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Named" }),
+        .members = {
+            {"name", ecs_id(ecs_string_t)}
+        }
+    });
+
+    ecs_entity_t result = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Result" }),
+        .members = {
+            {"value", ecs_id(ecs_bool_t)}
+        }
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, named, sizeof(char*), &(char*){NULL});
+    ecs_set_id(world, b, named, sizeof(char*), &(char*){""});
+
+    const char *expr =
+    HEAD "e { Result: {a[Named].name == b[Named].name} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const bool *r = ecs_get_id(world, e, result);
+    test_assert(r != NULL);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, named);
+    test_assert(ti != NULL);
+    bool equals = ti->hooks.equals(
+        ecs_get_id(world, a, named), ecs_get_id(world, b, named), ti);
+    test_bool(equals, true);
+    test_bool(*r, equals);
+
+    ecs_fini(world);
+}

@@ -2701,6 +2701,8 @@
                 "component_expr_pair",
                 "null_string_var_eq_neq",
                 "null_string_member_eq_neq",
+                "null_string_eq_matches_type_hooks",
+                "null_string_member_eq_matches_type_hooks",
                 "component_member_expr_string",
                 "component_elem_expr_string",
                 "component_inline_elem_expr_string",

@@ -1557,6 +1557,8 @@ void PrimitiveCompare_entity(void);
 void PrimitiveCompare_id(void);
 void PrimitiveCompare_string(void);
 void PrimitiveCompare_const_string(void);
+void PrimitiveCompare_string_null_eq_empty(void);
+void PrimitiveCompare_const_string_null_eq_empty(void);
 
 // Testsuite 'RttCompare'
 void RttCompare_struct_with_array(void);
@@ -1591,6 +1593,7 @@ void RttCompare_map_of_ints(void);
 void RttCompare_map_key_order_precedes_values(void);
 void RttCompare_map_of_strings(void);
 void RttCompare_map_of_struct_with_strings(void);
+void RttCompare_struct_with_null_and_empty_string(void);
 
 // Testsuite 'SetRttHooks'
 void SetRttHooks_set_cmp_on_in_use_w_copy_illegal(void);
@@ -7781,6 +7784,14 @@ bake_test_case PrimitiveCompare_testcases[] = {
     {
         "const_string",
         PrimitiveCompare_const_string
+    },
+    {
+        "string_null_eq_empty",
+        PrimitiveCompare_string_null_eq_empty
+    },
+    {
+        "const_string_null_eq_empty",
+        PrimitiveCompare_const_string_null_eq_empty
     }
 };
 
@@ -7912,6 +7923,10 @@ bake_test_case RttCompare_testcases[] = {
     {
         "map_of_struct_with_strings",
         RttCompare_map_of_struct_with_strings
+    },
+    {
+        "struct_with_null_and_empty_string",
+        RttCompare_struct_with_null_and_empty_string
     }
 };
 
@@ -8519,14 +8534,14 @@ static bake_test_suite suites[] = {
         "PrimitiveCompare",
         NULL,
         NULL,
-        19,
+        21,
         PrimitiveCompare_testcases
     },
     {
         "RttCompare",
         NULL,
         NULL,
-        32,
+        33,
         RttCompare_testcases
     },
     {

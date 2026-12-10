@@ -2698,3 +2698,39 @@ void RttCompare_map_key_order_precedes_values(void) {
     ecs_map_fini(&b);
     ecs_fini(world);
 }
+
+void RttCompare_struct_with_null_and_empty_string(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_string_t a;
+        ecs_i32_t b;
+    } StructWithString;
+
+    ecs_entity_t t = ecs_struct(world, {.members = {
+        {"a", ecs_id(ecs_string_t)},
+        {"b", ecs_id(ecs_i32_t)}
+    }});
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, t);
+    test_assert(ti != NULL);
+
+    StructWithString v1 = { NULL, 10 };
+    StructWithString v2 = { "", 10 };
+    StructWithString v3 = { "", 20 };
+    StructWithString v4 = { "a", 10 };
+
+    test_assert(ti->hooks.cmp(&v1, &v2, ti) == 0);
+    test_assert(ti->hooks.cmp(&v2, &v1, ti) == 0);
+    test_assert(ti->hooks.equals(&v1, &v2, ti));
+    test_assert(ti->hooks.equals(&v2, &v1, ti));
+
+    test_assert(ti->hooks.cmp(&v1, &v3, ti) < 0);
+    test_assert(!ti->hooks.equals(&v1, &v3, ti));
+
+    test_assert(ti->hooks.cmp(&v1, &v4, ti) < 0);
+    test_assert(ti->hooks.cmp(&v4, &v1, ti) > 0);
+    test_assert(!ti->hooks.equals(&v1, &v4, ti));
+
+    ecs_fini(world);
+}

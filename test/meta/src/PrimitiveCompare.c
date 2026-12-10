@@ -587,3 +587,49 @@ void PrimitiveCompare_const_string(void) {
 
     ecs_fini(world);
 }
+
+void PrimitiveCompare_string_null_eq_empty(void) {
+    ecs_world_t *world = ecs_init();
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(ecs_string_t));
+
+    ecs_string_t null_str = NULL;
+    ecs_string_t empty_str = "";
+    ecs_string_t a_str = "a";
+
+    test_assert(cmp(&null_str, &empty_str, ti) == 0);
+    test_assert(cmp(&empty_str, &null_str, ti) == 0);
+    test_assert(equals(&null_str, &empty_str, ti));
+    test_assert(equals(&empty_str, &null_str, ti));
+
+    test_assert(cmp(&null_str, &a_str, ti) < 0);
+    test_assert(cmp(&a_str, &null_str, ti) > 0);
+    test_assert(cmp(&empty_str, &a_str, ti) < 0);
+    test_assert(cmp(&a_str, &empty_str, ti) > 0);
+    test_assert(!equals(&null_str, &a_str, ti));
+    test_assert(!equals(&a_str, &null_str, ti));
+
+    ecs_fini(world);
+}
+
+void PrimitiveCompare_const_string_null_eq_empty(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t const_string = ecs_lookup(world, "flecs.core.const_string_t");
+    const ecs_type_info_t *ti = ecs_get_type_info(world, const_string);
+
+    const char *null_str = NULL;
+    const char *empty_str = "";
+    const char *a_str = "a";
+
+    test_assert(cmp(&null_str, &empty_str, ti) == 0);
+    test_assert(cmp(&empty_str, &null_str, ti) == 0);
+    test_assert(equals(&null_str, &empty_str, ti));
+    test_assert(equals(&empty_str, &null_str, ti));
+
+    test_assert(cmp(&null_str, &a_str, ti) < 0);
+    test_assert(cmp(&a_str, &null_str, ti) > 0);
+    test_assert(!equals(&null_str, &a_str, ti));
+
+    ecs_fini(world);
+}

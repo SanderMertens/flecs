@@ -8,6 +8,7 @@
 #ifdef FLECS_SCRIPT
 #include "../script.h"
 #include "../../meta/meta.h"
+#include "../../meta/type_support/type_support.h"
 #include <inttypes.h>
 #include <math.h>
 
@@ -509,9 +510,8 @@ int flecs_value_binary(
     }
 
     if (right->type == ecs_id(ecs_string_t)) {
-        const char *l = *(char**)left->ptr, *r = *(char**)right->ptr;
         ecs_assert(operator == EcsTokEq || operator == EcsTokNeq, ECS_INTERNAL_ERROR, NULL);
-        bool eq = !ecs_os_strcmp(l ? l : "", r ? r : "");
+        bool eq = flecs_equals_string(left->ptr, right->ptr, NULL);
         *(bool*)out->ptr = operator == EcsTokEq ? eq : !eq;
         return 0;
     }

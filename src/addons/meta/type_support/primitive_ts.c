@@ -100,15 +100,7 @@ int flecs_compare_string(
         return 0;
     }
 
-    if(str_a == NULL) {
-        return -1;
-    }
-
-    if(str_b == NULL) {
-        return 1;
-    }
-
-    return ecs_os_strcmp(str_a, str_b);
+    return ecs_os_strcmp(str_a ? str_a : "", str_b ? str_b : "");
 }
 
 bool flecs_equals_string(

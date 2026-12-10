@@ -1607,7 +1607,9 @@
                 "entity",
                 "id",
                 "string",
-                "const_string"
+                "const_string",
+                "string_null_eq_empty",
+                "const_string_null_eq_empty"
             ]
         },{
             "id": "RttCompare",
@@ -1643,7 +1645,8 @@
                 "map_of_ints",
                 "map_key_order_precedes_values",
                 "map_of_strings",
-                "map_of_struct_with_strings"
+                "map_of_struct_with_strings",
+                "struct_with_null_and_empty_string"
             ]
         },{
             "id": "SetRttHooks",
