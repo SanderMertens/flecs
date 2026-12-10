@@ -3863,6 +3863,9 @@ void Internals_component_record_depth_after_parent_remove(void);
 void Internals_component_record_depth_nested_after_parent_remove(void);
 void Internals_component_record_depth_after_parent_add(void);
 void Internals_component_record_depth_nested_after_parent_add(void);
+void Internals_component_record_depth_after_clear(void);
+void Internals_component_record_depth_nested_after_clear(void);
+void Internals_component_record_depth_after_batched_clear(void);
 void Internals_non_fragmenting_component_record_depth_parent(void);
 void Internals_non_fragmenting_component_record_depth_nested_parent(void);
 void Internals_non_fragmenting_component_record_depth_after_reparent(void);
@@ -19042,6 +19045,18 @@ bake_test_case Internals_testcases[] = {
         Internals_component_record_depth_nested_after_parent_add
     },
     {
+        "component_record_depth_after_clear",
+        Internals_component_record_depth_after_clear
+    },
+    {
+        "component_record_depth_nested_after_clear",
+        Internals_component_record_depth_nested_after_clear
+    },
+    {
+        "component_record_depth_after_batched_clear",
+        Internals_component_record_depth_after_batched_clear
+    },
+    {
         "non_fragmenting_component_record_depth_parent",
         Internals_non_fragmenting_component_record_depth_parent
     },
@@ -19536,7 +19551,7 @@ static bake_test_suite suites[] = {
         "Internals",
         Internals_setup,
         NULL,
-        54,
+        57,
         Internals_testcases
     },
     {

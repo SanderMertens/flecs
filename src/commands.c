@@ -1155,6 +1155,9 @@ static void flecs_cmd_batch_for_entity(
                 ecs_os_memcpy_n(ids, table->type.array, ecs_id_t, 
                     table->type.count);
                 diff->removed_flags |= table->flags & EcsTableRemoveEdgeFlags;
+                if (table->flags & EcsTableHasChildOf) {
+                    diff->removed_flags |= EcsTableEdgeReparent;
+                }
             }
 
             table = &world->store.root;
