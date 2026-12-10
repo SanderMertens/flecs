@@ -1799,7 +1799,8 @@
                 "ecs_bitmask_macro",
                 "ecs_struct_macro_no_reflection_for_plain_struct",
                 "entity_to_json_w_pretty",
-                "query_to_json_w_pretty"
+                "query_to_json_w_pretty",
+                "string_null_eq_empty"
             ]
         }, {
             "id": "Table",

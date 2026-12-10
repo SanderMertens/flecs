@@ -1744,6 +1744,7 @@ void Meta_ecs_bitmask_macro(void);
 void Meta_ecs_struct_macro_no_reflection_for_plain_struct(void);
 void Meta_entity_to_json_w_pretty(void);
 void Meta_query_to_json_w_pretty(void);
+void Meta_string_null_eq_empty(void);
 
 // Testsuite 'Table'
 void Table_each(void);
@@ -8657,6 +8658,10 @@ bake_test_case Meta_testcases[] = {
     {
         "query_to_json_w_pretty",
         Meta_query_to_json_w_pretty
+    },
+    {
+        "string_null_eq_empty",
+        Meta_string_null_eq_empty
     }
 };
 
@@ -9160,7 +9165,7 @@ static bake_test_suite suites[] = {
         "Meta",
         NULL,
         NULL,
-        78,
+        79,
         Meta_testcases
     },
     {

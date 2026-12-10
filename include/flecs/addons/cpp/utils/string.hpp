@@ -71,15 +71,12 @@ struct string {
             return true;
         }
 
-        if (!const_str_ || !str.const_str_) {
+        if (const_str_ && str.const_str_ && str.length_ != length_) {
             return false;
         }
 
-        if (str.length_ != length_) {
-            return false;
-        }
-
-        return ecs_os_strcmp(str, const_str_) == 0;
+        return ecs_os_strcmp(str.const_str_ ? str.const_str_ : "",
+            const_str_ ? const_str_ : "") == 0;
     }
 
     /** Inequality operator. */
@@ -93,11 +90,7 @@ struct string {
             return true;
         }
 
-        if (!const_str_ || !str) {
-            return false;
-        }
-
-        return ecs_os_strcmp(str, const_str_) == 0;
+        return ecs_os_strcmp(str ? str : "", const_str_ ? const_str_ : "") == 0;
     }
 
     /** Inequality operator for a C string. */
