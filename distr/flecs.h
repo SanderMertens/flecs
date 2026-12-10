@@ -13516,6 +13516,7 @@ typedef struct {
     int32_t send_queue_wait_ms;       /**< Send queue wait time when empty. */
     double cache_timeout;             /**< Cache invalidation timeout (0 disables caching). */
     double cache_purge_timeout;       /**< Cache purge timeout (for purging cache entries). */
+    double recv_timeout;              /**< Seconds a connection has to send a complete request (0 = 10). */
 } ecs_http_server_desc_t;
 
 /** Create a server.
@@ -19067,6 +19068,9 @@ ecs_entity_t ecs_script_init(
     ecs_script_init(world, &(ecs_script_desc_t) __VA_ARGS__)
 
 /** Update script with new code.
+ * An `export mut` variable of the script keeps its current value, unless the
+ * type or the value of its initializer changes, in which case it gets the new
+ * initializer value.
  *
  * @param world The world.
  * @param script The script entity.
@@ -19094,6 +19098,9 @@ int ecs_script_update(
  * old version are deleted. When parsing fails the world is left untouched and
  * the parser error is stored in EcsScript::error.
  *
+ * Like ecs_script_update(), an `export mut` variable of the script keeps its
+ * current value unless the type or the value of its initializer changes.
+ *
  * @param world The world.
  * @param script The script entity.
  * @param code The script code, or NULL to reload from file.
@@ -19110,7 +19117,8 @@ int ecs_script_reload(
  * children the script did not create (that are not created by a script, a
  * template or by instantiating a prefab) is deleted and created again with
  * its children. The other entities of the script keep their ids, and get back
- * the components and values the code assigns.
+ * the components and values the code assigns. An `export mut` variable of the
+ * script gets the value of its initializer again.
  *
  * @param world The world.
  * @param script The script entity.
@@ -23538,15 +23546,12 @@ struct string {
             return true;
         }
 
-        if (!const_str_ || !str.const_str_) {
+        if (const_str_ && str.const_str_ && str.length_ != length_) {
             return false;
         }
 
-        if (str.length_ != length_) {
-            return false;
-        }
-
-        return ecs_os_strcmp(str, const_str_) == 0;
+        return ecs_os_strcmp(str.const_str_ ? str.const_str_ : "",
+            const_str_ ? const_str_ : "") == 0;
     }
 
     /** Inequality operator. */
@@ -23560,11 +23565,7 @@ struct string {
             return true;
         }
 
-        if (!const_str_ || !str) {
-            return false;
-        }
-
-        return ecs_os_strcmp(str, const_str_) == 0;
+        return ecs_os_strcmp(str ? str : "", const_str_ ? const_str_ : "") == 0;
     }
 
     /** Inequality operator for a C string. */

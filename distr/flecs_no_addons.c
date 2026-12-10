@@ -1773,14 +1773,6 @@ void flecs_unparent_name_index(
     int32_t offset,
     int32_t count);
 
-/* Add parent and name to an entity. An entity without a name moves to the
- * table with both in one batch, so observers see the entity with its name. */
-void flecs_add_path_now(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_entity_t parent,
-    const char *name);
-
 /* Hook (on_set/on_remove) for updating lookup index for entity names. */
 void ecs_on_set(EcsIdentifier)(
     ecs_iter_t *it);
@@ -5716,11 +5708,10 @@ resume:
         case EcsCmdPath: {
             bool keep_alive = true;
             ecs_make_alive(world, e);
-            ecs_entity_t parent = 0;
             if (cmd->id) {
                 if (ecs_is_alive(world, cmd->id)) {
                     if (ecs_get_parent(world, e) != cmd->id) {
-                        parent = cmd->id;
+                        ecs_add_pair(world, e, EcsChildOf, cmd->id);
                     }
                 } else {
                     ecs_delete(world, e);
@@ -5728,7 +5719,7 @@ resume:
                 }
             }
             if (keep_alive) {
-                flecs_add_path_now(world, e, parent, cmd->is._1.value);
+                ecs_set_name(world, e, cmd->is._1.value);
             }
             ecs_os_free(cmd->is._1.value);
             cmd->is._1.value = NULL;
@@ -10713,11 +10704,10 @@ void ecs_on_set(EcsIdentifier)(
         const char *name = cur->value;
 
         if (kind == EcsName) {
-            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) ||
-                !(cur->index) || !(it->table->flags & EcsTableHasBuiltins) ||
-                (cur->value && (cur->index_hash ==
-                    flecs_hash(cur->value, ecs_os_strlen(cur->value)))),
-                    ECS_INVALID_OPERATION,
+            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) || 
+                !(cur->index) ||
+                !(it->table->flags & EcsTableHasBuiltins), 
+                    ECS_INVALID_OPERATION, 
                     "cannot rename builtin entity to '%s'", name);
             ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) ||
                 (it->entities[i] != EcsFlecs),
@@ -10826,7 +10816,6 @@ static void flecs_reparent_name_index_intern(
                 flecs_name_index_ensure(
                     dst_index, e, name_str, name->length, name->hash);
                 name->index = dst_index;
-                name->index_hash = name->hash;
             }
         }
     }
@@ -11196,34 +11185,6 @@ const char* ecs_set_name_prefix(
     return old_prefix;
 }
 
-void flecs_add_path_now(
-    ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_entity_t parent,
-    const char *name)
-{
-    ecs_assert(!ecs_is_stage(world), ECS_INTERNAL_ERROR, NULL);
-
-    if (!parent || !name ||
-        ecs_has_pair(world, entity, ecs_id(EcsIdentifier), EcsName))
-    {
-        if (parent) {
-            ecs_add_pair(world, entity, EcsChildOf, parent);
-        }
-
-        ecs_set_name(world, entity, name);
-        return;
-    }
-
-    ecs_stage_t *stage = flecs_stage_from_world(&world);
-    ecs_world_t *stage_world = (ecs_world_t*)stage;
-    flecs_commands_begin(world, stage);
-    ecs_add_pair(stage_world, entity, EcsChildOf, parent);
-    ecs_set_pair(stage_world, entity, EcsIdentifier, EcsName, {
-        .value = ECS_CONST_CAST(char*, name) });
-    flecs_commands_end(world, stage);
-}
-
 static void flecs_add_path(
     ecs_world_t *world,
     bool defer_suspend,
@@ -11243,15 +11204,11 @@ static void flecs_add_path(
         world = real_world;
     }
 
-    if (ecs_is_stage(world)) {
-        if (parent) {
-            ecs_add_pair(world, entity, EcsChildOf, parent);
-        }
-
-        ecs_set_name(world, entity, name);
-    } else {
-        flecs_add_path_now(world, entity, parent, name);
+    if (parent) {
+        ecs_add_pair(world, entity, EcsChildOf, parent);
     }
+
+    ecs_set_name(world, entity, name);
 
     if (defer_suspend) {
         ecs_stage_t *stage = flecs_stage_from_world(&stage_world);
