@@ -104,6 +104,23 @@ struct untyped_ref {
         return get();
     }
 
+    /** Try to get a pointer to the component value without updating the ref.
+     * Never writes to the ref, so multiple threads can call this on the same
+     * ref. Set current to false and return nullptr if the ref is not up to
+     * date, in which case the ref (or a copy of it) must be updated with
+     * get() or try_get().
+     *
+     * @param current Set to true if the ref is up to date, false otherwise.
+     */
+    const void* try_get_const(bool& current) const {
+        if (!world_ || !ref_.entity) {
+            current = true;
+            return nullptr;
+        }
+
+        return ecs_ref_get_const(world_, &ref_, id_, &current);
+    }
+
 private:
     world_t *world_;
     flecs::ref_t ref_;
@@ -155,6 +172,15 @@ struct ref : public untyped_ref {
      */
     T* try_get() {
         return static_cast<T*>(untyped_ref::try_get());
+    }
+
+    /** Try to get a typed pointer to the component value without updating
+     * the ref. See untyped_ref::try_get_const().
+     *
+     * @param current Set to true if the ref is up to date, false otherwise.
+     */
+    const T* try_get_const(bool& current) const {
+        return static_cast<const T*>(untyped_ref::try_get_const(current));
     }
 };
 

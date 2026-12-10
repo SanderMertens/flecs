@@ -3159,6 +3159,28 @@ void* ecs_ref_get_id(
     ecs_ref_t *ref,
     ecs_id_t component);
 
+/** Get a component from a ref without updating the ref.
+ * Same as ecs_ref_get_id(), but never writes to the ref, which allows multiple
+ * threads to call this function on the same ref. If the ref is up to date,
+ * the function sets current to true and returns the cached component pointer.
+ * Otherwise the function sets current to false and returns NULL, after which
+ * the application can update the ref (or a copy of it) with ecs_ref_update()
+ * or ecs_ref_get_id().
+ *
+ * @param world The world.
+ * @param ref The ref.
+ * @param component The component the ref was created with.
+ * @param current Set to true if the ref is up to date, false otherwise.
+ * @return The component pointer, NULL if the entity does not have the
+ *         component or if the ref is not up to date.
+ */
+FLECS_API
+const void* ecs_ref_get_const(
+    const ecs_world_t *world,
+    const ecs_ref_t *ref,
+    ecs_id_t component,
+    bool *current);
+
 /** Update a ref.
  * Ensure the contents of a ref are up to date. Same as ecs_ref_get_id(), but does not
  * return a pointer to the component.

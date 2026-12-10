@@ -1163,3 +1163,117 @@ void Reference_get_ref_after_remove_all_from_kept_table(void) {
 
     ecs_fini(world);
 }
+
+void Reference_ref_get_const(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_ref_t ref = ecs_ref_init(world, e, Position);
+
+    bool current = false;
+    const Position *p = ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current);
+    test_bool(current, true);
+    test_assert(p != NULL);
+    test_assert(p == ecs_get(world, e, Position));
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Reference_ref_get_const_after_add(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_ref_t ref = ecs_ref_init(world, e, Position);
+
+    ecs_add(world, e, Velocity);
+
+    bool current = true;
+    const Position *p = ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current);
+    test_bool(current, false);
+    test_assert(p == NULL);
+
+    ecs_ref_update(world, &ref, ecs_id(Position));
+
+    p = ecs_ref_get_const(world, &ref, ecs_id(Position), &current);
+    test_bool(current, true);
+    test_assert(p != NULL);
+    test_assert(p == ecs_get(world, e, Position));
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Reference_ref_get_const_does_not_update(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_ref_t ref = ecs_ref_init(world, e, Position);
+
+    ecs_add(world, e, Velocity);
+
+    ecs_ref_t copy = ref;
+
+    bool current = true;
+    test_assert(NULL == ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current));
+    test_bool(current, false);
+    test_assert(0 == memcmp(&ref, &copy, sizeof(ecs_ref_t)));
+
+    test_assert(NULL == ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current));
+    test_bool(current, false);
+
+    ecs_ref_update(world, &copy, ecs_id(Position));
+    const Position *p = ecs_ref_get_const(
+        world, &copy, ecs_id(Position), &current);
+    test_bool(current, true);
+    test_assert(p == ecs_get(world, e, Position));
+
+    test_assert(NULL == ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current));
+    test_bool(current, false);
+
+    ecs_fini(world);
+}
+
+void Reference_ref_get_const_after_remove_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_ref_t ref = ecs_ref_init(world, e, Position);
+
+    ecs_remove(world, e, Position);
+
+    bool current = true;
+    test_assert(NULL == ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current));
+    test_bool(current, false);
+
+    ecs_ref_update(world, &ref, ecs_id(Position));
+
+    current = false;
+    test_assert(NULL == ecs_ref_get_const(
+        world, &ref, ecs_id(Position), &current));
+    test_bool(current, true);
+
+    ecs_fini(world);
+}

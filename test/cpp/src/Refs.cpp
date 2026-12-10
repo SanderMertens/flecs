@@ -438,3 +438,70 @@ void Refs_untyped_ref_modified(void) {
     r.modified();
     test_int(invoked, 1);
 }
+
+void Refs_try_get_const(void) {
+    flecs::world world;
+
+    flecs::entity e = world.entity().set<Position>({10, 20});
+
+    const flecs::ref<Position> r = e.get_ref<Position>();
+
+    bool current = false;
+    const Position *p = r.try_get_const(current);
+    test_bool(current, true);
+    test_assert(p != nullptr);
+    test_assert(p == e.try_get<Position>());
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+}
+
+void Refs_try_get_const_after_add(void) {
+    flecs::world world;
+
+    flecs::entity e = world.entity().set<Position>({10, 20});
+
+    flecs::ref<Position> r = e.get_ref<Position>();
+
+    e.add<Velocity>();
+
+    bool current = true;
+    const Position *p = r.try_get_const(current);
+    test_bool(current, false);
+    test_assert(p == nullptr);
+
+    flecs::ref<Position> copy = r;
+    test_assert(copy.try_get() != nullptr);
+
+    p = copy.try_get_const(current);
+    test_bool(current, true);
+    test_assert(p == e.try_get<Position>());
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    p = r.try_get_const(current);
+    test_bool(current, false);
+    test_assert(p == nullptr);
+}
+
+void Refs_try_get_const_empty(void) {
+    flecs::ref<Position> r;
+
+    bool current = false;
+    test_assert(r.try_get_const(current) == nullptr);
+    test_bool(current, true);
+}
+
+void Refs_untyped_try_get_const(void) {
+    flecs::world world;
+
+    flecs::entity e = world.entity().set<Position>({10, 20});
+
+    const flecs::untyped_ref r = e.get_ref(world.id<Position>());
+
+    bool current = false;
+    const Position *p = static_cast<const Position*>(r.try_get_const(current));
+    test_bool(current, true);
+    test_assert(p == e.try_get<Position>());
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+}

@@ -1397,6 +1397,10 @@ void Refs_ref_world(void);
 void Refs_ref_modified(void);
 void Refs_ref_modified_stage(void);
 void Refs_untyped_ref_modified(void);
+void Refs_try_get_const(void);
+void Refs_try_get_const_after_add(void);
+void Refs_try_get_const_empty(void);
+void Refs_untyped_try_get_const(void);
 
 // Testsuite 'Module'
 void Module_import(void);
@@ -7303,6 +7307,22 @@ bake_test_case Refs_testcases[] = {
     {
         "untyped_ref_modified",
         Refs_untyped_ref_modified
+    },
+    {
+        "try_get_const",
+        Refs_try_get_const
+    },
+    {
+        "try_get_const_after_add",
+        Refs_try_get_const_after_add
+    },
+    {
+        "try_get_const_empty",
+        Refs_try_get_const_empty
+    },
+    {
+        "untyped_try_get_const",
+        Refs_untyped_try_get_const
     }
 };
 
@@ -9138,7 +9158,7 @@ static bake_test_suite suites[] = {
         "Refs",
         NULL,
         NULL,
-        30,
+        34,
         Refs_testcases
     },
     {
