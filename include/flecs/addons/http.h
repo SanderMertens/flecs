@@ -129,6 +129,7 @@ typedef struct {
     int32_t send_queue_wait_ms;       /**< Send queue wait time when empty. */
     double cache_timeout;             /**< Cache invalidation timeout (0 disables caching). */
     double cache_purge_timeout;       /**< Cache purge timeout (for purging cache entries). */
+    double recv_timeout;              /**< Seconds a connection has to send a complete request (0 = 10). */
 } ecs_http_server_desc_t;
 
 /** Create a server.

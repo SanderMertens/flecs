@@ -513,6 +513,10 @@ void Http_request_body_in_chunks(void);
 void Http_request_not_handled(void);
 void Http_cached_reply_content_type(void);
 void Http_cached_reply_status(void);
+void Http_request_after_delay(void);
+void Http_request_after_dequeues(void);
+void Http_idle_connection_does_not_block(void);
+void Http_recv_timeout(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2570,6 +2574,22 @@ bake_test_case Http_testcases[] = {
     {
         "cached_reply_status",
         Http_cached_reply_status
+    },
+    {
+        "request_after_delay",
+        Http_request_after_delay
+    },
+    {
+        "request_after_dequeues",
+        Http_request_after_dequeues
+    },
+    {
+        "idle_connection_does_not_block",
+        Http_idle_connection_does_not_block
+    },
+    {
+        "recv_timeout",
+        Http_recv_timeout
     }
 };
 
@@ -3342,7 +3362,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        15,
+        19,
         Http_testcases
     },
     {

@@ -92,24 +92,25 @@ static ecs_size_t http_recv(
     return ret;
 }
 
-static void http_sock_set_timeout(
-    ecs_http_socket_t sock,
+static bool http_would_block(void) {
+#if defined(ECS_TARGET_WINDOWS)
+    int err = WSAGetLastError();
+    return err == WSAEWOULDBLOCK || err == WSAEINTR;
+#else
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+#endif
+}
+
+static int http_poll(
+    ecs_http_pollfd_t *fds,
+    int32_t count,
     int32_t timeout_ms)
 {
-    int r;
-#ifdef ECS_TARGET_POSIX
-    struct timeval tv;
-    tv.tv_sec = timeout_ms / 1000;
-    tv.tv_usec = (timeout_ms % 1000) * 1000;
-    r = setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof tv);
+#if defined(ECS_TARGET_WINDOWS)
+    return WSAPoll(fds, (ULONG)count, timeout_ms);
 #else
-    DWORD t = (DWORD)timeout_ms;
-    r = setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&t, sizeof t);
+    return poll(fds, (nfds_t)count, timeout_ms);
 #endif
-    if (r) {
-        ecs_warn("http: failed to set socket timeout: %s", 
-            ecs_os_strerror(errno));
-    }
 }
 
 static void http_sock_keep_alive(
@@ -495,39 +496,33 @@ static char* http_decode_request(
 
 static ecs_http_request_entry_t* http_enqueue_request(
     ecs_http_connection_impl_t *conn,
-    uint64_t conn_id,
     ecs_http_fragment_t *frag)
 {
     ecs_http_server_t *srv = conn->pub.server;
 
     ecs_os_mutex_lock(srv->lock);
-    bool is_alive = conn->pub.id == conn_id;
-
-    if (!is_alive || frag->invalid) { 
-        /* Don't enqueue invalid requests or requests for purged connections */
-        ecs_strbuf_reset(&frag->buf);
+    ecs_http_request_impl_t req;
+    char *res = http_decode_request(&req, frag);
+    if (!res) {
+        http_connection_free(conn);
     } else {
-        ecs_http_request_impl_t req;
-        char *res = http_decode_request(&req, frag);
-        if (res) {
-            req.pub.conn = (ecs_http_connection_t*)conn;
+        req.pub.conn = (ecs_http_connection_t*)conn;
 
-            /* Check cache for GET requests */
-            if (req.pub.method == EcsHttpGet) {
-                ecs_http_request_entry_t *entry = 
-                    http_find_request_entry(srv, res, req.req_len);
-                if (entry) {
-                    /* If an entry is found, don't enqueue a request. Instead
-                     * return the cached response immediately. */
-                    ecs_os_free(res);
-                    return entry;
-                }
+        /* Check cache for GET requests */
+        if (req.pub.method == EcsHttpGet) {
+            ecs_http_request_entry_t *entry =
+                http_find_request_entry(srv, res, req.req_len);
+            if (entry) {
+                /* If an entry is found, don't enqueue a request. Instead
+                 * return the cached response immediately. */
+                ecs_os_free(res);
+                return entry;
             }
-
-            req.pub.id = conn->pub.id;
-            conn->request = req;
-            ecs_os_linc(&ecs_http_request_received_count);
         }
+
+        req.pub.id = conn->pub.id;
+        conn->request = req;
+        ecs_os_linc(&ecs_http_request_received_count);
     }
 
     ecs_os_mutex_unlock(srv->lock);
@@ -795,102 +790,97 @@ static void http_send_reply(
     conn->sock = HTTP_SOCKET_INVALID;
 }
 
-static void http_recv_connection(
+static void http_receiver_free(
     ecs_http_server_t *srv,
-    ecs_http_connection_impl_t *conn, 
-    uint64_t conn_id,
-    ecs_http_socket_t sock)
+    ecs_http_receiver_t *r,
+    bool close_conn)
 {
-    ecs_size_t bytes_read;
-    char *recv_buf = ecs_os_malloc(ECS_HTTP_SEND_RECV_BUFFER_SIZE);
-    ecs_http_fragment_t frag = {0};
-    int32_t retries = 0;
-    bool done = false;
-
-    ecs_os_sleep(0, 10 * 1000 * 1000);
-
-    do {
-        if ((bytes_read = http_recv(
-            sock, recv_buf, ECS_HTTP_SEND_RECV_BUFFER_SIZE, 0)) > 0) 
-        {
-            retries = 0;
-
-            bool is_alive = conn->pub.id == conn_id;
-            if (!is_alive) {
-                /* Connection has been purged by main thread */
-                goto done;
-            }
-
-            if (http_parse_request(&frag, recv_buf, bytes_read)) {
-                if (frag.method == EcsHttpOptions) {
-                    ecs_http_reply_t reply;
-                    reply.body = ECS_STRBUF_INIT;
-                    reply.code = 200;
-                    reply.content_type = NULL;
-                    reply.headers = ECS_STRBUF_INIT;
-                    reply.status = "OK";
-                    http_send_reply(conn, &reply, true);
-                    ecs_os_linc(&ecs_http_request_preflight_count);
-                } else {
-                    ecs_http_request_entry_t *entry =
-                        http_enqueue_request(conn, conn_id, &frag);
-                    if (entry) {
-                        ecs_http_reply_t reply;
-                        http_reply_from_entry(&reply, entry);
-                        http_send_reply(conn, &reply, false);
-                        http_connection_free(conn);
-
-                        /* Lock was transferred from enqueue_request */
-                        ecs_os_mutex_unlock(srv->lock);
-                    }
-                }
-                done = true;
-            } else if (frag.invalid) {
-                ecs_os_linc(&ecs_http_request_invalid_count);
-                done = true;
-            }
-        }
-
-        /* A request can arrive in several fragments, such as the headers and
-         * then the body, so keep reading until it is complete */
-        if (!done && bytes_read <= 0) {
-            ecs_os_sleep(0, 10 * 1000 * 1000);
-        }
-    } while (!done && (bytes_read > 0 || ((bytes_read == -1) &&
-        (++retries < ECS_HTTP_REQUEST_RECV_RETRY))));
-
-    if (retries == ECS_HTTP_REQUEST_RECV_RETRY) {
+    if (close_conn) {
         ecs_os_mutex_lock(srv->lock);
-        bool still_owns_sock = conn->pub.id == conn_id;
-        if (still_owns_sock) {
-            conn->sock = HTTP_SOCKET_INVALID;
-        }
-
+        http_connection_free(r->conn);
         ecs_os_mutex_unlock(srv->lock);
-        if (still_owns_sock) {
-            http_close(&sock);
-        } else {
-            sock = HTTP_SOCKET_INVALID;
-        }
     }
 
-done:
-    ecs_os_free(recv_buf);
-    ecs_strbuf_reset(&frag.buf);
+    ecs_strbuf_reset(&r->frag.buf);
+    ecs_os_free(r);
 }
 
-typedef struct {
-    ecs_http_connection_impl_t *conn;
-    uint64_t id;
-} http_conn_res_t;
+static bool http_receiver_read(
+    ecs_http_server_t *srv,
+    ecs_http_receiver_t *r,
+    char *recv_buf)
+{
+    ecs_http_connection_impl_t *conn = r->conn;
+    ecs_size_t bytes_read = http_recv(
+        conn->sock, recv_buf, ECS_HTTP_SEND_RECV_BUFFER_SIZE, 0);
+    if (bytes_read < 0 && http_would_block()) {
+        return false;
+    }
 
-static http_conn_res_t http_init_connection(
+    if (bytes_read <= 0) {
+        http_receiver_free(srv, r, true);
+        return true;
+    }
+
+    if (!http_parse_request(&r->frag, recv_buf, bytes_read)) {
+        if (!r->frag.invalid) {
+            return false;
+        }
+
+        ecs_os_linc(&ecs_http_request_invalid_count);
+        http_receiver_free(srv, r, true);
+        return true;
+    }
+
+    if (r->frag.method == EcsHttpOptions) {
+        ecs_http_reply_t reply;
+        reply.body = ECS_STRBUF_INIT;
+        reply.code = 200;
+        reply.content_type = NULL;
+        reply.headers = ECS_STRBUF_INIT;
+        reply.status = "OK";
+        http_send_reply(conn, &reply, true);
+        ecs_os_linc(&ecs_http_request_preflight_count);
+        http_receiver_free(srv, r, true);
+        return true;
+    }
+
+    ecs_http_request_entry_t *entry = http_enqueue_request(conn, &r->frag);
+    if (entry) {
+        ecs_http_reply_t reply;
+        http_reply_from_entry(&reply, entry);
+        http_send_reply(conn, &reply, false);
+        http_connection_free(conn);
+
+        /* Lock was transferred from enqueue_request */
+        ecs_os_mutex_unlock(srv->lock);
+    }
+
+    http_receiver_free(srv, r, false);
+    return true;
+}
+
+static bool http_receiver_expired(
+    ecs_http_server_t *srv,
+    ecs_http_receiver_t *r)
+{
+    ecs_time_t t = r->accepted;
+    if (ecs_time_measure(&t) <= srv->recv_timeout) {
+        return false;
+    }
+
+    ecs_dbg("http: no complete request from '%s:%s' within %.1fs",
+        r->conn->pub.host, r->conn->pub.port, srv->recv_timeout);
+    http_receiver_free(srv, r, true);
+    return true;
+}
+
+static ecs_http_receiver_t* http_init_connection(
     ecs_http_server_t *srv, 
     ecs_http_socket_t sock_conn,
     struct sockaddr_storage *remote_addr, 
     ecs_size_t remote_addr_len) 
 {
-    http_sock_set_timeout(sock_conn, 100);
     http_sock_keep_alive(sock_conn);
     http_sock_nonblock(sock_conn, true);
 
@@ -898,7 +888,7 @@ static http_conn_res_t http_init_connection(
     ecs_os_mutex_lock(srv->lock);
     ecs_http_connection_impl_t *conn = flecs_sparse_add_t(
         &srv->connections, ecs_http_connection_impl_t);
-    uint64_t conn_id = conn->pub.id = flecs_sparse_last_id(&srv->connections);
+    conn->pub.id = flecs_sparse_last_id(&srv->connections);
     conn->pub.server = srv;
     conn->sock = sock_conn;
     ecs_os_mutex_unlock(srv->lock);
@@ -918,8 +908,91 @@ static http_conn_res_t http_init_connection(
 
     ecs_dbg_2("http: connection established from '%s:%s' (socket %d)", 
         remote_host, remote_port, (int)sock_conn);
-    
-    return (http_conn_res_t){ .conn = conn, .id = conn_id };
+
+    ecs_http_receiver_t *result = ecs_os_calloc_t(ecs_http_receiver_t);
+    result->conn = conn;
+    ecs_time_measure(&result->accepted);
+    return result;
+}
+
+static void http_receive_requests(
+    ecs_http_server_t *srv)
+{
+    ecs_vec_t receivers, fds;
+    ecs_vec_init_t(NULL, &receivers, ecs_http_receiver_t*, 0);
+    ecs_vec_init_t(NULL, &fds, ecs_http_pollfd_t, 0);
+    char *recv_buf = ecs_os_malloc_n(char, ECS_HTTP_SEND_RECV_BUFFER_SIZE);
+
+    while (srv->should_run) {
+        int32_t i, count = ecs_vec_count(&receivers);
+        ecs_http_receiver_t **rs = ecs_vec_first_t(
+            &receivers, ecs_http_receiver_t*);
+        ecs_vec_set_count_t(NULL, &fds, ecs_http_pollfd_t, count + 1);
+        ecs_http_pollfd_t *pfd = ecs_vec_first_t(&fds, ecs_http_pollfd_t);
+        pfd[0].fd = srv->sock;
+        pfd[0].events = POLLIN;
+        pfd[0].revents = 0;
+        for (i = 0; i < count; i ++) {
+            pfd[i + 1].fd = rs[i]->conn->sock;
+            pfd[i + 1].events = POLLIN;
+            pfd[i + 1].revents = 0;
+        }
+
+        if (http_poll(pfd, count + 1, ECS_HTTP_POLL_INTERVAL) < 0) {
+            if (!http_would_block()) {
+                ecs_err("http: poll failed: %s", ecs_os_strerror(errno));
+                break;
+            }
+            continue;
+        }
+
+        for (i = count - 1; i >= 0; i --) {
+            ecs_http_receiver_t *r = rs[i];
+            if ((pfd[i + 1].revents && http_receiver_read(srv, r, recv_buf)) ||
+                http_receiver_expired(srv, r))
+            {
+                ecs_vec_remove_t(&receivers, ecs_http_receiver_t*, i);
+            }
+        }
+
+        if (pfd[0].revents & (POLLERR | POLLNVAL)) {
+            ecs_err("http: error on listening socket");
+            break;
+        }
+
+        if (!(pfd[0].revents & POLLIN)) {
+            continue;
+        }
+
+        struct sockaddr_storage remote_addr;
+        ecs_size_t remote_addr_len = ECS_SIZEOF(remote_addr);
+        ecs_http_socket_t sock_conn = http_accept(srv->sock,
+            (struct sockaddr*) &remote_addr, &remote_addr_len);
+
+        if (!http_socket_is_valid(sock_conn)) {
+            if (srv->should_run && !http_would_block()) {
+                ecs_dbg("http: connection attempt failed: %s",
+                    ecs_os_strerror(errno));
+            }
+
+            continue;
+        }
+
+        ecs_vec_append_t(NULL, &receivers, ecs_http_receiver_t*)[0] =
+            http_init_connection(srv, sock_conn, &remote_addr,
+                remote_addr_len);
+    }
+
+    int32_t i, count = ecs_vec_count(&receivers);
+    ecs_http_receiver_t **rs = ecs_vec_first_t(
+        &receivers, ecs_http_receiver_t*);
+    for (i = 0; i < count; i ++) {
+        http_receiver_free(srv, rs[i], true);
+    }
+
+    ecs_os_free(recv_buf);
+    ecs_vec_fini_t(NULL, &fds, ecs_http_pollfd_t);
+    ecs_vec_fini_t(NULL, &receivers, ecs_http_receiver_t*);
 }
 
 static int http_accept_connections(
@@ -1007,7 +1080,7 @@ static int http_accept_connections(
             goto done;
         }
 
-        http_sock_set_timeout(sock, 1000);
+        http_sock_nonblock(sock, true);
 
         srv->sock = sock;
 
@@ -1025,25 +1098,8 @@ static int http_accept_connections(
 
     ecs_os_mutex_unlock(srv->lock);
 
-    struct sockaddr_storage remote_addr;
-    ecs_size_t remote_addr_len = 0;
-
-    while (srv->should_run) {
-        remote_addr_len = ECS_SIZEOF(remote_addr);
-        ecs_http_socket_t sock_conn = http_accept(srv->sock, (struct sockaddr*) &remote_addr, 
-            &remote_addr_len);
-
-        if (!http_socket_is_valid(sock_conn)) {
-            if (srv->should_run) {
-                ecs_dbg("http: connection attempt failed: %s", 
-                    ecs_os_strerror(errno));
-            }
-
-            continue;
-        }
-
-        http_conn_res_t conn = http_init_connection(srv, sock_conn, &remote_addr, remote_addr_len);
-        http_recv_connection(srv, conn.conn, conn.id, sock_conn);
+    if (http_socket_is_valid(srv->sock)) {
+        http_receive_requests(srv);
     }
 
 done:
@@ -1171,8 +1227,7 @@ static void http_purge_request_cache(
 }
 
 static int32_t http_dequeue_requests(
-    ecs_http_server_t *srv,
-    double delta_time)
+    ecs_http_server_t *srv)
 {
     ecs_os_mutex_lock(srv->lock);
 
@@ -1184,19 +1239,6 @@ static int32_t http_dequeue_requests(
         if (conn->request.res) {
             http_handle_request(srv, &conn->request);
             request_count ++;
-            continue;
-        }
-
-        conn->dequeue_timeout += delta_time;
-        conn->dequeue_retries ++;
-        
-        if ((conn->dequeue_timeout > 
-            (double)ECS_HTTP_CONNECTION_PURGE_TIMEOUT) &&
-             (conn->dequeue_retries > ECS_HTTP_CONNECTION_PURGE_RETRY_COUNT)) 
-        {
-            ecs_dbg("http: purging connection '%s:%s' (sock = %d)", 
-                conn->pub.host, conn->pub.port, (int)conn->sock);
-            http_connection_free(conn);
         }
     }
 
@@ -1246,6 +1288,10 @@ ecs_http_server_t* ecs_http_server_init(
 
     srv->cache_timeout = desc->cache_timeout;
     srv->cache_purge_timeout = desc->cache_purge_timeout;
+    srv->recv_timeout = desc->recv_timeout;
+    if (ECS_EQZERO(srv->recv_timeout)) {
+        srv->recv_timeout = ECS_HTTP_REQUEST_RECV_TIMEOUT;
+    }
 
     if (!ECS_EQZERO(srv->cache_timeout) && 
          ECS_EQZERO(srv->cache_purge_timeout)) 
@@ -1339,10 +1385,6 @@ void ecs_http_server_stop(
 
     ecs_os_mutex_lock(srv->lock);
     srv->should_run = false;
-    if (http_socket_is_valid(srv->sock)) {
-        http_close(&srv->sock);
-    }
-
     ecs_os_mutex_unlock(srv->lock);
 
     ecs_os_thread_join(srv->thread);
@@ -1374,12 +1416,11 @@ void ecs_http_server_dequeue(
     srv->stats_timeout += (double)delta_time;
 
     if ((1000 * srv->dequeue_timeout) > (double)ECS_HTTP_MIN_DEQUEUE_INTERVAL) {
-        double elapsed = srv->dequeue_timeout;
         srv->dequeue_timeout = 0;
 
         ecs_time_t t = {0};
         ecs_time_measure(&t);
-        int32_t request_count = http_dequeue_requests(srv, elapsed);
+        int32_t request_count = http_dequeue_requests(srv);
         srv->requests_processed += request_count;
         double time_spent = ecs_time_measure(&t);
         srv->request_time += time_spent;

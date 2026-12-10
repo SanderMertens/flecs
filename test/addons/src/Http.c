@@ -503,3 +503,211 @@ void Http_cached_reply_status(void) {
 
     ecs_http_server_fini(srv);
 }
+
+#ifndef _WIN32
+void Http_request_after_delay(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27794,
+        .callback = OnRequestBody
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27794);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+
+    ecs_os_sleep(0, 500 * 1000 * 1000);
+
+    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 8\r\n\r\nabcdefgh";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\r\n\r\nabcdefgh") != NULL);
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_request_after_dequeues(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27795,
+        .callback = OnRequestBody
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27795);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+
+    ecs_os_sleep(0, 50 * 1000 * 1000);
+    for (int i = 0; i < 20; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)1.0);
+    }
+
+    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 8\r\n\r\nabcdefgh";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)1.0);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\r\n\r\nabcdefgh") != NULL);
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_idle_connection_does_not_block(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27796,
+        .callback = OnRequestBody
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27796);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int idle = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(idle >= 0);
+    test_int(connect(idle, (struct sockaddr*)&addr, sizeof(addr)), 0);
+    ecs_os_sleep(0, 50 * 1000 * 1000);
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 3\r\n\r\nfoo";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\r\n\r\nfoo") != NULL);
+
+    req = "PUT /body HTTP/1.1\r\nContent-Length: 3\r\n\r\nbar";
+    test_int(send(idle, req, strlen(req), 0), (int)strlen(req));
+
+    len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(idle, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(idle);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\r\n\r\nbar") != NULL);
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_recv_timeout(void) {
+    ecs_set_os_api_impl();
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27797,
+        .callback = OnRequestBody,
+        .recv_timeout = 0.2
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+    ecs_os_sleep(0, 200 * 1000 * 1000);
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    struct timeval tv = { .tv_sec = 10 };
+    test_int(setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)), 0);
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27797);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    ecs_time_t t = {0};
+    ecs_time_measure(&t);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+
+    char buf[16];
+    test_int(recv(sock, buf, sizeof(buf), 0), 0);
+    test_assert(ecs_time_measure(&t) >= 0.2);
+    close(sock);
+
+    ecs_http_server_fini(srv);
+}
+#else
+void Http_request_after_delay(void) { }
+
+void Http_request_after_dequeues(void) { }
+
+void Http_idle_connection_does_not_block(void) { }
+
+void Http_recv_timeout(void) { }
+#endif

@@ -13,6 +13,7 @@
 #if defined(ECS_TARGET_WINDOWS)
 #include <ws2tcpip.h>
 typedef SOCKET ecs_http_socket_t;
+typedef WSAPOLLFD ecs_http_pollfd_t;
 #else
 #include <unistd.h>
 #include <arpa/inet.h>
@@ -22,10 +23,12 @@ typedef SOCKET ecs_http_socket_t;
 #include <strings.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <poll.h>
 #ifdef __FreeBSD__
 #include <netinet/in.h>
 #endif
 typedef int ecs_http_socket_t;
+typedef struct pollfd ecs_http_pollfd_t;
 
 #if !defined(MSG_NOSIGNAL)
 #define MSG_NOSIGNAL (0)
@@ -35,20 +38,15 @@ typedef int ecs_http_socket_t;
 
 /* Max length of request method */
 
-/* Timeout (s) before connection purge */
-#define ECS_HTTP_CONNECTION_PURGE_TIMEOUT (1.0)
-
-/* Number of dequeues before purging */
-#define ECS_HTTP_CONNECTION_PURGE_RETRY_COUNT (5)
-
-/* Number of retries receiving request */
-#define ECS_HTTP_REQUEST_RECV_RETRY (10)
-
 /* Minimum interval between dequeueing requests (ms) */
 #define ECS_HTTP_MIN_DEQUEUE_INTERVAL (50)
 
 /* Minimum interval between printing statistics (ms) */
 #define ECS_HTTP_MIN_STATS_INTERVAL (10 * 1000)
+
+#define ECS_HTTP_REQUEST_RECV_TIMEOUT (10.0)
+
+#define ECS_HTTP_POLL_INTERVAL (100)
 
 /* Receive buffer size */
 #define ECS_HTTP_SEND_RECV_BUFFER_SIZE (64 * 1024)
@@ -103,6 +101,7 @@ struct ecs_http_server_t {
 
     double cache_timeout;
     double cache_purge_timeout;
+    double recv_timeout;
 
     ecs_sparse_t connections; /* sparse<http_connection_t> */
 
@@ -140,12 +139,12 @@ typedef struct {
     ecs_http_connection_t pub;
     ecs_http_socket_t sock;
     ecs_http_request_impl_t request;
-
-    /* Connection is purged after both the timeout expires and the connection has
-     * exceeded the retry count. This ensures that a connection does not
-     * immediately timeout when a frame takes longer than usual */
-    double dequeue_timeout;
-    int32_t dequeue_retries;    
 } ecs_http_connection_impl_t;
+
+typedef struct {
+    ecs_http_connection_impl_t *conn;
+    ecs_http_fragment_t frag;
+    ecs_time_t accepted;
+} ecs_http_receiver_t;
 
 #endif
