@@ -19,6 +19,7 @@ typedef struct flecs_reconcile_block_t {
     int32_t match;
     bool dup;
     bool changed;
+    bool reshaped;
     ecs_entity_t entity;
 } flecs_reconcile_block_t;
 
@@ -36,6 +37,9 @@ struct ecs_script_reconcile_t {
     ecs_vec_t new_blocks;
     ecs_map_t kept;
     ecs_map_t changed;
+    ecs_map_t reshaped;
+    ecs_map_t resync;
+    ecs_map_t values;
     ecs_map_t old_nodes;
     ecs_map_t new_nodes;
     ecs_map_t keep;
@@ -490,6 +494,109 @@ static bool flecs_reconcile_keep_stmts(
     return changed;
 }
 
+static bool flecs_reconcile_str_eq(
+    const char *a,
+    const char *b)
+{
+    if (!a || !b) {
+        return a == b;
+    }
+
+    return !ecs_os_strcmp(a, b);
+}
+
+static bool flecs_reconcile_stmt_same_id(
+    const ecs_script_node_t *a,
+    const ecs_script_node_t *b)
+{
+    if (a->kind != b->kind) {
+        return false;
+    }
+
+    if (a->kind != EcsAstComponent) {
+        return flecs_reconcile_node_eq(a, b);
+    }
+
+    const ecs_script_component_t *ca = (const ecs_script_component_t*)a;
+    const ecs_script_component_t *cb = (const ecs_script_component_t*)b;
+    return flecs_reconcile_id_static(&ca->id) &&
+        flecs_reconcile_id_static(&cb->id) &&
+        flecs_reconcile_str_eq(ca->id.first, cb->id.first) &&
+        flecs_reconcile_str_eq(ca->id.second, cb->id.second) &&
+        ca->id.flag == cb->id.flag &&
+        ca->is_collection == cb->is_collection &&
+        ca->is_partial == cb->is_partial;
+}
+
+/* A block is reshaped when it adds or removes components, tags or children,
+ * as opposed to a block of which only the values of components change. */
+static bool flecs_reconcile_stmts_reshaped(
+    const flecs_reconcile_block_t *old_block,
+    const flecs_reconcile_block_t *new_block)
+{
+    const ecs_script_scope_t *old_scope = old_block->node->scope;
+    const ecs_script_scope_t *new_scope = new_block->node->scope;
+    ecs_script_node_t **old_stmts = old_scope
+        ? ecs_vec_first(&old_scope->stmts) : NULL;
+    ecs_script_node_t **new_stmts = new_scope
+        ? ecs_vec_first(&new_scope->stmts) : NULL;
+    int32_t old_count = old_scope ? ecs_vec_count(&old_scope->stmts) : 0;
+    int32_t new_count = new_scope ? ecs_vec_count(&new_scope->stmts) : 0;
+    int32_t i = 0, j = 0;
+
+    for (;;) {
+        while (i < old_count && old_stmts[i]->kind == EcsAstEntity) {
+            i ++;
+        }
+
+        while (j < new_count && new_stmts[j]->kind == EcsAstEntity) {
+            j ++;
+        }
+
+        if (i == old_count || j == new_count) {
+            return i != old_count || j != new_count;
+        }
+
+        if (!flecs_reconcile_stmt_same_id(old_stmts[i], new_stmts[j])) {
+            return true;
+        }
+
+        i ++;
+        j ++;
+    }
+}
+
+static bool flecs_reconcile_children_reshaped(
+    const ecs_script_scope_t *scope,
+    const ecs_map_t *nodes,
+    const ecs_vec_t *blocks)
+{
+    if (!scope) {
+        return false;
+    }
+
+    const flecs_reconcile_block_t *elems = ecs_vec_first(blocks);
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    int32_t i, count = ecs_vec_count(&scope->stmts);
+    for (i = 0; i < count; i ++) {
+        if (stmts[i]->kind != EcsAstEntity) {
+            continue;
+        }
+
+        uint64_t *index = ecs_map_get(nodes, (uintptr_t)stmts[i]);
+        if (!index) {
+            return true;
+        }
+
+        const flecs_reconcile_block_t *b = &elems[*index];
+        if (b->match == -1 || b->reshaped) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static bool flecs_reconcile_children_changed(
     const ecs_script_scope_t *scope,
     const ecs_map_t *nodes,
@@ -521,6 +628,81 @@ static bool flecs_reconcile_children_changed(
     return false;
 }
 
+static void flecs_reconcile_values_add(
+    ecs_map_t *map,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    ecs_vec_t *v = ecs_map_get_deref(map, ecs_vec_t, e);
+    if (!v) {
+        v = ecs_os_calloc_t(ecs_vec_t);
+        ecs_vec_init_t(NULL, v, ecs_id_t, 0);
+        ecs_map_insert_ptr(map, e, v);
+    }
+
+    ecs_vec_append_t(NULL, v, ecs_id_t)[0] = id;
+}
+
+static void flecs_reconcile_values_fini(
+    ecs_map_t *map)
+{
+    ecs_map_iter_t it = ecs_map_iter(map);
+    while (ecs_map_next(&it)) {
+        ecs_vec_t *v = ecs_map_ptr(&it);
+        ecs_vec_fini_t(NULL, v, ecs_id_t);
+        ecs_os_free(v);
+    }
+
+    ecs_map_fini(map);
+}
+
+/* The components of a block of which only the values changed, which the
+ * instances of the entity get again. */
+static void flecs_reconcile_changed_values(
+    ecs_script_reconcile_t *plan,
+    const flecs_reconcile_block_t *old_block,
+    const flecs_reconcile_block_t *new_block)
+{
+    const ecs_script_scope_t *old_scope = old_block->node->scope;
+    const ecs_script_scope_t *new_scope = new_block->node->scope;
+    if (!old_scope || !new_scope) {
+        return;
+    }
+
+    ecs_script_node_t **old_stmts = ecs_vec_first(&old_scope->stmts);
+    ecs_script_node_t **new_stmts = ecs_vec_first(&new_scope->stmts);
+    int32_t old_count = ecs_vec_count(&old_scope->stmts);
+    int32_t new_count = ecs_vec_count(&new_scope->stmts);
+    int32_t i = 0, j = 0;
+
+    for (;;) {
+        while (i < old_count && old_stmts[i]->kind == EcsAstEntity) {
+            i ++;
+        }
+
+        while (j < new_count && new_stmts[j]->kind == EcsAstEntity) {
+            j ++;
+        }
+
+        if (i == old_count || j == new_count) {
+            break;
+        }
+
+        if (old_stmts[i]->kind == EcsAstComponent &&
+            !flecs_reconcile_node_eq(old_stmts[i], new_stmts[j]))
+        {
+            ecs_id_t id = flecs_reconcile_stmt_id(old_stmts[i]);
+            if (id && ecs_id_is_valid(plan->world, id)) {
+                flecs_reconcile_values_add(
+                    &plan->values, old_block->entity, id);
+            }
+        }
+
+        i ++;
+        j ++;
+    }
+}
+
 static void flecs_reconcile_blocks_fini(
     ecs_vec_t *blocks)
 {
@@ -540,6 +722,9 @@ static void flecs_reconcile_free(
     flecs_reconcile_blocks_fini(&plan->new_blocks);
     ecs_map_fini(&plan->kept);
     ecs_map_fini(&plan->changed);
+    ecs_map_fini(&plan->reshaped);
+    ecs_map_fini(&plan->resync);
+    flecs_reconcile_values_fini(&plan->values);
     ecs_map_fini(&plan->old_nodes);
     ecs_map_fini(&plan->new_nodes);
     ecs_map_fini(&plan->keep);
@@ -735,6 +920,56 @@ static bool flecs_reconcile_affected(
         !ecs_map_get(&plan->kept, e);
 }
 
+static bool flecs_reconcile_reshaped(
+    const ecs_script_reconcile_t *plan,
+    ecs_entity_t e)
+{
+    ecs_world_t *world = plan->world;
+    if (!e || !ecs_is_alive(world, e)) {
+        return true;
+    }
+
+    if (ecs_map_get(&plan->reshaped, e)) {
+        return true;
+    }
+
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+    if (rt->reconcile_reshaped && ecs_map_get(rt->reconcile_reshaped, e)) {
+        return true;
+    }
+
+    return ecs_has_pair(world, e, ecs_id(EcsScript), plan->script) &&
+        !ecs_map_get(&plan->kept, e);
+}
+
+static bool flecs_reconcile_chain_reshaped(
+    const ecs_script_reconcile_t *plan,
+    ecs_entity_t e,
+    int32_t depth)
+{
+    if (flecs_reconcile_reshaped(plan, e)) {
+        return true;
+    }
+
+    if (depth > 32) {
+        return false;
+    }
+
+    ecs_entity_t base;
+    int32_t i = 0;
+    while ((base = ecs_get_target(plan->world, e, EcsIsA, i ++))) {
+        if (flecs_reconcile_chain_reshaped(plan, base, depth + 1)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Whether the instance must be created again because a base it inherits from
+ * changed. When only the values of a base changed, the instance is kept and
+ * the values are synchronized when the instance is evaluated, so that it
+ * keeps its id and the ids of its children. */
 static bool flecs_reconcile_base_affected(
     const ecs_script_reconcile_t *plan,
     const flecs_reconcile_block_t *o)
@@ -750,7 +985,7 @@ static bool flecs_reconcile_base_affected(
     ecs_entity_t base;
     int32_t i = 0;
     while ((base = ecs_get_target(world, o->entity, EcsIsA, i ++))) {
-        if (flecs_reconcile_chain_affected(plan, base, 0)) {
+        if (flecs_reconcile_chain_reshaped(plan, base, 0)) {
             return true;
         }
     }
@@ -763,12 +998,27 @@ static bool flecs_reconcile_base_affected(
             ecs_id_t id = flecs_reconcile_stmt_id(stmts[i]);
             if (ECS_IS_PAIR(id) && ECS_PAIR_FIRST(id) == EcsIsA) {
                 if (!ecs_id_is_valid(world, id) ||
-                    flecs_reconcile_chain_affected(
+                    flecs_reconcile_chain_reshaped(
                         plan, ecs_pair_second(world, id), 0))
                 {
                     return true;
                 }
             }
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_reconcile_bases_changed(
+    const ecs_script_reconcile_t *plan,
+    ecs_entity_t e)
+{
+    ecs_entity_t base;
+    int32_t i = 0;
+    while ((base = ecs_get_target(plan->world, e, EcsIsA, i ++))) {
+        if (flecs_reconcile_chain_affected(plan, base, 0)) {
+            return true;
         }
     }
 
@@ -786,6 +1036,7 @@ static void flecs_reconcile_drop(
 
     ecs_map_remove(&plan->kept, o->entity);
     ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
+    ecs_map_ensure(&plan->reshaped, o->entity)[0] = 1;
     o->match = -1;
     n->match = -1;
     n->entity = 0;
@@ -793,8 +1044,11 @@ static void flecs_reconcile_drop(
     int32_t p = n->parent;
     while (p != -1 && news[p].match != -1) {
         news[p].changed = true;
+        news[p].reshaped = true;
         olds[news[p].match].changed = true;
+        olds[news[p].match].reshaped = true;
         ecs_map_ensure(&plan->changed, news[p].entity)[0] = 1;
+        ecs_map_ensure(&plan->reshaped, news[p].entity)[0] = 1;
         p = news[p].parent;
     }
 }
@@ -826,6 +1080,13 @@ static void flecs_reconcile_drop_instances(
             dropped = true;
         }
     } while (dropped);
+
+    for (i = 0; i < count; i ++) {
+        flecs_reconcile_block_t *n = &news[i];
+        if (n->match != -1 && flecs_reconcile_bases_changed(plan, n->entity)) {
+            ecs_map_ensure(&plan->resync, n->entity)[0] = 1;
+        }
+    }
 }
 
 static bool flecs_reconcile_inherits(
@@ -938,6 +1199,9 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_vec_init_t(NULL, &plan->new_blocks, flecs_reconcile_block_t, 0);
     ecs_map_init(&plan->kept, NULL);
     ecs_map_init(&plan->changed, NULL);
+    ecs_map_init(&plan->reshaped, NULL);
+    ecs_map_init(&plan->resync, NULL);
+    ecs_map_init(&plan->values, NULL);
     ecs_map_init(&plan->old_nodes, NULL);
     ecs_map_init(&plan->new_nodes, NULL);
     ecs_map_init(&plan->keep, NULL);
@@ -962,19 +1226,31 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
         }
 
         flecs_reconcile_block_t *o = &olds[n->match];
-        bool changed = true;
+        bool changed = true, reshaped = true;
         if (precise) {
             changed = flecs_reconcile_keep_stmts(plan, o, n);
             changed |= flecs_reconcile_children_changed(
                 n->node->scope, &plan->new_nodes, &plan->new_blocks);
             changed |= flecs_reconcile_children_changed(
                 o->node->scope, &plan->old_nodes, &plan->old_blocks);
+            reshaped = changed && (flecs_reconcile_stmts_reshaped(o, n) ||
+                flecs_reconcile_children_reshaped(
+                    n->node->scope, &plan->new_nodes, &plan->new_blocks) ||
+                flecs_reconcile_children_reshaped(
+                    o->node->scope, &plan->old_nodes, &plan->old_blocks));
         }
 
         n->changed = changed;
         o->changed = changed;
+        n->reshaped = reshaped;
+        o->reshaped = reshaped;
         if (changed) {
             ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
+        }
+        if (reshaped) {
+            ecs_map_ensure(&plan->reshaped, o->entity)[0] = 1;
+        } else if (changed) {
+            flecs_reconcile_changed_values(plan, o, n);
         }
     }
 
@@ -989,6 +1265,22 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
         ecs_map_iter_t mit = ecs_map_iter(&plan->changed);
         while (ecs_map_next(&mit)) {
             ecs_map_ensure(rt->reconcile_changed, ecs_map_key(&mit))[0] = 1;
+        }
+
+        mit = ecs_map_iter(&plan->reshaped);
+        while (ecs_map_next(&mit)) {
+            ecs_map_ensure(rt->reconcile_reshaped, ecs_map_key(&mit))[0] = 1;
+        }
+
+        mit = ecs_map_iter(&plan->values);
+        while (ecs_map_next(&mit)) {
+            const ecs_vec_t *v = ecs_map_ptr(&mit);
+            const ecs_id_t *ids = ecs_vec_first(v);
+            int32_t k, id_count = ecs_vec_count(v);
+            for (k = 0; k < id_count; k ++) {
+                flecs_reconcile_values_add(
+                    rt->reconcile_values, ecs_map_key(&mit), ids[k]);
+            }
         }
     }
 
@@ -1018,6 +1310,10 @@ void flecs_script_reconcile_cycle_push(
     if (!rt->reconcile_depth ++) {
         rt->reconcile_changed = ecs_os_calloc_t(ecs_map_t);
         ecs_map_init(rt->reconcile_changed, NULL);
+        rt->reconcile_reshaped = ecs_os_calloc_t(ecs_map_t);
+        ecs_map_init(rt->reconcile_reshaped, NULL);
+        rt->reconcile_values = ecs_os_calloc_t(ecs_map_t);
+        ecs_map_init(rt->reconcile_values, NULL);
     }
 }
 
@@ -1029,6 +1325,12 @@ void flecs_script_reconcile_cycle_pop(
         ecs_map_fini(rt->reconcile_changed);
         ecs_os_free(rt->reconcile_changed);
         rt->reconcile_changed = NULL;
+        ecs_map_fini(rt->reconcile_reshaped);
+        ecs_os_free(rt->reconcile_reshaped);
+        rt->reconcile_reshaped = NULL;
+        flecs_reconcile_values_fini(rt->reconcile_values);
+        ecs_os_free(rt->reconcile_values);
+        rt->reconcile_values = NULL;
     }
 }
 
@@ -1086,6 +1388,126 @@ bool flecs_script_reconcile_unchanged(
     return false;
 }
 
+static bool flecs_reconcile_value_eq(
+    const ecs_type_info_t *ti,
+    const void *a,
+    const void *b)
+{
+    if (ti->hooks.equals &&
+        !(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL))
+    {
+        return flecs_type_info_equals(a, b, ti);
+    }
+
+    if (!ti->hooks.copy && !ti->hooks.dtor) {
+        return !ecs_os_memcmp(a, b, ti->size);
+    }
+
+    return false;
+}
+
+static void flecs_reconcile_resync_ids(
+    ecs_script_reconcile_t *plan,
+    ecs_entity_t inst,
+    ecs_entity_t base,
+    const ecs_vec_t *values)
+{
+    ecs_world_t *world = plan->world;
+    const ecs_id_t *ids = ecs_vec_first(values);
+    int32_t i, count = ecs_vec_count(values);
+    for (i = 0; i < count; i ++) {
+        ecs_id_t id = ids[i];
+        const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+        if (!ti || !ti->size) {
+            continue;
+        }
+
+        ecs_component_record_t *cr = flecs_components_get(world, id);
+        if (!cr || (cr->flags & EcsIdOnInstantiateDontInherit)) {
+            continue;
+        }
+
+        if (!ecs_owns_id(world, inst, id) || !ecs_owns_id(world, base, id)) {
+            continue;
+        }
+
+        const void *src = ecs_get_id(world, base, id);
+        const void *dst = ecs_get_id(world, inst, id);
+        if (!src || !dst || flecs_reconcile_value_eq(ti, src, dst)) {
+            continue;
+        }
+
+        ecs_set_id(world, inst, id, flecs_itosize(ti->size), src);
+    }
+}
+
+/* Set the components of a base of which the script changed the values on the
+ * instance, as the instance got them when it was instantiated. The children of
+ * the instance are matched with the children of the base by name, as
+ * instantiation names them. Values the script sets on the instance are set
+ * again when the script evaluates the instance after this. */
+static void flecs_reconcile_resync_values(
+    ecs_script_reconcile_t *plan,
+    ecs_entity_t inst,
+    ecs_entity_t base,
+    int32_t depth)
+{
+    ecs_world_t *world = plan->world;
+    if (depth > 32 || !ecs_is_alive(world, base)) {
+        return;
+    }
+
+    const ecs_vec_t *values = ecs_map_get_deref(&plan->values, ecs_vec_t, base);
+    if (values) {
+        flecs_reconcile_resync_ids(plan, inst, base, values);
+    }
+
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+    values = rt->reconcile_values
+        ? ecs_map_get_deref(rt->reconcile_values, ecs_vec_t, base) : NULL;
+    if (values) {
+        flecs_reconcile_resync_ids(plan, inst, base, values);
+    }
+
+    ecs_vec_t children;
+    ecs_vec_init_t(NULL, &children, ecs_entity_t, 0);
+    ecs_iter_t it = ecs_children(world, base);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            ecs_vec_append_t(NULL, &children, ecs_entity_t)[0] =
+                it.entities[i];
+        }
+    }
+
+    ecs_entity_t *elems = ecs_vec_first(&children);
+    int32_t i, count = ecs_vec_count(&children);
+    for (i = 0; i < count; i ++) {
+        const char *name = ecs_get_name(world, elems[i]);
+        if (!name) {
+            continue;
+        }
+
+        ecs_entity_t child = ecs_lookup_child(world, inst, name);
+        if (child) {
+            flecs_reconcile_resync_values(plan, child, elems[i], depth + 1);
+        }
+    }
+
+    ecs_vec_fini_t(NULL, &children, ecs_entity_t);
+}
+
+static void flecs_reconcile_resync(
+    ecs_script_reconcile_t *plan,
+    ecs_entity_t inst)
+{
+    ecs_entity_t base;
+    int32_t i = 0;
+    while ((base = ecs_get_target(plan->world, inst, EcsIsA, i ++))) {
+        flecs_reconcile_resync_values(plan, inst, base, 0);
+    }
+}
+
 void flecs_script_reconcile_entered(
     const ecs_script_eval_visitor_t *v,
     ecs_entity_t entity)
@@ -1100,6 +1522,11 @@ void flecs_script_reconcile_entered(
 
     if (ecs_map_get(&plan->entered_set, entity)) {
         return;
+    }
+
+    if (ecs_map_get(&plan->resync, entity)) {
+        ecs_map_remove(&plan->resync, entity);
+        flecs_reconcile_resync(plan, entity);
     }
 
     ecs_map_insert(&plan->entered_set, entity, 1);
@@ -1278,6 +1705,7 @@ void flecs_script_reconcile_end(
         for (i = 0; i < count_entered; i ++) {
             if (!ecs_map_get(&plan->kept, entered[i])) {
                 ecs_map_ensure(rt->reconcile_changed, entered[i])[0] = 1;
+                ecs_map_ensure(rt->reconcile_reshaped, entered[i])[0] = 1;
             }
         }
     }

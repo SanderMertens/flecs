@@ -75,6 +75,8 @@ struct ecs_script_runtime_t {
 
     struct ecs_script_reconcile_t *reconcile;
     ecs_map_t *reconcile_changed;
+    ecs_map_t *reconcile_reshaped;
+    ecs_map_t *reconcile_values;
     int32_t reconcile_depth;
 
     char *error_name;

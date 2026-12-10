@@ -525,6 +525,334 @@ void Reconcile_prefab_change_updates_instance(void) {
     ecs_fini(world);
 }
 
+void Reconcile_prefab_value_change_keeps_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "prefab Base { Position: {1, 2} }\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "prefab Base { Position: {3, 4} }\n"
+        "inst : Base {}\n"));
+
+    test_assert(ecs_lookup(world, "inst") == inst);
+
+    const Position *p = ecs_get(world, inst, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_child_value_change_keeps_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+            "prefab Base { a { Position: {1, 2} }\n b { Position: {5, 6} } }\n"
+            "inst : Base { Position: {10, 20} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    ecs_entity_t a = ecs_lookup(world, "inst.a");
+    ecs_entity_t b = ecs_lookup(world, "inst.b");
+    test_assert(inst != 0);
+    test_assert(a != 0);
+    test_assert(b != 0);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base { a { Position: {3, 4} }\n b { Position: {5, 6} } }\n"
+        "inst : Base { Position: {10, 20} }\n"));
+
+    test_assert(ecs_lookup(world, "inst") == inst);
+    test_assert(ecs_lookup(world, "inst.a") == a);
+    test_assert(ecs_lookup(world, "inst.b") == b);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    p = ecs_get(world, b, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+
+    p = ecs_get(world, inst, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_child_value_change_keeps_override(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+            "prefab Base { a { Position: {1, 2} } }\n"
+            "inst : Base { a { Position: {7, 8} } }\n"
+            "plain : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "inst.a");
+    ecs_entity_t plain_a = ecs_lookup(world, "plain.a");
+    test_assert(a != 0);
+    test_assert(plain_a != 0);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base { a { Position: {3, 4} } }\n"
+        "inst : Base { a { Position: {7, 8} } }\n"
+        "plain : Base {}\n"));
+
+    test_assert(ecs_lookup(world, "inst.a") == a);
+    test_assert(ecs_lookup(world, "plain.a") == plain_a);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 7);
+    test_int(p->y, 8);
+
+    p = ecs_get(world, plain_a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_child_value_change_keeps_instance_in_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t prefabs = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "prefabs" }),
+        .code =
+            "@tree ChildOf\n"
+            "prefab Base { a { Position: {1, 2} } }\n"
+    });
+    test_assert(prefabs != 0);
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    ecs_entity_t a = ecs_lookup(world, "inst.a");
+    test_assert(inst != 0);
+    test_assert(a != 0);
+
+    test_int(0, ecs_script_update(world, prefabs, 0,
+        "@tree ChildOf\n"
+        "prefab Base { a { Position: {3, 4} } }\n"));
+
+    test_assert(ecs_lookup(world, "inst") == inst);
+    test_assert(ecs_lookup(world, "inst.a") == a);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_new_child_instantiated(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+            "prefab Base { a { Position: {1, 2} } }\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base { a { Position: {1, 2} }\n b { Position: {3, 4} } }\n"
+        "inst : Base {}\n"));
+
+    ecs_entity_t b = ecs_lookup(world, "inst.b");
+    test_assert(b != 0);
+
+    const Position *p = ecs_get(world, b, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_child_value_change_updates_inherited_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+            "prefab Base { a { Position: {1, 2} } }\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "inst.a");
+    test_assert(a != 0);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base { a { Position: {3, 4} } }\n"
+        "inst : Base {}\n"));
+
+    test_assert(ecs_lookup(world, "inst.a") == a);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_child_value_change_keeps_values_script_did_not_change(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Velocity),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+            "prefab Base { a { Position: {1, 2}\n Velocity: {5, 6} } }\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "inst.a");
+    test_assert(a != 0);
+    ecs_set(world, a, Velocity, {7, 8});
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base { a { Position: {3, 4}\n Velocity: {5, 6} } }\n"
+        "inst : Base {}\n"));
+
+    test_assert(ecs_lookup(world, "inst.a") == a);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    const Velocity *v = ecs_get(world, a, Velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 7);
+    test_int(v->y, 8);
+
+    ecs_fini(world);
+}
+
 void Reconcile_change_base(void) {
     ecs_world_t *world = ecs_init();
 
