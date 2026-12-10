@@ -51640,6 +51640,9 @@ ecs_expr_value_node_t* flecs_expr_string(
     ecs_parser_t *parser,
     const char *value);
 
+ecs_expr_value_node_t* flecs_expr_null(
+    ecs_parser_t *parser);
+
 ecs_expr_interpolated_string_t* flecs_expr_interpolated_string(
     ecs_parser_t *parser,
     const char *value);
@@ -79721,7 +79724,8 @@ static ecs_script_token_kind_t flecs_script_token_word(
         }
 
         if ((len == 4 && !ecs_os_strncmp(start, "true", 4)) ||
-            (len == 5 && !ecs_os_strncmp(start, "false", 5)))
+            (len == 5 && !ecs_os_strncmp(start, "false", 5)) ||
+            (len == 4 && !ecs_os_strncmp(start, "null", 4)))
         {
             return EcsScriptTokenConstant;
         }
@@ -113200,6 +113204,17 @@ ecs_expr_value_node_t* flecs_expr_string(
     return result;
 }
 
+ecs_expr_value_node_t* flecs_expr_null(
+    ecs_parser_t *parser)
+{
+    ecs_expr_value_node_t *result = flecs_expr_ast_new(
+        parser, ecs_expr_value_node_t, EcsExprValue);
+    result->storage.string = NULL;
+    result->ptr = &result->storage.string;
+    result->node.type = ecs_id(ecs_string_t);
+    return result;
+}
+
 ecs_expr_interpolated_string_t* flecs_expr_interpolated_string(
     ecs_parser_t *parser,
     const char *value)
@@ -115053,6 +115068,8 @@ static const char* flecs_script_parse_lhs(
                 *out = (ecs_expr_node_t*)flecs_expr_bool(parser, true);
             } else if (!ecs_os_strcmp(expr, "false")) {
                 *out = (ecs_expr_node_t*)flecs_expr_bool(parser, false);
+            } else if (!ecs_os_strcmp(expr, "null")) {
+                *out = (ecs_expr_node_t*)flecs_expr_null(parser);
             } else {
                 char *last_elem = ECS_CONST_CAST(char*, strrchr(expr, '.'));
                 if (last_elem && last_elem[1] == '$') {

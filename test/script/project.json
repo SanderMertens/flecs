@@ -3163,7 +3163,8 @@
                 "struct_w_value",
                 "struct_w_value_w_type",
                 "struct_w_value_string",
-                "value_unknown_type"
+                "value_unknown_type",
+                "string_null"
             ]
         }, {
             "id": "Include",
@@ -4622,7 +4623,8 @@
                 "set_null_entity_positional",
                 "source_entity_id_is_literal",
                 "source_entity_id_expr_not_literal",
-                "set_member_of_vector_element"
+                "set_member_of_vector_element",
+                "set_null_string_member"
             ]
         }, {
             "id": "EditTemplate",

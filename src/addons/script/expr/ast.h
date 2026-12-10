@@ -339,6 +339,9 @@ ecs_expr_value_node_t* flecs_expr_string(
     ecs_parser_t *parser,
     const char *value);
 
+ecs_expr_value_node_t* flecs_expr_null(
+    ecs_parser_t *parser);
+
 ecs_expr_interpolated_string_t* flecs_expr_interpolated_string(
     ecs_parser_t *parser,
     const char *value);

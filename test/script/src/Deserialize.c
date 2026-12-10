@@ -4995,3 +4995,18 @@ void Deserialize_value_unknown_type(void) {
 
     ecs_fini(world);
 }
+
+void Deserialize_string_null(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_string_t value = ecs_os_strdup("Hello World");
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world, 
+        "null", &ecs_value_ptr(ecs_string_t, &value), &desc);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_assert(value == NULL);
+
+    ecs_fini(world);
+}

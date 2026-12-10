@@ -3087,6 +3087,7 @@ void Deserialize_struct_w_value(void);
 void Deserialize_struct_w_value_w_type(void);
 void Deserialize_struct_w_value_string(void);
 void Deserialize_value_unknown_type(void);
+void Deserialize_string_null(void);
 
 // Testsuite 'Include'
 void Include_setup(void);
@@ -4478,6 +4479,7 @@ void Edit_set_null_entity_positional(void);
 void Edit_source_entity_id_is_literal(void);
 void Edit_source_entity_id_expr_not_literal(void);
 void Edit_set_member_of_vector_element(void);
+void Edit_set_null_string_member(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -17329,6 +17331,10 @@ bake_test_case Deserialize_testcases[] = {
     {
         "value_unknown_type",
         Deserialize_value_unknown_type
+    },
+    {
+        "string_null",
+        Deserialize_string_null
     }
 };
 
@@ -22767,6 +22773,10 @@ bake_test_case Edit_testcases[] = {
     {
         "set_member_of_vector_element",
         Edit_set_member_of_vector_element
+    },
+    {
+        "set_null_string_member",
+        Edit_set_null_string_member
     }
 };
 
@@ -25658,7 +25668,7 @@ static bake_test_suite suites[] = {
         "Deserialize",
         Deserialize_setup,
         NULL,
-        159,
+        160,
         Deserialize_testcases,
         1,
         Deserialize_params
@@ -25784,7 +25794,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        130,
+        131,
         Edit_testcases,
         1,
         Edit_params

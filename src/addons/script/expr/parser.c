@@ -858,6 +858,8 @@ static const char* flecs_script_parse_lhs(
                 *out = (ecs_expr_node_t*)flecs_expr_bool(parser, true);
             } else if (!ecs_os_strcmp(expr, "false")) {
                 *out = (ecs_expr_node_t*)flecs_expr_bool(parser, false);
+            } else if (!ecs_os_strcmp(expr, "null")) {
+                *out = (ecs_expr_node_t*)flecs_expr_null(parser);
             } else {
                 char *last_elem = ECS_CONST_CAST(char*, strrchr(expr, '.'));
                 if (last_elem && last_elem[1] == '$') {

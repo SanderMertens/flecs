@@ -5249,3 +5249,71 @@ void Edit_set_append_no_scope_tabs(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Edit_set_null_string_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *name;
+        int32_t count;
+    } Label;
+
+    ECS_COMPONENT(world, Label);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Label),
+        .members = {
+            {"name", ecs_id(ecs_string_t)},
+            {"count", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Label: {name: \"hello\", count: 1}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Label v = {NULL, 2};
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Label), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Label: {name: null, count: 2}"
+        LINE "}");
+
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+
+    script = ecs_script_parse(world, "test", result, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    const Label *l = ecs_get(world, foo, Label);
+    test_assert(l != NULL);
+    test_assert(l->name == NULL);
+    test_int(l->count, 2);
+
+    char *value = ecs_ptr_to_expr(world, ecs_id(Label), l);
+    test_str(value, "{name: null, count: 2}");
+    ecs_os_free(value);
+
+    edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Label), l));
+    char *again = ecs_script_edits_apply(edits);
+    test_str(again, result);
+
+    ecs_os_free(again);
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}

@@ -65,7 +65,8 @@ static ecs_script_token_kind_t flecs_script_token_word(
         }
 
         if ((len == 4 && !ecs_os_strncmp(start, "true", 4)) ||
-            (len == 5 && !ecs_os_strncmp(start, "false", 5)))
+            (len == 5 && !ecs_os_strncmp(start, "false", 5)) ||
+            (len == 4 && !ecs_os_strncmp(start, "null", 4)))
         {
             return EcsScriptTokenConstant;
         }
