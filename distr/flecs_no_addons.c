@@ -16704,9 +16704,10 @@ static void flecs_log_msg(
     fputs(": ", stream);
 
     if (level >= 0) {
-        if (ecs_os_api.log_indent_) {
+        int32_t log_indent = ecs_os_api.log_indent_;
+        if (log_indent > 0) {
             char indent[32];
-            int i, indent_count = ecs_os_api.log_indent_;
+            int i, indent_count = log_indent;
             if (indent_count > 15) indent_count = 15;
 
             for (i = 0; i < indent_count; i ++) {
@@ -16714,7 +16715,7 @@ static void flecs_log_msg(
                 indent[i * 2 + 1] = ' ';
             }
 
-            if (ecs_os_api.log_indent_ != indent_count) {
+            if (log_indent != indent_count) {
                 indent[i * 2 - 2] = '+';
             }
 

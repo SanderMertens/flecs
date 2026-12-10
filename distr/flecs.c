@@ -18727,9 +18727,10 @@ static void flecs_log_msg(
     fputs(": ", stream);
 
     if (level >= 0) {
-        if (ecs_os_api.log_indent_) {
+        int32_t log_indent = ecs_os_api.log_indent_;
+        if (log_indent > 0) {
             char indent[32];
-            int i, indent_count = ecs_os_api.log_indent_;
+            int i, indent_count = log_indent;
             if (indent_count > 15) indent_count = 15;
 
             for (i = 0; i < indent_count; i ++) {
@@ -18737,7 +18738,7 @@ static void flecs_log_msg(
                 indent[i * 2 + 1] = ' ';
             }
 
-            if (ecs_os_api.log_indent_ != indent_count) {
+            if (log_indent != indent_count) {
                 indent[i * 2 - 2] = '+';
             }
 
@@ -26230,15 +26231,25 @@ void ecs_log_push_(
     int32_t level) 
 {
     if (level <= ecs_os_api.log_level_) {
-        ecs_os_api.log_indent_ ++;
+        if (ecs_os_has_threading()) {
+            ecs_os_ainc(&ecs_os_api.log_indent_);
+        } else {
+            ecs_os_api.log_indent_ ++;
+        }
     }
 }
 
 void ecs_log_pop_(
     int32_t level)
 {
-    if (level <= ecs_os_api.log_level_ && ecs_os_api.log_indent_ > 0) {
-        ecs_os_api.log_indent_ --;
+    if (level <= ecs_os_api.log_level_) {
+        if (ecs_os_has_threading()) {
+            if (ecs_os_adec(&ecs_os_api.log_indent_) < 0) {
+                ecs_os_ainc(&ecs_os_api.log_indent_);
+            }
+        } else if (ecs_os_api.log_indent_ > 0) {
+            ecs_os_api.log_indent_ --;
+        }
     }
 }
 

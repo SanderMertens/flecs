@@ -509,15 +509,25 @@ void ecs_log_push_(
     int32_t level) 
 {
     if (level <= ecs_os_api.log_level_) {
-        ecs_os_api.log_indent_ ++;
+        if (ecs_os_has_threading()) {
+            ecs_os_ainc(&ecs_os_api.log_indent_);
+        } else {
+            ecs_os_api.log_indent_ ++;
+        }
     }
 }
 
 void ecs_log_pop_(
     int32_t level)
 {
-    if (level <= ecs_os_api.log_level_ && ecs_os_api.log_indent_ > 0) {
-        ecs_os_api.log_indent_ --;
+    if (level <= ecs_os_api.log_level_) {
+        if (ecs_os_has_threading()) {
+            if (ecs_os_adec(&ecs_os_api.log_indent_) < 0) {
+                ecs_os_ainc(&ecs_os_api.log_indent_);
+            }
+        } else if (ecs_os_api.log_indent_ > 0) {
+            ecs_os_api.log_indent_ --;
+        }
     }
 }
 
