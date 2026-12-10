@@ -1442,6 +1442,7 @@ void Reference_ref_modified_staged(void);
 void Reference_ref_modified_change_detection(void);
 void Reference_ref_modified_sparse(void);
 void Reference_ref_modified_after_remove(void);
+void Reference_get_ref_after_remove_all_from_kept_table(void);
 
 // Testsuite 'Delete'
 void Delete_setup(void);
@@ -9523,6 +9524,10 @@ bake_test_case Reference_testcases[] = {
     {
         "ref_modified_after_remove",
         Reference_ref_modified_after_remove
+    },
+    {
+        "get_ref_after_remove_all_from_kept_table",
+        Reference_get_ref_after_remove_all_from_kept_table
     }
 };
 
@@ -19339,7 +19344,7 @@ static bake_test_suite suites[] = {
         "Reference",
         Reference_setup,
         NULL,
-        40,
+        41,
         Reference_testcases
     },
     {

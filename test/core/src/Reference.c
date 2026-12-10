@@ -1114,3 +1114,52 @@ void Reference_ref_modified_after_remove(void) {
     test_expect_abort();
     ecs_ref_modified(world, &ref, Position);
 }
+
+void Reference_get_ref_after_remove_all_from_kept_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t c = ecs_new_w_parent(world, p, NULL);
+    ecs_set(world, c, Position, {10, 20});
+    ecs_add(world, c, Tag);
+
+    ecs_entity_t i_1 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entity_t i_2 = ecs_new_w_pair(world, EcsIsA, p);
+
+    ecs_entities_t children_1 = ecs_get_ordered_children(world, i_1);
+    test_int(children_1.count, 1);
+    ecs_entity_t ic_1 = children_1.ids[0];
+
+    ecs_entities_t children_2 = ecs_get_ordered_children(world, i_2);
+    test_int(children_2.count, 1);
+    ecs_entity_t ic_2 = children_2.ids[0];
+
+    test_assert(ecs_has(world, ic_1, Tag));
+    test_assert(ecs_has(world, ic_2, Tag));
+    ecs_set(world, ic_1, Position, {30, 40});
+
+    /* Move one instance child to the table without Tag, so that it is not 
+     * empty when the table of the other child is merged into it. */
+    ecs_remove(world, ic_2, Tag);
+
+    ecs_ref_t ref = ecs_ref_init(world, ic_1, Position);
+    const Position *ptr = ecs_ref_get(world, &ref, Position);
+    test_assert(ptr != NULL);
+    test_assert(ptr == ecs_get(world, ic_1, Position));
+    test_int(ptr->x, 30);
+    test_int(ptr->y, 40);
+
+    ecs_remove_all(world, Tag);
+    test_assert(!ecs_has(world, ic_1, Tag));
+
+    ptr = ecs_ref_get(world, &ref, Position);
+    test_assert(ptr != NULL);
+    test_assert(ptr == ecs_get(world, ic_1, Position));
+    test_int(ptr->x, 30);
+    test_int(ptr->y, 40);
+
+    ecs_fini(world);
+}
