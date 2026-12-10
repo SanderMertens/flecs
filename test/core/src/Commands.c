@@ -6190,8 +6190,6 @@ static void Commands_set_name_on_stage(ecs_iter_t *it) {
 }
 
 void Commands_discard_set_name_cmd_during_fini(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
