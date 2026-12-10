@@ -28942,7 +28942,7 @@ typedef struct {
 typedef struct {
     char *cmds;
     ecs_time_t start_time;
-    ecs_strbuf_t buf;
+    ecs_strbuf_t *buf; /* Heap allocated, so it survives a realloc of syncs */
 } ecs_rest_cmd_sync_capture_t;
 
 typedef struct {
@@ -31208,31 +31208,35 @@ static void flecs_rest_on_commands(
 
         int32_t i, count = ecs_vec_count(commands);
         ecs_cmd_t *cmds = ecs_vec_first(commands);
-        sync->buf = ECS_STRBUF_INIT;
-        ecs_strbuf_list_push(&sync->buf, "{", ",");
-        ecs_strbuf_list_appendlit(&sync->buf, "\"commands\":");
-            ecs_strbuf_list_push(&sync->buf, "[", ",");
+        sync->buf = ecs_os_calloc_t(ecs_strbuf_t);
+        ecs_strbuf_list_push(sync->buf, "{", ",");
+        ecs_strbuf_list_appendlit(sync->buf, "\"commands\":");
+            ecs_strbuf_list_push(sync->buf, "[", ",");
             for (i = 0; i < count; i ++) {
-                ecs_strbuf_list_next(&sync->buf);
-                flecs_rest_cmd_to_json(world, &sync->buf, &cmds[i]);
+                ecs_strbuf_list_next(sync->buf);
+                flecs_rest_cmd_to_json(world, sync->buf, &cmds[i]);
             }
 
-            ecs_strbuf_list_pop(&sync->buf, "]");
+            ecs_strbuf_list_pop(sync->buf, "]");
 
         /* Measure how long it takes to process queue */
         sync->start_time = (ecs_time_t){0};
         ecs_time_measure(&sync->start_time);
     } else {
-        /* Finished processing queue, measure duration */
+        /* Finished processing queue, measure duration. A nested flush adds
+         * and closes its own sync, so close the innermost one still open. */
         ecs_rest_cmd_sync_capture_t *sync = ecs_vec_last_t(
             &capture->syncs, ecs_rest_cmd_sync_capture_t);
+        while (!sync->buf) sync --;
         double duration = ecs_time_measure(&sync->start_time);
 
-        ecs_strbuf_list_appendlit(&sync->buf, "\"duration\":");
-        ecs_strbuf_appendflt(&sync->buf, duration, '"');
-        ecs_strbuf_list_pop(&sync->buf, "}");
+        ecs_strbuf_list_appendlit(sync->buf, "\"duration\":");
+        ecs_strbuf_appendflt(sync->buf, duration, '"');
+        ecs_strbuf_list_pop(sync->buf, "}");
 
-        sync->cmds = ecs_strbuf_get(&sync->buf);
+        sync->cmds = ecs_strbuf_get(sync->buf);
+        ecs_os_free(sync->buf);
+        sync->buf = NULL;
     }
 }
 
