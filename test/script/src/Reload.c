@@ -1864,3 +1864,63 @@ void Reload_update_deletes_own_script_entity(void) {
 
     ecs_fini(world);
 }
+
+void Reload_delete_script_reevaluates_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, ReloadRef);
+
+    ecs_struct(world, {
+        .entity = ecs_id(ReloadRef),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t hud = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "hud_script" }),
+        .code = "screen { ReloadRef: {target: window} }\n"
+    });
+    test_assert(hud != 0);
+
+    ecs_entity_t window = ecs_lookup(world, "window");
+    test_assert(window != 0);
+
+    ecs_log_set_level(-4);
+    ecs_delete(world, stage);
+    ecs_log_set_level(-1);
+
+    test_assert(!ecs_is_alive(world, window));
+    test_assert(ecs_is_alive(world, hud));
+    ecs_entity_t screen = ecs_lookup(world, "screen");
+    if (screen) {
+        const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+        test_assert(r == NULL || ecs_is_alive(world, r->target));
+    }
+
+    stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    ecs_entity_t window_2 = ecs_lookup(world, "window");
+    test_assert(window_2 != 0);
+    screen = ecs_lookup(world, "screen");
+    test_assert(screen != 0);
+    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window_2);
+
+    const EcsScript *s = ecs_get(world, hud, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_fini(world);
+}

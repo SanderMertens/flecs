@@ -607,8 +607,9 @@ static void flecs_script_includes_get(
     }
 }
 
-/* Unload the managed scripts a removed script owned through its includes and
- * that no other script includes, the last included first. */
+/* Evaluate the scripts that depend on a removed script again, and unload the
+ * managed scripts it owned through its includes and that no other script
+ * includes, the last included first. */
 static void flecs_script_on_remove(
     ecs_iter_t *it)
 {
@@ -626,6 +627,8 @@ static void flecs_script_on_remove(
         }
 
         ecs_entity_t e = it->entities[i];
+        flecs_script_enqueue_dependents(world, stage, e);
+
         ecs_script_impl_t *impl = flecs_script_impl(scripts[i].script);
         const ecs_entity_t *includes = ecs_vec_first(&impl->includes);
         int32_t j;

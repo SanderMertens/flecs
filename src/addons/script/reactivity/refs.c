@@ -379,6 +379,44 @@ void flecs_script_update_dependents(
     ecs_vec_fini_t(NULL, &closure, ecs_entity_t);
 }
 
+void flecs_script_enqueue_dependents(
+    ecs_world_t *world,
+    ecs_world_t *stage,
+    ecs_entity_t script)
+{
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+    ecs_vec_append_t(rt->allocator, &rt->deleted_scripts, ecs_entity_t)[0] =
+        script;
+
+    if (rt->pending_marker || world->flush_depth) {
+        return;
+    }
+
+    rt->pending_marker = true;
+    ecs_enqueue(stage, &(ecs_event_desc_t){
+        .event = EcsScriptUpdateEvent,
+        .entity = EcsAny
+    });
+}
+
+static void flecs_script_deleted_run(
+    ecs_world_t *world,
+    ecs_script_runtime_t *rt)
+{
+    while (ecs_vec_count(&rt->deleted_scripts)) {
+        ecs_vec_t deleted = rt->deleted_scripts;
+        ecs_vec_init_t(rt->allocator, &rt->deleted_scripts, ecs_entity_t, 0);
+
+        const ecs_entity_t *scripts = ecs_vec_first(&deleted);
+        int32_t i, count = ecs_vec_count(&deleted);
+        for (i = 0; i < count; i ++) {
+            flecs_script_update_dependents(world, scripts[i]);
+        }
+
+        ecs_vec_fini_t(rt->allocator, &deleted, ecs_entity_t);
+    }
+}
+
 void flecs_script_missing_component_ref(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -809,11 +847,17 @@ void flecs_script_flush_pending(
     ecs_world_t *world)
 {
     ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_vec_count(&rt->pending)) {
+    if (!rt || (world->flags & EcsWorldReadonly)) {
         return;
     }
 
-    if (world->flags & EcsWorldReadonly) {
+    if (ecs_vec_count(&rt->deleted_scripts) && !rt->pending_active &&
+        !rt->updating_dependents)
+    {
+        flecs_script_deleted_run(world, rt);
+    }
+
+    if (!ecs_vec_count(&rt->pending)) {
         return;
     }
 

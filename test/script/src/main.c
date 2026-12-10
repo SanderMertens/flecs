@@ -4615,6 +4615,7 @@ void Reload_recreate_deleted_script_w_template(void);
 void Reload_redefine_template_of_deleted_script(void);
 void Reload_delete_script_deletes_its_entities(void);
 void Reload_update_deletes_own_script_entity(void);
+void Reload_delete_script_reevaluates_dependents(void);
 
 // Testsuite 'Tokenize'
 void Tokenize_entity_with_component(void);
@@ -23362,6 +23363,10 @@ bake_test_case Reload_testcases[] = {
     {
         "update_deletes_own_script_entity",
         Reload_update_deletes_own_script_entity
+    },
+    {
+        "delete_script_reevaluates_dependents",
+        Reload_delete_script_reevaluates_dependents
     }
 };
 
@@ -26127,7 +26132,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        43,
+        44,
         Reload_testcases
     },
     {

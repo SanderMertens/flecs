@@ -157,6 +157,11 @@ void flecs_script_update_dependents(
     ecs_world_t *world,
     ecs_entity_t script);
 
+void flecs_script_enqueue_dependents(
+    ecs_world_t *world,
+    ecs_world_t *stage,
+    ecs_entity_t script);
+
 void flecs_script_refs_import(
     ecs_world_t *world);
 
