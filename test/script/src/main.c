@@ -4722,6 +4722,8 @@ void Command_script_save_conflict(void);
 void Command_script_save_as(void);
 void Command_script_reload(void);
 void Command_script_clear(void);
+void Command_script_reset(void);
+void Command_script_check(void);
 void Command_script_undo(void);
 void Command_focus_blur(void);
 void Command_click(void);
@@ -5144,6 +5146,14 @@ void Reconcile_template_instance(void);
 void Reconcile_failed_update(void);
 void Reconcile_restore_modified_value(void);
 void Reconcile_empty_update_deletes_template_entities(void);
+void Reconcile_update_restores_removed_tag(void);
+void Reconcile_reload_keeps_runtime_child(void);
+void Reconcile_reset_recreates_entity_w_runtime_child(void);
+void Reconcile_reset_recreates_entity_w_runtime_grandchild(void);
+void Reconcile_reset_keeps_entity_ids(void);
+void Reconcile_reset_keeps_prefab_instance(void);
+void Reconcile_reset_keeps_template_instance(void);
+void Reconcile_reset_parse_error_keeps_world(void);
 
 // Testsuite 'Decls'
 void Decls_template(void);
@@ -23722,6 +23732,14 @@ bake_test_case Command_testcases[] = {
         Command_script_clear
     },
     {
+        "script_reset",
+        Command_script_reset
+    },
+    {
+        "script_check",
+        Command_script_check
+    },
+    {
         "script_undo",
         Command_script_undo
     },
@@ -25349,6 +25367,38 @@ bake_test_case Reconcile_testcases[] = {
     {
         "empty_update_deletes_template_entities",
         Reconcile_empty_update_deletes_template_entities
+    },
+    {
+        "update_restores_removed_tag",
+        Reconcile_update_restores_removed_tag
+    },
+    {
+        "reload_keeps_runtime_child",
+        Reconcile_reload_keeps_runtime_child
+    },
+    {
+        "reset_recreates_entity_w_runtime_child",
+        Reconcile_reset_recreates_entity_w_runtime_child
+    },
+    {
+        "reset_recreates_entity_w_runtime_grandchild",
+        Reconcile_reset_recreates_entity_w_runtime_grandchild
+    },
+    {
+        "reset_keeps_entity_ids",
+        Reconcile_reset_keeps_entity_ids
+    },
+    {
+        "reset_keeps_prefab_instance",
+        Reconcile_reset_keeps_prefab_instance
+    },
+    {
+        "reset_keeps_template_instance",
+        Reconcile_reset_keeps_template_instance
+    },
+    {
+        "reset_parse_error_keeps_world",
+        Reconcile_reset_parse_error_keeps_world
     }
 };
 
@@ -25861,7 +25911,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        181,
+        183,
         Command_testcases
     },
     {
@@ -25918,7 +25968,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        20,
+        28,
         Reconcile_testcases,
         1,
         Reconcile_params

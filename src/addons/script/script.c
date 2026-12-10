@@ -641,7 +641,8 @@ static int flecs_script_update_impl(
     const char *code,
     ecs_script_runtime_t *eval_runtime,
     bool preparse,
-    bool push_undo)
+    bool push_undo,
+    bool reset)
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(code != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -709,7 +710,7 @@ static int flecs_script_update_impl(
     if (prev_impl) {
         const EcsScript *cur = ecs_get(world, e, EcsScript);
         plan = flecs_script_reconcile_begin(world, e, prev_impl,
-            flecs_script_impl(cur->script));
+            flecs_script_impl(cur->script), reset);
     } else {
         ecs_script_clear(world, e, instance);
     }
@@ -806,7 +807,7 @@ int flecs_script_update(
     ecs_script_runtime_t *eval_runtime)
 {
     return flecs_script_update_impl(
-        world, e, instance, code, eval_runtime, false, true);
+        world, e, instance, code, eval_runtime, false, true, false);
 }
 
 int ecs_script_update(
@@ -818,10 +819,11 @@ int ecs_script_update(
     return flecs_script_update(world, e, instance, code, NULL);
 }
 
-int ecs_script_reload(
+static int flecs_script_reload(
     ecs_world_t *world,
     ecs_entity_t e,
-    const char *code)
+    const char *code,
+    bool reset)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(e != 0, ECS_INVALID_PARAMETER, NULL);
@@ -848,11 +850,28 @@ int ecs_script_reload(
         code = file_code;
     }
 
-    int result = flecs_script_update_impl(world, e, 0, code, NULL, true, true);
+    int result = flecs_script_update_impl(
+        world, e, 0, code, NULL, true, true, reset);
     ecs_os_free(file_code);
     return result;
 error:
     return -1;
+}
+
+int ecs_script_reload(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code)
+{
+    return flecs_script_reload(world, e, code, false);
+}
+
+int ecs_script_reset(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code)
+{
+    return flecs_script_reload(world, e, code, true);
 }
 
 int ecs_script_undo(
@@ -877,7 +896,7 @@ int ecs_script_undo(
     ecs_vec_remove_last(&s->undo);
 
     int result = flecs_script_update_impl(
-        world, e, 0, code, NULL, false, false);
+        world, e, 0, code, NULL, false, false, false);
     s = ecs_get_mut(world, e, EcsScript);
     if (s && s->code && ecs_os_strcmp(s->code, code)) {
         ecs_vec_append_t(NULL, &s->undo, char*)[0] = code;

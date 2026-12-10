@@ -1086,6 +1086,66 @@ static void flecs_command_script_reload(
     }
 }
 
+static void flecs_command_script_reset(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)result;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
+    if (!s) {
+        return;
+    }
+
+    int r;
+    if (s->filename) {
+        r = ecs_script_reset(ctx->world, script, NULL);
+    } else {
+        char *code = ecs_os_strdup(s->code ? s->code : "");
+        r = ecs_script_reset(ctx->world, script, code);
+        ecs_os_free(code);
+    }
+
+    if (r) {
+        flecs_command_fail(ctx);
+    }
+}
+
+static void flecs_command_script_check(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const char *code = flecs_command_arg(argv, 1, char*);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
+    if (!s) {
+        return;
+    }
+
+    ecs_script_eval_desc_t desc = {
+        .skip_unknown = s->skip_unknown,
+        .ir = s->ir
+    };
+    ecs_script_eval_result_t parse_result = {0};
+    ecs_script_t *parsed = ecs_script_parse(ctx->world,
+        ecs_get_name(ctx->world, script), code ? code : "", &desc,
+        &parse_result);
+    if (parsed) {
+        ecs_script_free(parsed);
+        ecs_os_free(parse_result.error);
+        *(char**)result->ptr = ecs_os_strdup("");
+    } else {
+        *(char**)result->ptr = parse_result.error ?
+            parse_result.error : ecs_os_strdup("failed to parse script");
+    }
+}
+
 static void flecs_command_script_clear(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -1233,6 +1293,13 @@ void flecs_command_script_import(
         { "script_reload", flecs_command_script_reload, 0,
             "Reload script from file", {
             { "script", entity_t, false, "Script" }}},
+        { "script_reset", flecs_command_script_reset, 0,
+            "Reload script from file and reset its entities to the code", {
+            { "script", entity_t, false, "Script" }}},
+        { "script_check", flecs_command_script_check, string_t,
+            "Parse code for a script, returns the first error or \"\"", {
+            { "script", entity_t, false, "Script" },
+            { "code", string_t, false, "Code" }}},
         { "script_clear", flecs_command_script_clear, 0,
             "Delete the entities created by a script", {
             { "script", entity_t, false, "Script" }}},

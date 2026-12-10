@@ -768,3 +768,244 @@ void Reconcile_empty_update_deletes_template_entities(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_update_restores_removed_tag(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "a { Foo }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+    ecs_remove(world, a, Foo);
+
+    test_int(0, ecs_script_update(world, s, 0, "a { Foo }\n"));
+
+    test_assert(ecs_lookup(world, "a") == a);
+    test_assert(ecs_has(world, a, Foo));
+
+    ecs_fini(world);
+}
+
+void Reconcile_reload_keeps_runtime_child(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "parent { kid {} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t parent = ecs_lookup(world, "parent");
+    ecs_entity_t kid = ecs_lookup(world, "parent.kid");
+    test_assert(parent != 0);
+    test_assert(kid != 0);
+    ecs_entity_t spawned = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    test_int(0, ecs_script_reload(world, s, "parent { kid {} }\n"));
+
+    test_assert(ecs_lookup(world, "parent") == parent);
+    test_assert(ecs_lookup(world, "parent.kid") == kid);
+    test_assert(ecs_is_alive(world, spawned));
+
+    ecs_fini(world);
+}
+
+void Reconcile_reset_recreates_entity_w_runtime_child(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "parent { kid {} }\n"
+            "other { kid {} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t parent = ecs_lookup(world, "parent");
+    ecs_entity_t other = ecs_lookup(world, "other");
+    ecs_entity_t other_kid = ecs_lookup(world, "other.kid");
+    test_assert(parent != 0);
+    test_assert(other != 0);
+    test_assert(other_kid != 0);
+    ecs_entity_t spawned = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    test_int(0, ecs_script_reset(world, s,
+        "parent { kid {} }\n"
+        "other { kid {} }\n"));
+
+    test_assert(!ecs_is_alive(world, spawned));
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(ecs_lookup(world, "parent") != 0);
+    test_assert(ecs_lookup(world, "parent.kid") != 0);
+    test_assert(ecs_lookup(world, "other") == other);
+    test_assert(ecs_lookup(world, "other.kid") == other_kid);
+
+    ecs_fini(world);
+}
+
+void Reconcile_reset_recreates_entity_w_runtime_grandchild(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "parent { kid {} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t parent = ecs_lookup(world, "parent");
+    ecs_entity_t kid = ecs_lookup(world, "parent.kid");
+    test_assert(parent != 0);
+    test_assert(kid != 0);
+    ecs_entity_t spawned = ecs_new_w_pair(world, EcsChildOf, kid);
+
+    test_int(0, ecs_script_reset(world, s, "parent { kid {} }\n"));
+
+    test_assert(!ecs_is_alive(world, spawned));
+    test_assert(!ecs_is_alive(world, kid));
+    test_assert(ecs_lookup(world, "parent") == parent);
+    test_assert(ecs_lookup(world, "parent.kid") != 0);
+
+    ecs_fini(world);
+}
+
+void Reconcile_reset_keeps_entity_ids(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2}\n Foo\n b {} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "a.b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    ecs_set(world, a, Position, {10, 20});
+    ecs_remove(world, a, Foo);
+
+    test_int(0, ecs_script_reset(world, s,
+        "a { Position: {1, 2}\n Foo\n b {} }\n"));
+
+    test_assert(ecs_lookup(world, "a") == a);
+    test_assert(ecs_lookup(world, "a.b") == b);
+    test_assert(ecs_has(world, a, Foo));
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    ecs_fini(world);
+}
+
+void Reconcile_reset_keeps_prefab_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "prefab P { c { d {} } }\n"
+            "inst : P { own {} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    ecs_entity_t own = ecs_lookup(world, "inst.own");
+    test_assert(inst != 0);
+    test_assert(own != 0);
+
+    test_int(0, ecs_script_reset(world, s,
+        "prefab P { c { d {} } }\n"
+        "inst : P { own {} }\n"));
+
+    test_assert(ecs_lookup(world, "inst") == inst);
+    test_assert(ecs_lookup(world, "inst.own") == own);
+
+    ecs_fini(world);
+}
+
+void Reconcile_reset_keeps_template_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *code =
+        "template Tree {\n"
+        "  prop h: f32 = 1\n"
+        "  trunk { Position: {0, $h} }\n"
+        "}\n"
+        "t1 { Tree: {h: 2} }\n";
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t t1 = ecs_lookup(world, "t1");
+    test_assert(t1 != 0);
+    test_assert(ecs_lookup(world, "t1.trunk") != 0);
+
+    test_int(0, ecs_script_reset(world, s, code));
+
+    test_assert(ecs_lookup(world, "t1") == t1);
+    ecs_entity_t trunk = ecs_lookup(world, "t1.trunk");
+    test_assert(trunk != 0);
+    const Position *p = ecs_get(world, trunk, Position);
+    test_assert(p != NULL);
+    test_int(p->y, 2);
+
+    ecs_fini(world);
+}
+
+void Reconcile_reset_parse_error_keeps_world(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "parent { kid {} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t parent = ecs_lookup(world, "parent");
+    ecs_entity_t kid = ecs_lookup(world, "parent.kid");
+    test_assert(parent != 0);
+    test_assert(kid != 0);
+    ecs_entity_t spawned = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_log_set_level(-4);
+    test_assert(0 != ecs_script_reset(world, s, "parent { kid {\n"));
+
+    test_assert(ecs_lookup(world, "parent") == parent);
+    test_assert(ecs_lookup(world, "parent.kid") == kid);
+    test_assert(ecs_is_alive(world, spawned));
+    test_str(ecs_get(world, s, EcsScript)->code, "parent { kid {} }\n");
+
+    ecs_fini(world);
+}

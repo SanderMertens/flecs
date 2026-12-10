@@ -54106,7 +54106,8 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_script_impl_t *prev,
-    ecs_script_impl_t *next);
+    ecs_script_impl_t *next,
+    bool reset);
 
 void flecs_script_reconcile_end(
     ecs_script_reconcile_t *plan,
@@ -77014,6 +77015,7 @@ struct ecs_script_reconcile_t {
     ecs_vec_t entered;
     ecs_map_t entered_set;
     ecs_script_reconcile_t *outer;
+    bool reset;
 };
 
 static bool flecs_reconcile_text_eq(
@@ -77726,6 +77728,30 @@ static bool flecs_reconcile_base_affected(
     return false;
 }
 
+static void flecs_reconcile_drop(
+    ecs_script_reconcile_t *plan,
+    int32_t index)
+{
+    flecs_reconcile_block_t *olds = ecs_vec_first(&plan->old_blocks);
+    flecs_reconcile_block_t *news = ecs_vec_first(&plan->new_blocks);
+    flecs_reconcile_block_t *n = &news[index];
+    flecs_reconcile_block_t *o = &olds[n->match];
+
+    ecs_map_remove(&plan->kept, o->entity);
+    ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
+    o->match = -1;
+    n->match = -1;
+    n->entity = 0;
+
+    int32_t p = n->parent;
+    while (p != -1 && news[p].match != -1) {
+        news[p].changed = true;
+        olds[news[p].match].changed = true;
+        ecs_map_ensure(&plan->changed, news[p].entity)[0] = 1;
+        p = news[p].parent;
+    }
+}
+
 static void flecs_reconcile_drop_instances(
     ecs_script_reconcile_t *plan)
 {
@@ -77749,22 +77775,92 @@ static void flecs_reconcile_drop_instances(
                 continue;
             }
 
-            ecs_map_remove(&plan->kept, o->entity);
-            ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
-            o->match = -1;
-            n->match = -1;
-            n->entity = 0;
+            flecs_reconcile_drop(plan, i);
             dropped = true;
-
-            int32_t p = n->parent;
-            while (p != -1 && news[p].match != -1) {
-                news[p].changed = true;
-                olds[news[p].match].changed = true;
-                ecs_map_ensure(&plan->changed, news[p].entity)[0] = 1;
-                p = news[p].parent;
-            }
         }
     } while (dropped);
+}
+
+static bool flecs_reconcile_inherits(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_entity_t base,
+    int32_t depth)
+{
+    ecs_entity_t b;
+    int32_t i = 0;
+    while ((b = ecs_get_target(world, e, EcsIsA, i ++))) {
+        if (b == base || (depth < 32 &&
+            flecs_reconcile_inherits(world, b, base, depth + 1)))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_reconcile_instance_child(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    ecs_entity_t child)
+{
+    ecs_entity_t b;
+    int32_t i = 0;
+    while ((b = ecs_get_target(world, child, EcsIsA, i ++))) {
+        ecs_entity_t base_parent = ecs_get_parent(world, b);
+        if (base_parent &&
+            flecs_reconcile_inherits(world, parent, base_parent, 0))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_reconcile_runtime_children(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    int32_t depth)
+{
+    ecs_iter_t it = ecs_children(world, e);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            ecs_entity_t c = it.entities[i];
+            if (ecs_has_pair(world, c, ecs_id(EcsScript), EcsWildcard)) {
+                continue;
+            }
+
+            if ((ecs_has_pair(world, c, EcsScriptTemplate, EcsWildcard) ||
+                flecs_reconcile_instance_child(world, e, c)) &&
+                (depth >= 32 ||
+                !flecs_reconcile_runtime_children(world, c, depth + 1)))
+            {
+                continue;
+            }
+
+            ecs_iter_fini(&it);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void flecs_reconcile_drop_runtime(
+    ecs_script_reconcile_t *plan)
+{
+    flecs_reconcile_block_t *news = ecs_vec_first(&plan->new_blocks);
+    int32_t i, count = ecs_vec_count(&plan->new_blocks);
+    for (i = 0; i < count; i ++) {
+        if (news[i].match != -1 && flecs_reconcile_runtime_children(
+            plan->world, news[i].entity, 0))
+        {
+            flecs_reconcile_drop(plan, i);
+        }
+    }
 }
 
 static void flecs_reconcile_index_nodes(
@@ -77782,10 +77878,12 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_script_impl_t *prev,
-    ecs_script_impl_t *next)
+    ecs_script_impl_t *next,
+    bool reset)
 {
     ecs_script_reconcile_t *plan = ecs_os_calloc_t(ecs_script_reconcile_t);
     plan->world = world;
+    plan->reset = reset;
     plan->script = script;
     plan->prev = prev;
     plan->next = next;
@@ -77831,6 +77929,10 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
         if (changed) {
             ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
         }
+    }
+
+    if (reset) {
+        flecs_reconcile_drop_runtime(plan);
     }
 
     flecs_reconcile_drop_instances(plan);
@@ -77901,7 +78003,7 @@ bool flecs_script_reconcile_retained(
 
     const flecs_reconcile_keep_t *k = ecs_vec_get_t(
         &plan->keeps, flecs_reconcile_keep_t, (int32_t)*index);
-    return k->entity == src && k->id == id;
+    return k->entity == src && k->id == id && ecs_owns_id(v->world, src, id);
 }
 
 bool flecs_script_reconcile_unchanged(
@@ -78773,7 +78875,8 @@ static int flecs_script_update_impl(
     const char *code,
     ecs_script_runtime_t *eval_runtime,
     bool preparse,
-    bool push_undo)
+    bool push_undo,
+    bool reset)
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(code != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -78841,7 +78944,7 @@ static int flecs_script_update_impl(
     if (prev_impl) {
         const EcsScript *cur = ecs_get(world, e, EcsScript);
         plan = flecs_script_reconcile_begin(world, e, prev_impl,
-            flecs_script_impl(cur->script));
+            flecs_script_impl(cur->script), reset);
     } else {
         ecs_script_clear(world, e, instance);
     }
@@ -78938,7 +79041,7 @@ int flecs_script_update(
     ecs_script_runtime_t *eval_runtime)
 {
     return flecs_script_update_impl(
-        world, e, instance, code, eval_runtime, false, true);
+        world, e, instance, code, eval_runtime, false, true, false);
 }
 
 int ecs_script_update(
@@ -78950,10 +79053,11 @@ int ecs_script_update(
     return flecs_script_update(world, e, instance, code, NULL);
 }
 
-int ecs_script_reload(
+static int flecs_script_reload(
     ecs_world_t *world,
     ecs_entity_t e,
-    const char *code)
+    const char *code,
+    bool reset)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(e != 0, ECS_INVALID_PARAMETER, NULL);
@@ -78980,11 +79084,28 @@ int ecs_script_reload(
         code = file_code;
     }
 
-    int result = flecs_script_update_impl(world, e, 0, code, NULL, true, true);
+    int result = flecs_script_update_impl(
+        world, e, 0, code, NULL, true, true, reset);
     ecs_os_free(file_code);
     return result;
 error:
     return -1;
+}
+
+int ecs_script_reload(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code)
+{
+    return flecs_script_reload(world, e, code, false);
+}
+
+int ecs_script_reset(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code)
+{
+    return flecs_script_reload(world, e, code, true);
 }
 
 int ecs_script_undo(
@@ -79009,7 +79130,7 @@ int ecs_script_undo(
     ecs_vec_remove_last(&s->undo);
 
     int result = flecs_script_update_impl(
-        world, e, 0, code, NULL, false, false);
+        world, e, 0, code, NULL, false, false, false);
     s = ecs_get_mut(world, e, EcsScript);
     if (s && s->code && ecs_os_strcmp(s->code, code)) {
         ecs_vec_append_t(NULL, &s->undo, char*)[0] = code;
@@ -135529,6 +135650,66 @@ static void flecs_command_script_reload(
     }
 }
 
+static void flecs_command_script_reset(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)result;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
+    if (!s) {
+        return;
+    }
+
+    int r;
+    if (s->filename) {
+        r = ecs_script_reset(ctx->world, script, NULL);
+    } else {
+        char *code = ecs_os_strdup(s->code ? s->code : "");
+        r = ecs_script_reset(ctx->world, script, code);
+        ecs_os_free(code);
+    }
+
+    if (r) {
+        flecs_command_fail(ctx);
+    }
+}
+
+static void flecs_command_script_check(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const char *code = flecs_command_arg(argv, 1, char*);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
+    if (!s) {
+        return;
+    }
+
+    ecs_script_eval_desc_t desc = {
+        .skip_unknown = s->skip_unknown,
+        .ir = s->ir
+    };
+    ecs_script_eval_result_t parse_result = {0};
+    ecs_script_t *parsed = ecs_script_parse(ctx->world,
+        ecs_get_name(ctx->world, script), code ? code : "", &desc,
+        &parse_result);
+    if (parsed) {
+        ecs_script_free(parsed);
+        ecs_os_free(parse_result.error);
+        *(char**)result->ptr = ecs_os_strdup("");
+    } else {
+        *(char**)result->ptr = parse_result.error ?
+            parse_result.error : ecs_os_strdup("failed to parse script");
+    }
+}
+
 static void flecs_command_script_clear(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -135676,6 +135857,13 @@ void flecs_command_script_import(
         { "script_reload", flecs_command_script_reload, 0,
             "Reload script from file", {
             { "script", entity_t, false, "Script" }}},
+        { "script_reset", flecs_command_script_reset, 0,
+            "Reload script from file and reset its entities to the code", {
+            { "script", entity_t, false, "Script" }}},
+        { "script_check", flecs_command_script_check, string_t,
+            "Parse code for a script, returns the first error or \"\"", {
+            { "script", entity_t, false, "Script" },
+            { "code", string_t, false, "Code" }}},
         { "script_clear", flecs_command_script_clear, 0,
             "Delete the entities created by a script", {
             { "script", entity_t, false, "Script" }}},

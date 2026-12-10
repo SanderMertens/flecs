@@ -204,7 +204,8 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_script_impl_t *prev,
-    ecs_script_impl_t *next);
+    ecs_script_impl_t *next,
+    bool reset);
 
 void flecs_script_reconcile_end(
     ecs_script_reconcile_t *plan,

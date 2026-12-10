@@ -4878,6 +4878,8 @@
                 "script_save_as",
                 "script_reload",
                 "script_clear",
+                "script_reset",
+                "script_check",
                 "script_undo",
                 "focus_blur",
                 "click",
@@ -5328,7 +5330,15 @@
                 "template_instance",
                 "failed_update",
                 "restore_modified_value",
-                "empty_update_deletes_template_entities"
+                "empty_update_deletes_template_entities",
+                "update_restores_removed_tag",
+                "reload_keeps_runtime_child",
+                "reset_recreates_entity_w_runtime_child",
+                "reset_recreates_entity_w_runtime_grandchild",
+                "reset_keeps_entity_ids",
+                "reset_keeps_prefab_instance",
+                "reset_keeps_template_instance",
+                "reset_parse_error_keeps_world"
             ]
         }, {
             "id": "Decls",

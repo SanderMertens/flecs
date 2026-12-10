@@ -1068,6 +1068,24 @@ int ecs_script_reload(
     ecs_entity_t script,
     const char *code);
 
+/** Reload script and reset its entities to the state its code produces.
+ * Same as ecs_script_reload(), except that an entity of the script that has
+ * children the script did not create (that are not created by a script, a
+ * template or by instantiating a prefab) is deleted and created again with
+ * its children. The other entities of the script keep their ids, and get back
+ * the components and values the code assigns.
+ *
+ * @param world The world.
+ * @param script The script entity.
+ * @param code The script code, or NULL to reload from file.
+ * @return Zero if success, non-zero if failed.
+ */
+FLECS_API
+int ecs_script_reset(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    const char *code);
+
 /** Undo the last change to the code of a managed script.
  * Each time the code of a managed script is replaced with different code (for
  * example by ecs_script_update() or ecs_script_reload()), the previous code is

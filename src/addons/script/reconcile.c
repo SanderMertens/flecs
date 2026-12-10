@@ -43,6 +43,7 @@ struct ecs_script_reconcile_t {
     ecs_vec_t entered;
     ecs_map_t entered_set;
     ecs_script_reconcile_t *outer;
+    bool reset;
 };
 
 static bool flecs_reconcile_text_eq(
@@ -755,6 +756,30 @@ static bool flecs_reconcile_base_affected(
     return false;
 }
 
+static void flecs_reconcile_drop(
+    ecs_script_reconcile_t *plan,
+    int32_t index)
+{
+    flecs_reconcile_block_t *olds = ecs_vec_first(&plan->old_blocks);
+    flecs_reconcile_block_t *news = ecs_vec_first(&plan->new_blocks);
+    flecs_reconcile_block_t *n = &news[index];
+    flecs_reconcile_block_t *o = &olds[n->match];
+
+    ecs_map_remove(&plan->kept, o->entity);
+    ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
+    o->match = -1;
+    n->match = -1;
+    n->entity = 0;
+
+    int32_t p = n->parent;
+    while (p != -1 && news[p].match != -1) {
+        news[p].changed = true;
+        olds[news[p].match].changed = true;
+        ecs_map_ensure(&plan->changed, news[p].entity)[0] = 1;
+        p = news[p].parent;
+    }
+}
+
 static void flecs_reconcile_drop_instances(
     ecs_script_reconcile_t *plan)
 {
@@ -778,22 +803,92 @@ static void flecs_reconcile_drop_instances(
                 continue;
             }
 
-            ecs_map_remove(&plan->kept, o->entity);
-            ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
-            o->match = -1;
-            n->match = -1;
-            n->entity = 0;
+            flecs_reconcile_drop(plan, i);
             dropped = true;
-
-            int32_t p = n->parent;
-            while (p != -1 && news[p].match != -1) {
-                news[p].changed = true;
-                olds[news[p].match].changed = true;
-                ecs_map_ensure(&plan->changed, news[p].entity)[0] = 1;
-                p = news[p].parent;
-            }
         }
     } while (dropped);
+}
+
+static bool flecs_reconcile_inherits(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_entity_t base,
+    int32_t depth)
+{
+    ecs_entity_t b;
+    int32_t i = 0;
+    while ((b = ecs_get_target(world, e, EcsIsA, i ++))) {
+        if (b == base || (depth < 32 &&
+            flecs_reconcile_inherits(world, b, base, depth + 1)))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_reconcile_instance_child(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    ecs_entity_t child)
+{
+    ecs_entity_t b;
+    int32_t i = 0;
+    while ((b = ecs_get_target(world, child, EcsIsA, i ++))) {
+        ecs_entity_t base_parent = ecs_get_parent(world, b);
+        if (base_parent &&
+            flecs_reconcile_inherits(world, parent, base_parent, 0))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool flecs_reconcile_runtime_children(
+    const ecs_world_t *world,
+    ecs_entity_t e,
+    int32_t depth)
+{
+    ecs_iter_t it = ecs_children(world, e);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            ecs_entity_t c = it.entities[i];
+            if (ecs_has_pair(world, c, ecs_id(EcsScript), EcsWildcard)) {
+                continue;
+            }
+
+            if ((ecs_has_pair(world, c, EcsScriptTemplate, EcsWildcard) ||
+                flecs_reconcile_instance_child(world, e, c)) &&
+                (depth >= 32 ||
+                !flecs_reconcile_runtime_children(world, c, depth + 1)))
+            {
+                continue;
+            }
+
+            ecs_iter_fini(&it);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void flecs_reconcile_drop_runtime(
+    ecs_script_reconcile_t *plan)
+{
+    flecs_reconcile_block_t *news = ecs_vec_first(&plan->new_blocks);
+    int32_t i, count = ecs_vec_count(&plan->new_blocks);
+    for (i = 0; i < count; i ++) {
+        if (news[i].match != -1 && flecs_reconcile_runtime_children(
+            plan->world, news[i].entity, 0))
+        {
+            flecs_reconcile_drop(plan, i);
+        }
+    }
 }
 
 static void flecs_reconcile_index_nodes(
@@ -811,10 +906,12 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_script_impl_t *prev,
-    ecs_script_impl_t *next)
+    ecs_script_impl_t *next,
+    bool reset)
 {
     ecs_script_reconcile_t *plan = ecs_os_calloc_t(ecs_script_reconcile_t);
     plan->world = world;
+    plan->reset = reset;
     plan->script = script;
     plan->prev = prev;
     plan->next = next;
@@ -860,6 +957,10 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
         if (changed) {
             ecs_map_ensure(&plan->changed, o->entity)[0] = 1;
         }
+    }
+
+    if (reset) {
+        flecs_reconcile_drop_runtime(plan);
     }
 
     flecs_reconcile_drop_instances(plan);
@@ -930,7 +1031,7 @@ bool flecs_script_reconcile_retained(
 
     const flecs_reconcile_keep_t *k = ecs_vec_get_t(
         &plan->keeps, flecs_reconcile_keep_t, (int32_t)*index);
-    return k->entity == src && k->id == id;
+    return k->entity == src && k->id == id && ecs_owns_id(v->world, src, id);
 }
 
 bool flecs_script_reconcile_unchanged(
