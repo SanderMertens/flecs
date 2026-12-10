@@ -31523,6 +31523,7 @@ void flecs_table_merge(
     flecs_table_move_bitset_columns(
         dst_table, dst_count, src_table, 0, src_count, true);
     flecs_table_mark_table_dirty(world, dst_table, 0);
+    flecs_increment_table_version(world, src_table);
 
     dst_table->data.entities = entities.array;
     dst_table->data.count = entities.count;

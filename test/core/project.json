@@ -1487,7 +1487,8 @@
                 "ref_modified_staged",
                 "ref_modified_change_detection",
                 "ref_modified_sparse",
-                "ref_modified_after_remove"
+                "ref_modified_after_remove",
+                "get_ref_after_remove_all_from_kept_table"
             ]
         }, {
             "id": "Delete",
