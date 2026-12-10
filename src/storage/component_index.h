@@ -16,9 +16,6 @@ typedef struct ecs_reachable_elem_t {
     ecs_record_t *record;
     ecs_entity_t src;
     ecs_id_t id;
-#ifndef FLECS_NDEBUG
-    ecs_table_t *table;
-#endif
 } ecs_reachable_elem_t;
 
 typedef struct ecs_reachable_cache_t {

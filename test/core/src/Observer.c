@@ -16899,8 +16899,6 @@ void Observer_on_add_up_isa_removes_from_base(void) {
 }
 
 void Observer_on_add_up_isa_removes_from_base_propagate(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
