@@ -3703,8 +3703,6 @@ void OnDelete_dont_fragment_delete_target_w_child(void) {
 }
 
 void OnDelete_delete_builtin_childof(void) {
-    test_quarantine("8 Dec 2026");
-
     install_test_abort();
 
     ecs_world_t *world = ecs_mini();
