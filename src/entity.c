@@ -1331,6 +1331,10 @@ void ecs_clear(
             .removed_flags = table->flags & EcsTableRemoveEdgeFlags
         };
 
+        if (table->flags & EcsTableHasChildOf) {
+            diff.removed_flags |= EcsTableEdgeReparent;
+        }
+
         flecs_commit(world, entity, r, &world->store.root, &diff, 0, 0);
     }
 

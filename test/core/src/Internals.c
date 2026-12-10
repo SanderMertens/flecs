@@ -943,6 +943,73 @@ void Internals_component_record_depth_nested_after_parent_add(void) {
     ecs_fini(world);
 }
 
+void Internals_component_record_depth_after_clear(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_new_w_pair(world, EcsChildOf, child);
+
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_childof(child));
+    test_assert(cr != NULL);
+
+    test_int(2, flecs_component_get_childof_depth(cr));
+
+    ecs_clear(world, child);
+
+    test_int(1, flecs_component_get_childof_depth(cr));
+
+    ecs_fini(world);
+}
+
+void Internals_component_record_depth_nested_after_clear(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_entity_t grand_child = ecs_new_w_pair(world, EcsChildOf, child);
+    ecs_new_w_pair(world, EcsChildOf, grand_child);
+
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_childof(grand_child));
+    test_assert(cr != NULL);
+
+    test_int(3, flecs_component_get_childof_depth(cr));
+
+    ecs_clear(world, child);
+
+    test_int(2, flecs_component_get_childof_depth(cr));
+
+    ecs_fini(world);
+}
+
+void Internals_component_record_depth_after_batched_clear(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_new_w_pair(world, EcsChildOf, child);
+
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_childof(child));
+    test_assert(cr != NULL);
+
+    test_int(2, flecs_component_get_childof_depth(cr));
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add(stage, child, Tag);
+    ecs_clear(stage, child);
+    ecs_merge(stage);
+
+    test_assert(!ecs_has_pair(world, child, EcsChildOf, parent));
+    test_int(1, flecs_component_get_childof_depth(cr));
+
+    ecs_fini(world);
+}
+
 void Internals_non_fragmenting_component_record_depth_parent(void) {
     ecs_world_t *world = ecs_mini();
 
