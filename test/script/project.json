@@ -3639,6 +3639,7 @@
             "setup": true,
             "testcases": [
                 "template_rerun_by_other_script_keeps_children",
+                "template_rerun_of_deleted_entity_row",
                 "count_array_is_reactive",
                 "count_inline_array_is_reactive",
                 "count_range_is_reactive",

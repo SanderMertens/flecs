@@ -16328,6 +16328,97 @@ void Reactivity_template_rerun_by_other_script_keeps_children(void) {
     ecs_fini(world);
 }
 
+static int reactivity_error_count = 0;
+
+static void reactivity_error_count_callback(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg)
+{
+    (void)file;
+    (void)line;
+    (void)msg;
+    if (level <= -3) {
+        reactivity_error_count ++;
+    }
+}
+
+void Reactivity_template_rerun_of_deleted_entity_row(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.log_ = reactivity_error_count_callback;
+    ecs_os_set_api(&os_api);
+    reactivity_error_count = 0;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t leaf_val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "LeafVal" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t item_val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "ItemVal" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t row_val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowVal" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_add_id(world, a, tag);
+    ecs_set_id(world, a, leaf_val, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, a, item_val, sizeof(Mass), &(Mass){1});
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, b, row_val, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t ui = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "ui" }),
+        .code =
+            HEAD "template Leaf {"
+            LINE "  prop e: entity = 0"
+            LINE "  const v = e[LeafVal].value"
+            LINE "}"
+            LINE "template Row {"
+            LINE "  prop e: entity = 0"
+            LINE "  prop src: entity = 0"
+            LINE "  \"r_{e.name()}_{src[RowVal].value}\" {}"
+            LINE "  Leaf leaf(e: e)"
+            LINE "}"
+            LINE "template Item {"
+            LINE "  prop e: entity = 0"
+            LINE "  const v = e[ItemVal].value"
+            LINE "  Row row(e: e, src: b)"
+            LINE "}"
+            LINE "template List {"
+            LINE "  query items { Tag }"
+            LINE "  for k in items {"
+            LINE "    Item \"item_{k.name()}\"(e: k)"
+            LINE "  }"
+            LINE "}"
+            LINE "List list()"
+    });
+    test_assert(ui != 0);
+    test_assert(ecs_lookup(world, "list.item_a.row.leaf") != 0);
+    test_assert(ecs_get(world, ui, EcsScript)->error == NULL);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_set_id(stage, a, leaf_val, sizeof(Mass), &(Mass){2});
+    ecs_set_id(stage, a, item_val, sizeof(Mass), &(Mass){2});
+    ecs_delete(stage, a);
+    ecs_set_id(stage, b, row_val, sizeof(Mass), &(Mass){2});
+    ecs_readonly_end(world);
+
+    test_assert(ecs_lookup(world, "list.item_a") == 0);
+    test_assert(ecs_get(world, ui, EcsScript)->error == NULL);
+    test_int(reactivity_error_count, 0);
+
+    ecs_fini(world);
+}
+
 void Reactivity_query_member_value_term(void) {
     typedef struct {
         ecs_entity_t e;

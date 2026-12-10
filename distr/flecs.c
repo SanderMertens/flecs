@@ -140825,9 +140825,22 @@ static void flecs_script_pending_run_parents(
     int32_t i,
     bool instantiate_only)
 {
-    ecs_entity_t parent = ecs_is_alive(world, instance)
+    ecs_vec_t chain;
+    ecs_vec_init_t(NULL, &chain, ecs_entity_t, 0);
+    ecs_entity_t cur = ecs_is_alive(world, instance)
         ? ecs_get_parent(world, instance) : 0;
-    while (parent) {
+    while (cur) {
+        ecs_vec_append_t(NULL, &chain, ecs_entity_t)[0] = cur;
+        cur = ecs_get_parent(world, cur);
+    }
+
+    int32_t k = ecs_vec_count(&chain);
+    while (k --) {
+        ecs_entity_t parent = ecs_vec_get_t(&chain, ecs_entity_t, k)[0];
+        if (!ecs_is_alive(world, parent)) {
+            continue;
+        }
+
         int32_t j, n = 0;
         ecs_entity_t tmpl;
         while ((j = flecs_script_pending_first(rt, &rt->pending_instances,
@@ -140845,9 +140858,9 @@ static void flecs_script_pending_run_parents(
                 flecs_script_pending_run_one(world, rt, j, instantiate_only);
             }
         }
-
-        parent = ecs_is_alive(world, parent) ? ecs_get_parent(world, parent) : 0;
     }
+
+    ecs_vec_fini_t(NULL, &chain, ecs_entity_t);
 }
 
 static void flecs_script_pending_run_one(
