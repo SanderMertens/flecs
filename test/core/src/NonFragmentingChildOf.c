@@ -9367,3 +9367,33 @@ void NonFragmentingChildOf_id_creates_cycle_parent(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_defer_add_childof_then_set_parent_to_prev_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new(world);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, b);
+    ecs_set_name(world, c, "child");
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add_pair(stage, c, EcsChildOf, a);
+    ecs_set(stage, c, EcsParent, {b});
+    ecs_merge(stage);
+
+    test_assert(ecs_has(world, c, EcsParent));
+    test_uint(ecs_get_parent(world, c), b);
+    test_uint(ecs_lookup_child(world, b, "child"), c);
+    test_uint(ecs_lookup_child(world, 0, "child"), 0);
+
+    ecs_iter_t it = ecs_children(world, b);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_uint(c, it.entities[0]);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_delete(world, b);
+    test_assert(!ecs_is_alive(world, c));
+
+    ecs_fini(world);
+}

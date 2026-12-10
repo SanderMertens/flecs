@@ -5392,6 +5392,12 @@ static void flecs_cmd_batch_for_entity(
         add_diff.added = added;
         add_diff.added_flags = table_diff.added_flags;
 
+        /* The batch can add a ChildOf pair and then remove it again. If the
+         * entity ends up without a ChildOf pair, don't reparent it. */
+        if (!(r->table->flags & EcsTableHasChildOf)) {
+            add_diff.added_flags &= ~EcsTableEdgeReparent;
+        }
+
         flecs_commands_begin(world, world->stages[0]);
         flecs_actions_move_add(world, r->table, start_table,
             ECS_RECORD_TO_ROW(r->row), 1, &add_diff, 0, false, 0);

@@ -1907,3 +1907,26 @@ void OrderedChildren_add_ordered_children_after_prefab_w_children(void) {
 
     ecs_fini(world);
 }
+
+void OrderedChildren_defer_reparent_then_remove_childof(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t b = ecs_new(world);
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_entity_t c2 = ecs_new_w_pair(world, EcsChildOf, p);
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add_pair(stage, c1, EcsChildOf, b);
+    ecs_remove_pair(stage, c1, EcsChildOf, EcsWildcard);
+    ecs_merge(stage);
+
+    test_assert(!ecs_has_pair(world, c1, EcsChildOf, EcsWildcard));
+    test_uint(ecs_get_parent(world, c1), 0);
+
+    ecs_entities_t oc = ecs_get_ordered_children(world, p);
+    test_int(oc.count, 1);
+    test_uint(oc.ids[0], c2);
+
+    ecs_fini(world);
+}
