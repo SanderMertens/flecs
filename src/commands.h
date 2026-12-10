@@ -32,6 +32,7 @@ typedef enum ecs_cmd_kind_t {
 typedef struct ecs_cmd_1_t {
     void *value;                     /* Component value (used by set / ensure) */
     ecs_size_t size;                 /* Size of value */
+    const ecs_type_info_t *ti;       /* Type of value, claimed while alive */
     bool clone_value;                /* Clone entity with value (used for clone) */ 
     bool force_delete;               /* Delete prefab tables (used for delete_with) */
 } ecs_cmd_1_t;

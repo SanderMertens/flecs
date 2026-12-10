@@ -6201,8 +6201,6 @@ void Commands_discard_set_name_cmd_during_fini(void) {
 }
 
 void Commands_merge_cmds_for_deleted_component(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6265,6 +6263,41 @@ void Commands_discard_event_cmd_for_deleted_event_type(void) {
     ecs_merge(stage);
 
     test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+static int deleted_component_dtor_invoked = 0;
+
+static void deleted_component_dtor(void *ptr, int32_t count, const ecs_type_info_t *ti) {
+    deleted_component_dtor_invoked += count;
+}
+
+void Commands_merge_cmds_for_deleted_component_w_dtor(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+
+    ecs_set_hooks(world, Position, { .dtor = deleted_component_dtor });
+    ecs_set_hooks(world, Velocity, { .dtor = deleted_component_dtor });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add(stage, e, Tag);
+    ecs_set(stage, e, Position, {1, 2});
+    Velocity ev = {3, 4};
+    ecs_enqueue(stage, &(ecs_event_desc_t){
+        .event = ecs_id(Velocity), .entity = e, .param = &ev });
+    ecs_delete(world, ecs_id(Position));
+    ecs_delete(world, ecs_id(Velocity));
+    test_int(deleted_component_dtor_invoked, 0);
+    ecs_merge(stage);
+
+    test_int(deleted_component_dtor_invoked, 2);
+    test_assert(ecs_has(world, e, Tag));
+    test_int(ecs_get_type(world, e)->count, 1);
 
     ecs_fini(world);
 }

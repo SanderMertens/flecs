@@ -3697,6 +3697,7 @@ void Commands_discard_set_name_cmd_during_fini(void);
 void Commands_merge_cmds_for_deleted_component(void);
 void Commands_merge_event_cmd_for_deleted_event_type(void);
 void Commands_discard_event_cmd_for_deleted_event_type(void);
+void Commands_merge_cmds_for_deleted_component_w_dtor(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18440,6 +18441,10 @@ bake_test_case Commands_testcases[] = {
     {
         "discard_event_cmd_for_deleted_event_type",
         Commands_discard_event_cmd_for_deleted_event_type
+    },
+    {
+        "merge_cmds_for_deleted_component_w_dtor",
+        Commands_merge_cmds_for_deleted_component_w_dtor
     }
 };
 
@@ -19636,7 +19641,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        205,
+        206,
         Commands_testcases
     },
     {
