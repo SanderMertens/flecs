@@ -9243,8 +9243,6 @@ static void NonFragmentingChildOf_add_isa_to_parent_stage(ecs_iter_t *it) {
 }
 
 void NonFragmentingChildOf_on_remove_add_isa_to_deleted_parent_w_stage(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
