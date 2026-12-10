@@ -947,7 +947,8 @@ void flecs_component_shrink(
 
 void flecs_component_delete_sparse(
     ecs_world_t *world,
-    ecs_component_record_t *cr)
+    ecs_component_record_t *cr,
+    ecs_entity_t action)
 {
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
@@ -961,7 +962,11 @@ void flecs_component_delete_sparse(
     ecs_os_memcpy_n(to_delete, entities, ecs_entity_t, count);
 
     for (i = 0; i < count; i ++) {
-        ecs_delete(world, to_delete[i]);
+        if (action == EcsDelete) {
+            ecs_delete(world, to_delete[i]);
+        } else {
+            ecs_remove_id(world, to_delete[i], cr->id);
+        }
     }
 
     ecs_os_free(to_delete);

@@ -325,8 +325,6 @@ void Remove_remove_w_on_remove_removing_other_w_stage(void) {
 }
 
 void Remove_remove_all_dont_fragment_component(void) {
-    test_quarantine("1 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

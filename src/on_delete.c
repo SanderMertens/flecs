@@ -555,7 +555,7 @@ static void flecs_on_delete_clear_sparse(
         }
 
         if (cur->flags & EcsIdOnDeleteTargetDelete) {
-            flecs_component_delete_sparse(world, cur);
+            flecs_component_delete_sparse(world, cur, EcsDelete);
         } else if (cur->flags & EcsIdOnDeleteTargetPanic) {
             flecs_throw_invalid_delete(world, cr->id);
         }
@@ -661,8 +661,8 @@ static void flecs_on_delete_clear_entities(
                 flecs_on_delete_clear_sparse(world, cr);
             }
 
-            if ((action == EcsDelete) && (cr->flags & EcsIdDontFragment)) {
-                flecs_component_delete_sparse(world, cr);
+            if (cr->flags & EcsIdDontFragment) {
+                flecs_component_delete_sparse(world, cr, action);
             }
 
             /* User code (from observers) could have enqueued more ids to delete,

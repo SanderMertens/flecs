@@ -169,10 +169,11 @@ ecs_flags32_t flecs_id_flags_get(
     ecs_world_t *world,
     ecs_id_t id);
 
-/* Delete entities in sparse storage */
+/* Delete entities in sparse storage, or remove the id from them */
 void flecs_component_delete_sparse(
     ecs_world_t *world,
-    ecs_component_record_t *cr);
+    ecs_component_record_t *cr,
+    ecs_entity_t action);
 
 void flecs_component_record_init_dont_fragment(
     ecs_world_t *world,
