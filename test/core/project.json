@@ -1490,7 +1490,11 @@
                 "ref_modified_change_detection",
                 "ref_modified_sparse",
                 "ref_modified_after_remove",
-                "get_ref_after_remove_all_from_kept_table"
+                "get_ref_after_remove_all_from_kept_table",
+                "ref_get_const",
+                "ref_get_const_after_add",
+                "ref_get_const_does_not_update",
+                "ref_get_const_after_remove_component"
             ]
         }, {
             "id": "Delete",
