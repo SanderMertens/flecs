@@ -682,7 +682,6 @@ static void flecs_script_includes_release(
 
         ecs_remove_pair(world, included, EcsScriptIncludedBy, e);
         if (!ecs_get_target(world, included, EcsScriptIncludedBy, 0)) {
-            ecs_script_update(world, included, 0, "");
             ecs_delete(world, included);
         }
     }
