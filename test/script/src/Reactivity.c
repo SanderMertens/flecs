@@ -16917,3 +16917,69 @@ void Reactivity_template_prop_has_component_added_later(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_script_reload_keeps_export_mut_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t state = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "state" }),
+        .code =
+            HEAD "colony {"
+            LINE "  export mut age: f32 = 0"
+            LINE "}"
+    });
+    test_assert(state != 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age", ecs_f32_t, {500}));
+
+    test_int(0, ecs_script_reload(world, state,
+        HEAD "colony {"
+        LINE "  export mut age: f32 = 0"
+        LINE "}"
+        LINE "foo {}"));
+
+    test_int(ecs_mut_var_get_t(world, "colony.age", ecs_f32_t), 500);
+
+    ecs_fini(world);
+}
+
+void Reactivity_script_reset_resets_export_mut_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t state = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "state" }),
+        .code =
+            HEAD "colony {"
+            LINE "  export mut age: f32 = 10"
+            LINE "}"
+            LINE "foo { Position: {colony.age, 0} }"
+    });
+    test_assert(state != 0);
+
+    test_int(0, ecs_mut_var_set_t(world, "colony.age", ecs_f32_t, {500}));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+    test_int(ecs_get(world, foo, Position)->x, 500);
+
+    test_int(0, ecs_script_reset(world, state,
+        HEAD "colony {"
+        LINE "  export mut age: f32 = 10"
+        LINE "}"
+        LINE "foo { Position: {colony.age, 0} }"));
+
+    test_int(ecs_mut_var_get_t(world, "colony.age", ecs_f32_t), 10);
+    foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+    test_int(ecs_get(world, foo, Position)->x, 10);
+
+    ecs_fini(world);
+}

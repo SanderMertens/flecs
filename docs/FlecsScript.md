@@ -3575,6 +3575,8 @@ if (world.script_update(s, new_code)) {
 </ul>
 </div>
 
+An `export mut` variable of a managed script keeps its current value when the script is updated or reloaded, unless the type or the value of its initializer changes, in which case it gets the new initializer value. `ecs_script_reset` does not keep the values: it initializes every `export mut` variable of the script again.
+
 When a managed script contains code that has errors, the managed script will still exist in the world. To discover whether a managed script has errors, use the following code:
 
 <div class="flecs-snippet-tabs">

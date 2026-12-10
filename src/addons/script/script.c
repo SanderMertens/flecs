@@ -703,7 +703,9 @@ static int flecs_script_update_impl(
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
     if (!instance) {
         runtime->update_depth ++;
-        flecs_script_mut_vars_save(world, e);
+        if (!reset) {
+            flecs_script_mut_vars_save(world, e);
+        }
     }
 
     ecs_script_reconcile_t *plan = NULL;

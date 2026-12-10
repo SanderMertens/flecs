@@ -3969,7 +3969,9 @@
                 "root_query_loop_not_reevaluated_by_own_observers",
                 "function_reads_query",
                 "query_loop_read_component_set_later",
-                "template_prop_has_component_added_later"
+                "template_prop_has_component_added_later",
+                "script_reload_keeps_export_mut_value",
+                "script_reset_resets_export_mut_value"
             ]
         }, {
             "id": "ConstVar",
