@@ -1726,16 +1726,17 @@ int flecs_script_event_register(
     ecs_get_mut(world, event, EcsScriptFunction)->is_event = true;
 
     if (!registered) {
+        ecs_entity_t entity = ecs_new_w_pair(world, EcsChildOf, event);
         ecs_entity_t observer = ecs_observer(world, {
+            .entity = entity,
             .events = { event },
             .query.terms = {{ .id = EcsAny, .src.id = event }},
             .callback = flecs_script_event_observer
         });
         if (!observer) {
+            ecs_delete(world, entity);
             return -1;
         }
-
-        ecs_add_pair(world, observer, EcsChildOf, event);
     }
 
     return 0;

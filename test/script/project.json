@@ -3947,7 +3947,8 @@
                 "lookup_root_entity",
                 "lookup_child_entity",
                 "lookup_from_entity",
-                "lookup_in_function"
+                "lookup_in_function",
+                "root_query_loop_not_reevaluated_by_own_observers"
             ]
         }, {
             "id": "ConstVar",

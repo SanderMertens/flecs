@@ -102888,16 +102888,17 @@ int flecs_script_event_register(
     ecs_get_mut(world, event, EcsScriptFunction)->is_event = true;
 
     if (!registered) {
+        ecs_entity_t entity = ecs_new_w_pair(world, EcsChildOf, event);
         ecs_entity_t observer = ecs_observer(world, {
+            .entity = entity,
             .events = { event },
             .query.terms = {{ .id = EcsAny, .src.id = event }},
             .callback = flecs_script_event_observer
         });
         if (!observer) {
+            ecs_delete(world, entity);
             return -1;
         }
-
-        ecs_add_pair(world, observer, EcsChildOf, event);
     }
 
     return 0;
@@ -141055,6 +141056,20 @@ static void flecs_script_ref_ctx_free(
     ecs_os_free(ctx);
 }
 
+static ecs_entity_t flecs_script_observer_create(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    ecs_observer_desc_t *desc)
+{
+    desc->entity = script ? ecs_new_w_pair(world, EcsChildOf, script) : 0;
+    ecs_entity_t observer = ecs_observer_init(world, desc);
+    if (!observer && desc->entity) {
+        ecs_delete(world, desc->entity);
+    }
+
+    return observer;
+}
+
 static ecs_entity_t flecs_script_ref_observer_init(
     ecs_world_t *world,
     ecs_entity_t script,
@@ -141063,8 +141078,6 @@ static ecs_entity_t flecs_script_ref_observer_init(
     uint64_t input,
     const char *name)
 {
-    ecs_entity_t prev_scope = ecs_set_scope(world, script);
-
     ecs_script_ref_ctx_t *ctx = ecs_os_malloc_t(ecs_script_ref_ctx_t);
     ctx->script = script;
     ctx->instance = instance;
@@ -141074,12 +141087,10 @@ static ecs_entity_t flecs_script_ref_observer_init(
     desc->ctx = ctx;
     desc->ctx_free = flecs_script_ref_ctx_free;
 
-    ecs_entity_t observer = ecs_observer_init(world, desc);
+    ecs_entity_t observer = flecs_script_observer_create(world, script, desc);
     if (!observer) {
         flecs_script_ref_ctx_free(ctx);
     }
-
-    ecs_set_scope(world, prev_scope);
 
     return observer;
 }
@@ -141305,9 +141316,7 @@ static ecs_entity_t flecs_script_ref_shared_acquire(
             desc.events[0] = EcsOnSet;
         }
 
-        ecs_entity_t prev_scope = ecs_set_scope(world, script);
-        observer = ecs_observer_init(world, &desc);
-        ecs_set_scope(world, prev_scope);
+        observer = flecs_script_observer_create(world, script, &desc);
 
         if (!observer) {
             flecs_script_ref_shared_free(shared);
@@ -141524,7 +141533,6 @@ static ecs_entity_t flecs_script_child_watch_acquire(
             .events = { EcsOnSet }
         }};
 
-        ecs_entity_t prev_scope = ecs_set_scope(world, script);
         int32_t i;
         for (i = 0; i < 3; i ++) {
             desc[i].query.flags = EcsQueryDontKeepAlive;
@@ -141532,12 +141540,12 @@ static ecs_entity_t flecs_script_child_watch_acquire(
             desc[i].ctx = watch;
             desc[i].ctx_free = flecs_script_child_watch_free;
             watch->observer_count ++;
-            watch->observers[i] = ecs_observer_init(world, &desc[i]);
+            watch->observers[i] = flecs_script_observer_create(
+                world, script, &desc[i]);
             if (!watch->observers[i]) {
                 watch->observer_count --;
             }
         }
-        ecs_set_scope(world, prev_scope);
 
         if (!watch->observers[0] || !watch->observers[1] ||
             !watch->observers[2])

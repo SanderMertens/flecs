@@ -3846,6 +3846,7 @@ void Reactivity_lookup_root_entity(void);
 void Reactivity_lookup_child_entity(void);
 void Reactivity_lookup_from_entity(void);
 void Reactivity_lookup_in_function(void);
+void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20352,6 +20353,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "lookup_in_function",
         Reactivity_lookup_in_function
+    },
+    {
+        "root_query_loop_not_reevaluated_by_own_observers",
+        Reactivity_root_query_loop_not_reevaluated_by_own_observers
     }
 };
 
@@ -25863,7 +25868,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        306,
+        307,
         Reactivity_testcases,
         1,
         Reactivity_params

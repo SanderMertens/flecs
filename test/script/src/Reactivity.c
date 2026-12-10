@@ -16687,3 +16687,64 @@ void Reactivity_lookup_in_function(void) {
 
     ecs_fini(world);
 }
+
+static int Reactivity_count_calls = 0;
+
+static void Reactivity_count_call(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    (void)argv;
+    Reactivity_count_calls ++;
+    *(int32_t*)result->ptr = 0;
+}
+
+void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void) {
+    ecs_world_t *world = ecs_init();
+
+    Reactivity_count_calls = 0;
+
+    ecs_function(world, {
+        .name = "count_call",
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Reactivity_count_call,
+        .reactive = true
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  query roots {"
+            LINE "    !(flecs.core.ChildOf, *), !flecs.script.ConstVar,"
+            LINE "    !flecs.script.MutVar, ?flecs.core.Prefab, ?flecs.core.Disabled"
+            LINE "  }"
+            LINE "  for k in roots {"
+            LINE "    const c = count_call()"
+            LINE "    if k.name() == \"a\" {"
+            LINE "      child {}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "a {}"
+            LINE "t { T: {} }"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_lookup(world, "t.child") != 0);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!(ChildOf, *), !flecs.script.ConstVar, "
+            "!flecs.script.MutVar, ?Prefab, ?Disabled"
+    });
+    test_assert(q != NULL);
+    int32_t roots = ecs_query_count(q).entities;
+    ecs_query_fini(q);
+
+    test_int(Reactivity_count_calls, roots);
+
+    ecs_fini(world);
+}
