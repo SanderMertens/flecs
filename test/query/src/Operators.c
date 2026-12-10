@@ -10594,3 +10594,46 @@ void Operators_or_inherited_and_self_column(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Operators_leading_not_w_match_disabled(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, RelA);
+    ECS_TAG(world, RelB);
+
+    ecs_entity_t e1 = ecs_new_w(world, RelA);
+    ecs_entity_t e2 = ecs_new_w(world, RelA);
+    ecs_add(world, e2, RelB);
+    ecs_entity_t e3 = ecs_new_w(world, RelA);
+    ecs_add_id(world, e3, EcsDisabled);
+    ecs_new_w(world, RelB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!RelB, RelA",
+        .cache_kind = cache_kind,
+        .flags = EcsQueryMatchDisabled
+    });
+
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(1, it.count);
+    test_uint(RelB, ecs_field_id(&it, 0));
+    test_uint(RelA, ecs_field_id(&it, 1));
+    test_bool(false, ecs_field_is_set(&it, 0));
+    test_bool(true, ecs_field_is_set(&it, 1));
+    test_uint(e1, it.entities[0]);
+    test_bool(true, ecs_query_next(&it));
+    test_uint(1, it.count);
+    test_uint(RelB, ecs_field_id(&it, 0));
+    test_uint(RelA, ecs_field_id(&it, 1));
+    test_bool(false, ecs_field_is_set(&it, 0));
+    test_bool(true, ecs_field_is_set(&it, 1));
+    test_uint(e3, it.entities[0]);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

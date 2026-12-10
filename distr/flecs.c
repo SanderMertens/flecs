@@ -83236,6 +83236,26 @@ static bool flecs_term_match_multiple(
         flecs_term_ref_match_multiple(&term->second);
 }
 
+static bool flecs_query_term_is_postponable_not(
+    ecs_term_t *term)
+{
+    if (term->oper != EcsNot || (term->flags_ & EcsTermIsScope)) {
+        return false;
+    }
+
+    if (!(term->src.id & EcsIsVariable) ||
+        ECS_TERM_REF_ID(&term->src) != EcsThis)
+    {
+        return false;
+    }
+
+    if ((term->src.id & EcsTraverseFlags) != EcsSelf) {
+        return false;
+    }
+
+    return !flecs_term_match_multiple(term);
+}
+
 static int flecs_query_insert_toggle(
     ecs_query_impl_t *impl,
     ecs_query_compile_ctx_t *ctx)
@@ -83620,7 +83640,9 @@ int flecs_query_compile(
      * optional if it uses a variable set in an optional term). */
     int32_t start_term = 0;
     for (; start_term < term_count; start_term ++) {
-        if (terms[start_term].oper != EcsOptional) {
+        if (terms[start_term].oper != EcsOptional &&
+            !flecs_query_term_is_postponable_not(&terms[start_term]))
+        {
             break;
         }
     }

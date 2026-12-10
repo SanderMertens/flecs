@@ -894,6 +894,7 @@ void Plan_up_w_custom_rel(void);
 void Plan_up_w_custom_rel_cached(void);
 void Plan_self_up_w_custom_rel(void);
 void Plan_self_up_w_custom_rel_cached(void);
+void Plan_leading_not_w_match_disabled(void);
 
 // Testsuite 'Variables'
 void Variables_setup(void);
@@ -1140,6 +1141,7 @@ void Variables_set_var_on_query_without_terms(void);
 void Operators_setup(void);
 void Operators_2_and_not(void);
 void Operators_2_and_not_component(void);
+void Operators_leading_not_w_match_disabled(void);
 void Operators_2_and_out_not(void);
 void Operators_2_and_out_not_component(void);
 void Operators_3_and_not_not(void);
@@ -6606,6 +6608,10 @@ bake_test_case Plan_testcases[] = {
     {
         "self_up_w_custom_rel_cached",
         Plan_self_up_w_custom_rel_cached
+    },
+    {
+        "leading_not_w_match_disabled",
+        Plan_leading_not_w_match_disabled
     }
 };
 
@@ -7572,6 +7578,10 @@ bake_test_case Operators_testcases[] = {
     {
         "2_and_not_component",
         Operators_2_and_not_component
+    },
+    {
+        "leading_not_w_match_disabled",
+        Operators_leading_not_w_match_disabled
     },
     {
         "2_and_out_not",
@@ -15417,7 +15427,7 @@ static bake_test_suite suites[] = {
         "Plan",
         NULL,
         NULL,
-        114,
+        115,
         Plan_testcases
     },
     {
@@ -15433,7 +15443,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        173,
+        174,
         Operators_testcases,
         1,
         Operators_params
