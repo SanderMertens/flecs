@@ -71098,6 +71098,8 @@ struct ecs_script_edits_t {
                         * a component, resolved once per edit session */
     bool scopes_init;
     int32_t seq;
+    int32_t width; /* Column a value that does not fit before it is written
+                    * with an element per line, 0 for one line */
 };
 
 static uint64_t flecs_script_edit_key_hash(
@@ -72706,6 +72708,17 @@ error:
     return NULL;
 }
 
+void ecs_script_edits_set_width(
+    ecs_script_edits_t *edits,
+    int32_t width)
+{
+    ecs_check(edits != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(width >= 0, ECS_INVALID_PARAMETER, NULL);
+    edits->width = width;
+error:
+    return;
+}
+
 void ecs_script_edits_free(
     ecs_script_edits_t *edits)
 {
@@ -72815,6 +72828,103 @@ static const char* flecs_script_edit_component_str(
     return result;
 }
 
+/* Append the text of a value so that its lines fit in width columns: an
+ * initializer that does not fit on the rest of its line gets an
+ * element per line, one indent step deeper than indent, and so on for the
+ * initializers in it. Text that already spans lines is kept as it is. */
+static void flecs_script_edit_wrap(
+    ecs_strbuf_t *buf,
+    const char *code,
+    const char *expr,
+    const char *end,
+    const char *indent,
+    int32_t column,
+    int32_t width)
+{
+    int32_t len = flecs_ito(int32_t, end - expr);
+    char open = len >= 2 ? expr[0] : 0;
+    char close = open == '{' ? '}' : open == '[' ? ']' : open == '(' ? ')' : 0;
+    flecs_script_edit_elem_t elem;
+    if ((column + len) <= width || !close ||
+        end[-1] != close || memchr(expr, '\n', flecs_itosize(len)) ||
+        !flecs_script_edit_next_elem(expr + 1, end - 1, &elem))
+    {
+        ecs_strbuf_appendstrn(buf, expr, len);
+        return;
+    }
+
+    char *child = flecs_script_edit_child_indent(code, indent);
+    int32_t child_len = ecs_os_strlen(child);
+    const char *cur = expr + 1;
+    bool first = true;
+    ecs_strbuf_appendch(buf, open);
+    while ((cur = flecs_script_edit_next_elem(cur, end - 1, &elem))) {
+        int32_t col = child_len;
+        if (!first) {
+            ecs_strbuf_appendch(buf, ',');
+        }
+
+        ecs_strbuf_appendch(buf, '\n');
+        ecs_strbuf_appendstr(buf, child);
+        if (elem.name) {
+            ecs_strbuf_appendstrn(buf, elem.name, elem.name_len);
+            ecs_strbuf_appendlit(buf, ": ");
+            col += elem.name_len + 2;
+        }
+
+        flecs_script_edit_wrap(buf, code, elem.expr, elem.expr_end, child,
+            col + 1, width);
+        first = false;
+    }
+
+    ecs_strbuf_appendch(buf, '\n');
+    ecs_strbuf_appendstr(buf, indent);
+    ecs_strbuf_appendch(buf, close);
+    ecs_os_free(child);
+}
+
+/* The text of a value wrapped by flecs_script_edit_wrap, or the text as it is
+ * when the edit set has no width. */
+static char* flecs_script_edit_wrapped(
+    const ecs_script_edits_t *edits,
+    char *text,
+    const char *indent,
+    int32_t column)
+{
+    if (!edits->width) {
+        return text;
+    }
+
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    flecs_script_edit_wrap(&buf, edits->script->code, text,
+        text + ecs_os_strlen(text), indent, column, edits->width);
+    ecs_os_free(text);
+    return ecs_strbuf_get(&buf);
+}
+
+/* The text of an expression written at a position in the code, wrapped when
+ * the value it goes into already spans lines: a value on one line is wrapped
+ * as a whole by flecs_script_edit_set_text. */
+static char* flecs_script_edit_wrapped_at(
+    const ecs_script_edits_t *edits,
+    const char *expr,
+    bool spans,
+    const char *at,
+    int32_t offset)
+{
+    char *text = ecs_os_strdup(expr);
+    if (!spans || !at) {
+        return text;
+    }
+
+    const char *code = edits->script->code;
+    char *indent = flecs_script_edit_indent_str(code, at);
+    text = flecs_script_edit_wrapped(edits, text, indent, offset +
+        flecs_ito(int32_t, at - flecs_script_edit_line_start(code, at)));
+    ecs_os_free(indent);
+    return text;
+}
+
 static int flecs_script_edit_set_text(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,
@@ -72858,6 +72968,12 @@ static int flecs_script_edit_set_text(
                 return -1;
             }
 
+            char *line_indent = flecs_script_edit_indent_str(code, value_pos);
+            text = flecs_script_edit_wrapped(edits, text, line_indent,
+                flecs_ito(int32_t, value_pos -
+                    flecs_script_edit_line_start(code, value_pos)));
+            ecs_os_free(line_indent);
+
             flecs_script_edit_add(edits, entity, component,
                 FlecsScriptEditValue,
                 flecs_ito(int32_t, value_pos - code),
@@ -72884,6 +73000,33 @@ static int flecs_script_edit_set_text(
         return -1;
     }
 
+    char *indent = flecs_script_edit_indent_str(code, node->node.pos);
+    char *child_indent = flecs_script_edit_child_indent(code, indent);
+    char *stmt_indent = NULL;
+    ecs_script_scope_t *scope = node->scope;
+    if (stmt && stmt->kind == EcsAstTag && stmt->pos && stmt->end) {
+        stmt_indent = flecs_script_edit_indent_str(code, stmt->pos);
+    } else if (scope && scope->open && scope->node.end) {
+        ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+        int32_t i, count = ecs_vec_count(&scope->stmts);
+        const char *anchor = scope->open + 1;
+        for (i = 0; i < count; i ++) {
+            if (stmts[i]->end && stmts[i]->end > anchor &&
+                stmts[i]->end <= scope->node.end - 1)
+            {
+                anchor = stmts[i]->end;
+                ecs_os_free(stmt_indent);
+                stmt_indent = flecs_script_edit_indent_str(
+                    code, stmts[i]->pos);
+            }
+        }
+    }
+
+    const char *value_indent = stmt_indent ? stmt_indent : child_indent;
+    value_str = flecs_script_edit_wrapped(edits, value_str, value_indent,
+        ecs_os_strlen(value_indent) + ecs_os_strlen(id_str) + 2);
+    ecs_os_free(stmt_indent);
+
     ecs_strbuf_t stmt_buf = ECS_STRBUF_INIT;
     ecs_strbuf_appendstr(&stmt_buf, id_str);
     ecs_strbuf_appendlit(&stmt_buf, ": ");
@@ -72896,13 +73039,11 @@ static int flecs_script_edit_set_text(
             flecs_ito(int32_t, stmt->pos - code),
             flecs_ito(int32_t, stmt->end - stmt->pos),
             stmt_str);
+        ecs_os_free(indent);
+        ecs_os_free(child_indent);
         return 0;
     }
 
-    char *indent = flecs_script_edit_indent_str(code, node->node.pos);
-    char *child_indent = flecs_script_edit_child_indent(code, indent);
-
-    ecs_script_scope_t *scope = node->scope;
     ecs_strbuf_t buf = ECS_STRBUF_INIT;
     int32_t offset, open_len = 0, close_len = 0;
 
@@ -73045,15 +73186,38 @@ int ecs_script_edits_set_member(
         return -1;
     }
 
+    bool spans = pos && end && memchr(pos, '\n', flecs_itosize(end - pos));
     if (!r) {
+        char *text = flecs_script_edit_wrapped_at(
+            edits, expr, spans, m.start, 0);
         ecs_strbuf_appendstrn(&buf, pos, flecs_ito(int32_t, m.start - pos));
-        ecs_strbuf_appendstr(&buf, expr);
+        ecs_strbuf_appendstr(&buf, text);
         ecs_strbuf_appendstrn(&buf, m.end, flecs_ito(int32_t, end - m.end));
+        ecs_os_free(text);
     } else {
         /* Write the part of the path that is missing as nested initializers */
         ecs_strbuf_t elem = ECS_STRBUF_INIT;
         const char *rest = m.rest;
-        int32_t depth = 0;
+        const char *at = NULL;
+        int32_t depth = 0, offset = 0;
+        if (m.replace) {
+            at = m.start;
+            offset = 1;
+        } else if (m.open && !m.last_end) {
+            at = m.open + 1;
+        } else if (m.open) {
+            const char *first = m.open + 1;
+            bool own_line = false;
+            while (first < m.last_end && isspace((unsigned char)first[0])) {
+                own_line = own_line || first[0] == '\n';
+                first ++;
+            }
+
+            at = own_line ? first : m.last_end;
+            offset = own_line ? 0 : 2;
+        }
+
+        int32_t prefix = 0;
         while (rest[0]) {
             const char *name_end = rest;
             while (name_end[0] && name_end[0] != '.') {
@@ -73063,15 +73227,20 @@ int ecs_script_edits_set_member(
             ecs_strbuf_appendstrn(&elem, rest,
                 flecs_ito(int32_t, name_end - rest));
             ecs_strbuf_appendlit(&elem, ": ");
+            prefix += flecs_ito(int32_t, name_end - rest) + 2;
             rest = name_end;
             if (rest[0] == '.') {
                 ecs_strbuf_appendlit(&elem, "{");
+                prefix ++;
                 depth ++;
                 rest ++;
             }
         }
 
-        ecs_strbuf_appendstr(&elem, expr);
+        char *text = flecs_script_edit_wrapped_at(
+            edits, expr, spans, at, offset + prefix);
+        ecs_strbuf_appendstr(&elem, text);
+        ecs_os_free(text);
         while (depth --) {
             ecs_strbuf_appendlit(&elem, "}");
         }
@@ -131999,12 +132168,14 @@ static void flecs_command_resources_fini(
 
 static ECS_CTOR(EcsScriptShell, ptr, {
     ecs_vec_init_t(NULL, &ptr->command_paths, ecs_entity_t, 0);
+    ptr->edit_width = 0;
 })
 
 static ECS_COPY(EcsScriptShell, dst, src, {
     ecs_vec_fini_t(NULL, &dst->command_paths, ecs_entity_t);
     dst->command_paths = ecs_vec_copy_t(
         NULL, &src->command_paths, ecs_entity_t);
+    dst->edit_width = src->edit_width;
 })
 
 static ECS_MOVE(EcsScriptShell, dst, src, {
@@ -133359,7 +133530,8 @@ void FlecsScriptShellImport(
         .entity = ecs_id(EcsScriptShell),
         .members = {
             { .name = "command_paths", .type = flecs_script_vector_type(
-                world, ecs_id(ecs_entity_t)) }
+                world, ecs_id(ecs_entity_t)) },
+            { .name = "edit_width", .type = ecs_id(ecs_i32_t) }
         }
     });
 
@@ -136362,6 +136534,19 @@ static void flecs_command_script_patch(
     ecs_os_free(new_code);
 }
 
+/* An edit set that writes values on lines as wide as the shell sets */
+static ecs_script_edits_t* flecs_command_edits_new(
+    const ecs_world_t *world,
+    ecs_script_t *script)
+{
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    const EcsScriptShell *shell = ecs_singleton_get(world, EcsScriptShell);
+    if (edits && shell) {
+        ecs_script_edits_set_width(edits, shell->edit_width);
+    }
+    return edits;
+}
+
 static char* flecs_command_edits_apply(
     const ecs_function_ctx_t *ctx,
     ecs_script_edits_t *edits,
@@ -136407,7 +136592,7 @@ static void flecs_command_script_set(
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, stmt, &src);
 
-    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    ecs_script_edits_t *edits = flecs_command_edits_new(ctx->world, s->script);
     int r = ecs_script_edits_set(edits, stmt, id, value.ptr);
     ecs_value_fini(world, &value);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
@@ -136457,7 +136642,7 @@ static void flecs_command_script_set_member(
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, stmt, &src);
 
-    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    ecs_script_edits_t *edits = flecs_command_edits_new(ctx->world, s->script);
     int r = ecs_script_edits_set_member(
         edits, stmt, id, member ? member : "", expr ? expr : "");
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
@@ -136509,7 +136694,7 @@ static void flecs_command_script_remove(
         return;
     }
 
-    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    ecs_script_edits_t *edits = flecs_command_edits_new(ctx->world, s->script);
     int r = ctx->ctx ? ecs_script_edits_delete(edits, e) :
         ecs_script_edits_remove(edits, stmt, id);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
