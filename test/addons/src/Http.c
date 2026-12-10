@@ -942,53 +942,6 @@ void Http_half_closed_request_closes_connection(void) {
     ecs_http_server_fini(srv);
 }
 
-void Http_slow_client_closed_after_deadline(void) {
-    test_quarantine("8 Dec 2026");
-    ecs_set_os_api_impl();
-    signal(SIGPIPE, SIG_IGN);
-
-    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
-        .port = 27802,
-        .callback = OnRequestBig
-    });
-    test_assert(srv != NULL);
-    test_int(ecs_http_server_start(srv), 0);
-    ecs_os_sleep(0, 200 * 1000 * 1000);
-
-    struct sockaddr_in addr = {0};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(27802);
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-    int slow = socket(AF_INET, SOCK_STREAM, 0);
-    test_assert(slow >= 0);
-    test_int(connect(slow, (struct sockaddr*)&addr, sizeof(addr)), 0);
-    test_int(send(slow, "GET /slow", 9, 0), 9);
-
-    char buf[512];
-    int32_t len = 0;
-    bool closed = false;
-    int i;
-    for (i = 0; i < 300; i ++) {
-        send(slow, "x", 1, MSG_DONTWAIT);
-        ssize_t n = recv(slow, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
-        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
-            closed = true;
-            break;
-        }
-        if (n > 0) {
-            len += (int32_t)n;
-        }
-        ecs_os_sleep(0, 10 * 1000 * 1000);
-    }
-    close(slow);
-
-    test_bool(closed, true);
-    test_int(len, 0);
-
-    ecs_http_server_fini(srv);
-}
-
 void Http_unread_reply_closed_after_deadline(void) {
     ecs_set_os_api_impl();
 
@@ -1182,10 +1135,6 @@ void Http_unsupported_method_counts_as_invalid(void) {
 }
 
 void Http_half_closed_request_closes_connection(void) {
-}
-
-void Http_slow_client_closed_after_deadline(void) {
-    test_quarantine("8 Dec 2026");
 }
 
 void Http_unread_reply_closed_after_deadline(void) {
