@@ -92624,9 +92624,11 @@ static ecs_trav_up_t* flecs_trav_table_up(
         return up;
     }
 
+    /* Mark the entry as ready before walking it, so that a cycle in the
+     * traversal relationship reads it as "not found" instead of recursing. */
+    up->ready = true;
     flecs_trav_table_up_w(ctx, a, cache, world, src, with, rel, cr_with,
         cr_trav, up);
-    up->ready = true;
     return up;
 }
 
