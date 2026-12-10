@@ -236,7 +236,7 @@ static ecs_map_val_t* flecs_map_add(
     ecs_map_val_t *v = flecs_map_bucket_add(map->allocator, bucket, key);
 
 #ifdef FLECS_DEBUG
-    ecs_os_linc(&map->change_count);
+    map->change_count ++;
 #endif
 
     return v;
@@ -297,7 +297,7 @@ ecs_map_val_t ecs_map_remove(
 {
 #ifdef FLECS_DEBUG
     if (map->last_iterated != key) {
-        ecs_os_linc(&map->change_count);
+        map->change_count ++;
     }
 #endif    
     return flecs_map_bucket_remove(map, flecs_map_get_bucket(map, key), key);
@@ -338,7 +338,7 @@ void ecs_map_clear(
     flecs_map_rehash(map, 2);
 
 #ifdef FLECS_DEBUG
-    ecs_os_linc(&map->change_count);
+    map->change_count ++;
 #endif
 }
 
