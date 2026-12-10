@@ -1407,3 +1407,77 @@ void Query_nested_braces(void) {
 
     ecs_fini(world);
 }
+
+void Query_for_member_value_term(void) {
+    typedef struct {
+        ecs_entity_t e;
+    } Step;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Step) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Step" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "tgt" });
+    ecs_entity_t other = ecs_entity(world, { .name = "other" });
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set(world, a, Step, {tgt});
+    ecs_set(world, b, Step, {other});
+
+    const char *expr =
+    HEAD "query q { (Step.e, tgt) }"
+    LINE "for e in q {"
+    LINE "  \"m_{e.name()}\" {}"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    test_assert(ecs_lookup(world, "m_a") != 0);
+    test_assert(ecs_lookup(world, "m_b") == 0);
+
+    ecs_fini(world);
+}
+
+void Query_for_member_value_term_and_component(void) {
+    typedef struct {
+        int32_t x;
+        ecs_entity_t e;
+    } Step;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Step) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Step" }),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)},
+            {"e", ecs_id(ecs_entity_t)}
+        },
+        .create_member_entities = true
+    });
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "tgt" });
+    ecs_entity_t other = ecs_entity(world, { .name = "other" });
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set(world, a, Step, {10, tgt});
+    ecs_set(world, b, Step, {20, other});
+
+    const char *expr =
+    HEAD "query q { (Step.e, tgt), Step }"
+    LINE "for (e, s) in q {"
+    LINE "  \"m_{e.name()}_{s.x}\" {}"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    test_assert(ecs_lookup(world, "m_a_10") != 0);
+    test_assert(ecs_lookup(world, "m_b_20") == 0);
+
+    ecs_fini(world);
+}

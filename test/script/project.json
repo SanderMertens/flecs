@@ -3629,7 +3629,9 @@
                 "reactive_bind_src",
                 "reactive_bind_first",
                 "comments_and_strings",
-                "nested_braces"
+                "nested_braces",
+                "for_member_value_term",
+                "for_member_value_term_and_component"
             ]
         }, {
             "id": "Reactivity",

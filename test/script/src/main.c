@@ -3533,6 +3533,8 @@ void Query_reactive_bind_src(void);
 void Query_reactive_bind_first(void);
 void Query_comments_and_strings(void);
 void Query_nested_braces(void);
+void Query_for_member_value_term(void);
+void Query_for_member_value_term_and_component(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
@@ -19101,6 +19103,14 @@ bake_test_case Query_testcases[] = {
     {
         "nested_braces",
         Query_nested_braces
+    },
+    {
+        "for_member_value_term",
+        Query_for_member_value_term
+    },
+    {
+        "for_member_value_term_and_component",
+        Query_for_member_value_term_and_component
     }
 };
 
@@ -25814,7 +25824,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        52,
+        54,
         Query_testcases,
         1,
         Query_params

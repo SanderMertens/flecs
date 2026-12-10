@@ -205,9 +205,16 @@ int32_t flecs_script_query_data_fields(
     const ecs_query_t *query,
     int8_t *fields)
 {
-    int32_t f, count = 0;
+    ecs_termset_t data_fields = query->data_fields;
+    int32_t t, f, count = 0;
+    for (t = 0; t < query->term_count; t ++) {
+        if (query->terms[t].flags_ & EcsTermIsMember) {
+            data_fields &= (ecs_termset_t)~(1llu << query->terms[t].field_index);
+        }
+    }
+
     for (f = 0; f < query->field_count; f ++) {
-        if (query->data_fields & ((ecs_termset_t)1 << f)) {
+        if (data_fields & ((ecs_termset_t)1 << f)) {
             if (fields) {
                 fields[count] = flecs_ito(int8_t, f);
             }
