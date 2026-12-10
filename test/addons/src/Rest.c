@@ -2816,8 +2816,6 @@ static void Rest_add_tag_on_set(ecs_iter_t *it) {
 }
 
 void Rest_request_commands_nested_sync(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Position);
