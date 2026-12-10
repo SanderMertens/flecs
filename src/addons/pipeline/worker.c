@@ -9,6 +9,18 @@
 #ifdef FLECS_PIPELINE
 #include "pipeline.h"
 
+/* Wait (with sync_mutex locked) until main thread signals workers. Loop on
+ * the signal count, as a condition variable can wake up spuriously. */
+static void flecs_worker_wait(
+    ecs_world_t* world)
+{
+    uint32_t signal_count = world->worker_signal_count;
+    while (signal_count == world->worker_signal_count) {
+        ecs_os_cond_wait(world->worker_cond, world->sync_mutex);
+    }
+    ecs_os_mutex_unlock(world->sync_mutex);
+}
+
 /* Synchronize workers */
 static void flecs_sync_worker(
     ecs_world_t* world)
@@ -25,9 +37,7 @@ static void flecs_sync_worker(
         ecs_os_cond_signal(world->sync_cond);
     }
 
-    /* Wait until main thread signals that thread can continue */
-    ecs_os_cond_wait(world->worker_cond, world->sync_mutex);
-    ecs_os_mutex_unlock(world->sync_mutex);
+    flecs_worker_wait(world);
 }
 
 /* Worker thread */
@@ -44,12 +54,7 @@ static void* flecs_worker(void *arg) {
      * workers are ready */
     ecs_os_mutex_lock(world->sync_mutex);
     world->workers_running ++;
-
-    if (!(world->flags & EcsWorldQuitWorkers)) {
-        ecs_os_cond_wait(world->worker_cond, world->sync_mutex);
-    }
-
-    ecs_os_mutex_unlock(world->sync_mutex);
+    flecs_worker_wait(world);
 
     while (!(world->flags & EcsWorldQuitWorkers)) {
         ecs_entity_t old_scope = ecs_set_scope((ecs_world_t*)stage, 0);
@@ -148,13 +153,9 @@ void flecs_wait_for_sync(
     ecs_dbg_3("#[bold]pipeline: waiting for worker sync");
 
     ecs_os_mutex_lock(world->sync_mutex);
-    if (world->workers_waiting != (stage_count - 1)) {
+    while (world->workers_waiting != (stage_count - 1)) {
         ecs_os_cond_wait(world->sync_cond, world->sync_mutex);
     }
-
-    /* We shouldn't have been signalled unless all workers are waiting on sync */
-    ecs_assert(world->workers_waiting == (stage_count - 1), 
-        ECS_INTERNAL_ERROR, NULL);
 
     world->workers_waiting = 0;
     ecs_os_mutex_unlock(world->sync_mutex);
@@ -173,6 +174,7 @@ void flecs_signal_workers(
 
     ecs_dbg_3("#[bold]pipeline: signal workers");
     ecs_os_mutex_lock(world->sync_mutex);
+    world->worker_signal_count ++;
     ecs_os_cond_broadcast(world->worker_cond);
     ecs_os_mutex_unlock(world->sync_mutex);
 }

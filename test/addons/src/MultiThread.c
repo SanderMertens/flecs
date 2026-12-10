@@ -1441,8 +1441,6 @@ static void spurious_cond_wait(ecs_os_cond_t cond, ecs_os_mutex_t mutex) {
 }
 
 void MultiThread_spurious_cond_wakeup(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_get_api();
     os_api.cond_wait_ = spurious_cond_wait;
