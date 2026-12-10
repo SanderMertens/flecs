@@ -3490,10 +3490,15 @@ static int flecs_expr_function_visit_type(
 try_function:
     if (!is_method) {
         flecs_script_symbol_t symbol;
-        if (flecs_script_symbol_lookup(script, desc, 0,
-            node->function_name, FlecsScriptLookupEntity, &symbol) ||
-            !symbol.entity)
-        {
+        int lookup_result = flecs_script_symbol_lookup(script, desc, 0,
+            node->function_name,
+            FlecsScriptLookupEntity | FlecsScriptLookupCallable, &symbol);
+        if (lookup_result || !symbol.entity) {
+            lookup_result = flecs_script_symbol_lookup(script, desc, 0,
+                node->function_name, FlecsScriptLookupEntity, &symbol);
+        }
+
+        if (lookup_result || !symbol.entity) {
             if (!flecs_expr_skip_unknown_unresolved_ref(script, desc,
                 (ecs_expr_node_t*)node, node->function_name,
                 FlecsScriptUnresolvedEntity))

@@ -67,7 +67,8 @@ typedef enum flecs_script_lookup_kind_t {
     FlecsScriptLookupEntity = 1,
     FlecsScriptLookupVariable = 2,
     FlecsScriptLookupAll = 3,
-    FlecsScriptLookupDynamic = 4
+    FlecsScriptLookupDynamic = 4,
+    FlecsScriptLookupCallable = 8
 } flecs_script_lookup_kind_t;
 
 typedef enum flecs_script_unresolved_kind_t {

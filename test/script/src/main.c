@@ -1583,6 +1583,8 @@ void Function_error_fails_script(void);
 void Function_error_in_script_function(void);
 void Function_error_skips_rest_of_function(void);
 void Function_error_call_after_error(void);
+void Function_function_not_shadowed_by_root_entity(void);
+void Function_function_not_shadowed_by_parent_scope_entity(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -11392,6 +11394,14 @@ bake_test_case Function_testcases[] = {
     {
         "error_call_after_error",
         Function_error_call_after_error
+    },
+    {
+        "function_not_shadowed_by_root_entity",
+        Function_function_not_shadowed_by_root_entity
+    },
+    {
+        "function_not_shadowed_by_parent_scope_entity",
+        Function_function_not_shadowed_by_parent_scope_entity
     }
 };
 
@@ -25611,7 +25621,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        138,
+        140,
         Function_testcases,
         1,
         Function_params

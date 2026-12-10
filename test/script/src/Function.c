@@ -3816,3 +3816,90 @@ void Function_error_call_after_error(void) {
     ecs_script_free(s);
     ecs_fini(world);
 }
+
+static void Function_twice(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    *(int32_t*)result->ptr = *(int32_t*)argv[0].ptr * 2;
+}
+
+void Function_function_not_shadowed_by_root_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_function(world, {
+        .name = "twice",
+        .parent = ecs_entity(world, { .name = "lib" }),
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{ .name = "a", .type = ecs_id(ecs_i32_t) }},
+        .callback = Function_twice
+    });
+
+    ecs_entity(world, { .name = "twice" });
+
+    const char *expr =
+    HEAD "module game"
+    LINE "using lib"
+    LINE "Foo { Position: {twice(2), twice(5)} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "game.Foo");
+    test_assert(foo != 0);
+    const Position *p = ecs_get(world, foo, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 4);
+    test_int(p->y, 10);
+
+    ecs_fini(world);
+}
+
+void Function_function_not_shadowed_by_parent_scope_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_function(world, {
+        .name = "twice",
+        .parent = ecs_entity(world, { .name = "lib" }),
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{ .name = "a", .type = ecs_id(ecs_i32_t) }},
+        .callback = Function_twice
+    });
+
+    ecs_entity(world, { .name = "game.twice" });
+
+    const char *expr =
+    HEAD "module game.ui"
+    LINE "using lib"
+    LINE "Foo { Position: {twice(2), twice(5)} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "game.ui.Foo");
+    test_assert(foo != 0);
+    const Position *p = ecs_get(world, foo, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 4);
+    test_int(p->y, 10);
+
+    ecs_fini(world);
+}
