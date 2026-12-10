@@ -820,6 +820,7 @@ void NonFragmentingChildOf_convert_storage_keeps_membership(void);
 void NonFragmentingChildOf_defer_convert_storage_keeps_membership(void);
 void NonFragmentingChildOf_convert_storage_reparents(void);
 void NonFragmentingChildOf_defer_convert_storage_reparents(void);
+void NonFragmentingChildOf_defer_add_childof_then_set_parent_to_prev_parent(void);
 void NonFragmentingChildOf_remove_all_childof_preserves_prefabs(void);
 void NonFragmentingChildOf_remove_all_target_preserves_prefabs(void);
 void NonFragmentingChildOf_delete_with_childof_preserves_prefabs(void);
@@ -1336,6 +1337,7 @@ void OrderedChildren_clone_child_delete_parent(void);
 void OrderedChildren_clone_child_fini(void);
 void OrderedChildren_clone_child_w_parent_component_sibling_remove_parent(void);
 void OrderedChildren_add_ordered_children_after_prefab_w_children(void);
+void OrderedChildren_defer_reparent_then_remove_childof(void);
 
 // Testsuite 'Has'
 void Has_1_of_1(void);
@@ -7080,6 +7082,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_defer_convert_storage_reparents
     },
     {
+        "defer_add_childof_then_set_parent_to_prev_parent",
+        NonFragmentingChildOf_defer_add_childof_then_set_parent_to_prev_parent
+    },
+    {
         "remove_all_childof_preserves_prefabs",
         NonFragmentingChildOf_remove_all_childof_preserves_prefabs
     },
@@ -9128,6 +9134,10 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "add_ordered_children_after_prefab_w_children",
         OrderedChildren_add_ordered_children_after_prefab_w_children
+    },
+    {
+        "defer_reparent_then_remove_childof",
+        OrderedChildren_defer_reparent_then_remove_childof
     }
 };
 
@@ -19302,7 +19312,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        340,
+        341,
         NonFragmentingChildOf_testcases
     },
     {
@@ -19316,7 +19326,7 @@ static bake_test_suite suites[] = {
         "OrderedChildren",
         NULL,
         NULL,
-        55,
+        56,
         OrderedChildren_testcases
     },
     {
