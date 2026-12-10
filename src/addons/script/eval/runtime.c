@@ -29,6 +29,7 @@ ecs_script_runtime_t* flecs_script_runtime_new_shared(
     ecs_vec_init_t(r->allocator, &r->with, ecs_script_with_value_t, 0);
     ecs_vec_init_t(r->allocator, &r->annot, ecs_script_annot_t*, 0);
     ecs_vec_init_t(r->allocator, &r->pending_resolves, ecs_entity_t, 0);
+    ecs_vec_init_t(r->allocator, &r->updating, ecs_entity_t, 0);
     ecs_vec_init_t(r->allocator, &r->deleted_scripts, ecs_entity_t, 0);
     ecs_vec_init_t(r->allocator, &r->missing_component_refs,
         ecs_script_unresolved_component_ref_t, 0);
@@ -92,6 +93,7 @@ void ecs_script_runtime_free(
     }
 
     ecs_vec_fini_t(r->allocator, &r->pending_resolves, ecs_entity_t);
+    ecs_vec_fini_t(r->allocator, &r->updating, ecs_entity_t);
     ecs_vec_fini_t(r->allocator, &r->deleted_scripts, ecs_entity_t);
     ecs_vec_fini_t(r->allocator, &r->missing_component_refs,
         ecs_script_unresolved_component_ref_t);

@@ -94,6 +94,7 @@ struct ecs_script_runtime_t {
     int32_t fn_depth;
 
     int32_t update_depth;
+    ecs_vec_t updating;
     bool resolving;
     bool error;
 

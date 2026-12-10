@@ -40,6 +40,7 @@ typedef struct ecs_script_pending_t {
     int32_t depth;
     int32_t prev;
     bool instantiate;
+    bool reactive;
 } ecs_script_pending_t;
 
 ecs_script_ref_t* flecs_script_ref_ensure(

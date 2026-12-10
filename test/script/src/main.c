@@ -3885,6 +3885,7 @@ void Reactivity_for_entity_vector_null_element_uses_index(void);
 void Reactivity_for_vector_insert_keys_by_index(void);
 void Reactivity_for_struct_w_entity_vector_insert_keys_by_index(void);
 void Reactivity_template_for_entity_vector_insert_keeps_items(void);
+void Reactivity_template_of_other_script_runs_once_per_update(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20576,6 +20577,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "template_for_entity_vector_insert_keeps_items",
         Reactivity_template_for_entity_vector_insert_keeps_items
+    },
+    {
+        "template_of_other_script_runs_once_per_update",
+        Reactivity_template_of_other_script_runs_once_per_update
     }
 };
 
@@ -26203,7 +26208,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        321,
+        322,
         Reactivity_testcases,
         1,
         Reactivity_params

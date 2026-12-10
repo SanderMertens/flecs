@@ -837,6 +837,8 @@ static int flecs_script_update_impl(
     ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
     if (!instance) {
         runtime->update_depth ++;
+        ecs_vec_append_t(runtime->allocator, &runtime->updating,
+            ecs_entity_t)[0] = e;
         if (!reset) {
             flecs_script_mut_vars_save(world, e);
         }
@@ -947,6 +949,10 @@ done_deleted:
         flecs_script_mut_vars_release(world, e);
     }
 
+    if (!instance) {
+        ecs_vec_remove_last(&runtime->updating);
+    }
+
     if (!instance && !--runtime->update_depth && !runtime->include_depth) {
         flecs_script_run_pending_resolves(world);
     }
@@ -954,6 +960,12 @@ done_deleted:
 done:
     if (!instance && ecs_is_alive(world, e) && ecs_has(world, e, EcsScript)) {
         ecs_modified(world, e, EcsScript);
+    }
+
+    if (!instance && !world->flush_depth && !ecs_vec_count(
+        &flecs_script_runtime_get(world)->updating))
+    {
+        flecs_script_flush_pending(world);
     }
 
     ecs_vec_fini_t(NULL, &prev_includes, ecs_entity_t);

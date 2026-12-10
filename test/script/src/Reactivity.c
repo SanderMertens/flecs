@@ -17821,3 +17821,76 @@ void Reactivity_template_for_entity_vector_insert_keeps_items(void) {
     ecs_vec_fini_t(NULL, &items, ecs_entity_t);
     ecs_fini(world);
 }
+
+static int32_t reactivity_count_tag_calls = 0;
+
+static void reactivity_count_tag(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)argv;
+    ecs_entity_t tag = (ecs_entity_t)(uintptr_t)ctx->ctx;
+    reactivity_count_tag_calls ++;
+    ecs_function_read_query(ctx, "Tag");
+    *(ecs_f32_t*)result->ptr = (ecs_f32_t)ecs_count_id(ctx->world, tag);
+}
+
+void Reactivity_template_of_other_script_runs_once_per_update(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_function(world, {
+        .name = "count_tag",
+        .return_type = ecs_id(ecs_f32_t),
+        .callback = reactivity_count_tag,
+        .ctx = (void*)(uintptr_t)tag,
+        .reactive = true
+    });
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "ui" }),
+        .code =
+            HEAD "template Watch {"
+            LINE "  Mass: {count_tag()}"
+            LINE "}"
+            LINE "Watch watch()"
+    }) != 0);
+
+    ecs_entity_t watch = ecs_lookup(world, "watch");
+    test_assert(watch != 0);
+    test_int(((const Mass*)ecs_get_id(world, watch, mass))->value, 0);
+
+    ecs_entity_t scene = ecs_entity(world, { .name = "scene" });
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = scene, .code = "" }) == scene);
+
+    const int32_t count = 100;
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_strbuf_append(&buf, "e_%d { Tag }\n", i);
+    }
+
+    char *code = ecs_strbuf_get(&buf);
+    int32_t calls = reactivity_count_tag_calls;
+    test_int(ecs_script_update(world, scene, 0, code), 0);
+    test_int(reactivity_count_tag_calls - calls, 1);
+    test_int(((const Mass*)ecs_get_id(world, watch, mass))->value, count);
+
+    calls = reactivity_count_tag_calls;
+    test_int(ecs_script_update(world, scene, 0, ""), 0);
+    test_int(reactivity_count_tag_calls - calls, 1);
+    test_int(((const Mass*)ecs_get_id(world, watch, mass))->value, 0);
+
+    ecs_os_free(code);
+    ecs_fini(world);
+}
