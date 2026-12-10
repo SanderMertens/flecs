@@ -2122,22 +2122,8 @@ static bool flecs_script_type_function_exists(
         return false;
     }
 
-    if (ecs_has(world, existing, EcsScriptMethod)) {
-        return true;
-    }
-
-    const EcsScriptFunction *f = ecs_get(world, existing, EcsScriptFunction);
-    if (!f) {
-        return false;
-    }
-
-    if (f->binding_ctx_free != flecs_script_user_function_ctx_free) {
-        return true;
-    }
-
-    const ecs_script_user_function_t *uf = f->binding_ctx;
-    ecs_entity_t owner = flecs_script_impl(uf->script)->entity;
-    return !owner || ecs_is_alive(world, owner);
+    return ecs_has(world, existing, EcsScriptFunction) ||
+        ecs_has(world, existing, EcsScriptMethod);
 }
 
 static int flecs_script_type_function(

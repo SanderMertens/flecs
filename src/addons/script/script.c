@@ -717,6 +717,15 @@ static int flecs_script_update_impl(
         ecs_script_clear(world, e, instance);
     }
 
+    if (!ecs_is_alive(world, e)) {
+        if (plan) {
+            flecs_script_reconcile_end(plan, false);
+        }
+
+        result = -1;
+        goto done_deleted;
+    }
+
 #ifdef FLECS_DEBUG
     if (!plan) {
         ecs_iter_t it = ecs_each_pair_t(world, EcsScript, e);
@@ -776,6 +785,7 @@ static int flecs_script_update_impl(
 done_free:
     ecs_script_free(parsed);
 
+done_deleted:
     if (!instance) {
         flecs_script_mut_vars_release(world, e);
     }
@@ -1070,6 +1080,7 @@ void FlecsScriptImport(
 
     ecs_add_id(world, ecs_id(EcsScript), EcsPairIsTag);
     ecs_add_pair(world, ecs_id(EcsScript), EcsOnInstantiate, EcsDontInherit);
+    ecs_add_pair(world, ecs_id(EcsScript), EcsOnDeleteTarget, EcsDelete);
 
     flecs_script_refs_import(world);
     flecs_script_template_import(world);

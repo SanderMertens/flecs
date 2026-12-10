@@ -1248,19 +1248,27 @@ void Reload_deleted_script_keeps_dependents(void) {
     test_assert(window != 0);
     test_assert(screen != 0);
 
+    ecs_log_set_level(-4);
     ecs_delete(world, stage);
+    ecs_log_set_level(-1);
 
-    test_assert(ecs_is_alive(world, window));
-    test_assert(ecs_lookup(world, "screen") == screen);
-    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
-    test_assert(r != NULL);
-    test_uint(r->target, window);
+    test_assert(!ecs_is_alive(world, window));
+    test_assert(ecs_is_alive(world, hud));
+
+    stage = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "stage_script" }),
+        .code = "window {}\n"
+    });
+    test_assert(stage != 0);
+
+    window = ecs_lookup(world, "window");
+    test_assert(window != 0);
 
     test_int(0, ecs_script_reload(world, hud,
         "screen { ReloadRef: {target: window} }\n"));
     screen = ecs_lookup(world, "screen");
     test_assert(screen != 0);
-    r = ecs_get(world, screen, ReloadRef);
+    const ReloadRef *r = ecs_get(world, screen, ReloadRef);
     test_assert(r != NULL);
     test_uint(r->target, window);
 
@@ -1591,7 +1599,7 @@ void Reload_redefine_function_of_deleted_script(void) {
     ecs_fini(world);
 }
 
-void Reload_function_of_deleted_script_stays_callable(void) {
+void Reload_function_of_deleted_script_is_deleted(void) {
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Position);
@@ -1609,24 +1617,23 @@ void Reload_function_of_deleted_script_stays_callable(void) {
         .code = "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
     });
     test_assert(lib != 0);
+    test_assert(ecs_lookup(world, "scale") != 0);
 
     ecs_delete(world, lib);
+    test_assert(ecs_lookup(world, "scale") == 0);
 
+    ecs_log_set_level(-4);
     ecs_entity_t scene = ecs_script(world, {
         .entity = ecs_entity(world, { .name = "scene_script" }),
         .code = "e { Position: {x: scale(3), y: 0} }\n"
     });
-    test_assert(scene != 0);
+    ecs_log_set_level(-1);
 
-    const EcsScript *s = ecs_get(world, scene, EcsScript);
-    test_assert(s != NULL);
-    test_assert(s->error == NULL);
-
-    ecs_entity_t e = ecs_lookup(world, "e");
-    test_assert(e != 0);
-    const Position *p = ecs_get(world, e, Position);
-    test_assert(p != NULL);
-    test_int(p->x, 6);
+    if (scene) {
+        const EcsScript *s = ecs_get(world, scene, EcsScript);
+        test_assert(s != NULL);
+        test_assert(s->error != NULL);
+    }
 
     ecs_fini(world);
 }
@@ -1766,6 +1773,94 @@ void Reload_redefine_template_of_deleted_script(void) {
     const Position *p = ecs_get(world, top, Position);
     test_assert(p != NULL);
     test_int(p->x, 15);
+
+    ecs_fini(world);
+}
+
+void Reload_delete_script_deletes_its_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "overlay" });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "script", .parent = parent }),
+        .code =
+            "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
+            "template Tower {\n"
+            "  prop height: f32 = 1\n"
+            "  top { Position: {x: height, y: 0} }\n"
+            "}\n"
+            "tower { Tower: {height: 5} }\n"
+            "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    test_assert(lib != 0);
+
+    ecs_entity_t fn = ecs_lookup(world, "scale");
+    ecs_entity_t tmpl = ecs_lookup(world, "Tower");
+    ecs_entity_t tower = ecs_lookup(world, "tower");
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(fn != 0);
+    test_assert(tmpl != 0);
+    test_assert(tower != 0);
+    test_assert(top != 0);
+    test_assert(e != 0);
+
+    ecs_delete(world, parent);
+
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, lib));
+    test_assert(!ecs_is_alive(world, fn));
+    test_assert(!ecs_is_alive(world, tmpl));
+    test_assert(!ecs_is_alive(world, tower));
+    test_assert(!ecs_is_alive(world, top));
+    test_assert(!ecs_is_alive(world, e));
+
+    parent = ecs_entity(world, { .name = "overlay" });
+    lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "script", .parent = parent }),
+        .code = "fn scale(v: f32) -> f32 {\n  v * 4\n}\n"
+            "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    test_assert(lib != 0);
+    test_assert(ecs_get(world, lib, EcsScript)->error == NULL);
+    e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_int(ecs_get(world, e, Position)->x, 12);
+
+    ecs_fini(world);
+}
+
+void Reload_update_deletes_own_script_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "x" }),
+        .code = "y {}\n"
+    });
+    test_assert(x != 0);
+
+    ecs_entity_t y = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "y" }),
+        .code = "x {}\n"
+    });
+    test_assert(y != 0);
+    test_assert(ecs_has_pair(world, y, ecs_id(EcsScript), x));
+    test_assert(ecs_has_pair(world, x, ecs_id(EcsScript), y));
+
+    test_assert(ecs_script_update(world, y, 0, "") != 0);
+    test_assert(!ecs_is_alive(world, x));
+    test_assert(!ecs_is_alive(world, y));
 
     ecs_fini(world);
 }

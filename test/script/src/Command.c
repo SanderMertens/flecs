@@ -3119,21 +3119,21 @@ void Command_script_diff_patch_roundtrip(void) {
         LINE;
 
     ecs_entity_t a = ecs_script(world, {
-        .entity = ecs_entity(world, { .name = "a" }),
+        .entity = ecs_entity(world, { .name = "script_a" }),
         .code = original
     });
     ecs_script_update(world, a, 0, changed);
 
     ecs_entity_t b = ecs_script(world, {
-        .entity = ecs_entity(world, { .name = "b" }),
+        .entity = ecs_entity(world, { .name = "script_b" }),
         .code = original
     });
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_diff a");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_diff script_a");
     test_int(ecs_vec_count(&r.errors), 0);
-    char *cmd = flecs_asprintf("script_patch b ```%s```",
+    char *cmd = flecs_asprintf("script_patch script_b ```%s```",
         *(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     ecs_shell_result_fini(world, &r);
 

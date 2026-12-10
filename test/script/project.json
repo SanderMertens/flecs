@@ -4757,10 +4757,12 @@
                 "failed_dependent_evaluated_once_after_fix",
                 "recreate_deleted_script_w_function",
                 "redefine_function_of_deleted_script",
-                "function_of_deleted_script_stays_callable",
+                "function_of_deleted_script_is_deleted",
                 "redefine_function_of_other_script",
                 "recreate_deleted_script_w_template",
-                "redefine_template_of_deleted_script"
+                "redefine_template_of_deleted_script",
+                "delete_script_deletes_its_entities",
+                "update_deletes_own_script_entity"
             ]
         },{
             "id": "Tokenize",
