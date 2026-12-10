@@ -3785,7 +3785,8 @@
                 "discard_set_name_cmd_during_fini",
                 "merge_cmds_for_deleted_component",
                 "merge_event_cmd_for_deleted_event_type",
-                "discard_event_cmd_for_deleted_event_type"
+                "discard_event_cmd_for_deleted_event_type",
+                "merge_cmds_for_deleted_component_w_dtor"
             ]
         }, {
             "id": "SingleThreadStaging",

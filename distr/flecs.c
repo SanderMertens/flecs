@@ -3080,6 +3080,7 @@ typedef enum ecs_cmd_kind_t {
 typedef struct ecs_cmd_1_t {
     void *value;                     /* Component value (used by set / ensure) */
     ecs_size_t size;                 /* Size of value */
+    const ecs_type_info_t *ti;       /* Type of value, claimed while alive */
     bool clone_value;                /* Clone entity with value (used for clone) */ 
     bool force_delete;               /* Delete prefab tables (used for delete_with) */
 } ecs_cmd_1_t;
@@ -5816,11 +5817,33 @@ static ecs_cmd_t* flecs_cmd_new(
     ecs_cmd_t *cmd = ecs_vec_append_t(&stage->allocator, &stage->cmd->queue, 
         ecs_cmd_t);
     cmd->is._1.value = NULL;
+    cmd->is._1.ti = NULL;
     cmd->id = 0;
     cmd->next_for_entity = 0;
     cmd->entry = NULL;
     cmd->system = stage->system;
     return cmd;
+}
+
+static void* flecs_cmd_value_new(
+    ecs_stage_t *stage,
+    ecs_cmd_t *cmd,
+    const ecs_type_info_t *ti)
+{
+    flecs_type_info_claim(cmd->is._1.ti = ti);
+    cmd->is._1.size = ti->size;
+    return cmd->is._1.value = flecs_stack_alloc(
+        &stage->cmd->stack, ti->size, ti->alignment);
+}
+
+static void flecs_cmd_value_free(
+    ecs_cmd_t *cmd)
+{
+    flecs_stack_free(cmd->is._1.value, cmd->is._1.size);
+    cmd->is._1.value = NULL;
+    if (cmd->is._1.ti) {
+        flecs_type_info_release(cmd->is._1.ti);
+    }
 }
 
 static ecs_cmd_t* flecs_cmd_new_batched(
@@ -6255,16 +6278,11 @@ void* flecs_defer_emplace(
     cmd->id = id;
 
     const ecs_type_info_t *ti = ptr.ti;
-    size = ti->size;
 
     void *cmd_value = ptr.ptr;
     if (!ptr.ptr) {
-        ecs_stack_t *stack = &stage->cmd->stack;
-        cmd_value = flecs_stack_alloc(stack, size, ti->alignment);
-
+        cmd_value = flecs_cmd_value_new(stage, cmd, ti);
         cmd->kind = EcsCmdEmplace;
-        cmd->is._1.size = size;
-        cmd->is._1.value = cmd_value;
         if (is_new) *is_new = true;
     } else {
         cmd->kind = EcsCmdAdd;
@@ -6366,11 +6384,8 @@ void* flecs_defer_ensure(
 
     ecs_table_t *table = r->table;
     if (use_cmd_storage) {
-        ecs_stack_t *stack = &stage->cmd->stack;
-        void *value = flecs_stack_alloc(stack, size, ti->alignment);
+        void *value = flecs_cmd_value_new(stage, cmd, ti);
         cmd->kind = EcsCmdEnsure;
-        cmd->is._1.size = size;
-        cmd->is._1.value = value;
 
         if (ptr.ptr) {
             flecs_type_info_copy_ctor(value, ptr.ptr, 1, ti);
@@ -6446,12 +6461,8 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
     if (id < FLECS_HI_COMPONENT_ID) {
         if (!world->non_trivial_set[id]) {
             if (!ptr.ptr) {
-                ptr.ptr = flecs_stack_alloc(
-                    &stage->cmd->stack, size, ti->alignment);
-
+                ptr.ptr = flecs_cmd_value_new(stage, cmd, ti);
                 cmd->kind = EcsCmdEnsure;
-                cmd->is._1.size = size;
-                cmd->is._1.value = ptr.ptr;
             } else {
 
                 cmd->kind = EcsCmdAdd;
@@ -6466,9 +6477,7 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
         bool is_dont_fragment =
             flecs_component_get_flags(world, id) & EcsIdDontFragment;
         cmd->kind = is_dont_fragment ? EcsCmdSetDontFragment : EcsCmdSet;
-        cmd->is._1.size = size;
-        ptr.ptr = cmd->is._1.value =
-            flecs_stack_alloc(&stage->cmd->stack, size, ti->alignment);
+        ptr.ptr = flecs_cmd_value_new(stage, cmd, ti);
         if (copy) {
             flecs_type_info_copy_ctor(ptr.ptr, value, 1, ti);
         } else {
@@ -6552,13 +6561,6 @@ void* flecs_defer_cpp_assign(
     return ptr.ptr;
 }
 
-/* Event command, holds a claim on the type info of the event param so that the
- * param can be freed after the event type is deleted. */
-typedef struct ecs_cmd_event_t {
-    ecs_event_desc_t desc;
-    const ecs_type_info_t *ti;
-} ecs_cmd_event_t;
-
 void flecs_enqueue(
     ecs_world_t *world,
     ecs_stage_t *stage,
@@ -6569,8 +6571,7 @@ void flecs_enqueue(
     cmd->entity = desc->entity;
 
     ecs_stack_t *stack = &stage->cmd->stack;
-    ecs_cmd_event_t *cmd_event = flecs_stack_calloc_t(stack, ecs_cmd_event_t);
-    ecs_event_desc_t *desc_cmd = &cmd_event->desc;
+    ecs_event_desc_t *desc_cmd = flecs_stack_alloc_t(stack, ecs_event_desc_t);
     ecs_os_memcpy_t(desc_cmd, desc, ecs_event_desc_t);
 
     if (desc->ids && desc->ids->count != 0) {
@@ -6584,8 +6585,8 @@ void flecs_enqueue(
         desc_cmd->ids = NULL;
     }
 
-    cmd->is._1.value = cmd_event;
-    cmd->is._1.size = ECS_SIZEOF(ecs_cmd_event_t);
+    cmd->is._1.value = desc_cmd;
+    cmd->is._1.size = ECS_SIZEOF(ecs_event_desc_t);
 
     if (desc->param || desc->const_param) {
         ecs_assert(!(desc->const_param && desc->param), ECS_INVALID_PARAMETER, 
@@ -6605,8 +6606,7 @@ void flecs_enqueue(
 
         desc_cmd->param = param_cmd;
         desc_cmd->const_param = NULL;
-        cmd_event->ti = ti;
-        flecs_type_info_claim(ti);
+        flecs_type_info_claim(cmd->is._1.ti = ti);
     }
 }
 
@@ -6667,20 +6667,10 @@ static void flecs_flush_bulk_new(
     ecs_os_free(entities);
 }
 
-static void flecs_dtor_value(
-    ecs_world_t *world,
-    ecs_id_t id,
-    void *value)
-{
-    const ecs_type_info_t *ti = ecs_get_type_info(world, id);
-    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_type_info_dtor(value, 1, ti);
-}
-
 static void flecs_free_cmd_event(
-    ecs_cmd_event_t *cmd_event)
+    ecs_cmd_t *cmd)
 {
-    ecs_event_desc_t *desc = &cmd_event->desc;
+    ecs_event_desc_t *desc = cmd->is._1.value;
     if (desc->ids) {
         flecs_stack_free_n(desc->ids->array, ecs_id_t, desc->ids->count);
     }
@@ -6690,32 +6680,27 @@ static void flecs_free_cmd_event(
         ecs_type_t);
 
     if (desc->param) {
-        const ecs_type_info_t *ti = cmd_event->ti;
-
         /* Safe const cast, command makes copy of value */
         void *param = ECS_CONST_CAST(void*, desc->param);
-        flecs_type_info_dtor(param, 1, ti);
-        flecs_stack_free(param, ti->size);
-        flecs_type_info_release(ti);
+        flecs_type_info_dtor(param, 1, cmd->is._1.ti);
+        flecs_stack_free(param, cmd->is._1.ti->size);
     }
+
+    flecs_cmd_value_free(cmd);
 }
 
 static void flecs_discard_cmd(
-    ecs_world_t *world,
     ecs_cmd_t *cmd)
 {
     if (cmd->kind == EcsCmdBulkNew) {
         ecs_os_free(cmd->is._n.entities);
     } else if (cmd->kind == EcsCmdEvent) {
-        flecs_free_cmd_event(cmd->is._1.value);
+        flecs_free_cmd_event(cmd);
     } else if (cmd->kind == EcsCmdPath) {
         ecs_os_free(cmd->is._1.value);
-    } else {
-        void *value = cmd->is._1.value;
-        if (value) {
-            flecs_dtor_value(world, cmd->id, value);
-            flecs_stack_free(value, cmd->is._1.size);
-        }
+    } else if (cmd->is._1.value) {
+        flecs_type_info_dtor(cmd->is._1.value, 1, cmd->is._1.ti);
+        flecs_cmd_value_free(cmd);
     }
 }
 
@@ -7061,8 +7046,7 @@ static void flecs_cmd_batch_for_entity(
                     }
                     ECS_TABLE_UNLOCK(world, r->table);
 
-                    flecs_stack_free(ptr, cmd->is._1.size);
-                    cmd->is._1.value = NULL;
+                    flecs_cmd_value_free(cmd);
 
                     if (cmd->kind == EcsCmdSet) {
                         /* A set operation is add + copy + modified. We just did
@@ -7216,7 +7200,7 @@ resume:
         ecs_cmd_kind_t kind = cmd->kind;
         if ((kind != EcsCmdPath) && ((kind == EcsCmdSkip) || (e && !is_alive))) {
             world->info.cmd.discard_count ++;
-            flecs_discard_cmd(world, cmd);
+            flecs_discard_cmd(cmd);
             goto next;
         }
 
@@ -7226,7 +7210,7 @@ resume:
             kind == EcsCmdEmplace) && !flecs_cmd_parent_is_alive(world, cmd))
         {
             world->info.cmd.discard_count ++;
-            flecs_discard_cmd(world, cmd);
+            flecs_discard_cmd(cmd);
             ecs_delete(world, e);
             goto next;
         }
@@ -7353,10 +7337,10 @@ resume:
             break;
         }
         case EcsCmdEvent: {
-            ecs_cmd_event_t *cmd_event = cmd->is._1.value;
-            ecs_assert(cmd_event != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_emit((ecs_world_t*)stage, &cmd_event->desc);
-            flecs_free_cmd_event(cmd_event);
+            ecs_event_desc_t *desc = cmd->is._1.value;
+            ecs_assert(desc != NULL, ECS_INTERNAL_ERROR, NULL);
+            ecs_emit((ecs_world_t*)stage, desc);
+            flecs_free_cmd_event(cmd);
             world->info.cmd.event_count ++;
             break;
         }
@@ -7365,7 +7349,7 @@ resume:
         }
 
         if (cmd->is._1.value) {
-            flecs_stack_free(cmd->is._1.value, cmd->is._1.size);
+            flecs_cmd_value_free(cmd);
         }
 next:
         if (dst_stage != stage && ecs_vec_count(&dst_stage->cmd->queue)) {
@@ -7435,6 +7419,7 @@ bool flecs_defer_purge(
     ecs_world_t *world,
     ecs_stage_t *stage)
 {
+    (void)world;
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(stage != NULL, ECS_INVALID_PARAMETER, NULL);
 
@@ -7444,7 +7429,7 @@ bool flecs_defer_purge(
         ecs_cmd_t *cmds = ecs_vec_first(&commands);
         int32_t i, count = ecs_vec_count(&commands);
         for (i = 0; i < count; i ++) {
-            flecs_discard_cmd(world, &cmds[i]);
+            flecs_discard_cmd(&cmds[i]);
         }
 
         ecs_vec_fini_t(&stage->allocator, &stage->cmd->queue, ecs_cmd_t);
