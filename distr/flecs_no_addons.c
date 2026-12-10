@@ -676,9 +676,6 @@ typedef struct ecs_reachable_elem_t {
     ecs_record_t *record;
     ecs_entity_t src;
     ecs_id_t id;
-#ifndef FLECS_NDEBUG
-    ecs_table_t *table;
-#endif
 } ecs_reachable_elem_t;
 
 typedef struct ecs_reachable_cache_t {
@@ -13241,9 +13238,6 @@ static void flecs_reachable_cache_ensure(
                     .src = tgt,
                     .id = id
                 };
-#ifndef FLECS_NDEBUG
-                elem->table = table;
-#endif
             }
         }
     }
@@ -13291,16 +13285,19 @@ static void flecs_emit_forward(
     int32_t i, count = ecs_vec_count(&rc->ids);
     for (i = 0; i < count; i ++) {
         ecs_reachable_elem_t *elem = &elems[i];
-        const ecs_table_record_t *tr = elem->tr;
-        ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_component_record_t *rc_cr = tr->hdr.cr;
+        ecs_component_record_t *rc_cr = elem->tr->hdr.cr;
         ecs_record_t *r = elem->record;
 
         ecs_assert(rc_cr->id == elem->id, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(flecs_entities_get(world, elem->src) == r,
             ECS_INTERNAL_ERROR, NULL);
-        ecs_dbg_assert(r->table == elem->table, ECS_INTERNAL_ERROR, NULL);
+        /* Observers may have changed the table of the source */
+        const ecs_table_record_t *tr = flecs_component_get_table(
+            rc_cr, r->table);
+        if (!tr) {
+            continue;
+        }
 
         flecs_emit_forward_id(world, er, er_onset, emit_ids, it, table,
             rc_cr, elem->src, r->table, tr->index, trav);
@@ -13323,12 +13320,13 @@ static void flecs_emit_forward(
             count = ecs_vec_count(&rc->ids);
             for (i = 0; i < count; i ++) {
                 ecs_reachable_elem_t *elem = &elems[i];
-                const ecs_table_record_t *tr = elem->tr;
-                ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_component_record_t *rc_cr = tr->hdr.cr;
+                ecs_component_record_t *rc_cr = elem->tr->hdr.cr;
 
-                /* If entities already have the component, don't propagate */
-                if (flecs_component_get_table(rc_cr, it->table)) {
+                /* Don't propagate if entities already have the component or
+                 * if observers removed it from the source */
+                const ecs_table_record_t *tr = flecs_component_get_table(
+                    rc_cr, elem->record->table);
+                if (!tr || flecs_component_get_table(rc_cr, it->table)) {
                     continue;
                 }
 
