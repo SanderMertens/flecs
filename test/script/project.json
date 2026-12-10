@@ -1631,7 +1631,8 @@
                 "error_skips_rest_of_function",
                 "error_call_after_error",
                 "function_shadowed_by_root_entity",
-                "function_shadowed_by_parent_scope_entity_qualified"
+                "function_shadowed_by_parent_scope_entity_qualified",
+                "export_const_from_call"
             ]
         }, {
             "id": "Template",

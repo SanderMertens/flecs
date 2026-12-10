@@ -26882,27 +26882,21 @@ void Eval_const_w_function_value(void) {
 
     const char *expr =
     HEAD "fn pos(v: f32) -> Position { {v, v * 2} }"
-    LINE "const c = true"
-    LINE "const a: Position = pos(3)"
-    LINE "const b: Position = c ? pos(4) : pos(5)"
-    LINE "ea { Position: a }"
-    LINE "eb { Position: b }";
+    LINE "export const c = true"
+    LINE "export const a: Position = pos(3)"
+    LINE "export const b: Position = c ? pos(4) : pos(5)";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
 
-    ecs_entity_t ea = ecs_lookup(world, "ea");
-    test_assert(ea != 0);
-    const Position *a = ecs_get(world, ea, Position);
-    test_assert(a != NULL);
-    test_int(a->x, 3);
-    test_int(a->y, 6);
+    ecs_value_t a = ecs_const_var_get(world, ecs_lookup(world, "a"));
+    test_uint(a.type, ecs_id(Position));
+    test_int(((Position*)a.ptr)->x, 3);
+    test_int(((Position*)a.ptr)->y, 6);
 
-    ecs_entity_t eb = ecs_lookup(world, "eb");
-    test_assert(eb != 0);
-    const Position *b = ecs_get(world, eb, Position);
-    test_assert(b != NULL);
-    test_int(b->x, 4);
-    test_int(b->y, 8);
+    ecs_value_t b = ecs_const_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(Position));
+    test_int(((Position*)b.ptr)->x, 4);
+    test_int(((Position*)b.ptr)->y, 8);
 
     ecs_fini(world);
 }

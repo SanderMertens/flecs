@@ -3897,3 +3897,30 @@ void Function_function_shadowed_by_parent_scope_entity_qualified(void) {
 
     ecs_fini(world);
 }
+
+void Function_export_const_from_call(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "fn twice(v: f32) -> f32 { v * 2 }"
+    LINE "export const c = true"
+    LINE "export const a: f32 = twice(3)";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    test_assert(ecs_lookup(world, "twice") != 0);
+
+    ecs_entity_t c = ecs_lookup(world, "c");
+    test_assert(c != 0);
+    ecs_value_t cv = ecs_const_var_get(world, c);
+    test_uint(cv.type, ecs_id(ecs_bool_t));
+    test_bool(*(bool*)cv.ptr, true);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+    ecs_value_t av = ecs_const_var_get(world, a);
+    test_uint(av.type, ecs_id(ecs_f32_t));
+    test_flt(*(float*)av.ptr, 6);
+
+    ecs_fini(world);
+}

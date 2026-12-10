@@ -1595,6 +1595,7 @@ void Function_error_skips_rest_of_function(void);
 void Function_error_call_after_error(void);
 void Function_function_shadowed_by_root_entity(void);
 void Function_function_shadowed_by_parent_scope_entity_qualified(void);
+void Function_export_const_from_call(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -11483,6 +11484,10 @@ bake_test_case Function_testcases[] = {
     {
         "function_shadowed_by_parent_scope_entity_qualified",
         Function_function_shadowed_by_parent_scope_entity_qualified
+    },
+    {
+        "export_const_from_call",
+        Function_export_const_from_call
     }
 };
 
@@ -25826,7 +25831,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        140,
+        141,
         Function_testcases,
         1,
         Function_params
