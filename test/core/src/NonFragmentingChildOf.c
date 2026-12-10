@@ -9279,8 +9279,6 @@ static void Velocity_on_set(ecs_iter_t *it) {
 }
 
 void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

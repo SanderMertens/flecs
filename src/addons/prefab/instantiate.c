@@ -97,8 +97,8 @@ void flecs_instantiate_sparse(
             continue;
         }
 
-        if (cr->flags & EcsIdOnInstantiateDontInherit) {
-            continue;
+        if (!flecs_component_get_table(cr, instance_table)) {
+            continue; /* Inherited or DontInherit component */
         }
 
         ecs_id_t id = base_child_table->type.array[i];
