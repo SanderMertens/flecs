@@ -1357,3 +1357,35 @@ void Table_swap_rows_out_of_range(void) {
 
     ecs_fini(world);
 }
+
+void Table_delete_table_w_sparse_edges(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_table_t *table = ecs_get_table(world, e);
+
+    ecs_entity_t tags[32];
+    for (int i = 0; i < 32; i ++) {
+        tags[i] = ecs_new(world);
+        ecs_add_id(world, e, tags[i]);
+        ecs_remove_id(world, e, tags[i]);
+        test_assert(ecs_get_table(world, e) == table);
+    }
+
+    for (int i = 0; i < 30; i ++) {
+        ecs_delete(world, tags[i]);
+    }
+
+    ecs_delete(world, e);
+    ecs_delete(world, ecs_id(Position));
+
+    ecs_delete(world, tags[30]);
+    ecs_delete(world, tags[31]);
+
+    test_assert(!ecs_is_alive(world, tags[30]));
+    test_assert(!ecs_is_alive(world, tags[31]));
+
+    ecs_fini(world);
+}

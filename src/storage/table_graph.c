@@ -1187,12 +1187,14 @@ static void flecs_table_clear_edge_set(
 {
     ecs_graph_edges_t *edges = flecs_graph_node_edges(table, remove);
     if (edges->data) {
-        int32_t i, size = flecs_flatmap_size(edges);
-        for (i = 0; i < size; i ++) {
+        int32_t i, size = flecs_flatmap_size(edges), left = edges->count;
+        for (i = 0; i < size && left > 0; i ++) {
             ecs_graph_edge_t *edge = &edges->data[i];
             if (!edge->id) {
                 continue;
             }
+
+            left --;
 
             if (edge->incoming != -1) {
                 flecs_graph_incoming_remove(edge->to, edge->incoming, remove);
