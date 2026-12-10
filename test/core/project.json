@@ -3416,6 +3416,7 @@
                 "lock_world",
                 "fini_while_locked_world",
                 "fini_while_locked_world_unlocked",
+                "shrink_while_locked_world",
                 "other_new",
                 "other_world_new_low_id",
                 "other_delete",
