@@ -1009,3 +1009,162 @@ void Reconcile_reset_parse_error_keeps_world(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_prefab_add_child_updates_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "prefab Base {\n"
+            "  a {}\n"
+            "}\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t base = ecs_lookup(world, "Base");
+    test_assert(base != 0);
+    ecs_entity_t base_a = ecs_lookup(world, "Base.a");
+    test_assert(base_a != 0);
+    test_assert(ecs_has(world, base_a, EcsParent));
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "prefab Base {\n"
+        "  a {}\n"
+        "  b {}\n"
+        "}\n"
+        "inst : Base {}\n"));
+
+    test_assert(ecs_lookup(world, "Base") == base);
+    test_assert(ecs_lookup(world, "Base.a") == base_a);
+    ecs_entity_t base_b = ecs_lookup(world, "Base.b");
+    test_assert(base_b != 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+
+    bool has_a = false, has_b = false;
+    int32_t count = 0;
+    ecs_iter_t it = ecs_children(world, inst);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            has_a |= ecs_has_pair(world, it.entities[i], EcsIsA, base_a);
+            has_b |= ecs_has_pair(world, it.entities[i], EcsIsA, base_b);
+            count ++;
+        }
+    }
+
+    test_int(count, 2);
+    test_assert(has_a);
+    test_assert(has_b);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_remove_child_updates_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "prefab Base {\n"
+            "  a {}\n"
+            "  b {}\n"
+            "}\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t base_a = ecs_lookup(world, "Base.a");
+    test_assert(base_a != 0);
+    test_assert(ecs_has(world, base_a, EcsParent));
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "prefab Base {\n"
+        "  a {}\n"
+        "}\n"
+        "inst : Base {}\n"));
+
+    test_assert(ecs_lookup(world, "Base.a") == base_a);
+    test_assert(ecs_lookup(world, "Base.b") == 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_children(world, inst);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            test_assert(ecs_has_pair(world, it.entities[i], EcsIsA, base_a));
+            count ++;
+        }
+    }
+
+    test_int(count, 1);
+
+    ecs_fini(world);
+}
+
+void Reconcile_nested_prefab_add_child_updates_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "prefab Base {\n"
+            "  a {\n"
+            "    b {}\n"
+            "  }\n"
+            "}\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "prefab Base {\n"
+        "  a {\n"
+        "    b {}\n"
+        "    c {}\n"
+        "  }\n"
+        "}\n"
+        "inst : Base {}\n"));
+
+    ecs_entity_t base_a = ecs_lookup(world, "Base.a");
+    ecs_entity_t base_c = ecs_lookup(world, "Base.a.c");
+    test_assert(base_a != 0);
+    test_assert(base_c != 0);
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+
+    ecs_entity_t inst_a = 0;
+    ecs_iter_t it = ecs_children(world, inst);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            if (ecs_has_pair(world, it.entities[i], EcsIsA, base_a)) {
+                inst_a = it.entities[i];
+            }
+        }
+    }
+    test_assert(inst_a != 0);
+
+    bool has_c = false;
+    int32_t count = 0;
+    it = ecs_children(world, inst_a);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            has_c |= ecs_has_pair(world, it.entities[i], EcsIsA, base_c);
+            count ++;
+        }
+    }
+
+    test_int(count, 2);
+    test_assert(has_c);
+
+    ecs_fini(world);
+}

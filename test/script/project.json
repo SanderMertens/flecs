@@ -5340,7 +5340,10 @@
                 "reset_keeps_entity_ids",
                 "reset_keeps_prefab_instance",
                 "reset_keeps_template_instance",
-                "reset_parse_error_keeps_world"
+                "reset_parse_error_keeps_world",
+                "prefab_add_child_updates_instance",
+                "prefab_remove_child_updates_instance",
+                "nested_prefab_add_child_updates_instance"
             ]
         }, {
             "id": "Decls",

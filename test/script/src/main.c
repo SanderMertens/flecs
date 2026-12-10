@@ -5156,6 +5156,9 @@ void Reconcile_reset_keeps_entity_ids(void);
 void Reconcile_reset_keeps_prefab_instance(void);
 void Reconcile_reset_keeps_template_instance(void);
 void Reconcile_reset_parse_error_keeps_world(void);
+void Reconcile_prefab_add_child_updates_instance(void);
+void Reconcile_prefab_remove_child_updates_instance(void);
+void Reconcile_nested_prefab_add_child_updates_instance(void);
 
 // Testsuite 'Decls'
 void Decls_template(void);
@@ -25409,6 +25412,18 @@ bake_test_case Reconcile_testcases[] = {
     {
         "reset_parse_error_keeps_world",
         Reconcile_reset_parse_error_keeps_world
+    },
+    {
+        "prefab_add_child_updates_instance",
+        Reconcile_prefab_add_child_updates_instance
+    },
+    {
+        "prefab_remove_child_updates_instance",
+        Reconcile_prefab_remove_child_updates_instance
+    },
+    {
+        "nested_prefab_add_child_updates_instance",
+        Reconcile_nested_prefab_add_child_updates_instance
     }
 };
 
@@ -25978,7 +25993,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        28,
+        31,
         Reconcile_testcases,
         1,
         Reconcile_params

@@ -77739,6 +77739,25 @@ static void flecs_reconcile_delete_rest(
     ecs_vec_fini_t(NULL, &to_delete, ecs_entity_t);
 }
 
+static void flecs_reconcile_invalidate_spawners(
+    ecs_script_reconcile_t *plan)
+{
+    ecs_world_t *world = plan->world;
+    ecs_map_iter_t it = ecs_map_iter(&plan->changed);
+    while (ecs_map_next(&it)) {
+        ecs_entity_t e = ecs_map_key(&it);
+        if (!ecs_is_alive(world, e) || !ecs_has_id(world, e, EcsPrefab)) {
+            continue;
+        }
+
+        for (; e; e = ecs_get_parent(world, e)) {
+            if (ecs_has_id(world, e, ecs_id(EcsTreeSpawner))) {
+                ecs_remove_id(world, e, ecs_id(EcsTreeSpawner));
+            }
+        }
+    }
+}
+
 static bool flecs_reconcile_affected(
     const ecs_script_reconcile_t *plan,
     ecs_entity_t e);
@@ -78046,6 +78065,7 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
         }
     }
 
+    flecs_reconcile_invalidate_spawners(plan);
     flecs_reconcile_delete_rest(plan);
 
     for (i = 0; i < count; i ++) {
