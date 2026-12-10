@@ -1333,8 +1333,6 @@ void Lookup_set_duplicate_name_resets_to_self(void) {
 }
 
 void Lookup_lookup_name_w_trailing_backslash(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t foo = ecs_set_name(world, 0, "foo");
