@@ -1734,35 +1734,23 @@ void Error_update_template_after_error(void) {
     ecs_entity_t s = ecs_script(world, { .ir = ir_enabled, .code = expr });
     test_assert(s != 0);
 
-    {
-        ecs_entity_t tree = ecs_lookup(world, "Tree");
-        test_assert(tree != 0);
+    ecs_entity_t tree = ecs_lookup(world, "Tree");
+    test_assert(tree != 0);
 
-        ecs_entity_t foo = ecs_lookup(world, "Foo");
-        test_assert(foo != 0);
-    }
+    ecs_entity_t foo = ecs_lookup(world, "Foo");
+    test_assert(foo != 0);
 
     ecs_log_set_level(-4);
     test_assert(ecs_script_update(world, s, 0, expr_err) != 0);
     ecs_log_set_level(-1);
 
-    {
-        ecs_entity_t tree = ecs_lookup(world, "Tree");
-        test_assert(tree == 0);
-
-        ecs_entity_t foo = ecs_lookup(world, "Foo");
-        test_assert(foo == 0);
-    }
+    test_uint(ecs_lookup(world, "Tree"), tree);
+    test_uint(ecs_lookup(world, "Foo"), foo);
 
     test_assert(ecs_script_update(world, s, 0, expr) == 0);
 
-    {
-        ecs_entity_t tree = ecs_lookup(world, "Tree");
-        test_assert(tree != 0);
-
-        ecs_entity_t foo = ecs_lookup(world, "Foo");
-        test_assert(foo != 0);
-    }
+    test_assert(ecs_lookup(world, "Tree") != 0);
+    test_uint(ecs_lookup(world, "Foo"), foo);
 
     ecs_fini(world);
 }
@@ -2036,8 +2024,9 @@ void Error_unresolved_component_error_w_script_init_existing(void) {
 
     const EcsScript *script = ecs_get(world, s, EcsScript);
     test_assert(script != NULL);
-    test_assert(script->script == NULL);
+    test_assert(script->script != NULL);
     test_assert(script->error != NULL);
+    test_assert(ecs_lookup(world, "e") == 0);
 
     ecs_log_set_level(-1);
 
@@ -4691,7 +4680,8 @@ void Error_failing_script_update_does_not_delete_shared_module(void) {
     ecs_entity_t m = ecs_lookup(world, "m");
     test_assert(m != 0);
     test_assert(ecs_lookup(world, "m.A") != 0);
-    test_assert(ecs_lookup(world, "m.B") != 0);
+    ecs_entity_t m_b = ecs_lookup(world, "m.B");
+    test_assert(m_b != 0);
 
     ecs_log_set_level(-4);
     test_assert(0 != ecs_script_update(world, b, 0,
@@ -4704,7 +4694,7 @@ void Error_failing_script_update_does_not_delete_shared_module(void) {
     test_assert(ecs_is_alive(world, m));
     test_assert(ecs_lookup(world, "m") == m);
     test_assert(ecs_lookup(world, "m.A") != 0);
-    test_assert(ecs_lookup(world, "m.B") == 0);
+    test_assert(ecs_lookup(world, "m.B") == m_b);
     test_assert(ecs_lookup(world, "m.C") == 0);
 
     test_assert(0 == ecs_script_update(world, b, 0,

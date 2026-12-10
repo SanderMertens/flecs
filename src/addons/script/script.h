@@ -212,6 +212,9 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_script_impl_t *next,
     bool reset);
 
+void flecs_script_reconcile_commit(
+    ecs_script_reconcile_t *plan);
+
 void flecs_script_reconcile_end(
     ecs_script_reconcile_t *plan,
     bool success);

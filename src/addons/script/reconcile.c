@@ -28,6 +28,11 @@ typedef struct flecs_reconcile_keep_t {
     ecs_id_t id;
 } flecs_reconcile_keep_t;
 
+typedef struct flecs_reconcile_detached_t {
+    ecs_entity_t entity;
+    char *name;
+} flecs_reconcile_detached_t;
+
 struct ecs_script_reconcile_t {
     ecs_world_t *world;
     ecs_entity_t script;
@@ -46,8 +51,13 @@ struct ecs_script_reconcile_t {
     ecs_vec_t keeps;
     ecs_vec_t entered;
     ecs_map_t entered_set;
+    ecs_vec_t deleting;
+    ecs_map_t deleting_set;
+    ecs_vec_t detached;
+    ecs_vec_t added;
     ecs_script_reconcile_t *outer;
     bool reset;
+    bool committed;
 };
 
 static bool flecs_reconcile_text_eq(
@@ -715,6 +725,18 @@ static void flecs_reconcile_blocks_fini(
     ecs_vec_fini_t(NULL, blocks, flecs_reconcile_block_t);
 }
 
+static void flecs_reconcile_detached_fini(
+    ecs_vec_t *detached)
+{
+    flecs_reconcile_detached_t *elems = ecs_vec_first(detached);
+    int32_t i, count = ecs_vec_count(detached);
+    for (i = 0; i < count; i ++) {
+        ecs_os_free(elems[i].name);
+    }
+
+    ecs_vec_clear(detached);
+}
+
 static void flecs_reconcile_free(
     ecs_script_reconcile_t *plan)
 {
@@ -731,6 +753,11 @@ static void flecs_reconcile_free(
     ecs_vec_fini_t(NULL, &plan->keeps, flecs_reconcile_keep_t);
     ecs_vec_fini_t(NULL, &plan->entered, ecs_entity_t);
     ecs_map_fini(&plan->entered_set);
+    ecs_vec_fini_t(NULL, &plan->deleting, ecs_entity_t);
+    ecs_map_fini(&plan->deleting_set);
+    flecs_reconcile_detached_fini(&plan->detached);
+    ecs_vec_fini_t(NULL, &plan->detached, flecs_reconcile_detached_t);
+    ecs_vec_fini_t(NULL, &plan->added, flecs_reconcile_keep_t);
     ecs_script_free(&plan->prev->pub);
     ecs_os_free(plan);
 }
@@ -818,28 +845,95 @@ static bool flecs_reconcile_generated_kept(
     return false;
 }
 
-static void flecs_reconcile_delete_rest(
+/* Find the entities of the script that the new code does not keep, and take
+ * the names of the topmost of them, so that compiling and evaluating the new
+ * code does not find them. They are only deleted when the new code compiles. */
+static void flecs_reconcile_detach(
     ecs_script_reconcile_t *plan)
 {
     ecs_world_t *world = plan->world;
-    ecs_vec_t to_delete;
-    ecs_vec_init_t(NULL, &to_delete, ecs_entity_t, 0);
 
     ecs_iter_t it = ecs_each_pair_t(world, EcsScript, plan->script);
     while (ecs_each_next(&it)) {
         int32_t i;
         for (i = 0; i < it.count; i ++) {
-            if (!ecs_map_get(&plan->kept, it.entities[i]) &&
-                !flecs_reconcile_generated_kept(plan, it.entities[i]))
+            ecs_entity_t e = it.entities[i];
+            if (!ecs_map_get(&plan->kept, e) &&
+                !flecs_reconcile_generated_kept(plan, e))
             {
-                ecs_vec_append_t(NULL, &to_delete, ecs_entity_t)[0] =
-                    it.entities[i];
+                ecs_vec_append_t(NULL, &plan->deleting, ecs_entity_t)[0] = e;
+                ecs_map_insert(&plan->deleting_set, e, 1);
             }
         }
     }
 
-    ecs_entity_t *elems = ecs_vec_first(&to_delete);
-    int32_t i, count = ecs_vec_count(&to_delete);
+    ecs_entity_t *elems = ecs_vec_first(&plan->deleting);
+    int32_t i, count = ecs_vec_count(&plan->deleting);
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t e = elems[i];
+        ecs_entity_t parent = ecs_get_parent(world, e);
+        if (parent && ecs_map_get(&plan->deleting_set, parent)) {
+            continue;
+        }
+
+        const char *name = ecs_get_name(world, e);
+        if (!name) {
+            continue;
+        }
+
+        flecs_reconcile_detached_t *d = ecs_vec_append_t(
+            NULL, &plan->detached, flecs_reconcile_detached_t);
+        d->entity = e;
+        d->name = ecs_os_strdup(name);
+        ecs_set_name(world, e, NULL);
+    }
+}
+
+static void flecs_reconcile_delete_rest(
+    ecs_script_reconcile_t *plan)
+{
+    ecs_world_t *world = plan->world;
+    flecs_reconcile_detached_fini(&plan->detached);
+
+    ecs_entity_t *elems = ecs_vec_first(&plan->deleting);
+    int32_t i, count = ecs_vec_count(&plan->deleting), deleted = 0;
+    for (i = 0; i < count; i ++) {
+        if (ecs_is_alive(world, elems[i])) {
+            ecs_add_id(world, elems[i], EcsScriptReconcileDelete);
+            deleted ++;
+        }
+    }
+
+    if (deleted) {
+        flecs_delete_with(world, EcsScriptReconcileDelete, true);
+    }
+}
+
+/* Delete the entities that compiling new code created, and give the entities
+ * that the new code would not have kept their names back. */
+static void flecs_reconcile_restore(
+    ecs_script_reconcile_t *plan)
+{
+    ecs_world_t *world = plan->world;
+    ecs_vec_t created;
+    ecs_vec_init_t(NULL, &created, ecs_entity_t, 0);
+
+    ecs_iter_t it = ecs_each_pair_t(world, EcsScript, plan->script);
+    while (ecs_each_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i];
+            if (!ecs_map_get(&plan->kept, e) &&
+                !ecs_map_get(&plan->deleting_set, e) &&
+                !flecs_reconcile_generated_kept(plan, e))
+            {
+                ecs_vec_append_t(NULL, &created, ecs_entity_t)[0] = e;
+            }
+        }
+    }
+
+    ecs_entity_t *elems = ecs_vec_first(&created);
+    int32_t i, count = ecs_vec_count(&created);
     for (i = 0; i < count; i ++) {
         ecs_add_id(world, elems[i], EcsScriptReconcileDelete);
     }
@@ -848,7 +942,66 @@ static void flecs_reconcile_delete_rest(
         flecs_delete_with(world, EcsScriptReconcileDelete, true);
     }
 
-    ecs_vec_fini_t(NULL, &to_delete, ecs_entity_t);
+    ecs_vec_fini_t(NULL, &created, ecs_entity_t);
+
+    flecs_reconcile_detached_t *detached = ecs_vec_first(&plan->detached);
+    count = ecs_vec_count(&plan->detached);
+    for (i = 0; i < count; i ++) {
+        if (ecs_is_alive(world, detached[i].entity)) {
+            ecs_set_name(world, detached[i].entity, detached[i].name);
+        }
+    }
+
+    flecs_reconcile_detached_fini(&plan->detached);
+}
+
+/* Remember the components and tags that the new code adds to the entities it
+ * keeps, so that they can be removed again when the new code fails. */
+static void flecs_reconcile_record_added(
+    ecs_script_reconcile_t *plan)
+{
+    ecs_world_t *world = plan->world;
+    const flecs_reconcile_block_t *news = ecs_vec_first(&plan->new_blocks);
+    int32_t i, count = ecs_vec_count(&plan->new_blocks);
+    for (i = 0; i < count; i ++) {
+        const flecs_reconcile_block_t *n = &news[i];
+        const ecs_script_scope_t *scope = n->node->scope;
+        if (n->match == -1 || !scope || !ecs_is_alive(world, n->entity)) {
+            continue;
+        }
+
+        ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+        int32_t j, stmt_count = ecs_vec_count(&scope->stmts);
+        for (j = 0; j < stmt_count; j ++) {
+            ecs_id_t id = flecs_reconcile_stmt_id(stmts[j]);
+            if (!id || !ecs_id_is_valid(world, id) ||
+                ecs_owns_id(world, n->entity, id))
+            {
+                continue;
+            }
+
+            flecs_reconcile_keep_t *a = ecs_vec_append_t(
+                NULL, &plan->added, flecs_reconcile_keep_t);
+            a->entity = n->entity;
+            a->id = id;
+        }
+    }
+}
+
+static void flecs_reconcile_remove_added(
+    ecs_script_reconcile_t *plan)
+{
+    ecs_world_t *world = plan->world;
+    const flecs_reconcile_keep_t *added = ecs_vec_first(&plan->added);
+    int32_t i, count = ecs_vec_count(&plan->added);
+    for (i = 0; i < count; i ++) {
+        if (ecs_is_alive(world, added[i].entity) &&
+            ecs_id_is_valid(world, added[i].id) &&
+            ecs_owns_id(world, added[i].entity, added[i].id))
+        {
+            ecs_remove_id(world, added[i].entity, added[i].id);
+        }
+    }
 }
 
 static void flecs_reconcile_invalidate_spawners(
@@ -1208,6 +1361,10 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     ecs_vec_init_t(NULL, &plan->keeps, flecs_reconcile_keep_t, 0);
     ecs_vec_init_t(NULL, &plan->entered, ecs_entity_t, 0);
     ecs_map_init(&plan->entered_set, NULL);
+    ecs_vec_init_t(NULL, &plan->deleting, ecs_entity_t, 0);
+    ecs_map_init(&plan->deleting_set, NULL);
+    ecs_vec_init_t(NULL, &plan->detached, flecs_reconcile_detached_t, 0);
+    ecs_vec_init_t(NULL, &plan->added, flecs_reconcile_keep_t, 0);
 
     flecs_reconcile_collect(&plan->old_blocks, prev->root, -1, NULL, true);
     flecs_reconcile_collect(&plan->new_blocks, next->root, -1, NULL, false);
@@ -1259,7 +1416,19 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     }
 
     flecs_reconcile_drop_instances(plan);
+    flecs_reconcile_detach(plan);
 
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
+    plan->outer = rt->reconcile;
+    rt->reconcile = plan;
+
+    return plan;
+}
+
+void flecs_script_reconcile_commit(
+    ecs_script_reconcile_t *plan)
+{
+    ecs_world_t *world = plan->world;
     ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
     if (rt->reconcile_changed) {
         ecs_map_iter_t mit = ecs_map_iter(&plan->changed);
@@ -1287,6 +1456,9 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
     flecs_reconcile_invalidate_spawners(plan);
     flecs_reconcile_delete_rest(plan);
 
+    flecs_reconcile_block_t *olds = ecs_vec_first(&plan->old_blocks);
+    flecs_reconcile_block_t *news = ecs_vec_first(&plan->new_blocks);
+    int32_t i, count = ecs_vec_count(&plan->new_blocks);
     for (i = 0; i < count; i ++) {
         flecs_reconcile_block_t *n = &news[i];
         if (n->match != -1 && !ecs_is_alive(world, n->entity)) {
@@ -1297,10 +1469,8 @@ ecs_script_reconcile_t* flecs_script_reconcile_begin(
         }
     }
 
-    plan->outer = rt->reconcile;
-    rt->reconcile = plan;
-
-    return plan;
+    flecs_reconcile_record_added(plan);
+    plan->committed = true;
 }
 
 void flecs_script_reconcile_cycle_push(
@@ -1669,7 +1839,19 @@ void flecs_script_reconcile_end(
     ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
     rt->reconcile = plan->outer;
 
-    if (!success || !ecs_is_alive(world, plan->script)) {
+    if (!ecs_is_alive(world, plan->script)) {
+        flecs_reconcile_free(plan);
+        return;
+    }
+
+    if (!plan->committed) {
+        flecs_reconcile_restore(plan);
+        flecs_reconcile_free(plan);
+        return;
+    }
+
+    if (!success) {
+        flecs_reconcile_remove_added(plan);
         flecs_reconcile_free(plan);
         return;
     }

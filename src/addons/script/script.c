@@ -414,8 +414,7 @@ static ecs_script_t* flecs_script_update_parse_code(
     const char *code)
 {
     const char *name = ecs_get_name(world, e);
-    const EcsScript *s = ecs_get(world, e, EcsScript);
-    ecs_assert(s != NULL, ECS_INTERNAL_ERROR, NULL);
+    const EcsScript *s = ecs_ensure(world, e, EcsScript);
 
     ecs_script_eval_result_t parse_result = {0};
     ecs_script_eval_desc_t parse_desc = {
@@ -504,42 +503,6 @@ static int flecs_script_update_parse(
     }
 
     return 0;
-}
-
-static void flecs_script_update_error(
-    ecs_world_t *world,
-    ecs_entity_t e,
-    ecs_entity_t instance,
-    ecs_script_t *parsed,
-    const char *name,
-    char *error)
-{
-    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    EcsScript *s = flecs_script_set_error(
-        world, e, error, "failed to evaluate script");
-
-    if (runtime->error_name && runtime->include_depth) {
-        ecs_log_(-3, NULL, 0, "%s: %s: %s",
-            name ? name : "script", runtime->error_name, s->error);
-    } else {
-        ecs_log_(-3, NULL, 0, "%s: %s",
-            runtime->error_name ? runtime->error_name :
-                (name ? name : "script"),
-            s->error);
-    }
-
-    flecs_script_runtime_error_reset(runtime);
-    if (!instance) {
-        flecs_script_update_resolve_observers(world, e,
-            flecs_script_impl(parsed), &s->observers);
-        s = ecs_ensure(world, e, EcsScript);
-        flecs_script_dyn_observers_clear(world, e, 0, &s->dyn_observers);
-        s = ecs_ensure(world, e, EcsScript);
-    }
-
-    ecs_script_free(parsed);
-    s->script = NULL;
-    ecs_delete_with(world, ecs_pair_t(EcsScript, e));
 }
 
 static void flecs_script_update_observers(
@@ -695,7 +658,120 @@ static int flecs_script_update_impl(
     ecs_script_runtime_t *eval_runtime,
     bool preparse,
     bool push_undo,
-    bool reset)
+    bool reset,
+    bool rollback);
+
+static void flecs_script_update_code(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code,
+    bool push_undo)
+{
+    EcsScript *s = ecs_ensure(world, e, EcsScript);
+    if (s->template_) {
+        return;
+    }
+
+    if (push_undo) {
+        flecs_script_undo_push(s, code);
+    }
+
+    ecs_os_strset(&s->code, code);
+    flecs_script_ref_observers_clear(world, &s->observers);
+    s = ecs_ensure(world, e, EcsScript);
+    flecs_script_dyn_observers_clear(world, e, 0, &s->dyn_observers);
+}
+
+/* Evaluate the last code of a script that evaluated without errors again after
+ * new code failed, so that the entities of the script get back the values the
+ * last good code gave them. The script keeps the code that failed and its
+ * error. */
+static void flecs_script_update_rollback(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_script_t *good,
+    ecs_script_runtime_t *eval_runtime)
+{
+    EcsScript *s = ecs_ensure(world, e, EcsScript);
+    char *failed_code = s->code ? ecs_os_strdup(s->code) : NULL;
+    char *failed_error = s->error ? ecs_os_strdup(s->error) : NULL;
+    char *good_code = ecs_os_strdup(good->code ? good->code : "");
+
+    flecs_script_update_impl(
+        world, e, 0, good_code, eval_runtime, true, false, false, false);
+    ecs_os_free(good_code);
+
+    if (!ecs_is_alive(world, e)) {
+        ecs_os_free(failed_code);
+        ecs_os_free(failed_error);
+        return;
+    }
+
+    s = ecs_ensure(world, e, EcsScript);
+    ecs_os_free(s->code);
+    s->code = failed_code;
+    ecs_os_free(s->error);
+    s->error = failed_error;
+}
+
+static void flecs_script_update_error(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_entity_t instance,
+    ecs_script_t *parsed,
+    ecs_script_t *good,
+    bool rollback,
+    ecs_script_runtime_t *eval_runtime,
+    const char *name,
+    char *error)
+{
+    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
+    EcsScript *s = flecs_script_set_error(
+        world, e, error, "failed to evaluate script");
+
+    if (runtime->error_name && runtime->include_depth) {
+        ecs_log_(-3, NULL, 0, "%s: %s: %s",
+            name ? name : "script", runtime->error_name, s->error);
+    } else {
+        ecs_log_(-3, NULL, 0, "%s: %s",
+            runtime->error_name ? runtime->error_name :
+                (name ? name : "script"),
+            s->error);
+    }
+
+    flecs_script_runtime_error_reset(runtime);
+
+    s->script = good;
+    ecs_script_free(parsed);
+
+    if (!good) {
+        ecs_delete_with(world, ecs_pair_t(EcsScript, e));
+    } else if (rollback) {
+        flecs_script_update_rollback(world, e, good, eval_runtime);
+        if (!ecs_is_alive(world, e)) {
+            return;
+        }
+    }
+
+    if (!instance) {
+        s = ecs_ensure(world, e, EcsScript);
+        flecs_script_update_resolve_observers(world, e,
+            flecs_script_impl(parsed), &s->observers);
+        s = ecs_ensure(world, e, EcsScript);
+        flecs_script_dyn_observers_clear(world, e, 0, &s->dyn_observers);
+    }
+}
+
+static int flecs_script_update_impl(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_entity_t instance,
+    const char *code,
+    ecs_script_runtime_t *eval_runtime,
+    bool preparse,
+    bool push_undo,
+    bool reset,
+    bool rollback)
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(code != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -717,18 +793,21 @@ static int flecs_script_update_impl(
         flecs_script_reconcile_cycle_push(world);
     }
 
-    /* Parse the new version before anything in the world is deleted, so a
-     * script that does not parse leaves the previous version in place. */
     ecs_script_t *preparsed = NULL;
-    if (preparse) {
+    if (preparse || !instance) {
         preparsed = flecs_script_update_parse_code(world, e, code);
         if (!preparsed) {
+            if (!preparse) {
+                flecs_script_update_code(world, e, code, push_undo);
+            }
+
             result = -1;
             goto done;
         }
     }
 
     ecs_script_impl_t *prev_impl = NULL;
+    ecs_script_t *good = NULL;
     if (!instance) {
         const EcsScript *cur = ecs_get(world, e, EcsScript);
         if (cur && cur->script && !cur->template_) {
@@ -737,7 +816,8 @@ static int flecs_script_update_impl(
                 !cur_impl->evaluating)
             {
                 prev_impl = cur_impl;
-                prev_impl->refcount ++;
+                prev_impl->refcount += 2;
+                good = &prev_impl->pub;
             }
         }
     }
@@ -748,6 +828,7 @@ static int flecs_script_update_impl(
     {
         if (prev_impl) {
             ecs_script_free(&prev_impl->pub);
+            ecs_script_free(good);
         }
         result = -1;
         goto done;
@@ -796,9 +877,21 @@ static int flecs_script_update_impl(
 
     ecs_script_eval_result_t eval_result = {0};
     ecs_script_eval_desc_t eval_desc = { .runtime = eval_runtime, .ir = s->ir };
+    ecs_id_t tag = flecs_script_tag(e, instance);
     int32_t missing_start = flecs_script_missing_component_push(world);
-    int eval_result_code = flecs_script_eval(parsed, &eval_desc,
-        flecs_script_tag(e, instance), UINT64_MAX, &eval_result);
+    int eval_result_code = flecs_script_eval(
+        parsed, &eval_desc, tag, 0, &eval_result);
+    bool committed = false;
+    if (!eval_result_code) {
+        if (plan) {
+            flecs_script_reconcile_commit(plan);
+        }
+
+        committed = true;
+        eval_result_code = flecs_script_eval(
+            parsed, &eval_desc, tag, UINT64_MAX, &eval_result);
+    }
+
     flecs_script_missing_component_pop(world, parsed_impl, missing_start,
         eval_result_code != 0 && !instance);
 
@@ -815,14 +908,21 @@ static int flecs_script_update_impl(
     }
 
     if (!instance) {
-        flecs_script_includes_release(
-            world, e, &prev_includes, &parsed_impl->includes);
+        if (!eval_result_code || !good) {
+            flecs_script_includes_release(
+                world, e, &prev_includes, &parsed_impl->includes);
+        } else if (!committed) {
+            flecs_script_includes_release(
+                world, e, &parsed_impl->includes, &prev_includes);
+        }
     }
 
     if (eval_result_code) {
-        flecs_script_update_error(world, e, instance, parsed, name,
-            eval_result.error);
-        if (!instance) {
+        bool rolled_back = good && committed && rollback;
+        flecs_script_update_error(world, e, instance, parsed, good,
+            rolled_back, eval_runtime, name, eval_result.error);
+        good = NULL;
+        if (!instance && committed && !rolled_back) {
             flecs_script_update_dependents(world, e);
         }
         result = -1;
@@ -839,6 +939,10 @@ done_free:
     ecs_script_free(parsed);
 
 done_deleted:
+    if (good) {
+        ecs_script_free(good);
+    }
+
     if (!instance) {
         flecs_script_mut_vars_release(world, e);
     }
@@ -872,7 +976,7 @@ int flecs_script_update(
     ecs_script_runtime_t *eval_runtime)
 {
     return flecs_script_update_impl(
-        world, e, instance, code, eval_runtime, false, true, false);
+        world, e, instance, code, eval_runtime, false, true, false, true);
 }
 
 int ecs_script_update(
@@ -916,7 +1020,7 @@ static int flecs_script_reload(
     }
 
     int result = flecs_script_update_impl(
-        world, e, 0, code, NULL, true, true, reset);
+        world, e, 0, code, NULL, true, true, reset, true);
     ecs_os_free(file_code);
     return result;
 error:
@@ -961,7 +1065,7 @@ int ecs_script_undo(
     ecs_vec_remove_last(&s->undo);
 
     int result = flecs_script_update_impl(
-        world, e, 0, code, NULL, false, false, false);
+        world, e, 0, code, NULL, false, false, false, true);
     s = ecs_get_mut(world, e, EcsScript);
     if (s && s->code && ecs_os_strcmp(s->code, code)) {
         ecs_vec_append_t(NULL, &s->undo, char*)[0] = code;

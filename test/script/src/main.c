@@ -5201,6 +5201,13 @@ void Reconcile_conditional_entity_recreated(void);
 void Reconcile_for_entity_recreated(void);
 void Reconcile_anonymous_entity_recreated(void);
 void Reconcile_prefab_change_updates_instance(void);
+void Reconcile_prefab_value_change_keeps_instance(void);
+void Reconcile_prefab_child_value_change_keeps_instance(void);
+void Reconcile_prefab_child_value_change_keeps_override(void);
+void Reconcile_prefab_child_value_change_keeps_instance_in_other_script(void);
+void Reconcile_prefab_new_child_instantiated(void);
+void Reconcile_prefab_child_value_change_updates_inherited_component(void);
+void Reconcile_prefab_child_value_change_keeps_values_script_did_not_change(void);
 void Reconcile_change_base(void);
 void Reconcile_with_block(void);
 void Reconcile_change_var(void);
@@ -5219,6 +5226,14 @@ void Reconcile_reset_parse_error_keeps_world(void);
 void Reconcile_prefab_add_child_updates_instance(void);
 void Reconcile_prefab_remove_child_updates_instance(void);
 void Reconcile_nested_prefab_add_child_updates_instance(void);
+void Reconcile_parse_error_keeps_entities(void);
+void Reconcile_eval_error_keeps_entities(void);
+void Reconcile_eval_error_keeps_renamed_entity(void);
+void Reconcile_runtime_error_keeps_entities(void);
+void Reconcile_runtime_error_then_update(void);
+void Reconcile_eval_error_keeps_prefab_instance(void);
+void Reconcile_eval_error_keeps_template_instance(void);
+void Reconcile_reload_eval_error_keeps_entities(void);
 
 // Testsuite 'Decls'
 void Decls_template(void);
@@ -25654,6 +25669,34 @@ bake_test_case Reconcile_testcases[] = {
         Reconcile_prefab_change_updates_instance
     },
     {
+        "prefab_value_change_keeps_instance",
+        Reconcile_prefab_value_change_keeps_instance
+    },
+    {
+        "prefab_child_value_change_keeps_instance",
+        Reconcile_prefab_child_value_change_keeps_instance
+    },
+    {
+        "prefab_child_value_change_keeps_override",
+        Reconcile_prefab_child_value_change_keeps_override
+    },
+    {
+        "prefab_child_value_change_keeps_instance_in_other_script",
+        Reconcile_prefab_child_value_change_keeps_instance_in_other_script
+    },
+    {
+        "prefab_new_child_instantiated",
+        Reconcile_prefab_new_child_instantiated
+    },
+    {
+        "prefab_child_value_change_updates_inherited_component",
+        Reconcile_prefab_child_value_change_updates_inherited_component
+    },
+    {
+        "prefab_child_value_change_keeps_values_script_did_not_change",
+        Reconcile_prefab_child_value_change_keeps_values_script_did_not_change
+    },
+    {
         "change_base",
         Reconcile_change_base
     },
@@ -25724,6 +25767,38 @@ bake_test_case Reconcile_testcases[] = {
     {
         "nested_prefab_add_child_updates_instance",
         Reconcile_nested_prefab_add_child_updates_instance
+    },
+    {
+        "parse_error_keeps_entities",
+        Reconcile_parse_error_keeps_entities
+    },
+    {
+        "eval_error_keeps_entities",
+        Reconcile_eval_error_keeps_entities
+    },
+    {
+        "eval_error_keeps_renamed_entity",
+        Reconcile_eval_error_keeps_renamed_entity
+    },
+    {
+        "runtime_error_keeps_entities",
+        Reconcile_runtime_error_keeps_entities
+    },
+    {
+        "runtime_error_then_update",
+        Reconcile_runtime_error_then_update
+    },
+    {
+        "eval_error_keeps_prefab_instance",
+        Reconcile_eval_error_keeps_prefab_instance
+    },
+    {
+        "eval_error_keeps_template_instance",
+        Reconcile_eval_error_keeps_template_instance
+    },
+    {
+        "reload_eval_error_keeps_entities",
+        Reconcile_reload_eval_error_keeps_entities
     }
 };
 
@@ -26293,7 +26368,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        31,
+        46,
         Reconcile_testcases,
         1,
         Reconcile_params

@@ -1195,22 +1195,21 @@ void Reload_failed_update_reevaluates_dependents(void) {
         "window {}\nwindow { ReloadRef: {target: missing_entity} }\n") != 0);
     ecs_log_set_level(-1);
 
-    test_assert(!ecs_is_alive(world, window));
+    test_assert(ecs_is_alive(world, window));
+    test_uint(ecs_lookup(world, "window"), window);
     ecs_entity_t screen = ecs_lookup(world, "screen");
-    if (screen) {
-        const ReloadRef *r = ecs_get(world, screen, ReloadRef);
-        test_assert(r == NULL || ecs_is_alive(world, r->target));
-    }
-
-    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
-
-    ecs_entity_t window_2 = ecs_lookup(world, "window");
-    test_assert(window_2 != 0);
-    screen = ecs_lookup(world, "screen");
     test_assert(screen != 0);
     const ReloadRef *r = ecs_get(world, screen, ReloadRef);
     test_assert(r != NULL);
-    test_uint(r->target, window_2);
+    test_uint(r->target, window);
+
+    test_int(0, ecs_script_reload(world, stage, "window {}\n"));
+
+    test_uint(ecs_lookup(world, "window"), window);
+    test_uint(ecs_lookup(world, "screen"), screen);
+    r = ecs_get(world, screen, ReloadRef);
+    test_assert(r != NULL);
+    test_uint(r->target, window);
 
     const EcsScript *s = ecs_get(world, hud, EcsScript);
     test_assert(s != NULL);
@@ -1899,10 +1898,9 @@ void Reload_delete_script_reevaluates_dependents(void) {
     test_assert(!ecs_is_alive(world, window));
     test_assert(ecs_is_alive(world, hud));
     ecs_entity_t screen = ecs_lookup(world, "screen");
-    if (screen) {
-        const ReloadRef *r = ecs_get(world, screen, ReloadRef);
-        test_assert(r == NULL || ecs_is_alive(world, r->target));
-    }
+    test_assert(screen != 0);
+    test_assert(ecs_has(world, screen, ReloadRef));
+    test_assert(ecs_get(world, hud, EcsScript)->error != NULL);
 
     stage = ecs_script(world, {
         .entity = ecs_entity(world, { .name = "stage_script" }),
@@ -1912,8 +1910,7 @@ void Reload_delete_script_reevaluates_dependents(void) {
 
     ecs_entity_t window_2 = ecs_lookup(world, "window");
     test_assert(window_2 != 0);
-    screen = ecs_lookup(world, "screen");
-    test_assert(screen != 0);
+    test_uint(ecs_lookup(world, "screen"), screen);
     const ReloadRef *r = ecs_get(world, screen, ReloadRef);
     test_assert(r != NULL);
     test_uint(r->target, window_2);

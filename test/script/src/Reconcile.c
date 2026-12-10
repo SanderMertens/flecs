@@ -12,6 +12,11 @@ static void Reconcile_count(ecs_iter_t *it) {
     count[0] += it->count;
 }
 
+static void Reconcile_invoked(ecs_iter_t *it) {
+    int32_t *count = it->ctx;
+    count[0] ++;
+}
+
 void Reconcile_keep_entity_ids(void) {
     ecs_world_t *world = ecs_init();
 
@@ -1493,6 +1498,518 @@ void Reconcile_nested_prefab_add_child_updates_instance(void) {
 
     test_int(count, 2);
     test_assert(has_c);
+
+    ecs_fini(world);
+}
+
+void Reconcile_parse_error_keeps_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2} }\n"
+            "b { Position: {3, 4} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "a { Position: {10, 20} }\n"
+        "b { Position: {3, 4\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_is_alive(world, b));
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+    p = ecs_get(world, b, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script != NULL);
+    test_assert(script->error != NULL);
+    test_assert(script->script != NULL);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "a { Position: {5, 6} }\n"
+        "b { Position: {3, 4} }\n"));
+
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+    p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+
+    script = ecs_get(world, s, EcsScript);
+    test_assert(script->error == NULL);
+
+    ecs_fini(world);
+}
+
+void Reconcile_eval_error_keeps_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2} }\n"
+            "b { Position: {3, 4}\n"
+            "  c { Foo }\n"
+            "}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    ecs_entity_t c = ecs_lookup(world, "b.c");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    test_assert(c != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "a { Position: {10, 20}\n  Foo\n}\n"
+        "b { Position: {3, 4}\n  Unknown\n"
+        "  c { Foo }\n"
+        "}\n"
+        "d { Foo }\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_is_alive(world, b));
+    test_assert(ecs_is_alive(world, c));
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+    test_uint(ecs_lookup(world, "b.c"), c);
+    test_assert(ecs_lookup(world, "d") == 0);
+    test_assert(!ecs_has(world, a, Foo));
+    test_assert(ecs_has(world, c, Foo));
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script->error != NULL);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "a { Position: {5, 6} }\n"
+        "b { Position: {3, 4}\n"
+        "  c { Foo }\n"
+        "}\n"));
+
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+    test_uint(ecs_lookup(world, "b.c"), c);
+    p = ecs_get(world, a, Position);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+
+    script = ecs_get(world, s, EcsScript);
+    test_assert(script->error == NULL);
+
+    ecs_fini(world);
+}
+
+void Reconcile_eval_error_keeps_renamed_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2}\n"
+            "  child { Position: {3, 4} }\n"
+            "}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t child = ecs_lookup(world, "a.child");
+    test_assert(a != 0);
+    test_assert(child != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "b { Position: {1, 2}\n"
+        "  child { Position: {3, 4} }\n"
+        "}\n"
+        "a { Unknown }\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_is_alive(world, child));
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "a.child"), child);
+    test_assert(ecs_lookup(world, "b") == 0);
+
+    const Position *p = ecs_get(world, child, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Reconcile_runtime_error_keeps_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity(world, { .name = "ext" });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2} }\n"
+            "b { Position: {3, 4} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+
+    int32_t set_count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .src.id = a }},
+        .events = { EcsOnSet },
+        .callback = Reconcile_invoked,
+        .ctx = &set_count
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "using flecs.script\n"
+        "a { Position: {10, 20}\n  Foo\n}\n"
+        "c { Position: {5, 6} }\n"
+        "const v = core.error(\"failed {a[Position].x}\")\n"
+        "b { Position: {3, 4} }\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(set_count != 0);
+
+    test_assert(ecs_is_alive(world, a));
+    test_assert(ecs_is_alive(world, b));
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+    test_assert(ecs_lookup(world, "c") == 0);
+    test_assert(!ecs_has(world, a, Foo));
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+    p = ecs_get(world, b, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script->error != NULL);
+    test_assert(strstr(script->code, "core.error") != NULL);
+
+    ecs_fini(world);
+}
+
+void Reconcile_runtime_error_then_update(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity(world, { .name = "ext" });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2} }\n"
+            "b { Position: {3, 4} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "using flecs.script\n"
+        "a { Position: {10, 20}\n  Foo\n}\n"
+        "const v = core.error(\"failed {a[Position].x}\")\n"
+        "b { Position: {3, 4} }\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "a { Position: {7, 8}\n  Foo\n}\n"
+        "b { Position: {3, 4} }\n"));
+
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+    test_assert(ecs_has(world, a, Foo));
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 7);
+    test_int(p->y, 8);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script->error == NULL);
+
+    ecs_set(world, ecs_lookup(world, "ext"), Position, {30, 40});
+    test_int(0, ecs_script_update(world, s, 0,
+        "a { Position: {7, 8} }\n"
+        "const v = ext[Position]\n"
+        "b { Position: {v.x, v.y} }\n"));
+
+    test_uint(ecs_lookup(world, "a"), a);
+    test_uint(ecs_lookup(world, "b"), b);
+    test_assert(!ecs_has(world, a, Foo));
+    p = ecs_get(world, b, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
+    test_int(p->y, 40);
+
+    ecs_fini(world);
+}
+
+void Reconcile_eval_error_keeps_prefab_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "@tree ChildOf\n"
+        "prefab Base {\n"
+            "  Position: {1, 2}\n"
+            "  child { Position: {3, 4} }\n"
+            "}\n"
+            "inst : Base {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t base = ecs_lookup(world, "Base");
+    ecs_entity_t base_child = ecs_lookup(world, "Base.child");
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(base != 0);
+    test_assert(base_child != 0);
+    test_assert(inst != 0);
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base {\n"
+        "  Position: {1, 2}\n"
+        "  Unknown\n"
+        "  child { Position: {3, 4} }\n"
+        "}\n"
+        "inst : Base {}\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_uint(ecs_lookup(world, "Base"), base);
+    test_uint(ecs_lookup(world, "Base.child"), base_child);
+    test_uint(ecs_lookup(world, "inst"), inst);
+    test_uint(ecs_lookup(world, "inst.child"), child);
+    test_assert(ecs_has_pair(world, inst, EcsIsA, base));
+
+    const Position *p = ecs_get(world, child, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "@tree ChildOf\n"
+        "prefab Base {\n"
+        "  Position: {1, 2}\n"
+        "  child { Position: {5, 6} }\n"
+        "}\n"
+        "inst : Base {}\n"));
+
+    test_uint(ecs_lookup(world, "inst"), inst);
+    test_uint(ecs_lookup(world, "inst.child"), child);
+    p = ecs_get(world, child, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+
+    ecs_fini(world);
+}
+
+void Reconcile_eval_error_keeps_template_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "template Tree {\n"
+            "  prop height: f32 = 10\n"
+            "  trunk { Position: {0, height} }\n"
+            "}\n"
+            "t { Tree: {height: 5} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t t = ecs_lookup(world, "t");
+    ecs_entity_t trunk = ecs_lookup(world, "t.trunk");
+    test_assert(t != 0);
+    test_assert(trunk != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "template Tree {\n"
+        "  prop height: f32 = 10\n"
+        "  trunk { Position: {0, height}\n    Unknown\n  }\n"
+        "}\n"
+        "t { Tree: {height: 7} }\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_uint(ecs_lookup(world, "t"), t);
+    test_uint(ecs_lookup(world, "t.trunk"), trunk);
+
+    const Position *p = ecs_get(world, trunk, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 0);
+    test_int(p->y, 5);
+
+    test_int(0, ecs_script_update(world, s, 0,
+        "template Tree {\n"
+        "  prop height: f32 = 10\n"
+        "  trunk { Position: {0, height} }\n"
+        "}\n"
+        "t { Tree: {height: 7} }\n"));
+
+    test_uint(ecs_lookup(world, "t"), t);
+    trunk = ecs_lookup(world, "t.trunk");
+    test_assert(trunk != 0);
+    p = ecs_get(world, trunk, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 0);
+    test_int(p->y, 7);
+
+    ecs_fini(world);
+}
+
+void Reconcile_reload_eval_error_keeps_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "a { Position: {1, 2} }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_reload(world, s,
+        "a { Position: {10, 20}\n  Unknown\n}\n") != 0);
+    ecs_log_set_level(-1);
+
+    test_uint(ecs_lookup(world, "a"), a);
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    test_int(0, ecs_script_reload(world, s, "a { Position: {3, 4} }\n"));
+    test_uint(ecs_lookup(world, "a"), a);
+    p = ecs_get(world, a, Position);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
 
     ecs_fini(world);
 }

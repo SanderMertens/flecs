@@ -5410,7 +5410,15 @@
                 "reset_parse_error_keeps_world",
                 "prefab_add_child_updates_instance",
                 "prefab_remove_child_updates_instance",
-                "nested_prefab_add_child_updates_instance"
+                "nested_prefab_add_child_updates_instance",
+                "parse_error_keeps_entities",
+                "eval_error_keeps_entities",
+                "eval_error_keeps_renamed_entity",
+                "runtime_error_keeps_entities",
+                "runtime_error_then_update",
+                "eval_error_keeps_prefab_instance",
+                "eval_error_keeps_template_instance",
+                "reload_eval_error_keeps_entities"
             ]
         }, {
             "id": "Decls",

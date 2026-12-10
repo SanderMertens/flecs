@@ -3406,7 +3406,7 @@ void Reactivity_parse_failure_clears_observers(void) {
     const EcsScript *s = ecs_get(world, script, EcsScript);
     test_assert(s != NULL);
     test_assert(s->error != NULL);
-    test_assert(s->script == NULL);
+    test_assert(s->script != NULL);
 
     ecs_fini(world);
 }
