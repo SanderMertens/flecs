@@ -1338,6 +1338,7 @@ void OrderedChildren_clone_child_fini(void);
 void OrderedChildren_clone_child_w_parent_component_sibling_remove_parent(void);
 void OrderedChildren_add_ordered_children_after_prefab_w_children(void);
 void OrderedChildren_defer_reparent_then_remove_childof(void);
+void OrderedChildren_deferred_reparent_then_remove_wildcard(void);
 
 // Testsuite 'Has'
 void Has_1_of_1(void);
@@ -3685,6 +3686,14 @@ void Commands_discard_set_name_cmd_during_fini(void);
 void Commands_merge_cmds_for_deleted_component(void);
 void Commands_merge_event_cmd_for_deleted_event_type(void);
 void Commands_discard_event_cmd_for_deleted_event_type(void);
+void Commands_batch_add_then_wildcard_remove_no_on_add(void);
+void Commands_batch_childof_replaced_twice_one_on_add(void);
+void Commands_batch_add_remove_add_one_on_add(void);
+void Commands_batch_childof_replaced_back_one_on_add(void);
+void Commands_batch_add_then_remove_isa_no_instantiate(void);
+void Commands_batch_add_then_remove_keeps_with_dont_fragment(void);
+void Commands_batch_reparent_add_tag_remove_childof(void);
+void Commands_batch_reparent_then_clear(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -9152,6 +9161,10 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "defer_reparent_then_remove_childof",
         OrderedChildren_defer_reparent_then_remove_childof
+    },
+    {
+        "deferred_reparent_then_remove_wildcard",
+        OrderedChildren_deferred_reparent_then_remove_wildcard
     }
 };
 
@@ -18379,6 +18392,38 @@ bake_test_case Commands_testcases[] = {
     {
         "discard_event_cmd_for_deleted_event_type",
         Commands_discard_event_cmd_for_deleted_event_type
+    },
+    {
+        "batch_add_then_wildcard_remove_no_on_add",
+        Commands_batch_add_then_wildcard_remove_no_on_add
+    },
+    {
+        "batch_childof_replaced_twice_one_on_add",
+        Commands_batch_childof_replaced_twice_one_on_add
+    },
+    {
+        "batch_add_remove_add_one_on_add",
+        Commands_batch_add_remove_add_one_on_add
+    },
+    {
+        "batch_childof_replaced_back_one_on_add",
+        Commands_batch_childof_replaced_back_one_on_add
+    },
+    {
+        "batch_add_then_remove_isa_no_instantiate",
+        Commands_batch_add_then_remove_isa_no_instantiate
+    },
+    {
+        "batch_add_then_remove_keeps_with_dont_fragment",
+        Commands_batch_add_then_remove_keeps_with_dont_fragment
+    },
+    {
+        "batch_reparent_add_tag_remove_childof",
+        Commands_batch_reparent_add_tag_remove_childof
+    },
+    {
+        "batch_reparent_then_clear",
+        Commands_batch_reparent_then_clear
     }
 };
 
@@ -19396,7 +19441,7 @@ static bake_test_suite suites[] = {
         "OrderedChildren",
         NULL,
         NULL,
-        56,
+        57,
         OrderedChildren_testcases
     },
     {
@@ -19571,7 +19616,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        205,
+        213,
         Commands_testcases
     },
     {

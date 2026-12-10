@@ -1375,7 +1375,8 @@
                 "clone_child_fini",
                 "clone_child_w_parent_component_sibling_remove_parent",
                 "add_ordered_children_after_prefab_w_children",
-                "defer_reparent_then_remove_childof"
+                "defer_reparent_then_remove_childof",
+                "deferred_reparent_then_remove_wildcard"
             ]
         }, {
             "id": "Has",
@@ -3769,6 +3770,14 @@
                 "defer_set_interleaved_entities",
                 "defer_ensure_remove_wildcard_ensure_pair",
                 "defer_remove_two_set_other_get_before_merge",
+                "batch_add_then_wildcard_remove_no_on_add",
+                "batch_childof_replaced_twice_one_on_add",
+                "batch_add_remove_add_one_on_add",
+                "batch_childof_replaced_back_one_on_add",
+                "batch_add_then_remove_isa_no_instantiate",
+                "batch_add_then_remove_keeps_with_dont_fragment",
+                "batch_reparent_add_tag_remove_childof",
+                "batch_reparent_then_clear",
                 "stage_free_w_pending_commands",
                 "discard_set_name_cmd_during_fini",
                 "merge_cmds_for_deleted_component",
