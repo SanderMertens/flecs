@@ -3209,13 +3209,18 @@ static flecs_script_run_status_t flecs_ir_exec(
                 break;
             }
 
+            if (!op->imm.cast) {
+                flecs_strbuf_appendflt32(buf, *(const float*)ptr, 0);
+                break;
+            }
+
             op->imm.cast(&value, ptr);
             if (op->flags == EcsExprNumSigned) {
                 ecs_strbuf_appendint(buf, value.i);
             } else if (op->flags == EcsExprNumUnsigned) {
                 ecs_strbuf_append(buf, "%" PRIu64, value.u);
             } else {
-                ecs_strbuf_append(buf, "%f", value.f);
+                ecs_strbuf_appendflt(buf, value.f, 0);
             }
 
             break;

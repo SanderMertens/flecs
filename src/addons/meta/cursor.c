@@ -1799,7 +1799,12 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
         case EcsChar: result = flecs_asprintf("%c", (char)number.i); break;
         case EcsI64: result = flecs_asprintf("%"PRId64, number.i); break;
         case EcsU64: result = flecs_asprintf("%"PRIu64, number.u); break;
-        case EcsF64: result = flecs_asprintf("%f", number.f); break;
+        case EcsF64: {
+            ecs_strbuf_t buf = ECS_STRBUF_INIT;
+            ecs_strbuf_appendflt(&buf, number.f, 0);
+            result = ecs_strbuf_get(&buf);
+            break;
+        }
         case EcsEntity: result = ecs_get_path(cursor->world, number.u); break;
         case EcsId: result = ecs_id_str(cursor->world, number.u); break;
         default: goto error;
@@ -1894,6 +1899,24 @@ int ecs_meta_set_id(
 {
     return flecs_meta_set_number(cursor, EcsId,
         (flecs_meta_number_t){.u = value});
+}
+
+static int flecs_meta_set_f32(
+    ecs_meta_cursor_t *cursor,
+    float value)
+{
+    ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
+    ecs_meta_op_t *op = flecs_cursor_get_op(scope);
+    if (op->kind != EcsOpString) {
+        return ecs_meta_set_float(cursor, (double)value);
+    }
+
+    void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    flecs_strbuf_appendflt32(&buf, value, 0);
+    ecs_os_free(*(char**)ptr);
+    *(char**)ptr = ecs_strbuf_get(&buf);
+    return 0;
 }
 
 int ecs_meta_set_value(
@@ -2004,7 +2027,7 @@ int ecs_meta_set_value(
         case EcsI16:  return ecs_meta_set_int(cursor, *(int16_t*)value->ptr);
         case EcsI32:  return ecs_meta_set_int(cursor, *(int32_t*)value->ptr);
         case EcsI64:  return ecs_meta_set_int(cursor, *(int64_t*)value->ptr);
-        case EcsF32:  return ecs_meta_set_float(cursor, (double)*(float*)value->ptr);
+        case EcsF32:  return flecs_meta_set_f32(cursor, *(float*)value->ptr);
         case EcsF64:  return ecs_meta_set_float(cursor, *(double*)value->ptr);
         case EcsUPtr: return ecs_meta_set_uint(cursor, *(uintptr_t*)value->ptr);
         case EcsIPtr: return ecs_meta_set_int(cursor, *(intptr_t*)value->ptr);

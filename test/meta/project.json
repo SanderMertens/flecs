@@ -714,7 +714,8 @@
                 "value_api_copy_ctor",
                 "value_api_move",
                 "value_api_move_ctor",
-                "value_component_lifecycle"
+                "value_component_lifecycle",
+                "set_string_to_f32_value"
             ]
         }, {
             "id": "DeserializeFromJson",

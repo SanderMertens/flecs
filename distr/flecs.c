@@ -60281,7 +60281,12 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
         case EcsChar: result = flecs_asprintf("%c", (char)number.i); break;
         case EcsI64: result = flecs_asprintf("%"PRId64, number.i); break;
         case EcsU64: result = flecs_asprintf("%"PRIu64, number.u); break;
-        case EcsF64: result = flecs_asprintf("%f", number.f); break;
+        case EcsF64: {
+            ecs_strbuf_t buf = ECS_STRBUF_INIT;
+            ecs_strbuf_appendflt(&buf, number.f, 0);
+            result = ecs_strbuf_get(&buf);
+            break;
+        }
         case EcsEntity: result = ecs_get_path(cursor->world, number.u); break;
         case EcsId: result = ecs_id_str(cursor->world, number.u); break;
         default: goto error;
@@ -60376,6 +60381,24 @@ int ecs_meta_set_id(
 {
     return flecs_meta_set_number(cursor, EcsId,
         (flecs_meta_number_t){.u = value});
+}
+
+static int flecs_meta_set_f32(
+    ecs_meta_cursor_t *cursor,
+    float value)
+{
+    ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
+    ecs_meta_op_t *op = flecs_cursor_get_op(scope);
+    if (op->kind != EcsOpString) {
+        return ecs_meta_set_float(cursor, (double)value);
+    }
+
+    void *ptr = flecs_meta_cursor_get_ptr(cursor->world, cursor, scope);
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    flecs_strbuf_appendflt32(&buf, value, 0);
+    ecs_os_free(*(char**)ptr);
+    *(char**)ptr = ecs_strbuf_get(&buf);
+    return 0;
 }
 
 int ecs_meta_set_value(
@@ -60486,7 +60509,7 @@ int ecs_meta_set_value(
         case EcsI16:  return ecs_meta_set_int(cursor, *(int16_t*)value->ptr);
         case EcsI32:  return ecs_meta_set_int(cursor, *(int32_t*)value->ptr);
         case EcsI64:  return ecs_meta_set_int(cursor, *(int64_t*)value->ptr);
-        case EcsF32:  return ecs_meta_set_float(cursor, (double)*(float*)value->ptr);
+        case EcsF32:  return flecs_meta_set_f32(cursor, *(float*)value->ptr);
         case EcsF64:  return ecs_meta_set_float(cursor, *(double*)value->ptr);
         case EcsUPtr: return ecs_meta_set_uint(cursor, *(uintptr_t*)value->ptr);
         case EcsIPtr: return ecs_meta_set_int(cursor, *(intptr_t*)value->ptr);
@@ -125300,7 +125323,9 @@ static void flecs_irc_compile_interpolated_string(
                 int32_t src = flecs_irc_compile_tmp(c, inner);
                 int32_t op = flecs_irc_emit(c, EcsIrStrCast, src, 0, 0, inner);
                 flecs_irc_op(c, op)->flags = (uint16_t)cls;
-                if (cls != EcsExprNumChar) {
+                if (cls != EcsExprNumChar &&
+                    inner->type != ecs_id(ecs_f32_t))
+                {
                     flecs_irc_op(c, op)->imm.cast = flecs_expr_cast_handler(
                         inner->type, cls == EcsExprNumSigned ? ecs_id(ecs_i64_t)
                             : cls == EcsExprNumUnsigned ? ecs_id(ecs_u64_t)
@@ -130344,13 +130369,18 @@ static flecs_script_run_status_t flecs_ir_exec(
                 break;
             }
 
+            if (!op->imm.cast) {
+                flecs_strbuf_appendflt32(buf, *(const float*)ptr, 0);
+                break;
+            }
+
             op->imm.cast(&value, ptr);
             if (op->flags == EcsExprNumSigned) {
                 ecs_strbuf_appendint(buf, value.i);
             } else if (op->flags == EcsExprNumUnsigned) {
                 ecs_strbuf_append(buf, "%" PRIu64, value.u);
             } else {
-                ecs_strbuf_append(buf, "%f", value.f);
+                ecs_strbuf_appendflt(buf, value.f, 0);
             }
 
             break;

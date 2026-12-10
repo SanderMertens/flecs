@@ -7030,7 +7030,7 @@ void Template_computed_const_instance_deleted(void) {
     ecs_entity_t label = ecs_lookup(world, "Label");
     {
         const char **l = ecs_get_id(world, fx, label);
-        test_str(l[0], "value 7.000000");
+        test_str(l[0], "value 7");
     }
     ecs_remove_id(world, f, t);
     test_assert(ecs_lookup(world, "f.x") == 0);

@@ -4392,9 +4392,9 @@ void TemplateProp_string_prop_in_3_consts(void) {
     const char *const *ptr = ecs_get_id(world, e, text);
     test_assert(ptr != NULL);
     test_assert(ptr[0] != NULL);
-    test_str(ptr[0], "<text y='12.000000'>ONE</text>"
-            "<text y='12.000000'>TWO</text>"
-            "<text y='12.000000'>ONETWO</text></svg>");
+    test_str(ptr[0], "<text y='12'>ONE</text>"
+            "<text y='12'>TWO</text>"
+            "<text y='12'>ONETWO</text></svg>");
 
     e = ecs_lookup(world, "b");
     test_assert(e != 0);
@@ -4405,9 +4405,9 @@ void TemplateProp_string_prop_in_3_consts(void) {
     ptr = ecs_get_id(world, e, text);
     test_assert(ptr != NULL);
     test_assert(ptr[0] != NULL);
-    test_str(ptr[0], "<text y='12.000000'>AAA</text>"
-            "<text y='12.000000'>BBB</text>"
-            "<text y='12.000000'>AAABBB</text></svg>");
+    test_str(ptr[0], "<text y='12'>AAA</text>"
+            "<text y='12'>BBB</text>"
+            "<text y='12'>AAABBB</text></svg>");
 
     ecs_fini(world);
 }

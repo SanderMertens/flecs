@@ -21465,7 +21465,7 @@ void Eval_string_interpolation_of_scalar_types(void) {
     test_assert(text != NULL);
     test_str(text[0],
         "true x -5 65535 -1234567890123 18446744073709551615 "
-        "1.500000 2.250000");
+        "1.5 2.25");
 
     ecs_script_free(script);
     ecs_fini(world);

@@ -320,7 +320,9 @@ static void flecs_irc_compile_interpolated_string(
                 int32_t src = flecs_irc_compile_tmp(c, inner);
                 int32_t op = flecs_irc_emit(c, EcsIrStrCast, src, 0, 0, inner);
                 flecs_irc_op(c, op)->flags = (uint16_t)cls;
-                if (cls != EcsExprNumChar) {
+                if (cls != EcsExprNumChar &&
+                    inner->type != ecs_id(ecs_f32_t))
+                {
                     flecs_irc_op(c, op)->imm.cast = flecs_expr_cast_handler(
                         inner->type, cls == EcsExprNumSigned ? ecs_id(ecs_i64_t)
                             : cls == EcsExprNumUnsigned ? ecs_id(ecs_u64_t)

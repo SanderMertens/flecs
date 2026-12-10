@@ -688,6 +688,7 @@ void Cursor_value_api_copy_ctor(void);
 void Cursor_value_api_move(void);
 void Cursor_value_api_move_ctor(void);
 void Cursor_value_component_lifecycle(void);
+void Cursor_set_string_to_f32_value(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4364,6 +4365,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "value_component_lifecycle",
         Cursor_value_component_lifecycle
+    },
+    {
+        "set_string_to_f32_value",
+        Cursor_set_string_to_f32_value
     }
 };
 
@@ -8430,7 +8435,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        302,
+        303,
         Cursor_testcases
     },
     {

@@ -7812,7 +7812,7 @@ void Expr_interpolate_in_expr_var_name_f32(void) {
     char *v = NULL;
     test_assert(NULL != ecs_expr_run(world, "\"$foo\"", 
         &ecs_value_ptr(ecs_string_t, &v), &desc));
-    test_str(v, "10.500000");
+    test_str(v, "10.5");
     ecs_os_free(v);
 
     ecs_script_vars_fini(vars);
@@ -14744,6 +14744,85 @@ void Expr_interpolate_string_w_f32_struct_var(void) {
     ecs_os_free(result);
 
     ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_interpolate_var_f32_shortest(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+
+    ecs_script_var_t *foo = ecs_script_vars_define(
+        vars, "foo", ecs_f32_t);
+    test_assert(foo != NULL);
+    *(ecs_f32_t*)foo->value.ptr = 0.2f;
+
+    ecs_script_var_t *bar = ecs_script_vars_define(
+        vars, "bar", ecs_f64_t);
+    test_assert(bar != NULL);
+    *(ecs_f64_t*)bar->value.ptr = 0.1;
+
+    ecs_expr_eval_desc_t desc = { .vars = vars, .disable_folding = disable_folding };
+
+    char *v = NULL;
+    test_assert(NULL != ecs_expr_run(world, "\"$foo $bar\"",
+        &ecs_value_ptr(ecs_string_t, &v), &desc));
+    test_str(v, "0.2 0.1");
+    ecs_os_free(v);
+
+    v = NULL;
+    test_assert(NULL != ecs_expr_run(world, "\"{$foo} {$bar}\"",
+        &ecs_value_ptr(ecs_string_t, &v), &desc));
+    test_str(v, "0.2 0.1");
+    ecs_os_free(v);
+
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
+
+void Expr_interpolate_member_f32_shortest(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_f32_t f;
+        ecs_f64_t d;
+    } Value;
+
+    typedef struct {
+        char *text;
+    } Label;
+
+    ECS_COMPONENT(world, Value);
+    ECS_COMPONENT(world, Label);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Value),
+        .members = {
+            {"f", ecs_id(ecs_f32_t)},
+            {"d", ecs_id(ecs_f64_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Label),
+        .members = {
+            {"text", ecs_id(ecs_string_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "src { Value: {0.2, 0.1} }"
+    LINE "dst { Label: {\"{src[Value].f} {src[Value].d}\"} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t dst = ecs_lookup(world, "dst");
+    test_assert(dst != 0);
+    const Label *l = ecs_get(world, dst, Label);
+    test_assert(l != NULL);
+    test_str(l->text, "0.2 0.1");
 
     ecs_fini(world);
 }
