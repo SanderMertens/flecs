@@ -27546,7 +27546,7 @@ static ecs_flags32_t flecs_component_get_flags_intern(
     result = table->trait_flags;
 
     if (tgt) {
-        if (ti && (ti->component == tgt)) {
+        if (ti && (ti->component == tgt) && !(result & EcsIdExclusive)) {
             /* Target determines the type, so unset storage flags */
             result &= ~EcsIdSparse;
             result &= ~EcsIdDontFragment;
