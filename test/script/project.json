@@ -1620,8 +1620,8 @@
                 "error_in_script_function",
                 "error_skips_rest_of_function",
                 "error_call_after_error",
-                "function_not_shadowed_by_root_entity",
-                "function_not_shadowed_by_parent_scope_entity"
+                "function_shadowed_by_root_entity",
+                "function_shadowed_by_parent_scope_entity_qualified"
             ]
         }, {
             "id": "Template",

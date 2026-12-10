@@ -50440,8 +50440,7 @@ typedef enum flecs_script_lookup_kind_t {
     FlecsScriptLookupEntity = 1,
     FlecsScriptLookupVariable = 2,
     FlecsScriptLookupAll = 3,
-    FlecsScriptLookupDynamic = 4,
-    FlecsScriptLookupCallable = 8
+    FlecsScriptLookupDynamic = 4
 } flecs_script_lookup_kind_t;
 
 typedef enum flecs_script_unresolved_kind_t {
@@ -104083,60 +104082,6 @@ void flecs_script_symbol_set(
     }
 }
 
-static bool flecs_script_is_callable(
-    const ecs_world_t *world,
-    ecs_entity_t e)
-{
-    if (!e) {
-        return false;
-    }
-
-    if (ecs_has(world, e, EcsScriptFunction) ||
-        flecs_script_kind_component(world, e))
-    {
-        return true;
-    }
-
-    const EcsScript *script = ecs_get(world, e, EcsScript);
-    return script && script->template_;
-}
-
-static ecs_entity_t flecs_script_lookup_callable(
-    const ecs_world_t *world,
-    ecs_entity_t scope,
-    const char *name)
-{
-    ecs_entity_t result;
-    for (;;) {
-        result = ecs_lookup_path_w_sep(world, scope, name, NULL, NULL, false);
-        if (flecs_script_is_callable(world, result)) {
-            return result;
-        }
-
-        if (!scope) {
-            break;
-        }
-
-        scope = ecs_get_parent(world, scope);
-    }
-
-    const ecs_entity_t *lookup_path = ecs_get_lookup_path(world);
-    int32_t count = 0;
-    while (lookup_path && lookup_path[count]) {
-        count ++;
-    }
-
-    while (count --) {
-        result = ecs_lookup_path_w_sep(
-            world, lookup_path[count], name, NULL, NULL, false);
-        if (flecs_script_is_callable(world, result)) {
-            return result;
-        }
-    }
-
-    return 0;
-}
-
 int flecs_script_symbol_lookup(
     const ecs_script_t *script,
     const ecs_expr_eval_desc_t *desc,
@@ -104168,23 +104113,17 @@ int flecs_script_symbol_lookup(
         return -1;
     }
 
-    ecs_world_t *world = script->world;
-    bool callable = (lookup_kind & FlecsScriptLookupCallable) != 0;
-
     if (v && v->type_visitor && !from &&
         !(lookup_kind & FlecsScriptLookupDynamic))
     {
         int result = flecs_script_type_symbol_lookup(
             v->type_visitor, name, symbol);
         if (!result) {
-            if (!callable || flecs_script_is_callable(world, symbol->entity)) {
-                return 0;
-            }
-
-            *symbol = (flecs_script_symbol_t){ .slot = -1, .sp = -1 };
+            return 0;
         }
     }
 
+    ecs_world_t *world = script->world;
     ecs_entity_t result = 0;
     bool valid_path = flecs_script_valid_lookup_path(name);
     if (from && valid_path) {
@@ -104193,17 +104132,10 @@ int flecs_script_symbol_lookup(
     } else if (valid_path) {
         result = ecs_lookup_path_w_sep(
             world, FlecsMeta, name, NULL, NULL, false);
-        if (callable && !flecs_script_is_callable(world, result)) {
-            result = 0;
-        }
 
         if (!result && v) {
-            if (callable) {
-                result = flecs_script_lookup_callable(world, v->parent, name);
-            } else {
-                result = ecs_lookup_path_w_sep(
-                    world, v->parent, name, NULL, NULL, true);
-            }
+            result = ecs_lookup_path_w_sep(
+                world, v->parent, name, NULL, NULL, true);
         }
 
         if (!result && v) {
@@ -104212,9 +104144,6 @@ int flecs_script_symbol_lookup(
             for (i = using_count - 1; i >= 0; i --) {
                 result = ecs_lookup_path_w_sep(
                     world, using[i], name, NULL, NULL, false);
-                if (callable && !flecs_script_is_callable(world, result)) {
-                    result = 0;
-                }
                 if (result) {
                     break;
                 }
@@ -104223,9 +104152,6 @@ int flecs_script_symbol_lookup(
 
         if (!result && desc && desc->lookup_action) {
             result = desc->lookup_action(world, name, desc->lookup_ctx);
-            if (callable && !flecs_script_is_callable(world, result)) {
-                result = 0;
-            }
         }
     }
 
@@ -123841,15 +123767,10 @@ static int flecs_expr_function_visit_type(
 try_function:
     if (!is_method) {
         flecs_script_symbol_t symbol;
-        int lookup_result = flecs_script_symbol_lookup(script, desc, 0,
-            node->function_name,
-            FlecsScriptLookupEntity | FlecsScriptLookupCallable, &symbol);
-        if (lookup_result || !symbol.entity) {
-            lookup_result = flecs_script_symbol_lookup(script, desc, 0,
-                node->function_name, FlecsScriptLookupEntity, &symbol);
-        }
-
-        if (lookup_result || !symbol.entity) {
+        if (flecs_script_symbol_lookup(script, desc, 0,
+            node->function_name, FlecsScriptLookupEntity, &symbol) ||
+            !symbol.entity)
+        {
             if (!flecs_expr_skip_unknown_unresolved_ref(script, desc,
                 (ecs_expr_node_t*)node, node->function_name,
                 FlecsScriptUnresolvedEntity))
@@ -123878,6 +123799,13 @@ try_function:
         }
 
         func_data = ecs_get(world, func, EcsScriptFunction);
+        if (!func_data) {
+            flecs_expr_visit_error(script, node,
+                "'%s' resolves to entity '%s', which is not a function",
+                node->function_name,
+                flecs_errstr(ecs_get_path(world, func)));
+            goto error;
+        }
     }
 
     if (!func_data) {

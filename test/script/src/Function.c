@@ -3828,10 +3828,10 @@ static void Function_twice(
     *(int32_t*)result->ptr = *(int32_t*)argv[0].ptr * 2;
 }
 
-void Function_function_not_shadowed_by_root_entity(void) {
+void Function_function_shadowed_by_root_entity(void) {
     ecs_world_t *world = ecs_init();
 
-    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+    ecs_struct(world, {
         .entity = ecs_entity(world, { .name = "Position" }),
         .members = {
             {"x", ecs_id(ecs_f32_t)},
@@ -3854,19 +3854,13 @@ void Function_function_not_shadowed_by_root_entity(void) {
     LINE "using lib"
     LINE "Foo { Position: {twice(2), twice(5)} }";
 
-    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
-
-    ecs_entity_t foo = ecs_lookup(world, "game.Foo");
-    test_assert(foo != 0);
-    const Position *p = ecs_get(world, foo, Position);
-    test_assert(p != NULL);
-    test_int(p->x, 4);
-    test_int(p->y, 10);
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
 
     ecs_fini(world);
 }
 
-void Function_function_not_shadowed_by_parent_scope_entity(void) {
+void Function_function_shadowed_by_parent_scope_entity_qualified(void) {
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t ecs_id(Position) = ecs_struct(world, {
@@ -3890,7 +3884,7 @@ void Function_function_not_shadowed_by_parent_scope_entity(void) {
     const char *expr =
     HEAD "module game.ui"
     LINE "using lib"
-    LINE "Foo { Position: {twice(2), twice(5)} }";
+    LINE "Foo { Position: {lib.twice(2), lib.twice(5)} }";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
 

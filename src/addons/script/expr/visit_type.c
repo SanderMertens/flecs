@@ -3490,15 +3490,10 @@ static int flecs_expr_function_visit_type(
 try_function:
     if (!is_method) {
         flecs_script_symbol_t symbol;
-        int lookup_result = flecs_script_symbol_lookup(script, desc, 0,
-            node->function_name,
-            FlecsScriptLookupEntity | FlecsScriptLookupCallable, &symbol);
-        if (lookup_result || !symbol.entity) {
-            lookup_result = flecs_script_symbol_lookup(script, desc, 0,
-                node->function_name, FlecsScriptLookupEntity, &symbol);
-        }
-
-        if (lookup_result || !symbol.entity) {
+        if (flecs_script_symbol_lookup(script, desc, 0,
+            node->function_name, FlecsScriptLookupEntity, &symbol) ||
+            !symbol.entity)
+        {
             if (!flecs_expr_skip_unknown_unresolved_ref(script, desc,
                 (ecs_expr_node_t*)node, node->function_name,
                 FlecsScriptUnresolvedEntity))
@@ -3527,6 +3522,13 @@ try_function:
         }
 
         func_data = ecs_get(world, func, EcsScriptFunction);
+        if (!func_data) {
+            flecs_expr_visit_error(script, node,
+                "'%s' resolves to entity '%s', which is not a function",
+                node->function_name,
+                flecs_errstr(ecs_get_path(world, func)));
+            goto error;
+        }
     }
 
     if (!func_data) {
