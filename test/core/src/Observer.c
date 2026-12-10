@@ -16853,8 +16853,6 @@ static void Observer_add_to_base(ecs_iter_t *it) {
 }
 
 void Observer_on_add_up_isa_removes_from_base(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
