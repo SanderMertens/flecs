@@ -2219,6 +2219,10 @@ void flecs_sparse_shrink(
 #ifndef FLECS_BLOCK_ALLOCATOR_H
 #define FLECS_BLOCK_ALLOCATOR_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** Forward declaration of map type. */
 typedef struct ecs_map_t ecs_map_t;
 
@@ -2360,6 +2364,10 @@ void* flecs_brealloc_w_dbg_info(
     ecs_block_allocator_t *src,
     void *memory,
     const char *type_name);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
 
