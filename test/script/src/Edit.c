@@ -5393,3 +5393,92 @@ void Edit_set_null_string_member(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Edit_set_wraps_long_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *name;
+        int32_t count;
+    } Item;
+
+    typedef struct {
+        ecs_vec_t items;
+    } Bag;
+
+    ecs_entity_t ecs_id(Item) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Item" }),
+        .members = {
+            { "name", ecs_id(ecs_string_t) },
+            { "count", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_entity_t items_t = ecs_vector(world, { .type = ecs_id(Item) });
+
+    ecs_entity_t ecs_id(Bag) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Bag" }),
+        .members = {
+            { "items", items_t }
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Bag: {items: []}"
+    LINE "}"
+    LINE "bar {}"
+    LINE "baz { Bag: {items: []} }";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    Item list[] = {
+        { "the first item in the bag", 1 },
+        { "the second item in the bag", 2 },
+        { "the third item in the bag", 3 }
+    };
+    Bag v = { .items = { .array = list, .count = 3, .size = 3 } };
+    Bag small = { .items = { .array = list, .count = 1, .size = 1 } };
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set(edits, ecs_lookup(world, "foo"), ecs_id(Bag), &v));
+    test_int(0, ecs_script_edits_set(edits, ecs_lookup(world, "bar"), ecs_id(Bag), &v));
+    test_int(0, ecs_script_edits_set(edits, ecs_lookup(world, "baz"), ecs_id(Bag), &small));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Bag: {"
+        LINE "    items: ["
+        LINE "      {name: \"the first item in the bag\", count: 1},"
+        LINE "      {name: \"the second item in the bag\", count: 2},"
+        LINE "      {name: \"the third item in the bag\", count: 3}"
+        LINE "    ]"
+        LINE "  }"
+        LINE "}"
+        LINE "bar {"
+        LINE "  Bag: {"
+        LINE "    items: ["
+        LINE "      {name: \"the first item in the bag\", count: 1},"
+        LINE "      {name: \"the second item in the bag\", count: 2},"
+        LINE "      {name: \"the third item in the bag\", count: 3}"
+        LINE "    ]"
+        LINE "  }"
+        LINE "}"
+        LINE "baz { Bag: {items: [{name: \"the first item in the bag\", count: 1}]} }");
+
+    ecs_script_free(script);
+    script = ecs_script_parse(world, "test", result, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+    const Bag *bag = ecs_get_id(world, ecs_lookup(world, "bar"), ecs_id(Bag));
+    test_assert(bag != NULL);
+    test_int(ecs_vec_count(&bag->items), 3);
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
