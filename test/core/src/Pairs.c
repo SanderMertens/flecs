@@ -4375,8 +4375,6 @@ void Pairs_exclusive_rel_w_dont_fragment_component_tgt(void) {
 }
 
 void Pairs_exclusive_dont_fragment_rel_w_component_tgt(void) {
-    test_quarantine("1 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
