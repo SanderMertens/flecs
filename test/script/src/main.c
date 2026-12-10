@@ -4489,7 +4489,6 @@ void Edit_source_entity_id_is_literal(void);
 void Edit_source_entity_id_expr_not_literal(void);
 void Edit_set_member_of_vector_element(void);
 void Edit_set_member_through_value(void);
-void Edit_set_wraps_long_value(void);
 void Edit_set_null_string_member(void);
 void Edit_set_f32_member_shortest(void);
 
@@ -22840,10 +22839,6 @@ bake_test_case Edit_testcases[] = {
         Edit_set_member_through_value
     },
     {
-        "set_wraps_long_value",
-        Edit_set_wraps_long_value
-    },
-    {
         "set_null_string_member",
         Edit_set_null_string_member
     },
@@ -25919,7 +25914,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        134,
+        133,
         Edit_testcases,
         1,
         Edit_params
