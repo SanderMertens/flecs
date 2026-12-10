@@ -77693,6 +77693,23 @@ typedef struct {
     int32_t interval;
 } ecs_monitor_stats_ctx_t;
 
+/* Remove stats of deleted entities (or all stats if world is NULL) */
+static void flecs_stats_map_prune(
+    ecs_world_t *world,
+    ecs_map_t *map,
+    void (*fini)(void *stats))
+{
+    ecs_map_iter_t mit = ecs_map_iter(map);
+    while (ecs_map_next(&mit)) {
+        if (!world || !ecs_is_alive(world, ecs_map_key(&mit))) {
+            if (fini) {
+                fini(ecs_map_ptr(&mit));
+            }
+            ecs_map_remove_free(map, ecs_map_key(&mit));
+        }
+    }
+}
+
 static void MonitorStats(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     ecs_monitor_stats_ctx_t *ctx = it->ctx;
@@ -77785,6 +77802,10 @@ static void MonitorStats(ecs_iter_t *it) {
      if (dif > 1) {
         hdr->reduce_count = 0;
     }
+
+    if (stats_map) {
+        flecs_stats_map_prune(world, stats_map, ctx->api.fini);
+    }
 }
 
 static void ReduceStats(ecs_iter_t *it) {
@@ -77852,6 +77873,10 @@ static void ReduceStats(ecs_iter_t *it) {
         }
     } while (true);
 
+    if (dst_map) {
+        flecs_stats_map_prune(it->world, dst_map, ctx->api.fini);
+    }
+
     /* Increment reduce count, reset when interval is reached */
     dst_hdr->reduce_count ++;
     if (dst_hdr->reduce_count >= interval) {
@@ -77863,14 +77888,7 @@ void flecs_stats_map_fini(
     ecs_map_t *stats,
     void (*fini)(void *stats))
 {
-    ecs_map_iter_t it = ecs_map_iter(stats);
-    while (ecs_map_next(&it)) {
-        void *elem = ecs_map_ptr(&it);
-        if (fini) {
-            fini(elem);
-        }
-        ecs_os_free(elem);
-    }
+    flecs_stats_map_prune(NULL, stats, fini);
     ecs_map_fini(stats);
 }
 

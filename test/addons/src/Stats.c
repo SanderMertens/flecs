@@ -517,8 +517,6 @@ void Stats_instantiate_prefab_w_stats_components(void) {
 }
 
 void Stats_prune_stats_of_deleted_system(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_IMPORT(world, FlecsStats);
@@ -549,6 +547,48 @@ void Stats_prune_stats_of_deleted_system(void) {
     s2 = ecs_get_pair(world, EcsWorld, EcsSystemStats, EcsPeriod1m);
     test_assert(ecs_map_get(&s1->stats, s) == NULL);
     test_assert(ecs_map_get(&s2->stats, s) == NULL);
+
+    ecs_fini(world);
+}
+
+void Stats_prune_stats_of_deleted_pipeline(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsStats);
+
+    ECS_SYSTEM(world, FooSys, EcsOnUpdate, 0);
+
+    ecs_entity_t p = ecs_pipeline(world, {
+        .query.expr = "flecs.system.System"
+    });
+    test_assert(p != 0);
+    ecs_entity_t default_pipeline = ecs_get_pipeline(world);
+    ecs_set_pipeline(world, p);
+
+    for (int i = 0; i < 70; i ++) {
+        ecs_progress(world, 1);
+    }
+
+    const EcsPipelineStats *s1 = ecs_get_pair(
+        world, EcsWorld, EcsPipelineStats, EcsPeriod1s);
+    const EcsPipelineStats *s2 = ecs_get_pair(
+        world, EcsWorld, EcsPipelineStats, EcsPeriod1m);
+    test_assert(s1 != NULL);
+    test_assert(s2 != NULL);
+    test_assert(ecs_map_get(&s1->stats, p) != NULL);
+    test_assert(ecs_map_get(&s2->stats, p) != NULL);
+
+    ecs_set_pipeline(world, default_pipeline);
+    ecs_delete(world, p);
+
+    for (int i = 0; i < 70; i ++) {
+        ecs_progress(world, 1);
+    }
+
+    s1 = ecs_get_pair(world, EcsWorld, EcsPipelineStats, EcsPeriod1s);
+    s2 = ecs_get_pair(world, EcsWorld, EcsPipelineStats, EcsPeriod1m);
+    test_assert(ecs_map_get(&s1->stats, p) == NULL);
+    test_assert(ecs_map_get(&s2->stats, p) == NULL);
 
     ecs_fini(world);
 }
