@@ -4785,6 +4785,189 @@ void World_delete_empty_tables_return_value(void) {
     ecs_fini(world);
 }
 
+void World_delete_empty_tables_stop_at_end(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    const ecs_world_info_t *info = ecs_get_world_info(world);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    for (int i = 0; i < 100; i ++) {
+        ecs_add_id(world, e, ecs_new(world));
+    }
+
+    ecs_delete(world, e);
+
+    int32_t table_count = info->table_count;
+    int32_t offset = table_count + 1 - 50;
+
+    int32_t result;
+    result = ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .offset = offset,
+        .stop_at_end = true
+    });
+    test_int(result, 0);
+    test_int(info->table_count, table_count);
+
+    result = ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .offset = offset,
+        .stop_at_end = true
+    });
+    test_int(result, 0);
+    test_int(info->table_count, table_count - 50);
+
+    ecs_fini(world);
+}
+
+void World_delete_empty_tables_stop_at_end_offset_past_end(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    const ecs_world_info_t *info = ecs_get_world_info(world);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    for (int i = 0; i < 10; i ++) {
+        ecs_add_id(world, e, ecs_new(world));
+    }
+
+    ecs_delete(world, e);
+
+    int32_t table_count = info->table_count;
+
+    int32_t result;
+    result = ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .offset = table_count + 1,
+        .stop_at_end = true
+    });
+    test_int(result, 0);
+
+    result = ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .offset = table_count + 1,
+        .stop_at_end = true
+    });
+    test_int(result, 0);
+    test_int(info->table_count, table_count);
+
+    ecs_fini(world);
+}
+
+void World_delete_empty_tables_stop_at_end_time_budget(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    const ecs_world_info_t *info = ecs_get_world_info(world);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    for (int i = 0; i < 100; i ++) {
+        ecs_add_id(world, e, ecs_new(world));
+    }
+
+    ecs_delete(world, e);
+
+    int32_t count = info->table_count + 1;
+
+    int32_t result;
+    result = ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .time_budget_seconds = 1e-9,
+        .offset = count - 100,
+        .stop_at_end = true
+    });
+    test_int(result, count);
+
+    result = ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .time_budget_seconds = 1e-9,
+        .offset = result,
+        .stop_at_end = true
+    });
+    test_int(result, 0);
+
+    ecs_fini(world);
+}
+
+void World_delete_empty_tables_max_edges(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    const ecs_world_info_t *info = ecs_get_world_info(world);
+
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1
+    });
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1
+    });
+
+    for (int i = 0; i < 10; i ++) {
+        ecs_entity_t e = ecs_new_w(world, Tag);
+        ecs_add_id(world, e, ecs_new(world));
+    }
+
+    int32_t table_count = info->table_count;
+
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .max_edges = 5
+    });
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .max_edges = 5
+    });
+    test_int(info->table_count, table_count);
+
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1,
+        .max_edges = 10
+    });
+    test_int(info->table_count, table_count - 1);
+
+    ecs_fini(world);
+}
+
+void World_delete_empty_tables_max_edges_saturate_generation(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    const ecs_world_info_t *info = ecs_get_world_info(world);
+
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1
+    });
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1
+    });
+
+    for (int i = 0; i < 10; i ++) {
+        ecs_entity_t e = ecs_new_w(world, Tag);
+        ecs_add_id(world, e, ecs_new(world));
+    }
+
+    int32_t table_count = info->table_count;
+
+    for (int i = 0; i <= UINT16_MAX; i ++) {
+        ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+            .delete_generation = 1,
+            .max_edges = 5
+        });
+    }
+    test_int(info->table_count, table_count);
+
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1
+    });
+    test_int(info->table_count, table_count - 1);
+
+    ecs_fini(world);
+}
+
 void World_set_stage_count_0(void) {
     install_test_abort();
 
