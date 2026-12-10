@@ -890,9 +890,17 @@ void ecs_abort_(
     const char *fmt,
     ...)
 {
-    (void)file;
-    (void)line;
-    (void)fmt;
+    if (ecs_os_api.log_) {
+        char *msg = NULL;
+        if (fmt) {
+            va_list args;
+            va_start(args, fmt);
+            msg = flecs_vasprintf(fmt, args);
+            va_end(args);
+        }
+        ecs_os_api.log_(-4, file, line, msg ? msg : "");
+        ecs_os_free(msg);
+    }
     ecs_os_api.log_last_error_ = error_code;
 }
 
