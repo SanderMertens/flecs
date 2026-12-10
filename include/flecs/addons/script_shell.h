@@ -136,6 +136,7 @@ typedef struct EcsCommandSession {
 /** Shell singleton. */
 typedef struct EcsScriptShell {
     ecs_vec_t command_paths; /**< Scopes that contain commands, searched in order (vec<ecs_entity_t>). */
+    int32_t edit_width;      /**< Width of the lines script edit commands write values on, 0 for one line. See ecs_script_edits_set_width(). */
 } EcsScriptShell;
 
 /** Used with ecs_shell_session_init(). */

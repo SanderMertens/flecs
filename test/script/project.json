@@ -4668,6 +4668,11 @@
                 "source_entity_id_expr_not_literal",
                 "set_member_of_vector_element",
                 "set_member_through_value",
+                "set_long_value_one_line",
+                "set_wraps_long_value",
+                "set_wraps_nested_value",
+                "set_member_wraps_long_value",
+                "set_member_wraps_in_multi_line_value",
                 "set_null_string_member",
                 "set_f32_member_shortest"
             ]
@@ -4909,6 +4914,7 @@
                 "script_edit_reload_error",
                 "script_set",
                 "script_set_not_declared",
+                "script_set_edit_width",
                 "script_remove",
                 "script_delete",
                 "script_sync",

@@ -4523,6 +4523,11 @@ void Edit_source_entity_id_is_literal(void);
 void Edit_source_entity_id_expr_not_literal(void);
 void Edit_set_member_of_vector_element(void);
 void Edit_set_member_through_value(void);
+void Edit_set_long_value_one_line(void);
+void Edit_set_wraps_long_value(void);
+void Edit_set_wraps_nested_value(void);
+void Edit_set_member_wraps_long_value(void);
+void Edit_set_member_wraps_in_multi_line_value(void);
 void Edit_set_null_string_member(void);
 void Edit_set_f32_member_shortest(void);
 
@@ -4753,6 +4758,7 @@ void Command_script_patch_anchor_not_found(void);
 void Command_script_edit_reload_error(void);
 void Command_script_set(void);
 void Command_script_set_not_declared(void);
+void Command_script_set_edit_width(void);
 void Command_script_remove(void);
 void Command_script_delete(void);
 void Command_script_sync(void);
@@ -23015,6 +23021,26 @@ bake_test_case Edit_testcases[] = {
         Edit_set_member_through_value
     },
     {
+        "set_long_value_one_line",
+        Edit_set_long_value_one_line
+    },
+    {
+        "set_wraps_long_value",
+        Edit_set_wraps_long_value
+    },
+    {
+        "set_wraps_nested_value",
+        Edit_set_wraps_nested_value
+    },
+    {
+        "set_member_wraps_long_value",
+        Edit_set_member_wraps_long_value
+    },
+    {
+        "set_member_wraps_in_multi_line_value",
+        Edit_set_member_wraps_in_multi_line_value
+    },
+    {
         "set_null_string_member",
         Edit_set_null_string_member
     },
@@ -23901,6 +23927,10 @@ bake_test_case Command_testcases[] = {
     {
         "script_set_not_declared",
         Command_script_set_not_declared
+    },
+    {
+        "script_set_edit_width",
+        Command_script_set_edit_width
     },
     {
         "script_remove",
@@ -26114,7 +26144,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        133,
+        138,
         Edit_testcases,
         1,
         Edit_params
@@ -26146,7 +26176,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        183,
+        184,
         Command_testcases
     },
     {

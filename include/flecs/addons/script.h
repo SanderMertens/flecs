@@ -682,6 +682,21 @@ FLECS_API
 ecs_script_edits_t* ecs_script_edits_new(
     ecs_script_t *script);
 
+/** Set the width of the lines an edit set writes values on.
+ * By default a value is written on one line. With a width, a value that does
+ * not fit before the column is written with an element per line, indented one
+ * indentation step of the script deeper than its line, and so on for the
+ * values in it. A value that already spans more than one line is written as it
+ * is.
+ *
+ * @param edits The edit set.
+ * @param width The column, 0 to write values on one line.
+ */
+FLECS_API
+void ecs_script_edits_set_width(
+    ecs_script_edits_t *edits,
+    int32_t width);
+
 /** Free an edit set.
  *
  * @param edits The edit set.

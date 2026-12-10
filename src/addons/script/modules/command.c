@@ -75,12 +75,14 @@ static void flecs_command_resources_fini(
 
 static ECS_CTOR(EcsScriptShell, ptr, {
     ecs_vec_init_t(NULL, &ptr->command_paths, ecs_entity_t, 0);
+    ptr->edit_width = 0;
 })
 
 static ECS_COPY(EcsScriptShell, dst, src, {
     ecs_vec_fini_t(NULL, &dst->command_paths, ecs_entity_t);
     dst->command_paths = ecs_vec_copy_t(
         NULL, &src->command_paths, ecs_entity_t);
+    dst->edit_width = src->edit_width;
 })
 
 static ECS_MOVE(EcsScriptShell, dst, src, {
@@ -1435,7 +1437,8 @@ void FlecsScriptShellImport(
         .entity = ecs_id(EcsScriptShell),
         .members = {
             { .name = "command_paths", .type = flecs_script_vector_type(
-                world, ecs_id(ecs_entity_t)) }
+                world, ecs_id(ecs_entity_t)) },
+            { .name = "edit_width", .type = ecs_id(ecs_i32_t) }
         }
     });
 

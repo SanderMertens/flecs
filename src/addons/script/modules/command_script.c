@@ -818,6 +818,19 @@ static void flecs_command_script_patch(
     ecs_os_free(new_code);
 }
 
+/* An edit set that writes values on lines as wide as the shell sets */
+static ecs_script_edits_t* flecs_command_edits_new(
+    const ecs_world_t *world,
+    ecs_script_t *script)
+{
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    const EcsScriptShell *shell = ecs_singleton_get(world, EcsScriptShell);
+    if (edits && shell) {
+        ecs_script_edits_set_width(edits, shell->edit_width);
+    }
+    return edits;
+}
+
 static char* flecs_command_edits_apply(
     const ecs_function_ctx_t *ctx,
     ecs_script_edits_t *edits,
@@ -863,7 +876,7 @@ static void flecs_command_script_set(
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, stmt, &src);
 
-    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    ecs_script_edits_t *edits = flecs_command_edits_new(ctx->world, s->script);
     int r = ecs_script_edits_set(edits, stmt, id, value.ptr);
     ecs_value_fini(world, &value);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
@@ -913,7 +926,7 @@ static void flecs_command_script_set_member(
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, stmt, &src);
 
-    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    ecs_script_edits_t *edits = flecs_command_edits_new(ctx->world, s->script);
     int r = ecs_script_edits_set_member(
         edits, stmt, id, member ? member : "", expr ? expr : "");
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
@@ -965,7 +978,7 @@ static void flecs_command_script_remove(
         return;
     }
 
-    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    ecs_script_edits_t *edits = flecs_command_edits_new(ctx->world, s->script);
     int r = ctx->ctx ? ecs_script_edits_delete(edits, e) :
         ecs_script_edits_remove(edits, stmt, id);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);

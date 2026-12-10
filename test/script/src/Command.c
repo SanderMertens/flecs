@@ -2918,6 +2918,56 @@ void Command_script_set(void) {
     ecs_fini(world);
 }
 
+void Command_script_set_edit_width(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Point(x: f32, y: f32)"
+        LINE "struct Line(start: Point, stop: Point)"
+        LINE "e {"
+        LINE "  Line: {}"
+        LINE "}"
+        LINE "f {"
+        LINE "  Line: {}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set e Line {start: {x: 10, y: 20}, stop: {x: 30, y: 40}}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_singleton_ensure(world, EcsScriptShell)->edit_width = 20;
+    ecs_singleton_modified(world, EcsScriptShell);
+
+    r = ecs_shell_run(world, session,
+        "script_set f Line {start: {x: 10, y: 20}, stop: {x: 30, y: 40}}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Point(x: f32, y: f32)"
+        LINE "struct Line(start: Point, stop: Point)"
+        LINE "e {"
+        LINE "  Line: {{10, 20}, {30, 40}}"
+        LINE "}"
+        LINE "f {"
+        LINE "  Line: {"
+        LINE "    {10, 20},"
+        LINE "    {30, 40}"
+        LINE "  }"
+        LINE "}"
+        LINE);
+
+    ecs_fini(world);
+}
+
 void Command_script_set_not_declared(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
