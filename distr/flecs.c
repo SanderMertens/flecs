@@ -71466,6 +71466,8 @@ typedef struct flecs_script_edit_member_t {
     const char *close;
     const char *last_end;  /* End of its last element, NULL when it has none */
     const char *rest;      /* The part of the path that is not written */
+    bool replace;          /* The value at start holds another type, so the
+                            * rest replaces it */
 } flecs_script_edit_member_t;
 
 static const char* flecs_script_edit_trim_end(
@@ -71570,11 +71572,29 @@ static int32_t flecs_script_edit_member_index(
     return -1;
 }
 
+/* Find the type a member path names inside a value, such as f32 in
+ * value.f32: a type by its symbol, or a primitive by its name. */
+static ecs_entity_t flecs_script_edit_value_type(
+    const ecs_world_t *world,
+    const char *name,
+    int32_t len)
+{
+    char *str = flecs_asprintf("%.*s", len, name);
+    ecs_entity_t result = ecs_lookup_symbol(world, str, true, true);
+    if (!result) {
+        result = ecs_lookup_child(world, ecs_lookup(world, "flecs.meta"), str);
+    }
+
+    ecs_os_free(str);
+    return result;
+}
+
 /* Find a member in the text of a value by its path, such as color.r or
- * interval[2]. Returns 0 when the member is written, 1 when it is not, in
- * which case the initializer it is missing from is returned, and -1 when the
- * path is not a member of the type or the value, or a value on the path, is
- * not written as an initializer. */
+ * interval[2]. A value member is followed by the type of what it holds, as in
+ * value.f32. Returns 0 when the member is written, 1 when it is not, in
+ * which case the initializer it is missing from is returned, or the value
+ * that holds another type, and -1 when the path is not a member of the type
+ * or the value, or a value on the path, is not written as an initializer. */
 static int flecs_script_edit_member_find(
     const ecs_world_t *world,
     ecs_entity_t type,
@@ -71592,6 +71612,41 @@ static int flecs_script_edit_member_find(
             out->start = pos;
             out->end = end;
             return 0;
+        }
+
+        const EcsType *mt = type ? ecs_get(world, type, EcsType) : NULL;
+        if (mt && mt->kind == EcsValueType && path[0] != '[') {
+            const char *name_end = path;
+            while (flecs_script_edit_is_member_char(name_end[0])) {
+                name_end ++;
+            }
+
+            int32_t len = flecs_ito(int32_t, name_end - path);
+            ecs_entity_t held = flecs_script_edit_value_type(world, path, len);
+            if (!held || (name_end[0] && name_end[0] != '.')) {
+                return -1;
+            }
+
+            flecs_script_edit_elem_t elem;
+            const char *next = pos < end && pos[0] == '{' && end[-1] == '}' ?
+                flecs_script_edit_next_elem(pos + 1, end - 1, &elem) : NULL;
+            bool written = next && elem.name && elem.name_len == len &&
+                !ecs_os_strncmp(elem.name, path, len) &&
+                !flecs_script_edit_next_elem(next, end - 1, &elem);
+            if (!written) {
+                out->start = pos;
+                out->end = end;
+                out->rest = path;
+                out->replace = true;
+                return 1;
+            }
+
+            flecs_script_edit_next_elem(pos + 1, end - 1, &elem);
+            pos = elem.expr;
+            end = elem.expr_end;
+            path = name_end[0] == '.' ? name_end + 1 : name_end;
+            type = held;
+            continue;
         }
 
         if (pos >= end || (pos[0] != '{' && pos[0] != '[' && pos[0] != '(')) {
@@ -72556,7 +72611,13 @@ int ecs_script_edits_set_member(
         }
 
         char *elem_str = ecs_strbuf_get(&elem);
-        if (!m.open) {
+        if (m.replace) {
+            ecs_strbuf_appendstrn(&buf, pos, flecs_ito(int32_t, m.start - pos));
+            ecs_strbuf_appendlit(&buf, "{");
+            ecs_strbuf_appendstr(&buf, elem_str);
+            ecs_strbuf_appendlit(&buf, "}");
+            ecs_strbuf_appendstrn(&buf, m.end, flecs_ito(int32_t, end - m.end));
+        } else if (!m.open) {
             ecs_strbuf_appendlit(&buf, "{");
             ecs_strbuf_appendstr(&buf, elem_str);
             ecs_strbuf_appendlit(&buf, "}");

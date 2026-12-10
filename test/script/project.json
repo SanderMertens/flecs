@@ -4630,6 +4630,7 @@
                 "source_entity_id_is_literal",
                 "source_entity_id_expr_not_literal",
                 "set_member_of_vector_element",
+                "set_member_through_value",
                 "set_null_string_member"
             ]
         }, {

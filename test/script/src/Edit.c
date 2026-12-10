@@ -5250,6 +5250,82 @@ void Edit_set_append_no_scope_tabs(void) {
     ecs_fini(world);
 }
 
+void Edit_set_member_through_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int32_t x;
+        int32_t y;
+    } Point;
+
+    typedef struct {
+        int64_t a;
+        ecs_value_t v;
+    } S;
+
+    ecs_entity_t ecs_id(Point) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) },
+            { "y", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_entity_t ecs_id(S) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {
+            { "a", ecs_id(ecs_i64_t) },
+            { "v", ecs_id(ecs_value_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "a { S: {a: 1, v: {Point: {x: 10, y: 20}}} }"
+    LINE "b { S: {a: 1, v: 4} }"
+    LINE "c { S: {a: 1} }";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    ecs_entity_t c = ecs_lookup(world, "c");
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_member_source(script, a, ecs_id(S), "v.Point.y", &src));
+    test_bool(true, src.constant);
+    test_bool(false, ecs_script_member_source(script, b, ecs_id(S), "v.f32", &src));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, a, ecs_id(S), "v.Point.y", "5"));
+    test_int(0, ecs_script_edits_set_member(edits, b, ecs_id(S), "v.f32", "2.5"));
+    test_int(0, ecs_script_edits_set_member(edits, c, ecs_id(S), "v.Point.x", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "a { S: {a: 1, v: {Point: {x: 10, y: 5}}} }"
+        LINE "b { S: {a: 1, v: {f32: 2.5}} }"
+        LINE "c { S: {a: 1, v: {Point: {x: 3}}} }");
+
+    ecs_script_free(script);
+    script = ecs_script_parse(world, "test", result, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    const S *sb = ecs_get_id(world, b, ecs_id(S));
+    test_uint(sb->v.type, ecs_id(ecs_f32_t));
+    test_flt(*(float*)sb->v.ptr, 2.5);
+    const S *sc = ecs_get_id(world, c, ecs_id(S));
+    test_uint(sc->v.type, ecs_id(Point));
+    test_int(((Point*)sc->v.ptr)->x, 3);
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_set_null_string_member(void) {
     ecs_world_t *world = ecs_init();
 
