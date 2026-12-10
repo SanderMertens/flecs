@@ -379,6 +379,7 @@ void Stats_get_pipeline_stats_wo_state(void);
 void Stats_monitor_w_huge_time_scale(void);
 void Stats_instantiate_prefab_w_stats_components(void);
 void Stats_prune_stats_of_deleted_system(void);
+void Stats_prune_stats_of_deleted_pipeline(void);
 
 // Testsuite 'Memory'
 void Memory_query_memory_no_cache(void);
@@ -2228,6 +2229,10 @@ bake_test_case Stats_testcases[] = {
     {
         "prune_stats_of_deleted_system",
         Stats_prune_stats_of_deleted_system
+    },
+    {
+        "prune_stats_of_deleted_pipeline",
+        Stats_prune_stats_of_deleted_pipeline
     }
 };
 
@@ -4004,7 +4009,7 @@ static bake_test_suite suites[] = {
         "Stats",
         NULL,
         NULL,
-        21,
+        22,
         Stats_testcases
     },
     {
