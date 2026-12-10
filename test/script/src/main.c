@@ -846,6 +846,12 @@ void Eval_entity_as_index(void);
 void Eval_entity_as_index_in_export_const(void);
 void Eval_const_w_conditional_initializers(void);
 void Eval_const_w_conditional_value_and_initializer(void);
+void Eval_const_w_conditional_values(void);
+void Eval_const_w_positional_list(void);
+void Eval_const_w_member_list(void);
+void Eval_const_w_match_value(void);
+void Eval_const_w_function_value(void);
+void Eval_prop_w_conditional_values(void);
 void Eval_member_initializer_for_enum_component(void);
 void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void);
 void Eval_multiline_collection_literal_as_right_operand(void);
@@ -8533,6 +8539,30 @@ bake_test_case Eval_testcases[] = {
     {
         "const_w_conditional_value_and_initializer",
         Eval_const_w_conditional_value_and_initializer
+    },
+    {
+        "const_w_conditional_values",
+        Eval_const_w_conditional_values
+    },
+    {
+        "const_w_positional_list",
+        Eval_const_w_positional_list
+    },
+    {
+        "const_w_member_list",
+        Eval_const_w_member_list
+    },
+    {
+        "const_w_match_value",
+        Eval_const_w_match_value
+    },
+    {
+        "const_w_function_value",
+        Eval_const_w_function_value
+    },
+    {
+        "prop_w_conditional_values",
+        Eval_prop_w_conditional_values
     },
     {
         "member_initializer_for_enum_component",
@@ -25732,7 +25762,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        842,
+        848,
         Eval_testcases,
         1,
         Eval_params
