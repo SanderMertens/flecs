@@ -3708,7 +3708,7 @@ void Edit_include_clear_parent_keeps_included_script(void) {
     test_assert(ecs_lookup(world, "included_entity") == 0);
 
     ecs_delete(world, s);
-    test_assert(ecs_is_alive(world, inc));
+    test_assert(!ecs_is_alive(world, inc));
 
     ecs_fini(world);
 

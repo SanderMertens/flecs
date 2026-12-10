@@ -96,6 +96,8 @@ static void flecs_script_include_record(
 
     if (loaded || ecs_get_target(v->world, included, EcsScriptIncludedBy, 0)) {
         ecs_add_pair(v->world, included, EcsScriptIncludedBy, v->script_entity);
+        ecs_vec_append_t(NULL, &v->base.script->owned_includes,
+            ecs_entity_t)[0] = included;
     }
 }
 
@@ -274,6 +276,7 @@ int flecs_script_visit_include(
 
     ecs_vec_clear(&v->base.script->failed_includes);
     ecs_vec_clear(&v->base.script->includes);
+    ecs_vec_clear(&v->base.script->owned_includes);
 
     ecs_vec_t pending;
     ecs_vec_init_t(NULL, &pending, ecs_script_include_t*, 0);

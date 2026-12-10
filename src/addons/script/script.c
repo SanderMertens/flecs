@@ -118,6 +118,7 @@ ecs_script_t* flecs_script_new(
         ecs_script_unresolved_component_ref_t, 0);
     ecs_vec_init_t(NULL, &result->failed_includes, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->includes, ecs_entity_t, 0);
+    ecs_vec_init_t(NULL, &result->owned_includes, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->script_deps, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->skip_unknown_warned, char*, 0);
     return &result->pub;
@@ -339,6 +340,7 @@ void ecs_script_free(
             ecs_script_unresolved_component_ref_t);
         ecs_vec_fini_t(NULL, &impl->failed_includes, ecs_entity_t);
         ecs_vec_fini_t(NULL, &impl->includes, ecs_entity_t);
+        ecs_vec_fini_t(NULL, &impl->owned_includes, ecs_entity_t);
         ecs_vec_fini_t(NULL, &impl->script_deps, ecs_entity_t);
         {
             char **warned = ecs_vec_first(&impl->skip_unknown_warned);
@@ -600,6 +602,55 @@ static void flecs_script_includes_get(
         for (i = 0; i < it.count; i ++) {
             if (!flecs_script_includes_has(out, it.entities[i])) {
                 ecs_vec_append_t(NULL, out, ecs_entity_t)[0] = it.entities[i];
+            }
+        }
+    }
+}
+
+/* Unload the managed scripts a removed script owned through its includes and
+ * that no other script includes, the last included first. */
+static void flecs_script_on_remove(
+    ecs_iter_t *it)
+{
+    ecs_world_t *world = it->world;
+    if (ecs_get_world(world)->flags & EcsWorldQuit) {
+        return;
+    }
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    EcsScript *scripts = ecs_field(it, EcsScript, 0);
+    int32_t i;
+    for (i = 0; i < it->count; i ++) {
+        if (!scripts[i].script || scripts[i].template_) {
+            continue;
+        }
+
+        ecs_entity_t e = it->entities[i];
+        ecs_script_impl_t *impl = flecs_script_impl(scripts[i].script);
+        const ecs_entity_t *includes = ecs_vec_first(&impl->includes);
+        int32_t j;
+        for (j = ecs_vec_count(&impl->includes) - 1; j >= 0; j --) {
+            ecs_entity_t included = includes[j];
+            if (!ecs_is_alive(world, included) ||
+                !flecs_script_includes_has(&impl->owned_includes, included))
+            {
+                continue;
+            }
+
+            ecs_entity_t other;
+            int32_t k = 0;
+            while ((other = ecs_get_target(
+                world, included, EcsScriptIncludedBy, k ++)))
+            {
+                if (other != e) {
+                    break;
+                }
+            }
+
+            if (other) {
+                ecs_remove_pair(stage, included, EcsScriptIncludedBy, e);
+            } else {
+                ecs_delete(stage, included);
             }
         }
     }
@@ -1057,6 +1108,7 @@ void FlecsScriptImport(
         .ctor = flecs_default_ctor,
         .move = ecs_move(EcsScript),
         .dtor = ecs_dtor(EcsScript),
+        .on_remove = flecs_script_on_remove,
         .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
     });
 

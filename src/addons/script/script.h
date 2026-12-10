@@ -130,6 +130,7 @@ struct ecs_script_impl_t {
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;
     ecs_vec_t includes; /* vec<ecs_entity_t>, managed scripts the last eval included */
+    ecs_vec_t owned_includes; /* vec<ecs_entity_t>, includes the script owns */
     ecs_vec_t script_deps;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
     ecs_script_ir_t *ir;

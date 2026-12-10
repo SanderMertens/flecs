@@ -11049,3 +11049,135 @@ void AsyncBlock_assign_float_to_bitmask_var(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_template_script_delete_cancels(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_os_zeromem(ab_futures);
+    ecs_os_zeromem(ab_args);
+    ecs_os_zeromem(ab_entities);
+    ecs_os_zeromem(ab_entity_args);
+    ab_future_count = 0;
+    ab_cancel_count = 0;
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_async_function(world, {
+        .name = "fetch",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"v", ecs_id(ecs_i32_t)}},
+        .callback = ab_fetch_callback,
+        .cancel = ab_cancel_callback
+    });
+
+    ecs_async_function(world, {
+        .name = "fetch_entity",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"e", ecs_id(ecs_entity_t)}},
+        .callback = ab_fetch_entity_callback,
+        .cancel = ab_cancel_callback
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "template T {"
+            LINE "  prop v = 1"
+            LINE "  async {"
+            LINE "    await fetch(v)"
+            LINE "  }"
+            LINE "}"
+            LINE "e { T: {v: 5} }",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+    test_int(ab_future_count, 1);
+    ecs_script_future_release(ab_futures[0]);
+
+    test_int(ab_cancel_count, 0);
+    ecs_delete(world, s);
+    test_int(ab_cancel_count, 1);
+    test_assert(!ecs_is_alive(world, e));
+
+    test_int(ecs_script_tasks_progress(world), 0);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_template_script_delete_cancels_instance_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_os_zeromem(ab_futures);
+    ecs_os_zeromem(ab_args);
+    ecs_os_zeromem(ab_entities);
+    ecs_os_zeromem(ab_entity_args);
+    ab_future_count = 0;
+    ab_cancel_count = 0;
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_async_function(world, {
+        .name = "fetch",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"v", ecs_id(ecs_i32_t)}},
+        .callback = ab_fetch_callback,
+        .cancel = ab_cancel_callback
+    });
+
+    ecs_async_function(world, {
+        .name = "fetch_entity",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{"e", ecs_id(ecs_entity_t)}},
+        .callback = ab_fetch_entity_callback,
+        .cancel = ab_cancel_callback
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .code = HEAD "template T {"
+            LINE "  prop v = 1"
+            LINE "  async {"
+            LINE "    await fetch(v)"
+            LINE "  }"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(lib != 0);
+
+    ecs_entity_t scene = ecs_script(world, {
+        .code = HEAD "e { T: {v: 5} }",
+        .ir = ir_enabled
+    });
+    test_assert(scene != 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+    test_int(ab_future_count, 1);
+    ecs_script_future_release(ab_futures[0]);
+
+    test_int(ab_cancel_count, 0);
+    ecs_log_set_level(-4);
+    ecs_delete(world, lib);
+    ecs_log_set_level(-1);
+    test_int(ab_cancel_count, 1);
+
+    test_int(ecs_script_tasks_progress(world), 0);
+
+    ecs_fini(world);
+}

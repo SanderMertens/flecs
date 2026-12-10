@@ -1325,6 +1325,8 @@ void AsyncBlock_assign_float_to_enum_var(void);
 void AsyncBlock_assign_float_var_to_enum_var(void);
 void AsyncBlock_assign_enum_to_float_var(void);
 void AsyncBlock_assign_float_to_bitmask_var(void);
+void AsyncBlock_template_script_delete_cancels(void);
+void AsyncBlock_template_script_delete_cancels_instance_of_other_script(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -3194,6 +3196,8 @@ void Include_include_error_not_masked_by_forward_ref(void);
 void Include_include_managed_reload_include_reevaluates_sibling(void);
 void Include_include_managed_reload_parent_keeps_loaded_include(void);
 void Include_include_managed_reload_include_restores_children_of_sibling(void);
+void Include_include_managed_unloaded_when_includer_deleted(void);
+void Include_include_managed_shared_kept_while_other_includer_alive(void);
 
 // Testsuite 'Fuzzing'
 void Fuzzing_setup(void);
@@ -10442,6 +10446,14 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "assign_float_to_bitmask_var",
         AsyncBlock_assign_float_to_bitmask_var
+    },
+    {
+        "template_script_delete_cancels",
+        AsyncBlock_template_script_delete_cancels
+    },
+    {
+        "template_script_delete_cancels_instance_of_other_script",
+        AsyncBlock_template_script_delete_cancels_instance_of_other_script
     }
 };
 
@@ -17809,6 +17821,14 @@ bake_test_case Include_testcases[] = {
     {
         "include_managed_reload_include_restores_children_of_sibling",
         Include_include_managed_reload_include_restores_children_of_sibling
+    },
+    {
+        "include_managed_unloaded_when_includer_deleted",
+        Include_include_managed_unloaded_when_includer_deleted
+    },
+    {
+        "include_managed_shared_kept_while_other_includer_alive",
+        Include_include_managed_shared_kept_while_other_includer_alive
     }
 };
 
@@ -25859,7 +25879,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        222,
+        224,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
@@ -25972,7 +25992,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        79,
+        81,
         Include_testcases,
         1,
         Include_params

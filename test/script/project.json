@@ -1346,7 +1346,9 @@
                 "assign_float_to_enum_var",
                 "assign_float_var_to_enum_var",
                 "assign_enum_to_float_var",
-                "assign_float_to_bitmask_var"
+                "assign_float_to_bitmask_var",
+                "template_script_delete_cancels",
+                "template_script_delete_cancels_instance_of_other_script"
             ]
         }, {
             "id": "Input",
@@ -3275,7 +3277,9 @@
                 "include_error_not_masked_by_forward_ref",
                 "include_managed_reload_include_reevaluates_sibling",
                 "include_managed_reload_parent_keeps_loaded_include",
-                "include_managed_reload_include_restores_children_of_sibling"
+                "include_managed_reload_include_restores_children_of_sibling",
+                "include_managed_unloaded_when_includer_deleted",
+                "include_managed_shared_kept_while_other_includer_alive"
             ]
         }, {
             "id": "Fuzzing",

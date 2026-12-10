@@ -3541,3 +3541,94 @@ void Include_include_managed_released_last_first(void) {
 
     ecs_fini(world);
 }
+
+void Include_include_managed_unloaded_when_includer_deleted(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+    test_files[0] = (test_file_t){ "grandchild.flecs", "GrandchildEntity{}\n", 0 };
+    test_files[1] = (test_file_t){ "child.flecs", "include grandchild.flecs\nChildEntity{}\n", 0 };
+    test_files[2] = (test_file_t){ "parent.flecs", "include child.flecs\nParentEntity{}\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScript);
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "parent.flecs"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child_script = ecs_lookup_path_w_sep(
+        world, 0, "child.flecs", "/", NULL, false);
+    ecs_entity_t grandchild_script = ecs_lookup_path_w_sep(
+        world, 0, "grandchild.flecs", "/", NULL, false);
+    test_assert(child_script != 0);
+    test_assert(grandchild_script != 0);
+    test_assert(ecs_lookup(world, "ParentEntity") != 0);
+    test_assert(ecs_lookup(world, "ChildEntity") != 0);
+    test_assert(ecs_lookup(world, "GrandchildEntity") != 0);
+
+    ecs_delete(world, script);
+
+    test_assert(!ecs_is_alive(world, script));
+    test_assert(!ecs_is_alive(world, child_script));
+    test_assert(!ecs_is_alive(world, grandchild_script));
+    test_assert(ecs_lookup(world, "ParentEntity") == 0);
+    test_assert(ecs_lookup(world, "ChildEntity") == 0);
+    test_assert(ecs_lookup(world, "GrandchildEntity") == 0);
+
+    ecs_fini(world);
+}
+
+void Include_include_managed_shared_kept_while_other_includer_alive(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+    test_files[0] = (test_file_t){ "shared.flecs", "SharedEntity{}\n", 0 };
+    test_files[1] = (test_file_t){ "a.flecs", "include shared.flecs\n", 0 };
+    test_files[2] = (test_file_t){ "b.flecs", "include shared.flecs\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScript);
+
+    ecs_entity_t a = ecs_script(world, { .ir = ir_enabled, .filename = "a.flecs" });
+    ecs_entity_t b = ecs_script(world, { .ir = ir_enabled, .filename = "b.flecs" });
+    test_assert(a != 0);
+    test_assert(b != 0);
+
+    ecs_entity_t shared = ecs_lookup_path_w_sep(
+        world, 0, "shared.flecs", "/", NULL, false);
+    test_assert(shared != 0);
+
+    ecs_delete(world, a);
+    test_assert(ecs_is_alive(world, shared));
+    test_assert(ecs_lookup(world, "SharedEntity") != 0);
+
+    ecs_delete(world, b);
+    test_assert(!ecs_is_alive(world, shared));
+    test_assert(ecs_lookup(world, "SharedEntity") == 0);
+
+    ecs_fini(world);
+}
