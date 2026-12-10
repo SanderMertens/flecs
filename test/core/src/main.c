@@ -3819,6 +3819,7 @@ void Table_add_id_readonly(void);
 void Table_remove_id_readonly(void);
 void Table_find_readonly(void);
 void Table_swap_rows_out_of_range(void);
+void Table_delete_table_w_sparse_edges(void);
 
 // Testsuite 'Poly'
 void Poly_on_set_poly_observer(void);
@@ -18882,6 +18883,10 @@ bake_test_case Table_testcases[] = {
     {
         "swap_rows_out_of_range",
         Table_swap_rows_out_of_range
+    },
+    {
+        "delete_table_w_sparse_edges",
+        Table_delete_table_w_sparse_edges
     }
 };
 
@@ -19542,7 +19547,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        54,
+        55,
         Table_testcases
     },
     {
