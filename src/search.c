@@ -105,7 +105,7 @@ static bool flecs_component_inherits_from(
 }
 
 /* Test whether an id in a table type is derived from the searched for id. */
-static bool flecs_id_match_inherited(
+bool flecs_id_match_inherited(
     const ecs_world_t *world,
     ecs_id_t type_id,
     ecs_id_t id)

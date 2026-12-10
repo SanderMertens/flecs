@@ -1116,12 +1116,27 @@ void flecs_init_root_table(
 
 static bool flecs_type_has_match(
     const ecs_type_t *type,
-    ecs_id_t id)
+    ecs_id_t id,
+    const ecs_world_t *world)
 {
     int32_t i;
     for (i = 0; i < type->count; i ++) {
         if (ecs_id_match(type->array[i], id)) {
             return true;
+        }
+    }
+
+    /* An edge that adds/removes a derived id also matches observers for a
+     * base id of the derived id. */
+    if (world) {
+        for (i = 0; i < type->count; i ++) {
+            ecs_id_t tid = type->array[i];
+            ecs_component_record_t *cr = flecs_components_get(world, tid);
+            if (cr && (cr->flags & EcsIdHasBases) &&
+                flecs_id_match_inherited(world, tid, id))
+            {
+                return true;
+            }
         }
     }
 
@@ -1132,25 +1147,29 @@ static void flecs_graph_edge_add_flags(
     ecs_graph_edge_t *edge,
     ecs_id_t id,
     ecs_flags32_t flags,
-    bool remove)
+    bool remove,
+    const ecs_world_t *world)
 {
     ecs_table_diff_t *diff = edge->diff;
     if (!diff) {
-        if ((id == EcsAny) || ecs_id_match(edge->id, id)) {
+        if ((id == EcsAny) || ecs_id_match(edge->id, id) ||
+            (world && flecs_id_match_inherited(world, edge->id, id)))
+        {
             edge->flags |= flags;
         }
     } else if (remove) {
-        if ((id == EcsAny) || flecs_type_has_match(&diff->removed, id)) {
+        if ((id == EcsAny) || flecs_type_has_match(&diff->removed, id, world)) {
             diff->removed_flags |= flags;
         }
     } else {
-        if ((id == EcsAny) || flecs_type_has_match(&diff->added, id)) {
+        if ((id == EcsAny) || flecs_type_has_match(&diff->added, id, world)) {
             diff->added_flags |= flags;
         }
     }
 }
 
 void flecs_table_edges_add_flags(
+    ecs_world_t *world,
     ecs_table_t *table,
     ecs_id_t id,
     ecs_flags32_t flags)
@@ -1164,7 +1183,7 @@ void flecs_table_edges_add_flags(
             ecs_graph_edge_t *edge = flecs_graph_edges_get(
                 &array[i].from->node.add, array[i].id);
             ecs_assert(edge != NULL, ECS_INTERNAL_ERROR, NULL);
-            flecs_graph_edge_add_flags(edge, id, flags, false);
+            flecs_graph_edge_add_flags(edge, id, flags, false, world);
         }
     }
 
@@ -1174,7 +1193,7 @@ void flecs_table_edges_add_flags(
         for (i = 0; i < size; i ++) {
             ecs_graph_edge_t *edge = &edges->data[i];
             if (edge->id) {
-                flecs_graph_edge_add_flags(edge, id, flags, true);
+                flecs_graph_edge_add_flags(edge, id, flags, true, world);
             }
         }
     }

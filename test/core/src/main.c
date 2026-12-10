@@ -2752,6 +2752,11 @@ void Observer_on_add_up_isa_removes_from_base(void);
 void Observer_on_add_up_isa_removes_from_base_propagate(void);
 void Observer_on_add_up_isa_adds_to_base_propagate(void);
 void Observer_yield_existing_deletes_other_observer(void);
+void Observer_on_add_w_derived_component(void);
+void Observer_on_add_w_derived_no_double(void);
+void Observer_on_remove_w_derived_component(void);
+void Observer_on_add_w_derived_w_pair(void);
+void Observer_on_add_w_derived_multi_term(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -14710,6 +14715,26 @@ bake_test_case ObserverOnSet_testcases[] = {
         ObserverOnSet_set_1_of_1
     },
     {
+        "on_add_w_derived_component",
+        Observer_on_add_w_derived_component
+    },
+    {
+        "on_add_w_derived_no_double",
+        Observer_on_add_w_derived_no_double
+    },
+    {
+        "on_remove_w_derived_component",
+        Observer_on_remove_w_derived_component
+    },
+    {
+        "on_add_w_derived_w_pair",
+        Observer_on_add_w_derived_w_pair
+    },
+    {
+        "on_add_w_derived_multi_term",
+        Observer_on_add_w_derived_multi_term
+    },
+    {
         "set_1_of_2",
         ObserverOnSet_set_1_of_2
     },
@@ -19409,7 +19434,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        444,
+        449,
         Observer_testcases
     },
     {

@@ -981,6 +981,7 @@ void flecs_table_diff_build_noalloc(
     ecs_table_diff_t *diff);
 
 void flecs_table_edges_add_flags(
+    ecs_world_t *world,
     ecs_table_t *table,
     ecs_id_t id,
     ecs_flags32_t flags);
@@ -4677,6 +4678,12 @@ int32_t flecs_table_offset_search_w_inherited(
     int32_t offset,
     ecs_id_t id,
     ecs_id_t *id_out);
+
+/* Test whether an id is derived from the searched for id. */
+bool flecs_id_match_inherited(
+    const ecs_world_t *world,
+    ecs_id_t type_id,
+    ecs_id_t id);
 
 /* Cleanup type info data. */
 void flecs_fini_type_info(
@@ -14729,6 +14736,136 @@ static int32_t flecs_event_observers_get(
     return count;
 }
 
+/* Test whether a table matches an id, directly or through component
+ * inheritance (a derived id in the type). */
+static bool flecs_table_matches_id(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    ecs_id_t id)
+{
+    if (!table) {
+        return false;
+    }
+    if (ecs_table_has_id(world, table, id)) {
+        return true;
+    }
+    /* ecs_table_has_id does not match through inheritance for all id
+     * kinds (for example pair ids with a wildcard target), and derived
+     * ids are found by searching the type with inheritance. */
+    return flecs_table_offset_search_w_inherited(world, table, 0, id, NULL) != -1;
+}
+
+/* Invoke observers registered for base ids of a derived id that was added
+ * or removed. The observer term for the base id matches the derived id,
+ * just like a query term for the base id does, so the event has to be
+ * forwarded to the observers registered for the base. The entity range in
+ * the iter is filtered with the same logic as for OnSet overrides: on add,
+ * only entities that did not already have the base id (in the previous
+ * table for a move) are notified; on remove, only entities that no longer
+ * have the base id in the destination table are notified. Returns true
+ * if any derived id was handled. */
+static bool flecs_emit_derived(
+    ecs_world_t *world,
+    const ecs_event_record_t *er,
+    ecs_iter_t *it,
+    ecs_table_t *table,
+    ecs_table_t *other_table,
+    ecs_id_t id,
+    ecs_entity_t event)
+{
+    if (!er || !it->count || !table ||
+        (event != EcsOnAdd && event != EcsOnRemove))
+    {
+        return false;
+    }
+
+    ecs_component_record_t *cr_id = flecs_components_get(world, id);
+    if (!cr_id || !(cr_id->flags & EcsIdHasBases)) {
+        return false;
+    }
+
+    /* Collect base ids registered as (inherited) records of the table. */
+    ecs_id_t base_ids[64];
+    int32_t base_count = 0;
+    int32_t i;
+    if (table->_->inherited_start < table->_->record_count &&
+        (table->flags & EcsTableHasDerived))
+    {
+        for (i = table->_->inherited_start;
+             i < table->_->record_count && base_count < 64; i ++)
+        {
+            ecs_id_t base_id = table->_->records[i].hdr.cr->id;
+            if (base_id == id || ecs_id_is_wildcard(base_id)) {
+                continue;
+            }
+            if (flecs_id_match_inherited(world, id, base_id)) {
+                base_ids[base_count ++] = base_id;
+            }
+        }
+    }
+    if (!base_count) {
+        return false;
+    }
+
+    bool handled = false;
+    for (i = 0; i < base_count; i ++) {
+        ecs_id_t base_id = base_ids[i];
+        ecs_event_id_record_t *iders[5] = {0};
+        int32_t ider_count = flecs_event_observers_get(er, base_id, iders);
+        int32_t j;
+        /* Skip up-notify only sets: those are handled by propagation. */
+        for (j = 0; j < ider_count; j ++) {
+            if (iders[j] && iders[j]->observer_count ==
+                iders[j]->up_notify_count)
+            {
+                iders[j] = NULL;
+            }
+        }
+        bool any = false;
+        for (j = 0; j < ider_count; j ++) {
+            if (iders[j]) { any = true; break; }
+        }
+        if (!any) {
+            continue;
+        }
+
+        /* Transition test, independent of the entity row: the previous
+         * table (OnAdd) resp. destination table (OnRemove) either matched
+         * the base id for the whole range or not at all, as matching is a
+         * property of the table type. */
+        bool before, after;
+        if (event == EcsOnAdd) {
+            after = true;
+            before = flecs_table_matches_id(world, other_table, base_id);
+        } else {
+            before = true;
+            after = flecs_table_matches_id(world, other_table, base_id);
+        }
+        bool fire = (event == EcsOnAdd) ? (!before && after) : (before && !after);
+        if (!fire) {
+            continue;
+        }
+
+        ecs_id_t old_event_id = it->event_id;
+        ecs_id_t old_id = it->ids ? it->ids[0] : 0;
+        it->event_id = base_id;
+        if (it->ids) {
+            it->ids[0] = base_id;
+        }
+        for (j = 0; j < ider_count; j ++) {
+            if (!iders[j]) { continue; }
+            flecs_observers_invoke(world, &iders[j]->self, it, table, 0);
+            flecs_observers_invoke(world, &iders[j]->self_up, it, table, 0);
+        }
+        it->event_id = old_event_id;
+        if (it->ids) {
+            it->ids[0] = old_id;
+        }
+        handled = true;
+    }
+    return handled;
+}
+
 static ecs_event_id_record_t* flecs_event_id_record_get_for(
     const ecs_observable_t *observable,
     ecs_id_t id,
@@ -15744,6 +15881,17 @@ repeat_event:
             ider_count = flecs_event_observers_get(er, id, iders);
         }
 
+        /* Forward the event to observers for base ids if this id is a
+         * derived id. Unlike the exact-id lookup below, this also applies
+         * when there are no observers for the derived id itself. */
+        if (can_forward && er && event != EcsOnTableCreate &&
+            event != EcsOnTableDelete && !table_event &&
+            (cr_flags & EcsIdHasBases))
+        {
+            flecs_emit_derived(world, er, &it, table, it.other_table, id, event);
+            ecs_assert(it.event_cur == evtx, ECS_INTERNAL_ERROR, NULL);
+        }
+
         if (!ider_count) {
             /* If nothing more to do for this id, early out */
             continue;
@@ -15791,6 +15939,19 @@ repeat_event:
             it.ptrs = &desc->set_ptr;
         }
 
+        /* If the entity already matched this id through a derived id in
+         * the previous (OnAdd) resp. destination (OnRemove) table, the
+         * base transition already happened (and was notified through the
+         * derived handling above), so don't notify again for the exact id. */
+        if ((event == EcsOnAdd || event == EcsOnRemove) && it.other_table &&
+            flecs_table_matches_id(world, it.other_table, id) &&
+            flecs_table_offset_search(it.other_table, 0, id, NULL) == -1 &&
+            flecs_table_offset_search_w_inherited(
+                world, it.other_table, 0, id, NULL) != -1)
+        {
+            continue;
+        }
+
         /* Actually invoke observers for this event/id */
         for (ider_i = 0; ider_i < ider_count; ider_i ++) {
             ecs_event_id_record_t *ider = iders[ider_i];
@@ -15823,8 +15984,13 @@ repeat_event:
         goto repeat_event;
     }
 
-    /* Invoke OnSet observers for component overrides if necessary */
-    if (count && (can_override_on_add|can_override_on_remove)) {
+    /* Invoke OnSet observers for component overrides if necessary. Skip
+     * when the original event already notified OnAdd/OnRemove observers:
+     * for tag ids OnSet is downgraded to OnAdd, so an OnSet observer on a
+     * tag was already invoked as an OnAdd observer. */
+    if (count && (can_override_on_add|can_override_on_remove) &&
+        !(event == EcsOnAdd && er && er->any) &&
+        !(event == EcsOnRemove && er && er->any)) {
         for (i = 0; i < id_count; i ++) {
             ecs_id_t id = id_array[i];
 
@@ -15993,6 +16159,7 @@ static ecs_flags32_t flecs_id_flag_for_event(
 }
 
 static void flecs_observer_set_table_flags(
+    ecs_world_t *world,
     ecs_table_t *table,
     ecs_id_t id,
     ecs_flags32_t flags)
@@ -16001,7 +16168,7 @@ static void flecs_observer_set_table_flags(
     if (id && (flags == EcsTableHasOnAdd || flags == EcsTableHasOnRemove ||
         flags == EcsTableHasUpNotify))
     {
-        flecs_table_edges_add_flags(table, id, flags);
+        flecs_table_edges_add_flags(world, table, id, flags);
     }
 }
 
@@ -16018,7 +16185,7 @@ static void flecs_observer_set_tables_flags(
         ecs_sparse_t *tables = &world->store.tables;
         int32_t count = flecs_sparse_count(tables);
         for (int32_t i = 1; i < count; i ++) {
-            flecs_observer_set_table_flags(
+            flecs_observer_set_table_flags(world,
                 flecs_sparse_get_dense_t(tables, ecs_table_t, i), id, flags);
         }
     } else {
@@ -16028,7 +16195,7 @@ static void flecs_observer_set_tables_flags(
             flecs_table_cache_iter(&cr->cache, &it, EcsTableEmpty|EcsTableNotEmpty);
             const ecs_table_cache_elem_t *elem;
             while ((elem = flecs_table_cache_next(&it))) {
-                flecs_observer_set_table_flags(elem->table, id, flags);
+                flecs_observer_set_table_flags(world, elem->table, id, flags);
             }
         }
     }
@@ -19753,7 +19920,7 @@ static bool flecs_component_inherits_from(
 }
 
 /* Test whether an id in a table type is derived from the searched for id. */
-static bool flecs_id_match_inherited(
+bool flecs_id_match_inherited(
     const ecs_world_t *world,
     ecs_id_t type_id,
     ecs_id_t id)
@@ -39906,6 +40073,15 @@ static ecs_flags32_t flecs_id_flags(
         extra_flags |= EcsIdHasOnAdd|EcsIdHasOnRemove;
     }
 
+    /* Derived ids (an id with bases, such as a component that IsA another
+     * component) also need to emit when there are observers for a base id,
+     * so that the observers are notified of the derived id. This mirrors
+     * how (OnInstantiate, Inherit) ids are handled above. Observer lookup
+     * for derived ids happens in flecs_emit. */
+    if (cr_flags & EcsIdHasBases) {
+        extra_flags |= EcsIdHasOnAdd|EcsIdHasOnRemove;
+    }
+
     return cr_flags|extra_flags;
 }
 
@@ -45824,12 +46000,27 @@ void flecs_init_root_table(
 
 static bool flecs_type_has_match(
     const ecs_type_t *type,
-    ecs_id_t id)
+    ecs_id_t id,
+    const ecs_world_t *world)
 {
     int32_t i;
     for (i = 0; i < type->count; i ++) {
         if (ecs_id_match(type->array[i], id)) {
             return true;
+        }
+    }
+
+    /* An edge that adds/removes a derived id also matches observers for a
+     * base id of the derived id. */
+    if (world) {
+        for (i = 0; i < type->count; i ++) {
+            ecs_id_t tid = type->array[i];
+            ecs_component_record_t *cr = flecs_components_get(world, tid);
+            if (cr && (cr->flags & EcsIdHasBases) &&
+                flecs_id_match_inherited(world, tid, id))
+            {
+                return true;
+            }
         }
     }
 
@@ -45840,25 +46031,29 @@ static void flecs_graph_edge_add_flags(
     ecs_graph_edge_t *edge,
     ecs_id_t id,
     ecs_flags32_t flags,
-    bool remove)
+    bool remove,
+    const ecs_world_t *world)
 {
     ecs_table_diff_t *diff = edge->diff;
     if (!diff) {
-        if ((id == EcsAny) || ecs_id_match(edge->id, id)) {
+        if ((id == EcsAny) || ecs_id_match(edge->id, id) ||
+            (world && flecs_id_match_inherited(world, edge->id, id)))
+        {
             edge->flags |= flags;
         }
     } else if (remove) {
-        if ((id == EcsAny) || flecs_type_has_match(&diff->removed, id)) {
+        if ((id == EcsAny) || flecs_type_has_match(&diff->removed, id, world)) {
             diff->removed_flags |= flags;
         }
     } else {
-        if ((id == EcsAny) || flecs_type_has_match(&diff->added, id)) {
+        if ((id == EcsAny) || flecs_type_has_match(&diff->added, id, world)) {
             diff->added_flags |= flags;
         }
     }
 }
 
 void flecs_table_edges_add_flags(
+    ecs_world_t *world,
     ecs_table_t *table,
     ecs_id_t id,
     ecs_flags32_t flags)
@@ -45872,7 +46067,7 @@ void flecs_table_edges_add_flags(
             ecs_graph_edge_t *edge = flecs_graph_edges_get(
                 &array[i].from->node.add, array[i].id);
             ecs_assert(edge != NULL, ECS_INTERNAL_ERROR, NULL);
-            flecs_graph_edge_add_flags(edge, id, flags, false);
+            flecs_graph_edge_add_flags(edge, id, flags, false, world);
         }
     }
 
@@ -45882,7 +46077,7 @@ void flecs_table_edges_add_flags(
         for (i = 0; i < size; i ++) {
             ecs_graph_edge_t *edge = &edges->data[i];
             if (edge->id) {
-                flecs_graph_edge_add_flags(edge, id, flags, true);
+                flecs_graph_edge_add_flags(edge, id, flags, true, world);
             }
         }
     }

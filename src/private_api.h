@@ -253,6 +253,12 @@ int32_t flecs_table_offset_search_w_inherited(
     ecs_id_t id,
     ecs_id_t *id_out);
 
+/* Test whether an id is derived from the searched for id. */
+bool flecs_id_match_inherited(
+    const ecs_world_t *world,
+    ecs_id_t type_id,
+    ecs_id_t id);
+
 /* Cleanup type info data. */
 void flecs_fini_type_info(
     ecs_world_t *world);

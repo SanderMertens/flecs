@@ -916,6 +916,15 @@ static ecs_flags32_t flecs_id_flags(
         extra_flags |= EcsIdHasOnAdd|EcsIdHasOnRemove;
     }
 
+    /* Derived ids (an id with bases, such as a component that IsA another
+     * component) also need to emit when there are observers for a base id,
+     * so that the observers are notified of the derived id. This mirrors
+     * how (OnInstantiate, Inherit) ids are handled above. Observer lookup
+     * for derived ids happens in flecs_emit. */
+    if (cr_flags & EcsIdHasBases) {
+        extra_flags |= EcsIdHasOnAdd|EcsIdHasOnRemove;
+    }
+
     return cr_flags|extra_flags;
 }
 

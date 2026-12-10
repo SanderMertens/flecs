@@ -2819,6 +2819,12 @@
                 "on_add_up_isa_removes_from_base_propagate",
                 "on_add_up_isa_adds_to_base_propagate",
                 "yield_existing_deletes_other_observer"
+            ,
+                "on_add_w_derived_component",
+                "on_add_w_derived_no_double",
+                "on_remove_w_derived_component",
+                "on_add_w_derived_w_pair",
+                "on_add_w_derived_multi_term"
             ]
         }, {
             "id": "ObserverOnSet",

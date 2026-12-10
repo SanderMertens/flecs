@@ -17031,3 +17031,185 @@ void Observer_yield_existing_deletes_other_observer(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_add_w_derived_component(void) {
+    /* Issue #2445: an observer for a base component should trigger when a
+     * derived (IsA) component is added, just like a query for the base
+     * component matches entities with the derived component. */
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Base = ecs_new(world);
+    ecs_entity_t Derived = ecs_new(world);
+    ecs_add_pair(world, Derived, EcsIsA, Base);
+
+    Probe ctx = {0};
+    ecs_entity_t t = ecs_observer_init(world, &(ecs_observer_desc_t){
+        .query.terms = {{ Base }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+    test_assert(t != 0);
+
+    ecs_entity_t e = ecs_new(world);
+    test_assert(ecs_has_id(world, e, Base) == false);
+
+    ecs_add_id(world, e, Derived);
+    test_bool(ecs_has_id(world, e, Base), true);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_int(ctx.system, t);
+    test_int(ctx.event, EcsOnAdd);
+    test_int(ctx.event_id, Base);
+    test_uint(ctx.e[0], e);
+
+    ecs_os_zeromem(&ctx);
+
+    /* Adding the base component directly should trigger again */
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_id(world, e2, Base);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_int(ctx.event_id, Base);
+    test_uint(ctx.e[0], e2);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_w_derived_no_double(void) {
+    /* Adding a second derived component (or the base itself) when the
+     * entity already has the base component through a derived component
+     * should not trigger the observer again. */
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Base = ecs_new(world);
+    ecs_entity_t DerivedA = ecs_new(world);
+    ecs_entity_t DerivedB = ecs_new(world);
+    ecs_add_pair(world, DerivedA, EcsIsA, Base);
+    ecs_add_pair(world, DerivedB, EcsIsA, Base);
+
+    Probe ctx = {0};
+    ecs_observer_init(world, &(ecs_observer_desc_t){
+        .query.terms = {{ Base }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, DerivedA);
+    test_int(ctx.invoked, 1);
+
+    ecs_add_id(world, e, DerivedB);
+    test_int(ctx.invoked, 1);
+
+    ecs_add_id(world, e, Base);
+    test_int(ctx.invoked, 1);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_w_derived_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Base = ecs_new(world);
+    ecs_entity_t Derived = ecs_new(world);
+    ecs_add_pair(world, Derived, EcsIsA, Base);
+
+    Probe ctx = {0};
+    ecs_observer_init(world, &(ecs_observer_desc_t){
+        .query.terms = {{ Base }},
+        .events = {EcsOnRemove},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, Base);
+    ecs_add_id(world, e, Derived);
+    test_int(ctx.invoked, 0);
+
+    /* Removing the derived component while the base component is still
+     * owned by the entity should not trigger. */
+    ecs_remove_id(world, e, Derived);
+    test_int(ctx.invoked, 0);
+
+    /* Removing the base component should trigger. */
+    ecs_remove_id(world, e, Base);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.event, EcsOnRemove);
+    test_int(ctx.event_id, Base);
+
+    ecs_os_zeromem(&ctx);
+
+    /* Removing the only (derived) provider of the base component should
+     * trigger. */
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_id(world, e2, Derived);
+    ecs_remove_id(world, e2, Derived);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.event, EcsOnRemove);
+    test_int(ctx.event_id, Base);
+    test_uint(ctx.e[0], e2);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_w_derived_w_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, BaseRel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, BaseRel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t DerivedRel = ecs_new(world);
+    ecs_add_pair(world, DerivedRel, EcsIsA, BaseRel);
+
+    Probe ctx = {0};
+    ecs_observer_init(world, &(ecs_observer_desc_t){
+        .query.terms = {{ ecs_pair(BaseRel, Tgt) }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, DerivedRel, Tgt);
+    test_bool(ecs_has_pair(world, e, BaseRel, Tgt), true);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.event_id, ecs_pair(BaseRel, Tgt));
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_w_derived_multi_term(void) {
+    /* The derived term is the pivot term of a multi-term observer. */
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Other);
+
+    ecs_entity_t Base = ecs_new(world);
+    ecs_entity_t Derived = ecs_new(world);
+    ecs_add_pair(world, Derived, EcsIsA, Base);
+
+    Probe ctx = {0};
+    ecs_observer_init(world, &(ecs_observer_desc_t){
+        .query.terms = {{ Other }, { Base }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, Other);
+    test_int(ctx.invoked, 0);
+
+    ecs_add_id(world, e, Derived);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
