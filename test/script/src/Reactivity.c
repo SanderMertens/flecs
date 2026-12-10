@@ -16820,3 +16820,100 @@ void Reactivity_function_reads_query(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_query_loop_read_component_set_later(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Val" }),
+        .members = {
+            {"value", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Row {"
+            LINE "  prop target: entity = 0"
+            LINE "  Val: {target[Mass].value + 1}"
+            LINE "}"
+            LINE "rows {"
+            LINE "  query q { Tag }"
+            LINE "  for k in q {"
+            LINE "    Row(target: k)"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t rows = ecs_lookup(world, "rows");
+    test_assert(rows != 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_set_id(world, e, mass, sizeof(int32_t), &(int32_t){10});
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_children(world, rows);
+    while (ecs_children_next(&it)) {
+        int32_t i;
+        for (i = 0; i < it.count; i ++) {
+            const int32_t *v = ecs_get_id(world, it.entities[i], val);
+            test_assert(v != NULL);
+            test_int(*v, 11);
+            count ++;
+        }
+    }
+
+    test_int(count, 1);
+
+    ecs_fini(world);
+}
+
+void Reactivity_template_prop_has_component_added_later(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Val" }),
+        .members = {
+            {"value", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  prop target: entity = 0"
+            LINE "  out { Val: {target?[Tag] ? 1 : 0} }"
+            LINE "}"
+            LINE "t { T: {e} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t out = ecs_lookup(world, "t.out");
+    test_assert(out != 0);
+    test_int(*(const int32_t*)ecs_get_id(world, out, val), 0);
+
+    ecs_add(world, e, Tag);
+    test_int(*(const int32_t*)ecs_get_id(world, out, val), 1);
+
+    ecs_remove(world, e, Tag);
+    test_int(*(const int32_t*)ecs_get_id(world, out, val), 0);
+
+    ecs_fini(world);
+}

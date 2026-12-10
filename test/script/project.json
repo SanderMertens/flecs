@@ -3967,7 +3967,9 @@
                 "lookup_from_entity",
                 "lookup_in_function",
                 "root_query_loop_not_reevaluated_by_own_observers",
-                "function_reads_query"
+                "function_reads_query",
+                "query_loop_read_component_set_later",
+                "template_prop_has_component_added_later"
             ]
         }, {
             "id": "ConstVar",

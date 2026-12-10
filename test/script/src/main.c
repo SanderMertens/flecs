@@ -3866,6 +3866,8 @@ void Reactivity_lookup_from_entity(void);
 void Reactivity_lookup_in_function(void);
 void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void);
 void Reactivity_function_reads_query(void);
+void Reactivity_query_loop_read_component_set_later(void);
+void Reactivity_template_prop_has_component_added_later(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -20455,6 +20457,14 @@ bake_test_case Reactivity_testcases[] = {
     {
         "function_reads_query",
         Reactivity_function_reads_query
+    },
+    {
+        "query_loop_read_component_set_later",
+        Reactivity_query_loop_read_component_set_later
+    },
+    {
+        "template_prop_has_component_added_later",
+        Reactivity_template_prop_has_component_added_later
     }
 };
 
@@ -25978,7 +25988,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        308,
+        310,
         Reactivity_testcases,
         1,
         Reactivity_params

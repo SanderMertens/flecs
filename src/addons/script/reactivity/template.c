@@ -1013,16 +1013,20 @@ static int flecs_script_template_run(
     rt->reads = NULL;
     int run = flecs_script_eval_run(&runner, &template->node->node);
     rt->reads = prev_reads;
-    if (run) {
+    if (!ecs_is_alive(world, instance)) {
+        result = run;
         goto done_vars;
     }
 
     root = ecs_ensure_pair(world, instance, EcsScriptTemplateRoot, template_entity);
-    root->state.initialized = true;
-    root->changed = 0;
-
     flecs_script_update_dyn_observers(world, template_entity, instance,
         &run_refs, &root->observers, input);
+    if (run) {
+        goto done_vars;
+    }
+
+    root->state.initialized = true;
+    root->changed = 0;
 
     result = 0;
 
