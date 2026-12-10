@@ -14221,3 +14221,83 @@ void Traversal_fini_no_revalidate_alloc(void) {
 
     test_assert(fini_alloc_bytes < 1024 * 1024);
 }
+
+void Traversal_this_written_up_cycle(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Foo = ecs_entity(world, { .name = "Foo" });
+    ecs_entity_t Tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t Rel = ecs_entity(world, { .name = "Rel" });
+    ecs_add_id(world, Rel, EcsTraversable);
+
+    ecs_new_w_id(world, Foo);
+
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new(world);
+    ecs_add_pair(world, a, Rel, b);
+    ecs_add_pair(world, b, Rel, a);
+
+    ecs_entity_t e = ecs_new_w_id(world, Tag);
+    ecs_add_pair(world, e, Rel, a);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { Tag },
+            { Foo, .src.id = EcsUp, .trav = Rel }
+        },
+        /* Cached queries abort on a cycle in a traversable relationship */
+        .cache_kind = EcsQueryCacheNone
+    });
+
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Traversal_this_written_up_cycle_w_match(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Foo = ecs_entity(world, { .name = "Foo" });
+    ecs_entity_t Tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t Rel = ecs_entity(world, { .name = "Rel" });
+    ecs_add_id(world, Rel, EcsTraversable);
+
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new(world);
+    ecs_entity_t c = ecs_new_w_id(world, Foo);
+    ecs_add_pair(world, a, Rel, b);
+    ecs_add_pair(world, b, Rel, a);
+    ecs_add_pair(world, b, Rel, c);
+
+    ecs_entity_t e = ecs_new_w_id(world, Tag);
+    ecs_add_pair(world, e, Rel, a);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { Tag },
+            { Foo, .src.id = EcsUp, .trav = Rel }
+        },
+        /* Cached queries abort on a cycle in a traversable relationship */
+        .cache_kind = EcsQueryCacheNone
+    });
+
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], e);
+    test_uint(it.sources[0], 0);
+    test_uint(it.sources[1], c);
+    test_uint(it.ids[1], Foo);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

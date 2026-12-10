@@ -1781,6 +1781,8 @@ void Traversal_this_written_or_w_self_up_childof(void);
 void Traversal_up_w_isa_component_recycled(void);
 void Traversal_up_after_pair_target_delete(void);
 void Traversal_this_up_isa_inherited_value_pair(void);
+void Traversal_this_written_up_cycle(void);
+void Traversal_this_written_up_cycle_w_match(void);
 
 // Testsuite 'Cascade'
 void Cascade_parent_cascade(void);
@@ -10093,6 +10095,14 @@ bake_test_case Traversal_testcases[] = {
     {
         "this_up_isa_inherited_value_pair",
         Traversal_this_up_isa_inherited_value_pair
+    },
+    {
+        "this_written_up_cycle",
+        Traversal_this_written_up_cycle
+    },
+    {
+        "this_written_up_cycle_w_match",
+        Traversal_this_written_up_cycle_w_match
     }
 };
 
@@ -15466,7 +15476,7 @@ static bake_test_suite suites[] = {
         "Traversal",
         Traversal_setup,
         NULL,
-        187,
+        189,
         Traversal_testcases,
         1,
         Traversal_params
