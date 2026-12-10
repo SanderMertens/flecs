@@ -3852,3 +3852,36 @@ void Plan_self_up_w_custom_rel_cached(void) {
 
     ecs_fini(world);
 }
+
+void Plan_leading_not_w_match_disabled(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity(world, { .name = "Foo" });
+    ecs_entity(world, { .name = "Bar" });
+
+    ecs_query_t *r = ecs_query(world, {
+        .expr = "!Bar, Foo",
+        .flags = EcsQueryMatchDisabled
+    });
+
+    test_assert(r != NULL);
+
+    ecs_log_enable_colors(false);
+
+    const char *expect = 
+    HEAD " 0. [-1,  1]  setids       "
+    LINE " 1. [ 0,  2]  and          $[this]          (Foo)"
+    LINE " 2. [ 1,  4]  not          "
+    LINE " 3. [ 2,  4]   and          $[this]         (Bar)"
+    LINE " 4. [ 2,  5]  end          $[this]          (Bar)"
+    LINE " 5. [ 4,  6]  yield        "
+    LINE "";
+    char *plan = ecs_query_plan(r);
+
+    test_str(expect, plan);
+    ecs_os_free(plan);
+
+    ecs_query_fini(r);
+
+    ecs_fini(world);
+}

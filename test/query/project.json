@@ -918,7 +918,8 @@
                 "up_w_custom_rel",
                 "up_w_custom_rel_cached",
                 "self_up_w_custom_rel",
-                "self_up_w_custom_rel_cached"
+                "self_up_w_custom_rel_cached",
+                "leading_not_w_match_disabled"
             ]
         }, {
             "id": "Variables",
@@ -1175,6 +1176,7 @@
             "testcases": [
                 "2_and_not",
                 "2_and_not_component",
+                "leading_not_w_match_disabled",
                 "2_and_out_not",
                 "2_and_out_not_component",
                 "3_and_not_not",
