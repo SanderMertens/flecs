@@ -956,6 +956,16 @@ error:
     return;
 }
 
+void ecs_function_read_query(
+    const ecs_function_ctx_t *ctx,
+    const char *expr)
+{
+    ecs_check(ctx != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_script_read_query(ctx->world, expr);
+error:
+    return;
+}
+
 int ecs_function_call(
     ecs_world_t *world,
     ecs_entity_t function,

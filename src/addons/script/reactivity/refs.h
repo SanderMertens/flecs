@@ -16,6 +16,7 @@ typedef struct ecs_script_ref_t {
     bool is_resolve;
     bool is_shared;
     bool is_child;
+    bool is_query;
 } ecs_script_ref_t;
 
 typedef struct ecs_script_ref_index_t {
@@ -82,6 +83,11 @@ void flecs_script_record_dyn_child_ref(
     ecs_script_reads_t *run_refs,
     ecs_entity_t parent,
     const char *name,
+    uint64_t input);
+
+void flecs_script_record_dyn_query_ref(
+    ecs_script_reads_t *run_refs,
+    const char *expr,
     uint64_t input);
 
 void flecs_script_update_dyn_observers(

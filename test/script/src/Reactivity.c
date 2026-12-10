@@ -16748,3 +16748,75 @@ void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void) {
 
     ecs_fini(world);
 }
+
+static void Reactivity_count_matches(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    const char *expr = *(const char**)argv[0].ptr;
+    ecs_function_read_query(ctx, expr);
+    ecs_query_t *q = ecs_query(ctx->world, { .expr = expr });
+    *(int32_t*)result->ptr = q ? ecs_query_count(q).entities : 0;
+    if (q) {
+        ecs_query_fini(q);
+    }
+}
+
+void Reactivity_function_reads_query(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+    ECS_TAG(world, Other);
+
+    ecs_entity_t count = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Count" }),
+        .members = {
+            {"value", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_function(world, {
+        .name = "count_matches",
+        .return_type = ecs_id(ecs_i32_t),
+        .params = {{ .name = "expr", .type = ecs_id(ecs_string_t) }},
+        .callback = Reactivity_count_matches,
+        .reactive = true
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  child { Count: {count_matches(\"Tag, !Other\")} }"
+            LINE "}"
+            LINE "t { T: {} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "t.child");
+    test_assert(child != 0);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 0);
+
+    ecs_entity_t a = ecs_new_w(world, Tag);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 1);
+
+    ecs_entity_t b = ecs_new_w(world, Tag);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 2);
+
+    ecs_add(world, a, Other);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 1);
+
+    ecs_remove(world, a, Other);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 2);
+
+    ecs_delete(world, b);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 1);
+
+    ecs_remove(world, a, Tag);
+    test_int(*(const int32_t*)ecs_get_id(world, child, count), 0);
+
+    ecs_fini(world);
+}

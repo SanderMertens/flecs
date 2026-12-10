@@ -131,6 +131,10 @@ void flecs_script_read_child(
     ecs_entity_t parent,
     const char *name);
 
+void flecs_script_read_query(
+    ecs_world_t *world,
+    const char *expr);
+
 static inline FLECS_ALWAYS_INLINE
 int flecs_function_calldata_invoke(
     ecs_world_t *world,

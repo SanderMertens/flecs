@@ -167,6 +167,16 @@ void flecs_script_read_child(
     }
 }
 
+void flecs_script_read_query(
+    ecs_world_t *world,
+    const char *expr)
+{
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
+    if (r->reads && expr) {
+        flecs_script_record_dyn_query_ref(r->reads, expr, r->reads_input);
+    }
+}
+
 void ecs_script_runtime_clear(
     ecs_script_runtime_t *r)
 {

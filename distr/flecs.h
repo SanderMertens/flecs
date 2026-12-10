@@ -19844,6 +19844,22 @@ void ecs_function_read_child(
     ecs_entity_t parent,
     const char *name);
 
+/** Report the result of a query, as read by a reactive function.
+ * When a reactive script calls a function created with the reactive flag, the
+ * script evaluates the call again when an entity starts or stops matching the
+ * query. To also evaluate the call again when a component of a matched entity
+ * changes, report it with ecs_function_read().
+ *
+ * Outside of a reactive call this operation does nothing.
+ *
+ * @param ctx The context of the function call.
+ * @param expr The query expression.
+ */
+FLECS_API
+void ecs_function_read_query(
+    const ecs_function_ctx_t *ctx,
+    const char *expr);
+
 /** Create new method. 
  * This operation creates a new method that can be called from a script. A 
  * method is like a function, except that it can be called on every instance of
