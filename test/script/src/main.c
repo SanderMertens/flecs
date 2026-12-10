@@ -2949,8 +2949,10 @@ void Serialize_value_entity(void);
 void Serialize_value_struct(void);
 void Serialize_struct_w_value(void);
 void Serialize_value_roundtrip(void);
-void Serialize_string_w_interpolation_not_escaped(void);
-void Serialize_string_w_curly_brace_not_escaped(void);
+void Serialize_string_w_interpolation_escaped(void);
+void Serialize_string_w_curly_brace_escaped(void);
+void Serialize_string_w_braces_script_roundtrip(void);
+void Serialize_char_w_curly_brace_escaped(void);
 
 // Testsuite 'Deserialize'
 void Deserialize_setup(void);
@@ -16870,12 +16872,20 @@ bake_test_case Serialize_testcases[] = {
         Serialize_value_roundtrip
     },
     {
-        "string_w_interpolation_not_escaped",
-        Serialize_string_w_interpolation_not_escaped
+        "string_w_interpolation_escaped",
+        Serialize_string_w_interpolation_escaped
     },
     {
-        "string_w_curly_brace_not_escaped",
-        Serialize_string_w_curly_brace_not_escaped
+        "string_w_curly_brace_escaped",
+        Serialize_string_w_curly_brace_escaped
+    },
+    {
+        "string_w_braces_script_roundtrip",
+        Serialize_string_w_braces_script_roundtrip
+    },
+    {
+        "char_w_curly_brace_escaped",
+        Serialize_char_w_curly_brace_escaped
     }
 };
 
@@ -26061,7 +26071,7 @@ static bake_test_suite suites[] = {
         "Serialize",
         NULL,
         NULL,
-        97,
+        99,
         Serialize_testcases
     },
     {

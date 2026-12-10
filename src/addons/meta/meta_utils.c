@@ -8,6 +8,26 @@
 
 #ifdef FLECS_META
 
+static bool flecs_meta_expr_ch_escape(
+    char ch)
+{
+    return ch == '{' || ch == '$';
+}
+
+static void flecs_meta_expr_append_ch(
+    ecs_strbuf_t *str,
+    char ch)
+{
+    if (flecs_meta_expr_ch_escape(ch)) {
+        ecs_strbuf_appendch(str, '\\');
+        ecs_strbuf_appendch(str, ch);
+    } else {
+        char chbuf[3];
+        flecs_chresc(chbuf, ch, '"');
+        ecs_strbuf_appendstr(str, chbuf);
+    }
+}
+
 static int flecs_meta_ser_scalar(
     const ecs_world_t *world,
     ecs_meta_op_kind_t op_kind,
@@ -27,11 +47,13 @@ static int flecs_meta_ser_scalar(
     case EcsOpChar: {
         char chbuf[3];
         char ch = *(const char*)ptr;
-        if (ch) {
-            flecs_chresc(chbuf, *(const char*)ptr, '"');
-            if (is_expr) ecs_strbuf_appendch(str, '"');
+        if (ch && is_expr) {
+            ecs_strbuf_appendch(str, '"');
+            flecs_meta_expr_append_ch(str, ch);
+            ecs_strbuf_appendch(str, '"');
+        } else if (ch) {
+            flecs_chresc(chbuf, ch, '"');
             ecs_strbuf_appendstr(str, chbuf);
-            if (is_expr) ecs_strbuf_appendch(str, '"');
         } else {
             ecs_strbuf_appendch(str, '0');
         }
@@ -85,18 +107,17 @@ static int flecs_meta_ser_scalar(
                 ecs_strbuf_appendstr(str, value);
             } else {
                 ecs_size_t length = flecs_stresc(NULL, 0, '"', value);
-                if (length == ecs_os_strlen(value)) {
+                if (length == ecs_os_strlen(value) && !strpbrk(value, "{$")) {
                     ecs_strbuf_appendch(str, '"');
                     ecs_strbuf_appendstrn(str, value, length);
                     ecs_strbuf_appendch(str, '"');
                 } else {
-                    char *out = ecs_os_malloc(length + 3);
-                    flecs_stresc(out + 1, length, '"', value);
-                    out[0] = '"';
-                    out[length + 1] = '"';
-                    out[length + 2] = '\0';
-                    ecs_strbuf_appendstr(str, out);
-                    ecs_os_free(out);
+                    const char *ch;
+                    ecs_strbuf_appendch(str, '"');
+                    for (ch = value; ch[0]; ch ++) {
+                        flecs_meta_expr_append_ch(str, ch[0]);
+                    }
+                    ecs_strbuf_appendch(str, '"');
                 }
             }
         } else {

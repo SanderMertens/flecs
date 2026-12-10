@@ -2825,42 +2825,97 @@ void Serialize_value_roundtrip(void) {
     ecs_fini(world);
 }
 
-void Serialize_string_w_interpolation_not_escaped(void) {
+void Serialize_string_w_interpolation_escaped(void) {
     ecs_world_t *world = ecs_init();
 
-    char *value = ecs_os_strdup("$(x)");
+    char *value = ecs_os_strdup("$(x) costs $5 $");
     char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_string_t), &value);
     test_assert(expr != NULL);
-    test_str(expr, "\"$(x)\"");
+    test_str(expr, "\"\\$(x) costs \\$5 \\$\"");
 
     char *result = NULL;
-    ecs_log_set_level(-4);
     test_assert(ecs_expr_run(world, expr,
-        &ecs_value_ptr(ecs_string_t, &result), NULL) == NULL);
-    test_assert(result == NULL);
+        &ecs_value_ptr(ecs_string_t, &result), NULL) != NULL);
+    test_str(result, value);
 
+    ecs_os_free(result);
     ecs_os_free(expr);
     ecs_os_free(value);
 
     ecs_fini(world);
 }
 
-void Serialize_string_w_curly_brace_not_escaped(void) {
+void Serialize_string_w_curly_brace_escaped(void) {
     ecs_world_t *world = ecs_init();
 
-    char *value = ecs_os_strdup("{x}");
+    char *value = ecs_os_strdup("{x} {} } {");
     char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_string_t), &value);
     test_assert(expr != NULL);
-    test_str(expr, "\"{x}\"");
+    test_str(expr, "\"\\{x} \\{} } \\{\"");
 
     char *result = NULL;
-    ecs_log_set_level(-4);
     test_assert(ecs_expr_run(world, expr,
-        &ecs_value_ptr(ecs_string_t, &result), NULL) == NULL);
-    test_assert(result == NULL);
+        &ecs_value_ptr(ecs_string_t, &result), NULL) != NULL);
+    test_str(result, value);
 
+    ecs_os_free(result);
     ecs_os_free(expr);
     ecs_os_free(value);
+
+    ecs_fini(world);
+}
+
+void Serialize_string_w_braces_script_roundtrip(void) {
+    typedef struct {
+        char *text;
+    } Label;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {
+            {"text", ecs_id(ecs_string_t)}
+        }
+    });
+
+    Label value = { .text = "a {b} \\{c\\} \"d\" $e }\n{" };
+    char *expr = ecs_ptr_to_expr(world, t, &value);
+    test_assert(expr != NULL);
+
+    char *code = flecs_asprintf("e { Label: %s }\n", expr);
+    test_assert(ecs_script_run(world, "test", code, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Label *ptr = ecs_get_id(world, e, t);
+    test_assert(ptr != NULL);
+    test_str(ptr->text, value.text);
+
+    char *expr_2 = ecs_ptr_to_expr(world, t, ptr);
+    test_str(expr_2, expr);
+
+    ecs_os_free(expr_2);
+    ecs_os_free(code);
+    ecs_os_free(expr);
+
+    ecs_fini(world);
+}
+
+void Serialize_char_w_curly_brace_escaped(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_char_t value = '{';
+    char *expr = ecs_ptr_to_expr(world, ecs_id(ecs_char_t), &value);
+    test_assert(expr != NULL);
+    test_str(expr, "\"\\{\"");
+
+    ecs_char_t result = 0;
+    test_assert(ecs_expr_run(world, expr,
+        &ecs_value_ptr(ecs_char_t, &result), NULL) != NULL);
+    test_int(result, '{');
+
+    ecs_os_free(expr);
 
     ecs_fini(world);
 }

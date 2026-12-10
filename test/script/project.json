@@ -3021,8 +3021,10 @@
                 "value_struct",
                 "struct_w_value",
                 "value_roundtrip",
-                "string_w_interpolation_not_escaped",
-                "string_w_curly_brace_not_escaped"
+                "string_w_interpolation_escaped",
+                "string_w_curly_brace_escaped",
+                "string_w_braces_script_roundtrip",
+                "char_w_curly_brace_escaped"
             ]
         }, {
             "id": "Deserialize",
