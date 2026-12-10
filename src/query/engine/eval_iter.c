@@ -1026,7 +1026,7 @@ ecs_iter_t ecs_query_iter(
     ecs_assert(q != NULL, ECS_INVALID_PARAMETER, NULL);
 
     /* Ok, only for stats */
-    ecs_os_linc(&ECS_CONST_CAST(ecs_query_t*, q)->eval_count);
+    ecs_os_inc(&ECS_CONST_CAST(ecs_query_t*, q)->eval_count);
 
     return flecs_query_iter(world, q);
 }
