@@ -5482,3 +5482,51 @@ void Edit_set_wraps_long_value(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Edit_set_f32_member_shortest(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        float x;
+        float y;
+        float z;
+    } Size;
+
+    ECS_COMPONENT(world, Size);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Size),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)},
+            {"z", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Size: {60, 1, 60}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Size v = {6.8f, 0.2f, 5.6f};
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Size), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Size: {6.8, 0.2, 5.6}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
