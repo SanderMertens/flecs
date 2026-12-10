@@ -2439,6 +2439,16 @@ typedef struct ecs_delete_empty_tables_desc_t {
     /** Table index to start scanning at. The function loops around until it
      * reaches this offset again, or until the time budget is exceeded. */
     int32_t offset;
+
+    /** Stop at the end of the table array instead of wrapping around to 0.
+     * The function returns 0 when it reaches the end of the table array. */
+    bool stop_at_end;
+
+    /** Don't delete empty tables with more than this many outgoing graph
+     * edges, as deleting them disconnects every edge at once. The generation
+     * of such tables saturates, so a later call without the limit deletes
+     * them. A value of 0 or lower disables the limit. */
+    int32_t max_edges;
 } ecs_delete_empty_tables_desc_t;
 
 /** Clean up empty tables.

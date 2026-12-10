@@ -22899,6 +22899,8 @@ int32_t ecs_delete_empty_tables(
     uint16_t delete_generation = desc->delete_generation;
     double time_budget_seconds = desc->time_budget_seconds;
     int32_t offset = desc->offset;
+    bool stop_at_end = desc->stop_at_end;
+    int32_t max_edges = desc->max_edges;
 
     if (ECS_NEQZERO(time_budget_seconds) || (ecs_should_log_1() && ecs_os_has_time())) {
         ecs_time_measure(&start);
@@ -22913,7 +22915,12 @@ int32_t ecs_delete_empty_tables(
         goto done;
     }
 
-    if (offset >= count || offset < 0) {
+    if (offset < 0) {
+        offset = 0;
+    } else if (offset >= count) {
+        if (stop_at_end) {
+            goto done;
+        }
         offset = 0;
     }
 
@@ -22927,6 +22934,9 @@ int32_t ecs_delete_empty_tables(
         }
 
         if (i >= count) {
+            if (stop_at_end) {
+                break;
+            }
             i = 0;
         }
 
@@ -22946,7 +22956,7 @@ int32_t ecs_delete_empty_tables(
             if (ecs_time_measure(&cur) > time_budget_seconds) {
                 count = flecs_sparse_count(&world->store.tables);
                 result = i + 1;
-                if (result >= count) {
+                if (!stop_at_end && result >= count) {
                     result = 0;
                 }
 
@@ -22963,7 +22973,13 @@ int32_t ecs_delete_empty_tables(
         }
 
         uint16_t gen = ++ table->_->generation;
-        if (delete_generation && (gen > delete_generation)) {
+        bool keep = max_edges > 0 &&
+            (table->node.add.count + table->node.remove.count) > max_edges;
+        if (keep && gen == UINT16_MAX) {
+            table->_->generation = UINT16_MAX - 1;
+        }
+
+        if (!keep && delete_generation && (gen > delete_generation)) {
             flecs_table_fini(world, table);
             measure_budget_after = 1;
             remaining --;

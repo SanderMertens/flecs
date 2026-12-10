@@ -3316,6 +3316,11 @@ void World_delete_empty_tables_w_offset(void);
 void World_delete_empty_tables_w_offset_out_of_range(void);
 void World_delete_empty_tables_w_offset_wrap_around(void);
 void World_delete_empty_tables_return_value(void);
+void World_delete_empty_tables_stop_at_end(void);
+void World_delete_empty_tables_stop_at_end_offset_past_end(void);
+void World_delete_empty_tables_stop_at_end_time_budget(void);
+void World_delete_empty_tables_max_edges(void);
+void World_delete_empty_tables_max_edges_saturate_generation(void);
 void World_set_stage_count_0(void);
 void World_add_to_world_while_readonly(void);
 void World_bulk_init_while_readonly(void);
@@ -16920,6 +16925,26 @@ bake_test_case World_testcases[] = {
         World_delete_empty_tables_return_value
     },
     {
+        "delete_empty_tables_stop_at_end",
+        World_delete_empty_tables_stop_at_end
+    },
+    {
+        "delete_empty_tables_stop_at_end_offset_past_end",
+        World_delete_empty_tables_stop_at_end_offset_past_end
+    },
+    {
+        "delete_empty_tables_stop_at_end_time_budget",
+        World_delete_empty_tables_stop_at_end_time_budget
+    },
+    {
+        "delete_empty_tables_max_edges",
+        World_delete_empty_tables_max_edges
+    },
+    {
+        "delete_empty_tables_max_edges_saturate_generation",
+        World_delete_empty_tables_max_edges_saturate_generation
+    },
+    {
         "set_stage_count_0",
         World_set_stage_count_0
     },
@@ -19498,7 +19523,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        198,
+        203,
         World_testcases
     },
     {
