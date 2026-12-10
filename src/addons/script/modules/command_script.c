@@ -1024,6 +1024,40 @@ static void flecs_command_script_diff(
     }
 }
 
+static bool flecs_command_disk_changed(
+    const EcsScript *s)
+{
+    if (!s->filename) {
+        return false;
+    }
+
+    FILE *f = ecs_os_fopen(s->filename, "r");
+    if (!f) {
+        return false;
+    }
+
+    ecs_os_fclose(f);
+    char *disk = flecs_load_from_file(s->filename);
+    bool changed = disk && ecs_os_strcmp(disk,
+        s->saved_code ? s->saved_code : "");
+    ecs_os_free(disk);
+    return changed;
+}
+
+static void flecs_command_script_disk_changed(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    const EcsScript *s = flecs_command_get_script(
+        ctx, flecs_command_arg(argv, 0, ecs_entity_t));
+    if (s) {
+        *(bool*)result->ptr = flecs_command_disk_changed(s);
+    }
+}
+
 static void flecs_command_script_save(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -1047,19 +1081,11 @@ static void flecs_command_script_save(
     }
 
     if (s->filename && !ecs_os_strcmp(filename, s->filename)) {
-        FILE *f = ecs_os_fopen(filename, "r");
-        if (f) {
-            ecs_os_fclose(f);
-            char *disk = flecs_load_from_file(filename);
-            bool changed = disk && ecs_os_strcmp(disk,
-                s->saved_code ? s->saved_code : "");
-            ecs_os_free(disk);
-            if (changed) {
-                flecs_command_err(ctx, "file '%s' changed on disk since it "
-                    "was loaded or saved, reload the script before saving",
-                    filename);
-                return;
-            }
+        if (flecs_command_disk_changed(s)) {
+            flecs_command_err(ctx, "file '%s' changed on disk since it "
+                "was loaded or saved, reload the script before saving",
+                filename);
+            return;
         }
     } else {
         EcsScript *ms = ecs_get_mut(world, script, EcsScript);
@@ -1298,6 +1324,10 @@ void flecs_command_script_import(
             { "script", entity_t, false, "Script" }}},
         { "script_diff", flecs_command_script_diff, string_t,
             "Changes since the script was loaded or saved", {
+            { "script", entity_t, false, "Script" }}},
+        { "script_disk_changed", flecs_command_script_disk_changed,
+            ecs_id(ecs_bool_t), "Whether the file of a script changed on disk "
+            "since the script was loaded or saved", {
             { "script", entity_t, false, "Script" }}},
         { "script_save", flecs_command_script_save, 0, "Save script to file", {
             { "script", entity_t, false, "Script" },

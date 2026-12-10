@@ -4775,6 +4775,7 @@ void Command_script_diff(void);
 void Command_script_diff_patch_roundtrip(void);
 void Command_script_save(void);
 void Command_script_save_conflict(void);
+void Command_script_disk_changed(void);
 void Command_script_save_as(void);
 void Command_script_reload(void);
 void Command_script_clear(void);
@@ -24006,6 +24007,10 @@ bake_test_case Command_testcases[] = {
         Command_script_save_conflict
     },
     {
+        "script_disk_changed",
+        Command_script_disk_changed
+    },
+    {
         "script_save_as",
         Command_script_save_as
     },
@@ -26221,7 +26226,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        184,
+        185,
         Command_testcases
     },
     {

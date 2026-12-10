@@ -3272,6 +3272,56 @@ void Command_script_save_conflict(void) {
     ecs_fini(world);
 }
 
+void Command_script_disk_changed(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    command_files[0].name = "s.flecs";
+    strcpy(command_files[0].content, "a {}\n");
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .filename = "s.flecs"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t t = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "t" }),
+        .code = "b {}\n"
+    });
+    test_assert(t != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_disk_changed s");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_replace s a b");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_disk_changed s");
+    test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
+    ecs_shell_result_fini(world, &r);
+
+    strcpy(command_files[0].content, "c {}\n");
+
+    r = ecs_shell_run(world, session, "script_disk_changed s");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, true);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_disk_changed t");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
 void Command_script_save_as(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);

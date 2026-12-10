@@ -4931,6 +4931,7 @@
                 "script_diff_patch_roundtrip",
                 "script_save",
                 "script_save_conflict",
+                "script_disk_changed",
                 "script_save_as",
                 "script_reload",
                 "script_clear",
