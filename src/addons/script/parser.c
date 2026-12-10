@@ -80,6 +80,39 @@ error:
     return NULL;
 }
 
+static bool flecs_script_token_is_var(
+    const ecs_token_t *token)
+{
+    const char *name = token->value;
+    if (token->kind != EcsTokIdentifier || name[0] != '$' || !name[1]) {
+        return false;
+    }
+
+    const char *ptr;
+    for (ptr = &name[1]; ptr[0]; ptr ++) {
+        if (!isalnum((unsigned char)ptr[0]) && ptr[0] != '_') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static ecs_script_entity_t* flecs_script_insert_entity_w_token(
+    ecs_parser_t *parser,
+    const ecs_token_t *token,
+    const char *pos)
+{
+    if (flecs_script_token_is_var(token)) {
+        ecs_parser_error(parser->name, parser->code,
+            flecs_parser_errpos(parser, pos - 1),
+            "variable '%s' cannot be used as entity name", token->value);
+        return NULL;
+    }
+
+    return flecs_script_insert_entity(parser, token->value);
+}
+
 /* Parse scope of entity */
 static const char* flecs_script_entity_scope(
     ecs_parser_t *parser,
@@ -1208,7 +1241,8 @@ identifier: {
     LookAheadSkipNewlines_1('{',
         Consume();
         return flecs_script_entity_scope(parser,
-            flecs_script_insert_entity(parser, Token(0)), pos);
+            flecs_script_insert_entity_w_token(
+                parser, &tokenizer->tokens[0], pos), pos);
     )
 
     goto insert_tag;
@@ -1845,8 +1879,8 @@ identifier_colon: {
 
     // enterprise : SpaceShip
     Parse_1(EcsTokIdentifier, {
-        ecs_script_entity_t *entity = flecs_script_insert_entity(
-            parser, Token(0));
+        ecs_script_entity_t *entity = flecs_script_insert_entity_w_token(
+            parser, &tokenizer->tokens[0], pos);
         if (!entity) {
             goto error;
         }
@@ -1875,8 +1909,8 @@ identifier_identifier: {
         goto emit_stmt;
     }
 
-    ecs_script_entity_t *entity = flecs_script_insert_entity(
-        parser, Token(1));
+    ecs_script_entity_t *entity = flecs_script_insert_entity_w_token(
+        parser, &tokenizer->tokens[1], pos);
     if (!entity) {
         goto error;
     }
