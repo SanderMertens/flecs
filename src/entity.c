@@ -2771,6 +2771,39 @@ error:
     return false;
 }
 
+ecs_entity_t ecs_get_any(
+    const ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    if (!entity) {
+        return 0;
+    }
+
+    /* Make sure we're not working with a stage */
+    world = ecs_get_world(world);
+
+    flecs_check_exclusive_world_access_read(world);
+
+    /* Make sure id does not have generation. This guards against accidentally
+     * "upcasting" a not alive identifier to an alive one. */
+    if ((uint32_t)entity != entity) {
+        return 0;
+    }
+
+
+    const ecs_record_t *r = flecs_entities_try_get_any(world, entity);
+    if (r && r->dense <= flecs_entities_size(world)) {
+        ecs_entity_t current = flecs_entities_ids(world)[r->dense - 1];
+        if ((uint32_t)current == (uint32_t)entity) {
+            return current;
+        }
+    }
+error:
+    return 0;
+}
+
 ecs_entity_t ecs_get_alive(
     const ecs_world_t *world,
     ecs_entity_t entity)

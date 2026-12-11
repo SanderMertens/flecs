@@ -3354,6 +3354,32 @@ FLECS_API
 ecs_id_t ecs_strip_generation(
     ecs_entity_t e);
 
+/** Get any identifier, alive or not.
+ * In some cases an application may need to work with identifiers from which
+ * the generation has been stripped. A typical scenario in which this happens is
+ * when iterating relationships in an entity type.
+ *
+ * For example, when obtaining the parent ID from a `ChildOf` relationship,
+ * the parent (second element of the pair) will have been stored in a 32-bit
+ * value, which cannot store the entity generation.  This function can
+ * retrieve the identifier with the current generation for that ID if it is
+ * alive, and the identifier with the next generation for that ID if it is
+ * not alive.
+ *
+ * This operation is similar to ecs_get_alive(), except that it will return
+ * identifiers that are not alive.  This allows ecs_make_alive() to recycle
+ * an identifier but also to bump the generation like ecs_new().
+ *
+ * @param world The world.
+ * @param e The entity for which to obtain the current alive entity ID or
+
+ * @return The alive entity ID if there is one, or 0 if the ID is not alive.
+ */
+FLECS_API
+ecs_entity_t ecs_get_any(
+    const ecs_world_t *world,
+    ecs_entity_t e);
+
 /** Get an alive identifier.
  * In some cases an application may need to work with identifiers from which
  * the generation has been stripped. A typical scenario in which this happens is
