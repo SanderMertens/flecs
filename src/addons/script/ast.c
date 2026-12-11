@@ -508,4 +508,13 @@ int flecs_script_visit_scopes(
     return 0;
 }
 
+ecs_script_scope_t* ecs_script_ast_root(
+    const ecs_script_t *script)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    return flecs_script_impl(ECS_CONST_CAST(ecs_script_t*, script))->root;
+error:
+    return NULL;
+}
+
 #endif

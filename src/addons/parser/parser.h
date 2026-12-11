@@ -11,7 +11,6 @@
 #ifdef FLECS_PARSER
 
 typedef struct ecs_script_impl_t ecs_script_impl_t;
-typedef struct ecs_script_scope_t ecs_script_scope_t;
 
 #ifndef ECS_PARSER_MAX_RECURSION_DEPTH
 #define ECS_PARSER_MAX_RECURSION_DEPTH (64)
@@ -44,7 +43,7 @@ typedef struct ecs_parser_t {
 
     /* For script parser */
     ecs_script_impl_t *script;
-    ecs_script_scope_t *scope;
+    struct ecs_script_scope_t *scope;
 
     /* For term parser */
     ecs_term_t *term;
