@@ -5222,6 +5222,34 @@
                 "copy_collection_elem_error",
                 "contains_and_sort_type_wo_hooks"
             ]
+        }, {
+            "id": "Ast",
+            "params": {
+                "ir": ["disabled", "enabled"]
+            },
+            "setup": true,
+            "testcases": [
+                "root",
+                "inspect_component",
+                "node_to_str",
+                "parse_append",
+                "parse_prepend",
+                "parse_insert_middle",
+                "parse_into_entity_scope",
+                "parse_nested_scope",
+                "parse_empty",
+                "parse_error",
+                "parse_after_eval",
+                "remove",
+                "remove_after_eval",
+                "detach_insert",
+                "detach_free",
+                "replace_expr",
+                "parse_expr_error",
+                "parse_expr_after_eval",
+                "rename_entity",
+                "mutate_then_ast_to_str"
+            ]
         }]
     }
 }

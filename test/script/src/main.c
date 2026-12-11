@@ -5044,6 +5044,29 @@ void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
 void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
+// Testsuite 'Ast'
+void Ast_setup(void);
+void Ast_root(void);
+void Ast_inspect_component(void);
+void Ast_node_to_str(void);
+void Ast_parse_append(void);
+void Ast_parse_prepend(void);
+void Ast_parse_insert_middle(void);
+void Ast_parse_into_entity_scope(void);
+void Ast_parse_nested_scope(void);
+void Ast_parse_empty(void);
+void Ast_parse_error(void);
+void Ast_parse_after_eval(void);
+void Ast_remove(void);
+void Ast_remove_after_eval(void);
+void Ast_detach_insert(void);
+void Ast_detach_free(void);
+void Ast_replace_expr(void);
+void Ast_parse_expr_error(void);
+void Ast_parse_expr_after_eval(void);
+void Ast_rename_entity(void);
+void Ast_mutate_then_ast_to_str(void);
+
 bake_test_case Eval_testcases[] = {
     {
         "2_components_same_line_w_semicolon",
@@ -24849,6 +24872,89 @@ bake_test_case CollectionOps_testcases[] = {
     }
 };
 
+bake_test_case Ast_testcases[] = {
+    {
+        "root",
+        Ast_root
+    },
+    {
+        "inspect_component",
+        Ast_inspect_component
+    },
+    {
+        "node_to_str",
+        Ast_node_to_str
+    },
+    {
+        "parse_append",
+        Ast_parse_append
+    },
+    {
+        "parse_prepend",
+        Ast_parse_prepend
+    },
+    {
+        "parse_insert_middle",
+        Ast_parse_insert_middle
+    },
+    {
+        "parse_into_entity_scope",
+        Ast_parse_into_entity_scope
+    },
+    {
+        "parse_nested_scope",
+        Ast_parse_nested_scope
+    },
+    {
+        "parse_empty",
+        Ast_parse_empty
+    },
+    {
+        "parse_error",
+        Ast_parse_error
+    },
+    {
+        "parse_after_eval",
+        Ast_parse_after_eval
+    },
+    {
+        "remove",
+        Ast_remove
+    },
+    {
+        "remove_after_eval",
+        Ast_remove_after_eval
+    },
+    {
+        "detach_insert",
+        Ast_detach_insert
+    },
+    {
+        "detach_free",
+        Ast_detach_free
+    },
+    {
+        "replace_expr",
+        Ast_replace_expr
+    },
+    {
+        "parse_expr_error",
+        Ast_parse_expr_error
+    },
+    {
+        "parse_expr_after_eval",
+        Ast_parse_expr_after_eval
+    },
+    {
+        "rename_entity",
+        Ast_rename_entity
+    },
+    {
+        "mutate_then_ast_to_str",
+        Ast_mutate_then_ast_to_str
+    }
+};
+
 const char* Eval_ir_param[] = {"disabled", "enabled"};
 bake_test_param Eval_params[] = {
     {"ir", (char**)Eval_ir_param, 2}
@@ -25014,6 +25120,11 @@ bake_test_param Lambda_params[] = {
 const char* CollectionOps_ir_param[] = {"disabled", "enabled"};
 bake_test_param CollectionOps_params[] = {
     {"ir", (char**)CollectionOps_ir_param, 2}
+};
+
+const char* Ast_ir_param[] = {"disabled", "enabled"};
+bake_test_param Ast_params[] = {
+    {"ir", (char**)Ast_ir_param, 2}
 };
 
 static bake_test_suite suites[] = {
@@ -25355,9 +25466,18 @@ static bake_test_suite suites[] = {
         CollectionOps_testcases,
         1,
         CollectionOps_params
+    },
+    {
+        "Ast",
+        Ast_setup,
+        NULL,
+        20,
+        Ast_testcases,
+        1,
+        Ast_params
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("script", argc, argv, suites, 39);
+    return bake_test_run("script", argc, argv, suites, 40);
 }

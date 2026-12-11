@@ -115,6 +115,7 @@ ecs_script_t* flecs_script_new(
         ecs_script_unresolved_component_ref_t, 0);
     ecs_vec_init_t(NULL, &result->failed_includes, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->skip_unknown_warned, char*, 0);
+    ecs_vec_init_t(NULL, &result->ast_strings, char*, 0);
     return &result->pub;
 }
 
@@ -376,6 +377,15 @@ void ecs_script_free(
             }
 
             ecs_vec_fini_t(NULL, &impl->skip_unknown_warned, char*);
+        }
+        {
+            char **strs = ecs_vec_first(&impl->ast_strings);
+            int32_t si, scount = ecs_vec_count(&impl->ast_strings);
+            for (si = 0; si < scount; si ++) {
+                ecs_os_free(strs[si]);
+            }
+
+            ecs_vec_fini_t(NULL, &impl->ast_strings, char*);
         }
         flecs_free(&impl->allocator,
             impl->token_buffer_size, impl->token_buffer);

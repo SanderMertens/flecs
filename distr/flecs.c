@@ -48695,7 +48695,6 @@ const char* ecs_world_from_json_file(
 #ifdef FLECS_PARSER
 
 typedef struct ecs_script_impl_t ecs_script_impl_t;
-typedef struct ecs_script_scope_t ecs_script_scope_t;
 
 #ifndef ECS_PARSER_MAX_RECURSION_DEPTH
 #define ECS_PARSER_MAX_RECURSION_DEPTH (64)
@@ -48728,7 +48727,7 @@ typedef struct ecs_parser_t {
 
     /* For script parser */
     ecs_script_impl_t *script;
-    ecs_script_scope_t *scope;
+    struct ecs_script_scope_t *scope;
 
     /* For term parser */
     ecs_term_t *term;
@@ -48898,7 +48897,6 @@ const char* flecs_parser_stmt_end(
 
 #ifdef FLECS_SCRIPT
 
-typedef struct ecs_script_entity_t ecs_script_entity_t;
 typedef struct ecs_script_ir_t ecs_script_ir_t;
 
 #define flecs_script_impl(script) ((ecs_script_impl_t*)script)
@@ -49020,10 +49018,6 @@ typedef struct ecs_script_for_slot_t {
     int32_t scope_slot;
     int32_t skipped_visit;
 } ecs_script_for_slot_t;
-
-#ifndef FLECS_SCRIPT_QUERY_BIND_MAX
-#define FLECS_SCRIPT_QUERY_BIND_MAX (8)
-#endif
 
 typedef struct EcsScriptQuery {
     const struct ecs_script_query_node_t *node;
@@ -49165,6 +49159,7 @@ struct ecs_script_impl_t {
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
+    ecs_vec_t ast_strings; /* vec<char*> */
     ecs_script_ir_t *ir;
     ecs_map_t entity_index;
     int32_t entity_index_visit;
@@ -49204,389 +49199,7 @@ typedef struct ecs_function_calldata_t {
 #ifndef FLECS_SCRIPT_AST_H
 #define FLECS_SCRIPT_AST_H
 
-typedef enum ecs_script_node_kind_t {
-    EcsAstScope,
-    EcsAstTag,
-    EcsAstComponent,
-    EcsAstWithTag,
-    EcsAstWithComponent,
-    EcsAstWith,
-    EcsAstUsing,
-    EcsAstModule,
-    EcsAstAnnotation,
-    EcsAstTemplate,
-    EcsAstProp,
-    EcsAstMut,
-    EcsAstConst,
-    EcsAstExportConst,
-    EcsAstExportMut,
-    EcsAstEntity,
-    EcsAstPairScope,
-    EcsAstIf,
-    EcsAstFor,
-    EcsAstInclude,
-    EcsAstFunction,
-    EcsAstAwait,
-    EcsAstTry,
-    EcsAstContinue,
-    EcsAstBreak,
-    EcsAstEmit,
-    EcsAstCall,
-    EcsAstReturn,
-    EcsAstAsync,
-    EcsAstWhile,
-    EcsAstAssign,
-    EcsAstQuery
-} ecs_script_node_kind_t;
-
-typedef struct ecs_script_node_t {
-    ecs_script_node_kind_t kind;
-    ecs_size_t alloc_size;
-    const char *pos;
-    const char *end;
-    uint64_t input;
-    uint64_t direct_input;
-
-    /* Dependencies on computed template consts (secondary bitset) */
-    uint64_t internal;
-    uint64_t direct_internal;
-
-    bool skip;
-    int32_t region;
-} ecs_script_node_t;
-
-struct ecs_script_scope_t {
-    ecs_script_node_t node;
-    ecs_vec_t stmts;
-    ecs_script_scope_t *parent;
-    ecs_script_scope_t *alternative;
-    const char *open;
-    int32_t scope_slot;
-
-    /* Array with component ids that are added in scope. Used to limit
-     * archetype moves. */
-    ecs_vec_t components; /* vec<ecs_id_t> */
-
-    ecs_vec_t set_components; /* vec<ecs_id_t> */
-};
-
-typedef struct ecs_script_id_t {
-    const char *first;
-    const char *second;
-    ecs_id_t flag;
-    ecs_id_t eval;
-    ecs_entity_t first_eval;
-    ecs_entity_t second_eval;
-
-    /* If first or second refer to a variable, these are the cached variable 
-     * stack pointers so we don't have to lookup variables by name. */
-    int32_t first_sp; 
-    int32_t second_sp;
-    int32_t first_symbol;
-    int32_t second_symbol;
-
-    /* If first is a template prop with a value type, this is the value type
-     * that the resolved type must be accepted by. */
-    ecs_entity_t interface;
-
-    /* In case first/second are specified as interpolated strings. */
-    ecs_expr_node_t *first_expr;
-    ecs_expr_node_t *second_expr;
-
-    /* If first refers to a vector template prop, this is the index expression
-     * and the stack pointer of the vector variable. */
-    ecs_expr_node_t *index_expr;
-    int32_t index_sp;
-
-    /* If true, the lookup result for this id cannot be cached. This is the case
-     * for entities that are defined inside of templates, which have different
-     * values for each instantiation. */
-    bool dynamic;
-} ecs_script_id_t;
-
-typedef struct ecs_script_tag_t {
-    ecs_script_node_t node;
-    ecs_script_id_t id;
-    int32_t component_slot;
-} ecs_script_tag_t;
-
-typedef struct ecs_script_component_t {
-    ecs_script_node_t node;
-    ecs_script_id_t id;
-    ecs_expr_node_t *expr;
-    const char *value_pos;
-    const char *value_end;
-    int32_t component_slot;
-    bool is_collection;
-    bool is_partial;
-} ecs_script_component_t;
-
-struct ecs_script_entity_t {
-    ecs_script_node_t node;
-    ecs_script_entity_t *parent;
-    const char *kind;
-    const char *name;
-    bool kind_w_expr;
-    bool non_fragmenting_parent;
-    bool tree_annot;
-    int32_t type_index;
-    int32_t base_count;
-    ecs_script_scope_t *scope;
-    ecs_expr_node_t *name_expr;
-
-    ecs_entity_t eval;
-    ecs_entity_t eval_kind;
-    int32_t kind_symbol;
-    int32_t kind_sp;
-    int32_t symbol;
-    bool is_type;
-    bool is_event;
-};
-
-typedef struct ecs_script_with_t {
-    ecs_script_node_t node;
-    ecs_script_scope_t *expressions;
-    ecs_script_scope_t *scope;
-} ecs_script_with_t;
-
-typedef struct ecs_script_pair_scope_t {
-    ecs_script_node_t node;
-    ecs_script_id_t id;
-    ecs_script_scope_t *scope;
-} ecs_script_pair_scope_t;
-
-typedef struct ecs_script_using_t {
-    ecs_script_node_t node;
-    const char *name;
-    ecs_entity_t eval;
-} ecs_script_using_t;
-
-typedef struct ecs_script_module_t {
-    ecs_script_node_t node;
-    const char *name;
-    ecs_entity_t eval;
-    int32_t symbol;
-} ecs_script_module_t;
-
-typedef struct ecs_script_annot_t {
-    ecs_script_node_t node;
-    const char *name;
-    const char *expr;
-} ecs_script_annot_t;
-
-typedef struct ecs_script_template_node_t {
-    ecs_script_node_t node;
-    const char *name;
-    const char *base;
-    ecs_entity_t eval_base;
-    const char *parent;
-    ecs_entity_t eval_parent;
-    ecs_script_scope_t* scope;
-    int32_t symbol;
-    int32_t symbol_offset;
-    int32_t symbol_count;
-    int32_t root_symbol;
-} ecs_script_template_node_t;
-
-#define FLECS_SCRIPT_TYPE_DIMS_MAX (4)
-
-typedef struct ecs_script_type_dim_t {
-    int32_t count;
-    ecs_expr_node_t *count_expr;
-} ecs_script_type_dim_t;
-
-typedef struct ecs_script_type_dims_t {
-    ecs_script_type_dim_t dims[FLECS_SCRIPT_TYPE_DIMS_MAX];
-    int32_t count;
-} ecs_script_type_dims_t;
-
-typedef struct ecs_script_var_node_t {
-    ecs_script_node_t node;
-    const char *name;
-    const char *type;
-    ecs_expr_node_t *type_args;
-    ecs_script_type_dims_t type_dims;
-    ecs_expr_node_t *expr;
-    ecs_entity_t eval_type;
-    int32_t sp;
-    int32_t symbol;
-    /* 0 if not cached, otherwise computed slot index + 1 */
-    int32_t computed;
-    int32_t base_member;
-    bool is_await;
-    bool is_local_mut;
-} ecs_script_var_node_t;
-
-typedef struct ecs_script_await_t {
-    ecs_script_node_t node;
-    ecs_expr_node_t *expr;
-} ecs_script_await_t;
-
-typedef struct ecs_script_continue_t {
-    ecs_script_node_t node;
-} ecs_script_continue_t;
-
-typedef struct ecs_script_break_t {
-    ecs_script_node_t node;
-} ecs_script_break_t;
-
-typedef struct ecs_script_call_t {
-    ecs_script_node_t node;
-    ecs_expr_node_t *expr;
-} ecs_script_call_t;
-
-typedef struct ecs_script_return_t {
-    ecs_script_node_t node;
-    ecs_expr_node_t *expr;
-} ecs_script_return_t;
-
-typedef struct ecs_script_emit_t {
-    ecs_script_node_t node;
-    const char *name;
-    ecs_expr_node_t *expr;
-    ecs_entity_t event;
-    ecs_entity_t eval_type;
-    bool has_payload;
-} ecs_script_emit_t;
-
-typedef struct ecs_script_catch_t {
-    const char *error; /* Error entity to catch. NULL for catch-all clause. */
-    ecs_script_scope_t *scope;
-    ecs_entity_t eval_error;
-    int32_t error_symbol;
-} ecs_script_catch_t;
-
-typedef struct ecs_script_try_t {
-    ecs_script_node_t node;
-    ecs_script_scope_t *try_scope;
-    ecs_vec_t catches; /* vec<ecs_script_catch_t> */
-} ecs_script_try_t;
-
-typedef struct ecs_script_async_t {
-    ecs_script_node_t node;
-    ecs_script_scope_t *scope;
-    uint64_t restart_input;
-    ecs_vec_t events; /* vec<ecs_entity_t>, events awaited by the block */
-} ecs_script_async_t;
-
-typedef struct ecs_script_while_t {
-    ecs_script_node_t node;
-    ecs_expr_node_t *expr;
-    ecs_script_scope_t *scope;
-} ecs_script_while_t;
-
-#define FLECS_SCRIPT_ASSIGN_INDEX_MAX (8)
 #define FLECS_SCRIPT_FN_DEPTH_MAX (64)
-
-typedef struct ecs_script_assign_step_t {
-    const char *member;    /* Member path, NULL if step is an index */
-    ecs_expr_node_t *index;
-    ecs_expr_node_t *index_to;
-    int32_t offset;        /* Offset of member(s) in value */
-    int32_t elem_size;
-    int32_t count;         /* Array size, 0 for vectors */
-    int32_t reg;           /* Register with index value, used by IR */
-    int32_t reg_to;
-    bool is_slice;
-} ecs_script_assign_step_t;
-
-#define FLECS_SCRIPT_SLICE_OPEN INT64_MIN
-
-typedef struct ecs_script_assign_t {
-    ecs_script_node_t node;
-    const char *name;
-    ecs_vec_t steps;       /* vec<ecs_script_assign_step_t> */
-    ecs_expr_node_t *expr;
-    ecs_expr_node_t *entity; /* Entity expression if first step is a component */
-    int32_t entity_reg;    /* Register with entity value, used by IR */
-    ecs_entity_t eval_type;
-    const ecs_type_info_t *eval_ti;
-    ecs_entity_t root_type;
-    ecs_entity_t component;
-    ecs_entity_t global;
-    int32_t offset;
-    int32_t sp;
-    bool parent;
-    bool local;
-    bool compound;
-    bool append;
-    bool slice;
-} ecs_script_assign_t;
-
-typedef struct ecs_script_if_t {
-    ecs_script_node_t node;
-    ecs_script_scope_t *if_true;
-    ecs_script_scope_t *if_false;
-    ecs_expr_node_t *expr;
-} ecs_script_if_t;
-
-#ifndef FLECS_SCRIPT_FOR_VAR_MAX
-#define FLECS_SCRIPT_FOR_VAR_MAX (16)
-#endif
-
-typedef struct ecs_script_query_bind_t {
-    int32_t var;
-    int32_t sp;
-} ecs_script_query_bind_t;
-
-typedef struct ecs_script_query_node_t {
-    ecs_script_node_t node;
-    const char *name;
-    char *expr;
-    const char *expr_pos;
-    char *unresolved;
-    ecs_query_t *query;
-    ecs_script_query_bind_t binds[FLECS_SCRIPT_QUERY_BIND_MAX];
-    int32_t bind_count;
-    uint64_t input;
-    int32_t sp;
-    int32_t query_slot;
-    int32_t computed;
-} ecs_script_query_node_t;
-
-typedef struct ecs_script_for_t {
-    ecs_script_node_t node;
-    const char *loop_vars[FLECS_SCRIPT_FOR_VAR_MAX];
-    int32_t loop_var_sp[FLECS_SCRIPT_FOR_VAR_MAX];
-    int32_t loop_var_count;
-    ecs_script_query_node_t *query;
-    int32_t query_sp;
-    ecs_expr_node_t *from;
-    ecs_expr_node_t *to;
-    ecs_expr_node_t *expr;
-    ecs_script_scope_t *scope;
-    int32_t for_slot;
-} ecs_script_for_t;
-
-typedef struct ecs_script_include_t {
-    ecs_script_node_t node;
-    const char *filename;
-} ecs_script_include_t;
-
-typedef struct ecs_script_fn_param_t {
-    ecs_script_node_t node;
-    const char *name;
-    const char *type;
-    ecs_expr_node_t *type_args;
-    ecs_script_type_dims_t type_dims;
-    ecs_entity_t eval_type;
-    int32_t sp;
-} ecs_script_fn_param_t;
-
-typedef struct ecs_script_function_node_t {
-    ecs_script_node_t node;
-    ecs_script_node_t return_type_node;
-    const char *name;
-    const char *return_type;
-    ecs_expr_node_t *return_type_args;
-    ecs_script_type_dims_t return_type_dims;
-    ecs_vec_t params;
-    ecs_script_scope_t *body;
-    ecs_entity_t eval_return_type;
-    int32_t symbol;
-    bool is_mut;
-    bool is_simple;
-} ecs_script_function_node_t;
 
 bool flecs_scope_is_empty(
     ecs_script_scope_t *scope);
@@ -52484,13 +52097,6 @@ ecs_script_t* flecs_script_parse_nested(
     const ecs_parser_t *outer,
     const char *code,
     const char **next);
-
-int ecs_script_ast_node_to_buf(
-    const ecs_script_t *script,
-    ecs_script_node_t *node,
-    ecs_strbuf_t *buf,
-    bool colors,
-    int32_t depth);
 
 /* Script functions */
 double flecs_lerp(
@@ -68550,6 +68156,316 @@ int flecs_script_visit_scopes(
     return 0;
 }
 
+static bool flecs_script_ast_is_mutable(
+    const ecs_script_t *script)
+{
+    ecs_script_impl_t *impl = flecs_script_impl(
+        ECS_CONST_CAST(ecs_script_t*, script));
+    if (impl->compiled) {
+        ecs_err("cannot modify the AST of a script that has been evaluated");
+        return false;
+    }
+
+    return true;
+}
+
+static char* flecs_script_ast_own(
+    ecs_script_impl_t *impl,
+    char *str)
+{
+    ecs_vec_append_t(NULL, &impl->ast_strings, char*)[0] = str;
+    return str;
+}
+
+static int flecs_script_ast_set_parent(
+    ecs_script_scope_t *scope,
+    void *ctx)
+{
+    scope->parent = ctx;
+    return 0;
+}
+
+static int16_t flecs_script_ast_scope_depth(
+    const ecs_script_scope_t *scope)
+{
+    int16_t depth = 0;
+    while ((scope = scope->parent)) {
+        depth ++;
+    }
+
+    return depth;
+}
+
+ecs_script_scope_t* ecs_script_ast_root(
+    const ecs_script_t *script)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    return flecs_script_impl(ECS_CONST_CAST(ecs_script_t*, script))->root;
+error:
+    return NULL;
+}
+
+const char* ecs_script_ast_node_kind_str(
+    const ecs_script_node_t *node)
+{
+    ecs_check(node != NULL, ECS_INVALID_PARAMETER, NULL);
+    return flecs_script_node_kind_str(node);
+error:
+    return NULL;
+}
+
+char* ecs_script_ast_node_to_str(
+    const ecs_script_t *script,
+    ecs_script_node_t *node,
+    bool colors)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(node != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    if (ecs_script_ast_node_to_buf(script, node, &buf, colors, 0)) {
+        ecs_strbuf_reset(&buf);
+        return NULL;
+    }
+
+    return ecs_strbuf_get(&buf);
+error:
+    return NULL;
+}
+
+char* ecs_script_ast_expr_to_str(
+    const ecs_script_t *script,
+    const ecs_expr_node_t *expr,
+    bool colors)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(expr != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    flecs_expr_to_str_buf(script, expr, &buf, colors);
+    return ecs_strbuf_get(&buf);
+error:
+    return NULL;
+}
+
+static void flecs_script_ast_parser_init(
+    ecs_script_impl_t *impl,
+    ecs_script_scope_t *scope,
+    const char *code,
+    ecs_parser_t *parser)
+{
+    char *owned_code = flecs_script_ast_own(impl, ecs_os_strdup(code));
+    ecs_size_t token_buffer_size = ecs_os_strlen(code) * 2 + 1;
+    char *token_buffer = flecs_script_ast_own(
+        impl, ecs_os_malloc(token_buffer_size));
+
+    *parser = (ecs_parser_t){
+        .world = impl->pub.world,
+        .name = impl->pub.name,
+        .code = owned_code,
+        .pos = owned_code,
+        .script = impl,
+        .scope = scope,
+        .significant_newline = true,
+        .scope_depth = flecs_script_ast_scope_depth(scope),
+        .token_cur = token_buffer,
+        .token_end = &token_buffer[token_buffer_size]
+    };
+}
+
+int32_t ecs_script_ast_parse(
+    ecs_script_t *script,
+    ecs_script_scope_t *scope,
+    int32_t index,
+    const char *code)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(scope != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(code != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(index >= 0 && index <= ecs_vec_count(&scope->stmts),
+        ECS_INVALID_PARAMETER, "index out of range");
+
+    if (!flecs_script_ast_is_mutable(script)) {
+        return -1;
+    }
+
+    ecs_script_impl_t *impl = flecs_script_impl(script);
+    ecs_parser_t parser;
+    flecs_script_ast_parser_init(impl, scope, code, &parser);
+
+    int32_t start = ecs_vec_count(&scope->stmts);
+    const char *pos = parser.code;
+    do {
+        pos = flecs_script_stmt_w_separator(&parser, pos);
+        if (!pos) {
+            goto parse_error;
+        }
+    } while (pos[0]);
+
+    int32_t count = ecs_vec_count(&scope->stmts) - start;
+    if (count && index != start) {
+        ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+        ecs_allocator_t *a = &impl->allocator;
+        ecs_script_node_t **tmp = flecs_alloc_n(a, ecs_script_node_t*, count);
+        ecs_os_memcpy_n(tmp, &stmts[start], ecs_script_node_t*, count);
+        ecs_os_memmove_n(&stmts[index + count], &stmts[index],
+            ecs_script_node_t*, start - index);
+        ecs_os_memcpy_n(&stmts[index], tmp, ecs_script_node_t*, count);
+        flecs_free_n(a, ecs_script_node_t*, count, tmp);
+    }
+
+    return count;
+parse_error: {
+        ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+        int32_t i, end = ecs_vec_count(&scope->stmts);
+        for (i = start; i < end; i ++) {
+            flecs_script_visit_free_node(script, stmts[i]);
+        }
+
+        ecs_vec_set_count_t(&impl->allocator, &scope->stmts,
+            ecs_script_node_t*, start);
+    }
+error:
+    return -1;
+}
+
+ecs_expr_node_t* ecs_script_ast_parse_expr(
+    ecs_script_t *script,
+    const char *code)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(code != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    if (!flecs_script_ast_is_mutable(script)) {
+        return NULL;
+    }
+
+    ecs_script_impl_t *impl = flecs_script_impl(script);
+    ecs_parser_t parser;
+    flecs_script_ast_parser_init(impl, impl->root, code, &parser);
+    parser.significant_newline = false;
+
+    ecs_expr_node_t *result = NULL;
+    const char *pos = flecs_script_parse_expr(&parser, parser.code, 0, &result);
+    if (!pos) {
+        goto error;
+    }
+
+    while (isspace((unsigned char)pos[0])) {
+        pos ++;
+    }
+
+    if (pos[0]) {
+        ecs_parser_error(parser.name, parser.code, pos - parser.code,
+            "unexpected '%s' after expression", pos);
+        flecs_expr_visit_free(script, result);
+        goto error;
+    }
+
+    return result;
+error:
+    return NULL;
+}
+
+int ecs_script_ast_insert(
+    ecs_script_t *script,
+    ecs_script_scope_t *scope,
+    int32_t index,
+    ecs_script_node_t *node)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(scope != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(node != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(node->kind != EcsAstScope, ECS_INVALID_PARAMETER,
+        "cannot insert a scope node as a statement");
+    ecs_check(index >= 0 && index <= ecs_vec_count(&scope->stmts),
+        ECS_INVALID_PARAMETER, "index out of range");
+
+    if (!flecs_script_ast_is_mutable(script)) {
+        return -1;
+    }
+
+    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    int32_t count = ecs_vec_count(&scope->stmts);
+    ecs_vec_append_t(a, &scope->stmts, ecs_script_node_t*);
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    ecs_os_memmove_n(&stmts[index + 1], &stmts[index],
+        ecs_script_node_t*, count - index);
+    stmts[index] = node;
+
+    flecs_script_visit_scopes(node, flecs_script_ast_set_parent, scope);
+    return 0;
+error:
+    return -1;
+}
+
+ecs_script_node_t* ecs_script_ast_detach(
+    ecs_script_t *script,
+    ecs_script_scope_t *scope,
+    int32_t index)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(scope != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(index >= 0 && index < ecs_vec_count(&scope->stmts),
+        ECS_INVALID_PARAMETER, "index out of range");
+
+    if (!flecs_script_ast_is_mutable(script)) {
+        return NULL;
+    }
+
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    ecs_script_node_t *result = stmts[index];
+    int32_t count = ecs_vec_count(&scope->stmts);
+    ecs_os_memmove_n(&stmts[index], &stmts[index + 1],
+        ecs_script_node_t*, count - index - 1);
+    ecs_vec_remove_last(&scope->stmts);
+    return result;
+error:
+    return NULL;
+}
+
+int ecs_script_ast_remove(
+    ecs_script_t *script,
+    ecs_script_scope_t *scope,
+    int32_t index)
+{
+    ecs_script_node_t *node = ecs_script_ast_detach(script, scope, index);
+    if (!node) {
+        return -1;
+    }
+
+    return flecs_script_visit_free_node(script, node);
+}
+
+void ecs_script_ast_node_free(
+    ecs_script_t *script,
+    ecs_script_node_t *node)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_script_visit_free_node(script, node);
+error:
+    return;
+}
+
+void ecs_script_ast_expr_free(
+    ecs_script_t *script,
+    ecs_expr_node_t *expr)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_expr_visit_free(script, expr);
+error:
+    return;
+}
+
+const char* ecs_script_ast_strdup(
+    ecs_script_t *script,
+    const char *str)
+{
+    ecs_check(script != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(str != NULL, ECS_INVALID_PARAMETER, NULL);
+    return flecs_script_ast_own(flecs_script_impl(script), ecs_os_strdup(str));
+error:
+    return NULL;
+}
+
 #endif
 
 #ifdef FLECS_SCRIPT
@@ -73651,6 +73567,7 @@ ecs_script_t* flecs_script_new(
         ecs_script_unresolved_component_ref_t, 0);
     ecs_vec_init_t(NULL, &result->failed_includes, ecs_entity_t, 0);
     ecs_vec_init_t(NULL, &result->skip_unknown_warned, char*, 0);
+    ecs_vec_init_t(NULL, &result->ast_strings, char*, 0);
     return &result->pub;
 }
 
@@ -73912,6 +73829,15 @@ void ecs_script_free(
             }
 
             ecs_vec_fini_t(NULL, &impl->skip_unknown_warned, char*);
+        }
+        {
+            char **strs = ecs_vec_first(&impl->ast_strings);
+            int32_t si, scount = ecs_vec_count(&impl->ast_strings);
+            for (si = 0; si < scount; si ++) {
+                ecs_os_free(strs[si]);
+            }
+
+            ecs_vec_fini_t(NULL, &impl->ast_strings, char*);
         }
         flecs_free(&impl->allocator,
             impl->token_buffer_size, impl->token_buffer);

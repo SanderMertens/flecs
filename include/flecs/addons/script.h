@@ -114,6 +114,8 @@ typedef struct ecs_script_t {
     const char *code;      /**< Script source code. */
 } ecs_script_t;
 
+typedef struct ecs_expr_node_t ecs_expr_node_t;
+
 /** Runtime for executing scripts. */
 typedef struct ecs_script_runtime_t ecs_script_runtime_t;
 
@@ -1715,7 +1717,7 @@ char* ecs_type_to_script(
     const ecs_world_t *world,
     ecs_entity_t type);
 
-typedef struct ecs_expr_node_t ecs_expr_node_t; 
+#include "script_ast.h"
 
 /** Script module import function.
  * Usage:

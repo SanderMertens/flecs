@@ -11,7 +11,6 @@
 
 #ifdef FLECS_SCRIPT
 
-typedef struct ecs_script_entity_t ecs_script_entity_t;
 typedef struct ecs_script_ir_t ecs_script_ir_t;
 
 #define flecs_script_impl(script) ((ecs_script_impl_t*)script)
@@ -125,6 +124,7 @@ struct ecs_script_impl_t {
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
+    ecs_vec_t ast_strings; /* vec<char*> */
     ecs_script_ir_t *ir;
     ecs_map_t entity_index;
     int32_t entity_index_visit;
@@ -310,13 +310,6 @@ ecs_script_t* flecs_script_parse_nested(
     const ecs_parser_t *outer,
     const char *code,
     const char **next);
-
-int ecs_script_ast_node_to_buf(
-    const ecs_script_t *script,
-    ecs_script_node_t *node,
-    ecs_strbuf_t *buf,
-    bool colors,
-    int32_t depth);
 
 /* Script functions */
 double flecs_lerp(
