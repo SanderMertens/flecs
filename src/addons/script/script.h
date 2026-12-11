@@ -11,7 +11,6 @@
 
 #ifdef FLECS_SCRIPT
 
-typedef struct ecs_script_entity_t ecs_script_entity_t;
 typedef struct ecs_script_ir_t ecs_script_ir_t;
 
 #define flecs_script_impl(script) ((ecs_script_impl_t*)script)

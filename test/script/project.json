@@ -5248,6 +5248,16 @@
                 "copy_collection_elem_error",
                 "contains_and_sort_type_wo_hooks"
             ]
+        }, {
+            "id": "Ast",
+            "params": {
+                "ir": ["disabled", "enabled"]
+            },
+            "setup": true,
+            "testcases": [
+                "root",
+                "inspect_component"
+            ]
         }]
     }
 }

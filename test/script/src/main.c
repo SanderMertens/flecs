@@ -5070,6 +5070,11 @@ void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
 void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
+// Testsuite 'Ast'
+void Ast_setup(void);
+void Ast_root(void);
+void Ast_inspect_component(void);
+
 bake_test_case Eval_testcases[] = {
     {
         "2_components_same_line_w_semicolon",
@@ -24979,6 +24984,17 @@ bake_test_case CollectionOps_testcases[] = {
     }
 };
 
+bake_test_case Ast_testcases[] = {
+    {
+        "root",
+        Ast_root
+    },
+    {
+        "inspect_component",
+        Ast_inspect_component
+    }
+};
+
 const char* Eval_ir_param[] = {"disabled", "enabled"};
 bake_test_param Eval_params[] = {
     {"ir", (char**)Eval_ir_param, 2}
@@ -25144,6 +25160,11 @@ bake_test_param Lambda_params[] = {
 const char* CollectionOps_ir_param[] = {"disabled", "enabled"};
 bake_test_param CollectionOps_params[] = {
     {"ir", (char**)CollectionOps_ir_param, 2}
+};
+
+const char* Ast_ir_param[] = {"disabled", "enabled"};
+bake_test_param Ast_params[] = {
+    {"ir", (char**)Ast_ir_param, 2}
 };
 
 static bake_test_suite suites[] = {
@@ -25485,9 +25506,18 @@ static bake_test_suite suites[] = {
         CollectionOps_testcases,
         1,
         CollectionOps_params
+    },
+    {
+        "Ast",
+        Ast_setup,
+        NULL,
+        2,
+        Ast_testcases,
+        1,
+        Ast_params
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("script", argc, argv, suites, 39);
+    return bake_test_run("script", argc, argv, suites, 40);
 }
