@@ -561,7 +561,7 @@ static inline int flecs_ir_id_get(
             ecs_is_alive(world, first))
         {
             if (!desc->has_second) {
-                *out = desc->flag | first;
+                *out = flecs_script_flag_id(vm->v.world, desc->flag, first);
                 return 0;
             }
 
@@ -572,7 +572,8 @@ static inline int flecs_ir_id_get(
                 if (second && second != EcsWildcard && second != EcsAny &&
                     ecs_is_alive(world, second))
                 {
-                    *out = desc->flag | ecs_pair(first, second);
+                    *out = flecs_script_flag_id(
+                        vm->v.world, desc->flag, ecs_pair(first, second));
                     return 0;
                 }
             }
