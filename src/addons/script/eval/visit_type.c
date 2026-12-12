@@ -905,13 +905,14 @@ static int flecs_script_type_id(
         }
 
         if (first && second) {
-            id->eval = id->flag | ecs_pair(first, second);
+            id->eval = flecs_script_flag_id(
+                t->v->world, id->flag, ecs_pair(first, second));
         }
     } else if (first == ecs_id(EcsScriptVisitor)) {
         flecs_script_eval_error(t->v, node, "cannot add '%s'", id->first);
         return -1;
     } else if (first) {
-        id->eval = id->flag | first;
+        id->eval = flecs_script_flag_id(t->v->world, id->flag, first);
     }
 
     return 0;
