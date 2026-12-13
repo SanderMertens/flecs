@@ -66,6 +66,20 @@ static void flecs_json_missing_reflection(
     ecs_os_free(id_str);
 }
 
+static bool flecs_json_invalid(
+    const ecs_from_json_desc_t *desc,
+    const char *json,
+    char *err)
+{
+    if (!err) {
+        return false;
+    }
+
+    ecs_parser_error(desc->name, desc->expr, json - desc->expr, "%s", err);
+    ecs_os_free(err);
+    return true;
+}
+
 static ecs_entity_t flecs_json_lookup(
     ecs_world_t *world,
     ecs_entity_t parent,
@@ -212,9 +226,9 @@ static const char* flecs_json_deser_ids(
         }
 
         ecs_id_t id = rel ? ecs_pair(rel, target) : target;
-        if (flecs_id_creates_cycle(world, e, id)) {
-            ecs_parser_error(desc->name, desc->expr, json - desc->expr,
-                "pair would create cycle");
+        if (flecs_json_invalid(desc, json,
+            flecs_validate_add(world, e, id)))
+        {
             return NULL;
         }
 
@@ -332,9 +346,9 @@ static const char* flecs_json_deser_components(
             id = ecs_pair(rel, tgt);
         }
 
-        if (flecs_id_creates_cycle(world, e, id)) {
-            ecs_parser_error(desc->name, expr, json - expr,
-                "pair would create cycle");
+        if (flecs_json_invalid(desc, json,
+            flecs_validate_add(world, e, id)))
+        {
             goto error;
         }
 
@@ -462,16 +476,9 @@ static const char* flecs_entity_from_json(
             if (!json) goto error;
             if (field == Parent) {
                 parent = flecs_json_lookup(world, 0, str, desc);
-                if (!parent) {
-                    if (str != token) ecs_os_free(str);
-                    goto error;
-                }
-
-                if (e && flecs_id_creates_cycle(
-                    world, e, ecs_childof(parent)))
+                if (!parent || (e && flecs_json_invalid(desc, json,
+                    flecs_validate_add(world, e, ecs_childof(parent)))))
                 {
-                    ecs_parser_error(desc->name, expr, json - expr,
-                        "parent would create cycle");
                     if (str != token) ecs_os_free(str);
                     goto error;
                 }
@@ -496,6 +503,13 @@ static const char* flecs_entity_from_json(
                         e = flecs_json_lookup(world, parent, str, desc);
                     }
                 } else {
+                    if (flecs_json_invalid(desc, json,
+                        flecs_validate_rename(world, e)))
+                    {
+                        if (str != token) ecs_os_free(str);
+                        goto error;
+                    }
+
                     ecs_set_name(world, e, str);
                 }
                 ecs_vec_append_t(ctx->a, &ctx->ids, ecs_id_t)[0] = ecs_pair_t(EcsIdentifier, EcsName);
@@ -567,9 +581,9 @@ end:
             for (int32_t i = 0; i < type->count; i ++) {
                 ecs_id_t id = type->array[i];
                 if (!flecs_json_has_id(ctx, id)) {
-                    if (ecs_has_pair(world, e, EcsChildOf, EcsFlecsCore)) {
-                        ecs_parser_error(desc->name, expr, 0,
-                            "cannot remove components from builtin entity");
+                    if (flecs_json_invalid(desc, expr,
+                        flecs_validate_remove(world, e, id)))
+                    {
                         json = NULL;
                         break;
                     }

@@ -1684,6 +1684,8 @@ void Set_emplace_pair(void);
 void Set_set_w_on_add_adding_other(void);
 void Set_set_w_on_add_adding_other_w_stage(void);
 void Set_set_id_w_wrong_size(void);
+void Set_ensure_w_size_0(void);
+void Set_ensure_w_size_0_deferred(void);
 
 // Testsuite 'Lookup'
 void Lookup_setup(void);
@@ -10500,6 +10502,14 @@ bake_test_case Set_testcases[] = {
     {
         "set_id_w_wrong_size",
         Set_set_id_w_wrong_size
+    },
+    {
+        "ensure_w_size_0",
+        Set_ensure_w_size_0
+    },
+    {
+        "ensure_w_size_0_deferred",
+        Set_ensure_w_size_0_deferred
     }
 };
 
@@ -19500,7 +19510,7 @@ static bake_test_suite suites[] = {
         "Set",
         NULL,
         NULL,
-        43,
+        45,
         Set_testcases
     },
     {

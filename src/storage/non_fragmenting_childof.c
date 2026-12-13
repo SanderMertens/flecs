@@ -129,11 +129,8 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
         ecs_entity_t new_parent = new[i].value;
         ecs_record_t *r = flecs_entities_get(world, e);
 
-        ecs_check(new_parent != 0, ECS_INVALID_OPERATION,
-            "cannot set Parent component with 0 entity");
-        ecs_check(flecs_entities_is_alive(world, new_parent),
-            ECS_INVALID_OPERATION,
-            "cannot set Parent component to entity that is not alive");
+        flecs_check_valid_w_code(flecs_validate_entity(world, new_parent),
+            ECS_INVALID_OPERATION);
 
         /* Setting the parent a child already has is a no-op. Without this
          * check the child would be removed from and appended to the ordered

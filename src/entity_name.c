@@ -410,21 +410,11 @@ void ecs_on_set(EcsIdentifier)(
         uint64_t hash;
         ecs_size_t len;
         const char *name = cur->value;
+        bool check_rename = false;
 
         if (kind == EcsName) {
-            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) || 
-                !(cur->index) ||
-                !(it->table->flags & EcsTableHasBuiltins), 
-                    ECS_INVALID_OPERATION, 
-                    "cannot rename builtin entity to '%s'", name);
-            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) ||
-                (it->entities[i] != EcsFlecs),
-                ECS_INVALID_OPERATION,
-                    "cannot rename flecs root module");
-            ecs_assert((world->flags & (EcsWorldInit|EcsWorldFini)) ||
-                (it->entities[i] != EcsFlecsCore),
-                ECS_INVALID_OPERATION,
-                    "cannot rename flecs.core module");
+            check_rename = cur->index ||
+                !(it->table->flags & EcsTableHasBuiltins);
 
             if (has_parent && (evt == EcsOnSet || cur->index)) {
                 ecs_component_record_t *cr = flecs_components_get(
@@ -450,6 +440,12 @@ void ecs_on_set(EcsIdentifier)(
             len = cur->length = 0;
             hash = cur->hash = 0;
             cur->index = NULL;
+        }
+
+        /* Validate after updating length, as the error message reads the name
+         * of the entity. */
+        if (check_rename) {
+            flecs_assert_valid(flecs_validate_rename(world, it->entities[i]));
         }
 
         if (index) {

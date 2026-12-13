@@ -23,21 +23,10 @@ ecs_entity_t flecs_get_oneof(
 void flecs_bootstrap_constraint_traits(
     ecs_world_t *world);
 
-#ifdef FLECS_DEBUG
-char* flecs_constraint_traits_violation(
-    const ecs_world_t *world,
-    ecs_id_t id);
-#else
-#define flecs_constraint_traits_violation(world, id) \
-    ((void)(world), (void)(id), (char*)NULL)
-#endif
-
 #else
 
-#define flecs_get_oneof(world, e) ((void)(world), (void)(e), 0)
+#define flecs_get_oneof(world, e) ((void)(world), (void)(e), (ecs_entity_t)0)
 #define flecs_bootstrap_constraint_traits(world) (void)world
-#define flecs_constraint_traits_violation(world, id) \
-    ((void)(world), (void)(id), (char*)NULL)
 
 #endif
 

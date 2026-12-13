@@ -2620,7 +2620,7 @@ void Rest_put_component_copy_illegal(void) {
     test_int(reply.code, 400);
     char *reply_str = ecs_strbuf_get(&reply.body);
     test_str(reply_str,
-        "{\"error\":\"cannot assign a value to component 'Position'\"}");
+        "{\"error\":\"values of type 'Position' cannot be copied\"}");
     ecs_os_free(reply_str);
 
     test_assert(!ecs_has(world, e, Position));
@@ -2659,7 +2659,7 @@ void Rest_put_component_copy_ctor_illegal(void) {
     test_int(reply.code, 400);
     char *reply_str = ecs_strbuf_get(&reply.body);
     test_str(reply_str,
-        "{\"error\":\"cannot assign a value to component 'Position'\"}");
+        "{\"error\":\"values of type 'Position' cannot be copied\"}");
     ecs_os_free(reply_str);
 
     test_assert(ecs_has(world, e, Position));
@@ -2688,7 +2688,7 @@ void Rest_put_component_script(void) {
     test_int(reply.code, 400);
     char *reply_str = ecs_strbuf_get(&reply.body);
     test_str(reply_str,
-        "{\"error\":\"cannot assign a value to component 'flecs.script.Script'\"}");
+        "{\"error\":\"values of type 'flecs.script.Script' cannot be copied\"}");
     ecs_os_free(reply_str);
 
     const EcsScript *script = ecs_get(world, s, EcsScript);
@@ -2723,7 +2723,7 @@ void Rest_put_component_ctor_illegal(void) {
     test_int(reply.code, 400);
     char *reply_str = ecs_strbuf_get(&reply.body);
     test_str(reply_str,
-        "{\"error\":\"component 'Position' cannot be constructed\"}");
+        "{\"error\":\"values of type 'Position' cannot be constructed\"}");
     ecs_os_free(reply_str);
 
     test_assert(!ecs_has(world, e, Position));
@@ -4450,6 +4450,34 @@ void Rest_put_component_parent_value_0(void) {
     ecs_fini(world);
 }
 
+void Rest_put_component_parent_value_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t p = ecs_new(world);
+    ecs_delete(world, p);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    char *req = flecs_asprintf(
+        "/component/e?component=flecs.core.Parent&value={\"value\":%u}",
+        (uint32_t)p);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT", req, NULL, &reply));
+    test_int(reply.code, 400);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+    ecs_os_free(req);
+
+    test_assert(ecs_get_parent(world, e) == 0);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 void Rest_shell_script_remove_zero_component(void) {
     ecs_world_t *world = ecs_init();
 
@@ -5819,6 +5847,130 @@ void Rest_put_component_value_deleted_constraint(void) {
     }
 
     test_assert(!ecs_has_id(world, e, s));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_delete_entity_w_on_delete_panic(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_pair(world, e, EcsOnDelete, EcsPanic);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "DELETE", "/entity/e",
+        NULL, &reply));
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"cannot delete 'e': entity has the "
+        "(OnDelete, Panic) trait\"}");
+    ecs_os_free(reply_str);
+
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_toggle_enable_builtin_entity_not_disabled(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/toggle/flecs/core/ChildOf?enable=true", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(!ecs_has_id(world, EcsChildOf, EcsDisabled));
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_get_component_invalid_pair(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET",
+        "/component/e?component=(ChildOf,%230)", NULL, &reply));
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"invalid component '(ChildOf,#0)': "
+        "invalid pair: second element is 0\"}");
+    ecs_os_free(reply_str);
+
+    test_int(ecs_get_type(world, e)->count, 1);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_put_component_invalid_id_0(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/component/e?component=%230", NULL, &reply));
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"invalid component '#0': components "
+        "cannot be 0 (is the component registered?)\"}");
+    ecs_os_free(reply_str);
+
+    test_int(ecs_get_type(world, e)->count, 1);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
+void Rest_toggle_invalid_id_0(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/toggle/e?component=%230", NULL, &reply));
+    test_int(reply.code, 400);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"invalid component '#0': components "
+        "cannot be 0 (is the component registered?)\"}");
+    ecs_os_free(reply_str);
+
+    test_int(ecs_get_type(world, e)->count, 1);
 
     ecs_rest_server_fini(srv);
 

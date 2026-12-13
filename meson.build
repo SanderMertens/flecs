@@ -194,6 +194,7 @@ flecs_src = files(
     'src/stage.c',
     'src/search.c',
     'src/type_info.c',
+    'src/validate.c',
     'src/world.c',
 )
 

@@ -15,8 +15,7 @@ ecs_record_t* flecs_ref_init(
     ecs_id_t id)
 {
     (void)id;
-    ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ecs_id_is_valid(world, id), ECS_INVALID_PARAMETER, NULL);
+    flecs_check_valid(flecs_validate_args(world, entity, id, false));
 
     flecs_check_exclusive_world_access_read(world);
 
@@ -91,13 +90,7 @@ void ecs_ref_update(
     ecs_ref_t *ref,
     ecs_id_t id)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref->entity != 0, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(id != 0, ECS_INVALID_PARAMETER, NULL);
-#ifdef FLECS_DEBUG
-    ecs_check(id == ref->id, ECS_INVALID_PARAMETER, "id does not match ref");
-#endif
+    flecs_check_valid(flecs_validate_ref(world, ref, id));
 
     flecs_check_exclusive_world_access_read(world);
 
@@ -147,16 +140,8 @@ void* ecs_ref_get_id(
     ecs_ref_t *ref,
     ecs_id_t id)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref->entity != 0, ECS_INVALID_PARAMETER, "ref not initialized");
-    ecs_check(id != 0, ECS_INVALID_PARAMETER, "ref not initialized");
-#ifdef FLECS_DEBUG
-    ecs_check(id == ref->id, ECS_INVALID_PARAMETER, "id does not match ref");
-#endif
-
+    flecs_check_valid(flecs_validate_ref(world, ref, id));
     ecs_ref_update(world, ref, id);
-
     return ref->ptr;
 error:
     return NULL;
@@ -168,14 +153,8 @@ const void* ecs_ref_get_const(
     ecs_id_t id,
     bool *current)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref->entity != 0, ECS_INVALID_PARAMETER, "ref not initialized");
-    ecs_check(id != 0, ECS_INVALID_PARAMETER, "ref not initialized");
+    flecs_check_valid(flecs_validate_ref(world, ref, id));
     ecs_check(current != NULL, ECS_INVALID_PARAMETER, NULL);
-#ifdef FLECS_DEBUG
-    ecs_check(id == ref->id, ECS_INVALID_PARAMETER, "id does not match ref");
-#endif
 
     (void)id; /* Only used in checks, which are compiled out in release */
 
@@ -199,13 +178,7 @@ void ecs_ref_modified_id(
     ecs_ref_t *ref,
     ecs_id_t id)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ref->entity != 0, ECS_INVALID_PARAMETER, "ref not initialized");
-    ecs_check(id != 0, ECS_INVALID_PARAMETER, "ref not initialized");
-#ifdef FLECS_DEBUG
-    ecs_check(id == ref->id, ECS_INVALID_PARAMETER, "id does not match ref");
-#endif
+    flecs_check_valid(flecs_validate_ref(world, ref, id));
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);

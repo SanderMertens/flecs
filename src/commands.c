@@ -459,16 +459,14 @@ void* flecs_defer_emplace(
     flecs_component_ptr_t ptr = flecs_defer_get_existing(
         world, r, id, size);
     flecs_defer_skip_removed(stage, entity, id, &ptr);
+    flecs_check_valid(size ? flecs_validate_size(world, id, ptr.ti, size)
+        : flecs_validate_value(world, id, ptr.ti));
 
     ecs_cmd_t *cmd = flecs_cmd_new_batched(stage, entity, NULL);
     cmd->entity = entity;
     cmd->id = id;
 
     const ecs_type_info_t *ti = ptr.ti;
-    ecs_check(ti != NULL, ECS_INVALID_PARAMETER,
-        "provided component is not a type");
-    ecs_assert(!size || size == ti->size, ECS_INVALID_PARAMETER,
-        "mismatching size specified for component in ensure/emplace/set");
     size = ti->size;
 
     void *cmd_value = ptr.ptr;
@@ -560,15 +558,8 @@ void* flecs_defer_ensure(
     bool removed = flecs_defer_skip_removed(stage, entity, id, &ptr);
 
     const ecs_type_info_t *ti = ptr.ti;
-    if (!ti) {
-        ecs_throw(ECS_INVALID_PARAMETER,
-            "provided component is not a type");
-        goto error;
-    }
-
-    if (size != ti->size) {
-        ecs_throw(ECS_INVALID_PARAMETER,
-            "bad size for component in ensure");
+    if (!ti || size != ti->size) {
+        flecs_check_valid(flecs_validate_size(world, id, ti, size));
         goto error;
     }
 
@@ -650,6 +641,7 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
     flecs_component_ptr_t ptr = flecs_defer_get_existing(
         world, r, id, size);
     flecs_defer_skip_removed(stage, entity, id, &ptr);
+    flecs_check_valid(flecs_validate_size(world, id, ptr.ti, size));
 
     ecs_cmd_t *cmd = flecs_cmd_new_batched(stage, entity, NULL);
     ecs_assert(cmd != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -662,11 +654,6 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
     }
 
     const ecs_type_info_t *ti = ptr.ti;
-    ecs_check(ti != NULL, ECS_INVALID_PARAMETER,
-        "provided component is not a type");
-    ecs_assert(size == ti->size, ECS_INVALID_PARAMETER,
-        "mismatching size specified for component in ensure/emplace/set (%d vs %d)",
-            size, ti->size);
 
     if (id < FLECS_HI_COMPONENT_ID) {
         if (!world->non_trivial_set[id]) {

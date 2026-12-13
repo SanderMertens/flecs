@@ -591,13 +591,13 @@ flecs_component_ptr_t flecs_ensure(
         world, r->table, ECS_RECORD_TO_ROW(r->row), cr);
 done:
     if (dst.ti && dst.ti->size != size) {
-        ecs_throw(ECS_INVALID_PARAMETER, "invalid size %d for component '%s'",
-            size, flecs_errstr(ecs_id_str(world, component)));
-error:
-        return (flecs_component_ptr_t){0};
+        flecs_check_valid(flecs_validate_size(world, component, dst.ti, size));
+        goto error;
     }
 
     return dst;
+error:
+    return (flecs_component_ptr_t){0};
 }
 
 flecs_component_ptr_t flecs_get_mut(
@@ -624,8 +624,8 @@ flecs_component_ptr_t flecs_get_mut(
             int16_t column_index = table->component_map[id];
             if (column_index > 0) {
                 ecs_column_t *column = &table->data.columns[column_index - 1];
-                ecs_check(column->ti->size == size, 
-                    ECS_INVALID_PARAMETER, "invalid component size");
+                flecs_check_valid(
+                    flecs_validate_size(world, id, column->ti, size));
                 result.ptr = ECS_ELEM(column->data, column->ti->size,
                     ECS_RECORD_TO_ROW(r->row));
                 result.ti = column->ti;
@@ -694,34 +694,6 @@ void flecs_add_to_root_table(
     }
 
     flecs_journal(world, EcsJournalNew, e, 0, 0);
-}
-
-const char* flecs_entity_invalid_reason(
-    const ecs_world_t *world,
-    ecs_entity_t entity)
-{
-    if (!entity) {
-        return "entity id cannot be 0";
-    }
-
-    if (entity & ECS_PAIR) {
-        return "cannot use a pair as an entity";
-    }
-
-    if (entity & ECS_ID_FLAGS_MASK) {
-        return "entity id contains flag bits (TOGGLE or AUTO_OVERRIDE)";
-    }
-
-    /* Entities should not contain data in dead zone bits */
-    if (entity & ~0xFF00FFFFFFFFFFFF) {
-        return "entity id is not a valid bit pattern for an entity";
-    }
-
-    if (!ecs_is_alive(world, entity)) {
-        return "entity is not alive";
-    }
-
-    return NULL;
 }
 
 /* -- Public functions -- */
@@ -1080,9 +1052,8 @@ ecs_entity_t ecs_insert_w_values(
             if (values[i].ptr) {
                 const ecs_type_info_t *ti = ecs_get_type_info(
                     world, values[i].type);
-                ecs_check(ti != NULL, ECS_INVALID_PARAMETER,
-                    "component '%s' passed to ecs_insert is a tag/zero sized",
-                        flecs_errstr(ecs_id_str(world, values[i].type)));
+                flecs_check_valid(
+                    flecs_validate_value(world, values[i].type, ti));
                 ecs_set_id(world, result, values[i].type,
                     flecs_ito(size_t, ti->size), values[i].ptr);
             } else {
@@ -1101,8 +1072,7 @@ const ecs_entity_t* ecs_bulk_init(
     const ecs_bulk_desc_t *desc)
 {
     flecs_poly_assert(world, ecs_world_t);
-    ecs_check(!(world->flags & EcsWorldReadonly), ECS_INVALID_WHILE_READONLY,
-        "cannot call bulk_init() while world is readonly");
+    flecs_check_writable(world, "call bulk_init()");
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(desc->_canary == 0, ECS_INVALID_PARAMETER,
         "ecs_bulk_desc_t is uninitialized, set to {0} before using");
@@ -1438,8 +1408,7 @@ void ecs_add_id(
     ecs_id_t component)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "add");
-    flecs_assert_component_valid(world, entity, component, "add");
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
     flecs_add_id(world, entity, component);
 error:
     return;
@@ -1451,16 +1420,7 @@ void ecs_remove_id(
     ecs_id_t component)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "remove");
-
-    /* Component validity check is slightly different for remove() because it is
-     * allowed to remove wildcards, but not allowed to add wildcards. */
-    ecs_check(ecs_id_is_valid(world, component) || 
-        ecs_id_is_wildcard(component), ECS_INVALID_PARAMETER, 
-            "invalid component '%s' passed to remove() for entity '%s': %s",
-                flecs_errstr(ecs_id_str(world, component)),
-                flecs_errstr_1(ecs_get_path(world, entity)),
-                flecs_id_invalid_reason(world, component));
+    flecs_check_valid(flecs_validate_args(world, entity, component, true));
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
@@ -1479,7 +1439,7 @@ void ecs_auto_override_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    flecs_assert_component_valid(world, entity, component, "auto_override");
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
     ecs_add_id(world, entity, ECS_AUTO_OVERRIDE | component);
 error:
     return;
@@ -1612,10 +1572,7 @@ const void* ecs_get_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get");
-    ecs_check(ecs_id_is_valid(world, component) || ecs_id_is_wildcard(component), 
-        ECS_INVALID_PARAMETER, NULL);
+    flecs_check_valid(flecs_validate_args(world, entity, component, true));
 
     world = ecs_get_world(world);
 
@@ -1674,13 +1631,10 @@ error:
 #ifdef FLECS_DEBUG
 static bool flecs_component_has_on_replace(
     const ecs_world_t *world,
-    ecs_id_t component,
-    const char *funcname)
+    ecs_id_t component)
 {
     const ecs_type_info_t *ti = ecs_get_type_info(world, component);
-    ecs_check(ti != NULL, ECS_INVALID_PARAMETER, 
-        "invalid component '%s' for %s(): component cannot be a tag/zero sized",
-            flecs_errstr(ecs_id_str(world, component)), funcname);
+    flecs_check_valid(flecs_validate_value(world, component, ti));
     return ti->hooks.on_replace != NULL;
 error:
     return false;
@@ -1692,10 +1646,8 @@ void* ecs_get_mut_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_mut");
-    flecs_assert_component_valid(world, entity, component, "get_mut");
-    ecs_dbg_assert(!flecs_component_has_on_replace(world, component, "get_mut"), 
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
+    ecs_dbg_assert(!flecs_component_has_on_replace(world, component), 
         ECS_INVALID_PARAMETER,
         "cannot call get_mut() for component '%s' which has an on_replace hook "
         "(use set()/assign())",
@@ -1728,12 +1680,7 @@ void* ecs_get_sparse_id(
     ecs_id_t component,
     size_t size)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_sparse");
-    ecs_check(!ecs_id_is_wildcard(component), ECS_INVALID_PARAMETER,
-        "cannot call get_sparse() with wildcard component '%s'",
-            flecs_errstr(ecs_id_str(world, component)));
-    ecs_check(ecs_id_is_valid(world, component), ECS_INVALID_PARAMETER, NULL);
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
 
     world = ecs_get_world(world);
 
@@ -1763,9 +1710,7 @@ void* ecs_ensure_id(
     ecs_id_t component,
     size_t size)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "ensure");
-    flecs_assert_component_valid(world, entity, component, "ensure");
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
@@ -1774,7 +1719,7 @@ void* ecs_ensure_id(
             world, stage, entity, component, flecs_uto(int32_t, size));
     }
 
-    ecs_dbg_assert(!flecs_component_has_on_replace(world, component, "ensure"),
+    ecs_dbg_assert(!flecs_component_has_on_replace(world, component),
         ECS_INVALID_PARAMETER,
         "cannot call ensure() for component '%s' which has an on_replace hook "
         "(use set()/assign())",
@@ -1803,10 +1748,8 @@ void* ecs_emplace_id(
     size_t size,
     bool *is_new)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "emplace");
-    flecs_assert_component_valid(world, entity, component, "emplace");
-    ecs_dbg_assert(!flecs_component_has_on_replace(world, component, "emplace"),
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
+    ecs_dbg_assert(!flecs_component_has_on_replace(world, component),
         ECS_INVALID_PARAMETER,
         "cannot call emplace() for component '%s' which has an on_replace hook "
         "(use set()/entity::replace())",
@@ -1894,9 +1837,7 @@ void flecs_modified_id_if(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "modified");
-    flecs_assert_component_valid(world, entity, component, "modified");
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
 
     flecs_poly_assert(world, ecs_world_t);
     flecs_check_exclusive_world_access_write(world);
@@ -1928,13 +1869,9 @@ void ecs_modified_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "modified");
-    flecs_assert_component_valid(world, entity, component, "modified");
-    ecs_check(ecs_get_type_info(world, component) != NULL,
-        ECS_INVALID_PARAMETER,
-        "invalid component '%s' for modified(): component cannot be a tag/zero sized",
-            flecs_errstr(ecs_id_str(world, component)));
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
+    flecs_check_valid(flecs_validate_value(
+        world, component, ecs_get_type_info(world, component)));
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
@@ -1953,10 +1890,10 @@ void ecs_modified_id(
      * invalid. The assert needs to happen after the defer statement, as the
      * entity may not have the component when this function is called while
      * operations are being deferred. */
-    ecs_check(ecs_has_id(world, entity, component), ECS_INVALID_PARAMETER, 
-        "invalid call to modified(), entity '%s' does not have component '%s'",
+    ecs_check(ecs_has_id(world, entity, component), ECS_INVALID_PARAMETER,
+        "entity '%s' does not have component '%s'",
             flecs_errstr(ecs_get_path(world, entity)),
-            flecs_errstr_2(ecs_id_str(world, component)));
+            flecs_errstr_1(ecs_id_str(world, component)));
 
     ecs_record_t *r = flecs_entities_get(world, entity);
     ecs_table_t *table = r->table;
@@ -2026,20 +1963,16 @@ void ecs_set_id(
     const void *ptr)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "set");
-    flecs_assert_component_valid(world, entity, component, "set");
     ecs_check(size != 0, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ptr != NULL, ECS_INVALID_PARAMETER, 
         "invalid call to set() for component '%s' and entity '%s': no "
         "component value provided",
             flecs_errstr(ecs_id_str(world, component)),
             flecs_errstr_1(ecs_id_str(world, entity)));
-
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
     if (component == ecs_id(EcsParent)) {
-        ecs_check(((const EcsParent*)ptr)->value != 0 &&
-            ecs_is_alive(world, ((const EcsParent*)ptr)->value),
-            ECS_INVALID_OPERATION,
-            "cannot set Parent component to 0 or to entity that is not alive");
+        flecs_check_valid_w_code(flecs_validate_entity(
+            world, ((const EcsParent*)ptr)->value), ECS_INVALID_OPERATION);
     }
 
     bool deferred = ecs_is_stage(world);
@@ -2083,12 +2016,10 @@ void ecs_enable_id(
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
 
-    ecs_check(ecs_is_valid(world, entity), ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_component_valid(world, entity, component, "enable_component");
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
     ecs_check(flecs_component_get_flags(world, component) & EcsIdCanToggle,
-        ECS_INVALID_OPERATION,
-        "cannot enable/disable component '%s' as it does not have the CanToggle trait",
-            flecs_errstr(ecs_id_str(world, component)));
+        ECS_INVALID_OPERATION, "cannot toggle '%s': component does not have "
+            "the CanToggle trait", flecs_errstr(ecs_id_str(world, component)));
 
     ecs_entity_t bs_id = component | ECS_TOGGLE;
     ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity, bs_id);
@@ -2118,9 +2049,7 @@ bool ecs_is_enabled_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "is_enabled");
-    flecs_assert_component_valid(world, entity, component, "is_enabled");
+    flecs_check_valid(flecs_validate_args(world, entity, component, false));
 
     /* Make sure we're not working with a stage */
     world = ecs_get_world(world);
@@ -2220,8 +2149,7 @@ bool ecs_has_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "has");
+    flecs_check_valid(flecs_validate_entity(world, entity));
     ecs_check(component != 0, ECS_INVALID_PARAMETER, 
         "invalid component passed to has(): component cannot be 0");
 
@@ -2294,8 +2222,7 @@ bool ecs_owns_id(
     ecs_entity_t entity,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "owns");
+    flecs_check_valid(flecs_validate_entity(world, entity));
     ecs_check(component != 0, ECS_INVALID_PARAMETER,
         "invalid component passed to owns(): component cannot be 0");
 
@@ -2348,8 +2275,7 @@ ecs_entity_t ecs_get_target(
     ecs_entity_t rel,
     int32_t index)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_target");
+    flecs_check_valid(flecs_validate_entity(world, entity));
     ecs_check(rel != 0, ECS_INVALID_PARAMETER, NULL);
     if (index < 0) {
         return 0;
@@ -2451,8 +2377,7 @@ ecs_entity_t ecs_get_parent(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_parent");
+    flecs_check_valid(flecs_validate_entity(world, entity));
 
     world = ecs_get_world(world);
 
@@ -2486,35 +2411,6 @@ error:
     return 0;
 }
 
-FLECS_DBG_API
-bool flecs_id_creates_cycle(
-    const ecs_world_t *world,
-    ecs_entity_t e,
-    ecs_id_t id)
-{
-    if (!ECS_IS_PAIR(id)) {
-        return false;
-    }
-
-    ecs_entity_t rel = ecs_pair_first(world, id);
-    ecs_entity_t tgt = ecs_pair_second(world, id);
-    if (rel != EcsChildOf) {
-        return ecs_has_id(world, rel, EcsTraversable) && (tgt == e ||
-            ecs_get_target_for_id(world, tgt, rel, ecs_pair(rel, e)) ||
-            (rel == EcsIsA && flecs_id_creates_cycle(world, tgt, ecs_childof(e))));
-    }
-
-    while (tgt) {
-        if (tgt == e) {
-            return true;
-        }
-
-        tgt = ecs_get_parent(world, tgt);
-    }
-
-    return false;
-}
-
 ecs_entity_t ecs_new_w_parent(
     ecs_world_t *world,
     ecs_entity_t parent,
@@ -2525,10 +2421,8 @@ ecs_entity_t ecs_new_w_parent(
     flecs_poly_assert(world, ecs_world_t);
     ecs_assert(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION,
         "cannot create new entity while world is multithreaded");
-    ecs_check(parent != 0, ECS_INVALID_OPERATION,
-        "cannot set Parent component with 0 entity");
-    ecs_check(ecs_is_alive(world, parent), ECS_INVALID_OPERATION,
-        "cannot set Parent component to entity that is not alive");
+    flecs_check_valid_w_code(
+        flecs_validate_entity(world, parent), ECS_INVALID_OPERATION);
 
     ecs_component_record_t *cr = flecs_components_ensure(
         world, ecs_childof(parent));
@@ -2640,8 +2534,7 @@ ecs_entity_t ecs_get_target_for_id(
     ecs_entity_t rel,
     ecs_id_t component)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_target_for_id");
+    flecs_check_valid(flecs_validate_entity(world, entity));
 
     if (!component) {
         return ecs_get_target(world, entity, rel, 0);
@@ -2694,7 +2587,7 @@ int32_t ecs_get_depth(
     ecs_entity_t rel)
 {
     ecs_check(ecs_is_valid(world, rel), ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_depth");
+    flecs_check_valid(flecs_validate_entity(world, entity));
 #ifdef FLECS_CONSTRAINT_TRAITS
     ecs_check(ecs_has_id(world, rel, EcsAcyclic), ECS_INVALID_PARAMETER,
         "cannot determine depth for non-acyclic relationship '%s' "
@@ -2952,9 +2845,7 @@ ecs_table_t* ecs_get_table(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_table");
-    ecs_check(ecs_is_valid(world, entity), ECS_INVALID_PARAMETER, NULL);
+    flecs_check_valid(flecs_validate_entity(world, entity));
     
     world = ecs_get_world(world);
 
@@ -2971,8 +2862,7 @@ const ecs_type_t* ecs_get_type(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "get_type");
+    flecs_check_valid(flecs_validate_entity(world, entity));
     ecs_table_t *table = ecs_get_table(world, entity);
     if (table) {
         return &table->type;
@@ -2987,8 +2877,7 @@ void ecs_enable(
     ecs_entity_t entity,
     bool enabled)
 {
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_assert_entity_valid(world, entity, "enable");
+    flecs_check_valid(flecs_validate_entity(world, entity));
 
     if (enabled) {
         ecs_remove_id(world, entity, EcsDisabled);
@@ -3042,7 +2931,7 @@ char* ecs_entity_str(
     ecs_entity_t entity)
 {
     ecs_strbuf_t buf = ECS_STRBUF_INIT;
-    flecs_assert_entity_valid(world, entity, "entity_str");
+    flecs_check_valid(flecs_validate_entity(world, entity));
 
     ecs_get_path_w_sep_buf(world, 0, entity, 0, "", &buf, false);
     

@@ -246,29 +246,31 @@ void flecs_command_fail(
     flecs_script_runtime_get(ctx->world)->error = true;
 }
 
+bool flecs_command_valid(
+    const ecs_function_ctx_t *ctx,
+    char *err)
+{
+    if (!err) {
+        return true;
+    }
+
+    flecs_command_err(ctx, "%s", err);
+    ecs_os_free(err);
+    return false;
+}
+
 bool flecs_command_check_alive(
     const ecs_function_ctx_t *ctx,
     ecs_entity_t entity)
 {
-    if (!entity || !ecs_is_alive(ctx->world, entity)) {
-        flecs_command_err(ctx, "entity #%u is not alive", (uint32_t)entity);
-        return false;
-    }
-
-    return true;
+    return flecs_command_valid(ctx, flecs_validate_entity(ctx->world, entity));
 }
 
 bool flecs_command_check_id(
     const ecs_function_ctx_t *ctx,
     ecs_id_t id)
 {
-    if (!id || !ecs_id_is_valid(ctx->world, id)) {
-        flecs_command_err(ctx, "invalid component '%s'",
-            flecs_errstr(ecs_id_str(ctx->world, id)));
-        return false;
-    }
-
-    return true;
+    return flecs_command_valid(ctx, flecs_validate_id(ctx->world, id));
 }
 
 ecs_entity_t flecs_command_value_type(
@@ -276,14 +278,9 @@ ecs_entity_t flecs_command_value_type(
     ecs_id_t id)
 {
     ecs_entity_t type = ecs_get_typeid(world, id);
-    const ecs_type_info_t *ti = type ? ecs_get_type_info(world, type) : NULL;
-    if (!ti || (ti->hooks.flags & (ECS_TYPE_HOOK_CTOR_ILLEGAL|
-        ECS_TYPE_HOOK_COPY_ILLEGAL)) || !ecs_has(world, type, EcsTypeSerializer))
-    {
-        return 0;
-    }
-
-    return type;
+    return type && ecs_has(world, type, EcsTypeSerializer) &&
+        !flecs_hooks_illegal(ecs_get_type_info(world, type),
+            ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_COPY_ILLEGAL) ? type : 0;
 }
 
 int flecs_command_parse_component(

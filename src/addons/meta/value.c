@@ -344,9 +344,7 @@ static int flecs_value_cmp(
     const ecs_type_info_t *value_ti = ecs_get_type_info(world, a->type);
     ecs_assert(value_ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (value_ti->hooks.cmp &&
-        !(value_ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL))
-    {
+    if (!flecs_hooks_illegal(value_ti, ECS_TYPE_HOOK_CMP_ILLEGAL)) {
         return value_ti->hooks.cmp(a->ptr, b->ptr, value_ti);
     }
 
@@ -408,36 +406,46 @@ ecs_entity_t flecs_value_type_constraint(
     return v ? v->type : 0;
 }
 
+char* flecs_validate_value_type(
+    const ecs_world_t *world,
+    ecs_entity_t value_type,
+    ecs_entity_t type)
+{
+    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
+    if (constraint && !ecs_is_alive(world, constraint)) {
+        return flecs_invalid(world, "type constraint of value type '%I' is "
+            "not alive", value_type);
+    }
+
+    if (!type || !ecs_is_alive(world, type) || flecs_type_is_value(world, type)) {
+        return flecs_invalid(world, "'%I' is not a valid type for value",
+            type);
+    }
+
+    char *err = flecs_validate_type_ops(world, type,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_COPY_ILLEGAL|
+        ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL);
+    if (err || !constraint || type == constraint ||
+        flecs_struct_is_derived_from(world, type, constraint))
+    {
+        return err;
+    }
+
+    return flecs_invalid(world, ecs_has(world, constraint, EcsStruct)
+        ? "type '%I' is not '%I' or derived from '%I'"
+        : "type '%I' does not match '%I'", type, constraint, constraint);
+}
+
 bool ecs_value_type_accepts(
     const ecs_world_t *world,
     ecs_entity_t value_type,
     ecs_entity_t type)
 {
     ecs_assert(world != NULL, ECS_INVALID_PARAMETER, NULL);
-
-    if (!type || !ecs_is_alive(world, type)) {
-        return false;
-    }
-
-    if (flecs_type_is_value(world, type)) {
-        return false;
-    }
-
-    const ecs_type_info_t *ti = ecs_get_type_info(world, type);
-    if (!ti || (ti->hooks.flags & (ECS_TYPE_HOOK_CTOR_ILLEGAL|
-        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL|
-        ECS_TYPE_HOOK_DTOR_ILLEGAL)))
-    {
-        return false;
-    }
-
-    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
-    if (!constraint || type == constraint) {
-        return true;
-    }
-
-    return ecs_is_alive(world, constraint) &&
-        flecs_struct_is_derived_from(world, type, constraint);
+    char *err = flecs_validate_value_type(world, value_type, type);
+    bool result = !err;
+    ecs_os_free(err);
+    return result;
 }
 
 static void flecs_set_value_type(ecs_iter_t *it) {

@@ -51,6 +51,7 @@
 #include "stage.h"
 #include "world.h"
 #include "addons/journal.h"
+#include "validate.h"
 #ifdef FLECS_PIPELINE
 #include "addons/pipeline/pipeline.h"
 #endif
@@ -157,11 +158,6 @@ uint64_t flecs_ito_(
 ////////////////////////////////////////////////////////////////////////////////
 //// Utilities
 ////////////////////////////////////////////////////////////////////////////////
-
-/* Check if component is valid, return reason if it's not */
-const char* flecs_id_invalid_reason(
-    const ecs_world_t *world,
-    ecs_id_t id);
 
 /* Generate 64bit hash from buffer. */
 uint64_t flecs_hash(

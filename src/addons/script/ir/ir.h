@@ -183,7 +183,6 @@ typedef struct ecs_script_ir_id_t {
     ecs_id_t cache_id;
     const ecs_type_info_t *cache_ti;
     bool cache_visitor;
-    bool resolved;
     bool dynamic;
     bool has_second;
     bool needs_set;

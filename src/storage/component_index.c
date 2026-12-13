@@ -348,40 +348,17 @@ ecs_flags32_t flecs_component_get_flags(
 
 static void flecs_component_record_check_constraints(
     ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_entity_t rel,
-    ecs_entity_t tgt)
+    ecs_component_record_t *cr)
 {
     (void)world;
     (void)cr;
-    (void)rel;
-    (void)tgt;
-
 #ifdef FLECS_DEBUG
-    /* Internal flag records use (EcsFlag, X). These should not be
-     * validated as regular relationship/target pairs. */
-    if (ECS_IS_PAIR(cr->id) && rel == EcsFlag) {
-        return;
-    }
-
-    char *violation = flecs_constraint_traits_violation(world, cr->id);
-    ecs_check(!violation, ECS_CONSTRAINT_VIOLATED, "%s", violation);
-
-    if (tgt && !ecs_id_is_wildcard(tgt)) {
-        if (rel == EcsIsA) {
-            if (flecs_component_is_trait_locked(world, tgt)) {
-                if (!ecs_has_id(world, tgt, EcsInheritable) && !ecs_has_pair(world, tgt, EcsIsA, EcsWildcard)) {
-                    ecs_throw(ECS_INVALID_OPERATION,
-                        "cannot add '(IsA, %s)': '%s' is already queried for",
-                                flecs_errstr(ecs_get_path(world, tgt)),
-                                flecs_errstr_1(ecs_get_path(world, tgt)));
-                }
-            }
-        }
-    }
-
+    flecs_check_valid_w_code(flecs_validate_constraints(world, cr->id),
+        ECS_CONSTRAINT_VIOLATED);
+    flecs_check_valid_w_code(flecs_validate_inherit(world, cr->id),
+        ECS_INVALID_OPERATION);
 error:
-    ecs_os_free(violation);
+    return;
 #endif
 }
 
@@ -550,7 +527,7 @@ static ecs_component_record_t* flecs_component_new(
     /* Set flags that indicate whether there are observers for component */
     cr->flags |= flecs_component_event_flags(world, id);
 
-    flecs_component_record_check_constraints(world, cr, rel, tgt);
+    flecs_component_record_check_constraints(world, cr);
 
     /* Mark entities that are used as component/pair ids. When a tracked
      * entity is deleted, cleanup policies are applied so that the store

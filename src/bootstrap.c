@@ -76,6 +76,7 @@ void flecs_assert_relation_unused(
     ecs_entity_t rel,
     ecs_entity_t trait)
 {
+    (void)trait;
     if (world->flags & (EcsWorldInit|EcsWorldFini)) {
         return;
     }
@@ -91,20 +92,11 @@ void flecs_assert_relation_unused(
         }
     }
 
-    bool in_use = ecs_id_in_use(world, ecs_pair(rel, EcsWildcard));
-    in_use |= ecs_id_in_use(world, rel);
-
-    if (in_use) {
-        char *r_str = ecs_get_path(world, rel);
-        char *p_str = ecs_get_path(world, trait);
-
-        ecs_throw(ECS_INVALID_OPERATION, 
-            "cannot change trait '%s' for '%s': component is already in use",
-            p_str, r_str);
-        
-        ecs_os_free(r_str);
-        ecs_os_free(p_str);
-    }
+    ecs_check(!ecs_id_in_use(world, rel) &&
+        !ecs_id_in_use(world, ecs_pair(rel, EcsWildcard)), ECS_INVALID_OPERATION,
+        "cannot change trait '%s' for '%s': component is already in use",
+            flecs_errstr(ecs_get_path(world, trait)),
+            flecs_errstr_1(ecs_get_path(world, rel)));
 
 error:
     return;
@@ -189,12 +181,11 @@ void flecs_register_flag_for_trait(
                 }
             }
 
-            if (!(world->flags & EcsWorldInit) && !flecs_trait_can_add_after_query(trait)) {
-                ecs_check(!flecs_component_is_trait_locked(world, e), ECS_INVALID_OPERATION, 
-                    "cannot set '%s' trait for component '%s' because it is already"
-                        " queried for (apply traits before creating queries)",
-                            flecs_errstr(ecs_get_path(world, trait)),
-                            flecs_errstr_1(ecs_id_str(world, e)));
+            if (!(world->flags & EcsWorldInit) &&
+                !flecs_trait_can_add_after_query(trait))
+            {
+                flecs_check_valid_w_code(flecs_validate_trait(
+                    world, e, trait), ECS_INVALID_OPERATION);
             }
 
             ecs_component_record_t *cr = flecs_components_get(world, e);

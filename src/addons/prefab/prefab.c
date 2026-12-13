@@ -75,7 +75,7 @@ ecs_entity_t flecs_get_prefab_instance_child(
         return 0;
     }
 
-    flecs_assert_entity_valid(world, prefab_child, "get_target");
+    flecs_check_valid(flecs_validate_entity(world, prefab_child));
     ecs_check(ecs_owns_id(world, prefab_child, EcsPrefab), 
         ECS_INVALID_OPERATION, 
         "cannot get target for '%s': entity is not/no longer a prefab",

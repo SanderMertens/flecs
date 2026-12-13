@@ -530,24 +530,17 @@ static int flecs_term_verify(
 #endif
         }
 
-        if (second_id && !ecs_id_is_wildcard(second_id)) {
-            ecs_entity_t oneof = flecs_get_oneof(world, first_id);
-            if (oneof) {
-                if (ECS_IS_VALUE_PAIR(term->id) ||
-                    !ecs_has_pair(world, second_id, EcsChildOf, oneof))
-                {
-                    char *second_str = ecs_get_path(world, second_id);
-                    char *oneof_str = ecs_get_path(world, oneof);
-                    char *id_str = ecs_id_str(world, term->id);
-                    flecs_query_validator_error(ctx, 
-                        "invalid target '%s' for %s: must be child of '%s'",
-                            second_str, id_str, oneof_str);
-                    ecs_os_free(second_str);
-                    ecs_os_free(oneof_str);
-                    ecs_os_free(id_str);
-                    return -1;
-                }
-            }
+        ecs_entity_t oneof = second_id && !ecs_id_is_wildcard(second_id)
+            ? flecs_get_oneof(world, first_id) : 0;
+        if (oneof && (ECS_IS_VALUE_PAIR(term->id) ||
+            !ecs_has_pair(world, second_id, EcsChildOf, oneof)))
+        {
+            flecs_query_validator_error(ctx,
+                "invalid target '%s' for %s: must be child of '%s'",
+                flecs_errstr(ecs_get_path(world, second_id)),
+                flecs_errstr_1(ecs_id_str(world, term->id)),
+                flecs_errstr_2(ecs_get_path(world, oneof)));
+            return -1;
         }
     }
 

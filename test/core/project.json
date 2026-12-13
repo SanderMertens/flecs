@@ -1735,7 +1735,9 @@
                 "emplace_pair",
                 "set_w_on_add_adding_other",
                 "set_w_on_add_adding_other_w_stage",
-                "set_id_w_wrong_size"
+                "set_id_w_wrong_size",
+                "ensure_w_size_0",
+                "ensure_w_size_0_deferred"
 
             ]
         }, {

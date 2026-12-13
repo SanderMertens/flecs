@@ -9509,3 +9509,32 @@ void DeserializeFromJson_entity_component_isa_self(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_rename_builtin(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    const char *result = ecs_entity_from_json(world, EcsPrefab,
+        "{\"name\":\"Foo\"}", NULL);
+    test_assert(result == NULL);
+    test_str(ecs_get_name(world, EcsPrefab), "Prefab");
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t child = ecs_new(world);
+    ecs_set(world, child, EcsParent, { parent });
+
+    ecs_log_set_level(-4);
+    const char *result = ecs_entity_from_json(world, parent,
+        "{\"components\":{}}", NULL);
+    test_assert(result == NULL);
+    test_assert(ecs_has_id(world, parent, EcsOrderedChildren));
+    test_assert(ecs_get_parent(world, child) == parent);
+
+    ecs_fini(world);
+}
