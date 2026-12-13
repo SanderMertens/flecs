@@ -638,7 +638,7 @@ static int flecs_ir_tag(
     }
 
     flecs_ir_prof(EcsIrProfileTagAdd);
-    return flecs_script_eval_tag_id(&vm->v, op->node, id, desc->resolved);
+    return flecs_script_eval_tag_id(&vm->v, op->node, id);
 }
 
 static int flecs_ir_component_visitor(
@@ -701,8 +701,7 @@ static int flecs_ir_component_begin(
         return -1;
     }
 
-    return flecs_script_eval_component_check(
-        &vm->v, node, *id_out, desc->resolved);
+    return flecs_script_eval_component_check(&vm->v, node, *id_out);
 }
 
 static int flecs_ir_init_type_check(
@@ -865,18 +864,9 @@ static int flecs_ir_component_end(
     }
 
     ecs_entity_t src = flecs_script_get_src(v->world, v->entity->eval, id);
-    if (!src) {
-        flecs_ir_error(vm, node,
-            "cannot set component '%s' on invalid entity", node->id.first);
-        return -1;
-    }
-
-    if (id == ecs_id(EcsComponent) &&
-        flecs_component_layout_locked(v->world, src, value))
+    if (flecs_script_invalid(v, node, flecs_validate_set(
+        v->world, src, id, value)))
     {
-        flecs_ir_error(vm, node,
-            "cannot change size of component '%s' while in use",
-            flecs_errstr(ecs_get_path(v->world, src)));
         return -1;
     }
 

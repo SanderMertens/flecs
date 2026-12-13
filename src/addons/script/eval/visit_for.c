@@ -75,18 +75,13 @@ static int flecs_script_for_query_init(
 
     for (f = 0; f < field_count; f ++) {
         ecs_id_t id = q->ids[fields[f]];
-        ecs_entity_t type = ecs_get_typeid(v->world, id);
-        const ecs_type_info_t *ti = type ?
-            ecs_get_type_info(v->world, type) : NULL;
-        if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL)) {
-            flecs_script_eval_error(v, node,
-                "cannot bind field %d of query '%s' to loop variable '%s': id "
-                "'%s' has no copyable type", fields[f] + 1, node->query->name,
-                node->loop_vars[i], flecs_errstr(ecs_id_str(v->world, id)));
+        if (flecs_script_invalid(v, node, flecs_validate_type_ops(
+            v->world, id, ECS_TYPE_HOOK_COPY_ILLEGAL)))
+        {
             return -1;
         }
 
-        state->var_types[i ++] = type;
+        state->var_types[i ++] = ecs_get_typeid(v->world, id);
     }
 
     return 0;

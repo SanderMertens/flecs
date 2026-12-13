@@ -251,18 +251,13 @@ static ecs_entity_t flecs_command_type_arg(
     const ecs_function_ctx_t *ctx,
     ecs_entity_t component)
 {
-    if (!flecs_command_check_alive(ctx, component)) {
+    if (!flecs_command_check_alive(ctx, component) || !flecs_command_valid(
+        ctx, flecs_validate_type_ops(ctx->world, component, 0)))
+    {
         return 0;
     }
 
-    ecs_entity_t type = ecs_get_typeid(ctx->world, component);
-    if (!type || !ecs_get_type_info(ctx->world, type)) {
-        flecs_command_err(ctx, "'%s' is not a type",
-            flecs_errstr(ecs_get_path(ctx->world, component)));
-        return 0;
-    }
-
-    return type;
+    return ecs_get_typeid(ctx->world, component);
 }
 
 static void flecs_command_schema(
@@ -363,25 +358,19 @@ static void flecs_command_get(
     ecs_world_t *world = ctx->world;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
-    if (!flecs_command_check_alive(ctx, e) || !flecs_command_check_id(ctx, id)) {
+    if (!flecs_command_valid(ctx, flecs_validate_get(world, e, id))) {
         return;
     }
 
     ecs_entity_t type = flecs_command_value_type(world, id);
-    const void *ptr = type ? ecs_get_id(world, e, id) : NULL;
-    if (!ptr) {
-        if (!type) {
-            flecs_command_err(ctx, "'%s' is not a component with a value",
-                flecs_errstr(ecs_id_str(world, id)));
-        } else {
-            flecs_command_err(ctx, "entity '%s' does not have component '%s'",
-                flecs_errstr(ecs_get_path(world, e)),
-                flecs_errstr_1(ecs_id_str(world, id)));
-        }
+    if (!type) {
+        flecs_command_err(ctx, "'%s' is not a component with a value",
+            flecs_errstr(ecs_id_str(world, id)));
         return;
     }
 
-    *(ecs_value_t*)result->ptr = ecs_value_init(world, type, ptr);
+    *(ecs_value_t*)result->ptr = ecs_value_init(
+        world, type, ecs_get_id(world, e, id));
 }
 
 static void flecs_command_set(
@@ -404,6 +393,13 @@ static void flecs_command_set(
         return;
     }
 
+    if (!flecs_command_valid(ctx,
+        flecs_validate_set(world, e, id, value.ptr)))
+    {
+        ecs_value_fini(world, &value);
+        return;
+    }
+
     ecs_set_id(world, e, id,
         flecs_itosize(ecs_get_type_info(world, value.type)->size), value.ptr);
     *(ecs_value_t*)result->ptr = value;
@@ -419,28 +415,15 @@ static void flecs_command_modified(
     ecs_world_t *world = ctx->world;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
-    if (!flecs_command_check_alive(ctx, e) || !flecs_command_check_id(ctx, id)) {
-        return;
-    }
-
-    ecs_entity_t type = ecs_get_typeid(world, id);
-    if (!type) {
-        flecs_command_err(ctx, "'%s' is not a component with a value",
-            flecs_errstr(ecs_id_str(world, id)));
-        return;
-    }
-
-    if (!ecs_has_id(world, e, id)) {
-        flecs_command_err(ctx, "entity '%s' does not have component '%s'",
-            flecs_errstr(ecs_get_path(world, e)),
-            flecs_errstr_1(ecs_id_str(world, id)));
+    if (!flecs_command_valid(ctx, flecs_validate_get(world, e, id))) {
         return;
     }
 
     ecs_modified_id(world, e, id);
 
     const void *ptr = ecs_get_id(world, e, id);
-    if (ptr && (type = flecs_command_value_type(world, id))) {
+    ecs_entity_t type = flecs_command_value_type(world, id);
+    if (ptr && type) {
         *(ecs_value_t*)result->ptr = ecs_value_init(world, type, ptr);
     }
 }
@@ -507,13 +490,9 @@ static void flecs_command_add(
     (void)argc;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
-    if (!flecs_command_check_alive(ctx, e) || !flecs_command_check_id(ctx, id)) {
-        return;
-    }
-
-    if (flecs_id_creates_cycle(ctx->world, e, id)) {
-        flecs_command_err(ctx, "cannot add '%s': creates a cycle",
-            flecs_errstr(ecs_id_str(ctx->world, id)));
+    if (!flecs_command_valid(ctx,
+        flecs_validate_add(ctx->world, e, id)))
+    {
         return;
     }
 
@@ -529,18 +508,14 @@ static void flecs_command_rm(
 {
     (void)result;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
-    if (!flecs_command_check_alive(ctx, e)) {
-        return;
-    }
-
     if (argc > 1) {
         ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
-        if (!flecs_command_check_id(ctx, id)) {
-            return;
+        if (flecs_command_valid(ctx, flecs_validate_remove(ctx->world, e, id))) {
+            ecs_remove_id(ctx->world, e, id);
         }
-
-        ecs_remove_id(ctx->world, e, id);
-    } else {
+    } else if (flecs_command_check_alive(ctx, e) &&
+        flecs_command_valid(ctx, flecs_validate_delete(ctx->world, e)))
+    {
         ecs_delete(ctx->world, e);
     }
 }
@@ -586,14 +561,7 @@ static void flecs_command_mv(
     ecs_world_t *world = ctx->world;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     const char *path = flecs_command_arg(argv, 1, char*);
-    if (!flecs_command_check_alive(ctx, e)) {
-        return;
-    }
-
-    if (e == EcsFlecs || e == EcsFlecsCore ||
-        (ecs_get_table(world, e)->flags & EcsTableHasBuiltins))
-    {
-        flecs_command_err(ctx, "cannot move builtin entity");
+    if (!flecs_command_valid(ctx, flecs_validate_rename(world, e))) {
         return;
     }
 
@@ -609,7 +577,7 @@ static void flecs_command_mv(
             flecs_ito(int32_t, name - path), path);
         parent = ecs_lookup_path_w_sep(
             world, 0, parent_path, ".", NULL, false);
-        if (!parent || ecs_id_is_wildcard(parent)) {
+        if (!parent) {
             ecs_err("parent '%s' does not exist", parent_path);
             ecs_os_free(parent_path);
             flecs_command_fail(ctx);
@@ -627,8 +595,9 @@ static void flecs_command_mv(
         return;
     }
 
-    if (flecs_id_creates_cycle(world, e, ecs_pair(EcsChildOf, parent))) {
-        flecs_command_err(ctx, "cannot move entity into itself");
+    if (parent && !flecs_command_valid(ctx,
+        flecs_validate_add(world, e, ecs_childof(parent))))
+    {
         return;
     }
 

@@ -4870,7 +4870,8 @@
                 "query_none_sparse",
                 "script_reload_parse_error",
                 "cd_from_script",
-                "keyboard_event_var_arg"
+                "keyboard_event_var_arg",
+                "rm_entity_w_on_delete_panic"
             ]
         }, {
             "id": "CommandResource",

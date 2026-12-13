@@ -611,9 +611,9 @@ static void flecs_rtt_collection_hooks(
     hooks->dtor = map ? flecs_rtt_map_dtor : flecs_rtt_vector_dtor;
     hooks->move = map ? flecs_rtt_map_move : flecs_rtt_vector_move;
     hooks->copy = map ? flecs_rtt_map_copy : flecs_rtt_vector_copy;
-    hooks->cmp = ti->hooks.cmp && !(ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL)
+    hooks->cmp = !flecs_hooks_illegal(ti, ECS_TYPE_HOOK_CMP_ILLEGAL)
         ? (map ? flecs_rtt_map_cmp : flecs_rtt_vector_cmp) : NULL;
-    hooks->equals = ti->hooks.equals && !(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL)
+    hooks->equals = !flecs_hooks_illegal(ti, ECS_TYPE_HOOK_EQUALS_ILLEGAL)
         ? (map ? flecs_rtt_map_equals : flecs_rtt_vector_equals) : NULL;
     hooks->flags |= ti->hooks.flags &
         (ECS_TYPE_HOOK_CMP_ILLEGAL | ECS_TYPE_HOOK_EQUALS_ILLEGAL);
@@ -629,13 +629,8 @@ static bool flecs_rtt_has_hook(
     const ecs_type_info_t *ti,
     bool equals)
 {
-    if (equals) {
-        return ti->hooks.equals != NULL &&
-            !(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL);
-    } else {
-        return ti->hooks.cmp != NULL &&
-            !(ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL);
-    }
+    return !flecs_hooks_illegal(ti, equals
+        ? ECS_TYPE_HOOK_EQUALS_ILLEGAL : ECS_TYPE_HOOK_CMP_ILLEGAL);
 }
 
 static void flecs_rtt_set_hook(

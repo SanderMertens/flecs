@@ -922,3 +922,29 @@ void Set_set_id_w_wrong_size(void) {
     test_expect_abort_code(ECS_INVALID_PARAMETER);
     ecs_set_id(world, e, ecs_id(Position), 256, value);
 }
+
+void Set_ensure_w_size_0(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_entity_t e = ecs_new(world);
+
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_ensure_id(world, e, ecs_id(Position), 0);
+}
+
+void Set_ensure_w_size_0_deferred(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    test_expect_abort_code(ECS_INVALID_PARAMETER);
+    ecs_ensure_id(stage, e, ecs_id(Position), 0);
+}

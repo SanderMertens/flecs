@@ -132,43 +132,6 @@ bool ecs_id_is_any(
     return (first == EcsAny) || (second == EcsAny);
 }
 
-const char* flecs_id_invalid_reason(
-    const ecs_world_t *world,
-    ecs_id_t id)
-{
-    if (!id) {
-        return "components cannot be 0 (is the component registered?)";
-    }
-
-    if (ecs_id_is_wildcard(id)) {
-        return "cannot add wildcards";
-    }
-
-    if (ECS_IS_VALUE_PAIR(id)) {
-        if (!ECS_PAIR_FIRST(id)) {
-            return "invalid value pair: first element is 0 (is the relationship registered?)";
-        }
-    } else if (ECS_HAS_ID_FLAG(id, PAIR)) {
-        if (!ECS_PAIR_FIRST(id) && !ECS_PAIR_SECOND(id)) {
-            return "invalid pair: both elements are 0";
-        }
-
-        if (!ECS_PAIR_FIRST(id)) {
-            return "invalid pair: first element is 0 (is the relationship registered?)";
-        }
-
-        if (!ECS_PAIR_SECOND(id)) {
-            return "invalid pair: second element is 0";
-        }
-    } else if (id & ECS_ID_FLAGS_MASK) {
-        if (!ecs_is_valid(world, id & ECS_COMPONENT_MASK)) {
-            return "id contains an entity that is not valid";
-        }
-    }
-
-    return NULL;
-}
-
 bool ecs_id_is_valid(
     const ecs_world_t *world,
     ecs_id_t id)

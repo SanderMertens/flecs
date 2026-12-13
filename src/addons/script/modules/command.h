@@ -76,6 +76,10 @@ int flecs_command_parse_value(
     ecs_value_t *value,
     bool partial);
 
+bool flecs_command_valid(
+    const ecs_function_ctx_t *ctx,
+    char *err);
+
 bool flecs_command_check_alive(
     const ecs_function_ctx_t *ctx,
     ecs_entity_t entity);

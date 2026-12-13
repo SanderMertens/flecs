@@ -260,7 +260,18 @@ bool flecs_component_is_delete_locked(
 #else
 #define flecs_component_lock(world, component) (void)world; (void)component
 #define flecs_component_unlock(world, component) (void)world; (void)component
-#define flecs_component_is_trait_locked(world, component) (false)
+
+/* Function instead of a constant so that callers don't trigger
+ * -Wunreachable-code when locking is disabled. */
+static inline
+bool flecs_component_is_trait_locked(
+    ecs_world_t *world,
+    ecs_id_t component)
+{
+    (void)world; (void)component;
+    return false;
+}
+
 #define flecs_component_is_delete_locked(world, component) (false)
 #endif
 

@@ -746,12 +746,11 @@ ecs_entity_t ecs_script_init(
     ecs_entity_t e = desc->entity;
     if (e) {
         /* Entities created by the script get the (Script, e) pair */
-        ecs_id_t tag = ecs_pair_t(EcsScript, e);
-        char *violation = flecs_constraint_traits_violation(world, tag);
-        if (!ecs_id_is_valid(world, tag) || violation) {
-            ecs_os_free(violation);
-            ecs_err("cannot use '%s' as script entity",
-                flecs_errstr(ecs_get_path(world, e)));
+        char *err = flecs_validate_id(world, ecs_pair_t(EcsScript, e));
+        if (err) {
+            ecs_err("cannot use '%s' as script entity: %s",
+                flecs_errstr(ecs_get_path(world, e)), err);
+            ecs_os_free(err);
             return 0;
         }
     } else {

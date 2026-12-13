@@ -1388,20 +1388,12 @@ static void flecs_script_template_on_replace(
             const ecs_type_info_t *member_ti = ecs_get_type_info(
                 world, member->type);
             ecs_assert(member_ti != NULL, ECS_INTERNAL_ERROR, NULL);
-            const ecs_type_hooks_t *h = &member_ti->hooks;
-            if ((!h->ctor && !h->copy && !h->move && !h->dtor) ||
-                !h->equals || (h->flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL))
-            {
-                root->changed |= template_member->input;
-                continue;
-            }
-
             int32_t e, elem_count = member->count ? member->count : 1;
             for (e = 0; e < elem_count; e ++) {
                 ecs_size_t elem_offset = member_ti->size * e;
-                if (!flecs_type_info_equals(
+                if (!flecs_script_value_equals(member_ti,
                     ECS_OFFSET(old_member, elem_offset),
-                    ECS_OFFSET(new_member, elem_offset), member_ti))
+                    ECS_OFFSET(new_member, elem_offset)))
                 {
                     root->changed |= template_member->input;
                     break;

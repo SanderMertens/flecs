@@ -4717,6 +4717,7 @@ void Command_query_none_sparse(void);
 void Command_script_reload_parse_error(void);
 void Command_cd_from_script(void);
 void Command_keyboard_event_var_arg(void);
+void Command_rm_entity_w_on_delete_panic(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23623,6 +23624,10 @@ bake_test_case Command_testcases[] = {
     {
         "keyboard_event_var_arg",
         Command_keyboard_event_var_arg
+    },
+    {
+        "rm_entity_w_on_delete_panic",
+        Command_rm_entity_w_on_delete_panic
     }
 };
 
@@ -25454,7 +25459,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        164,
+        165,
         Command_testcases
     },
     {

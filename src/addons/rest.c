@@ -191,6 +191,20 @@ static ecs_entity_t flecs_rest_entity_from_path(
     return 0;
 }
 
+static bool flecs_rest_invalid(
+    ecs_http_reply_t *reply,
+    char *err)
+{
+    if (!err) {
+        return false;
+    }
+
+    flecs_reply_error(reply, "%s", err);
+    reply->code = 400;
+    ecs_os_free(err);
+    return true;
+}
+
 static bool flecs_rest_parse_entity_component(
     ecs_world_t *world,
     const ecs_http_request_t* req,
@@ -210,10 +224,12 @@ static bool flecs_rest_parse_entity_component(
 
     if (!component && component_required) {
         flecs_reply_error(reply, "missing 'component' parameter");
-    } else if (component && (!flecs_id_parse(world, path, component, id_out) ||
-        (!ecs_id_is_valid(world, *id_out) && !ecs_id_is_wildcard(*id_out))))
-    {
+    } else if (component && !flecs_id_parse(world, path, component, id_out)) {
         flecs_reply_error(reply, "unresolved component '%s'", component);
+    } else if (component && flecs_rest_invalid(reply,
+        flecs_validate_args(world, *entity_out, *id_out, true)))
+    {
+        /* Error reply is set by flecs_rest_invalid */
     } else {
         return true;
     }
@@ -380,51 +396,29 @@ static bool flecs_rest_put_component(
         return true;
     }
 
-    if (!ecs_id_is_valid(world, id)) {
-        flecs_reply_error(reply, "invalid component '%s'",
-            ecs_http_get_param(req, "component"));
-        reply->code = 400;
-        return true;
-    }
-
     const char *component = ecs_http_get_param(req, "component");
-
-    if (flecs_id_creates_cycle(world, e, id)) {
-        flecs_reply_error(reply, "cannot add '%s': cycle", component);
-        reply->code = 400;
-        return true;
-    }
-
-    /* Adding a component or constructing a temporary value aborts for types
-     * that cannot be constructed. */
-    const ecs_type_info_t *ti = ecs_get_type_info(world, id);
-    if (ti && (ti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL)) {
-        flecs_reply_error(reply,
-            "component '%s' cannot be constructed", component);
-        reply->code = 400;
-        return true;
-    }
-
     const char *data = ecs_http_get_param(req, "value");
     if (!data) {
-        ecs_add_id(world, e, id);
+        if (!flecs_rest_invalid(reply,
+            flecs_validate_add(world, e, id)))
+        {
+            ecs_add_id(world, e, id);
+        }
+
         return true;
     }
 
-    if (!ti) {
-        flecs_reply_error(reply, "component '%s' is not a type", component);
-        reply->code = 400;
-        return true;
-    }
-
-    /* The value is copied into the component, which aborts for types that
-     * cannot be copied. The temporary value also needs to be destructed. */
-    if (ti->hooks.flags & (ECS_TYPE_HOOK_DTOR_ILLEGAL|
-        ECS_TYPE_HOOK_COPY_ILLEGAL|ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL))
+    if (flecs_rest_invalid(reply,
+        flecs_validate_set(world, e, id, NULL)))
     {
-        flecs_reply_error(reply,
-            "cannot assign a value to component '%s'", component);
-        reply->code = 400;
+        return true;
+    }
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+    if (flecs_rest_invalid(reply, flecs_validate_hooks(world, ti,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_COPY_ILLEGAL|
+        ECS_TYPE_HOOK_COPY_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL)))
+    {
         return true;
     }
 
@@ -443,40 +437,20 @@ static bool flecs_rest_put_component(
         flecs_type_info_ctor(ptr, 1, ti);
     }
 
-    ecs_entity_t type = ti->component;
-    const char *end = ecs_ptr_from_json(world, type, ptr, data, NULL);
-    bool valid = end && !flecs_parse_ws_eol(end)[0];
-    bool locked = valid && id == ecs_id(EcsComponent) &&
-        flecs_component_layout_locked(world, e, ptr);
-    char *err = NULL;
-    if (valid && id == ecs_id(EcsParent)) {
-        ecs_entity_t parent = ((EcsParent*)ptr)->value;
-        valid = parent && ecs_is_alive(world, parent) &&
-            !flecs_id_creates_cycle(world, e, ecs_childof(parent));
-    }
-    if (valid && !locked) {
+    const char *end = ecs_ptr_from_json(world, ti->component, ptr, data, NULL);
+    if (!end || flecs_parse_ws_eol(end)[0]) {
+        flecs_reply_error(reply, "invalid value for component '%s'", component);
+        reply->code = 400;
+    } else if (!flecs_rest_invalid(reply,
+        flecs_validate_set(world, e, id, ptr)))
+    {
         ecs_log_start_capture(false);
         ecs_set_id(world, e, id, flecs_ito(size_t, ti->size), ptr);
-        err = ecs_log_stop_capture();
+        flecs_rest_invalid(reply, ecs_log_stop_capture());
     }
 
     flecs_type_info_dtor(ptr, 1, ti);
     ecs_os_free(ptr);
-
-    if (!valid) {
-        flecs_reply_error(reply, "invalid value for component '%s'", component);
-        reply->code = 400;
-    } else if (locked) {
-        flecs_reply_error(reply,
-            "cannot change size of component '%s' while in use",
-            flecs_errstr(ecs_get_path(world, e)));
-        reply->code = 400;
-    } else if (err) {
-        flecs_reply_error(reply, "%s", err);
-        reply->code = 400;
-    }
-
-    ecs_os_free(err);
 
     return true;
 }
@@ -495,17 +469,9 @@ static bool flecs_rest_delete_component(
         return true;
     }
 
-    ecs_component_record_t *cr = flecs_components_get(world, ecs_childof(e));
-    if (ecs_id_match(EcsOrderedChildren, id) && cr &&
-        flecs_component_has_non_fragmenting_childof(cr))
-    {
-        flecs_reply_error(reply, "cannot remove OrderedChildren from '%s' "
-            "while it has children with the Parent component", path);
-        reply->code = 400;
-        return true;
+    if (!flecs_rest_invalid(reply, flecs_validate_remove(world, e, id))) {
+        ecs_remove_id(world, e, id);
     }
-
-    ecs_remove_id(world, e, id);
 
     return true;
 }
@@ -520,7 +486,9 @@ static bool flecs_rest_delete_entity(
         return true;
     }
 
-    ecs_delete(world, e);
+    if (!flecs_rest_invalid(reply, flecs_validate_delete(world, e))) {
+        ecs_delete(world, e);
+    }
     
     return true;
 }
@@ -543,25 +511,15 @@ static bool flecs_rest_toggle(
     flecs_rest_bool_param(req, "enable", &enable);
 
     if (!id) {
-        if (enable && (ecs_get_table(world, e)->flags & EcsTableHasBuiltins)) {
-            flecs_reply_error(reply, "cannot enable builtin entity '%s'", path);
-            reply->code = 400;
-            return true;
+        if (!flecs_rest_invalid(reply, enable
+            ? flecs_validate_remove(world, e, EcsDisabled)
+            : flecs_validate_add(world, e, EcsDisabled)))
+        {
+            ecs_enable(world, e, enable);
         }
-
-        ecs_enable(world, e, enable);
-        return true;
+    } else if (!flecs_rest_invalid(reply, flecs_validate_toggle(world, e, id))) {
+        ecs_enable_id(world, e, id, enable);
     }
-
-    const char *component = ecs_http_get_param(req, "component");
-
-    if (!(flecs_component_get_flags(world, id) & EcsIdCanToggle)) {
-        flecs_reply_error(reply, "cannot toggle component '%s'", component);
-        reply->code = 400;
-        return true;
-    }
-
-    ecs_enable_id(world, e, id, enable);
     
     return true;
 }
@@ -700,13 +658,15 @@ static bool flecs_rest_call(
         return true;
     }
 
-    const ecs_type_info_t *rti = func->return_type ?
-        ecs_get_type_info(world, func->return_type) : NULL;
-    if (!func->callback || (func->return_type &&
-        (!rti || (rti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL))))
-    {
+    if (!func->callback) {
         flecs_reply_error(reply, "function '%s' cannot be called synchronously", path);
         reply->code = 400;
+        return true;
+    }
+
+    if (func->return_type && flecs_rest_invalid(reply, flecs_validate_type_ops(
+        world, func->return_type, ECS_TYPE_HOOK_CTOR_ILLEGAL)))
+    {
         return true;
     }
 
@@ -721,10 +681,9 @@ static bool flecs_rest_call(
             goto done;
         }
 
-        const ecs_type_info_t *ti = ecs_get_type_info(world, params[i].type);
-        if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL)) {
-            flecs_reply_error(reply, "invalid type for argument '%s'", params[i].name);
-            reply->code = 400;
+        if (flecs_rest_invalid(reply, flecs_validate_type_ops(
+            world, params[i].type, ECS_TYPE_HOOK_CTOR_ILLEGAL)))
+        {
             goto done;
         }
 

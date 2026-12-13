@@ -349,8 +349,7 @@ int flecs_script_eval_owner_check(
 int flecs_script_eval_tag_id(
     ecs_script_eval_visitor_t *v,
     const ecs_script_tag_t *node,
-    ecs_id_t id,
-    bool resolved);
+    ecs_id_t id);
 
 int flecs_script_eval_with_tag_id(
     ecs_script_eval_visitor_t *v,
@@ -360,8 +359,17 @@ int flecs_script_eval_with_tag_id(
 int flecs_script_eval_component_check(
     ecs_script_eval_visitor_t *v,
     const ecs_script_component_t *node,
-    ecs_id_t id,
-    bool resolved);
+    ecs_id_t id);
+
+int flecs_script_invalid(
+    ecs_script_eval_visitor_t *v,
+    const void *node,
+    char *err);
+
+bool flecs_script_value_equals(
+    const ecs_type_info_t *ti,
+    const void *a,
+    const void *b);
 
 int flecs_script_eval_partial_check(
     ecs_script_eval_visitor_t *v,
@@ -551,10 +559,6 @@ ecs_entity_t flecs_script_get_src(
     const ecs_world_t *world,
     ecs_entity_t entity,
     ecs_id_t id);
-
-bool flecs_script_can_default_ctor(
-    ecs_world_t *world,
-    ecs_id_t component);
 
 void flecs_script_track_component(
     ecs_script_eval_visitor_t *v,

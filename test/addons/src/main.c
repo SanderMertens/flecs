@@ -708,6 +708,7 @@ void Rest_shell_script_write_wildcard_entity(void);
 void Rest_put_component_invalid_parent_value(void);
 void Rest_put_component_parent_value_descendant(void);
 void Rest_put_component_parent_value_0(void);
+void Rest_put_component_parent_value_not_alive(void);
 void Rest_put_component_vector_elem_dtor_illegal(void);
 void Rest_shell_emit_wildcard_event(void);
 void Rest_shell_script_remove_zero_component(void);
@@ -725,6 +726,11 @@ void Rest_delete_wildcard_w_ordered_children_w_parent_component_children(void);
 void Rest_query_row_field_sparse_mismatch_derived_component(void);
 void Rest_query_pair_target_var_value_pair(void);
 void Rest_put_component_value_deleted_constraint(void);
+void Rest_delete_entity_w_on_delete_panic(void);
+void Rest_toggle_enable_builtin_entity_not_disabled(void);
+void Rest_get_component_invalid_pair(void);
+void Rest_put_component_invalid_id_0(void);
+void Rest_toggle_invalid_id_0(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3479,6 +3485,10 @@ bake_test_case Rest_testcases[] = {
         Rest_put_component_parent_value_0
     },
     {
+        "put_component_parent_value_not_alive",
+        Rest_put_component_parent_value_not_alive
+    },
+    {
         "put_component_vector_elem_dtor_illegal",
         Rest_put_component_vector_elem_dtor_illegal
     },
@@ -3545,6 +3555,26 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_value_deleted_constraint",
         Rest_put_component_value_deleted_constraint
+    },
+    {
+        "delete_entity_w_on_delete_panic",
+        Rest_delete_entity_w_on_delete_panic
+    },
+    {
+        "toggle_enable_builtin_entity_not_disabled",
+        Rest_toggle_enable_builtin_entity_not_disabled
+    },
+    {
+        "get_component_invalid_pair",
+        Rest_get_component_invalid_pair
+    },
+    {
+        "put_component_invalid_id_0",
+        Rest_put_component_invalid_id_0
+    },
+    {
+        "toggle_invalid_id_0",
+        Rest_toggle_invalid_id_0
     }
 };
 
@@ -4029,7 +4059,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        179,
+        185,
         Rest_testcases
     },
     {

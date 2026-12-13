@@ -33,16 +33,17 @@ static void flecs_meta_collection_count(
     *(ecs_i32_t*)result->ptr = count;
 }
 
-static bool flecs_meta_entity_valid(
+static bool flecs_meta_valid(
     const ecs_function_ctx_t *ctx,
-    ecs_entity_t entity)
+    char *err)
 {
-    if (entity && ecs_is_alive(ctx->world, entity)) {
+    if (!err) {
         return true;
     }
 
-    ecs_err("invalid entity %u passed to method", (uint32_t)entity);
+    ecs_err("%s", err);
     flecs_script_runtime_get(ctx->world)->error = true;
+    ecs_os_free(err);
     return false;
 }
 
@@ -54,7 +55,9 @@ static void flecs_meta_entity_name(
 {
     (void)argc;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
-    if (!flecs_meta_entity_valid(ctx, entity)) {
+    if (!flecs_meta_valid(ctx,
+        flecs_validate_entity(ctx->world, entity)))
+    {
         return;
     }
 
@@ -69,7 +72,9 @@ static void flecs_meta_entity_path(
 {
     (void)argc;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
-    if (!flecs_meta_entity_valid(ctx, entity)) {
+    if (!flecs_meta_valid(ctx,
+        flecs_validate_entity(ctx->world, entity)))
+    {
         return;
     }
 
@@ -84,7 +89,9 @@ static void flecs_meta_entity_parent(
 {
     (void)argc;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
-    if (!flecs_meta_entity_valid(ctx, entity)) {
+    if (!flecs_meta_valid(ctx,
+        flecs_validate_entity(ctx->world, entity)))
+    {
         return;
     }
 
@@ -99,14 +106,10 @@ static void flecs_meta_entity_has(
 {
     (void)argc;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
-    if (!flecs_meta_entity_valid(ctx, entity)) {
-        return;
-    }
-
     ecs_id_t id = *(ecs_id_t*)argv[1].ptr;
-    if (!ecs_id_is_wildcard(id) && !ecs_id_is_valid(ctx->world, id)) {
-        ecs_err("invalid id passed to has()");
-        flecs_script_runtime_get(ctx->world)->error = true;
+    if (!flecs_meta_valid(ctx,
+        flecs_validate_args(ctx->world, entity, id, true)))
+    {
         return;
     }
 
@@ -157,7 +160,9 @@ static void flecs_meta_core_pair(
     {\
         (void)argc;\
         ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;\
-        if (!flecs_meta_entity_valid(ctx, entity)) {\
+        if (!flecs_meta_valid(ctx,\
+            flecs_validate_entity(ctx->world, entity)))\
+        {\
             return;\
         }\
         *(char**)result->ptr = \

@@ -184,18 +184,7 @@ int flecs_init_type(
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
-#ifdef FLECS_DEBUG
-    {
-        const ecs_type_info_t *ti = ecs_get_type_info(world, type);
-        if (ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)) {
-            const EcsType *t = ecs_get(world, type, EcsType);
-            ecs_assert(!t || t->existing,                
-                ECS_INVALID_OPERATION,
-                "cannot modify runtime type '%s' after it is in use",
-                flecs_errstr_1(ecs_get_path(world, type)));
-        }
-    }
-#endif
+    flecs_assert_valid(flecs_validate_redefine(world, type));
 
     EcsType *meta_type = ecs_ensure(stage, type, EcsType);
     if (meta_type->kind == 0) {

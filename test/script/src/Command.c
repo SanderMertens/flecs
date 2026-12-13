@@ -994,7 +994,8 @@ void Command_invalid_entity(void) {
     ecs_shell_result_t r = ecs_shell_run(world, session, "cat 0");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
-    test_str(ecs_vec_first_t(&r.errors, char*)[0], "entity #0 is not alive");
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "invalid entity '#0': entity id cannot be 0");
     ecs_shell_result_fini(world, &r);
 
     ecs_fini(world);
@@ -1877,6 +1878,25 @@ void Command_delete(void) {
     ecs_fini(world);
 }
 
+void Command_rm_entity_w_on_delete_panic(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_pair(world, e, EcsOnDelete, EcsPanic);
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "rm e");
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "cannot delete 'e': entity has the (OnDelete, Panic) trait");
+    ecs_shell_result_fini(world, &r);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
 void Command_mv(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
@@ -1928,7 +1948,7 @@ void Command_mv_errors(void) {
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
-        "cannot move entity into itself");
+        "cannot add '(ChildOf,e.child)' to 'e': cycle detected");
     ecs_shell_result_fini(world, &r);
 
     r = ecs_shell_run(world, session, "mv e f");
@@ -1954,14 +1974,14 @@ void Command_mv_wildcard_parent(void) {
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
-        "parent '*' does not exist");
+        "invalid component '(ChildOf,*)': cannot add wildcards");
     ecs_shell_result_fini(world, &r);
 
     r = ecs_shell_run(world, session, "mv e _.f");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
-        "parent '_' does not exist");
+        "invalid component '(ChildOf,_)': cannot add wildcards");
     ecs_shell_result_fini(world, &r);
 
     test_str(ecs_get_name(world, e), "e");
@@ -3008,7 +3028,9 @@ void Command_script_remove_zero_component(void) {
     ecs_shell_result_t r = ecs_shell_run(world, session,
         "script_remove e 0");
     test_int(ecs_vec_count(&r.errors), 1);
-    test_str(ecs_vec_first_t(&r.errors, char*)[0], "invalid component '#0'");
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "invalid component '#0': components cannot be 0 (is the component "
+        "registered?)");
     ecs_shell_result_fini(world, &r);
 
     test_str(ecs_get(world, s, EcsScript)->code,

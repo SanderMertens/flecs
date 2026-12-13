@@ -993,6 +993,8 @@ void DeserializeFromJson_error_position_in_desc_expr(void);
 void DeserializeFromJson_entity_pair_isa_self(void);
 void DeserializeFromJson_entity_pair_isa_indirect_cycle(void);
 void DeserializeFromJson_entity_component_isa_self(void);
+void DeserializeFromJson_entity_rename_builtin(void);
+void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5675,6 +5677,14 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_component_isa_self",
         DeserializeFromJson_entity_component_isa_self
+    },
+    {
+        "entity_rename_builtin",
+        DeserializeFromJson_entity_rename_builtin
+    },
+    {
+        "entity_remove_ordered_children_w_parent_children",
+        DeserializeFromJson_entity_remove_ordered_children_w_parent_children
     }
 };
 
@@ -8917,7 +8927,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        246,
+        248,
         DeserializeFromJson_testcases
     },
     {

@@ -297,8 +297,7 @@ ecs_entity_t ecs_system_init(
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(desc->_canary == 0, ECS_INVALID_PARAMETER,
         "ecs_system_desc_t was not initialized to zero");
-    ecs_assert(!(world->flags & EcsWorldReadonly),
-        ECS_INVALID_WHILE_READONLY, NULL);
+    flecs_assert_writable(world, "init system");
 
     ecs_entity_t entity = desc->entity;
     if (!entity) {
@@ -400,8 +399,7 @@ ecs_entity_t ecs_system_update(
     ecs_check(entity != 0, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!desc->entity || desc->entity == entity, ECS_INVALID_PARAMETER,
         "ecs_system_desc_t::entity does not match system entity");
-    ecs_assert(!(world->flags & EcsWorldReadonly),
-        ECS_INVALID_WHILE_READONLY, NULL);
+    flecs_assert_writable(world, "update system");
 
     ecs_system_t *system = flecs_poly_get(world, entity, ecs_system_t);
     ecs_check(system != NULL, ECS_INVALID_PARAMETER,

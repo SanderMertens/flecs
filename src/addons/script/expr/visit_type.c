@@ -75,19 +75,27 @@ static int flecs_expr_cast_to(
     return 0;
 }
 
+static int flecs_expr_invalid(
+    ecs_script_t *script,
+    const void *node,
+    char *err)
+{
+    if (!err) {
+        return 0;
+    }
+
+    flecs_expr_visit_error(script, node, "%s", err);
+    ecs_os_free(err);
+    return -1;
+}
+
 static int flecs_expr_check_copyable(
     ecs_script_t *script,
     ecs_expr_node_t *node)
 {
-    if (node->kind == EcsExprInitializer || !node->type_info ||
-        !(node->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
-    {
-        return 0;
-    }
-
-    flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
-        flecs_errstr(ecs_get_path(script->world, node->type)));
-    return -1;
+    return node->kind == EcsExprInitializer || !node->type_info ? 0
+        : flecs_expr_invalid(script, node, flecs_validate_hooks(
+            script->world, node->type_info, ECS_TYPE_HOOK_COPY_ILLEGAL));
 }
 
 static bool flecs_expr_is_serialized_fragment(
@@ -2856,10 +2864,9 @@ static int flecs_expr_iterate_visit_type(
     node->elem_ti = ecs_get_type_info(world, node->elem_type);
 
     if ((kind == EcsExprIterateFilter || kind >= EcsExprIterateFirst) &&
-        (node->elem_ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
+        flecs_expr_invalid(script, node, flecs_validate_type_ops(
+            world, node->elem_type, ECS_TYPE_HOOK_COPY_ILLEGAL)))
     {
-        flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
-            flecs_errstr(ecs_get_path(world, node->elem_type)));
         goto error;
     }
 
@@ -2890,14 +2897,9 @@ static int flecs_expr_iterate_visit_type(
             goto error;
         }
 
-        const ecs_type_info_t *ti = ecs_get_type_info(world, value_type);
-        if (!is_key && (!ti || !ti->hooks.equals ||
-            (ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL)))
+        if (!is_key && flecs_expr_invalid(script, node, flecs_validate_type_ops(
+            world, value_type, ECS_TYPE_HOOK_EQUALS_ILLEGAL)))
         {
-            flecs_expr_visit_error(script, node,
-                "cannot call '%s' on collection of type '%s': elements "
-                "cannot be compared", name,
-                flecs_errstr(ecs_get_path(world, type)));
             goto error;
         }
 
@@ -2948,16 +2950,10 @@ static int flecs_expr_iterate_visit_type(
         goto error;
     }
 
-    if (kind == EcsExprIterateSort) {
-        const ecs_type_info_t *ti = ecs_get_type_info(world, value_type);
-        if (!ti || !ti->hooks.cmp ||
-            (ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL))
-        {
-            flecs_expr_visit_error(script, node,
-                "cannot sort by values of type '%s': values cannot be "
-                "compared", flecs_errstr(ecs_get_path(world, value_type)));
-            goto error;
-        }
+    if (kind == EcsExprIterateSort && flecs_expr_invalid(script, node,
+        flecs_validate_type_ops(world, value_type, ECS_TYPE_HOOK_CMP_ILLEGAL)))
+    {
+        goto error;
     }
 
     if ((kind == EcsExprIterateSum || kind == EcsExprIterateMin ||
@@ -4164,13 +4160,8 @@ static int flecs_expr_slice_visit_type(
     node->collection_kind = array ? EcsArrayType : EcsVectorType;
     node->array_count = array ? array->count : 0;
     node->elem_ti = ecs_get_type_info(world, elem);
-    if (node->elem_ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
-        flecs_expr_visit_error(script, node, "cannot copy value of type '%s'",
-            flecs_errstr(ecs_get_path(world, elem)));
-        return -1;
-    }
-
-    return 0;
+    return flecs_expr_invalid(script, node, flecs_validate_type_ops(
+        world, elem, ECS_TYPE_HOOK_COPY_ILLEGAL));
 }
 
 static int flecs_expr_has_id_elem_name(
@@ -4629,13 +4620,8 @@ int flecs_expr_visit_type(
             }
 
             node->type_info = ecs_get_type_info(script->world, node->type);
-            if (!node->type_info) {
-                flecs_expr_visit_error(script, node, "'%s' is not a type",
-                    flecs_errstr(ecs_get_path(script->world, node->type)));
-                return -1;
-            }
-
-            return 0;
+            return flecs_expr_invalid(script, node,
+                flecs_validate_type_ops(script->world, node->type, 0));
         }
     }
 

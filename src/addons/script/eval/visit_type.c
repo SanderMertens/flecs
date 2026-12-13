@@ -1047,16 +1047,10 @@ static int flecs_script_type_tag(
         return -1;
     }
 
-    if (node->id.eval &&
-        !flecs_script_can_default_ctor(t->v->world, node->id.eval))
-    {
-        flecs_script_eval_error(t->v, node,
-            "cannot add %s, type is not default constructible",
-            node->id.first);
-        return -1;
-    }
-
-    return 0;
+    ecs_entity_t type = node->id.eval ?
+        ecs_get_typeid(t->v->world, node->id.eval) : 0;
+    return type ? flecs_script_invalid(t->v, node, flecs_validate_type_ops(
+        t->v->world, type, ECS_TYPE_HOOK_CTOR_ILLEGAL)) : 0;
 }
 
 static ecs_entity_t flecs_script_type_component_type(
@@ -1817,9 +1811,9 @@ static int flecs_script_type_template_var(
         return -1;
     }
 
-    if (type && !ecs_get_type_info(t->v->world, type)) {
-        flecs_script_eval_error(t->v, node,
-            "type of %s '%s' is not a type", mut ? "mut" : "prop", node->name);
+    if (type && flecs_script_invalid(t->v, node,
+        flecs_validate_type_ops(t->v->world, type, 0)))
+    {
         return -1;
     }
 
@@ -2220,12 +2214,10 @@ static int flecs_script_type_function(
         var->value.type = params[i].eval_type;
         var->type_info = ecs_get_type_info(
             t->v->world, params[i].eval_type);
-        if (var->type_info &&
-            (var->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL))
+        if (var->type_info && flecs_script_invalid(t->v, &params[i].node,
+            flecs_validate_hooks(t->v->world, var->type_info,
+                ECS_TYPE_HOOK_COPY_ILLEGAL)))
         {
-            flecs_script_eval_error(t->v, &params[i].node,
-                "parameter '%s' has non-copyable type '%s'", params[i].name,
-                flecs_errstr(ecs_get_path(t->v->world, params[i].eval_type)));
             goto done;
         }
     }
@@ -3060,11 +3052,9 @@ static int flecs_script_type_assign_component(
         return -1;
     }
 
-    const ecs_type_info_t *ti = ecs_get_type_info(v->world, symbol.entity);
-    if (!ti || (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL)) {
-        flecs_script_eval_error(v, node,
-            "cannot assign to '%s': '%s' is not a component with a value",
-            node->name, name);
+    if (flecs_script_invalid(v, node, flecs_validate_type_ops(
+        v->world, symbol.entity, ECS_TYPE_HOOK_COPY_ILLEGAL)))
+    {
         return -1;
     }
 
