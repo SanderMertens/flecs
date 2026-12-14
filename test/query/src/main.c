@@ -1941,6 +1941,7 @@ void Cached_rematch_after_delete_base_of_base(void);
 void Cached_rematch_after_delete_first_base_of_base(void);
 void Cached_rematch_after_remove_all(void);
 void Cached_no_rematch_after_delete_with(void);
+void Cached_delete_with_isa_target_w_up_match(void);
 void Cached_match_parent_component_before_query(void);
 void Cached_match_parent_component_after_query(void);
 void Cached_match_parent_component_before_query_w_tag(void);
@@ -10765,6 +10766,10 @@ bake_test_case Cached_testcases[] = {
         Cached_no_rematch_after_delete_with
     },
     {
+        "delete_with_isa_target_w_up_match",
+        Cached_delete_with_isa_target_w_up_match
+    },
+    {
         "match_parent_component_before_query",
         Cached_match_parent_component_before_query
     },
@@ -15682,7 +15687,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        183,
+        184,
         Cached_testcases
     },
     {
