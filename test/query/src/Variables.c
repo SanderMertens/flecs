@@ -14105,3 +14105,160 @@ void Variables_pair_tgt_var_skip_value_pair_written_this(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Variables_childof_var_chain_w_fixed_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_entity_t root = ecs_entity(world, { .name = "root" });
+    ecs_entity_t a1 = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_entity_t a2 = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_add(world, a2, TagA);
+    ecs_entity_t a3 = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_add(world, a3, TagB);
+
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, a1);
+    ecs_entity_t c2 = ecs_new_w_pair(world, EcsChildOf, a2);
+    ecs_add(world, c2, TagA);
+    ecs_entity_t c3 = ecs_new_w_pair(world, EcsChildOf, a2);
+    ecs_entity_t c4 = ecs_new_w_pair(world, EcsChildOf, a3);
+    ecs_add(world, c4, TagB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ecs_pair(EcsChildOf, EcsWildcard), .second.name = "$a" },
+            { ecs_pair(EcsChildOf, root), .src.name = "$a" }
+        },
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int a_var = ecs_query_find_var(q, "a");
+    test_assert(a_var != -1);
+
+    int32_t c1_found = 0, c2_found = 0, c3_found = 0, c4_found = 0, count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i];
+            ecs_entity_t a = ecs_iter_get_var(&it, a_var);
+            if (e == c1) { test_uint(a1, a); c1_found ++; }
+            if (e == c2) { test_uint(a2, a); c2_found ++; }
+            if (e == c3) { test_uint(a2, a); c3_found ++; }
+            if (e == c4) { test_uint(a3, a); c4_found ++; }
+            count ++;
+        }
+    }
+
+    test_int(1, c1_found);
+    test_int(1, c2_found);
+    test_int(1, c3_found);
+    test_int(1, c4_found);
+    test_int(4, count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Variables_childof_var_chain_w_fixed_parent_parent_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_entity_t root = ecs_entity(world, { .name = "root" });
+    ecs_entity_t a1 = ecs_insert(world, ecs_value(EcsParent, {root}));
+    ecs_entity_t a2 = ecs_insert(world, ecs_value(EcsParent, {root}));
+    ecs_add(world, a2, TagA);
+    ecs_entity_t a3 = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_add(world, a3, TagB);
+
+    ecs_entity_t c1 = ecs_insert(world, ecs_value(EcsParent, {a1}));
+    ecs_entity_t c2 = ecs_insert(world, ecs_value(EcsParent, {a2}));
+    ecs_add(world, c2, TagA);
+    ecs_entity_t c3 = ecs_new_w_pair(world, EcsChildOf, a2);
+    ecs_entity_t c4 = ecs_insert(world, ecs_value(EcsParent, {a3}));
+    ecs_add(world, c4, TagB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ecs_pair(EcsChildOf, EcsWildcard), .second.name = "$a" },
+            { ecs_pair(EcsChildOf, root), .src.name = "$a" }
+        },
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int a_var = ecs_query_find_var(q, "a");
+    test_assert(a_var != -1);
+
+    int32_t c1_found = 0, c2_found = 0, c3_found = 0, c4_found = 0, count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i];
+            ecs_entity_t a = ecs_iter_get_var(&it, a_var);
+            if (e == c1) { test_uint(a1, a); c1_found ++; }
+            if (e == c2) { test_uint(a2, a); c2_found ++; }
+            if (e == c3) { test_uint(a2, a); c3_found ++; }
+            if (e == c4) { test_uint(a3, a); c4_found ++; }
+            count ++;
+        }
+    }
+
+    test_int(1, c1_found);
+    test_int(1, c2_found);
+    test_int(1, c3_found);
+    test_int(1, c4_found);
+    test_int(4, count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Variables_childof_var_chain_w_fixed_parent_expr(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+
+    ecs_entity_t root = ecs_entity(world, { .name = "root" });
+    ecs_entity_t a1 = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_entity_t a2 = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_add(world, a2, TagA);
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, a1);
+    ecs_entity_t c2 = ecs_new_w_pair(world, EcsChildOf, a2);
+    ecs_add(world, c2, TagA);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(ChildOf, $a), ChildOf($a, root)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int a_var = ecs_query_find_var(q, "a");
+    test_assert(a_var != -1);
+
+    int32_t c1_found = 0, c2_found = 0, count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i];
+            ecs_entity_t a = ecs_iter_get_var(&it, a_var);
+            if (e == c1) { test_uint(a1, a); c1_found ++; }
+            if (e == c2) { test_uint(a2, a); c2_found ++; }
+            count ++;
+        }
+    }
+
+    test_int(1, c1_found);
+    test_int(1, c2_found);
+    test_int(2, count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

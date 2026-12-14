@@ -1135,6 +1135,9 @@ void Variables_first_var_w_fixed_tgt_id_matching_var_id(void);
 void Variables_same_src_tgt_var_w_fixed_first_id_matching_var_id(void);
 void Variables_same_this_src_tgt_w_fixed_first_id_matching_var_id(void);
 void Variables_pair_w_var_tgt_after_tgt_delete(void);
+void Variables_childof_var_chain_w_fixed_parent(void);
+void Variables_childof_var_chain_w_fixed_parent_parent_component(void);
+void Variables_childof_var_chain_w_fixed_parent_expr(void);
 void Variables_var_first_any_src_skips_id_flags(void);
 void Variables_set_var_on_query_without_terms(void);
 void Variables_cond_written_var_as_src_after_optional(void);
@@ -7600,6 +7603,18 @@ bake_test_case Variables_testcases[] = {
     {
         "pair_w_var_tgt_after_tgt_delete",
         Variables_pair_w_var_tgt_after_tgt_delete
+    },
+    {
+        "childof_var_chain_w_fixed_parent",
+        Variables_childof_var_chain_w_fixed_parent
+    },
+    {
+        "childof_var_chain_w_fixed_parent_parent_component",
+        Variables_childof_var_chain_w_fixed_parent_parent_component
+    },
+    {
+        "childof_var_chain_w_fixed_parent_expr",
+        Variables_childof_var_chain_w_fixed_parent_expr
     },
     {
         "var_first_any_src_skips_id_flags",
@@ -15619,7 +15634,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        242,
+        245,
         Variables_testcases,
         1,
         Variables_params
