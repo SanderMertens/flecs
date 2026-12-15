@@ -36488,7 +36488,9 @@ namespace _ {
         desc.callback = Delegate::run;
         desc.callback_ctx = ctx;
         desc.callback_ctx_free = _::free_obj<Delegate>;
-        ecs_add_pair(world, ecs_observer_init(world, &desc), EcsChildOf, entity);
+        ecs_add_pair(world, ecs_observer_init(
+            const_cast<flecs::world_t*>(ecs_get_world(world)), &desc),
+                EcsChildOf, entity);
     }
 }
 

@@ -736,6 +736,8 @@ void Event_enqueue_entity_event_w_payload(void);
 void Event_enqueue_entity_from_readonly_world(void);
 void Event_enqueue_entity_w_payload_from_readonly_world(void);
 void Event_enum_event(void);
+void Event_entity_observe_from_observer(void);
+void Event_entity_observe_from_immediate_system(void);
 
 // Testsuite 'Iterable'
 void Iterable_page_each(void);
@@ -4702,6 +4704,14 @@ bake_test_case Event_testcases[] = {
     {
         "enum_event",
         Event_enum_event
+    },
+    {
+        "entity_observe_from_observer",
+        Event_entity_observe_from_observer
+    },
+    {
+        "entity_observe_from_immediate_system",
+        Event_entity_observe_from_immediate_system
     }
 };
 
@@ -9107,7 +9117,7 @@ static bake_test_suite suites[] = {
         "Event",
         NULL,
         NULL,
-        31,
+        33,
         Event_testcases
     },
     {
