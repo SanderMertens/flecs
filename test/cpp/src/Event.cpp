@@ -926,3 +926,51 @@ void Event_enum_event(void) {
     test_int(observed.data_type_a, 1u);
     test_int(observed.data_type_b, 1u);
 }
+
+void Event_entity_observe_from_observer(void) {
+    flecs::world ecs;
+
+    flecs::entity evt = ecs.entity();
+
+    int32_t count = 0;
+    ecs.observer<Position>()
+        .event(flecs::OnAdd)
+        .each([&](flecs::entity e, Position&) {
+            e.observe(evt, [&]() {
+                count ++;
+            });
+        });
+
+    flecs::entity e = ecs.entity().add<Position>();
+
+    test_int(count, 0);
+
+    e.emit(evt);
+
+    test_int(count, 1);
+}
+
+void Event_entity_observe_from_immediate_system(void) {
+    flecs::world ecs;
+
+    flecs::entity evt = ecs.entity();
+
+    flecs::entity e = ecs.entity().add<Position>();
+
+    int32_t count = 0;
+    ecs.system<Position>()
+        .immediate()
+        .each([&](flecs::entity e, Position&) {
+            e.observe(evt, [&]() {
+                count ++;
+            });
+        });
+
+    ecs.progress();
+
+    test_int(count, 0);
+
+    e.emit(evt);
+
+    test_int(count, 1);
+}
