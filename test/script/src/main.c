@@ -4924,6 +4924,8 @@ void Command_script_where_template(void);
 void Command_script_get(void);
 void Command_script_get_not_declared(void);
 void Command_script_get_member(void);
+void Command_script_insert(void);
+void Command_script_insert_in_script(void);
 void Command_script_errors(void);
 void Command_script_replace(void);
 void Command_script_replace_not_found(void);
@@ -5002,6 +5004,7 @@ void Command_script_set_singleton_not_declared(void);
 void Command_script_set_member_singleton(void);
 void Command_script_remove_singleton(void);
 void Command_script_remove_last_singleton(void);
+void Command_script_insert_reindents(void);
 void Command_query_none_sparse(void);
 void Command_script_reload_parse_error(void);
 void Command_cd_from_script(void);
@@ -24799,6 +24802,14 @@ bake_test_case Command_testcases[] = {
         Command_script_get_member
     },
     {
+        "script_insert",
+        Command_script_insert
+    },
+    {
+        "script_insert_in_script",
+        Command_script_insert_in_script
+    },
+    {
         "script_errors",
         Command_script_errors
     },
@@ -25109,6 +25120,10 @@ bake_test_case Command_testcases[] = {
     {
         "script_remove_last_singleton",
         Command_script_remove_last_singleton
+    },
+    {
+        "script_insert_reindents",
+        Command_script_insert_reindents
     },
     {
         "query_none_sparse",
@@ -27180,7 +27195,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        188,
+        191,
         Command_testcases
     },
     {

@@ -43,6 +43,11 @@ typedef struct flecs_command_desc_t {
     bool reactive;
 } flecs_command_desc_t;
 
+int flecs_script_edits_insert(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *code);
+
 void flecs_command_register(
     ecs_world_t *world,
     ecs_entity_t scope,
