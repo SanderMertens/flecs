@@ -585,6 +585,45 @@ static void flecs_command_script_get(
     }
 }
 
+static void flecs_command_script_insert(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
+    const char *text = flecs_command_arg(argv, 1, char*);
+    if (!flecs_command_check_alive(ctx, e)) {
+        return;
+    }
+    ecs_entity_t owner = e;
+    const EcsScript *s = ecs_get(ctx->world, e, EcsScript);
+    if (ctx->ctx || !s || s->template_) {
+        s = flecs_command_get_owner(ctx, e, 0, &owner);
+    } else {
+        e = 0;
+    }
+    if (!s) {
+        return;
+    }
+    if (!s->script) {
+        flecs_command_err(ctx, "cannot insert into a script with errors");
+        return;
+    }
+    ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    int r = ctx->ctx ? ecs_script_edits_rename(edits, e, text)
+        : flecs_script_edits_insert(edits, e, text);
+    char *code = flecs_command_edits_apply(ctx, edits, r);
+    if (code) {
+        *(int32_t*)result->ptr = flecs_command_first_diff_line(s->code, code);
+        if (flecs_script_try_update(ctx->world, owner, code)) {
+            flecs_command_err(ctx, "failed to edit script");
+        }
+        ecs_os_free(code);
+    }
+}
+
 static void flecs_command_script_set(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -876,6 +915,14 @@ void flecs_command_script_import(
             { "component", id_t, false, "Component" },
             { "member", string_t, false, "Member path" },
             { "value", string_t, false, "Value" }}},
+        { "script_insert", flecs_command_script_insert, ecs_id(ecs_i32_t),
+            "Insert statements into a script or entity", {
+            { "entity", entity_t, false, "Script or entity" },
+            { "code", string_t, false, "Statements" }}},
+        { "script_rename", flecs_command_script_insert, ecs_id(ecs_i32_t),
+            "Rename an entity declaration", {
+            { "entity", entity_t, false, "Entity" },
+            { "name", string_t, false, "New name" }}, (void*)1 },
         { "script_set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
