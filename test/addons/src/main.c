@@ -632,6 +632,8 @@ void Rest_put_component_copy_ctor_illegal(void);
 void Rest_put_component_script(void);
 void Rest_put_component_ctor_illegal(void);
 void Rest_set_twice_releases_server(void);
+void Rest_command_async_sync_request(void);
+void Rest_command_async_resolve(void);
 void Rest_put_component_size_in_use(void);
 void Rest_request_commands_nested_sync(void);
 void Rest_script_save_file(void);
@@ -3187,6 +3189,14 @@ bake_test_case Rest_testcases[] = {
         Rest_set_twice_releases_server
     },
     {
+        "command_async_sync_request",
+        Rest_command_async_sync_request
+    },
+    {
+        "command_async_resolve",
+        Rest_command_async_resolve
+    },
+    {
         "put_component_size_in_use",
         Rest_put_component_size_in_use
     },
@@ -4089,7 +4099,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        185,
+        187,
         Rest_testcases
     },
     {

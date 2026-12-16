@@ -1,4 +1,11 @@
 #include <addons.h>
+#ifndef _WIN32
+#include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <errno.h>
+#endif
 
 void Rest_teardown(void) {
     ecs_world_t *world = ecs_init();
@@ -5974,3 +5981,197 @@ void Rest_toggle_invalid_id_0(void) {
 
     ecs_fini(world);
 }
+
+static ecs_script_future_t *rest_async_futures[2];
+static int32_t rest_async_count = 0;
+static int32_t rest_async_cancelled = 0;
+
+static void Rest_async_callback(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_script_future_t *future)
+{
+    if (argc) {
+        ecs_script_future_resolve(future, &argv[0]);
+        ecs_script_future_release(future);
+        return;
+    }
+
+    test_assert(rest_async_count < 2);
+    rest_async_futures[rest_async_count ++] = future;
+}
+
+static void Rest_async_cancel(
+    const ecs_function_ctx_t *ctx,
+    ecs_script_future_t *future)
+{
+    int32_t i;
+    for (i = 0; i < rest_async_count; i ++) {
+        if (rest_async_futures[i] == future) {
+            rest_async_futures[i] = NULL;
+        }
+    }
+
+    rest_async_cancelled ++;
+    ecs_script_future_release(future);
+}
+
+void Rest_command_async_sync_request(void) {
+    rest_async_count = 0;
+    rest_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Rest_async_callback,
+        .cancel = Rest_async_cancel
+    });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    char path[128];
+    ecs_os_snprintf(path, 128, "/shell/session/%llu", session);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", path, "wait 5", &reply));
+    test_int(reply.code, 200);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(reply_str, "\"result\":5") != NULL);
+    test_assert(strstr(reply_str, "\"errors\":[]") != NULL);
+    ecs_os_free(reply_str);
+
+    reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT", path, "wait; pwd", &reply));
+    test_assert(reply.code >= 400);
+    reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(strstr(reply_str, "\"errors\":[\"") != NULL);
+    test_assert(strstr(reply_str, "wait") != NULL);
+    ecs_os_free(reply_str);
+    test_int(rest_async_count, 1);
+    test_int(rest_async_cancelled, 1);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+#ifndef _WIN32
+void Rest_command_async_resolve(void) {
+    ecs_set_os_api_impl();
+    rest_async_count = 0;
+    rest_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Rest_async_callback,
+        .cancel = Rest_async_cancel
+    });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world,
+        &(ecs_http_server_desc_t){ .port = 27820 });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27820);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int sock = -1;
+    for (int c = 0; c < 500 && sock < 0; c ++) {
+        sock = socket(AF_INET, SOCK_STREAM, 0);
+        test_assert(sock >= 0);
+        if (connect(sock, (struct sockaddr*)&addr, sizeof(addr))) {
+            close(sock);
+            sock = -1;
+            ecs_os_sleep(0, 10 * 1000 * 1000);
+        }
+    }
+    test_assert(sock >= 0);
+    char req[256];
+    ecs_os_snprintf(req, 256, "PUT /shell/session/%llu HTTP/1.1\r\n"
+        "Content-Length: 9\r\n\r\nwait; pwd", session);
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    for (int i = 0; i < 300 && !rest_async_count; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    test_int(rest_async_count, 1);
+
+    char buf[1024];
+    for (int i = 0; i < 5; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+    }
+    test_assert(recv(sock, buf, sizeof(buf), MSG_DONTWAIT) < 0);
+
+    int32_t value = 7;
+    test_int(0, ecs_script_future_resolve(rest_async_futures[0],
+        &(ecs_value_t){ ecs_id(ecs_i32_t), &value }));
+    ecs_script_future_release(rest_async_futures[0]);
+
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\"result\":7") != NULL);
+    test_assert(strstr(buf, "\"type\":\"flecs.meta.entity\"") != NULL);
+    test_assert(strstr(buf, "\"errors\":[]") != NULL);
+    test_int(rest_async_cancelled, 0);
+
+    const EcsCommandSession *s = ecs_get(
+        world, (ecs_entity_t)session, EcsCommandSession);
+    test_int(ecs_vec_count(&s->results), 2);
+    test_assert(strstr(ecs_vec_get_t(&s->results, char*, 0)[0],
+        "\"result\":7") != NULL);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+
+#else
+void Rest_command_async_resolve(void) { }
+
+
+#endif
