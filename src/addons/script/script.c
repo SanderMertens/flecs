@@ -160,8 +160,16 @@ void flecs_script_skip_unknown_warn(
     ecs_vec_append_t(NULL, &impl->skip_unknown_warned, char*)[0] =
         ecs_os_strdup(name);
 
-    ecs_warn("%s: %s '%s'", impl->pub.name ? impl->pub.name : "script",
-        msg, name);
+    const char *file = impl->pub.name ? impl->pub.name : "script";
+    ecs_script_unresolved_ref_t *refs = ecs_vec_first(&impl->unresolved_refs);
+    for (i = 0; i < ecs_vec_count(&impl->unresolved_refs); i ++) {
+        if (refs[i].name == name && refs[i].line) {
+            flecs_log_uncaptured(-2, "%s: %d: %s '%s'",
+                file, refs[i].line, msg, name);
+            return;
+        }
+    }
+    flecs_log_uncaptured(-2, "%s: %s '%s'", file, msg, name);
 }
 
 void flecs_script_line_index_init(

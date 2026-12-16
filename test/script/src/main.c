@@ -3984,6 +3984,7 @@ void SkipUnknown_unknown_vector_in_for(void);
 void SkipUnknown_unknown_function_in_for(void);
 void SkipUnknown_warn_once_per_name(void);
 void SkipUnknown_warn_per_distinct_name(void);
+void SkipUnknown_warn_unresolved_entity_in_value(void);
 void SkipUnknown_strict_unknown_tag_errors(void);
 void SkipUnknown_strict_unknown_member_errors(void);
 void SkipUnknown_skip_unknown_disabled_after_enable(void);
@@ -5157,6 +5158,10 @@ void CollectionOps_push_float_to_enum_vector(void);
 void CollectionOps_insert_float_to_enum_vector(void);
 void CollectionOps_push_enum_to_float_vector(void);
 void CollectionOps_contains_and_sort_type_wo_hooks(void);
+
+// Testsuite 'Reconcile'
+void Reconcile_setup(void);
+void Reconcile_reload_unresolved_value_keeps_prefab_child(void);
 
 // Testsuite 'Ast'
 void Ast_setup(void);
@@ -20871,6 +20876,10 @@ bake_test_case SkipUnknown_testcases[] = {
         SkipUnknown_warn_per_distinct_name
     },
     {
+        "warn_unresolved_entity_in_value",
+        SkipUnknown_warn_unresolved_entity_in_value
+    },
+    {
         "strict_unknown_tag_errors",
         SkipUnknown_strict_unknown_tag_errors
     },
@@ -25424,6 +25433,13 @@ bake_test_case CollectionOps_testcases[] = {
     }
 };
 
+bake_test_case Reconcile_testcases[] = {
+    {
+        "reload_unresolved_value_keeps_prefab_child",
+        Reconcile_reload_unresolved_value_keeps_prefab_child
+    }
+};
+
 bake_test_case Ast_testcases[] = {
     {
         "root",
@@ -25600,6 +25616,11 @@ bake_test_param Lambda_params[] = {
 const char* CollectionOps_ir_param[] = {"disabled", "enabled"};
 bake_test_param CollectionOps_params[] = {
     {"ir", (char**)CollectionOps_ir_param, 2}
+};
+
+const char* Reconcile_ir_param[] = {"disabled", "enabled"};
+bake_test_param Reconcile_params[] = {
+    {"ir", (char**)Reconcile_ir_param, 2}
 };
 
 const char* Ast_ir_param[] = {"disabled", "enabled"};
@@ -25806,7 +25827,7 @@ static bake_test_suite suites[] = {
         "SkipUnknown",
         SkipUnknown_setup,
         NULL,
-        60,
+        61,
         SkipUnknown_testcases,
         1,
         SkipUnknown_params
@@ -25948,6 +25969,15 @@ static bake_test_suite suites[] = {
         CollectionOps_params
     },
     {
+        "Reconcile",
+        Reconcile_setup,
+        NULL,
+        1,
+        Reconcile_testcases,
+        1,
+        Reconcile_params
+    },
+    {
         "Ast",
         Ast_setup,
         NULL,
@@ -25959,5 +25989,5 @@ static bake_test_suite suites[] = {
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("script", argc, argv, suites, 40);
+    return bake_test_run("script", argc, argv, suites, 41);
 }

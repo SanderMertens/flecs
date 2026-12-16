@@ -13,6 +13,7 @@ void SkipUnknown_setup(void) {
 }
 
 static int skip_unknown_warn_count = 0;
+static char skip_unknown_warn_msg[256];
 
 static void skip_unknown_warn_callback(
     int32_t level,
@@ -22,8 +23,8 @@ static void skip_unknown_warn_callback(
 {
     (void)file;
     (void)line;
-    (void)msg;
     if (level == -2) {
+        ecs_os_strncpy(skip_unknown_warn_msg, msg, sizeof(skip_unknown_warn_msg) - 1);
         skip_unknown_warn_count ++;
     }
 }
@@ -1803,4 +1804,66 @@ void SkipUnknown_unknown_assign_index_in_async(void) {
     ecs_os_free(str);
 
     ecs_fini(world);
+}
+
+void SkipUnknown_warn_unresolved_entity_in_value(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.log_ = skip_unknown_warn_callback;
+    ecs_os_set_api(&os_api);
+    ecs_log_set_level(-2);
+    skip_unknown_warn_count = 0;
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t albedo;
+    } Textures;
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Textures);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Textures),
+        .members = {
+            {"albedo", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "prefab Base {"
+    LINE "  child {"
+    LINE "    Textures: {albedo: undeclared}"
+    LINE "    Position: {1, 2}"
+    LINE "  }"
+    LINE "}";
+
+    ecs_entity_t s = ecs_script_init(world, &(ecs_script_desc_t){
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = expr, .skip_unknown = true });
+    test_assert(s != 0);
+    test_int(skip_unknown_warn_count, 1);
+    test_str(skip_unknown_warn_msg,
+        "main: 3: skipped expression with unresolved reference 'undeclared'");
+
+    ecs_entity_t child = ecs_lookup(world, "Base.child");
+    test_assert(child != 0);
+    test_assert(!ecs_has(world, child, Textures));
+    const Position *p = ecs_get(world, child, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    ecs_fini(world);
+
+    ecs_os_set_api_defaults();
+    ecs_log_set_level(-1);
 }
