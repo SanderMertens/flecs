@@ -2628,6 +2628,9 @@ void Expr_entity_lookup_func_w_path(void);
 void Expr_entity_lookup_func_not_found(void);
 void Expr_entity_lookup_func_w_entity_arg(void);
 void Expr_entity_parent_func(void);
+void Expr_entity_target_func(void);
+void Expr_entity_target_func_no_target(void);
+void Expr_entity_target_func_childof(void);
 void Expr_entity_name_func(void);
 void Expr_entity_has_func(void);
 void Expr_entity_has_func_w_pair(void);
@@ -15816,6 +15819,18 @@ bake_test_case Expr_testcases[] = {
         Expr_entity_parent_func
     },
     {
+        "entity_target_func",
+        Expr_entity_target_func
+    },
+    {
+        "entity_target_func_no_target",
+        Expr_entity_target_func_no_target
+    },
+    {
+        "entity_target_func_childof",
+        Expr_entity_target_func_childof
+    },
+    {
         "entity_name_func",
         Expr_entity_name_func
     },
@@ -27097,7 +27112,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        544,
+        547,
         Expr_testcases,
         2,
         Expr_params

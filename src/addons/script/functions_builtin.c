@@ -215,6 +215,23 @@ static void flecs_meta_core_error(
     flecs_script_runtime_get(ctx->world)->error = true;
 }
 
+static void flecs_meta_entity_target(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t e = *(ecs_entity_t*)argv[0].ptr;
+    ecs_entity_t rel = *(ecs_entity_t*)argv[1].ptr;
+    ecs_entity_t target = 0;
+    if (ecs_is_alive(ctx->world, e) && ecs_is_alive(ctx->world, rel)) {
+        ecs_function_read_has(ctx, e, ecs_pair(rel, EcsWildcard));
+        target = ecs_get_target(ctx->world, e, rel, 0);
+    }
+    *(ecs_entity_t*)result->ptr = target;
+}
+
 void flecs_script_register_builtin_functions(
     ecs_world_t *world)
 {
@@ -239,6 +256,12 @@ void flecs_script_register_builtin_functions(
         .name = "parent",
         .return_type = ecs_id(ecs_entity_t),
         .callback = flecs_meta_entity_parent
+    }, {
+        .name = "target",
+        .params = {{ .name = "relationship", .type = ecs_id(ecs_entity_t) }},
+        .return_type = ecs_id(ecs_entity_t),
+        .callback = flecs_meta_entity_target,
+        .reactive = true
     }, {
         .name = "has",
         .params = {{ .name = "component", .type = ecs_id(ecs_id_t) }},
