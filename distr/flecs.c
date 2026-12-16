@@ -16611,14 +16611,25 @@ static void flecs_multi_observer_invoke_intern(
         ecs_table_range_t range = { .table = table };
         match = flecs_observer_query_has_range(
             o->query, &range, term, it->event_id, &user_it);
-        if (match) {
+        bool row_match = is_monitor && (table->flags & EcsTableHasParent) &&
+            (prev_table->flags & EcsTableHasParent);
+        if (match || row_match) {
             /* The target table matches but the entity hasn't moved to it yet. 
              * Now match the not_query, which will populate the iterator with
              * data from the table the entity is still stored in. This can fail
              * when other ids changed in the same move or a term is matched per
              * entity, in which case the observer isn't invoked for this event. */
-            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
-            ecs_iter_fini(&user_it);
+            if (match) {
+                user_it.flags |= EcsIterSkip;
+                ecs_iter_fini(&user_it);
+            } else {
+                for (int32_t i = 0; i < o->query->term_count; i ++) {
+                    ecs_term_t *t = &o->query->terms[i];
+                    if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
+                        goto done;
+                    }
+                }
+            }
             ecs_table_range_t prev_range = {
                 .table = prev_table,
                 .offset = it->offset,
