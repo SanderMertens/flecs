@@ -4600,6 +4600,7 @@ void Edit_remove_component_multi_line(void);
 void Edit_remove_missing_component(void);
 void Edit_remove_tag(void);
 void Edit_delete_first(void);
+void Edit_delete_w_annotation(void);
 void Edit_delete_middle(void);
 void Edit_delete_last(void);
 void Edit_delete_nested_child(void);
@@ -23395,6 +23396,10 @@ bake_test_case Edit_testcases[] = {
         Edit_delete_first
     },
     {
+        "delete_w_annotation",
+        Edit_delete_w_annotation
+    },
+    {
         "delete_middle",
         Edit_delete_middle
     },
@@ -26480,7 +26485,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        125,
+        126,
         Edit_testcases,
         1,
         Edit_params

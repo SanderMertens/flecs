@@ -2158,6 +2158,38 @@ void Edit_delete_first(void) {
     ecs_fini(world);
 }
 
+void Edit_delete_w_annotation(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_init(world, &(ecs_entity_desc_t){ .name = "Tag" });
+
+    const char *expr =
+    HEAD "@tree ChildOf"
+    LINE "prefab Foo {"
+    LINE "  Tag"
+    LINE "}"
+    LINE ""
+    LINE "@tree ChildOf"
+    LINE "prefab Bar {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_delete(edits, ecs_lookup(world, "Foo")));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "@tree ChildOf"
+        LINE "prefab Bar {}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_delete_middle(void) {
     ecs_world_t *world = ecs_init();
 
