@@ -4938,6 +4938,7 @@
                 "tree",
                 "tree_root_skips_flecs",
                 "cat",
+                "cat_exported_var",
                 "schema",
                 "schema_not_a_type",
                 "schema_value",
