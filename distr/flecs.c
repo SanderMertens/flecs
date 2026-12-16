@@ -69906,6 +69906,75 @@ static char* flecs_edit_format(
     return text;
 }
 
+static void flecs_edit_insert_lines(
+    ecs_strbuf_t *buf,
+    const char *text,
+    const char *step,
+    const char *indent)
+{
+    if (!step) {
+        ecs_strbuf_appendstr(buf, text);
+        return;
+    }
+    ecs_size_t len = ecs_os_strlen(text);
+    char *tokens = ecs_os_malloc_n(char, len + 1);
+    ecs_parser_t parser = {
+        .code = text, .pos = text,
+        .token_cur = tokens, .token_end = tokens + len + 1
+    };
+    const char *line = text, *ptr = text;
+    int32_t depth = 0;
+    while (*line) {
+        const char *end = strchr(line, '\n');
+        if (!end) {
+            end = text + len;
+        }
+        bool first = line == text;
+        if (!first) {
+            ecs_strbuf_appendch(buf, '\n');
+        }
+        if (ptr <= line) {
+            line += strspn(line, " \t");
+            if (line < end && !first) {
+                int32_t n = depth - (*line == '}' || *line == ']');
+                ecs_strbuf_appendstr(buf, indent);
+                for (int32_t i = 0; i < n; i ++) {
+                    ecs_strbuf_appendstr(buf, step);
+                }
+            }
+        }
+        ecs_strbuf_appendstrn(buf, line, flecs_ito(int32_t, end - line));
+        while (ptr < end) {
+            ecs_token_t t;
+            const char *pos = flecs_scan_whitespace_and_comment(
+                &parser, ptr, NULL);
+            if (!pos || pos >= end) {
+                ptr = end;
+                break;
+            }
+            ptr = flecs_token_peek(&parser, pos, &t);
+            if (!ptr) {
+                ptr = text + len;
+                break;
+            }
+            depth += (t.kind == '{' || t.kind == '[') -
+                (t.kind == '}' || t.kind == ']');
+            if (depth > ECS_PARSER_MAX_RECURSION_DEPTH) {
+                ptr = text + len;
+            }
+        }
+        line = *end ? end + 1 : end;
+    }
+    ecs_os_free(tokens);
+}
+
+static int flecs_edit_insert_stmt(
+    ecs_script_edits_t *edits,
+    ecs_script_entity_t *node,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    char *stmt_str);
+
 static int flecs_script_edit_set_text(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,
@@ -69994,6 +70063,19 @@ static int flecs_script_edit_set_text(
         return 0;
     }
 
+    return flecs_edit_insert_stmt(edits, node, entity, component, stmt_str);
+error:
+    return -1;
+}
+
+static int flecs_edit_insert_stmt(
+    ecs_script_edits_t *edits,
+    ecs_script_entity_t *node,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    char *stmt_str)
+{
+    const char *code = edits->script->code;
     char *indent = flecs_script_edit_indent_str(code, node->node.pos);
     char *child_indent = flecs_asprintf("%s%s", indent, edits->step);
 
@@ -70039,7 +70121,8 @@ static int flecs_script_edit_set_text(
         }
 
         ecs_strbuf_appendstr(&buf, last_indent);
-        ecs_strbuf_appendstr(&buf, stmt_str);
+        flecs_edit_insert_lines(&buf, stmt_str, component ? NULL : edits->step,
+            last_indent);
         ecs_strbuf_appendlit(&buf, "\n");
         if (newline) {
             offset = flecs_ito(int32_t, (newline + 1) - code);
@@ -70054,7 +70137,8 @@ static int flecs_script_edit_set_text(
     } else {
         ecs_strbuf_appendlit(&buf, " {\n");
         ecs_strbuf_appendstr(&buf, child_indent);
-        ecs_strbuf_appendstr(&buf, stmt_str);
+        flecs_edit_insert_lines(&buf, stmt_str, component ? NULL : edits->step,
+            child_indent);
         ecs_strbuf_appendlit(&buf, "\n");
         ecs_strbuf_appendstr(&buf, indent);
         ecs_strbuf_appendlit(&buf, "}");
@@ -70073,8 +70157,40 @@ static int flecs_script_edit_set_text(
     edit->close_len = close_len;
 
     return 0;
-error:
-    return -1;
+}
+
+int flecs_script_edits_insert(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *text)
+{
+    if (!text || !text[0]) {
+        return -1;
+    }
+    if (entity) {
+        ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+        if (!node) {
+            return -1;
+        }
+        return flecs_edit_insert_stmt(edits, node, entity, 0, ecs_os_strdup(text));
+    }
+
+    const char *code = edits->script->code;
+    int32_t offset = ecs_os_strlen(code);
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    if (offset) {
+        if (code[offset - 1] != '\n') {
+            ecs_strbuf_appendch(&buf, '\n');
+        }
+        if (offset < 2 || code[offset - 1] != '\n' || code[offset - 2] != '\n') {
+            ecs_strbuf_appendch(&buf, '\n');
+        }
+    }
+    flecs_edit_insert_lines(&buf, text, edits->step, "");
+    ecs_strbuf_appendch(&buf, '\n');
+    flecs_script_edit_add(edits, 0, 0, FlecsScriptEditValue, offset, 0,
+        ecs_strbuf_get(&buf));
+    return 0;
 }
 
 int ecs_script_edits_set(
@@ -124611,6 +124727,11 @@ typedef struct flecs_command_desc_t {
     void *ctx;
     bool reactive;
 } flecs_command_desc_t;
+
+int flecs_script_edits_insert(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *code);
 
 void flecs_command_register(
     ecs_world_t *world,
