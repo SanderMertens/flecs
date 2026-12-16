@@ -50225,6 +50225,11 @@ bool flecs_value_is_0(
 bool flecs_expr_is_type_integer(
     ecs_entity_t type);
 
+bool flecs_expr_number_cast(
+    const ecs_world_t *world,
+    ecs_entity_t from,
+    ecs_entity_t to);
+
 bool flecs_expr_is_type_number(
     ecs_entity_t type);
 
@@ -106214,7 +106219,7 @@ static int flecs_script_type_assign_steps(
                 return result;
             }
 
-            if (!flecs_script_type_is_number(world, index_type)) {
+            if (!flecs_expr_number_cast(world, index_type, ecs_id(ecs_i64_t))) {
                 flecs_script_eval_error(t->v, node,
                     "cannot assign to '%s': index of type %s is not a number",
                     node->name, flecs_errstr(ecs_get_path(world, index_type)));
@@ -106481,6 +106486,7 @@ static int flecs_script_type_assign(
     }
 
     if (type != target_type &&
+        !flecs_expr_number_cast(v->world, type, target_type) &&
         (!flecs_script_type_is_number(v->world, target_type) ||
          !flecs_script_type_is_number(v->world, type)))
     {
@@ -113907,6 +113913,18 @@ bool flecs_expr_is_type_number(
     return info->integer || info->floating_point;
 }
 
+bool flecs_expr_number_cast(
+    const ecs_world_t *world,
+    ecs_entity_t from,
+    ecs_entity_t to)
+{
+    if (flecs_expr_is_type_number(from) && flecs_expr_is_type_number(to)) {
+        return true;
+    }
+    return (flecs_expr_is_type_integer(from) && ecs_has(world, to, EcsEnum)) ||
+        (flecs_expr_is_type_integer(to) && ecs_has(world, from, EcsEnum));
+}
+
 bool flecs_expr_is_type_signed_integer(
     ecs_entity_t type)
 {
@@ -116942,7 +116960,7 @@ static int flecs_expr_mutate_visit_type(
         }
 
         ecs_entity_t value_type = elems[i].value->type;
-        if (is_index && !flecs_expr_is_type_number(value_type)) {
+        if (is_index && !flecs_expr_number_cast(world, value_type, arg_type)) {
             flecs_expr_visit_error(script, node,
                 "index of type '%s' is not a number", flecs_errstr(
                     ecs_get_path(world, value_type)));
@@ -116950,8 +116968,7 @@ static int flecs_expr_mutate_visit_type(
         }
 
         if (value_type != arg_type &&
-            !(flecs_expr_is_type_number(value_type) &&
-                flecs_expr_is_type_number(arg_type)) &&
+            !flecs_expr_number_cast(world, value_type, arg_type) &&
             !(flecs_expr_is_type_collection(world, value_type) &&
                 flecs_expr_is_type_collection(world, arg_type)) &&
             !flecs_type_is_value(world, arg_type))
@@ -117787,8 +117804,14 @@ static int flecs_expr_element_visit_type(
         index_cur = ecs_meta_cursor(world, index_type, NULL);
     }
 
-    if (flecs_expr_visit_type_priv(script, &node->index, &index_cur, desc) ||
-        flecs_expr_cast_to(script, &node->index, index_type))
+    if (flecs_expr_visit_type_priv(script, &node->index, &index_cur, desc)) {
+        goto error;
+    }
+    if (!is_map && !flecs_expr_number_cast(world, node->index->type, index_type)) {
+        flecs_expr_visit_error(script, node, "expected numeric index");
+        goto error;
+    }
+    if (flecs_expr_cast_to(script, &node->index, index_type))
     {
         goto error;
     }
@@ -117825,7 +117848,7 @@ static int flecs_expr_slice_bound_visit_type(
         return -1;
     }
 
-    if (!flecs_expr_is_type_number((*bound)->type)) {
+    if (!flecs_expr_number_cast(script->world, (*bound)->type, ecs_id(ecs_i64_t))) {
         flecs_expr_visit_error(script, node,
             "slice bound of type '%s' is not a number",
             flecs_errstr(ecs_get_path(script->world, (*bound)->type)));

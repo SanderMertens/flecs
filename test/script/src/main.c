@@ -1369,6 +1369,15 @@ void AsyncBlock_disabled_script_creates_no_template_blocks(void);
 void AsyncBlock_disable_script_keeps_other_script_blocks(void);
 void AsyncBlock_delete_disabled_script_cancels_block(void);
 void AsyncBlock_disabled_script_keeps_app_tasks(void);
+void AsyncBlock_assign_element_w_enum_index(void);
+void AsyncBlock_remove_w_enum_index(void);
+void AsyncBlock_assign_enum_to_int_var(void);
+void AsyncBlock_assign_int_to_enum_var(void);
+void AsyncBlock_assign_enum_to_other_enum_var(void);
+void AsyncBlock_assign_float_to_enum_var(void);
+void AsyncBlock_assign_float_var_to_enum_var(void);
+void AsyncBlock_assign_enum_to_float_var(void);
+void AsyncBlock_assign_float_to_bitmask_var(void);
 void AsyncBlock_error_assign_unresolved_entity(void);
 void AsyncBlock_error_await_deleted_event(void);
 void AsyncBlock_assign_non_copyable_component(void);
@@ -5054,6 +5063,7 @@ void CollectionOps_subtract_vectors(void);
 void CollectionOps_slice_vector(void);
 void CollectionOps_slice_array(void);
 void CollectionOps_slice_var_bounds(void);
+void CollectionOps_slice_enum_bounds(void);
 void CollectionOps_slice_w_method(void);
 void CollectionOps_slice_out_of_range(void);
 void CollectionOps_slice_negative(void);
@@ -5141,6 +5151,11 @@ void CollectionOps_push_index_eval_error(void);
 void CollectionOps_to_str(void);
 void CollectionOps_single_elem_initializer_invalid(void);
 void CollectionOps_copy_collection_elem_error(void);
+void CollectionOps_push_number_to_enum_vector(void);
+void CollectionOps_push_enum_to_number_vector(void);
+void CollectionOps_push_float_to_enum_vector(void);
+void CollectionOps_insert_float_to_enum_vector(void);
+void CollectionOps_push_enum_to_float_vector(void);
 void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
 // Testsuite 'Ast'
@@ -10557,6 +10572,42 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "disabled_script_keeps_app_tasks",
         AsyncBlock_disabled_script_keeps_app_tasks
+    },
+    {
+        "assign_element_w_enum_index",
+        AsyncBlock_assign_element_w_enum_index
+    },
+    {
+        "remove_w_enum_index",
+        AsyncBlock_remove_w_enum_index
+    },
+    {
+        "assign_enum_to_int_var",
+        AsyncBlock_assign_enum_to_int_var
+    },
+    {
+        "assign_int_to_enum_var",
+        AsyncBlock_assign_int_to_enum_var
+    },
+    {
+        "assign_enum_to_other_enum_var",
+        AsyncBlock_assign_enum_to_other_enum_var
+    },
+    {
+        "assign_float_to_enum_var",
+        AsyncBlock_assign_float_to_enum_var
+    },
+    {
+        "assign_float_var_to_enum_var",
+        AsyncBlock_assign_float_var_to_enum_var
+    },
+    {
+        "assign_enum_to_float_var",
+        AsyncBlock_assign_enum_to_float_var
+    },
+    {
+        "assign_float_to_bitmask_var",
+        AsyncBlock_assign_float_to_bitmask_var
     },
     {
         "error_assign_unresolved_entity",
@@ -24996,6 +25047,10 @@ bake_test_case CollectionOps_testcases[] = {
         CollectionOps_slice_var_bounds
     },
     {
+        "slice_enum_bounds",
+        CollectionOps_slice_enum_bounds
+    },
+    {
         "slice_w_method",
         CollectionOps_slice_w_method
     },
@@ -25344,6 +25399,26 @@ bake_test_case CollectionOps_testcases[] = {
         CollectionOps_copy_collection_elem_error
     },
     {
+        "push_number_to_enum_vector",
+        CollectionOps_push_number_to_enum_vector
+    },
+    {
+        "push_enum_to_number_vector",
+        CollectionOps_push_enum_to_number_vector
+    },
+    {
+        "push_float_to_enum_vector",
+        CollectionOps_push_float_to_enum_vector
+    },
+    {
+        "insert_float_to_enum_vector",
+        CollectionOps_insert_float_to_enum_vector
+    },
+    {
+        "push_enum_to_float_vector",
+        CollectionOps_push_enum_to_float_vector
+    },
+    {
         "contains_and_sort_type_wo_hooks",
         CollectionOps_contains_and_sort_type_wo_hooks
     }
@@ -25564,7 +25639,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        218,
+        227,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
@@ -25867,7 +25942,7 @@ static bake_test_suite suites[] = {
         "CollectionOps",
         CollectionOps_setup,
         NULL,
-        107,
+        113,
         CollectionOps_testcases,
         1,
         CollectionOps_params
