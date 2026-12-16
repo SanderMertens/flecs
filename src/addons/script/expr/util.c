@@ -572,9 +572,8 @@ int flecs_value_binary(
     if (right->type == ecs_id(ecs_string_t)) {
         char *l = *(char**)left->ptr, *r = *(char**)right->ptr;
         ecs_assert(operator == EcsTokEq || operator == EcsTokNeq, ECS_INTERNAL_ERROR, NULL);
-        *(bool*)out->ptr = l && r
-            ? (operator == EcsTokEq ? !ecs_os_strcmp(l, r) : ecs_os_strcmp(l, r) != 0)
-            : l == r;
+        bool equal = l == r || (l && r && !ecs_os_strcmp(l, r));
+        *(bool*)out->ptr = operator == EcsTokEq ? equal : !equal;
         return 0;
     }
 
