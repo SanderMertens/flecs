@@ -591,28 +591,32 @@ static void flecs_command_script_set(
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
-    (void)argc;
     ecs_world_t *world = ctx->world;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
-    const char *expr = flecs_command_arg(argv, 2, char*);
+    const char *expr = flecs_command_arg(argv, argc - 1, char*);
     ecs_entity_t owner = 0;
     const EcsScript *s = flecs_command_get_owner(ctx, e, id, &owner);
     if (!s) {
         return;
     }
 
-    ecs_value_t value;
-    if (flecs_command_parse_component(ctx, e, id, expr, &value)) {
-        return;
-    }
-
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, e, &src);
-
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
-    int r = ecs_script_edits_set(edits, e, id, value.ptr);
-    ecs_value_fini(world, &value);
+    int r;
+    if (argc == 4) {
+        r = ecs_script_edits_set_member(edits, e, id,
+            flecs_command_arg(argv, 2, char*), expr);
+    } else {
+        ecs_value_t value;
+        if (flecs_command_parse_component(ctx, e, id, expr, &value)) {
+            ecs_script_edits_free(edits);
+            return;
+        }
+        r = ecs_script_edits_set(edits, e, id, value.ptr);
+        ecs_value_fini(world, &value);
+    }
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
     if (!new_code) {
         return;
@@ -624,7 +628,11 @@ static void flecs_command_script_set(
         line = src.line;
     }
 
-    ecs_script_update(world, owner, 0, new_code);
+    if (flecs_script_try_update(world, owner, new_code)) {
+        ecs_os_free(new_code);
+        flecs_command_err(ctx, "failed to edit script");
+        return;
+    }
 
     ecs_vec_t lines;
     ecs_vec_init_t(NULL, &lines, ecs_shell_script_line_t, 0);
@@ -858,6 +866,12 @@ void flecs_command_script_import(
             { "entity", entity_t, false, "Entity, $ for singleton" },
             { "component", id_t, false, "Component" },
             { "member", string_t, true, "Member path" }}, .reactive = true },
+        { "script_set_member", flecs_command_script_set,
+            ecs_id(ecs_shell_script_line_t), "Edit a component member", {
+            { "entity", entity_t, false, "Entity, $ for singleton" },
+            { "component", id_t, false, "Component" },
+            { "member", string_t, false, "Member path" },
+            { "value", string_t, false, "Value" }}},
         { "script_set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
