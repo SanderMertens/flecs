@@ -6,6 +6,7 @@
 #include "../private_api.h"
 #include "query_dsl/query_dsl.h"
 #include "json/json.h"
+#include <math.h>
 
 #ifdef FLECS_HTTP
 #include "http/http.h"
@@ -1048,19 +1049,34 @@ static void flecs_rest_command_reply(
 }
 
 #ifdef FLECS_SCRIPT_ASYNC
+typedef struct {
+    ecs_shell_task_t *task;
+    double deadline;
+} flecs_rest_command_t;
+
 static bool flecs_rest_command_poll(
     const ecs_http_request_t *req,
     ecs_http_reply_t *reply,
     void *ctx)
 {
-    ecs_shell_task_t *task = ctx;
-    if (ecs_shell_task_resume(task) == EcsScriptTaskPending) {
+    flecs_rest_command_t *cmd = ctx;
+    ecs_time_t now = {0};
+    bool expired = cmd->deadline > 0 && ecs_time_measure(&now) >= cmd->deadline;
+    if (expired) {
+        ecs_shell_task_cancel(cmd->task, "shell command timed out");
+    } else if (ecs_shell_task_resume(cmd->task) == EcsScriptTaskPending) {
         return false;
     }
 
     ecs_rest_ctx_t *rest = ecs_http_server_ctx(req->conn->server);
-    flecs_rest_command_reply(rest->world, req, reply, ecs_shell_task_result(task));
-    ecs_shell_task_free(task);
+    flecs_rest_command_reply(rest->world, req, reply,
+        ecs_shell_task_result(cmd->task));
+    if (expired) {
+        reply->code = 408;
+        reply->status = "Request Timeout";
+    }
+    ecs_shell_task_free(cmd->task);
+    ecs_os_free(cmd);
     return true;
 }
 
@@ -1069,7 +1085,9 @@ static void flecs_rest_command_cancel(
     void *ctx)
 {
     (void)req;
-    ecs_shell_task_free(ctx);
+    flecs_rest_command_t *cmd = ctx;
+    ecs_shell_task_free(cmd->task);
+    ecs_os_free(cmd);
 }
 #endif
 
@@ -1093,14 +1111,35 @@ static bool flecs_rest_command_run(
     const char *cmd = req->body ? req->body : "";
 #ifdef FLECS_SCRIPT_ASYNC
     if (req->conn) {
-        ecs_shell_task_t *task = ecs_shell_task_new(world, session, cmd);
-        if (!flecs_rest_command_poll(req, reply, task) &&
-            ecs_http_reply_defer(req, flecs_rest_command_poll,
-                flecs_rest_command_cancel, task))
-        {
-            ecs_shell_task_cancel(task, "cannot defer shell reply");
-            flecs_rest_command_poll(req, reply, task);
+        double deadline = 0;
+        const char *param = ecs_http_get_param(req, "timeout");
+        if (param) {
+            char *end;
+            double timeout = strtod(param, &end);
+            if (*end || !(timeout > 0) || ecs_os_isinf(timeout)) {
+                reply->code = 400;
+                flecs_reply_error(reply, "expected a positive timeout in seconds");
+                return true;
+            }
+            ecs_time_t now = {0};
+            deadline = ecs_time_measure(&now) + timeout;
         }
+
+        ecs_shell_task_t *task = ecs_shell_task_new(world, session, cmd);
+        if (ecs_shell_task_resume(task) == EcsScriptTaskPending) {
+            flecs_rest_command_t *ctx = ecs_os_malloc_t(flecs_rest_command_t);
+            ctx->task = task;
+            ctx->deadline = deadline;
+            if (!ecs_http_reply_defer(req, flecs_rest_command_poll,
+                flecs_rest_command_cancel, ctx))
+            {
+                return true;
+            }
+            ecs_os_free(ctx);
+            ecs_shell_task_cancel(task, "cannot defer shell reply");
+        }
+        flecs_rest_command_reply(world, req, reply, ecs_shell_task_result(task));
+        ecs_shell_task_free(task);
         return true;
     }
 #endif
