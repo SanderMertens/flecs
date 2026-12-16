@@ -1675,6 +1675,7 @@
                 "optional_params_call",
                 "param_brief",
                 "void_return_call",
+                "void_call_statement",
                 "void_return_in_expr",
                 "query_as_bool_arg",
                 "query_in_fn_body",

@@ -108642,6 +108642,47 @@ static int flecs_script_type_node(
     ecs_abort(ECS_INTERNAL_ERROR, "corrupt AST node kind");
 }
 
+static ecs_script_node_t* flecs_script_resolve_paren_statement(
+    ecs_script_type_visitor_t *t,
+    ecs_script_entity_t *entity)
+{
+    if (!entity->kind_w_expr || entity->kind || entity->scope->open) {
+        return &entity->node;
+    }
+
+    ecs_script_node_t **stmts = ecs_vec_first(&entity->scope->stmts);
+    ecs_script_component_t *component = (ecs_script_component_t*)stmts[0];
+    const char *name = component->id.first;
+    flecs_script_symbol_t symbol;
+    if (flecs_script_type_lookup(t, 0, name, FlecsScriptLookupEntity, NULL,
+        &symbol) || !symbol.entity)
+    {
+        return &entity->node;
+    }
+    const EcsScriptFunction *fn = ecs_get(
+        t->v->world, symbol.entity, EcsScriptFunction);
+    if (!fn || fn->return_type || !fn->callback) {
+        return &entity->node;
+    }
+
+    ecs_script_impl_t *impl = t->v->base.script;
+    ecs_parser_t parser = { .script = impl, .pos = entity->node.pos };
+    ecs_expr_function_t *expr = flecs_expr_function(&parser);
+    expr->left = (ecs_expr_node_t*)flecs_expr_identifier(&parser, name);
+    expr->args = (ecs_expr_initializer_t*)component->expr;
+    expr->node.end = entity->node.end;
+    expr->is_stmt = true;
+    component->expr = NULL;
+
+    ecs_script_call_t *call = flecs_calloc_t(&impl->allocator, ecs_script_call_t);
+    call->node = entity->node;
+    call->node.kind = EcsAstCall;
+    call->node.alloc_size = ECS_SIZEOF(ecs_script_call_t);
+    call->expr = &expr->node;
+    flecs_script_visit_free_node(&impl->pub, &entity->node);
+    return &call->node;
+}
+
 int flecs_script_type_scope(
     ecs_script_type_visitor_t *t,
     ecs_script_scope_t *scope,
@@ -108670,6 +108711,10 @@ int flecs_script_type_scope(
     for (i = 0; i < count; i ++) {
         ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
         ecs_script_node_t *node = stmts[i];
+        if (node->kind == EcsAstEntity) {
+            node = flecs_script_resolve_paren_statement(t, (ecs_script_entity_t*)node);
+            stmts[i] = node;
+        }
         v->base.prev = i ? stmts[i - 1] : NULL;
         v->base.next = i + 1 < count ? stmts[i + 1] : NULL;
         ecs_assert(v->base.depth < ECS_SCRIPT_VISIT_MAX_DEPTH,
@@ -118261,7 +118306,8 @@ static int flecs_expr_function_mut_check(
 {
     ecs_script_eval_visitor_t *v = desc ? desc->script_visitor : NULL;
     ecs_script_type_visitor_t *t = v ? v->type_visitor : NULL;
-    if (!t || !t->async_scope) {
+    bool void_statement = node->is_stmt && !node->node.type;
+    if (!t || (!t->async_scope && !void_statement)) {
         flecs_expr_visit_error(script, node,
             "function '%s' modifies state and can only be called from an "
             "async block or a function, not from a lambda",

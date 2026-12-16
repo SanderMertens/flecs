@@ -1638,6 +1638,7 @@ void Function_optional_params_missing_required(void);
 void Function_optional_params_call(void);
 void Function_param_brief(void);
 void Function_void_return_call(void);
+void Function_void_call_statement(void);
 void Function_void_return_in_expr(void);
 void Function_query_as_bool_arg(void);
 void Function_query_in_fn_body(void);
@@ -11919,6 +11920,10 @@ bake_test_case Function_testcases[] = {
     {
         "void_return_call",
         Function_void_return_call
+    },
+    {
+        "void_call_statement",
+        Function_void_call_statement
     },
     {
         "void_return_in_expr",
@@ -27152,7 +27157,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        143,
+        144,
         Function_testcases,
         1,
         Function_params

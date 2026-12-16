@@ -1735,13 +1735,12 @@ void Reconcile_runtime_error_keeps_entities(void) {
 
     ecs_log_set_level(-4);
     test_assert(ecs_script_update(world, s, 0,
-        "using flecs.script\n"
         "a { Position: {10, 20}\n  Foo\n}\n"
         "c { Position: {5, 6} }\n"
-        "core.error(\"failed {a[Position].x}\")\n"
-        "b { Position: {3, 4} }\n") != 0);
+        "b { Position: {ext[Position].x, 4} }\n") != 0);
     ecs_log_set_level(-1);
 
+    test_assert(set_count > 0);
     test_assert(ecs_is_alive(world, a));
     test_assert(ecs_is_alive(world, b));
     test_uint(ecs_lookup(world, "a"), a);
@@ -1760,7 +1759,8 @@ void Reconcile_runtime_error_keeps_entities(void) {
 
     const EcsScript *script = ecs_get(world, s, EcsScript);
     test_assert(script->error != NULL);
-    test_assert(strstr(script->code, "core.error") != NULL);
+    test_assert(strstr(script->error, "does not have component 'Position'") != NULL);
+    test_assert(strstr(script->code, "ext[Position].x") != NULL);
 
     ecs_fini(world);
 }
@@ -1794,11 +1794,13 @@ void Reconcile_runtime_error_then_update(void) {
 
     ecs_log_set_level(-4);
     test_assert(ecs_script_update(world, s, 0,
-        "using flecs.script\n"
         "a { Position: {10, 20}\n  Foo\n}\n"
-        "core.error(\"failed {a[Position].x}\")\n"
-        "b { Position: {3, 4} }\n") != 0);
+        "b { Position: {ext[Position].x, 4} }\n") != 0);
     ecs_log_set_level(-1);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script->error != NULL);
+    test_assert(strstr(script->error, "does not have component 'Position'") != NULL);
 
     test_int(0, ecs_script_update(world, s, 0,
         "a { Position: {7, 8}\n  Foo\n}\n"
@@ -1812,7 +1814,7 @@ void Reconcile_runtime_error_then_update(void) {
     test_int(p->x, 7);
     test_int(p->y, 8);
 
-    const EcsScript *script = ecs_get(world, s, EcsScript);
+    script = ecs_get(world, s, EcsScript);
     test_assert(script->error == NULL);
 
     ecs_set(world, ecs_lookup(world, "ext"), Position, {30, 40});

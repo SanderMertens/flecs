@@ -2571,7 +2571,8 @@ static int flecs_expr_function_mut_check(
 {
     ecs_script_eval_visitor_t *v = desc ? desc->script_visitor : NULL;
     ecs_script_type_visitor_t *t = v ? v->type_visitor : NULL;
-    if (!t || !t->async_scope) {
+    bool void_statement = node->is_stmt && !node->node.type;
+    if (!t || (!t->async_scope && !void_statement)) {
         flecs_expr_visit_error(script, node,
             "function '%s' modifies state and can only be called from an "
             "async block or a function, not from a lambda",
