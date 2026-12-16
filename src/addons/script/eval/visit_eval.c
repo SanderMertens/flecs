@@ -275,6 +275,9 @@ int flecs_script_symbol_lookup(
         return -1;
     }
 
+    if (v) {
+        flecs_script_dependency(v, result);
+    }
     symbol->entity = result;
     if (flecs_script_global_var_get(world, result, NULL).ptr) {
         symbol->kind = FlecsScriptSymbolGlobalVariable;
@@ -456,6 +459,7 @@ ecs_entity_t flecs_script_new_entity(
     ecs_entity_t result = name ? ecs_lookup_path_w_sep(
         v->world, parent, name, NULL, NULL, false) : 0;
     if (result) {
+        flecs_script_dependency(v, result);
         if (v->script_entity && v->script_entity != result &&
             ecs_has(v->world, result, EcsScript) &&
             !ecs_get_target(v->world, result, ecs_id(EcsScript), 0) &&

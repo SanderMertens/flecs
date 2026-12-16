@@ -109,7 +109,7 @@ const char* flecs_script_name_leaf(
     return last;
 }
 
-static int flecs_script_resolve_run(
+int flecs_script_resolve_run(
     ecs_world_t *world,
     ecs_entity_t script)
 {
