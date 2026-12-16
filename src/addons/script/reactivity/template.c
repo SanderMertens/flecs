@@ -877,6 +877,11 @@ static int flecs_script_template_run(
     v->template_entity = template_entity;
     v->body_template = template_entity;
     v->template_instance = instance;
+    ecs_entity_t owner = ecs_get_target(world, instance, ecs_id(EcsScript), 0);
+    if (owner) {
+        v->script_entity = owner;
+        v->script_tag = ecs_pair_t(EcsScript, owner);
+    }
     v->instance_template = template;
     v->symbol_offset = template->symbol_offset;
     v->entity = &instance_state;
