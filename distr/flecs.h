@@ -17681,7 +17681,31 @@ typedef struct ecs_function_ctx_t {
     ecs_entity_t function;    /**< The function entity. */
     ecs_entity_t entity;      /**< "this" entity (for methods and async functions). */
     void *ctx;                /**< User context. */
+    ecs_vec_t *reads;
+    uint64_t input;
 } ecs_function_ctx_t;
+
+FLECS_API
+void ecs_function_read(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t id);
+
+FLECS_API
+void ecs_function_read_has(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t id);
+
+FLECS_API
+void ecs_function_read_children(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent);
+
+FLECS_API
+void ecs_function_read_query(
+    const ecs_function_ctx_t *ctx,
+    const char *expr);
 
 /** Script function callback. */
 typedef void(*ecs_function_callback_t)(
@@ -18304,6 +18328,7 @@ struct ecs_script_function_t {
     ecs_ctx_free_t binding_ctx_free;
     bool is_event;
     bool is_mut;
+    bool reactive;
 };
 
 /** Function component.
@@ -19613,6 +19638,7 @@ typedef struct ecs_function_desc_t {
     void *ctx;
 
     bool is_mut;
+    bool reactive;
 } ecs_function_desc_t;
 
 /** Create new function.

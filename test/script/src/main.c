@@ -3926,8 +3926,23 @@ void Reactivity_template_for_query_anonymous_kept(void);
 void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
+void Reactivity_external_set_on_entity_declared_in_same_script(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_component_value(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_loop(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
+void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
+void Reactivity_query_loop_pair_read_child_created_w_name(void);
+void Reactivity_reactive_function_call(void);
+void Reactivity_reactive_function_read_any_entity(void);
+void Reactivity_reactive_function_read_pair_target_deleted(void);
+void Reactivity_reactive_function_read_has_wildcard(void);
+void Reactivity_dyn_has_reads_same_entity(void);
+void Reactivity_dyn_has_and_value_reads_same_entity(void);
+void Reactivity_dyn_has_read_inherited(void);
 void Reactivity_query_member_value_term(void);
 void Reactivity_query_member_value_term_bound_loop_var(void);
+void Reactivity_function_reads_query(void);
 void Reactivity_for_entity_vector_insert_keeps_items(void);
 void Reactivity_for_entity_vector_reorder_moves_items(void);
 void Reactivity_for_entity_array_reorder_moves_items(void);
@@ -20692,12 +20707,72 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_range_from_var
     },
     {
+        "external_set_on_entity_declared_in_same_script",
+        Reactivity_external_set_on_entity_declared_in_same_script
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_component_value",
+        Reactivity_external_set_on_entity_declared_in_same_script_component_value
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_loop",
+        Reactivity_external_set_on_entity_declared_in_same_script_loop
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_deferred",
+        Reactivity_external_set_on_entity_declared_in_same_script_deferred
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_with_input",
+        Reactivity_external_set_on_entity_declared_in_same_script_with_input
+    },
+    {
+        "external_set_on_entity_declared_in_same_script_self_ref",
+        Reactivity_external_set_on_entity_declared_in_same_script_self_ref
+    },
+    {
+        "query_loop_pair_read_child_created_w_name",
+        Reactivity_query_loop_pair_read_child_created_w_name
+    },
+    {
+        "reactive_function_call",
+        Reactivity_reactive_function_call
+    },
+    {
+        "reactive_function_read_any_entity",
+        Reactivity_reactive_function_read_any_entity
+    },
+    {
+        "reactive_function_read_pair_target_deleted",
+        Reactivity_reactive_function_read_pair_target_deleted
+    },
+    {
+        "reactive_function_read_has_wildcard",
+        Reactivity_reactive_function_read_has_wildcard
+    },
+    {
+        "dyn_has_reads_same_entity",
+        Reactivity_dyn_has_reads_same_entity
+    },
+    {
+        "dyn_has_and_value_reads_same_entity",
+        Reactivity_dyn_has_and_value_reads_same_entity
+    },
+    {
+        "dyn_has_read_inherited",
+        Reactivity_dyn_has_read_inherited
+    },
+    {
         "query_member_value_term",
         Reactivity_query_member_value_term
     },
     {
         "query_member_value_term_bound_loop_var",
         Reactivity_query_member_value_term_bound_loop_var
+    },
+    {
+        "function_reads_query",
+        Reactivity_function_reads_query
     },
     {
         "for_entity_vector_insert_keeps_items",
@@ -25959,7 +26034,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        244,
+        259,
         Reactivity_testcases,
         1,
         Reactivity_params

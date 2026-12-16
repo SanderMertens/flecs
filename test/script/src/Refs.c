@@ -3888,7 +3888,7 @@ void Refs_ref_declared_in_same_script(void) {
         test_assert(foo != 0);
         const Position *p = ecs_get(world, foo, Position);
         test_assert(p != NULL);
-        test_int(p->x, 10);
+        test_int(p->x, 20);
     }
 
     test_assert(e == ecs_lookup(world, "e"));
@@ -3944,7 +3944,7 @@ void Refs_ref_declared_in_same_script_w_fn(void) {
         test_assert(foo != 0);
         const Position *p = ecs_get(world, foo, Position);
         test_assert(p != NULL);
-        test_int(p->x, 10);
+        test_int(p->x, 20);
     }
 
     test_assert(e == ecs_lookup(world, "e"));

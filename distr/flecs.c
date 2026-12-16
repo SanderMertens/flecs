@@ -70552,6 +70552,7 @@ static ecs_entity_t flecs_script_function_init(
     f->ctx = desc->ctx;
     f->is_event = false;
     f->is_mut = desc->is_mut;
+    f->reactive = desc->reactive;
 
     flecs_script_function_parse_args(desc, &f->params);
 
@@ -131836,17 +131837,6 @@ static void flecs_script_ref_eval(
     ecs_script_free(&impl->pub);
 }
 
-static bool flecs_script_ref_is_owned(
-    const ecs_world_t *world,
-    ecs_entity_t script,
-    const ecs_script_ref_t *ref)
-{
-    return ref->entity && ecs_is_alive(world, ref->entity) &&
-        ref->component != ecs_id(EcsScriptMutVar) &&
-        !flecs_script_template_is_mut_type(world, ref->component) &&
-        ecs_has_pair(world, ref->entity, ecs_id(EcsScript), script);
-}
-
 const char* flecs_script_name_leaf(
     const char *name)
 {
@@ -132279,6 +132269,10 @@ static ecs_entity_t flecs_script_create_ref_observer(
     } else {
         desc.query.terms[0].id = ref->component;
         desc.query.terms[0].src.id = ref->entity;
+        if (!ref->entity && !ref->is_has) {
+            desc.events[1] = EcsOnRemove;
+            desc.query.flags |= EcsQueryDontKeepAlive;
+        }
         if (ref->is_has) {
             desc.events[0] = EcsOnAdd;
             if (!ref->is_resolve) {
@@ -132370,14 +132364,6 @@ void flecs_script_observe_refs(
     ecs_vec_t *refs,
     ecs_vec_t *observers)
 {
-    ecs_script_ref_t *array = ecs_vec_first(refs);
-    int32_t i;
-    for (i = ecs_vec_count(refs) - 1; i >= 0; i --) {
-        if (flecs_script_ref_is_owned(world, script, &array[i])) {
-            ecs_vec_remove_t(refs, ecs_script_ref_t, i);
-        }
-    }
-
     flecs_script_ref_observers_clear(world, observers);
     flecs_script_update_ref_observers(world, script, 0, refs, observers);
 }
@@ -132395,6 +132381,59 @@ void flecs_script_record_dyn_ref(
         .input = input,
         .is_has = is_has
     }, true);
+}
+
+void ecs_function_read(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t id)
+{
+    if (ctx->reads && id) {
+        flecs_script_record_dyn_ref(ctx->reads, entity, id, ctx->input, false);
+    }
+}
+
+void ecs_function_read_has(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t entity,
+    ecs_id_t id)
+{
+    if (ctx->reads && id) {
+        flecs_script_record_dyn_ref(ctx->reads, entity, id, ctx->input, true);
+    }
+}
+
+void ecs_function_read_children(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t parent)
+{
+    ecs_function_read(ctx, 0, ecs_pair_t(EcsIdentifier, EcsName));
+    ecs_function_read_has(ctx, 0, ecs_childof(parent ? parent : EcsWildcard));
+}
+
+void ecs_function_read_query(
+    const ecs_function_ctx_t *ctx,
+    const char *expr)
+{
+    if (!ctx->reads || !expr) {
+        return;
+    }
+
+    ecs_query_t *q = ecs_query(ctx->world, { .expr = expr });
+    if (!q) {
+        return;
+    }
+
+    for (int32_t i = 0; i < q->term_count; i ++) {
+        const ecs_term_t *term = &q->terms[i];
+        if (term->flags_ & EcsTermIsMember) {
+            ecs_function_read(ctx, 0,
+                ecs_get_parent(ctx->world, ECS_TERM_REF_ID(&term->first)));
+        } else {
+            ecs_function_read_has(ctx, 0, term->id);
+        }
+    }
+    ecs_query_fini(q);
 }
 
 void flecs_script_update_dyn_observers(
@@ -132429,7 +132468,7 @@ void flecs_script_update_dyn_observers(
             continue;
         }
 
-        if (!ecs_is_alive(world, old_refs[i].entity)) {
+        if (old_refs[i].entity && !ecs_is_alive(world, old_refs[i].entity)) {
             continue;
         }
 
@@ -132440,11 +132479,7 @@ void flecs_script_update_dyn_observers(
     }
 
     for (i = 0; i < new_count; i ++) {
-        if (!ecs_is_alive(world, new_refs[i].entity)) {
-            continue;
-        }
-
-        if (flecs_script_ref_is_owned(world, script, &new_refs[i])) {
+        if (new_refs[i].entity && !ecs_is_alive(world, new_refs[i].entity)) {
             continue;
         }
 
