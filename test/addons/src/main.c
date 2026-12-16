@@ -638,6 +638,9 @@ void Rest_put_component_ctor_illegal(void);
 void Rest_set_twice_releases_server(void);
 void Rest_command_async_sync_request(void);
 void Rest_command_async_resolve(void);
+void Rest_command_async_cancel_on_disconnect(void);
+void Rest_command_async_concurrent_sessions(void);
+void Rest_command_async_server_fini(void);
 void Rest_put_component_size_in_use(void);
 void Rest_request_commands_nested_sync(void);
 void Rest_script_save_file(void);
@@ -3217,6 +3220,18 @@ bake_test_case Rest_testcases[] = {
         Rest_command_async_resolve
     },
     {
+        "command_async_cancel_on_disconnect",
+        Rest_command_async_cancel_on_disconnect
+    },
+    {
+        "command_async_concurrent_sessions",
+        Rest_command_async_concurrent_sessions
+    },
+    {
+        "command_async_server_fini",
+        Rest_command_async_server_fini
+    },
+    {
         "put_component_size_in_use",
         Rest_put_component_size_in_use
     },
@@ -4119,7 +4134,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        187,
+        190,
         Rest_testcases
     },
     {

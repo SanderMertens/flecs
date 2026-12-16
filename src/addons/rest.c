@@ -1047,6 +1047,32 @@ static void flecs_rest_command_reply(
     }
 }
 
+#ifdef FLECS_SCRIPT_ASYNC
+static bool flecs_rest_command_poll(
+    const ecs_http_request_t *req,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    ecs_shell_task_t *task = ctx;
+    if (ecs_shell_task_resume(task) == EcsScriptTaskPending) {
+        return false;
+    }
+
+    ecs_rest_ctx_t *rest = ecs_http_server_ctx(req->conn->server);
+    flecs_rest_command_reply(rest->world, req, reply, ecs_shell_task_result(task));
+    ecs_shell_task_free(task);
+    return true;
+}
+
+static void flecs_rest_command_cancel(
+    const ecs_http_request_t *req,
+    void *ctx)
+{
+    (void)req;
+    ecs_shell_task_free(ctx);
+}
+#endif
+
 static bool flecs_rest_command_run(
     ecs_world_t *world,
     const ecs_http_request_t* req,
@@ -1064,8 +1090,21 @@ static bool flecs_rest_command_run(
         return false;
     }
 
-    ecs_shell_result_t result = ecs_shell_run(
-        world, session, req->body ? req->body : "");
+    const char *cmd = req->body ? req->body : "";
+#ifdef FLECS_SCRIPT_ASYNC
+    if (req->conn) {
+        ecs_shell_task_t *task = ecs_shell_task_new(world, session, cmd);
+        if (!flecs_rest_command_poll(req, reply, task) &&
+            ecs_http_reply_defer(req, flecs_rest_command_poll,
+                flecs_rest_command_cancel, task))
+        {
+            ecs_shell_task_cancel(task, "cannot defer shell reply");
+            flecs_rest_command_poll(req, reply, task);
+        }
+        return true;
+    }
+#endif
+    ecs_shell_result_t result = ecs_shell_run(world, session, cmd);
     flecs_rest_command_reply(world, req, reply, &result);
     ecs_shell_result_fini(world, &result);
     return true;
