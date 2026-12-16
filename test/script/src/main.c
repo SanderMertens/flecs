@@ -1301,6 +1301,7 @@ void AsyncBlock_assign_component_from_entity_var(void);
 void AsyncBlock_assign_component_this(void);
 void AsyncBlock_assign_component_inherited(void);
 void AsyncBlock_assign_component_notifies(void);
+void AsyncBlock_template_async_toggle_removes_if_component(void);
 void AsyncBlock_assign_component_missing(void);
 void AsyncBlock_error_assign_component_unresolved(void);
 void AsyncBlock_next_frame(void);
@@ -10386,6 +10387,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "assign_component_notifies",
         AsyncBlock_assign_component_notifies
+    },
+    {
+        "template_async_toggle_removes_if_component",
+        AsyncBlock_template_async_toggle_removes_if_component
     },
     {
         "assign_component_missing",
@@ -26065,7 +26070,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        229,
+        230,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
