@@ -29,7 +29,6 @@ typedef struct ecs_script_eval_visitor_t {
     ecs_script_vars_t *vars;
     void *type_visitor;
     uint64_t input;
-    uint64_t internal;
     ecs_script_state_t *state;
     ecs_vec_t *run_refs;
     int32_t symbol_offset;
@@ -397,13 +396,34 @@ int flecs_script_value_to_bool(
 bool flecs_script_stmt_support(
     const ecs_script_node_t *node);
 
+#define FlecsScriptDepExtended (UINT64_C(1) << 63)
+
+static inline bool flecs_script_changed(
+    const ecs_script_eval_visitor_t *v,
+    uint64_t deps)
+{
+    if (!deps || !ecs_vec_count(&v->state->changed)) {
+        return false;
+    }
+    const uint64_t *changed = ecs_vec_first(&v->state->changed);
+    while (deps & FlecsScriptDepExtended) {
+        const flecs_script_dep_word_t *word = ecs_vec_get_t(
+            &v->base.script->dep_words, flecs_script_dep_word_t, (int32_t)deps);
+        if (changed[word->index] & word->bits) {
+            return true;
+        }
+        deps = word->next;
+    }
+    return (changed[0] & deps) != 0;
+}
+
 static inline bool flecs_script_eval_force(
     const ecs_script_eval_visitor_t *v,
     const ecs_script_node_t *node,
     bool prev)
 {
     return prev || (node->direct_input & v->input) ||
-        (node->direct_internal & v->internal);
+        flecs_script_changed(v, node->direct_internal);
 }
 
 static inline void flecs_script_const_var_init(

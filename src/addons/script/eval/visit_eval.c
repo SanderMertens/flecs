@@ -1803,7 +1803,8 @@ bool flecs_script_computed_store(
     if (changed) {
         slot->world = v->world;
         ecs_value_set(v->world, &slot->value, ti->component, value);
-        v->internal |= (uint64_t)1 << index;
+        ecs_vec_get_t(&v->state->changed, uint64_t, index / 64)[0] |=
+            UINT64_C(1) << (index % 64);
     }
 
     slot->valid = true;
@@ -2977,7 +2978,7 @@ static bool flecs_script_stmt_run(
 
     return v->force || flecs_script_stmt_support(node) ||
         ((node->input & v->input) != 0) ||
-        ((node->internal & v->internal) != 0);
+        flecs_script_changed(v, node->internal);
 }
 
 static int flecs_script_step_scope(
@@ -3482,7 +3483,6 @@ void flecs_script_eval_begin(
     int32_t visit)
 {
     v->input = input;
-    v->internal = 0;
     v->visit = visit;
     v->scope_slot = -1;
     v->for_slot = -1;

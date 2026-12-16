@@ -3939,6 +3939,9 @@ void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
 void Reactivity_query_loop_pair_read_child_created_w_name(void);
+void Reactivity_template_more_than_64_consts_memoized(void);
+void Reactivity_template_more_than_64_consts_chain(void);
+void Reactivity_more_than_64_consts_memoized(void);
 void Reactivity_reactive_function_call(void);
 void Reactivity_non_reactive_function_call_not_reevaluated(void);
 void Reactivity_reactive_function_call_only_reevaluates_call(void);
@@ -20796,6 +20799,18 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_query_loop_pair_read_child_created_w_name
     },
     {
+        "template_more_than_64_consts_memoized",
+        Reactivity_template_more_than_64_consts_memoized
+    },
+    {
+        "template_more_than_64_consts_chain",
+        Reactivity_template_more_than_64_consts_chain
+    },
+    {
+        "more_than_64_consts_memoized",
+        Reactivity_more_than_64_consts_memoized
+    },
+    {
         "reactive_function_call",
         Reactivity_reactive_function_call
     },
@@ -26219,7 +26234,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        292,
+        295,
         Reactivity_testcases,
         1,
         Reactivity_params

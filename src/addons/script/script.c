@@ -109,6 +109,7 @@ ecs_script_t* flecs_script_new(
     ecs_vec_init_t(NULL, &result->run_refs, ecs_script_ref_t, 0);
     flecs_script_state_init(&result->state);
     ecs_vec_init_t(NULL, &result->regions, ecs_script_region_t, 0);
+    ecs_vec_init_t(NULL, &result->dep_words, flecs_script_dep_word_t, 0);
     ecs_vec_init_t(NULL, &result->unresolved_refs,
         ecs_script_unresolved_ref_t, 0);
     ecs_vec_init_t(NULL, &result->unresolved_component_refs,
@@ -371,6 +372,7 @@ void ecs_script_free(
         ecs_vec_fini_t(NULL, &impl->run_refs, ecs_script_ref_t);
         flecs_script_state_fini(&impl->state);
         ecs_vec_fini_t(NULL, &impl->regions, ecs_script_region_t);
+        ecs_vec_fini_t(NULL, &impl->dep_words, flecs_script_dep_word_t);
         ecs_vec_fini_t(NULL, &impl->unresolved_refs,
             ecs_script_unresolved_ref_t);
         ecs_vec_fini_t(NULL, &impl->unresolved_component_refs,

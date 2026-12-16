@@ -482,8 +482,7 @@ static inline bool flecs_ir_stmt_runs(
     const ecs_script_eval_visitor_t *v = &vm->v;
     return !(op->flags & EcsIrStmtSkip) && (v->force ||
         (op->flags & EcsIrStmtAlways) || (op->imm.u64 & v->input) ||
-        (v->internal && (v->internal &
-            ((const ecs_script_node_t*)op->node)->internal)));
+        flecs_script_changed(v, ((const ecs_script_node_t*)op->node)->internal));
 }
 
 static inline void flecs_ir_stmt_skip(
