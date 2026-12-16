@@ -849,6 +849,7 @@ void Eval_const_w_single_value_for_struct(void);
 void Eval_component_w_single_value_for_vector(void);
 void Eval_const_w_single_value_for_vector(void);
 void Eval_component_and_const_w_single_value_of_type(void);
+void Eval_member_initializer_for_enum_component(void);
 void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void);
 void Eval_multiline_collection_literal_as_right_operand(void);
 void Eval_pair_w_tgt_dollar_var_in_module(void);
@@ -8493,6 +8494,10 @@ bake_test_case Eval_testcases[] = {
     {
         "component_and_const_w_single_value_of_type",
         Eval_component_and_const_w_single_value_of_type
+    },
+    {
+        "member_initializer_for_enum_component",
+        Eval_member_initializer_for_enum_component
     },
     {
         "typed_var_w_newline_in_parens_of_conditional_branch",
@@ -25482,7 +25487,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        898,
+        899,
         Eval_testcases,
         1,
         Eval_params

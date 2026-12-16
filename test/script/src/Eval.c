@@ -27583,6 +27583,27 @@ void Eval_const_w_conditional_value_and_initializer(void) {
     ecs_fini(world);
 }
 
+void Eval_member_initializer_for_enum_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "enum Color(Red, Green)"
+            LINE "e {"
+            LINE "  Color: {x: 10}"
+            LINE "}",
+        .ir = ir_desc.ir
+    });
+    test_assert(s != 0);
+
+    const EcsScript *sc = ecs_get(world, s, EcsScript);
+    test_assert(sc != NULL);
+    test_assert(sc->error != NULL);
+    test_assert(strstr(sc->error, "3:") != NULL);
+
+    ecs_fini(world);
+}
+
 void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void) {
     ecs_world_t *world = ecs_init();
 
