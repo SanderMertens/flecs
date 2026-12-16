@@ -5224,6 +5224,36 @@ void Command_script_insert_in_script(void) {
     ecs_fini(world);
 }
 
+void Command_script_insert_error(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "a {"
+        LINE "  b { }"
+        LINE "}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_log_set_level(-4);
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_insert a \"Missing: {1}\"");
+    ecs_log_set_level(-1);
+    test_assert(ecs_vec_count(&r.errors) != 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_lookup(world, "a.b") != 0);
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "a {"
+        LINE "  b { }"
+        LINE "}");
+
+    ecs_fini(world);
+}
+
 void Command_script_get_member(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
@@ -6097,6 +6127,42 @@ void Command_script_remove_last_singleton(void) {
 
     ecs_entity_t position = ecs_lookup(world, "Position");
     test_assert(ecs_has_id(world, position, position));
+
+    ecs_fini(world);
+}
+
+void Command_script_rename(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "a {}"
+        LINE "b {"
+        LINE "  // The b"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "c {}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_rename b d");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_lookup(world, "b") == 0);
+    test_assert(ecs_lookup(world, "d") != 0);
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "a {}"
+        LINE "d {"
+        LINE "  // The b"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "c {}");
 
     ecs_fini(world);
 }
