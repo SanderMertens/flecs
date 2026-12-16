@@ -4697,6 +4697,11 @@ void Edit_source_entity_id_is_literal(void);
 void Edit_source_entity_id_expr_not_literal(void);
 void Edit_set_member_of_vector_element(void);
 void Edit_set_member_through_value(void);
+void Edit_set_long_value_one_line(void);
+void Edit_set_wraps_long_value(void);
+void Edit_set_wraps_nested_value(void);
+void Edit_set_member_wraps_long_value(void);
+void Edit_set_member_wraps_in_multi_line_value(void);
 void Edit_set_f32_member_shortest(void);
 void Edit_set_member_newline_separated(void);
 void Edit_set_member_newline_separated_positional(void);
@@ -23913,6 +23918,26 @@ bake_test_case Edit_testcases[] = {
         Edit_set_member_through_value
     },
     {
+        "set_long_value_one_line",
+        Edit_set_long_value_one_line
+    },
+    {
+        "set_wraps_long_value",
+        Edit_set_wraps_long_value
+    },
+    {
+        "set_wraps_nested_value",
+        Edit_set_wraps_nested_value
+    },
+    {
+        "set_member_wraps_long_value",
+        Edit_set_member_wraps_long_value
+    },
+    {
+        "set_member_wraps_in_multi_line_value",
+        Edit_set_member_wraps_in_multi_line_value
+    },
+    {
         "set_f32_member_shortest",
         Edit_set_f32_member_shortest
     },
@@ -27130,7 +27155,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        156,
+        161,
         Edit_testcases,
         1,
         Edit_params
