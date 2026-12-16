@@ -46,6 +46,11 @@ typedef struct {
 typedef struct EcsScriptInputState {
     ecs_vec_t waiters;
     EcsScriptMouseEvent last;   /* Last event, with the deltas it was given */
+    ecs_entity_t click_target;
+    double click_time;
+    float click_x, click_y;
+    uint32_t click_mask;
+    int32_t clicks;
     uint32_t pressed_mask;      /* Buttons pressed by the last event */
     uint32_t released_mask;     /* Buttons released by the last event */
     ecs_entity_t pressed;       /* Entity that received the last press */
@@ -392,8 +397,28 @@ ecs_script_event_result_t ecs_script_mouse_event(
         state->pressed = 0;
     }
 
+    e.clicks = 0;
     if (state->pressed_mask) {
         state->pressed = e.target;
+        double now = ecs_get_world_info(world)->world_time_total;
+        float dx = e.screen_x - state->click_x;
+        float dy = e.screen_y - state->click_y;
+        if (e.target != state->click_target ||
+            state->pressed_mask != state->click_mask ||
+            now - state->click_time > 0.5 || dx * dx + dy * dy > 16 ||
+            state->clicks == INT32_MAX)
+        {
+            state->clicks = 0;
+        }
+
+        state->click_time = now;
+        state->click_x = e.screen_x;
+        state->click_y = e.screen_y;
+        state->click_target = e.target;
+        state->click_mask = state->pressed_mask;
+        e.clicks = ++ state->clicks;
+    } else if (state->released_mask & state->click_mask) {
+        e.clicks = state->clicks;
     }
 
     state->last = e;
@@ -741,7 +766,8 @@ void FlecsScriptInputImport(
             { .name = "shift", .type = ecs_id(ecs_bool_t) },
             { .name = "alt", .type = ecs_id(ecs_bool_t) },
             { .name = "meta", .type = ecs_id(ecs_bool_t) },
-            { .name = "id", .type = ecs_id(ecs_u64_t) }
+            { .name = "id", .type = ecs_id(ecs_u64_t) },
+            { .name = "clicks", .type = ecs_id(ecs_i32_t) }
         }
     });
 
