@@ -128,6 +128,9 @@ typedef struct {
     ecs_http_request_t pub;
     char *res;
     int32_t req_len;
+    ecs_http_reply_action_t poll;
+    ecs_http_cancel_action_t cancel;
+    void *ctx;
 } ecs_http_request_impl_t;
 
 typedef struct {
