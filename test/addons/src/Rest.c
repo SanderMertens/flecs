@@ -2747,7 +2747,7 @@ void Rest_set_twice_releases_server(void) {
 
     first->rc ++;
 
-    ecs_set(world, e, EcsRest, { .port = 27791 });
+    ecs_set(world, e, EcsRest, { .port = 27789 });
 
     rest = ecs_get(world, e, EcsRest);
     test_assert(rest != NULL);
