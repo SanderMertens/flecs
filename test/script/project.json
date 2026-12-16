@@ -3349,6 +3349,12 @@
                 "include_managed_creates_script_entity",
                 "include_managed_skips_existing",
                 "include_managed_nested",
+                "include_managed_unloaded_when_no_longer_included",
+                "include_managed_nested_unloaded_when_no_longer_included",
+                "include_managed_removed_include_of_two",
+                "include_managed_shared_kept_while_included",
+                "include_managed_loaded_directly_kept",
+                "include_managed_released_last_first",
                 "include_inline_does_not_create_script_entity",
                 "include_rejects_absolute_unix_path",
                 "include_rejects_windows_drive_letter",
@@ -3409,6 +3415,8 @@
                 "include_template_waits_for_component_on_entity",
                 "include_waits_for_component_on_entity",
                 "include_error_not_masked_by_forward_ref",
+                "include_managed_unloaded_when_includer_deleted",
+                "include_managed_shared_kept_while_other_includer_alive",
                 "include_managed_invalid_entity_path_fails",
                 "include_managed_builtin_scope_fails"
             ]

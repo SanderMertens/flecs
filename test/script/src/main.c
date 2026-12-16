@@ -3267,6 +3267,12 @@ void Include_include_nested(void);
 void Include_include_managed_creates_script_entity(void);
 void Include_include_managed_skips_existing(void);
 void Include_include_managed_nested(void);
+void Include_include_managed_unloaded_when_no_longer_included(void);
+void Include_include_managed_nested_unloaded_when_no_longer_included(void);
+void Include_include_managed_removed_include_of_two(void);
+void Include_include_managed_shared_kept_while_included(void);
+void Include_include_managed_loaded_directly_kept(void);
+void Include_include_managed_released_last_first(void);
 void Include_include_inline_does_not_create_script_entity(void);
 void Include_include_rejects_absolute_unix_path(void);
 void Include_include_rejects_windows_drive_letter(void);
@@ -3327,6 +3333,8 @@ void Include_include_managed_same_relative_path_different_dir(void);
 void Include_include_template_waits_for_component_on_entity(void);
 void Include_include_waits_for_component_on_entity(void);
 void Include_include_error_not_masked_by_forward_ref(void);
+void Include_include_managed_unloaded_when_includer_deleted(void);
+void Include_include_managed_shared_kept_while_other_includer_alive(void);
 void Include_include_managed_invalid_entity_path_fails(void);
 void Include_include_managed_builtin_scope_fails(void);
 
@@ -18235,6 +18243,30 @@ bake_test_case Include_testcases[] = {
         Include_include_managed_nested
     },
     {
+        "include_managed_unloaded_when_no_longer_included",
+        Include_include_managed_unloaded_when_no_longer_included
+    },
+    {
+        "include_managed_nested_unloaded_when_no_longer_included",
+        Include_include_managed_nested_unloaded_when_no_longer_included
+    },
+    {
+        "include_managed_removed_include_of_two",
+        Include_include_managed_removed_include_of_two
+    },
+    {
+        "include_managed_shared_kept_while_included",
+        Include_include_managed_shared_kept_while_included
+    },
+    {
+        "include_managed_loaded_directly_kept",
+        Include_include_managed_loaded_directly_kept
+    },
+    {
+        "include_managed_released_last_first",
+        Include_include_managed_released_last_first
+    },
+    {
         "include_inline_does_not_create_script_entity",
         Include_include_inline_does_not_create_script_entity
     },
@@ -18473,6 +18505,14 @@ bake_test_case Include_testcases[] = {
     {
         "include_error_not_masked_by_forward_ref",
         Include_include_error_not_masked_by_forward_ref
+    },
+    {
+        "include_managed_unloaded_when_includer_deleted",
+        Include_include_managed_unloaded_when_includer_deleted
+    },
+    {
+        "include_managed_shared_kept_while_other_includer_alive",
+        Include_include_managed_shared_kept_while_other_includer_alive
     },
     {
         "include_managed_invalid_entity_path_fails",
@@ -26638,7 +26678,7 @@ static bake_test_suite suites[] = {
         "Include",
         Include_setup,
         NULL,
-        72,
+        80,
         Include_testcases,
         1,
         Include_params

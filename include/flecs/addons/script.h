@@ -142,6 +142,9 @@ typedef struct EcsScript {
      * the code of the script appends the replaced code. See ecs_script_undo(). */
     ecs_vec_t undo;
     ecs_script_t *last_good;
+    ecs_vec_t includes;
+    int32_t include_count;
+    bool included;
 } EcsScript;
 
 /** Maximum number of versions kept in the undo history of a script. */

@@ -83,6 +83,27 @@ static void flecs_script_include_failed(
     ecs_vec_append_t(NULL, &impl->failed_includes, ecs_entity_t)[0] = include;
 }
 
+static void flecs_script_include_acquire(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t child,
+    bool loaded)
+{
+    if (child == v->script_entity) {
+        return;
+    }
+    ecs_vec_t *includes = &v->base.script->includes;
+    ecs_entity_t *ids = ecs_vec_first(includes);
+    for (int32_t i = 0; i < ecs_vec_count(includes); i ++) {
+        if (ids[i] == child) {
+            return;
+        }
+    }
+    EcsScript *s = ecs_get_mut(v->world, child, EcsScript);
+    s->include_count ++;
+    s->included |= loaded;
+    ecs_vec_append_t(NULL, includes, ecs_entity_t)[0] = child;
+}
+
 static int flecs_script_include_node(
     ecs_script_eval_visitor_t *v,
     ecs_script_include_t *node)
@@ -148,6 +169,7 @@ static int flecs_script_include_node(
         }
 
         if (existing_script && !existing_script->error) {
+            flecs_script_include_acquire(v, existing, false);
             ecs_os_free(entity_path);
             goto done;
         }
@@ -197,6 +219,7 @@ static int flecs_script_include_node(
             goto done;
         }
 
+        flecs_script_include_acquire(v, e, !existing);
         const EcsScript *sc = ecs_get(v->world, e, EcsScript);
         if (sc && sc->error) {
             flecs_script_include_failed(v->base.script, e);
