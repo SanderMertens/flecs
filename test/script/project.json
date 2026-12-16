@@ -2029,6 +2029,7 @@
                 "modified_from_stage",
                 "typed_mut_single_line",
                 "typed_mut_w_semicolon",
+                "export_mut_script_struct_update",
                 "delete_global_var_read_by_async"
             ]
         }, {
@@ -4055,6 +4056,10 @@
                 "external_set_on_entity_declared_in_same_script_with_input",
                 "external_set_on_entity_declared_in_same_script_self_ref",
                 "for_var_change_skips_unrelated_dependents",
+                "script_update_keeps_export_mut_value",
+                "script_update_keeps_export_mut_value_used_in_same_script",
+                "script_update_w_changed_initializer_resets_export_mut_value",
+                "script_update_w_changed_type_resets_export_mut_value",
                 "for_swap_reorders_named_children",
                 "for_swap_reorders_anonymous_children",
                 "for_swap_reorders_w_static_siblings",
@@ -4109,6 +4114,7 @@
                 "function_reads_query",
                 "query_loop_read_component_set_later",
                 "template_prop_has_component_added_later",
+                "script_reload_keeps_export_mut_value",
                 "for_entity_vector_insert_keeps_items",
                 "for_entity_vector_reorder_moves_items",
                 "for_entity_array_reorder_moves_items",

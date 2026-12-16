@@ -216,6 +216,10 @@ bool flecs_script_diff_write(
     const void *value,
     const ecs_script_component_t *node);
 
+ecs_entity_t flecs_script_diff_mut(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_var_node_t *node);
+
 int flecs_script_update(
     ecs_world_t *world,
     ecs_entity_t e,
