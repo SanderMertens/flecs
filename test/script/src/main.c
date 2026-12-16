@@ -4712,6 +4712,9 @@ void EditTemplate_delete_body_entity_recorded_before_delete(void);
 void EditTemplate_clear_delete_body_entity(void);
 void EditTemplate_clear_set_body_entity(void);
 void EditTemplate_apply_update_delete_body_entity_recorded_before_delete(void);
+void EditTemplate_source_template(void);
+void EditTemplate_source_template_other_script(void);
+void EditTemplate_entity_owner_template(void);
 
 // Testsuite 'Reload'
 void Reload_setup(void);
@@ -4843,6 +4846,7 @@ void Command_script_read_not_a_script(void);
 void Command_script_grep(void);
 void Command_script_where(void);
 void Command_script_where_not_declared(void);
+void Command_script_where_template(void);
 void Command_script_errors(void);
 void Command_script_replace(void);
 void Command_script_replace_not_found(void);
@@ -23828,6 +23832,18 @@ bake_test_case EditTemplate_testcases[] = {
     {
         "apply_update_delete_body_entity_recorded_before_delete",
         EditTemplate_apply_update_delete_body_entity_recorded_before_delete
+    },
+    {
+        "source_template",
+        EditTemplate_source_template
+    },
+    {
+        "source_template_other_script",
+        EditTemplate_source_template_other_script
+    },
+    {
+        "entity_owner_template",
+        EditTemplate_entity_owner_template
     }
 };
 
@@ -24334,6 +24350,10 @@ bake_test_case Command_testcases[] = {
     {
         "script_where_not_declared",
         Command_script_where_not_declared
+    },
+    {
+        "script_where_template",
+        Command_script_where_template
     },
     {
         "script_errors",
@@ -26469,7 +26489,7 @@ static bake_test_suite suites[] = {
         "EditTemplate",
         EditTemplate_setup,
         NULL,
-        38,
+        41,
         EditTemplate_testcases,
         1,
         EditTemplate_params
@@ -26485,7 +26505,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        171,
+        172,
         Command_testcases
     },
     {
