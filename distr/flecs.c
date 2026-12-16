@@ -72894,6 +72894,13 @@ static const char* flecs_script_parse_var(
 
                 Expr(
                     var->expr = EXPR;
+                    LookAhead(
+                        case ')':
+                        case ']':
+                        case ',':
+                        case ':':
+                            Error("expected newline");
+                    )
                     EndOfRule;
                 )
             }
