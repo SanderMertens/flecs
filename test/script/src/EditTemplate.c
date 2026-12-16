@@ -2327,3 +2327,95 @@ void EditTemplate_apply_update_delete_body_entity_recorded_before_delete(void) {
 
     ecs_fini(world);
 }
+
+void EditTemplate_source_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "template Tree {"
+    LINE "  trunk {"
+    LINE "    Position: {0, 1}"
+    LINE "  }"
+    LINE "}"
+    LINE ""
+    LINE "Tree t1()";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t tree = ecs_lookup(world, "Tree");
+    test_assert(tree != 0);
+
+    ecs_script_source_t src = {0};
+    test_bool(true, ecs_script_entity_source(script, tree, &src));
+    test_uint(0, src.template_);
+    test_bool(true, src.has_scope);
+    test_int(1, src.line);
+    test_int(1, src.column);
+
+    char *span = ecs_os_malloc(src.length + 1);
+    ecs_os_memcpy(span, &script->code[src.offset], src.length);
+    span[src.length] = '\0';
+    test_str(span, "template Tree {\n  trunk {\n    Position: {0, 1}\n  }\n}");
+    ecs_os_free(span);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void EditTemplate_source_template_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_t *script = ecs_script_parse(world, "test", HEAD "template Tree {"
+            LINE "  trunk {}"
+            LINE "}", &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_t *other = ecs_script_parse(world, "test", "Tree t1()", &ir_desc, NULL);
+    test_assert(other != NULL);
+    test_int(0, ecs_script_eval(other, &ir_desc, NULL));
+
+    ecs_entity_t tree = ecs_lookup(world, "Tree");
+    test_assert(tree != 0);
+
+    test_bool(true, ecs_script_entity_source(script, tree, NULL));
+    test_bool(false, ecs_script_entity_source(other, tree, NULL));
+
+    ecs_script_free(other);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void EditTemplate_entity_owner_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled, .code =
+        HEAD "template Tree {"
+        LINE "  trunk {}"
+        LINE "}"
+        LINE ""
+        LINE "Tree t1()"
+    });
+
+    test_assert(s != 0);
+
+    ecs_entity_t other = ecs_script(world, { .ir = ir_enabled, .code = "Tree t2()" });
+    test_assert(other != 0);
+
+    test_uint(s, ecs_script_entity_owner(world, ecs_lookup(world, "Tree")));
+    test_uint(other, ecs_script_entity_owner(world, ecs_lookup(world, "t2")));
+
+    ecs_fini(world);
+}

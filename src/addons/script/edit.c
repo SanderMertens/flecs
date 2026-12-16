@@ -347,7 +347,24 @@ bool ecs_script_entity_source(
     ecs_script_entity_t *node = flecs_script_edit_find_w_template(
         impl, entity, &template_entity);
     if (!node) {
-        return false;
+        if (!entity || !ecs_is_alive(script->world, entity)) {
+            return false;
+        }
+        const EcsScript *sc = ecs_get(script->world, entity, EcsScript);
+        if (!sc || sc->script != script || !sc->template_) {
+            return false;
+        }
+
+        if (source) {
+            const ecs_script_node_t *decl = &sc->template_->node->node;
+            source->offset = flecs_ito(int32_t, decl->pos - script->code);
+            source->length = flecs_ito(int32_t, decl->end - decl->pos);
+            source->has_scope = true;
+            source->template_ = 0;
+            flecs_script_pos_to_line_col(impl, decl->pos,
+                &source->line, &source->column);
+        }
+        return true;
     }
 
     if (source) {
@@ -398,6 +415,11 @@ ecs_entity_t ecs_script_entity_owner(
     const ecs_world_t *world = ecs_get_world(stage);
     if (!entity || !ecs_is_alive(world, entity)) {
         return 0;
+    }
+
+    const EcsScript *decl = ecs_get(world, entity, EcsScript);
+    if (decl && decl->template_ && decl->script) {
+        return flecs_script_impl(decl->script)->entity;
     }
 
     bool in_template_body = false;
