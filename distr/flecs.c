@@ -73828,12 +73828,16 @@ void flecs_script_report_error(
         return;
     }
 
+    bool changed = failed || ecs_get(world, e, EcsScript)->error;
     EcsScript *s = flecs_script_set_error(world, e, failed ? error : NULL,
         failed ? "failed to evaluate script" : NULL);
     if (failed) {
         flecs_log_uncaptured(-3, "%s: %s", name ? name : "script", s->error);
     } else {
         ecs_os_free(error);
+    }
+    if (changed) {
+        ecs_modified(world, e, EcsScript);
     }
 }
 

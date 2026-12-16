@@ -4838,5 +4838,92 @@ void Command_emit_wildcard_event(void) {
     ecs_fini(world);
 }
 
+static int32_t command_script_set_count = 0;
+
+static void command_on_script_set(ecs_iter_t *it) {
+    command_script_set_count += it->count;
+}
+
+void Command_script_update_emits_on_set(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "a {}"
+    });
+    test_assert(s != 0);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(EcsScript) }},
+        .events = { EcsOnSet },
+        .callback = command_on_script_set
+    });
+
+    command_script_set_count = 0;
+    test_int(ecs_script_update(world, s, 0, "b {}"), 0);
+    test_int(command_script_set_count, 1);
+    test_str(ecs_get(world, s, EcsScript)->code, "b {}");
+
+    test_assert(ecs_script_update(world, s, 0, "b { Foo }") != 0);
+    test_int(command_script_set_count, 2);
+    test_assert(ecs_get(world, s, EcsScript)->error != NULL);
+
+    test_int(ecs_script_update(world, s, 0, "c {}"), 0);
+    test_int(command_script_set_count, 3);
+    test_assert(ecs_get(world, s, EcsScript)->error == NULL);
+
+    ecs_fini(world);
+}
+
+void Command_script_reeval_error_emits_on_set(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+            HEAD "const list: f32[] = [10, 20]"
+            LINE "out { Mass: {list[src[Mass].value]} }"
+    });
+    test_assert(s != 0);
+    test_assert(ecs_get(world, s, EcsScript)->error == NULL);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(EcsScript) }},
+        .events = { EcsOnSet },
+        .callback = command_on_script_set
+    });
+
+    command_script_set_count = 0;
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){0});
+    test_int(command_script_set_count, 0);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){5});
+    test_int(command_script_set_count, 1);
+    test_assert(ecs_get(world, s, EcsScript)->error != NULL);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){1});
+    test_int(command_script_set_count, 2);
+    test_assert(ecs_get(world, s, EcsScript)->error == NULL);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){0});
+    test_int(command_script_set_count, 2);
+
+    ecs_fini(world);
+}
+
 
 
