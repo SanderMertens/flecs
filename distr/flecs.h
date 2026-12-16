@@ -17350,7 +17350,7 @@ typedef struct ecs_shell_grep_match_t {
     char *text;              /**< Text that matched (name, id or value). */
 } ecs_shell_grep_match_t;
 
-/** Script, returned by scripts. */
+/** Script, returned by script.list. */
 typedef struct ecs_shell_script_info_t {
     ecs_entity_t script;     /**< Script entity. */
     char *filename;          /**< Filename, NULL if not loaded from a file. */
@@ -17365,14 +17365,14 @@ typedef struct ecs_shell_script_line_t {
     char *text;              /**< Text of the line. */
 } ecs_shell_script_line_t;
 
-/** Match returned by script_grep. */
+/** Match returned by script.grep. */
 typedef struct ecs_shell_script_match_t {
     ecs_entity_t script;     /**< Script entity. */
     int32_t line;            /**< Line number (1 based). */
     char *text;              /**< Text of the line. */
 } ecs_shell_script_match_t;
 
-/** Location of an entity statement, returned by script_where. */
+/** Location of an entity statement, returned by script.where. */
 typedef struct ecs_shell_script_location_t {
     ecs_entity_t script;     /**< Script that declares the entity. */
     int32_t line;            /**< Line of the statement (1 based). */
@@ -17381,14 +17381,14 @@ typedef struct ecs_shell_script_location_t {
     char *statement;         /**< First line of the statement. */
 } ecs_shell_script_location_t;
 
-/** Script error, returned by script_errors. */
+/** Script error, returned by script.errors. */
 typedef struct ecs_shell_script_error_t {
     ecs_entity_t script;     /**< Script entity. */
     char *error;             /**< Error message. */
 } ecs_shell_script_error_t;
 
 #ifdef FLECS_SCRIPT_INPUT
-/** Pointer state, returned by pointer. */
+/** Pointer state, returned by input.pointer. */
 typedef struct ecs_shell_pointer_state_t {
     EcsScriptMouseEvent event; /**< Last mouse event. */
     ecs_entity_t pressed;    /**< Entity pressed by held buttons, 0 if none. */

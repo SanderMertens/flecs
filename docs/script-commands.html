@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Script commands · Flecs</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #10131b; color: #f4f6ff; font: 16px/1.55 system-ui, sans-serif }
+main { width: min(1100px, 92%); margin: 4rem auto }
+header { max-width: 780px }
+strong { color: #8de6cc; font: bold 14px monospace; letter-spacing: .12em }
+h1 { font-size: clamp(2.3rem, 6vw, 4rem); letter-spacing: -.05em; margin: .15em 0; line-height: 1.2 }
+p { color: #bcc5db; margin: .6rem 0 }
+code { font: .92em/1.6 ui-monospace, monospace; color: #aabaff; overflow-wrap: anywhere }
+form { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin: 2rem 0 1rem }
+input, select { background: #1c2231; color: inherit; border: 1px solid #414b63; font: inherit; border-radius: 8px; padding: .8em }
+input { flex: 1 1 16rem; min-width: 0 }
+input::placeholder { color: #a5b0cb }
+output { color: #8de6cc; font: 14px monospace; min-width: 9em; text-align: right }
+h2 { margin: 2em 0 .5em; font-size: 1.35rem; letter-spacing: -.025em }
+article { display: grid; grid-template-columns: 31% 36% 1fr; gap: 1rem; padding: 1.1rem; background: #171c28; border-bottom: 1px solid #30374a; align-items: baseline; font-size: .95rem }
+article:first-of-type { border-radius: 10px 10px 0 0 }
+article:last-of-type { border-radius: 0 0 10px 10px }
+article:hover, article:target { background: #21293c }
+article code:first-child { color: #bac3d8 }
+article code:last-child { color: #8de6cc; white-space: pre-wrap }
+article code:last-child::before { content: '› '; color: #78849e }
+a { color: #afbcff; font-weight: bold; font-size: 1.12em; text-decoration: none }
+a:hover { text-decoration: underline }
+[hidden] { display: none }
+@media(max-width: 800px) {
+  main { margin: 2rem auto }
+  article { grid-template-columns: 100%; gap: .4rem }
+  output { text-align: left }
+}
+@media print {
+  form { display: none }
+  article { break-inside: avoid }
+  * { color: black !important; background: white !important }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<strong>FLECS / SHELL REFERENCE</strong>
+<h1>Script commands</h1>
+<p>These built-ins require <code>FLECS_SCRIPT_SHELL</code>. Run <code>help</code> to see what your application provides, including custom commands.</p>
+<p>Separate arguments with spaces. Brackets mark optional arguments. Examples appear in green and assume the named entities and components exist. Chain commands with a semicolon, as in <code>cd game; ls; cat player</code>.</p>
+</header>
+<form hidden>
+<input type="search" aria-label="Search commands" placeholder="Search commands, descriptions and examples">
+<select aria-label="Module">
+<option value="">All modules</option>
+<option value="core">Core</option>
+<option value="script">Script</option>
+<option value="input">Input</option>
+</select>
+<output></output>
+</form>
+<p id="empty" hidden>No matches. Try another search or select all modules.</p>
+<section id="core">
+<h2>Core</h2>
+<p>Scopes default to the current session scope for listing and searching. Use <code>$</code> for a singleton in component commands.</p>
+<article id="help"><code><a href="#help">help</a> [command]</code><span>List commands or describe one command.</span><code>help set</code></article>
+<article id="ls"><code><a href="#ls">ls</a> [scope]</code><span>List direct children of a scope.</span><code>ls game</code></article>
+<article id="tree"><code><a href="#tree">tree</a> [scope]</code><span>List descendants in preorder.</span><code>tree game</code></article>
+<article id="cat"><code><a href="#cat">cat</a> entity</code><span>Show an entity’s ID, components, values and tags.</span><code>cat player</code></article>
+<article id="schema"><code><a href="#schema">schema</a> component</code><span>Show a type definition as Flecs Script.</span><code>schema Position</code></article>
+<article id="schema_value"><code><a href="#schema_value">schema_value</a> component</code><span>Show a type’s default value.</span><code>schema_value Position</code></article>
+<article id="cd"><code><a href="#cd">cd</a> [scope]</code><span>Change scope. Omit the scope to return to the root.</span><code>cd game</code></article>
+<article id="pwd"><code><a href="#pwd">pwd</a></code><span>Show the current scope.</span><code>pwd</code></article>
+<article id="clear"><code><a href="#clear">clear</a></code><span>Clear session history.</span><code>clear</code></article>
+<article id="get"><code><a href="#get">get</a> entity component</code><span>Read a component value.</span><code>get player Position</code></article>
+<article id="set"><code><a href="#set">set</a> entity component value</code><span>Set a component. Partial values preserve unspecified members.</span><code>set player Position {x: 10}</code></article>
+<article id="modified"><code><a href="#modified">modified</a> entity component</code><span>Notify observers that a component changed.</span><code>modified player Position</code></article>
+<article id="emit"><code><a href="#emit">emit</a> entity event [value]</code><span>Send an event with an optional typed value.</span><code>emit player Jump</code></article>
+<article id="add"><code><a href="#add">add</a> entity component</code><span>Add a component, tag or pair.</span><code>add player Active</code></article>
+<article id="rm"><code><a href="#rm">rm</a> entity [component]</code><span>Remove a component, tag or pair. Omitting it deletes the entity.</span><code>rm player Active</code></article>
+<article id="new"><code><a href="#new">new</a> [name]</code><span>Create an entity in the current scope.</span><code>new player</code></article>
+<article id="mv"><code><a href="#mv">mv</a> entity path</code><span>Move or rename an entity using its new full path.</span><code>mv player game.hero</code></article>
+<article id="man"><code><a href="#man">man</a> entity</code><span>Show the entity’s flecs.doc documentation.</span><code>man Position</code></article>
+<article id="eval"><code><a href="#eval">eval</a> expr</code><span>Evaluate an expression.</span><code>eval player[Position].x * 2</code></article>
+<article id="query"><code><a href="#query">query</a> expr</code><span>Run a query.</span><code>query "Position, Active"</code></article>
+<article id="quit"><code><a href="#quit">quit</a></code><span>Quit the application.</span><code>quit</code></article>
+<article id="find"><code><a href="#find">find</a> text</code><span>Find descendants by part of their name.</span><code>find play</code></article>
+<article id="grep"><code><a href="#grep">grep</a> text [scope]</code><span>Search descendant names, component names and values.</span><code>grep Position game</code></article>
+<article id="grep_i"><code><a href="#grep_i">grep_i</a> text [scope]</code><span>Run a case-insensitive grep.</span><code>grep_i position</code></article>
+</section>
+<section id="script">
+<h2>Script</h2>
+<p>These commands work with script source and the entities it declares. Use <code>script.diff</code> to review edits before saving.</p>
+<article id="script.list"><code><a href="#script.list">script.list</a> [scope]</code><span>List scripts under a scope.</span><code>script.list game</code></article>
+<article id="script.read"><code><a href="#script.read">script.read</a> script</code><span>Show the script’s source lines.</span><code>script.read scene</code></article>
+<article id="script.grep"><code><a href="#script.grep">script.grep</a> text [script]</code><span>Search source lines in one script or all scripts in scope.</span><code>script.grep Position scene</code></article>
+<article id="script.where"><code><a href="#script.where">script.where</a> entity</code><span>Locate the statement that declares an entity.</span><code>script.where player</code></article>
+<article id="script.errors"><code><a href="#script.errors">script.errors</a></code><span>List scripts with errors.</span><code>script.errors</code></article>
+<article id="script.replace"><code><a href="#script.replace">script.replace</a> script old new</code><span>Replace text that occurs exactly once and return changed lines.</span><code>script.replace scene player hero</code></article>
+<article id="script.replace_all"><code><a href="#script.replace_all">script.replace_all</a> script old new</code><span>Replace every occurrence and return changed lines.</span><code>script.replace_all scene Blue Red</code></article>
+<article id="script.write"><code><a href="#script.write">script.write</a> script code</code><span>Replace the entire source or create a script.</span><code>script.write scene "player {}"</code></article>
+<article id="script.patch"><code><a href="#script.patch">script.patch</a> script patch</code><span>Apply a unified diff and return patched lines. An @@ anchor can replace line numbers.</span><code>script.patch scene "@@ -1,1 +1,1 @@\n-player {}\n+hero {}\n"</code></article>
+<article id="script.get"><code><a href="#script.get">script.get</a> entity component [member]</code><span>Read a component or member expression from source.</span><code>script.get player Position x</code></article>
+<article id="script.set_member"><code><a href="#script.set_member">script.set_member</a> entity component member value</code><span>Edit a member by path in source.</span><code>script.set_member player Position x 5</code></article>
+<article id="script.insert"><code><a href="#script.insert">script.insert</a> entity code</code><span>Insert statements into a script or entity.</span><code>script.insert player "Active"</code></article>
+<article id="script.rename"><code><a href="#script.rename">script.rename</a> entity name</code><span>Rename an entity declaration.</span><code>script.rename player hero</code></article>
+<article id="script.check"><code><a href="#script.check">script.check</a> script code</code><span>Check the syntax of proposed code.</span><code>script.check scene "player {}"</code></article>
+<article id="script.clear"><code><a href="#script.clear">script.clear</a> script</code><span>Clear entities created by the script.</span><code>script.clear scene</code></article>
+<article id="script.reset"><code><a href="#script.reset">script.reset</a> script</code><span>Recreate entities from the current source.</span><code>script.reset scene</code></article>
+<article id="script.disk_changed"><code><a href="#script.disk_changed">script.disk_changed</a> script</code><span>Check whether the file changed on disk.</span><code>script.disk_changed scene</code></article>
+<article id="script.set"><code><a href="#script.set">script.set</a> entity component value</code><span>Set a component in the declaring script.</span><code>script.set player Position {1, 2}</code></article>
+<article id="script.remove"><code><a href="#script.remove">script.remove</a> entity component</code><span>Remove a component from the declaring script.</span><code>script.remove player Position</code></article>
+<article id="script.delete"><code><a href="#script.delete">script.delete</a> entity</code><span>Delete an entity from the declaring script.</span><code>script.delete player</code></article>
+<article id="script.sync"><code><a href="#script.sync">script.sync</a> script</code><span>Update source with current component values.</span><code>script.sync scene</code></article>
+<article id="script.diff"><code><a href="#script.diff">script.diff</a> script</code><span>Show changes since the last load or save.</span><code>script.diff scene</code></article>
+<article id="script.save"><code><a href="#script.save">script.save</a> script [filename]</code><span>Save to the specified file or the script’s current file.</span><code>script.save scene scene.flecs</code></article>
+<article id="script.reload"><code><a href="#script.reload">script.reload</a> script</code><span>Reload source from disk.</span><code>script.reload scene</code></article>
+<article id="script.undo"><code><a href="#script.undo">script.undo</a> script</code><span>Undo the last source change.</span><code>script.undo scene</code></article>
+</section>
+<section id="input">
+<h2>Input</h2>
+<p>Requires <code>FLECS_SCRIPT_INPUT</code>. Buttons are left (default), middle or right. Keys and buttons accept ctrl+, shift+, alt+ and meta+ modifiers.</p>
+<article id="input.focus"><code><a href="#input.focus">input.focus</a> [entity]</code><span>Show or set focus. Use 0 to clear it.</span><code>input.focus field</code></article>
+<article id="input.blur"><code><a href="#input.blur">input.blur</a></code><span>Clear focus.</span><code>input.blur</code></article>
+<article id="input.pointer"><code><a href="#input.pointer">input.pointer</a></code><span>Show the last mouse event and pressed entity.</span><code>input.pointer</code></article>
+<article id="input.move"><code><a href="#input.move">input.move</a> entity [x] [y]</code><span>Move to local coordinates while keeping buttons held.</span><code>input.move panel 10 20</code></article>
+<article id="input.move_by"><code><a href="#input.move_by">input.move_by</a> dx dy</code><span>Move by an offset. Held buttons cause a drag.</span><code>input.move_by 10 5</code></article>
+<article id="input.press"><code><a href="#input.press">input.press</a> entity [button]</code><span>Press a mouse button.</span><code>input.press panel right</code></article>
+<article id="input.release"><code><a href="#input.release">input.release</a> [entity]</code><span>Release held buttons over an entity or the current target.</span><code>input.release panel</code></article>
+<article id="input.click"><code><a href="#input.click">input.click</a> entity [button]</code><span>Click an entity.</span><code>input.click panel ctrl+right</code></article>
+<article id="input.drag"><code><a href="#input.drag">input.drag</a> entity dx dy [button]</code><span>Press, move by an offset and release.</span><code>input.drag panel 10 0</code></article>
+<article id="input.key"><code><a href="#input.key">input.key</a> key</code><span>Press and release a key.</span><code>input.key Enter</code></article>
+<article id="input.key_down"><code><a href="#input.key_down">input.key_down</a> key</code><span>Press a key.</span><code>input.key_down a</code></article>
+<article id="input.key_up"><code><a href="#input.key_up">input.key_up</a> key</code><span>Release a key.</span><code>input.key_up a</code></article>
+<article id="input.type"><code><a href="#input.type">input.type</a> text</code><span>Press and release a key for each character.</span><code>input.type "hello"</code></article>
+<article id="input.mouse_event"><code><a href="#input.mouse_event">input.mouse_event</a> event</code><span>Emit a mouse event.</span><code>input.mouse_event {target: panel, buttons: 1}</code></article>
+<article id="input.keyboard_event"><code><a href="#input.keyboard_event">input.keyboard_event</a> event</code><span>Emit a keyboard event.</span><code>input.keyboard_event {key: "x", down: true}</code></article>
+<article id="input.listeners"><code><a href="#input.listeners">input.listeners</a> entity</code><span>List events that scripts await on an entity.</span><code>input.listeners panel</code></article>
+</section>
+</main>
+<script>
+const form = document.querySelector('form')
+const search = form.querySelector('input')
+const category = form.querySelector('select')
+const count = form.querySelector('output')
+const empty = document.querySelector('#empty')
+const sections = document.querySelectorAll('section')
+
+function filterCommands() {
+  const term = search.value.trim().toLowerCase()
+  let total = 0
+  for (const section of sections) {
+    const included = !category.value || category.value === section.id
+    let matches = 0
+    for (const row of section.querySelectorAll('article')) {
+      row.hidden = !included || !row.textContent.toLowerCase().includes(term)
+      if (!row.hidden) matches++
+    }
+    section.hidden = matches === 0
+    total += matches
+  }
+  count.textContent = total === 1 ? '1 command' : total + ' commands'
+  empty.hidden = total !== 0
+}
+
+form.addEventListener('submit', event => event.preventDefault())
+form.addEventListener('input', filterCommands)
+form.hidden = false
+filterCommands()
+</script>
+</body>
+</html>

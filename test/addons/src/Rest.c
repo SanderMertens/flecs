@@ -3222,7 +3222,7 @@ void Rest_shell_script_sync_deleted_component(void) {
     ecs_log_set_level(-4);
     reply = ECS_HTTP_REPLY_INIT;
     ecs_http_server_request(srv, "PUT", path,
-        "script_sync s", &reply);
+        "script.sync s", &reply);
     test_int(reply.code, 200);
     ecs_os_free(ecs_strbuf_get(&reply.body));
 
@@ -3294,7 +3294,7 @@ void Rest_shell_input_state_removed(void) {
 
     ecs_log_set_level(-4);
     reply = ECS_HTTP_REPLY_INIT;
-    ecs_http_server_request(srv, "PUT", path, "click e", &reply);
+    ecs_http_server_request(srv, "PUT", path, "input.click e", &reply);
     ecs_os_free(ecs_strbuf_get(&reply.body));
 
     test_assert(ecs_is_alive(world, e));
@@ -4507,7 +4507,7 @@ void Rest_shell_script_remove_zero_component(void) {
     ecs_log_set_level(-4);
     reply = ECS_HTTP_REPLY_INIT;
     ecs_http_server_request(srv, "PUT", path,
-        "script_remove e 0", &reply);
+        "script.remove e 0", &reply);
     test_int(reply.code, 400);
     ecs_os_free(ecs_strbuf_get(&reply.body));
 
@@ -5453,7 +5453,7 @@ void Rest_shell_script_write_wildcard_entity(void) {
     ecs_log_set_level(-4);
     reply = ECS_HTTP_REPLY_INIT;
     ecs_http_server_request(srv, "PUT", path,
-        "script_write \"*\" \"e {}\"", &reply);
+        "script.write \"*\" \"e {}\"", &reply);
     test_int(reply.code, 400);
     ecs_os_free(ecs_strbuf_get(&reply.body));
 
