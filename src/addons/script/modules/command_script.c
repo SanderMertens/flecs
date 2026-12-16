@@ -604,6 +604,10 @@ static void flecs_command_script_set(
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, e, &src);
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    const EcsScriptShell *shell = ecs_singleton_get(world, EcsScriptShell);
+    if (shell) {
+        ecs_script_edits_set_width(edits, shell->edit_width);
+    }
     int r;
     if (argc == 4) {
         r = ecs_script_edits_set_member(edits, e, id,

@@ -4947,6 +4947,7 @@ void Command_script_patch_anchor_not_found(void);
 void Command_script_edit_reload_error(void);
 void Command_script_set(void);
 void Command_script_set_not_declared(void);
+void Command_script_set_edit_width(void);
 void Command_script_set_ctor_illegal(void);
 void Command_script_remove(void);
 void Command_script_remove_zero_component(void);
@@ -24897,6 +24898,10 @@ bake_test_case Command_testcases[] = {
         Command_script_set_not_declared
     },
     {
+        "script_set_edit_width",
+        Command_script_set_edit_width
+    },
+    {
         "script_set_ctor_illegal",
         Command_script_set_ctor_illegal
     },
@@ -27210,7 +27215,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        194,
+        195,
         Command_testcases
     },
     {

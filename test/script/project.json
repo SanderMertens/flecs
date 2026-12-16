@@ -5101,6 +5101,7 @@
                 "script_edit_reload_error",
                 "script_set",
                 "script_set_not_declared",
+                "script_set_edit_width",
                 "script_set_ctor_illegal",
                 "script_remove",
                 "script_remove_zero_component",

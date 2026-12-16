@@ -136,6 +136,7 @@ typedef struct EcsCommandSession {
 /** Shell singleton. */
 typedef struct EcsScriptShell {
     ecs_vec_t command_paths; /**< Scopes that contain commands, searched in order (vec<ecs_entity_t>). */
+    int32_t edit_width;
 } EcsScriptShell;
 
 typedef struct ecs_shell_script_value_t {
