@@ -103071,6 +103071,7 @@ int flecs_script_visit_include(
         progress = false;
 
         flecs_log_capture_push(true);
+        flecs_log_capture_set_append(true);
 
         ecs_script_include_t **elems = ecs_vec_first(&pending);
         int32_t remaining = 0;

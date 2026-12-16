@@ -3401,6 +3401,7 @@
                 "include_managed_same_relative_path_different_dir",
                 "include_template_waits_for_component_on_entity",
                 "include_waits_for_component_on_entity",
+                "include_error_not_masked_by_forward_ref",
                 "include_managed_invalid_entity_path_fails",
                 "include_managed_builtin_scope_fails"
             ]
