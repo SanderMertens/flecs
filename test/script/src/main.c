@@ -898,6 +898,15 @@ void Eval_redeclare_struct_in_use_as_bitmask(void);
 void Eval_redeclare_enum_in_use_as_bitmask(void);
 void Eval_new_unresolved_entity_name_reeval(void);
 void Eval_interpolated_name_unresolved_var_reeval(void);
+void Eval_export_const_from_export_const(void);
+void Eval_export_mut_from_export_const(void);
+void Eval_export_const_from_local_const(void);
+void Eval_export_const_from_local_const_collection(void);
+void Eval_export_const_from_local_const_in_initializer(void);
+void Eval_export_mut_from_local_const(void);
+void Eval_export_const_from_local_const_in_scope(void);
+void Eval_export_const_from_template_prop(void);
+void Eval_export_const_from_template_mut(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1634,6 +1643,7 @@ void Function_type_args_return(void);
 void Function_type_args_invalid_param_type(void);
 void Function_type_args_to_str(void);
 void Function_copy_preserves_is_mut_is_event(void);
+void Function_export_const_from_call(void);
 void Function_call_component_wo_callback(void);
 void Function_fn_param_non_copyable_type(void);
 
@@ -8666,6 +8676,42 @@ bake_test_case Eval_testcases[] = {
     {
         "interpolated_name_unresolved_var_reeval",
         Eval_interpolated_name_unresolved_var_reeval
+    },
+    {
+        "export_const_from_export_const",
+        Eval_export_const_from_export_const
+    },
+    {
+        "export_mut_from_export_const",
+        Eval_export_mut_from_export_const
+    },
+    {
+        "export_const_from_local_const",
+        Eval_export_const_from_local_const
+    },
+    {
+        "export_const_from_local_const_collection",
+        Eval_export_const_from_local_const_collection
+    },
+    {
+        "export_const_from_local_const_in_initializer",
+        Eval_export_const_from_local_const_in_initializer
+    },
+    {
+        "export_mut_from_local_const",
+        Eval_export_mut_from_local_const
+    },
+    {
+        "export_const_from_local_const_in_scope",
+        Eval_export_const_from_local_const_in_scope
+    },
+    {
+        "export_const_from_template_prop",
+        Eval_export_const_from_template_prop
+    },
+    {
+        "export_const_from_template_mut",
+        Eval_export_const_from_template_mut
     }
 };
 
@@ -11556,6 +11602,10 @@ bake_test_case Function_testcases[] = {
     {
         "copy_preserves_is_mut_is_event",
         Function_copy_preserves_is_mut_is_event
+    },
+    {
+        "export_const_from_call",
+        Function_export_const_from_call
     },
     {
         "call_component_wo_callback",
@@ -25367,7 +25417,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        888,
+        897,
         Eval_testcases,
         1,
         Eval_params
@@ -25421,7 +25471,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        136,
+        137,
         Function_testcases,
         1,
         Function_params

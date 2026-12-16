@@ -2152,8 +2152,8 @@ void Collection_vector_literal_u8(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: u8 = 10"
-    LINE "const b: u8 = 20"
+    HEAD "export const a: u8 = 10"
+    LINE "export const b: u8 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2187,8 +2187,8 @@ void Collection_vector_literal_u16(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: u16 = 10"
-    LINE "const b: u16 = 20"
+    HEAD "export const a: u16 = 10"
+    LINE "export const b: u16 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2222,8 +2222,8 @@ void Collection_vector_literal_u32(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: u32 = 10"
-    LINE "const b: u32 = 20"
+    HEAD "export const a: u32 = 10"
+    LINE "export const b: u32 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2257,8 +2257,8 @@ void Collection_vector_literal_u64(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: u64 = 10"
-    LINE "const b: u64 = 20"
+    HEAD "export const a: u64 = 10"
+    LINE "export const b: u64 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2292,8 +2292,8 @@ void Collection_vector_literal_uptr(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: uptr = 10"
-    LINE "const b: uptr = 20"
+    HEAD "export const a: uptr = 10"
+    LINE "export const b: uptr = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2327,8 +2327,8 @@ void Collection_vector_literal_i8(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: i8 = 10"
-    LINE "const b: i8 = 20"
+    HEAD "export const a: i8 = 10"
+    LINE "export const b: i8 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2362,8 +2362,8 @@ void Collection_vector_literal_i16(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: i16 = 10"
-    LINE "const b: i16 = 20"
+    HEAD "export const a: i16 = 10"
+    LINE "export const b: i16 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2397,8 +2397,8 @@ void Collection_vector_literal_i32(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: i32 = 10"
-    LINE "const b: i32 = 20"
+    HEAD "export const a: i32 = 10"
+    LINE "export const b: i32 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2432,8 +2432,8 @@ void Collection_vector_literal_i64(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: i64 = 10"
-    LINE "const b: i64 = 20"
+    HEAD "export const a: i64 = 10"
+    LINE "export const b: i64 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2467,8 +2467,8 @@ void Collection_vector_literal_iptr(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: iptr = 10"
-    LINE "const b: iptr = 20"
+    HEAD "export const a: iptr = 10"
+    LINE "export const b: iptr = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2502,8 +2502,8 @@ void Collection_vector_literal_f32(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: f32 = 10.5"
-    LINE "const b: f32 = 20.5"
+    HEAD "export const a: f32 = 10.5"
+    LINE "export const b: f32 = 20.5"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -2739,8 +2739,8 @@ void Collection_vector_literal_mixed_int(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: i8 = 10"
-    LINE "const b: i64 = 20"
+    HEAD "export const a: i8 = 10"
+    LINE "export const b: i64 = 20"
     LINE "export const v = [a, b]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
@@ -3121,8 +3121,8 @@ void Collection_range_literal_w_vars(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const from = 1"
-    LINE "const to = 4"
+    HEAD "export const from = 1"
+    LINE "export const to = 4"
     LINE "export const v = [from .. to]";
 
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);

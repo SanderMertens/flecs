@@ -74,7 +74,7 @@ void Script_method(void) {
         .build();
     test_assert(m.parent() == world.id<int64_t>());
     test_int(world.script_run(nullptr,
-        "const v: i64 = 10\nexport const result = v.add(20)"), 0);
+        "export const v: i64 = 10\nexport const result = v.add(20)"), 0);
     test_int(world.get_const_var<int64_t>("result"), 30);
 }
 
@@ -92,8 +92,8 @@ void Script_vector_function(void) {
     test_int(world.script_run(nullptr,
         "struct V32(x: f32, y: f32)\n"
         "struct V64(x: f64, y: f64)\n"
-        "const a: V32 = {10, 20}\nconst b: V32 = {30, 40}\n"
-        "const c: V64 = {20, 30}\nconst d: V64 = {40, 50}\n"
+        "export const a: V32 = {10, 20}\nexport const b: V32 = {30, 40}\n"
+        "export const c: V64 = {20, 30}\nexport const d: V64 = {40, 50}\n"
         "export const r32: V32 = lerp(a, b, 0.5)\n"
         "export const r64: V64 = lerp(c, d, 0.25)"), 0);
     ecs_value_t r32 = ecs_const_var_get(world, world.lookup("r32"));

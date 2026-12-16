@@ -27943,4 +27943,148 @@ void Eval_component_and_const_w_single_value_of_type(void) {
     ecs_fini(world);
 }
 
+void Eval_export_const_from_export_const(void) {
+    ecs_world_t *world = ecs_init();
 
+    const char *expr =
+    HEAD "export const a: i32 = 10"
+    LINE "export const b: i32 = a * 2";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t b = ecs_const_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(ecs_i32_t));
+    test_int(*(int32_t*)b.ptr, 20);
+
+    ecs_fini(world);
+}
+
+void Eval_export_mut_from_export_const(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "export const a: i32 = 10"
+    LINE "export mut b: i32 = a * 2";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t b = ecs_mut_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(ecs_i32_t));
+    test_int(*(int32_t*)b.ptr, 20);
+
+    ecs_fini(world);
+}
+
+void Eval_export_const_from_local_const(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const a: i32 = 10"
+    LINE "export const b: i32 = a * 2";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "b") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_export_const_from_local_const_collection(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const a: i32[] = [1, 2]"
+    LINE "export const v: i32[] = a + [3]";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "v") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_export_const_from_local_const_in_initializer(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const x: f32 = 10"
+    LINE "export const p: Position = {x, 20}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "p") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_export_mut_from_local_const(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const a: i32 = 10"
+    LINE "export mut b: i32 = a";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "b") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_export_const_from_local_const_in_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "parent {"
+    LINE "  const a: i32 = 10"
+    LINE "  export const b: i32 = a"
+    LINE "}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "parent.b") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_export_const_from_template_prop(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template T {"
+    LINE "  prop p: i32 = 10"
+    LINE "  export const v: i32 = p"
+    LINE "}"
+    LINE "T t()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "t.v") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_export_const_from_template_mut(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template T {"
+    LINE "  mut m: i32 = 10"
+    LINE "  export const v: i32 = m"
+    LINE "}"
+    LINE "T t()";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "t.v") == 0);
+
+    ecs_fini(world);
+}
