@@ -357,6 +357,13 @@ static int flecs_meta_write_primitive(
         }
     }
 #endif
+    if ((format == EcsMetaExprPrecise || format == EcsMetaExprPrecisePositional)
+        && (kind == EcsOpEntity || kind == EcsOpId) && !*(const ecs_id_t*)ptr)
+    {
+        ecs_strbuf_appendch(str, '0');
+        return 0;
+    }
+
     if (kind <= EcsOpPrimitive || kind > EcsMetaTypeOpKindLast) {
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }

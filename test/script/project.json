@@ -4653,7 +4653,9 @@
                 "save_no_filename",
                 "save_not_a_script",
                 "set_append_no_scope_two_components",
-                "set_append_to_one_line_scope_two_components"
+                "set_append_to_one_line_scope_two_components",
+                "set_null_entity_member",
+                "set_null_entity_positional"
             ]
         }, {
             "id": "EditTemplate",
