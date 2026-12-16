@@ -3500,6 +3500,62 @@ void Command_script_reload(void) {
     ecs_fini(world);
 }
 
+void Command_script_clear(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "a {}\nb {}\n"
+    });
+    test_assert(s != 0);
+    test_assert(ecs_lookup(world, "a") != 0);
+    test_assert(ecs_lookup(world, "b") != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_clear s");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_lookup(world, "a") == 0);
+    test_assert(ecs_lookup(world, "b") == 0);
+    test_assert(ecs_is_alive(world, s));
+    test_str(ecs_get(world, s, EcsScript)->code, "a {}\nb {}\n");
+
+    ecs_fini(world);
+}
+
+void Command_script_reset(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "a { kid {} }\nb {}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    ecs_entity_t spawned = ecs_new_w_pair(world, EcsChildOf, a);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_reset s");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(!ecs_is_alive(world, spawned));
+    test_assert(ecs_lookup(world, "a") != 0);
+    test_assert(ecs_lookup(world, "a.kid") != 0);
+    test_assert(ecs_lookup(world, "b") == b);
+
+    ecs_fini(world);
+}
+
 void Command_script_check(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
