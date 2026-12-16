@@ -135137,8 +135137,9 @@ int flecs_script_eval_template(
 
     const EcsScript *existing = ecs_get(v->world, template_entity, EcsScript);
     if (existing && existing->template_ &&
-        existing->template_->script == v->base.script &&
-        existing->template_->node != node)
+        ((existing->template_->script == v->base.script &&
+            existing->template_->node != node) ||
+         existing->template_->base != node->eval_base))
     {
         flecs_script_eval_error(v, node,
             "template '%s' is already defined", node->name);
