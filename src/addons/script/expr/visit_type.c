@@ -2028,6 +2028,7 @@ static int flecs_expr_parent_member_visit_type(
     ecs_expr_element_t *ref = flecs_calloc_t(
         &flecs_script_impl(script)->allocator, ecs_expr_element_t);
     ref->node.kind = EcsExprComponent;
+    ref->component = component;
     ref->node.alloc_size = ECS_SIZEOF(ecs_expr_element_t);
     ref->node.pos = node->node.pos;
     ref->node.end = node->node.end;
@@ -4065,33 +4066,25 @@ static int flecs_expr_element_visit_type(
 
         const EcsPrimitive *ptype = ecs_get(world, left_type, EcsPrimitive);
         if (ptype && ptype->kind == EcsEntity) {
-            ecs_meta_cursor_t index_cur = {0};
-            if (flecs_expr_visit_type_priv(
-                script, &node->index, &index_cur, desc))
-            {
-                goto error;
-            }
-
             ecs_expr_identifier_t *ident = (ecs_expr_identifier_t*)node->index;
-            flecs_script_symbol_t symbol;
-            if (flecs_script_symbol_lookup(script, desc, 0, ident->value,
-                FlecsScriptLookupEntity, &symbol) || !symbol.entity)
+            const char *missing = NULL;
+            if (flecs_script_id_lookup(script, desc, ident->value, node->second,
+                FlecsScriptLookupEntity, NULL, &node->component, &missing))
             {
-                if (!flecs_expr_skip_unknown_unresolved_ref(script, desc,
-                    (ecs_expr_node_t*)node, ident->value,
+                if (!flecs_expr_unresolved_ref(script, desc,
+                    node->index, missing,
                     FlecsScriptUnresolvedEntity))
                 {
                     flecs_expr_visit_error(script, node,
-                        "unresolved component identifier '%s'",
-                            ident->value);
+                        "unresolved reference '%s'", missing);
                 }
 
                 goto error;
             }
 
-            node->node.type = symbol.entity;
-
-            if (!ecs_get_type_info(world, node->node.type)) {
+            const ecs_type_info_t *ti = ecs_get_type_info(world, node->component);
+            node->node.type = ti ? ti->component : 0;
+            if (!ti) {
                 if (flecs_expr_skip_unknown_unresolved_ref(script, desc,
                     (ecs_expr_node_t*)node, ident->value,
                     FlecsScriptUnresolvedEntity))
@@ -4102,14 +4095,14 @@ static int flecs_expr_element_visit_type(
                 flecs_expr_visit_error(script, node,
                     "cannot use [] with component '%s' "
                     "(missing reflection data)",
-                    flecs_errstr(ecs_get_path(world, node->node.type)));
+                    flecs_errstr(ecs_id_str(world, node->component)));
                 goto error;
             }
 
             node->node.kind = EcsExprComponent;
 
             flecs_expr_unresolved_component_ref(script, desc, &node->node,
-                node->left, node->node.type, false);
+                node->left, node->component, false);
 
             return 0;
         }

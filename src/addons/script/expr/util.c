@@ -832,7 +832,7 @@ const void* flecs_expr_component_get(
     if (!entity || !ecs_is_alive(world, entity)) {
         flecs_expr_visit_error(script, node,
             "cannot read component '%s' from invalid entity",
-            flecs_errstr(ecs_get_path(world, component)));
+            flecs_errstr(ecs_id_str(world, component)));
         return NULL;
     }
 
@@ -849,7 +849,7 @@ const void* flecs_expr_component_get(
         flecs_expr_visit_error(script, node,
             "entity '%s' does not have component '%s'",
             flecs_errstr(ecs_get_path(world, entity)),
-            flecs_errstr_1(ecs_get_path(world, component)));
+            flecs_errstr_1(ecs_id_str(world, component)));
     }
 
     return ptr;

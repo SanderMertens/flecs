@@ -2741,6 +2741,7 @@ void Expr_component_expr(void);
 void Expr_component_member_expr(void);
 void Expr_component_elem_expr(void);
 void Expr_component_expr_string(void);
+void Expr_component_expr_pair(void);
 void Expr_null_string_var_eq_neq(void);
 void Expr_null_string_member_eq_neq(void);
 void Expr_null_string_eq_matches_type_hooks(void);
@@ -3989,6 +3990,7 @@ void Reactivity_for_swap_reorders_in_script_scope(void);
 void Reactivity_for_swap_wo_ordered_children(void);
 void Reactivity_for_from_empty_keeps_declaration_order(void);
 void Reactivity_if_branch_keeps_declaration_order(void);
+void Reactivity_pair_component_read(void);
 void Reactivity_query_loop_pair_read_child_created_w_name(void);
 void Reactivity_template_more_than_64_consts_memoized(void);
 void Reactivity_template_more_than_64_consts_chain(void);
@@ -16271,6 +16273,10 @@ bake_test_case Expr_testcases[] = {
         Expr_component_expr_string
     },
     {
+        "component_expr_pair",
+        Expr_component_expr_pair
+    },
+    {
         "null_string_var_eq_neq",
         Expr_null_string_var_eq_neq
     },
@@ -21188,6 +21194,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "if_branch_keeps_declaration_order",
         Reactivity_if_branch_keeps_declaration_order
+    },
+    {
+        "pair_component_read",
+        Reactivity_pair_component_read
     },
     {
         "query_loop_pair_read_child_created_w_name",
@@ -27112,7 +27122,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        547,
+        548,
         Expr_testcases,
         2,
         Expr_params
@@ -27189,7 +27199,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        326,
+        327,
         Reactivity_testcases,
         1,
         Reactivity_params
