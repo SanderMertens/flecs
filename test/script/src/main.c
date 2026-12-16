@@ -4691,6 +4691,9 @@ void Edit_set_append_to_one_line_scope_two_components(void);
 void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
 void Edit_from_scene_changed_value_w_char_literal(void);
+void Edit_rename_entity(void);
+void Edit_rename_entity_w_kind(void);
+void Edit_rename_instance(void);
 void Edit_lookup_in_scope(void);
 void Edit_id_str_in_scope(void);
 void Edit_set_names_component_in_scope(void);
@@ -23848,6 +23851,18 @@ bake_test_case Edit_testcases[] = {
         Edit_from_scene_changed_value_w_char_literal
     },
     {
+        "rename_entity",
+        Edit_rename_entity
+    },
+    {
+        "rename_entity_w_kind",
+        Edit_rename_entity_w_kind
+    },
+    {
+        "rename_instance",
+        Edit_rename_instance
+    },
+    {
         "lookup_in_scope",
         Edit_lookup_in_scope
     },
@@ -26925,7 +26940,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        130,
+        133,
         Edit_testcases,
         1,
         Edit_params
