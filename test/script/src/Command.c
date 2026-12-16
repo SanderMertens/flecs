@@ -6399,3 +6399,300 @@ void Command_script_insert_reindents(void) {
     ecs_fini(world);
 }
 
+static ecs_script_future_t *command_async_future = NULL;
+static int32_t command_async_cancelled = 0;
+
+static void Command_async_callback(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_script_future_t *future)
+{
+    command_session_invoked = ecs_shell_get_session(ctx->world);
+    if (argc) {
+        ecs_script_future_resolve(future, &argv[0]);
+        ecs_script_future_release(future);
+        return;
+    }
+
+    test_assert(command_async_future == NULL);
+    command_async_future = future;
+}
+
+static void Command_async_cancel(
+    const ecs_function_ctx_t *ctx,
+    ecs_script_future_t *future)
+{
+    test_assert(future == command_async_future);
+    command_async_future = NULL;
+    command_async_cancelled ++;
+    ecs_script_future_release(future);
+}
+
+void Command_async_command_immediate(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+    command_session_invoked = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_result_t r = ecs_shell_run(world, session, "wait 10; pwd");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_int(ecs_vec_count(&r.results), 2);
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_id(ecs_i32_t));
+    test_int(*(int32_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, 10);
+    test_uint(command_session_invoked, session);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_async_command_run_cannot_wait(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_result_t r = ecs_shell_run(world, session, "wait; pwd");
+    test_int(ecs_vec_count(&r.results), 1);
+    test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_assert(strstr(ecs_vec_first_t(&r.errors, char*)[0], "wait") != NULL);
+    test_int(command_async_cancelled, 1);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_task_resolve(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity(world, { .name = "Parent" });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_task_t *task = ecs_shell_task_new(
+        world, session, "cd Parent; wait; pwd");
+    test_assert(task != NULL);
+    test_int(ecs_vec_count(&ecs_shell_task_result(task)->results), 0);
+
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskPending);
+    test_assert(command_async_future != NULL);
+    test_int(ecs_vec_count(&ecs_shell_task_result(task)->results), 1);
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskPending);
+    test_int(ecs_vec_count(&ecs_shell_task_result(task)->results), 1);
+
+    int32_t value = 20;
+    test_int(0, ecs_script_future_resolve(command_async_future,
+        &(ecs_value_t){ ecs_id(ecs_i32_t), &value }));
+    ecs_script_future_release(command_async_future);
+    command_async_future = NULL;
+
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskDone);
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskDone);
+
+    const ecs_shell_result_t *r = ecs_shell_task_result(task);
+    test_int(ecs_vec_count(&r->errors), 0);
+    test_int(ecs_vec_count(&r->results), 3);
+    const ecs_value_t *v = ecs_vec_get_t(&r->results, ecs_value_t, 1);
+    test_uint(v->type, ecs_id(ecs_i32_t));
+    test_int(*(int32_t*)v->ptr, 20);
+    v = ecs_vec_get_t(&r->results, ecs_value_t, 2);
+    test_uint(v->type, ecs_id(ecs_entity_t));
+    test_uint(*(ecs_entity_t*)v->ptr, ecs_lookup(world, "Parent"));
+
+    ecs_shell_task_free(task);
+    test_int(command_async_cancelled, 0);
+
+    const EcsCommandSession *s = ecs_get(world, session, EcsCommandSession);
+    test_int(ecs_vec_count(&s->results), 3);
+    test_assert(strstr(ecs_vec_get_t(&s->results, char*, 1)[0],
+        "\"result\":20") != NULL);
+
+    ecs_fini(world);
+}
+
+void Command_task_reject(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_task_t *task = ecs_shell_task_new(world, session, "wait; pwd");
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskPending);
+
+    test_int(0, ecs_script_future_reject(command_async_future, "wait failed"));
+    ecs_script_future_release(command_async_future);
+    command_async_future = NULL;
+
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskError);
+
+    const ecs_shell_result_t *r = ecs_shell_task_result(task);
+    test_int(ecs_vec_count(&r->results), 1);
+    test_uint(ecs_vec_first_t(&r->results, ecs_value_t)->type, 0);
+    test_int(ecs_vec_count(&r->errors), 1);
+    test_assert(strstr(ecs_vec_first_t(&r->errors, char*)[0], "wait failed") != NULL);
+
+    ecs_shell_task_free(task);
+    test_int(command_async_cancelled, 0);
+
+    ecs_fini(world);
+}
+
+void Command_task_cancel(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_task_t *task = ecs_shell_task_new(world, session, "wait; pwd");
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskPending);
+
+    ecs_shell_task_cancel(task, "no longer needed");
+    test_int(command_async_cancelled, 1);
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskCancelled);
+
+    const ecs_shell_result_t *r = ecs_shell_task_result(task);
+    test_int(ecs_vec_count(&r->results), 1);
+    test_int(ecs_vec_count(&r->errors), 1);
+    test_assert(strstr(ecs_vec_first_t(&r->errors, char*)[0],
+        "no longer needed") != NULL);
+
+    ecs_shell_task_free(task);
+    test_int(command_async_cancelled, 1);
+
+    const EcsCommandSession *s = ecs_get(world, session, EcsCommandSession);
+    test_int(ecs_vec_count(&s->results), 1);
+    test_assert(strstr(ecs_vec_get_t(&s->results, char*, 0)[0],
+        "no longer needed") != NULL);
+
+    ecs_fini(world);
+}
+
+void Command_task_free_pending(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_task_t *task = ecs_shell_task_new(world, session, "wait");
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskPending);
+
+    ecs_shell_task_free(task);
+    test_int(command_async_cancelled, 1);
+    test_assert(command_async_future == NULL);
+
+    ecs_fini(world);
+}
+
+void Command_task_interleaved_history(void) {
+    command_async_future = NULL;
+    command_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Command_async_callback,
+        .cancel = Command_async_cancel
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_task_t *task = ecs_shell_task_new(world, session, "wait");
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskPending);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "wait 5");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    int32_t value = 6;
+    test_int(0, ecs_script_future_resolve(command_async_future,
+        &(ecs_value_t){ ecs_id(ecs_i32_t), &value }));
+    ecs_script_future_release(command_async_future);
+    command_async_future = NULL;
+
+    test_int(ecs_shell_task_resume(task), EcsScriptTaskDone);
+    ecs_shell_task_free(task);
+
+    const EcsCommandSession *s = ecs_get(world, session, EcsCommandSession);
+    test_int(ecs_vec_count(&s->history), 2);
+    test_str(ecs_vec_get_t(&s->history, char*, 0)[0], "wait");
+    test_assert(strstr(ecs_vec_get_t(&s->results, char*, 0)[0],
+        "\"result\":6") != NULL);
+    test_str(ecs_vec_get_t(&s->history, char*, 1)[0], "wait 5");
+    test_assert(strstr(ecs_vec_get_t(&s->results, char*, 1)[0],
+        "\"result\":5") != NULL);
+
+    ecs_fini(world);
+}

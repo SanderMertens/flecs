@@ -5028,6 +5028,13 @@ void Command_script_remove_singleton(void);
 void Command_script_remove_last_singleton(void);
 void Command_script_rename(void);
 void Command_script_insert_reindents(void);
+void Command_async_command_immediate(void);
+void Command_async_command_run_cannot_wait(void);
+void Command_task_resolve(void);
+void Command_task_reject(void);
+void Command_task_cancel(void);
+void Command_task_free_pending(void);
+void Command_task_interleaved_history(void);
 void Command_query_none_sparse(void);
 void Command_script_reload_parse_error(void);
 void Command_cd_from_script(void);
@@ -25241,6 +25248,34 @@ bake_test_case Command_testcases[] = {
         Command_script_insert_reindents
     },
     {
+        "async_command_immediate",
+        Command_async_command_immediate
+    },
+    {
+        "async_command_run_cannot_wait",
+        Command_async_command_run_cannot_wait
+    },
+    {
+        "task_resolve",
+        Command_task_resolve
+    },
+    {
+        "task_reject",
+        Command_task_reject
+    },
+    {
+        "task_cancel",
+        Command_task_cancel
+    },
+    {
+        "task_free_pending",
+        Command_task_free_pending
+    },
+    {
+        "task_interleaved_history",
+        Command_task_interleaved_history
+    },
+    {
         "query_none_sparse",
         Command_query_none_sparse
     },
@@ -27310,7 +27345,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        202,
+        209,
         Command_testcases
     },
     {
