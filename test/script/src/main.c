@@ -3842,6 +3842,7 @@ void Reactivity_for_keyed_template_instance_survives_collection_change(void);
 void Reactivity_component_ref_set_from_system_reevaluates(void);
 void Reactivity_template_prop_ensure_modified_from_system_reevaluates(void);
 void Reactivity_template_prop_set_from_system_reevaluates(void);
+void Reactivity_template_ref_modified_on_world_from_system_reevaluates(void);
 void Reactivity_template_first_stmt_conditional_component_on_child(void);
 void Reactivity_template_first_stmt_conditional_pair_on_child(void);
 void Reactivity_template_first_stmt_conditional_tag_on_child(void);
@@ -20402,6 +20403,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_template_prop_set_from_system_reevaluates
     },
     {
+        "template_ref_modified_on_world_from_system_reevaluates",
+        Reactivity_template_ref_modified_on_world_from_system_reevaluates
+    },
+    {
         "template_first_stmt_conditional_component_on_child",
         Reactivity_template_first_stmt_conditional_component_on_child
     },
@@ -26189,7 +26194,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        287,
+        288,
         Reactivity_testcases,
         1,
         Reactivity_params
