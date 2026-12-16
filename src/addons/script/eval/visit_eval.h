@@ -36,6 +36,7 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t scope_slot;
     int32_t for_slot;
     uint64_t for_key;
+    ecs_map_t *order;
     bool force;
     const ecs_value_t *id_ref;
     ecs_value_t *fn_result;
@@ -392,6 +393,16 @@ int flecs_script_value_to_bool(
     const void *node,
     const ecs_value_t *value,
     bool *out);
+
+bool flecs_script_revisit(
+    const ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node);
+
+bool flecs_script_for_cond(
+    const ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node,
+    bool *cond,
+    bool store);
 
 bool flecs_script_stmt_support(
     const ecs_script_node_t *node);

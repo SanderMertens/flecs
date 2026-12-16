@@ -334,7 +334,6 @@ static int flecs_script_for_enter(
     }
 
     v->for_slot = node->for_slot;
-    v->force = true;
     return 0;
 }
 

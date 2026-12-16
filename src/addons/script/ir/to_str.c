@@ -27,6 +27,7 @@ static const struct {
     [EcsIrWithComponentBegin] = {"WithComponentBegin", {"id", "dst"}},
     [EcsIrWithComponentEnd] = {"WithComponentEnd", {"id", "value", "tmp"}},
     [EcsIrPairScopeEnter] = {"PairScopeEnter", {"id"}},
+    [EcsIrIfCached] = {"IfCached", {"enter"}},
     [EcsIrIfEnter] = {"IfEnter", {NULL, "else"}},
     [EcsIrForEnter] = {"ForEnter", {"from", "to"}},
     [EcsIrForNext] = {"ForNext", {"end"}},

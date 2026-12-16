@@ -482,7 +482,8 @@ static inline bool flecs_ir_stmt_runs(
     const ecs_script_eval_visitor_t *v = &vm->v;
     return !(op->flags & EcsIrStmtSkip) && (v->force ||
         (op->flags & EcsIrStmtAlways) || (op->imm.u64 & v->input) ||
-        flecs_script_changed(v, ((const ecs_script_node_t*)op->node)->internal));
+        flecs_script_changed(v, ((const ecs_script_node_t*)op->node)->internal) ||
+        flecs_script_revisit(v, op->node));
 }
 
 static inline void flecs_ir_stmt_skip(
@@ -1034,7 +1035,6 @@ static int flecs_ir_for_enter(
     }
 
     v->for_slot = node->for_slot;
-    v->force = true;
     return 0;
 }
 
@@ -2114,10 +2114,16 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         }
 
+        case EcsIrIfCached:
+            if (flecs_script_for_cond(v, op->node, &vm->cond, false)) {
+                vm->pc = op->a;
+            }
+            break;
         case EcsIrIfEnter: {
             flecs_ir_set_dirty(vm);
             ecs_script_ir_frame_t *frame = flecs_ir_frame_push(
                 vm, EcsIrFrameIf, pc);
+            flecs_script_for_cond(v, op->node, &vm->cond, true);
             frame->u.if_.force = v->force;
             v->force = flecs_script_eval_force(v, op->node, v->force);
             if (!vm->cond) {

@@ -22,6 +22,7 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrWithComponentBegin,
     EcsIrWithComponentEnd,
     EcsIrPairScopeEnter,
+    EcsIrIfCached,
     EcsIrIfEnter,
     EcsIrForEnter,
     EcsIrForNext,

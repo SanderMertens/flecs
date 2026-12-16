@@ -10,6 +10,7 @@ static void flecs_script_for_slot_init(
     slot->skipped_visit = 0;
     ecs_map_init(&slot->entries, NULL);
     ecs_map_init(&slot->keys, NULL);
+    ecs_map_init(&slot->conditions, NULL);
 }
 
 static void flecs_script_for_slot_fini(
@@ -23,6 +24,7 @@ static void flecs_script_for_slot_fini(
     }
     ecs_map_fini(&slot->entries);
     ecs_map_fini(&slot->keys);
+    ecs_map_fini(&slot->conditions);
 }
 
 static void flecs_script_for_slots_fini(
@@ -236,7 +238,14 @@ void flecs_script_for_slot_purge(
         return;
     }
 
-    ecs_map_iter_t it = ecs_map_iter(&slot->entries);
+    ecs_map_iter_t it = ecs_map_iter(&slot->conditions);
+    while (ecs_map_next(&it)) {
+        if ((int32_t)(ecs_map_value(&it) >> 1) != visit) {
+            ecs_map_remove(&slot->conditions, ecs_map_key(&it));
+        }
+    }
+
+    it = ecs_map_iter(&slot->entries);
     while (ecs_map_next(&it)) {
         ecs_entity_t entity = ecs_map_key(&it);
         ecs_script_for_entry_t *entry = ecs_map_ptr(&it);
