@@ -638,6 +638,7 @@ void Rest_put_component_ctor_illegal(void);
 void Rest_set_twice_releases_server(void);
 void Rest_command_async_sync_request(void);
 void Rest_command_async_resolve(void);
+void Rest_command_async_timeout(void);
 void Rest_command_async_cancel_on_disconnect(void);
 void Rest_command_async_concurrent_sessions(void);
 void Rest_command_async_server_fini(void);
@@ -3220,6 +3221,10 @@ bake_test_case Rest_testcases[] = {
         Rest_command_async_resolve
     },
     {
+        "command_async_timeout",
+        Rest_command_async_timeout
+    },
+    {
         "command_async_cancel_on_disconnect",
         Rest_command_async_cancel_on_disconnect
     },
@@ -4134,7 +4139,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        190,
+        191,
         Rest_testcases
     },
     {

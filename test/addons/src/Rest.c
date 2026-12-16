@@ -6169,6 +6169,83 @@ void Rest_command_async_resolve(void) {
     ecs_fini(world);
 }
 
+void Rest_command_async_timeout(void) {
+    ecs_set_os_api_impl();
+    rest_async_count = 0;
+    rest_async_cancelled = 0;
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_async_function(world, {
+        .name = "wait",
+        .parent = ecs_lookup(world, "flecs.script.shell.commands.core"),
+        .params = {{ "value", ecs_id(ecs_i32_t), true }},
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Rest_async_callback,
+        .cancel = Rest_async_cancel
+    });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world,
+        &(ecs_http_server_desc_t){ .port = 27821 });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT",
+        "/shell/session", NULL, &reply));
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    unsigned long long session = 0;
+    test_int(sscanf(reply_str, "{\"session\":%llu}", &session), 1);
+    ecs_os_free(reply_str);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27821);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int sock = -1;
+    for (int c = 0; c < 500 && sock < 0; c ++) {
+        sock = socket(AF_INET, SOCK_STREAM, 0);
+        test_assert(sock >= 0);
+        if (connect(sock, (struct sockaddr*)&addr, sizeof(addr))) {
+            close(sock);
+            sock = -1;
+            ecs_os_sleep(0, 10 * 1000 * 1000);
+        }
+    }
+    test_assert(sock >= 0);
+    char req[256];
+    ecs_os_snprintf(req, 256, "PUT /shell/session/%llu?timeout=0.2 HTTP/1.1\r\n"
+        "Content-Length: 4\r\n\r\nwait", session);
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[1024];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 ") == buf);
+    test_assert(strstr(buf, "HTTP/1.1 200") == NULL);
+    test_assert(strstr(buf, "\"errors\":[\"") != NULL);
+    test_int(rest_async_count, 1);
+    test_int(rest_async_cancelled, 1);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
 void Rest_command_async_cancel_on_disconnect(void) {
     ecs_set_os_api_impl();
     rest_async_count = 0;
@@ -6464,6 +6541,8 @@ void Rest_command_async_server_fini(void) {
 }
 #else
 void Rest_command_async_resolve(void) { }
+
+void Rest_command_async_timeout(void) { }
 
 void Rest_command_async_cancel_on_disconnect(void) { }
 
