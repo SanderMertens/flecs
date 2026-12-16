@@ -655,6 +655,11 @@ int ecs_script_edits_set_member(
     const char *expr);
 
 FLECS_API
+void ecs_script_edits_set_width(
+    ecs_script_edits_t *edits,
+    int32_t width);
+
+FLECS_API
 int ecs_script_edits_rename(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,

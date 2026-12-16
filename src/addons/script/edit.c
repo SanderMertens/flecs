@@ -39,6 +39,7 @@ struct ecs_script_edits_t {
     ecs_hashmap_t index; /* hashmap<flecs_script_edit_key_t, int32_t> with the
                           * index of the edit for a key, incremented by one */
     char *step;
+    int32_t width;
     int32_t seq;
 };
 
@@ -733,6 +734,13 @@ static char* flecs_script_edit_step(
     return ecs_os_strdup("  ");
 }
 
+void ecs_script_edits_set_width(
+    ecs_script_edits_t *edits,
+    int32_t width)
+{
+    edits->width = width;
+}
+
 static void flecs_script_edit_line_span(
     const char *code,
     const char *start,
@@ -1329,6 +1337,88 @@ int ecs_script_edits_set_member(
         &source, edits, expr);
 }
 
+static void flecs_edit_wrap(
+    const ecs_script_edits_t *edits,
+    ecs_expr_node_t *node,
+    ecs_strbuf_t *buf,
+    const char *indent,
+    int32_t column)
+{
+    ecs_expr_initializer_t *init = flecs_edit_initializer(node);
+    int32_t len = flecs_ito(int32_t, node->end - node->pos);
+    if (!init || !ecs_vec_count(&init->elements) ||
+        (len <= edits->width - column &&
+        !memchr(node->pos, '\n', flecs_itosize(len))))
+    {
+        ecs_strbuf_appendstrn(buf, node->pos, len);
+        return;
+    }
+
+    ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
+    if (elems[0].key) {
+        ecs_strbuf_appendstrn(buf, node->pos, len);
+        return;
+    }
+    char *child = flecs_asprintf("%s%s", indent, edits->step);
+    ecs_strbuf_appendch(buf, node->pos[0]);
+    for (int32_t i = 0; i < ecs_vec_count(&init->elements); i ++) {
+        if (i) {
+            ecs_strbuf_appendch(buf, ',');
+        }
+        ecs_strbuf_appendch(buf, '\n');
+        ecs_strbuf_appendstr(buf, child);
+        int32_t col = ecs_os_strlen(child);
+        if (elems[i].member) {
+            ecs_strbuf_append(buf, "%s: ", elems[i].member);
+            col += ecs_os_strlen(elems[i].member) + 2;
+        }
+        flecs_edit_wrap(edits, elems[i].value, buf, child,
+            col + (i + 1 < ecs_vec_count(&init->elements)));
+    }
+    ecs_os_free(child);
+    ecs_strbuf_appendch(buf, '\n');
+    ecs_strbuf_appendstr(buf, indent);
+    ecs_strbuf_appendch(buf, node->end[-1]);
+}
+
+static char* flecs_edit_format(
+    ecs_script_edits_t *edits,
+    char *text,
+    const char *pos,
+    const char *insert_id)
+{
+    if (edits->width <= 0 || !text || !text[0] || !strchr("({[", text[0]) ||
+        strstr(text, "//") || strstr(text, "/*"))
+    {
+        return text;
+    }
+
+    const char *code = edits->script->code;
+    int32_t column = flecs_ito(int32_t,
+        pos - flecs_script_edit_line_start(code, pos));
+    char *indent = flecs_script_edit_indent_str(code, pos);
+    if (insert_id) {
+        char *child = flecs_asprintf("%s%s", indent, edits->step);
+        ecs_os_free(indent);
+        indent = child;
+        column = ecs_os_strlen(indent) + ecs_os_strlen(insert_id) + 2;
+    }
+
+    if (ecs_os_strlen(text) > edits->width - column) {
+        ecs_script_t *parsed = flecs_edit_parse(edits->script->world, text);
+        if (parsed) {
+            ecs_strbuf_t buf = ECS_STRBUF_INIT;
+            flecs_edit_wrap(edits, flecs_script_impl(parsed)->expr, &buf,
+                indent, column);
+            ecs_os_free(text);
+            text = ecs_strbuf_get(&buf);
+            ecs_script_free(parsed);
+        }
+    }
+    ecs_os_free(indent);
+    return text;
+}
+
 static int flecs_script_edit_set_text(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,
@@ -1372,6 +1462,7 @@ static int flecs_script_edit_set_text(
                 return -1;
             }
 
+            text = flecs_edit_format(edits, text, value_pos, NULL);
             flecs_script_edit_add(edits, entity, component,
                 FlecsScriptEditValue,
                 flecs_ito(int32_t, value_pos - code),
@@ -1399,6 +1490,7 @@ static int flecs_script_edit_set_text(
         return -1;
     }
 
+    value_str = flecs_edit_format(edits, value_str, node->node.pos, id_str);
     ecs_strbuf_t stmt_buf = ECS_STRBUF_INIT;
     ecs_strbuf_appendstr(&stmt_buf, id_str);
     ecs_strbuf_appendlit(&stmt_buf, ": ");
