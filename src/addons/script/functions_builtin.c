@@ -131,17 +131,24 @@ static void flecs_meta_entity_lookup(
     ecs_value_t *result) 
 {
     (void)argc;
-    (void)ctx;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
     const char *path = *(char**)argv[1].ptr;
+    ecs_entity_t found = entity
+        ? ecs_lookup_path_w_sep(ctx->world, entity, path, ".", NULL, false)
+        : path ? ecs_lookup(ctx->world, path) : 0;
+    *(ecs_entity_t*)result->ptr = found;
+
     ecs_function_read_children(ctx, entity);
-    if (!path) {
-        *(ecs_entity_t*)result->ptr = 0;
-    } else if (entity) {
-        *(ecs_entity_t*)result->ptr = ecs_lookup_path_w_sep(
-            ctx->world, entity, path, ".", NULL, false);
-    } else {
-        *(ecs_entity_t*)result->ptr = ecs_lookup(ctx->world, path);
+    if (ctx->reads && entity && path && strchr(path, '.')) {
+        if (!found) {
+            ecs_function_read_children(ctx, 0);
+        } else if (ecs_is_alive(ctx->world, found)) {
+            for (ecs_entity_t p = ecs_get_parent(ctx->world, found);
+                p && p != entity; p = ecs_get_parent(ctx->world, p))
+            {
+                ecs_function_read_children(ctx, p);
+            }
+        }
     }
 }
 
