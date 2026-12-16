@@ -108872,7 +108872,10 @@ static const char* flecs_script_parse_lhs(
                 break;
             }
 
+            bool significant = parser->significant_newline;
+            parser->significant_newline = false;
             pos = flecs_script_parse_expr(parser, pos, 0, out);
+            parser->significant_newline = significant;
             if (!pos) {
                 goto error;
             }
@@ -108886,7 +108889,10 @@ static const char* flecs_script_parse_lhs(
         case '[': {
             char until = tokenizer->tokens[0].kind == '{' ? '}' : ']';
             ecs_expr_node_t *node = NULL;
+            bool significant = parser->significant_newline;
+            parser->significant_newline = false;
             pos = flecs_script_parse_initializer(parser, pos, until, &node);
+            parser->significant_newline = significant;
             if (!pos) {
                 goto error;
             }

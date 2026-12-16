@@ -855,6 +855,8 @@
                 "component_w_single_value_for_vector",
                 "const_w_single_value_for_vector",
                 "component_and_const_w_single_value_of_type",
+                "typed_var_w_newline_in_parens_of_conditional_branch",
+                "multiline_collection_literal_as_right_operand",
                 "redefine_struct_owned_by_other_script",
                 "redefine_struct_w_scope_owned_by_other_script",
                 "redefine_enum_owned_by_other_script",
