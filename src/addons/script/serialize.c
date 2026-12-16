@@ -54,6 +54,7 @@ int ecs_ptr_to_expr_buf(
     return flecs_ptr_to_buf(world, type, ptr, buf_out, EcsMetaExpr);
 }
 
+#ifdef FLECS_SCRIPT_EDIT
 char* flecs_script_ptr_to_expr_precise(
     const ecs_world_t *world,
     ecs_entity_t type,
@@ -63,6 +64,7 @@ char* flecs_script_ptr_to_expr_precise(
     return flecs_ptr_to_str(world, type, ptr,
         positional ? EcsMetaExprPrecisePositional : EcsMetaExprPrecise);
 }
+#endif
 
 char* ecs_ptr_to_expr(
     const ecs_world_t *world, 

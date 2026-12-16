@@ -28,12 +28,6 @@ typedef struct {
     int32_t new_line;
 } flecs_command_diff_op_t;
 
-typedef struct {
-    char *anchor;
-    ecs_vec_t old_lines;
-    ecs_vec_t new_lines;
-} flecs_command_hunk_t;
-
 static void flecs_command_split(
     const char *code,
     ecs_vec_t *lines)
@@ -68,20 +62,6 @@ static bool flecs_command_line_eq(
     const flecs_command_line_t *b)
 {
     return a->len == b->len && !ecs_os_memcmp(a->ptr, b->ptr, a->len);
-}
-
-static bool flecs_command_line_eq_trimmed(
-    const flecs_command_line_t *a,
-    const flecs_command_line_t *b)
-{
-    const char *a_start = a->ptr, *a_end = a->ptr + a->len;
-    const char *b_start = b->ptr, *b_end = b->ptr + b->len;
-    while (a_start < a_end && isspace(a_start[0])) a_start ++;
-    while (a_end > a_start && isspace(a_end[-1])) a_end --;
-    while (b_start < b_end && isspace(b_start[0])) b_start ++;
-    while (b_end > b_start && isspace(b_end[-1])) b_end --;
-    return (a_end - a_start) == (b_end - b_start) &&
-        !ecs_os_memcmp(a_start, b_start, (ecs_size_t)(a_end - a_start));
 }
 
 static void flecs_command_diff_ops(
@@ -259,6 +239,27 @@ char* flecs_command_diff(
     }
 
     return result;
+}
+
+#ifdef FLECS_SCRIPT_EDIT
+typedef struct {
+    char *anchor;
+    ecs_vec_t old_lines;
+    ecs_vec_t new_lines;
+} flecs_command_hunk_t;
+
+static bool flecs_command_line_eq_trimmed(
+    const flecs_command_line_t *a,
+    const flecs_command_line_t *b)
+{
+    const char *a_start = a->ptr, *a_end = a->ptr + a->len;
+    const char *b_start = b->ptr, *b_end = b->ptr + b->len;
+    while (a_start < a_end && isspace(a_start[0])) a_start ++;
+    while (a_end > a_start && isspace(a_end[-1])) a_end --;
+    while (b_start < b_end && isspace(b_start[0])) b_start ++;
+    while (b_end > b_start && isspace(b_end[-1])) b_end --;
+    return (a_end - a_start) == (b_end - b_start) &&
+        !ecs_os_memcmp(a_start, b_start, (ecs_size_t)(a_end - a_start));
 }
 
 static void flecs_command_hunks_fini(
@@ -470,7 +471,7 @@ static void flecs_command_hunk_near_match(
     }
 
     char *msg = ecs_strbuf_get(&buf);
-    ecs_err("%s", msg);
+    ecs_err("%s", msg ? msg : "patch hunk does not match");
     ecs_os_free(msg);
 }
 
@@ -605,4 +606,5 @@ done:
     return result;
 }
 
+#endif
 #endif

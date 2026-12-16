@@ -131,7 +131,7 @@ static void http_sock_cloexec(ecs_http_socket_t sock) {
 static void http_sock_nonblock(ecs_http_socket_t sock) {
 #ifdef ECS_TARGET_WINDOWS
     u_long mode = 1;
-    if (ioctlsocket(sock, FIONBIO, &mode)) {
+    if (ioctlsocket(sock, (long)FIONBIO, &mode)) {
         ecs_warn("http: failed to set socket NONBLOCK");
     }
 #else

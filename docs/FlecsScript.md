@@ -1533,7 +1533,7 @@ ecs_shell_result_t result = ecs_shell_run(world, session, "ls");
 ecs_shell_result_fini(world, &result);
 ```
 
-The [shell command reference](script-commands.html) lists all built-in commands with examples. The following table covers common commands. Run `help` to get the full list, `help script` or `help input` for a module, or `help <command>` for its parameters:
+The [shell command reference](script-commands.html) lists all built-in commands with examples. Commands that edit source or look up source locations require `FLECS_SCRIPT_EDIT`. The following table covers common commands. Run `help` to get the full list, `help script` or `help input` for a module, or `help <command>` for its parameters:
 
 | **Command**       | **Description**                                                  |
 |-------------------|------------------------------------------------------------------|
@@ -3513,6 +3513,8 @@ if (script) {
 If a script fails, the entities created by the script will not be automatically deleted. When a script contains templates, script resources will not get cleaned up until the entities associated with the templates are deleted.
 
 ### Managed script
+The `FLECS_SCRIPT_EDIT` addon provides source lookup, the `ecs_script_edits_*` API and `ecs_script_from_scene`. It enables `FLECS_SCRIPT` automatically. Default builds include it. Custom builds with `FLECS_SCRIPT_SHELL` can enable it separately to add source editing commands. For a custom build that only loads and evaluates scripts, enable `FLECS_SCRIPT` alone.
+
 Managed scripts are scripts that are discoverable and modifiable in the world. A managed script is associated with an entity. To create a managed script, do:
 
 <div class="flecs-snippet-tabs">

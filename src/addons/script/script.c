@@ -368,7 +368,9 @@ void ecs_script_free(
             "script freed while tasks are still alive");
         flecs_script_ir_free(impl->ir);
         impl->ir = NULL;
+#ifdef FLECS_SCRIPT_EDIT
         flecs_script_edit_cache_fini(impl);
+#endif
         if (impl->line_index_code) {
             ecs_vec_fini_t(NULL, &impl->line_index, int32_t);
         }
@@ -835,6 +837,38 @@ int ecs_script_reload(
     int result = flecs_script_update_impl(world, e, 0, code, NULL, ScriptReload);
     ecs_os_free(file_code);
     return result;
+error:
+    return -1;
+}
+
+int ecs_script_save(
+    ecs_world_t *world,
+    ecs_entity_t script)
+{
+    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(script != 0, ECS_INVALID_PARAMETER, NULL);
+
+    const EcsScript *s = ecs_get(world, script, EcsScript);
+    if (!s) {
+        char *path = ecs_get_path(world, script);
+        ecs_err("entity '%s' is not a script", path);
+        ecs_os_free(path);
+        return -1;
+    }
+
+    if (!s->filename) {
+        return 0;
+    }
+
+    const char *code = s->code ? s->code : "";
+    if (flecs_save_to_file(s->filename, code, ecs_os_strlen(code))) {
+        return -1;
+    }
+
+    EcsScript *ms = ecs_get_mut(world, script, EcsScript);
+    ecs_os_strset(&ms->saved_code, code);
+    ecs_modified(world, script, EcsScript);
+    return 0;
 error:
     return -1;
 }

@@ -5176,20 +5176,8 @@ void Edit_source_entity_id_expr_not_literal(void) {
 void Edit_set_member_of_vector_element(void) {
     ecs_world_t *world = ecs_init();
 
-    typedef struct {
-        char *name;
-        int32_t count;
-    } Item;
-
-    typedef struct {
-        ecs_vec_t items;
-    } Bag;
-
-    ECS_COMPONENT(world, Item);
-    ECS_COMPONENT(world, Bag);
-
-    ecs_struct(world, {
-        .entity = ecs_id(Item),
+    ecs_entity_t ecs_id(Item) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Item" }),
         .members = {
             {"name", ecs_id(ecs_string_t)},
             {"count", ecs_id(ecs_i32_t)}
@@ -5198,8 +5186,8 @@ void Edit_set_member_of_vector_element(void) {
 
     ecs_entity_t items = ecs_vector(world, { .type = ecs_id(Item) });
 
-    ecs_struct(world, {
-        .entity = ecs_id(Bag),
+    ecs_entity_t ecs_id(Bag) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Bag" }),
         .members = {
             {"items", items}
         }
@@ -5888,20 +5876,8 @@ void Edit_set_member_newline_separated_positional(void) {
 void Edit_set_member_newline_separated_array(void) {
     ecs_world_t *world = ecs_init();
 
-    typedef struct {
-        char *name;
-        int32_t count;
-    } Item;
-
-    typedef struct {
-        ecs_vec_t items;
-    } Bag;
-
-    ECS_COMPONENT(world, Item);
-    ECS_COMPONENT(world, Bag);
-
-    ecs_struct(world, {
-        .entity = ecs_id(Item),
+    ecs_entity_t ecs_id(Item) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Item" }),
         .members = {
             {"name", ecs_id(ecs_string_t)},
             {"count", ecs_id(ecs_i32_t)}
@@ -5910,8 +5886,8 @@ void Edit_set_member_newline_separated_array(void) {
 
     ecs_entity_t items = ecs_vector(world, { .type = ecs_id(Item) });
 
-    ecs_struct(world, {
-        .entity = ecs_id(Bag),
+    ecs_entity_t ecs_id(Bag) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Bag" }),
         .members = {
             {"items", items}
         }
@@ -5955,12 +5931,10 @@ void Edit_set_member_newline_separated_negative(void) {
         ecs_vec_t values;
     } Ints;
 
-    ECS_COMPONENT(world, Ints);
-
     ecs_entity_t values = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
 
-    ecs_struct(world, {
-        .entity = ecs_id(Ints),
+    ecs_entity_t ecs_id(Ints) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Ints" }),
         .members = {
             {"values", values}
         }
@@ -6070,15 +6044,8 @@ void Edit_set_member_newline_separated_operator(void) {
 void Edit_set_member_newline_separated_string(void) {
     ecs_world_t *world = ecs_init();
 
-    typedef struct {
-        char *text;
-        int32_t n;
-    } Label;
-
-    ECS_COMPONENT(world, Label);
-
-    ecs_struct(world, {
-        .entity = ecs_id(Label),
+    ecs_entity_t ecs_id(Label) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
         .members = {
             {"text", ecs_id(ecs_string_t)},
             {"n", ecs_id(ecs_i32_t)}
@@ -6353,22 +6320,8 @@ void Edit_set_member_add_after_comment(void) {
 void Edit_set_member_newline_separated_vector_element(void) {
     ecs_world_t *world = ecs_init();
 
-    typedef struct {
-        float x;
-        float y;
-    } Point;
-
-    typedef struct {
-        int32_t count;
-        ecs_vec_t values;
-        ecs_vec_t points;
-    } Lists;
-
-    ECS_COMPONENT(world, Point);
-    ECS_COMPONENT(world, Lists);
-
-    ecs_struct(world, {
-        .entity = ecs_id(Point),
+    ecs_entity_t ecs_id(Point) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
         .members = {
             {"x", ecs_id(ecs_f32_t)},
             {"y", ecs_id(ecs_f32_t)}
@@ -6378,8 +6331,8 @@ void Edit_set_member_newline_separated_vector_element(void) {
     ecs_entity_t values = ecs_vector(world, { .type = ecs_id(ecs_f32_t) });
     ecs_entity_t points = ecs_vector(world, { .type = ecs_id(Point) });
 
-    ecs_struct(world, {
-        .entity = ecs_id(Lists),
+    ecs_entity_t ecs_id(Lists) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Lists" }),
         .members = {
             {"count", ecs_id(ecs_i32_t)},
             {"values", values},
@@ -6423,22 +6376,8 @@ void Edit_set_member_newline_separated_vector_element(void) {
 void Edit_set_member_newline_separated_vector_struct_element(void) {
     ecs_world_t *world = ecs_init();
 
-    typedef struct {
-        float x;
-        float y;
-    } Point;
-
-    typedef struct {
-        int32_t count;
-        ecs_vec_t values;
-        ecs_vec_t points;
-    } Lists;
-
-    ECS_COMPONENT(world, Point);
-    ECS_COMPONENT(world, Lists);
-
-    ecs_struct(world, {
-        .entity = ecs_id(Point),
+    ecs_entity_t ecs_id(Point) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
         .members = {
             {"x", ecs_id(ecs_f32_t)},
             {"y", ecs_id(ecs_f32_t)}
@@ -6448,8 +6387,8 @@ void Edit_set_member_newline_separated_vector_struct_element(void) {
     ecs_entity_t values = ecs_vector(world, { .type = ecs_id(ecs_f32_t) });
     ecs_entity_t points = ecs_vector(world, { .type = ecs_id(Point) });
 
-    ecs_struct(world, {
-        .entity = ecs_id(Lists),
+    ecs_entity_t ecs_id(Lists) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Lists" }),
         .members = {
             {"count", ecs_id(ecs_i32_t)},
             {"values", values},

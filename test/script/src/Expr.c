@@ -16603,7 +16603,6 @@ void Expr_interpolate_member_f32_shortest(void) {
     } Label;
 
     ECS_COMPONENT(world, Value);
-    ECS_COMPONENT(world, Label);
 
     ecs_struct(world, {
         .entity = ecs_id(Value),
@@ -16613,8 +16612,8 @@ void Expr_interpolate_member_f32_shortest(void) {
         }
     });
 
-    ecs_struct(world, {
-        .entity = ecs_id(Label),
+    ecs_entity_t ecs_id(Label) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
         .members = {
             {"text", ecs_id(ecs_string_t)}
         }

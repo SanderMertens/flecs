@@ -23,8 +23,10 @@ extern ECS_COMPONENT_DECLARE(ecs_shell_grep_match_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
+#ifdef FLECS_SCRIPT_EDIT
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
+#endif
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 extern ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -42,11 +44,6 @@ typedef struct flecs_command_desc_t {
     void *ctx;
     bool reactive;
 } flecs_command_desc_t;
-
-int flecs_script_edits_insert(
-    ecs_script_edits_t *edits,
-    ecs_entity_t entity,
-    const char *code);
 
 void flecs_command_register(
     ecs_world_t *world,
@@ -137,10 +134,20 @@ char* flecs_command_diff(
     const char *from,
     const char *to);
 
+const EcsScript* flecs_command_get_script(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t script);
+
+#ifdef FLECS_SCRIPT_EDIT
 char* flecs_command_patch(
     const char *code,
     const char *patch,
     ecs_vec_t *changed_lines);
+
+void flecs_command_edit_import(
+    ecs_world_t *world,
+    ecs_entity_t scope);
+#endif
 
 void flecs_command_core_import(
     ecs_world_t *world,

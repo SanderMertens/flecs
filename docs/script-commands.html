@@ -27,6 +27,7 @@ article code:first-child { color: #bac3d8 }
 article code:last-child { color: #8de6cc; white-space: pre-wrap }
 article code:last-child::before { content: '› '; color: #78849e }
 a { color: #afbcff; font-weight: bold; font-size: 1.12em; text-decoration: none }
+article b { display: inline-block; margin-left: .6em; color: #f3cc85; font: 600 12px system-ui }
 a:hover { text-decoration: underline }
 [hidden] { display: none }
 @media(max-width: 800px) {
@@ -90,32 +91,32 @@ a:hover { text-decoration: underline }
 </section>
 <section id="script">
 <h2>Script</h2>
-<p>These commands work with script source and the entities it declares. Use <code>script.diff</code> to review edits before saving.</p>
+<p>Commands marked <b>Edit</b> require <code>FLECS_SCRIPT_EDIT</code>. Use <code>script.diff</code> to review edits before saving.</p>
 <article id="script.list"><code><a href="#script.list">script.list</a> [scope]</code><span>List scripts under a scope.</span><code>script.list game</code></article>
 <article id="script.read"><code><a href="#script.read">script.read</a> script</code><span>Show the script’s source lines.</span><code>script.read scene</code></article>
 <article id="script.grep"><code><a href="#script.grep">script.grep</a> text [script]</code><span>Search source lines in one script or all scripts in scope.</span><code>script.grep Position scene</code></article>
-<article id="script.where"><code><a href="#script.where">script.where</a> entity</code><span>Locate the statement that declares an entity.</span><code>script.where player</code></article>
+<article id="script.where"><code><a href="#script.where">script.where</a> entity<b>Edit</b></code><span>Locate the statement that declares an entity.</span><code>script.where player</code></article>
 <article id="script.errors"><code><a href="#script.errors">script.errors</a></code><span>List scripts with errors.</span><code>script.errors</code></article>
-<article id="script.replace"><code><a href="#script.replace">script.replace</a> script old new</code><span>Replace text that occurs exactly once and return changed lines.</span><code>script.replace scene player hero</code></article>
-<article id="script.replace_all"><code><a href="#script.replace_all">script.replace_all</a> script old new</code><span>Replace every occurrence and return changed lines.</span><code>script.replace_all scene Blue Red</code></article>
-<article id="script.write"><code><a href="#script.write">script.write</a> script code</code><span>Replace the entire source or create a script.</span><code>script.write scene "player {}"</code></article>
-<article id="script.patch"><code><a href="#script.patch">script.patch</a> script patch</code><span>Apply a unified diff and return patched lines. An @@ anchor can replace line numbers.</span><code>script.patch scene "@@ -1,1 +1,1 @@\n-player {}\n+hero {}\n"</code></article>
-<article id="script.get"><code><a href="#script.get">script.get</a> entity component [member]</code><span>Read a component or member expression from source.</span><code>script.get player Position x</code></article>
-<article id="script.set_member"><code><a href="#script.set_member">script.set_member</a> entity component member value</code><span>Edit a member by path in source.</span><code>script.set_member player Position x 5</code></article>
-<article id="script.insert"><code><a href="#script.insert">script.insert</a> entity code</code><span>Insert statements into a script or entity.</span><code>script.insert player "Active"</code></article>
-<article id="script.rename"><code><a href="#script.rename">script.rename</a> entity name</code><span>Rename an entity declaration.</span><code>script.rename player hero</code></article>
+<article id="script.replace"><code><a href="#script.replace">script.replace</a> script old new<b>Edit</b></code><span>Replace text that occurs exactly once and return changed lines.</span><code>script.replace scene player hero</code></article>
+<article id="script.replace_all"><code><a href="#script.replace_all">script.replace_all</a> script old new<b>Edit</b></code><span>Replace every occurrence and return changed lines.</span><code>script.replace_all scene Blue Red</code></article>
+<article id="script.write"><code><a href="#script.write">script.write</a> script code<b>Edit</b></code><span>Replace the entire source or create a script.</span><code>script.write scene "player {}"</code></article>
+<article id="script.patch"><code><a href="#script.patch">script.patch</a> script patch<b>Edit</b></code><span>Apply a unified diff and return patched lines. An @@ anchor can replace line numbers.</span><code>script.patch scene "@@ -1,1 +1,1 @@\n-player {}\n+hero {}\n"</code></article>
+<article id="script.get"><code><a href="#script.get">script.get</a> entity component [member]<b>Edit</b></code><span>Read a component or member expression from source.</span><code>script.get player Position x</code></article>
+<article id="script.set_member"><code><a href="#script.set_member">script.set_member</a> entity component member value<b>Edit</b></code><span>Edit a member by path in source.</span><code>script.set_member player Position x 5</code></article>
+<article id="script.insert"><code><a href="#script.insert">script.insert</a> entity code<b>Edit</b></code><span>Insert statements into a script or entity.</span><code>script.insert player "Active"</code></article>
+<article id="script.rename"><code><a href="#script.rename">script.rename</a> entity name<b>Edit</b></code><span>Rename an entity declaration.</span><code>script.rename player hero</code></article>
 <article id="script.check"><code><a href="#script.check">script.check</a> script code</code><span>Check the syntax of proposed code.</span><code>script.check scene "player {}"</code></article>
 <article id="script.clear"><code><a href="#script.clear">script.clear</a> script</code><span>Clear entities created by the script.</span><code>script.clear scene</code></article>
 <article id="script.reset"><code><a href="#script.reset">script.reset</a> script</code><span>Recreate entities from the current source.</span><code>script.reset scene</code></article>
 <article id="script.disk_changed"><code><a href="#script.disk_changed">script.disk_changed</a> script</code><span>Check whether the file changed on disk.</span><code>script.disk_changed scene</code></article>
-<article id="script.set"><code><a href="#script.set">script.set</a> entity component value</code><span>Set a component in the declaring script.</span><code>script.set player Position {1, 2}</code></article>
-<article id="script.remove"><code><a href="#script.remove">script.remove</a> entity component</code><span>Remove a component from the declaring script.</span><code>script.remove player Position</code></article>
-<article id="script.delete"><code><a href="#script.delete">script.delete</a> entity</code><span>Delete an entity from the declaring script.</span><code>script.delete player</code></article>
-<article id="script.sync"><code><a href="#script.sync">script.sync</a> script</code><span>Update source with current component values.</span><code>script.sync scene</code></article>
+<article id="script.set"><code><a href="#script.set">script.set</a> entity component value<b>Edit</b></code><span>Set a component in the declaring script.</span><code>script.set player Position {1, 2}</code></article>
+<article id="script.remove"><code><a href="#script.remove">script.remove</a> entity component<b>Edit</b></code><span>Remove a component from the declaring script.</span><code>script.remove player Position</code></article>
+<article id="script.delete"><code><a href="#script.delete">script.delete</a> entity<b>Edit</b></code><span>Delete an entity from the declaring script.</span><code>script.delete player</code></article>
+<article id="script.sync"><code><a href="#script.sync">script.sync</a> script<b>Edit</b></code><span>Update source with current component values.</span><code>script.sync scene</code></article>
 <article id="script.diff"><code><a href="#script.diff">script.diff</a> script</code><span>Show changes since the last load or save.</span><code>script.diff scene</code></article>
 <article id="script.save"><code><a href="#script.save">script.save</a> script [filename]</code><span>Save to the specified file or the script’s current file.</span><code>script.save scene scene.flecs</code></article>
 <article id="script.reload"><code><a href="#script.reload">script.reload</a> script</code><span>Reload source from disk.</span><code>script.reload scene</code></article>
-<article id="script.undo"><code><a href="#script.undo">script.undo</a> script</code><span>Undo the last source change.</span><code>script.undo scene</code></article>
+<article id="script.undo"><code><a href="#script.undo">script.undo</a> script<b>Edit</b></code><span>Undo the last source change.</span><code>script.undo scene</code></article>
 </section>
 <section id="input">
 <h2>Input</h2>

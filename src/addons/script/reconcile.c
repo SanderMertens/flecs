@@ -28,6 +28,100 @@ typedef struct flecs_script_diff_t {
     bool reset;
 } flecs_script_diff_t;
 
+bool flecs_script_expr_is_const(
+    ecs_expr_node_t *node)
+{
+    if (!node) {
+        return false;
+    }
+
+    switch(node->kind) {
+    case EcsExprValue:
+    case EcsExprEmptyInitializer:
+        return true;
+    case EcsExprInitializer: {
+        ecs_expr_initializer_t *init = (ecs_expr_initializer_t*)node;
+        ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
+        int32_t i, count = ecs_vec_count(&init->elements);
+        for (i = 0; i < count; i ++) {
+            if (elems[i].key && !flecs_script_expr_is_const(elems[i].key)) {
+                return false;
+            }
+
+            if (!flecs_script_expr_is_const(elems[i].value)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    case EcsExprIdentifier:
+        return flecs_script_expr_is_const(
+            ((ecs_expr_identifier_t*)node)->expr);
+    case EcsExprCast:
+    case EcsExprCastNumber:
+        return flecs_script_expr_is_const(((ecs_expr_cast_t*)node)->expr);
+    case EcsExprUnary:
+        return flecs_script_expr_is_const(((ecs_expr_unary_t*)node)->expr);
+    case EcsExprBinary:
+        return flecs_script_expr_is_const(
+            ((ecs_expr_binary_t*)node)->left) &&
+            flecs_script_expr_is_const(
+                ((ecs_expr_binary_t*)node)->right);
+    case EcsExprInterpolatedString:
+    case EcsExprVariable:
+    case EcsExprGlobalVariable:
+    case EcsExprFunction:
+    case EcsExprMethod:
+    case EcsExprTemplate:
+    case EcsExprMember:
+    case EcsExprSwizzle:
+    case EcsExprElement:
+    case EcsExprComponent:
+    case EcsExprHas:
+    case EcsExprMatch:
+    case EcsExprRange:
+    case EcsExprNew:
+    case EcsExprScript:
+    case EcsExprLambda:
+    case EcsExprIterate:
+    default:
+        return false;
+    }
+}
+
+static bool flecs_script_text_has_var(
+    const char *pos,
+    const char *end)
+{
+    while (pos < end) {
+        char c = pos[0];
+        if (c == '"' || c == '`' || c == '\'') {
+            pos ++;
+            while (pos < end && pos[0] != c) {
+                if (pos[0] == '\\' && (pos + 1) < end) {
+                    pos ++;
+                }
+                pos ++;
+            }
+        } else if (c == '$') {
+            return true;
+        }
+
+        pos ++;
+    }
+
+    return false;
+}
+
+bool flecs_script_component_is_const(
+    const ecs_script_component_t *stmt)
+{
+    return stmt->value_pos && stmt->value_end &&
+        flecs_script_expr_is_const(stmt->expr) &&
+        !flecs_script_text_has_var(stmt->value_pos, stmt->value_end);
+}
+
 static void flecs_script_outputs(
     ecs_script_impl_t *impl,
     ecs_vec_t *out)

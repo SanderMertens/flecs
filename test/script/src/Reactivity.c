@@ -14680,7 +14680,7 @@ static void reactivity_count_mass(
 {
     (void)argc;
     (void)argv;
-    ecs_entity_t mass = (ecs_entity_t)(uintptr_t)ctx->ctx;
+    ecs_id_t mass = *(const ecs_id_t*)ctx->ctx;
     ecs_function_read(ctx, 0, mass);
     ecs_f32_t total = 0;
     ecs_iter_t it = ecs_each_id(ctx->world, mass);
@@ -14905,7 +14905,7 @@ void Reactivity_reactive_function_read_any_entity(void) {
         .name = "total_mass",
         .return_type = ecs_id(ecs_f32_t),
         .callback = reactivity_count_mass,
-        .ctx = (void*)(uintptr_t)mass,
+        .ctx = &mass,
         .reactive = true
     });
 
@@ -15406,7 +15406,7 @@ void Reactivity_reactive_function_read_pair_target_deleted(void) {
         .name = "total_mass",
         .return_type = ecs_id(ecs_f32_t),
         .callback = reactivity_count_mass,
-        .ctx = (void*)(uintptr_t)pair,
+        .ctx = &pair,
         .reactive = true
     });
 

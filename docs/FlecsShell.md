@@ -54,7 +54,7 @@ help
 
 Use `help script` or `help input` to list commands in a module. For example, `script.list` lists scripts in the current scope, and `input.focus` shows which entity has focus. Input commands require `FLECS_SCRIPT_INPUT`.
 
-Run `help script.write` to see the parameters of a single command. The [shell command reference](script-commands.html) includes examples for all built-in commands.
+Run `help script.read` to see the parameters of a single command. Enable `FLECS_SCRIPT_EDIT` alongside `FLECS_SCRIPT_SHELL` for source editing and lookup commands such as `script.write` and `script.where`. The [shell command reference](script-commands.html) includes examples for all built-in commands.
 
 Arguments are parsed as flecs script expressions. The following command is valid:
 

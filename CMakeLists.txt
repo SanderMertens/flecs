@@ -53,7 +53,7 @@ macro(add_flecs_target TARGET CONFIG)
     endif()
 
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        target_link_libraries(${TARGET} pthread)
+        target_link_libraries(${TARGET} pthread m)
     endif()
 
     if(FLECS_PIC)

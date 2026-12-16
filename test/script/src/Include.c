@@ -3062,7 +3062,7 @@ void Include_include_managed_builtin_scope_fails(void) {
     ecs_fini(world);
 }
 
-static ecs_strbuf_t include_log_errors = ECS_STRBUF_INIT;
+static ecs_strbuf_t include_log_errors;
 
 static void include_log_errors_callback(
     int32_t level,
