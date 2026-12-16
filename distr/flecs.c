@@ -125262,6 +125262,26 @@ int flecs_command_parse_component(
         return -1;
     }
 
+    if (cur && (id == ecs_id(EcsScriptMutVar) ||
+        id == ecs_id(EcsScriptConstVar)))
+    {
+        ecs_value_t *next = value->ptr;
+        const ecs_value_t *prev = ecs_get_id(world, e, id);
+        if (prev && prev->type && prev->type != next->type) {
+            ecs_value_t converted = ecs_value_new(world, prev->type);
+            ecs_meta_cursor_t cursor = ecs_meta_cursor(
+                world, converted.type, converted.ptr);
+            if (!next->ptr || ecs_meta_set_value(&cursor, next)) {
+                ecs_value_fini(world, &converted);
+                ecs_value_fini(world, value);
+                flecs_command_fail(ctx);
+                return -1;
+            }
+            ecs_value_fini(world, next);
+            *next = converted;
+        }
+    }
+
     return 0;
 }
 
