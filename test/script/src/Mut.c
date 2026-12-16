@@ -1430,14 +1430,13 @@ void Mut_managed_script_twice_after_low_id_exhaustion(void) {
     LINE "Foo e()";
 
     ecs_entity_t script = ecs_entity(world, { .name = "main" });
-    test_assert(ecs_script(world, { .ir = ir_enabled,
-        .entity = script,
-        .code = expr
-    }) != 0);
-    test_assert(ecs_script(world, { .ir = ir_enabled,
-        .entity = script,
-        .code = expr
-    }) != 0);
+    int32_t run;
+    for (run = 0; run < 3; run ++) {
+        test_assert(ecs_script(world, { .ir = ir_enabled,
+            .entity = script,
+            .code = expr
+        }) != 0);
+    }
 
     ecs_entity_t foo = ecs_lookup(world, "Foo");
     test_assert(foo != 0);

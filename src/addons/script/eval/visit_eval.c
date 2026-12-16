@@ -1598,7 +1598,11 @@ static int flecs_script_eval_component(
             goto done;
         }
 
-        if (needs_set) {
+        if (flecs_script_diff_write(v, src, node->id.eval,
+            ti, value.ptr, node))
+        {
+            needs_set = true;
+        } else if (needs_set) {
             ecs_set_id(v->world, src, node->id.eval,
                 flecs_itosize(ti->size), value.ptr);
         } else {

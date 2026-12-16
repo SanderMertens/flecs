@@ -958,6 +958,13 @@ void flecs_script_update_resolve_observers(
         }
     }
 
+    ecs_script_ref_t *keep = ecs_vec_first(observers);
+    for (i = 0; i < ecs_vec_count(observers); i ++) {
+        if (!keep[i].is_resolve) {
+            flecs_script_ref_ensure(&resolve_refs, &keep[i]);
+        }
+    }
+
     if (!ecs_vec_count(&resolve_refs)) {
         ecs_script_ref_t *old_refs = ecs_vec_first(observers);
         int32_t old_count = ecs_vec_count(observers);

@@ -3762,7 +3762,7 @@ void Reactivity_has_expr_is_reactive(void);
 void Reactivity_method_expr_is_reactive(void);
 void Reactivity_interpolated_string_width_is_reactive(void);
 void Reactivity_interpolated_string_precision_is_reactive(void);
-void Reactivity_parse_failure_clears_observers(void);
+void Reactivity_parse_failure_keeps_observers(void);
 void Reactivity_script_deleted_while_evaluating(void);
 void Reactivity_template_props_are_isolated(void);
 void Reactivity_template_same_prop_value_skips(void);
@@ -5281,7 +5281,34 @@ void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
 // Testsuite 'Reconcile'
 void Reconcile_setup(void);
+void Reconcile_keep_entity_ids(void);
 void Reconcile_unchanged_component_not_set(void);
+void Reconcile_remove_component(void);
+void Reconcile_remove_tag(void);
+void Reconcile_add_component(void);
+void Reconcile_delete_undeclared_entity(void);
+void Reconcile_rename_entity(void);
+void Reconcile_keep_child_ids(void);
+void Reconcile_child_order(void);
+void Reconcile_conditional_entity_recreated(void);
+void Reconcile_for_entity_recreated(void);
+void Reconcile_anonymous_entity_recreated(void);
+void Reconcile_with_block(void);
+void Reconcile_change_var(void);
+void Reconcile_template_instance(void);
+void Reconcile_failed_update(void);
+void Reconcile_restore_modified_value(void);
+void Reconcile_empty_update_deletes_template_entities(void);
+void Reconcile_update_restores_removed_tag(void);
+void Reconcile_reload_keeps_runtime_child(void);
+void Reconcile_parse_error_keeps_entities(void);
+void Reconcile_eval_error_keeps_entities(void);
+void Reconcile_eval_error_keeps_renamed_entity(void);
+void Reconcile_runtime_error_keeps_entities(void);
+void Reconcile_runtime_error_then_update(void);
+void Reconcile_eval_error_keeps_prefab_instance(void);
+void Reconcile_eval_error_keeps_template_instance(void);
+void Reconcile_reload_eval_error_keeps_entities(void);
 void Reconcile_reload_unresolved_value_keeps_prefab_child(void);
 
 // Testsuite 'Ast'
@@ -20127,8 +20154,8 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_interpolated_string_precision_is_reactive
     },
     {
-        "parse_failure_clears_observers",
-        Reactivity_parse_failure_clears_observers
+        "parse_failure_keeps_observers",
+        Reactivity_parse_failure_keeps_observers
     },
     {
         "script_deleted_while_evaluating",
@@ -26036,8 +26063,116 @@ bake_test_case CollectionOps_testcases[] = {
 
 bake_test_case Reconcile_testcases[] = {
     {
+        "keep_entity_ids",
+        Reconcile_keep_entity_ids
+    },
+    {
         "unchanged_component_not_set",
         Reconcile_unchanged_component_not_set
+    },
+    {
+        "remove_component",
+        Reconcile_remove_component
+    },
+    {
+        "remove_tag",
+        Reconcile_remove_tag
+    },
+    {
+        "add_component",
+        Reconcile_add_component
+    },
+    {
+        "delete_undeclared_entity",
+        Reconcile_delete_undeclared_entity
+    },
+    {
+        "rename_entity",
+        Reconcile_rename_entity
+    },
+    {
+        "keep_child_ids",
+        Reconcile_keep_child_ids
+    },
+    {
+        "child_order",
+        Reconcile_child_order
+    },
+    {
+        "conditional_entity_recreated",
+        Reconcile_conditional_entity_recreated
+    },
+    {
+        "for_entity_recreated",
+        Reconcile_for_entity_recreated
+    },
+    {
+        "anonymous_entity_recreated",
+        Reconcile_anonymous_entity_recreated
+    },
+    {
+        "with_block",
+        Reconcile_with_block
+    },
+    {
+        "change_var",
+        Reconcile_change_var
+    },
+    {
+        "template_instance",
+        Reconcile_template_instance
+    },
+    {
+        "failed_update",
+        Reconcile_failed_update
+    },
+    {
+        "restore_modified_value",
+        Reconcile_restore_modified_value
+    },
+    {
+        "empty_update_deletes_template_entities",
+        Reconcile_empty_update_deletes_template_entities
+    },
+    {
+        "update_restores_removed_tag",
+        Reconcile_update_restores_removed_tag
+    },
+    {
+        "reload_keeps_runtime_child",
+        Reconcile_reload_keeps_runtime_child
+    },
+    {
+        "parse_error_keeps_entities",
+        Reconcile_parse_error_keeps_entities
+    },
+    {
+        "eval_error_keeps_entities",
+        Reconcile_eval_error_keeps_entities
+    },
+    {
+        "eval_error_keeps_renamed_entity",
+        Reconcile_eval_error_keeps_renamed_entity
+    },
+    {
+        "runtime_error_keeps_entities",
+        Reconcile_runtime_error_keeps_entities
+    },
+    {
+        "runtime_error_then_update",
+        Reconcile_runtime_error_then_update
+    },
+    {
+        "eval_error_keeps_prefab_instance",
+        Reconcile_eval_error_keeps_prefab_instance
+    },
+    {
+        "eval_error_keeps_template_instance",
+        Reconcile_eval_error_keeps_template_instance
+    },
+    {
+        "reload_eval_error_keeps_entities",
+        Reconcile_reload_eval_error_keeps_entities
     },
     {
         "reload_unresolved_value_keeps_prefab_child",
@@ -26577,7 +26712,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        2,
+        29,
         Reconcile_testcases,
         1,
         Reconcile_params
