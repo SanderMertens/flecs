@@ -14,12 +14,14 @@ typedef struct ecs_script_ref_t {
     uint64_t input;
     bool is_has;
     bool is_resolve;
+    ecs_entity_t instance;
 } ecs_script_ref_t;
 
 typedef struct ecs_script_ref_ctx_t {
     ecs_entity_t script;
     ecs_entity_t instance;
     char *name;
+    ecs_map_t subscribers;
     uint64_t input;
 } ecs_script_ref_ctx_t;
 
