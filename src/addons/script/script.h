@@ -133,6 +133,7 @@ struct ecs_script_impl_t {
     int32_t line_index_len; /* Length of the code the line index was built for */
     int32_t input_count;
     bool evaluating;
+    uint64_t evaluating_inputs;
     bool compiled;
     bool skip_unknown;
     bool ir_enabled;

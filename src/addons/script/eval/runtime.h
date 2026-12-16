@@ -65,6 +65,7 @@ struct ecs_script_runtime_t {
     int32_t template_depth;
     int32_t eval_depth;
     int32_t fn_depth;
+    int32_t update_depth;
     const ecs_function_ctx_t *caller;
 
     bool resolving;

@@ -100,7 +100,7 @@ typedef struct EcsScriptTemplateRoot {
     ecs_vec_t async_blocks;
     uint64_t changed;
     int32_t generation;
-    bool evaluating;
+    uint64_t evaluating;
 } EcsScriptTemplateRoot;
 
 #ifdef FLECS_SCRIPT_ASYNC

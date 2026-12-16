@@ -3702,6 +3702,7 @@ void Query_childof_term_cached_parent_table_delete(void);
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
 void Reactivity_template_rerun_by_other_script_keeps_children(void);
+void Reactivity_template_rerun_of_deleted_entity_row(void);
 void Reactivity_count_array_is_reactive(void);
 void Reactivity_count_inline_array_is_reactive(void);
 void Reactivity_count_range_is_reactive(void);
@@ -3953,6 +3954,7 @@ void Reactivity_path_method_follows_parent_rename(void);
 void Reactivity_reactive_function_call_in_template(void);
 void Reactivity_reactive_function_call_in_for(void);
 void Reactivity_reactive_function_call_in_async_not_tracked(void);
+void Reactivity_instance_updates_after_parent_instance(void);
 void Reactivity_dyn_has_reads_same_entity(void);
 void Reactivity_dyn_has_and_value_reads_same_entity(void);
 void Reactivity_dyn_reads_share_observers(void);
@@ -3972,6 +3974,7 @@ void Reactivity_lookup_root_entity(void);
 void Reactivity_lookup_child_entity(void);
 void Reactivity_lookup_from_entity(void);
 void Reactivity_lookup_in_function(void);
+void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void);
 void Reactivity_function_reads_query(void);
 void Reactivity_query_loop_read_component_set_later(void);
 void Reactivity_template_prop_has_component_added_later(void);
@@ -3984,6 +3987,7 @@ void Reactivity_for_entity_vector_null_element_uses_index(void);
 void Reactivity_for_vector_insert_keys_by_index(void);
 void Reactivity_for_struct_w_entity_vector_insert_keys_by_index(void);
 void Reactivity_template_for_entity_vector_insert_keeps_items(void);
+void Reactivity_template_of_other_script_runs_once_per_update(void);
 void Reactivity_delete_component_used_by_script(void);
 void Reactivity_delete_tag_used_by_script(void);
 void Reactivity_delete_pair_target_used_by_script(void);
@@ -19843,6 +19847,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_template_rerun_by_other_script_keeps_children
     },
     {
+        "template_rerun_of_deleted_entity_row",
+        Reactivity_template_rerun_of_deleted_entity_row
+    },
+    {
         "count_array_is_reactive",
         Reactivity_count_array_is_reactive
     },
@@ -20847,6 +20855,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_reactive_function_call_in_async_not_tracked
     },
     {
+        "instance_updates_after_parent_instance",
+        Reactivity_instance_updates_after_parent_instance
+    },
+    {
         "dyn_has_reads_same_entity",
         Reactivity_dyn_has_reads_same_entity
     },
@@ -20923,6 +20935,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_lookup_in_function
     },
     {
+        "root_query_loop_not_reevaluated_by_own_observers",
+        Reactivity_root_query_loop_not_reevaluated_by_own_observers
+    },
+    {
         "function_reads_query",
         Reactivity_function_reads_query
     },
@@ -20969,6 +20985,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "template_for_entity_vector_insert_keeps_items",
         Reactivity_template_for_entity_vector_insert_keeps_items
+    },
+    {
+        "template_of_other_script_runs_once_per_update",
+        Reactivity_template_of_other_script_runs_once_per_update
     },
     {
         "delete_component_used_by_script",
@@ -26194,7 +26214,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        288,
+        292,
         Reactivity_testcases,
         1,
         Reactivity_params

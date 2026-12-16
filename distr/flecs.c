@@ -49401,6 +49401,7 @@ struct ecs_script_impl_t {
     int32_t line_index_len; /* Length of the code the line index was built for */
     int32_t input_count;
     bool evaluating;
+    uint64_t evaluating_inputs;
     bool compiled;
     bool skip_unknown;
     bool ir_enabled;
@@ -50479,6 +50480,7 @@ struct ecs_script_runtime_t {
     int32_t template_depth;
     int32_t eval_depth;
     int32_t fn_depth;
+    int32_t update_depth;
     const ecs_function_ctx_t *caller;
 
     bool resolving;
@@ -51734,7 +51736,7 @@ typedef struct EcsScriptTemplateRoot {
     ecs_vec_t async_blocks;
     uint64_t changed;
     int32_t generation;
-    bool evaluating;
+    uint64_t evaluating;
 } EcsScriptTemplateRoot;
 
 #ifdef FLECS_SCRIPT_ASYNC
@@ -131871,6 +131873,7 @@ static void flecs_script_ref_eval(
     ecs_script_runtime_t *pool = flecs_script_runtime_get(world);
     impl->refcount ++;
     impl->evaluating = true;
+    impl->evaluating_inputs = input;
 
     ecs_script_runtime_t *runtime = flecs_script_runtime_acquire_call(pool);
     ecs_script_eval_desc_t desc = { .runtime = runtime };
@@ -131881,6 +131884,7 @@ static void flecs_script_ref_eval(
         ecs_pair_t(EcsScript, script), input, &result);
     ecs_set_scope(world, prev_scope);
     impl->evaluating = false;
+    impl->evaluating_inputs = 0;
     s = ecs_is_alive(world, script)
         ? ecs_get_mut(world, script, EcsScript) : NULL;
     if (s && s->script == &impl->pub && !rc) {
@@ -131889,8 +131893,12 @@ static void flecs_script_ref_eval(
     }
 
     ecs_vec_clear(&impl->run_refs);
-    flecs_script_report_error(
-        world, script, impl->pub.name, rc != 0, result.error);
+    if (s && s->code && ecs_os_strcmp(s->code, impl->pub.code)) {
+        ecs_os_free(result.error);
+    } else {
+        flecs_script_report_error(
+            world, script, impl->pub.name, rc != 0, result.error);
+    }
     flecs_script_runtime_release_call(pool, runtime);
     ecs_script_free(&impl->pub);
 }
@@ -132095,13 +132103,28 @@ static void flecs_script_ref_dispatch(
     }
 
     if (stage) {
+        if (s->script && flecs_script_impl(s->script)->evaluating) {
+            uint64_t active = flecs_script_impl(s->script)->evaluating_inputs;
+            if (!active || !(input & ~active)) {
+                return;
+            }
+        }
+        if (instance && s->template_ && ecs_is_alive(world, instance)) {
+            const EcsScriptTemplateRoot *root = ecs_get_pair(world,
+                instance, EcsScriptTemplateRoot, script);
+            if (root && root->evaluating && !(input & ~root->evaluating)) {
+                return;
+            }
+        }
         if (!input && !s->template_ &&
             flecs_script_defer_resolve(world, script))
         {
             return;
         }
 
-        if (ecs_is_stage(stage)) {
+        if (ecs_is_stage(stage) || (world->flags & EcsWorldReadonly) ||
+            flecs_script_runtime_get(world)->update_depth)
+        {
             flecs_script_ref_enqueue(
                 world, stage, script, instance, input, false);
             return;
@@ -132204,7 +132227,9 @@ void flecs_script_ref_enqueue(
         (ecs_map_val_t)ecs_vec_count(&rt->pending);
     ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
 
-    if (rt->pending_marker || world->flush_depth) {
+    if (rt->pending_marker || world->flush_depth || !stage ||
+        (world->flags & EcsWorldReadonly) || (rt->update_depth && !instantiate))
+    {
         return;
     }
 
@@ -132233,7 +132258,9 @@ static void flecs_script_pending_run(
     bool instantiate_only)
 {
     int32_t i, prev_depth = rt->template_depth;
+    int32_t level = 0, next_level = INT32_MAX;
     int32_t prev_next = rt->pending_next, prev_start = rt->pending_start;
+next:
     for (i = from; i < ecs_vec_count(&rt->pending); i ++) {
         ecs_script_pending_t *entry = ecs_vec_get_t(
             &rt->pending, ecs_script_pending_t, i);
@@ -132242,11 +132269,25 @@ static void flecs_script_pending_run(
             continue;
         }
 
+        if (!instantiate_only && p.instance && ecs_is_alive(world, p.instance)) {
+            int32_t depth = ecs_get_depth(world, p.instance, EcsChildOf);
+            if (depth > level) {
+                next_level = depth < next_level ? depth : next_level;
+                continue;
+            }
+        }
+
         entry->script = 0;
         rt->template_depth = p.depth;
-        rt->pending_next = i + 1;
+        rt->pending_next = from;
         rt->pending_start = ecs_vec_count(&rt->pending);
         flecs_script_ref_dispatch(world, NULL, p.script, p.instance, p.input);
+    }
+
+    if (next_level != INT32_MAX) {
+        level = next_level;
+        next_level = INT32_MAX;
+        goto next;
     }
 
     rt->pending_next = prev_next;
@@ -132271,6 +132312,11 @@ void flecs_script_flush_pending(
     }
 
     rt->pending_active = true;
+    if (rt->update_depth) {
+        flecs_script_pending_run(world, rt, 0, true);
+        rt->pending_active = false;
+        return;
+    }
     flecs_script_pending_run(world, rt, 0, false);
 
     ecs_vec_clear(&rt->pending);
@@ -134209,7 +134255,7 @@ static int flecs_script_template_instantiate_body(
     }
 
     body_ran = true;
-    root->evaluating = true;
+    root->evaluating = run_input;
     rt->template_depth ++;
     result = flecs_script_template_run(world, template_entity, template,
         instance, parent, root, force ? UINT64_MAX : run_input);

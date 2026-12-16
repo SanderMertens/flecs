@@ -1068,7 +1068,7 @@ static int flecs_script_template_instantiate_body(
     }
 
     body_ran = true;
-    root->evaluating = true;
+    root->evaluating = run_input;
     rt->template_depth ++;
     result = flecs_script_template_run(world, template_entity, template,
         instance, parent, root, force ? UINT64_MAX : run_input);
