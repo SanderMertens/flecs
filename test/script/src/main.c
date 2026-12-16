@@ -628,6 +628,7 @@ void Eval_vector_export_var_element(void);
 void Eval_struct_w_value_member(void);
 void Eval_struct_w_value_member_w_type(void);
 void Eval_struct_w_value_member_reassign(void);
+void Eval_struct_w_value_member_w_struct_at_offset(void);
 void Eval_value_component(void);
 void Eval_value_const_var(void);
 void Eval_var_w_value_name(void);
@@ -7558,6 +7559,10 @@ bake_test_case Eval_testcases[] = {
     {
         "struct_w_value_member_reassign",
         Eval_struct_w_value_member_reassign
+    },
+    {
+        "struct_w_value_member_w_struct_at_offset",
+        Eval_struct_w_value_member_w_struct_at_offset
     },
     {
         "value_component",
@@ -25227,7 +25232,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        871,
+        872,
         Eval_testcases,
         1,
         Eval_params

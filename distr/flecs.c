@@ -57824,7 +57824,8 @@ int ecs_meta_push(
         scope->elem = 0;
     }
 
-    if (next_scope->opaque && !cursor->scope[0].ptr) {
+    if ((next_scope->opaque || op->kind == EcsOpPushValue) &&
+        !cursor->scope[0].ptr) {
         ptr = NULL;
     }
 
