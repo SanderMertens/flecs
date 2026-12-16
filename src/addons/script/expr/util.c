@@ -4,6 +4,7 @@
  */
 
 #include "flecs.h"
+#include <math.h>
 
 #ifdef FLECS_SCRIPT
 #include "../script.h"
@@ -495,6 +496,7 @@ int flecs_value_unary(
     FLECS_VALUE_INTEGER(T, uint64_t)
 
 #define FLECS_VALUE_FLOAT(T)\
+    case EcsTokMod: *(T*)out = (T)fmod((double)l, (double)r); return 0;\
     case EcsTokAdd: *(T*)out = (T)(l + r); return 0;\
     case EcsTokSub: *(T*)out = (T)(l - r); return 0;\
     case EcsTokMul: *(T*)out = (T)(l * r); return 0;\

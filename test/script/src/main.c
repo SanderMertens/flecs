@@ -2404,6 +2404,12 @@ void Expr_mul_3_int_literals(void);
 void Expr_div_3_int_literals(void);
 void Expr_mod_2_int_literals(void);
 void Expr_mod_2_flt_literals(void);
+void Expr_mod_flt_by_int_literal(void);
+void Expr_mod_int_by_flt_literal(void);
+void Expr_mod_negative_flt(void);
+void Expr_mod_f32_var(void);
+void Expr_mod_flt_by_0_var(void);
+void Expr_mod_flt_component_member(void);
 void Expr_add_no_space(void);
 void Expr_sub_no_space(void);
 void Expr_div_no_space(void);
@@ -14603,6 +14609,30 @@ bake_test_case Expr_testcases[] = {
         Expr_mod_2_flt_literals
     },
     {
+        "mod_flt_by_int_literal",
+        Expr_mod_flt_by_int_literal
+    },
+    {
+        "mod_int_by_flt_literal",
+        Expr_mod_int_by_flt_literal
+    },
+    {
+        "mod_negative_flt",
+        Expr_mod_negative_flt
+    },
+    {
+        "mod_f32_var",
+        Expr_mod_f32_var
+    },
+    {
+        "mod_flt_by_0_var",
+        Expr_mod_flt_by_0_var
+    },
+    {
+        "mod_flt_component_member",
+        Expr_mod_flt_component_member
+    },
+    {
         "add_no_space",
         Expr_add_no_space
     },
@@ -25516,7 +25546,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        531,
+        537,
         Expr_testcases,
         2,
         Expr_params

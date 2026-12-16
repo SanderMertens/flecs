@@ -109759,6 +109759,7 @@ int flecs_value_unary(
     FLECS_VALUE_INTEGER(T, uint64_t)
 
 #define FLECS_VALUE_FLOAT(T)\
+    case EcsTokMod: *(T*)out = (T)fmod((double)l, (double)r); return 0;\
     case EcsTokAdd: *(T*)out = (T)(l + r); return 0;\
     case EcsTokSub: *(T*)out = (T)(l - r); return 0;\
     case EcsTokMul: *(T*)out = (T)(l * r); return 0;\
@@ -114129,12 +114130,16 @@ static int flecs_expr_type_for_operator(
 
         return 0;
     case EcsTokMod:
-        /* Mod only accepts integer operands, and results in an integer. We 
-         * could disallow doing mod on floating point types, but in practice
-         * that would likely just result in code having to do a manual 
-         * conversion to an integer. */
-        *operand_type = ecs_id(ecs_i64_t);
-        *result_type = ecs_id(ecs_i64_t);
+        if (flecs_expr_is_type_float(left->type) ||
+            flecs_expr_is_type_float(right->type))
+        {
+            *operand_type = left->type == ecs_id(ecs_f64_t) ||
+                right->type == ecs_id(ecs_f64_t)
+                ? ecs_id(ecs_f64_t) : ecs_id(ecs_f32_t);
+        } else {
+            *operand_type = ecs_id(ecs_i64_t);
+        }
+        *result_type = *operand_type;
         return 0;
     case EcsTokAnd:
     case EcsTokOr:
