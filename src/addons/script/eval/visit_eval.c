@@ -450,6 +450,7 @@ static void flecs_script_apply_with(
         if (v->visit && !v->force && ecs_owns_id(v->world, entity, value->type)) {
             continue;
         }
+        flecs_script_diff_pair(v, entity, value->type);
         if (value->ptr) {
             const ecs_type_info_t *ti = with[i].ti;
             ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -946,6 +947,11 @@ void flecs_script_scope_add_ids(
         stage->ensure_add = &ensure_add_type;
     }
 
+    if (v->base.script->diff) {
+        for (int32_t i = 0; i < count; i ++) {
+            flecs_script_diff_pair(v, entity, ids[i]);
+        }
+    }
     flecs_add_ids(v->world, entity, ids, count);
     stage->ensure_add = ensure_add;
 }
@@ -1394,6 +1400,7 @@ int flecs_script_eval_tag_id(
         return -1;
     }
 
+    flecs_script_diff_pair(v, src, id);
     if (node->id.interface && v->id_ref && v->id_ref->ptr) {
         if (flecs_script_set_template_ref(v, node, src, id)) {
             return -1;
@@ -1508,6 +1515,7 @@ int flecs_script_eval_component_add(
         return -1;
     }
 
+    flecs_script_diff_pair(v, src, id);
     if (node->id.interface) {
         if (flecs_script_set_template_ref(v, node, src, id)) {
             return -1;

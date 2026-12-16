@@ -5629,6 +5629,7 @@
                 "eval_error_keeps_entities",
                 "eval_error_keeps_renamed_entity",
                 "runtime_error_keeps_entities",
+                "runtime_error_restores_exclusive_pair",
                 "runtime_error_then_update",
                 "eval_error_keeps_prefab_instance",
                 "eval_error_keeps_template_instance",
