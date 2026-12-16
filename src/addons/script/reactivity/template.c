@@ -2443,7 +2443,7 @@ int flecs_script_template_update_vars(
         int32_t capture_count = ecs_vec_count(&template->capture_input);
         for (int32_t i = 0; i < capture_count; i ++) {
             if ((captures[i].outer_input & v->input) ||
-                (captures[i].outer_internal & v->internal))
+                flecs_script_changed(v, captures[i].outer_internal))
             {
                 input |= captures[i].input;
             }

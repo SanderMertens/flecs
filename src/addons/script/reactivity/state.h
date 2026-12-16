@@ -6,6 +6,12 @@
 #ifndef FLECS_SCRIPT_STATE_H
 #define FLECS_SCRIPT_STATE_H
 
+typedef struct flecs_script_dep_word_t {
+    uint64_t bits;
+    uint64_t next;
+    int32_t index;
+} flecs_script_dep_word_t;
+
 typedef struct ecs_script_slot_counts_t {
     int32_t scope_count;
     int32_t component_count;
@@ -73,6 +79,7 @@ typedef struct ecs_script_state_t {
     ecs_vec_t for_slots;
     ecs_vec_t query_slots;
     ecs_vec_t computed;
+    ecs_vec_t changed;
     int32_t visit;
     bool initialized;
 } ecs_script_state_t;

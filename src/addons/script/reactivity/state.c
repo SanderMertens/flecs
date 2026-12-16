@@ -102,6 +102,7 @@ void flecs_script_state_init(
     ecs_vec_init_t(NULL, &state->for_slots, ecs_script_for_slot_t, 0);
     ecs_vec_init_t(NULL, &state->query_slots, ecs_script_query_slot_t, 0);
     ecs_vec_init_t(NULL, &state->computed, ecs_script_computed_t, 0);
+    ecs_vec_init_t(NULL, &state->changed, uint64_t, 0);
     state->visit = 0;
     state->initialized = false;
 }
@@ -121,6 +122,7 @@ void flecs_script_state_fini(
 {
     flecs_script_state_clear_computed(state);
     ecs_vec_fini_t(NULL, &state->computed, ecs_script_computed_t);
+    ecs_vec_fini_t(NULL, &state->changed, uint64_t);
     ecs_vec_fini_t(NULL, &state->symbol_slots, ecs_script_symbol_slot_t);
     ecs_vec_fini_t(NULL, &state->component_slots, ecs_script_component_slot_t);
     ecs_vec_fini_t(NULL, &state->scope_slots, int32_t);
@@ -134,6 +136,8 @@ void flecs_script_state_resize(
     const ecs_script_slot_counts_t *counts)
 {
     flecs_script_state_clear_computed(state);
+    ecs_vec_set_count_t(NULL, &state->changed, uint64_t,
+        (counts->computed_count + 63) / 64);
     flecs_script_slots_reset_t(&state->computed, ecs_script_computed_t,
         counts->computed_count);
     flecs_script_slots_reset_t(&state->scope_slots, int32_t,
@@ -177,6 +181,10 @@ int32_t flecs_script_state_next(
         state->visit = 0;
     }
 
+    if (ecs_vec_count(&state->changed)) {
+        ecs_os_memset_n(ecs_vec_first(&state->changed), 0, uint64_t,
+            ecs_vec_count(&state->changed));
+    }
     return ++ state->visit;
 }
 
