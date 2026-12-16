@@ -3691,6 +3691,7 @@ void Query_childof_term_cached_parent_table_delete(void);
 
 // Testsuite 'Reactivity'
 void Reactivity_setup(void);
+void Reactivity_template_rerun_by_other_script_keeps_children(void);
 void Reactivity_count_array_is_reactive(void);
 void Reactivity_count_inline_array_is_reactive(void);
 void Reactivity_count_range_is_reactive(void);
@@ -19724,6 +19725,10 @@ bake_test_case Query_testcases[] = {
 
 bake_test_case Reactivity_testcases[] = {
     {
+        "template_rerun_by_other_script_keeps_children",
+        Reactivity_template_rerun_by_other_script_keeps_children
+    },
+    {
         "count_array_is_reactive",
         Reactivity_count_array_is_reactive
     },
@@ -25819,7 +25824,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        232,
+        233,
         Reactivity_testcases,
         1,
         Reactivity_params
