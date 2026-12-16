@@ -5027,6 +5027,35 @@ void Command_script_update_emits_on_set(void) {
     ecs_fini(world);
 }
 
+void Command_script_save_emits_on_set(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    command_files[0].name = "s.flecs";
+    strcpy(command_files[0].content, "a {}\n");
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .filename = "s.flecs"
+    });
+    test_assert(s != 0);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(EcsScript) }},
+        .events = { EcsOnSet },
+        .callback = command_on_script_set
+    });
+
+    test_int(ecs_script_update(world, s, 0, "b {}\n"), 0);
+
+    command_script_set_count = 0;
+    test_int(ecs_script_save(world, s), 0);
+    test_int(command_script_set_count, 1);
+    test_str(ecs_get(world, s, EcsScript)->saved_code, "b {}\n");
+
+    ecs_fini(world);
+}
+
 void Command_script_reeval_error_emits_on_set(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
