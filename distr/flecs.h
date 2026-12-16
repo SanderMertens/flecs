@@ -18939,6 +18939,12 @@ int ecs_script_reload(
     ecs_entity_t script,
     const char *code);
 
+FLECS_API
+int ecs_script_reset(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    const char *code);
+
 /** Undo the last change to the code of a managed script.
  * Each time the code of a managed script is replaced with different code (for
  * example by ecs_script_update() or ecs_script_reload()), the previous code is

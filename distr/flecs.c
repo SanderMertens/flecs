@@ -73664,6 +73664,26 @@ static void flecs_script_match_outputs(
     }
 }
 
+static bool flecs_script_runtime_children(
+    ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    ecs_iter_t it = ecs_children(world, entity);
+    while (ecs_children_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            ecs_entity_t child = it.entities[i];
+            if (!ecs_get_target(world, child, ecs_id(EcsScript), 0) &&
+                !ecs_get_target(world, child, EcsIsA, 0) &&
+                !ecs_get_target(world, child, EcsScriptTemplate, 0))
+            {
+                ecs_iter_fini(&it);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 static bool flecs_script_is_prefab(
     ecs_world_t *world,
     ecs_entity_t entity)
@@ -73706,7 +73726,8 @@ void flecs_script_diff_begin(
             out->keep = true;
             continue;
         }
-        if (!out->node || !out->match)
+        if (!out->node || !out->match ||
+            (reset && flecs_script_runtime_children(world, e)))
         {
             const char *name = ecs_get_name(world, e);
             if (name) {
@@ -74536,6 +74557,19 @@ done:
         flecs_resume_readonly(world, &srs);
     }
     return result;
+}
+
+int ecs_script_reset(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code)
+{
+    const EcsScript *s = ecs_get(world, e, EcsScript);
+    if (!s || (!code && !s->code)) {
+        return -1;
+    }
+    return flecs_script_update_impl(world, e, 0, code ? code : s->code,
+        NULL, ScriptReset);
 }
 
 int flecs_script_try_update(

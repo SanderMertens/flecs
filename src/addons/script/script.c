@@ -632,6 +632,19 @@ done:
     return result;
 }
 
+int ecs_script_reset(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    const char *code)
+{
+    const EcsScript *s = ecs_get(world, e, EcsScript);
+    if (!s || (!code && !s->code)) {
+        return -1;
+    }
+    return flecs_script_update_impl(world, e, 0, code ? code : s->code,
+        NULL, ScriptReset);
+}
+
 int flecs_script_try_update(
     ecs_world_t *world,
     ecs_entity_t e,

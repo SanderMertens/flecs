@@ -4013,6 +4013,7 @@ void Reactivity_function_reads_query(void);
 void Reactivity_query_loop_read_component_set_later(void);
 void Reactivity_template_prop_has_component_added_later(void);
 void Reactivity_script_reload_keeps_export_mut_value(void);
+void Reactivity_script_reset_resets_export_mut_value(void);
 void Reactivity_for_entity_vector_insert_keeps_items(void);
 void Reactivity_for_entity_vector_reorder_moves_items(void);
 void Reactivity_for_entity_array_reorder_moves_items(void);
@@ -5307,6 +5308,12 @@ void Reconcile_restore_modified_value(void);
 void Reconcile_empty_update_deletes_template_entities(void);
 void Reconcile_update_restores_removed_tag(void);
 void Reconcile_reload_keeps_runtime_child(void);
+void Reconcile_reset_recreates_entity_w_runtime_child(void);
+void Reconcile_reset_recreates_entity_w_runtime_grandchild(void);
+void Reconcile_reset_keeps_entity_ids(void);
+void Reconcile_reset_keeps_prefab_instance(void);
+void Reconcile_reset_keeps_template_instance(void);
+void Reconcile_reset_parse_error_keeps_world(void);
 void Reconcile_parse_error_keeps_entities(void);
 void Reconcile_eval_error_keeps_entities(void);
 void Reconcile_eval_error_keeps_renamed_entity(void);
@@ -21164,6 +21171,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_script_reload_keeps_export_mut_value
     },
     {
+        "script_reset_resets_export_mut_value",
+        Reactivity_script_reset_resets_export_mut_value
+    },
+    {
         "for_entity_vector_insert_keeps_items",
         Reactivity_for_entity_vector_insert_keeps_items
     },
@@ -26173,6 +26184,30 @@ bake_test_case Reconcile_testcases[] = {
         Reconcile_reload_keeps_runtime_child
     },
     {
+        "reset_recreates_entity_w_runtime_child",
+        Reconcile_reset_recreates_entity_w_runtime_child
+    },
+    {
+        "reset_recreates_entity_w_runtime_grandchild",
+        Reconcile_reset_recreates_entity_w_runtime_grandchild
+    },
+    {
+        "reset_keeps_entity_ids",
+        Reconcile_reset_keeps_entity_ids
+    },
+    {
+        "reset_keeps_prefab_instance",
+        Reconcile_reset_keeps_prefab_instance
+    },
+    {
+        "reset_keeps_template_instance",
+        Reconcile_reset_keeps_template_instance
+    },
+    {
+        "reset_parse_error_keeps_world",
+        Reconcile_reset_parse_error_keeps_world
+    },
+    {
         "parse_error_keeps_entities",
         Reconcile_parse_error_keeps_entities
     },
@@ -26579,7 +26614,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        325,
+        326,
         Reactivity_testcases,
         1,
         Reactivity_params
@@ -26742,7 +26777,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        29,
+        35,
         Reconcile_testcases,
         1,
         Reconcile_params
