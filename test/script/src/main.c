@@ -1378,6 +1378,8 @@ void AsyncBlock_assign_float_to_enum_var(void);
 void AsyncBlock_assign_float_var_to_enum_var(void);
 void AsyncBlock_assign_enum_to_float_var(void);
 void AsyncBlock_assign_float_to_bitmask_var(void);
+void AsyncBlock_template_script_delete_cancels(void);
+void AsyncBlock_template_script_delete_cancels_instance_of_other_script(void);
 void AsyncBlock_error_assign_unresolved_entity(void);
 void AsyncBlock_error_await_deleted_event(void);
 void AsyncBlock_assign_non_copyable_component(void);
@@ -4637,6 +4639,13 @@ void Reload_saved_code_from_code(void);
 void Reload_undo(void);
 void Reload_undo_same_code(void);
 void Reload_undo_bounded(void);
+void Reload_recreate_deleted_script_w_function(void);
+void Reload_redefine_function_of_deleted_script(void);
+void Reload_function_of_deleted_script_is_deleted(void);
+void Reload_recreate_deleted_script_w_template(void);
+void Reload_redefine_template_of_deleted_script(void);
+void Reload_delete_script_deletes_its_entities(void);
+void Reload_update_deletes_own_script_entity(void);
 
 // Testsuite 'Command'
 void Command_setup(void);
@@ -10621,6 +10630,14 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "assign_float_to_bitmask_var",
         AsyncBlock_assign_float_to_bitmask_var
+    },
+    {
+        "template_script_delete_cancels",
+        AsyncBlock_template_script_delete_cancels
+    },
+    {
+        "template_script_delete_cancels_instance_of_other_script",
+        AsyncBlock_template_script_delete_cancels_instance_of_other_script
     },
     {
         "error_assign_unresolved_entity",
@@ -23413,6 +23430,34 @@ bake_test_case Reload_testcases[] = {
     {
         "undo_bounded",
         Reload_undo_bounded
+    },
+    {
+        "recreate_deleted_script_w_function",
+        Reload_recreate_deleted_script_w_function
+    },
+    {
+        "redefine_function_of_deleted_script",
+        Reload_redefine_function_of_deleted_script
+    },
+    {
+        "function_of_deleted_script_is_deleted",
+        Reload_function_of_deleted_script_is_deleted
+    },
+    {
+        "recreate_deleted_script_w_template",
+        Reload_recreate_deleted_script_w_template
+    },
+    {
+        "redefine_template_of_deleted_script",
+        Reload_redefine_template_of_deleted_script
+    },
+    {
+        "delete_script_deletes_its_entities",
+        Reload_delete_script_deletes_its_entities
+    },
+    {
+        "update_deletes_own_script_entity",
+        Reload_update_deletes_own_script_entity
     }
 };
 
@@ -25700,7 +25745,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        227,
+        229,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
@@ -25948,7 +25993,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        17,
+        24,
         Reload_testcases
     },
     {

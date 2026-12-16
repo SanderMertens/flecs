@@ -445,3 +445,344 @@ void Reload_undo_bounded(void) {
 
     ecs_fini(world);
 }
+
+void Reload_recreate_deleted_script_w_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *code =
+        "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
+        "e { Position: {x: scale(3), y: 0} }\n";
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib.script" }),
+        .code = code
+    });
+    test_assert(lib != 0);
+
+    ecs_delete(world, lib);
+
+    lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib.script" }),
+        .code = code
+    });
+    test_assert(lib != 0);
+
+    const EcsScript *s = ecs_get(world, lib, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_entity_t fn = ecs_lookup(world, "scale");
+    test_assert(fn != 0);
+    test_assert(ecs_has_pair(world, fn, ecs_id(EcsScript), lib));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 6);
+
+    test_int(0, ecs_script_update(world, lib, 0,
+        "fn scale(v: f32) -> f32 {\n  v * 4\n}\n"
+        "e { Position: {x: scale(3), y: 0} }\n"));
+
+    e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 12);
+
+    ecs_fini(world);
+}
+
+void Reload_redefine_function_of_deleted_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib_script" }),
+        .code = "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
+    });
+    test_assert(lib != 0);
+
+    ecs_delete(world, lib);
+
+    ecs_entity_t other = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "other_script" }),
+        .code =
+            "fn scale(v: f32) -> f32 {\n  v * 3\n}\n"
+            "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    test_assert(other != 0);
+
+    const EcsScript *s = ecs_get(world, other, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_entity_t fn = ecs_lookup(world, "scale");
+    test_assert(fn != 0);
+    test_assert(ecs_has_pair(world, fn, ecs_id(EcsScript), other));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 9);
+
+    ecs_fini(world);
+}
+
+void Reload_function_of_deleted_script_is_deleted(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib_script" }),
+        .code = "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
+    });
+    test_assert(lib != 0);
+    test_assert(ecs_lookup(world, "scale") != 0);
+
+    ecs_delete(world, lib);
+    test_assert(ecs_lookup(world, "scale") == 0);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t scene = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "scene_script" }),
+        .code = "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    ecs_log_set_level(-1);
+
+    if (scene) {
+        const EcsScript *s = ecs_get(world, scene, EcsScript);
+        test_assert(s != NULL);
+        test_assert(s->error != NULL);
+    }
+
+    ecs_fini(world);
+}
+
+void Reload_recreate_deleted_script_w_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *code =
+        "template Tower {\n"
+        "  prop height: f32 = 1\n"
+        "  top { Position: {x: height, y: 0} }\n"
+        "}\n"
+        "tower { Tower: {height: 5} }\n";
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib.script" }),
+        .code = code
+    });
+    test_assert(lib != 0);
+
+    ecs_delete(world, lib);
+
+    lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib.script" }),
+        .code = code
+    });
+    test_assert(lib != 0);
+
+    const EcsScript *s = ecs_get(world, lib, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_entity_t tower_template = ecs_lookup(world, "Tower");
+    test_assert(tower_template != 0);
+
+    ecs_entity_t tower = ecs_lookup(world, "tower");
+    test_assert(tower != 0);
+    test_assert(ecs_has_id(world, tower, tower_template));
+
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    test_assert(top != 0);
+    const Position *p = ecs_get(world, top, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+
+    ecs_fini(world);
+}
+
+void Reload_redefine_template_of_deleted_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "lib_script" }),
+        .code =
+            "template Tower {\n"
+            "  prop height: f32 = 1\n"
+            "  top { Position: {x: height, y: 0} }\n"
+            "}\n"
+    });
+    test_assert(lib != 0);
+
+    ecs_delete(world, lib);
+
+    ecs_entity_t other = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "other_script" }),
+        .code =
+            "template Tower {\n"
+            "  prop height: f32 = 1\n"
+            "  top { Position: {x: height * 3, y: 0} }\n"
+            "}\n"
+            "tower { Tower: {height: 5} }\n"
+    });
+    test_assert(other != 0);
+
+    const EcsScript *s = ecs_get(world, other, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error == NULL);
+
+    ecs_entity_t tower_template = ecs_lookup(world, "Tower");
+    test_assert(tower_template != 0);
+
+    ecs_entity_t tower = ecs_lookup(world, "tower");
+    test_assert(tower != 0);
+    test_assert(ecs_has_id(world, tower, tower_template));
+
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    test_assert(top != 0);
+    const Position *p = ecs_get(world, top, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 15);
+
+    ecs_fini(world);
+}
+
+void Reload_delete_script_deletes_its_entities(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "overlay" });
+
+    ecs_entity_t lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "script", .parent = parent }),
+        .code =
+            "fn scale(v: f32) -> f32 {\n  v * 2\n}\n"
+            "template Tower {\n"
+            "  prop height: f32 = 1\n"
+            "  top { Position: {x: height, y: 0} }\n"
+            "}\n"
+            "tower { Tower: {height: 5} }\n"
+            "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    test_assert(lib != 0);
+
+    ecs_entity_t fn = ecs_lookup(world, "scale");
+    ecs_entity_t tmpl = ecs_lookup(world, "Tower");
+    ecs_entity_t tower = ecs_lookup(world, "tower");
+    ecs_entity_t top = ecs_lookup(world, "tower.top");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(fn != 0);
+    test_assert(tmpl != 0);
+    test_assert(tower != 0);
+    test_assert(top != 0);
+    test_assert(e != 0);
+
+    ecs_delete(world, parent);
+
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, lib));
+    test_assert(!ecs_is_alive(world, fn));
+    test_assert(!ecs_is_alive(world, tmpl));
+    test_assert(!ecs_is_alive(world, tower));
+    test_assert(!ecs_is_alive(world, top));
+    test_assert(!ecs_is_alive(world, e));
+
+    parent = ecs_entity(world, { .name = "overlay" });
+    lib = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "script", .parent = parent }),
+        .code = "fn scale(v: f32) -> f32 {\n  v * 4\n}\n"
+            "e { Position: {x: scale(3), y: 0} }\n"
+    });
+    test_assert(lib != 0);
+    test_assert(ecs_get(world, lib, EcsScript)->error == NULL);
+    e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_int(ecs_get(world, e, Position)->x, 12);
+
+    ecs_fini(world);
+}
+
+void Reload_update_deletes_own_script_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t x = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "x" }),
+        .code = "y {}\n"
+    });
+    test_assert(x != 0);
+
+    ecs_entity_t y = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "y" }),
+        .code = "x {}\n"
+    });
+    test_assert(y != 0);
+    test_assert(ecs_has_pair(world, y, ecs_id(EcsScript), x));
+    test_assert(ecs_has_pair(world, x, ecs_id(EcsScript), y));
+
+    test_assert(ecs_script_update(world, y, 0, "") != 0);
+    test_assert(!ecs_is_alive(world, x));
+    test_assert(!ecs_is_alive(world, y));
+
+    ecs_fini(world);
+}
