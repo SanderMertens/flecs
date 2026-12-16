@@ -1758,15 +1758,23 @@ static int flecs_script_type_const(
         return -1;
     }
 
-    if (node->expr->kind == EcsExprValue) {
-        ecs_expr_value_node_t *value = (ecs_expr_value_node_t*)node->expr;
+    bool literal_vector = node->expr->kind == EcsExprInitializer &&
+        ecs_has(t->v->world, type, EcsVector) &&
+        !(var->type_info->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) &&
+        flecs_script_expr_is_const(node->expr);
+    if (node->expr->kind == EcsExprValue || literal_vector) {
         const ecs_type_info_t *ti = var->type_info;
         var->value.ptr = flecs_stack_calloc(
             &t->v->r->stack, ti->size, ti->alignment);
         flecs_type_info_ctor(var->value.ptr, 1, ti);
+        var->owned = true;
+        if (literal_vector) {
+            return flecs_script_eval_expr(t->v, &node->expr, &var->value);
+        }
+
+        ecs_expr_value_node_t *value = (ecs_expr_value_node_t*)node->expr;
         ecs_ptr_copy_w_type_info(
             t->v->world, ti, var->value.ptr, value->ptr);
-        var->owned = true;
     }
 
     return 0;

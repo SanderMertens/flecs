@@ -307,6 +307,12 @@ static int flecs_expr_variable_visit_fold(
     ecs_assert(var->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
 
     if (var->is_const && var->value.ptr) {
+        if (desc->script_visitor &&
+            ecs_has(script->world, var->value.type, EcsVector))
+        {
+            return 0;
+        }
+
         flecs_visit_fold_replace_copy(script, node_ptr, var->value.ptr);
     }
 

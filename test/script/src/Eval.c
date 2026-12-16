@@ -28063,6 +28063,40 @@ void Eval_const_w_function_value(void) {
     ecs_fini(world);
 }
 
+void Eval_prop_w_conditional_values(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const c = false"
+    LINE "const ps: Position[] = [{1, 2}, {3, 4}]"
+    LINE "template Tree {"
+    LINE "  prop p: Position = c ? ps[0] : ps[1]"
+    LINE "  Position: p"
+    LINE "}"
+    LINE "Tree t()";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "t");
+    test_assert(t != 0);
+    const Position *p = ecs_get(world, t, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
 void Eval_component_w_single_value_for_struct(void) {
     ecs_world_t *world = ecs_init();
 

@@ -2012,7 +2012,7 @@ error:
     return NULL;
 }
 
-static bool flecs_script_edit_expr_is_const(
+bool flecs_script_expr_is_const(
     ecs_expr_node_t *node)
 {
     if (!node) {
@@ -2028,11 +2028,11 @@ static bool flecs_script_edit_expr_is_const(
         ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
         int32_t i, count = ecs_vec_count(&init->elements);
         for (i = 0; i < count; i ++) {
-            if (elems[i].key && !flecs_script_edit_expr_is_const(elems[i].key)) {
+            if (elems[i].key && !flecs_script_expr_is_const(elems[i].key)) {
                 return false;
             }
 
-            if (!flecs_script_edit_expr_is_const(elems[i].value)) {
+            if (!flecs_script_expr_is_const(elems[i].value)) {
                 return false;
             }
         }
@@ -2040,17 +2040,17 @@ static bool flecs_script_edit_expr_is_const(
         return true;
     }
     case EcsExprIdentifier:
-        return flecs_script_edit_expr_is_const(
+        return flecs_script_expr_is_const(
             ((ecs_expr_identifier_t*)node)->expr);
     case EcsExprCast:
     case EcsExprCastNumber:
-        return flecs_script_edit_expr_is_const(((ecs_expr_cast_t*)node)->expr);
+        return flecs_script_expr_is_const(((ecs_expr_cast_t*)node)->expr);
     case EcsExprUnary:
-        return flecs_script_edit_expr_is_const(((ecs_expr_unary_t*)node)->expr);
+        return flecs_script_expr_is_const(((ecs_expr_unary_t*)node)->expr);
     case EcsExprBinary:
-        return flecs_script_edit_expr_is_const(
+        return flecs_script_expr_is_const(
             ((ecs_expr_binary_t*)node)->left) &&
-            flecs_script_edit_expr_is_const(
+            flecs_script_expr_is_const(
                 ((ecs_expr_binary_t*)node)->right);
     case EcsExprInterpolatedString:
     case EcsExprVariable:
@@ -2102,7 +2102,7 @@ bool flecs_script_component_is_const(
     const ecs_script_component_t *stmt)
 {
     return stmt->value_pos && stmt->value_end &&
-        flecs_script_edit_expr_is_const(stmt->expr) &&
+        flecs_script_expr_is_const(stmt->expr) &&
         !flecs_script_edit_text_has_var(stmt->value_pos, stmt->value_end);
 }
 
