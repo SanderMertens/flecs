@@ -10836,3 +10836,229 @@ void AsyncBlock_error_await_in_nested_loop_in_query_loop(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_element_w_enum_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut temps: i32[] = [10, 20, 30]"
+            LINE "async {"
+            LINE "  const r: Room = Reactor"
+            LINE "  temps[r] = 25"
+            LINE "  temps[to_constant(Room.Cargo)] += 5"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "temps"));
+    ecs_vec_t *vec = v.ptr;
+    test_int(ecs_vec_count(vec), 3);
+    int32_t *elems = ecs_vec_first(vec);
+    test_int(elems[0], 10);
+    test_int(elems[1], 25);
+    test_int(elems[2], 35);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_remove_w_enum_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut temps: i32[] = [10, 20, 30]"
+            LINE "async {"
+            LINE "  temps.remove(to_constant(Room.Reactor))"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "temps"));
+    ecs_vec_t *vec = v.ptr;
+    test_int(ecs_vec_count(vec), 2);
+    int32_t *elems = ecs_vec_first(vec);
+    test_int(elems[0], 10);
+    test_int(elems[1], 30);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_enum_to_int_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut index: i32 = -1"
+            LINE "async {"
+            LINE "  const r: Room = Cargo"
+            LINE "  index = r"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "index"));
+    test_int(*(int32_t*)v.ptr, 2);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_int_to_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut room: Room = Bridge"
+            LINE "async {"
+            LINE "  for i in 0..3 {"
+            LINE "    if i == 1 {"
+            LINE "      room = i"
+            LINE "    }"
+            LINE "  }"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_value_t v = ecs_mut_var_get(world, ecs_lookup(world, "room"));
+    test_int(*(int32_t*)v.ptr, 1);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_enum_to_other_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "enum Bus(Power, Oxygen)"
+            LINE "export mut bus: Bus = Power"
+            LINE "async {"
+            LINE "  bus = to_constant(Room.Reactor)"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_float_to_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut room: Room = Bridge"
+            LINE "async {"
+            LINE "  room = 1.5"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_float_var_to_enum_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut room: Room = Bridge"
+            LINE "async {"
+            LINE "  const f: f32 = 1"
+            LINE "  room = f"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_enum_to_float_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "enum Room(Bridge, Reactor, Cargo)"
+            LINE "export mut value: f32 = 0"
+            LINE "async {"
+            LINE "  const r: Room = Cargo"
+            LINE "  value = r"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+void AsyncBlock_assign_float_to_bitmask_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .code = HEAD "using flecs.meta"
+            LINE "bitmask Toppings(Bacon, Lettuce, Tomato)"
+            LINE "export mut toppings: Toppings = Bacon"
+            LINE "async {"
+            LINE "  toppings = 2.5"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error != NULL);
+
+    ecs_fini(world);
+}
+
+

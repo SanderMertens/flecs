@@ -126,6 +126,11 @@ bool flecs_value_is_0(
 bool flecs_expr_is_type_integer(
     ecs_entity_t type);
 
+bool flecs_expr_number_cast(
+    const ecs_world_t *world,
+    ecs_entity_t from,
+    ecs_entity_t to);
+
 bool flecs_expr_is_type_number(
     ecs_entity_t type);
 
