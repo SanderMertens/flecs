@@ -1373,16 +1373,12 @@ static int flecs_expr_initializer_visit_type(
         if (elem->member) {
             bool skip_unknown = flecs_script_is_skip_unknown(script);
             ecs_meta_cursor_t member_cur = *cur;
-            int prev_log = skip_unknown ? ecs_log_set_level(-4) : 0;
-            int dotmember_result = ecs_meta_dotmember(cur, elem->member);
-            if (skip_unknown) {
-                ecs_log_set_level(prev_log);
-            }
+            int dotmember_result = ecs_meta_try_dotmember(cur, elem->member);
 
             if (dotmember_result) { /* x: */
                 if (!skip_unknown) {
                     flecs_expr_visit_error(script, node,
-                        "cannot resolve member");
+                        "cannot resolve member '%s'", elem->member);
                     goto error;
                 }
 
