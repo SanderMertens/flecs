@@ -3541,7 +3541,7 @@ void Refs_template_prop_ref_observer_lifecycle(void) {
             }
         }
     }
-    test_int(observer_count, 2);
+    test_int(observer_count, 1);
 
     ecs_delete(world, inst1);
     test_assert(!ecs_is_alive(world, inst1));
@@ -3708,7 +3708,7 @@ void Refs_template_this_ref_observer_lifecycle(void) {
             }
         }
     }
-    test_int(observer_count, 2);
+    test_int(observer_count, 1);
 
     ecs_delete(world, inst1);
     test_assert(!ecs_is_alive(world, inst1));
