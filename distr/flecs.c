@@ -49768,6 +49768,7 @@ typedef struct ecs_expr_function_t {
     ecs_expr_initializer_t *args;
     const char *function_name;
     ecs_function_calldata_t calldata;
+    uint64_t dyn_input;
     bool is_stmt;
 } ecs_expr_function_t;
 
@@ -50474,6 +50475,7 @@ struct ecs_script_runtime_t {
     int32_t template_depth;
     int32_t eval_depth;
     int32_t fn_depth;
+    const ecs_function_ctx_t *caller;
 
     bool resolving;
     bool error;
@@ -50505,11 +50507,16 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_function_calldata_invoke(
     ecs_world_t *world,
     const ecs_function_calldata_t *calldata,
+    ecs_vec_t *reads,
+    uint64_t input,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
     ecs_function_ctx_t ctx = {
+        .reads = input ? reads : r->caller ? r->caller->reads : NULL,
+        .input = input ? input : r->caller ? r->caller->input : 0,
         .world = world,
         .function = calldata->function,
         .ctx = calldata->ctx
@@ -50522,7 +50529,6 @@ int flecs_function_calldata_invoke(
         calldata->is.callback(&ctx, argc, argv, result);
     }
 
-    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
     if (r->error) {
         r->error = false;
         return -1;
@@ -50534,6 +50540,7 @@ int flecs_function_calldata_invoke(
 int flecs_expr_vector_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *reads,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out);
@@ -50542,6 +50549,7 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_expr_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *reads,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -50558,9 +50566,9 @@ int flecs_expr_function_call(
 #endif
 
     if (node->calldata.vector_elem_count < 0
-        ? flecs_expr_vector_function_call(script, node, argc, argv, out)
-        : flecs_function_calldata_invoke(
-            script->world, &node->calldata, argc, argv, out))
+        ? flecs_expr_vector_function_call(script, node, reads, argc, argv, out)
+        : flecs_function_calldata_invoke(script->world, &node->calldata,
+            reads, node->dyn_input, argc, argv, out))
     {
         flecs_expr_visit_error(script, node,
             "error in script %s '%s'", kind, node->function_name);
@@ -70749,7 +70757,7 @@ static int flecs_script_function_call(
 
     flecs_script_runtime_error_reset(flecs_script_runtime_get(world));
     if (flecs_function_calldata_invoke(
-        world, &calldata, argc, call_argv, result))
+        world, &calldata, NULL, 0, argc, call_argv, result))
     {
         if (result_allocated) {
             ecs_value_fini(world, result);
@@ -70806,6 +70814,7 @@ error:
 int flecs_expr_vector_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *reads,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -70845,7 +70854,7 @@ int flecs_expr_vector_function_call(
     }
 
     return flecs_function_calldata_invoke(
-        world, &calldata, argc, vector_argv, &vector_out);
+        world, &calldata, reads, node->dyn_input, argc, vector_argv, &vector_out);
 }
 
 #ifdef FLECS_SCRIPT_ASYNC
@@ -100628,6 +100637,8 @@ void flecs_script_user_function_callback(
         return;
     }
 
+    const ecs_function_ctx_t *prev = runtime->caller;
+    runtime->caller = ctx;
     runtime->fn_depth ++;
 
     ecs_script_impl_t *impl = flecs_script_impl(uf->script);
@@ -100640,6 +100651,7 @@ void flecs_script_user_function_callback(
     }
 
     runtime->fn_depth --;
+    runtime->caller = prev;
 }
 
 void flecs_script_user_function_ctx_free(
@@ -100660,8 +100672,7 @@ static int flecs_script_function_ref(
     ecs_expr_node_t *dynamic,
     void *ctx)
 {
-    (void)dynamic;
-    if (ref->entity) {
+    if (ref->entity || dynamic) {
         flecs_script_ref_ensure(ctx, ref);
     }
 
@@ -100788,6 +100799,15 @@ int flecs_script_eval_function(
     EcsScriptFunction *fcomp = ecs_ensure(world, fn_entity, EcsScriptFunction);
     if (fcomp->binding_ctx && fcomp->binding_ctx_free) {
         fcomp->binding_ctx_free(fcomp->binding_ctx);
+    }
+
+    ecs_script_ref_t *refs = ecs_vec_first(&uf->refs);
+    fcomp->reactive = false;
+    for (int32_t i = ecs_vec_count(&uf->refs) - 1; i >= 0; i --) {
+        if (!refs[i].entity) {
+            fcomp->reactive = true;
+            ecs_vec_remove_t(&uf->refs, ecs_script_ref_t, i);
+        }
     }
 
     fcomp->binding_ctx = uf;
@@ -110145,6 +110165,8 @@ const void* flecs_expr_component_get(
     if (node->dyn_input && v && v->run_refs) {
         flecs_script_record_dyn_ref(v->run_refs, entity, component,
             node->dyn_input, false);
+    } else if (flecs_script_runtime_get(world)->caller) {
+        ecs_function_read(flecs_script_runtime_get(world)->caller, entity, component);
     }
 
     const void *ptr = ecs_get_id(world, entity, component);
@@ -110173,6 +110195,8 @@ bool flecs_expr_has_eval(
     if (node->dyn_input && v && v->run_refs) {
         flecs_script_record_dyn_ref(v->run_refs, entity, node->id,
             node->dyn_input, true);
+    } else if (flecs_script_runtime_get(world)->caller) {
+        ecs_function_read_has(flecs_script_runtime_get(world)->caller, entity, node->id);
     }
 
     return ecs_has_id(world, entity, node->id);
@@ -111108,7 +111132,10 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_function_visit_eval(
         }
     }
 
-    if (flecs_expr_function_call(ctx->script, node, argc, argv, &out->value)) {
+    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    if (flecs_expr_function_call(ctx->script, node, v ? v->run_refs : NULL,
+        argc, argv, &out->value))
+    {
         return -1;
     }
 
@@ -113124,10 +113151,19 @@ static int flecs_expr_ref_visit(
             return -1;
         }
 
+        ecs_entity_t f = n->calldata.function;
+        const EcsScriptFunction *fn = !f || !ecs_is_alive(script->world, f)
+            ? NULL : node->kind == EcsExprMethod
+            ? ecs_get(script->world, f, EcsScriptMethod)
+            : ecs_get(script->world, f, EcsScriptFunction);
+        if (fn && fn->reactive &&
+            ctx->action(&(ecs_script_ref_t){0}, node, ctx->ctx))
+        {
+            return -1;
+        }
+
         if (n->calldata.is.callback == flecs_script_user_function_callback)
         {
-            const EcsScriptFunction *fn = ecs_get(
-                script->world, n->calldata.function, EcsScriptFunction);
             if (fn && fn->binding_ctx) {
                 ecs_script_user_function_t *uf = fn->binding_ctx;
                 ecs_script_ref_t *uf_refs = ecs_vec_first(&uf->refs);
@@ -121698,7 +121734,7 @@ static int flecs_ir_call(
         }
     }
 
-    return flecs_expr_function_call(&vm->v.base.script->pub, node,
+    return flecs_expr_function_call(&vm->v.base.script->pub, node, vm->v.run_refs,
         (op->flags & EcsIrCallMethod) ? count - 1 : count, argv, out);
 }
 
@@ -130526,7 +130562,9 @@ static int flecs_script_dep_expr_ref(
             ctx->template->async_input &= ~input;
         }
 
-        if (dynamic->kind == EcsExprHas) {
+        if (dynamic->kind == EcsExprFunction || dynamic->kind == EcsExprMethod) {
+            ((ecs_expr_function_t*)dynamic)->dyn_input = input;
+        } else if (dynamic->kind == EcsExprHas) {
             ((ecs_expr_has_t*)dynamic)->dyn_input = input;
         } else {
             ((ecs_expr_element_t*)dynamic)->dyn_input = input;

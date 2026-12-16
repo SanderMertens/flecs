@@ -94,10 +94,19 @@ static int flecs_expr_ref_visit(
             return -1;
         }
 
+        ecs_entity_t f = n->calldata.function;
+        const EcsScriptFunction *fn = !f || !ecs_is_alive(script->world, f)
+            ? NULL : node->kind == EcsExprMethod
+            ? ecs_get(script->world, f, EcsScriptMethod)
+            : ecs_get(script->world, f, EcsScriptFunction);
+        if (fn && fn->reactive &&
+            ctx->action(&(ecs_script_ref_t){0}, node, ctx->ctx))
+        {
+            return -1;
+        }
+
         if (n->calldata.is.callback == flecs_script_user_function_callback)
         {
-            const EcsScriptFunction *fn = ecs_get(
-                script->world, n->calldata.function, EcsScriptFunction);
             if (fn && fn->binding_ctx) {
                 ecs_script_user_function_t *uf = fn->binding_ctx;
                 ecs_script_ref_t *uf_refs = ecs_vec_first(&uf->refs);

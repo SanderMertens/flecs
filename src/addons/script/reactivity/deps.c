@@ -1016,7 +1016,9 @@ static int flecs_script_dep_expr_ref(
             ctx->template->async_input &= ~input;
         }
 
-        if (dynamic->kind == EcsExprHas) {
+        if (dynamic->kind == EcsExprFunction || dynamic->kind == EcsExprMethod) {
+            ((ecs_expr_function_t*)dynamic)->dyn_input = input;
+        } else if (dynamic->kind == EcsExprHas) {
             ((ecs_expr_has_t*)dynamic)->dyn_input = input;
         } else {
             ((ecs_expr_element_t*)dynamic)->dyn_input = input;

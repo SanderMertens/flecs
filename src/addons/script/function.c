@@ -655,7 +655,7 @@ static int flecs_script_function_call(
 
     flecs_script_runtime_error_reset(flecs_script_runtime_get(world));
     if (flecs_function_calldata_invoke(
-        world, &calldata, argc, call_argv, result))
+        world, &calldata, NULL, 0, argc, call_argv, result))
     {
         if (result_allocated) {
             ecs_value_fini(world, result);
@@ -712,6 +712,7 @@ error:
 int flecs_expr_vector_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *reads,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -751,7 +752,7 @@ int flecs_expr_vector_function_call(
     }
 
     return flecs_function_calldata_invoke(
-        world, &calldata, argc, vector_argv, &vector_out);
+        world, &calldata, reads, node->dyn_input, argc, vector_argv, &vector_out);
 }
 
 #ifdef FLECS_SCRIPT_ASYNC

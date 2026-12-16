@@ -3934,9 +3934,18 @@ void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
 void Reactivity_query_loop_pair_read_child_created_w_name(void);
 void Reactivity_reactive_function_call(void);
+void Reactivity_non_reactive_function_call_not_reevaluated(void);
+void Reactivity_reactive_function_call_only_reevaluates_call(void);
+void Reactivity_reactive_function_call_follows_argument(void);
 void Reactivity_reactive_function_read_any_entity(void);
 void Reactivity_reactive_function_read_pair_target_deleted(void);
 void Reactivity_reactive_function_read_has_wildcard(void);
+void Reactivity_user_function_dynamic_read(void);
+void Reactivity_user_function_calls_reactive_function(void);
+void Reactivity_user_function_static_read_not_dynamic(void);
+void Reactivity_reactive_function_call_in_template(void);
+void Reactivity_reactive_function_call_in_for(void);
+void Reactivity_reactive_function_call_in_async_not_tracked(void);
 void Reactivity_dyn_has_reads_same_entity(void);
 void Reactivity_dyn_has_and_value_reads_same_entity(void);
 void Reactivity_dyn_has_read_inherited(void);
@@ -20739,6 +20748,18 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_reactive_function_call
     },
     {
+        "non_reactive_function_call_not_reevaluated",
+        Reactivity_non_reactive_function_call_not_reevaluated
+    },
+    {
+        "reactive_function_call_only_reevaluates_call",
+        Reactivity_reactive_function_call_only_reevaluates_call
+    },
+    {
+        "reactive_function_call_follows_argument",
+        Reactivity_reactive_function_call_follows_argument
+    },
+    {
         "reactive_function_read_any_entity",
         Reactivity_reactive_function_read_any_entity
     },
@@ -20749,6 +20770,30 @@ bake_test_case Reactivity_testcases[] = {
     {
         "reactive_function_read_has_wildcard",
         Reactivity_reactive_function_read_has_wildcard
+    },
+    {
+        "user_function_dynamic_read",
+        Reactivity_user_function_dynamic_read
+    },
+    {
+        "user_function_calls_reactive_function",
+        Reactivity_user_function_calls_reactive_function
+    },
+    {
+        "user_function_static_read_not_dynamic",
+        Reactivity_user_function_static_read_not_dynamic
+    },
+    {
+        "reactive_function_call_in_template",
+        Reactivity_reactive_function_call_in_template
+    },
+    {
+        "reactive_function_call_in_for",
+        Reactivity_reactive_function_call_in_for
+    },
+    {
+        "reactive_function_call_in_async_not_tracked",
+        Reactivity_reactive_function_call_in_async_not_tracked
     },
     {
         "dyn_has_reads_same_entity",
@@ -26034,7 +26079,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        259,
+        268,
         Reactivity_testcases,
         1,
         Reactivity_params
