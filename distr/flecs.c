@@ -125259,6 +125259,14 @@ static void flecs_command_get(
 
     ecs_entity_t type = flecs_command_value_type(world, id);
     if (!type) {
+        type = ecs_get_typeid(world, id);
+        if (type && ecs_has(world, type, EcsTypeSerializer) &&
+            !ecs_has(world, type, EcsOpaque))
+        {
+            flecs_command_err(ctx, "the value of '%s' cannot be copied",
+                flecs_errstr(ecs_id_str(world, id)));
+            return;
+        }
         flecs_command_err(ctx, "'%s' is not a component with a value",
             flecs_errstr(ecs_id_str(world, id)));
         return;
