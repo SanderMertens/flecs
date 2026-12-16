@@ -861,6 +861,7 @@
                 "const_w_member_list_wo_braces",
                 "const_w_match_value",
                 "const_w_function_value",
+                "prop_w_conditional_values",
                 "component_w_single_value_for_struct",
                 "const_w_single_value_for_struct",
                 "component_w_single_value_for_vector",

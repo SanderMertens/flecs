@@ -854,6 +854,7 @@ void Eval_const_w_positional_list_wo_braces(void);
 void Eval_const_w_member_list_wo_braces(void);
 void Eval_const_w_match_value(void);
 void Eval_const_w_function_value(void);
+void Eval_prop_w_conditional_values(void);
 void Eval_component_w_single_value_for_struct(void);
 void Eval_const_w_single_value_for_struct(void);
 void Eval_component_w_single_value_for_vector(void);
@@ -8830,6 +8831,10 @@ bake_test_case Eval_testcases[] = {
     {
         "const_w_function_value",
         Eval_const_w_function_value
+    },
+    {
+        "prop_w_conditional_values",
+        Eval_prop_w_conditional_values
     },
     {
         "component_w_single_value_for_struct",
@@ -27063,7 +27068,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        909,
+        910,
         Eval_testcases,
         1,
         Eval_params

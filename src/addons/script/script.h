@@ -202,6 +202,9 @@ void flecs_script_dependency(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t e);
 
+bool flecs_script_expr_is_const(
+    ecs_expr_node_t *node);
+
 bool flecs_script_component_is_const(
     const ecs_script_component_t *stmt);
 
