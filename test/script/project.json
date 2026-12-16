@@ -4074,6 +4074,8 @@
                 "lookup_from_entity",
                 "lookup_in_function",
                 "function_reads_query",
+                "query_loop_read_component_set_later",
+                "template_prop_has_component_added_later",
                 "for_entity_vector_insert_keeps_items",
                 "for_entity_vector_reorder_moves_items",
                 "for_entity_array_reorder_moves_items",

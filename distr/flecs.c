@@ -134105,12 +134105,16 @@ static int flecs_script_template_run(
     root->state.initialized = true;
     root->changed = 0;
 
-    flecs_script_update_dyn_observers(world, template_entity, instance,
-        &run_refs, &root->observers, input);
-
     result = 0;
 
 done_vars:
+    root = ecs_is_alive(world, instance)
+        ? ecs_get_mut_pair(world, instance, EcsScriptTemplateRoot, template_entity)
+        : NULL;
+    if (root && (!result || ecs_vec_count(&run_refs))) {
+        flecs_script_update_dyn_observers(world, template_entity, instance,
+            &run_refs, &root->observers, input);
+    }
     if (props_copy) {
         flecs_stack_free(props_copy, ti->size);
     }

@@ -3972,6 +3972,8 @@ void Reactivity_lookup_child_entity(void);
 void Reactivity_lookup_from_entity(void);
 void Reactivity_lookup_in_function(void);
 void Reactivity_function_reads_query(void);
+void Reactivity_query_loop_read_component_set_later(void);
+void Reactivity_template_prop_has_component_added_later(void);
 void Reactivity_for_entity_vector_insert_keeps_items(void);
 void Reactivity_for_entity_vector_reorder_moves_items(void);
 void Reactivity_for_entity_array_reorder_moves_items(void);
@@ -20920,6 +20922,14 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_function_reads_query
     },
     {
+        "query_loop_read_component_set_later",
+        Reactivity_query_loop_read_component_set_later
+    },
+    {
+        "template_prop_has_component_added_later",
+        Reactivity_template_prop_has_component_added_later
+    },
+    {
         "for_entity_vector_insert_keeps_items",
         Reactivity_for_entity_vector_insert_keeps_items
     },
@@ -26179,7 +26189,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        285,
+        287,
         Reactivity_testcases,
         1,
         Reactivity_params
