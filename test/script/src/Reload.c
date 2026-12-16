@@ -1921,3 +1921,29 @@ void Reload_delete_script_reevaluates_dependents(void) {
 
     ecs_fini(world);
 }
+
+void Reload_diamond_dependents(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t config = ecs_script(world, {
+        .code = "config { export const speed = 1 }"
+    });
+    ecs_script(world, { .code = "left { export const a = config.speed * 2 }" });
+    ecs_script(world, { .code = "right { export const b = config.speed * 3 }" });
+    ecs_script(world, { .code = "out { i32: {left.a + right.b} }" });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    const ecs_i32_t *sum = ecs_get(world, out, ecs_i32_t);
+    test_assert(sum != NULL);
+    test_int(*sum, 5);
+
+    test_int(ecs_script_reload(world, config,
+        "config { export const speed = 2 }"), 0);
+
+    sum = ecs_get(world, out, ecs_i32_t);
+    test_assert(sum != NULL);
+    test_int(*sum, 10);
+
+    ecs_fini(world);
+}

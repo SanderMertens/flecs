@@ -4814,6 +4814,7 @@ void Reload_exported_const_of_other_script(void);
 void Reload_function_of_other_script(void);
 void Reload_transitive_dependents(void);
 void Reload_dependent_evaluated_once(void);
+void Reload_diamond_dependents(void);
 void Reload_cyclic_dependents(void);
 void Reload_failed_update_reevaluates_dependents(void);
 void Reload_deleted_script_keeps_dependents(void);
@@ -24407,6 +24408,10 @@ bake_test_case Reload_testcases[] = {
         Reload_dependent_evaluated_once
     },
     {
+        "diamond_dependents",
+        Reload_diamond_dependents
+    },
+    {
         "cyclic_dependents",
         Reload_cyclic_dependents
     },
@@ -27368,7 +27373,7 @@ static bake_test_suite suites[] = {
         "Reload",
         Reload_setup,
         NULL,
-        44,
+        45,
         Reload_testcases
     },
     {
