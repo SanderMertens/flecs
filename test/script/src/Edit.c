@@ -5080,6 +5080,102 @@ void Edit_from_scene_changed_value_w_char_literal(void) {
     ecs_fini(world);
 }
 
+void Edit_rename_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_init(world, &(ecs_entity_desc_t){ .name = "Tag" });
+
+    const char *expr =
+    HEAD "foo {}"
+    LINE ""
+    LINE "bar {"
+    LINE "  // The bar"
+    LINE "  Tag"
+    LINE "}"
+    LINE ""
+    LINE "zoo {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_rename(edits, ecs_lookup(world, "bar"), "baz"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {}"
+        LINE ""
+        LINE "baz {"
+        LINE "  // The bar"
+        LINE "  Tag"
+        LINE "}"
+        LINE ""
+        LINE "zoo {}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_rename_entity_w_kind(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_init(world, &(ecs_entity_desc_t){ .name = "Tag" });
+
+    const char *expr =
+    HEAD "parent {"
+    LINE "  Tag bar {}"
+    LINE "  Tag bars {}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_rename(
+        edits, ecs_lookup(world, "parent.bar"), "baz"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "parent {"
+        LINE "  Tag baz {}"
+        LINE "  Tag bars {}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_rename_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "prefab Base {}"
+    LINE "bar : Base {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_rename(edits, ecs_lookup(world, "bar"), "baz"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "prefab Base {}"
+        LINE "baz : Base {}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_lookup_in_scope(void) {
     ecs_world_t *world = ecs_init();
 

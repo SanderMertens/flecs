@@ -18666,6 +18666,12 @@ char* ecs_script_id_str(
     ecs_entity_t scope,
     ecs_id_t id);
 
+FLECS_API
+int ecs_script_edits_rename(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *name);
+
 /** Create an edit set for a script.
  * An edit set collects changes that are keyed by entity id, and turns them into
  * new script source code with ecs_script_edits_apply(). Only the edited

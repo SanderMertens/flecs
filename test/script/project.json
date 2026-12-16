@@ -4836,6 +4836,9 @@
                 "set_null_entity_member",
                 "set_null_entity_positional",
                 "from_scene_changed_value_w_char_literal",
+                "rename_entity",
+                "rename_entity_w_kind",
+                "rename_instance",
                 "lookup_in_scope",
                 "id_str_in_scope",
                 "set_names_component_in_scope"

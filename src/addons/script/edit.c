@@ -1141,6 +1141,34 @@ error:
     return -1;
 }
 
+int ecs_script_edits_rename(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *name)
+{
+    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    if (!node || !node->name || node->name_expr || !name || !name[0]) {
+        return -1;
+    }
+
+    const char *pos = node->node.pos;
+    if (node->kind) {
+        int32_t kind_len = ecs_os_strlen(node->kind);
+        if (node->node.end - pos < kind_len) {
+            return -1;
+        }
+        pos = flecs_script_edit_skip_ws(pos + kind_len, node->node.end);
+    }
+    int32_t len = ecs_os_strlen(node->name);
+    if (node->node.end - pos < len || ecs_os_strncmp(pos, node->name, len)) {
+        return -1;
+    }
+
+    flecs_script_edit_add(edits, entity, 0, FlecsScriptEditValue,
+        flecs_ito(int32_t, pos - edits->script->code), len, ecs_os_strdup(name));
+    return 0;
+}
+
 int ecs_script_edits_delete(
     ecs_script_edits_t *edits,
     ecs_entity_t entity)
