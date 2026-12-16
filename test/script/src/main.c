@@ -848,6 +848,8 @@ void Eval_const_w_single_value_for_struct(void);
 void Eval_component_w_single_value_for_vector(void);
 void Eval_const_w_single_value_for_vector(void);
 void Eval_component_and_const_w_single_value_of_type(void);
+void Eval_typed_var_w_newline_in_parens_of_conditional_branch(void);
+void Eval_multiline_collection_literal_as_right_operand(void);
 void Eval_redefine_struct_owned_by_other_script(void);
 void Eval_redefine_struct_w_scope_owned_by_other_script(void);
 void Eval_redefine_enum_owned_by_other_script(void);
@@ -8462,6 +8464,14 @@ bake_test_case Eval_testcases[] = {
     {
         "component_and_const_w_single_value_of_type",
         Eval_component_and_const_w_single_value_of_type
+    },
+    {
+        "typed_var_w_newline_in_parens_of_conditional_branch",
+        Eval_typed_var_w_newline_in_parens_of_conditional_branch
+    },
+    {
+        "multiline_collection_literal_as_right_operand",
+        Eval_multiline_collection_literal_as_right_operand
     },
     {
         "redefine_struct_owned_by_other_script",
@@ -25347,7 +25357,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        884,
+        886,
         Eval_testcases,
         1,
         Eval_params
