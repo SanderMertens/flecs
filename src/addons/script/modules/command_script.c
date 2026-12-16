@@ -773,6 +773,25 @@ static void flecs_command_script_check(
     }
 }
 
+static void flecs_command_script_clear(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)result;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    if (!flecs_command_get_script(ctx, script)) {
+        return;
+    }
+    if (!ctx->ctx) {
+        ecs_script_clear(ctx->world, script, 0);
+    } else if (ecs_script_reset(ctx->world, script, NULL)) {
+        flecs_command_fail(ctx);
+    }
+}
+
 static void flecs_command_script_save(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -947,6 +966,12 @@ void flecs_command_script_import(
             "Check script syntax", {
             { "script", entity_t, false, "Script" },
             { "code", string_t, false, "Code" }}},
+        { "script_clear", flecs_command_script_clear, 0,
+            "Clear entities created by a script", {
+            { "script", entity_t, false, "Script" }}},
+        { "script_reset", flecs_command_script_clear, 0,
+            "Recreate entities from the current script code", {
+            { "script", entity_t, false, "Script" }}, (void*)1 },
         { "script_set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
