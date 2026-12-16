@@ -61,6 +61,7 @@ static void flecs_meta_entity_name(
         return;
     }
 
+    ecs_function_read(ctx, entity, ecs_pair_t(EcsIdentifier, EcsName));
     *(char**)result->ptr = ecs_os_strdup(ecs_get_name(ctx->world, entity));
 }
 
@@ -78,6 +79,12 @@ static void flecs_meta_entity_path(
         return;
     }
 
+    if (ctx->reads) {
+        for (ecs_entity_t e = entity; e; e = ecs_get_parent(ctx->world, e)) {
+            ecs_function_read(ctx, e, ecs_pair_t(EcsIdentifier, EcsName));
+            ecs_function_read_has(ctx, e, ecs_childof(EcsWildcard));
+        }
+    }
     *(char**)result->ptr = ecs_get_path(ctx->world, entity);
 }
 
@@ -113,6 +120,7 @@ static void flecs_meta_entity_has(
         return;
     }
 
+    ecs_function_read_has(ctx, entity, id);
     *(ecs_bool_t*)result->ptr = ecs_has_id(ctx->world, entity, id);
 }
 
@@ -126,10 +134,12 @@ static void flecs_meta_entity_lookup(
     (void)ctx;
     ecs_entity_t entity = *(ecs_entity_t*)argv[0].ptr;
     const char *path = *(char**)argv[1].ptr;
+    ecs_function_read_children(ctx, entity);
     if (!path) {
         *(ecs_entity_t*)result->ptr = 0;
     } else if (entity) {
-        *(ecs_entity_t*)result->ptr = ecs_lookup_child(ctx->world, entity, path);
+        *(ecs_entity_t*)result->ptr = ecs_lookup_path_w_sep(
+            ctx->world, entity, path, ".", NULL, false);
     } else {
         *(ecs_entity_t*)result->ptr = ecs_lookup(ctx->world, path);
     }
@@ -205,11 +215,13 @@ void flecs_script_register_builtin_functions(
     ecs_function_desc_t entity_methods[] = {{
         .name = "name",
         .return_type = ecs_id(ecs_string_t),
-        .callback = flecs_meta_entity_name
+        .callback = flecs_meta_entity_name,
+        .reactive = true
     }, {
         .name = "path",
         .return_type = ecs_id(ecs_string_t),
-        .callback = flecs_meta_entity_path
+        .callback = flecs_meta_entity_path,
+        .reactive = true
     }, {
         .name = "parent",
         .return_type = ecs_id(ecs_entity_t),
@@ -218,12 +230,14 @@ void flecs_script_register_builtin_functions(
         .name = "has",
         .params = {{ .name = "component", .type = ecs_id(ecs_id_t) }},
         .return_type = ecs_id(ecs_bool_t),
-        .callback = flecs_meta_entity_has
+        .callback = flecs_meta_entity_has,
+        .reactive = true
     }, {
         .name = "lookup",
         .params = {{ .name = "path", .type = ecs_id(ecs_string_t) }},
         .return_type = ecs_id(ecs_entity_t),
-        .callback = flecs_meta_entity_lookup
+        .callback = flecs_meta_entity_lookup,
+        .reactive = true
     }};
 
     int32_t i, count = (int32_t)(

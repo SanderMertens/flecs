@@ -1666,6 +1666,8 @@ void Function_type_args_return(void);
 void Function_type_args_invalid_param_type(void);
 void Function_type_args_to_str(void);
 void Function_copy_preserves_is_mut_is_event(void);
+void Function_function_shadowed_by_root_entity(void);
+void Function_function_shadowed_by_parent_scope_entity_qualified(void);
 void Function_export_const_from_call(void);
 void Function_call_component_wo_callback(void);
 void Function_fn_param_non_copyable_type(void);
@@ -2613,6 +2615,7 @@ void Expr_root_lookup_func(void);
 void Expr_root_lookup_func_not_found(void);
 void Expr_root_lookup_func_w_entity_arg(void);
 void Expr_entity_lookup_func(void);
+void Expr_entity_lookup_func_w_path(void);
 void Expr_entity_lookup_func_not_found(void);
 void Expr_entity_lookup_func_w_entity_arg(void);
 void Expr_entity_parent_func(void);
@@ -3943,6 +3946,9 @@ void Reactivity_reactive_function_read_has_wildcard(void);
 void Reactivity_user_function_dynamic_read(void);
 void Reactivity_user_function_calls_reactive_function(void);
 void Reactivity_user_function_static_read_not_dynamic(void);
+void Reactivity_has_method_w_id_var(void);
+void Reactivity_name_method_follows_rename(void);
+void Reactivity_path_method_follows_parent_rename(void);
 void Reactivity_reactive_function_call_in_template(void);
 void Reactivity_reactive_function_call_in_for(void);
 void Reactivity_reactive_function_call_in_async_not_tracked(void);
@@ -3951,6 +3957,10 @@ void Reactivity_dyn_has_and_value_reads_same_entity(void);
 void Reactivity_dyn_has_read_inherited(void);
 void Reactivity_query_member_value_term(void);
 void Reactivity_query_member_value_term_bound_loop_var(void);
+void Reactivity_lookup_root_entity(void);
+void Reactivity_lookup_child_entity(void);
+void Reactivity_lookup_from_entity(void);
+void Reactivity_lookup_in_function(void);
 void Reactivity_function_reads_query(void);
 void Reactivity_for_entity_vector_insert_keeps_items(void);
 void Reactivity_for_entity_vector_reorder_moves_items(void);
@@ -11794,6 +11804,14 @@ bake_test_case Function_testcases[] = {
         Function_copy_preserves_is_mut_is_event
     },
     {
+        "function_shadowed_by_root_entity",
+        Function_function_shadowed_by_root_entity
+    },
+    {
+        "function_shadowed_by_parent_scope_entity_qualified",
+        Function_function_shadowed_by_parent_scope_entity_qualified
+    },
+    {
         "export_const_from_call",
         Function_export_const_from_call
     },
@@ -15535,6 +15553,10 @@ bake_test_case Expr_testcases[] = {
     {
         "entity_lookup_func",
         Expr_entity_lookup_func
+    },
+    {
+        "entity_lookup_func_w_path",
+        Expr_entity_lookup_func_w_path
     },
     {
         "entity_lookup_func_not_found",
@@ -20784,6 +20806,18 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_user_function_static_read_not_dynamic
     },
     {
+        "has_method_w_id_var",
+        Reactivity_has_method_w_id_var
+    },
+    {
+        "name_method_follows_rename",
+        Reactivity_name_method_follows_rename
+    },
+    {
+        "path_method_follows_parent_rename",
+        Reactivity_path_method_follows_parent_rename
+    },
+    {
         "reactive_function_call_in_template",
         Reactivity_reactive_function_call_in_template
     },
@@ -20814,6 +20848,22 @@ bake_test_case Reactivity_testcases[] = {
     {
         "query_member_value_term_bound_loop_var",
         Reactivity_query_member_value_term_bound_loop_var
+    },
+    {
+        "lookup_root_entity",
+        Reactivity_lookup_root_entity
+    },
+    {
+        "lookup_child_entity",
+        Reactivity_lookup_child_entity
+    },
+    {
+        "lookup_from_entity",
+        Reactivity_lookup_from_entity
+    },
+    {
+        "lookup_in_function",
+        Reactivity_lookup_in_function
     },
     {
         "function_reads_query",
@@ -25957,7 +26007,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        137,
+        139,
         Function_testcases,
         1,
         Function_params
@@ -26002,7 +26052,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        543,
+        544,
         Expr_testcases,
         2,
         Expr_params
@@ -26079,7 +26129,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        268,
+        275,
         Reactivity_testcases,
         1,
         Reactivity_params

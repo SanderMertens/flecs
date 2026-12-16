@@ -4743,6 +4743,26 @@ void Expr_entity_lookup_func(void) {
     ecs_fini(world);
 }
 
+void Expr_entity_lookup_func_w_path(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    test_assert(parent != 0);
+
+    ecs_entity_t bar = ecs_entity(world, { .name = "parent.foo.bar" });
+    test_assert(bar != 0);
+
+    ecs_value_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "parent.lookup(\"foo.bar\")", &v, &desc) != NULL);
+    test_assert(v.type == ecs_id(ecs_entity_t));
+    test_assert(v.ptr != NULL);
+    test_uint(*(ecs_entity_t*)v.ptr, bar);
+    ecs_ptr_free(world, v.type, v.ptr);
+
+    ecs_fini(world);
+}
+
 void Expr_entity_lookup_func_not_found(void) {
     ecs_world_t *world = ecs_init();
 
