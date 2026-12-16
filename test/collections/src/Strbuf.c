@@ -574,7 +574,7 @@ void Strbuf_append_flt_2_pow_63(void) {
 
     char *str = ecs_strbuf_get(&b);
     test_assert(str != NULL);
-    test_str(str, "9.22337203e18");
+    test_str(str, "9.223372036854776e18");
     ecs_os_free(str);
 }
 
@@ -666,4 +666,169 @@ void Strbuf_list_push_deeper_than_32(void) {
     char *str = ecs_strbuf_get(&b);
     test_str(str, expect);
     ecs_os_free(str);
+}
+
+void Strbuf_append_flt_shortest(void) {
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 0.1, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.1");
+        ecs_os_free(str);
+    }
+    {
+        volatile double a = 0.1, c = 0.2;
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, a + c, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.30000000000000004");
+        ecs_os_free(str);
+    }
+    {
+        volatile double a = 1.0, c = 3.0;
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, a / c, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.3333333333333333");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 123456.789, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "123456.789");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 60, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "60");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, (double)0.2f, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.20000000298023224");
+        ecs_os_free(str);
+    }
+}
+
+void Strbuf_append_flt_small(void) {
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 0.0000001, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.0000001");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 1e-10, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.0000000001");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 1.5e-11, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "1.5e-11");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 5e-324, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "5e-324");
+        ecs_os_free(str);
+    }
+}
+
+void Strbuf_append_flt_large(void) {
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 1000, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "1000");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 10000, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "1e4");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 12340000, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "1.234e7");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 1.7976931348623157e308, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "1.7976931348623157e308");
+        ecs_os_free(str);
+    }
+}
+
+void Strbuf_append_flt_negative(void) {
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, -0.1, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "-0.1");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, -10000, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "-1e4");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, -1.5e-11, 0);
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "-1.5e-11");
+        ecs_os_free(str);
+    }
+}
+
+void Strbuf_append_flt_negative_zero(void) {
+    ecs_strbuf_t b = ECS_STRBUF_INIT;
+    ecs_strbuf_appendflt(&b, -0.0, 0);
+    char *str = ecs_strbuf_get(&b);
+    test_str(str, "0");
+    ecs_os_free(str);
+}
+
+void Strbuf_append_flt_exp_delim(void) {
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 1e10, '"');
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "\"1e10\"");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, -1.5e-11, '"');
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "\"-1.5e-11\"");
+        ecs_os_free(str);
+    }
+    {
+        ecs_strbuf_t b = ECS_STRBUF_INIT;
+        ecs_strbuf_appendflt(&b, 0.5, '"');
+        char *str = ecs_strbuf_get(&b);
+        test_str(str, "0.5");
+        ecs_os_free(str);
+    }
 }

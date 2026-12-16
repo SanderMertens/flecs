@@ -1874,7 +1874,13 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
         case EcsChar: result = flecs_asprintf("%c", (char)number.i); break;
         case EcsI64: result = flecs_asprintf("%"PRId64, number.i); break;
         case EcsU64: result = flecs_asprintf("%"PRIu64, number.u); break;
-        case EcsF64: result = flecs_asprintf("%f", number.f); break;
+        case EcsF32:
+        case EcsF64: {
+            ecs_strbuf_t buf = ECS_STRBUF_INIT;
+            flecs_strbuf_ftoa(&buf, number.f, from == EcsF32, 0);
+            result = ecs_strbuf_get(&buf);
+            break;
+        }
         case EcsEntity: result = ecs_get_path(cursor->world, number.u); break;
         case EcsId: result = ecs_id_str(cursor->world, number.u); break;
         default: goto error;
@@ -2086,7 +2092,8 @@ int ecs_meta_set_value(
             k == EcsEntity || k == EcsId) ? k :
             (k == EcsF32 || k == EcsF64) ? EcsF64 :
             ((k >= EcsI8 && k <= EcsI64) || k == EcsIPtr) ? EcsI64 : EcsU64;
-        return flecs_meta_set_number(cursor, to, flecs_meta_to_number(
+        return flecs_meta_set_number(cursor,
+            k == EcsF32 && op->kind == EcsOpString ? k : to, flecs_meta_to_number(
             flecs_meta_primitive_to_op_kind(k), value->ptr, to));
     } else {
         if (op->type != value->type) {

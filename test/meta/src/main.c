@@ -733,6 +733,7 @@ void Cursor_value_api_copy_ctor(void);
 void Cursor_value_api_move(void);
 void Cursor_value_api_move_ctor(void);
 void Cursor_value_component_lifecycle(void);
+void Cursor_set_string_to_f32_value(void);
 void Cursor_set_bitmask_long_token(void);
 void Cursor_set_enum_bitmask_invalid_value(void);
 void Cursor_push_exceeds_max_depth(void);
@@ -1029,6 +1030,10 @@ void SerializeToJson_struct_double_nan(void);
 void SerializeToJson_struct_double_inf(void);
 void SerializeToJson_struct_double_large(void);
 void SerializeToJson_struct_double_large_e(void);
+void SerializeToJson_struct_float_shortest(void);
+void SerializeToJson_struct_double_shortest(void);
+void SerializeToJson_struct_float_roundtrip(void);
+void SerializeToJson_struct_double_roundtrip(void);
 void SerializeToJson_struct_enum(void);
 void SerializeToJson_struct_bitmask(void);
 void SerializeToJson_struct_i32_i32(void);
@@ -4644,6 +4649,10 @@ bake_test_case Cursor_testcases[] = {
         Cursor_value_component_lifecycle
     },
     {
+        "set_string_to_f32_value",
+        Cursor_set_string_to_f32_value
+    },
+    {
         "set_bitmask_long_token",
         Cursor_set_bitmask_long_token
     },
@@ -5816,6 +5825,22 @@ bake_test_case SerializeToJson_testcases[] = {
     {
         "struct_double_large_e",
         SerializeToJson_struct_double_large_e
+    },
+    {
+        "struct_float_shortest",
+        SerializeToJson_struct_float_shortest
+    },
+    {
+        "struct_double_shortest",
+        SerializeToJson_struct_double_shortest
+    },
+    {
+        "struct_float_roundtrip",
+        SerializeToJson_struct_float_roundtrip
+    },
+    {
+        "struct_double_roundtrip",
+        SerializeToJson_struct_double_roundtrip
     },
     {
         "struct_enum",
@@ -8920,7 +8945,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        320,
+        321,
         Cursor_testcases
     },
     {
@@ -8934,7 +8959,7 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        104,
+        108,
         SerializeToJson_testcases
     },
     {

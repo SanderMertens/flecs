@@ -824,16 +824,16 @@ void Cursor_set_string_to_float(void) {
     ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_string_t), &value);
 
     test_ok( ecs_meta_set_float(&cur, 0) );
-    test_str(value, "0.000000");
+    test_str(value, "0");
 
     test_ok( ecs_meta_set_float(&cur, 10) );
-    test_str(value, "10.000000");
+    test_str(value, "10");
 
     test_ok( ecs_meta_set_float(&cur, 10.5) );
-    test_str(value, "10.500000");
+    test_str(value, "10.5");
 
     test_ok( ecs_meta_set_float(&cur, 100000) );
-    test_str(value, "100000.000000");
+    test_str(value, "1e5");
 
     ecs_os_free(value);
 
@@ -10296,6 +10296,26 @@ void Cursor_vector_elem_ctor_illegal(void) {
     test_int(value.count, 0);
 
     ecs_vec_fini(NULL, &value, 4);
+
+    ecs_fini(world);
+}
+
+void Cursor_set_string_to_f32_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    char *value = NULL;
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_string_t), &value);
+
+    ecs_f32_t f = 0.2f;
+    test_ok( ecs_meta_set_value(&cur, &ecs_value_ptr(ecs_f32_t, &f)) );
+    test_str(value, "0.2");
+
+    ecs_f64_t d = 0.1;
+    test_ok( ecs_meta_set_value(&cur, &ecs_value_ptr(ecs_f64_t, &d)) );
+    test_str(value, "0.1");
+
+    ecs_os_free(value);
 
     ecs_fini(world);
 }
