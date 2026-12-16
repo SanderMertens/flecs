@@ -50850,6 +50850,7 @@ typedef struct flecs_script_async_state_t {
     ecs_entity_t entity;
     ecs_script_future_t *thrown;
     const ecs_script_node_t *throw_node;
+    bool cancelled;
 } flecs_script_async_state_t;
 #endif
 
@@ -98145,6 +98146,7 @@ void ecs_script_task_cancel(
     }
 
     task->status = EcsScriptTaskCancelled;
+    task->async->cancelled = true;
     flecs_script_task_cancel_future(task);
 error:
     return;
@@ -103040,6 +103042,11 @@ static int flecs_script_step_scope(
     int32_t count = ecs_vec_count(&scope->stmts);
 
     while (frame->pc < count) {
+#ifdef FLECS_SCRIPT_ASYNC
+        if (r->async.cancelled) {
+            return -1;
+        }
+#endif
         ecs_script_node_t *stmt = nodes[frame->pc];
         v->base.prev = frame->pc ? nodes[frame->pc - 1] : NULL;
         v->base.next = (frame->pc + 1) < count ? nodes[frame->pc + 1] : NULL;
@@ -123715,6 +123722,13 @@ static flecs_script_run_status_t flecs_ir_exec(
     const ecs_script_ir_op_t *ops = vm->ops;
 
     while (vm->frame_count > base) {
+#ifdef FLECS_SCRIPT_ASYNC
+        if (vm->async.cancelled) {
+            flecs_ir_unwind(vm, base);
+            flecs_ir_block_pop(vm);
+            return FlecsScriptRunError;
+        }
+#endif
         int32_t pc = vm->pc ++;
         const ecs_script_ir_op_t *op = &ops[pc];
         int res = 0;

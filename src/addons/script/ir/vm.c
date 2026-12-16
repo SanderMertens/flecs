@@ -1877,6 +1877,13 @@ static flecs_script_run_status_t flecs_ir_exec(
     const ecs_script_ir_op_t *ops = vm->ops;
 
     while (vm->frame_count > base) {
+#ifdef FLECS_SCRIPT_ASYNC
+        if (vm->async.cancelled) {
+            flecs_ir_unwind(vm, base);
+            flecs_ir_block_pop(vm);
+            return FlecsScriptRunError;
+        }
+#endif
         int32_t pc = vm->pc ++;
         const ecs_script_ir_op_t *op = &ops[pc];
         int res = 0;

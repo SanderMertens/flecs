@@ -3098,6 +3098,11 @@ static int flecs_script_step_scope(
     int32_t count = ecs_vec_count(&scope->stmts);
 
     while (frame->pc < count) {
+#ifdef FLECS_SCRIPT_ASYNC
+        if (r->async.cancelled) {
+            return -1;
+        }
+#endif
         ecs_script_node_t *stmt = nodes[frame->pc];
         v->base.prev = frame->pc ? nodes[frame->pc - 1] : NULL;
         v->base.next = (frame->pc + 1) < count ? nodes[frame->pc + 1] : NULL;

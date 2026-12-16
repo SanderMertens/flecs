@@ -1229,6 +1229,7 @@ void AsyncBlock_template_block_assign_updates_local(void);
 void AsyncBlock_template_instance_reactive_after_block_done(void);
 void AsyncBlock_template_nested_in_template_instance(void);
 void AsyncBlock_template_block_error_frees_task(void);
+void AsyncBlock_template_block_deletes_own_instance(void);
 void AsyncBlock_error_while_outside_async(void);
 void AsyncBlock_error_while_in_script_root(void);
 void AsyncBlock_error_assign_outside_async(void);
@@ -1304,6 +1305,7 @@ void AsyncBlock_assign_component_notifies(void);
 void AsyncBlock_template_async_toggle_removes_if_component(void);
 void AsyncBlock_assign_component_missing(void);
 void AsyncBlock_error_assign_component_unresolved(void);
+void AsyncBlock_error_assign_component_unresolved_entity(void);
 void AsyncBlock_next_frame(void);
 void AsyncBlock_delay(void);
 void AsyncBlock_delay_large_step(void);
@@ -10285,6 +10287,10 @@ bake_test_case AsyncBlock_testcases[] = {
         AsyncBlock_template_block_error_frees_task
     },
     {
+        "template_block_deletes_own_instance",
+        AsyncBlock_template_block_deletes_own_instance
+    },
+    {
         "error_while_outside_async",
         AsyncBlock_error_while_outside_async
     },
@@ -10583,6 +10589,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "error_assign_component_unresolved",
         AsyncBlock_error_assign_component_unresolved
+    },
+    {
+        "error_assign_component_unresolved_entity",
+        AsyncBlock_error_assign_component_unresolved_entity
     },
     {
         "next_frame",
@@ -26990,7 +27000,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        230,
+        232,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
