@@ -107338,6 +107338,12 @@ bool flecs_expr_explicit_cast_allowed(
         return false;
     }
 
+    if (to == ecs_id(ecs_entity_t) &&
+        (from == ecs_id(ecs_bool_t) || flecs_expr_is_type_float(from)))
+    {
+        return false;
+    }
+
     /* Treat opaque types as the types that they're pretending to be */
     if (from_type->kind == EcsOpaqueType) {
         const EcsOpaque *o = ecs_get(world, from, EcsOpaque);
@@ -109639,6 +109645,12 @@ int flecs_value_copy_to(
     ecs_assert(dst->type != 0, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src->value.type != 0, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src->value.ptr != 0, ECS_INTERNAL_ERROR, NULL);
+
+    if (dst->type == ecs_id(ecs_entity_t) &&
+        !flecs_expr_explicit_cast_allowed(world, src->value.type, dst->type))
+    {
+        return -1;
+    }
 
     if (src->value.type == dst->type) {
         ecs_assert(src->type_info != NULL, ECS_INTERNAL_ERROR, NULL);

@@ -377,6 +377,12 @@ int flecs_value_copy_to(
     ecs_assert(src->value.type != 0, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src->value.ptr != 0, ECS_INTERNAL_ERROR, NULL);
 
+    if (dst->type == ecs_id(ecs_entity_t) &&
+        !flecs_expr_explicit_cast_allowed(world, src->value.type, dst->type))
+    {
+        return -1;
+    }
+
     if (src->value.type == dst->type) {
         ecs_assert(src->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
         ecs_ptr_copy_w_type_info(

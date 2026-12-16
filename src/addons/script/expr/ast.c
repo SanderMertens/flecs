@@ -513,6 +513,12 @@ bool flecs_expr_explicit_cast_allowed(
         return false;
     }
 
+    if (to == ecs_id(ecs_entity_t) &&
+        (from == ecs_id(ecs_bool_t) || flecs_expr_is_type_float(from)))
+    {
+        return false;
+    }
+
     /* Treat opaque types as the types that they're pretending to be */
     if (from_type->kind == EcsOpaqueType) {
         const EcsOpaque *o = ecs_get(world, from, EcsOpaque);
