@@ -1932,19 +1932,22 @@ int flecs_script_eval_const(
         goto done;
     }
 
-    ecs_entity_t const_var = node->node.kind == EcsAstExportMut
-        ? ecs_mut_var(v->world, {
-            .parent = v->parent,
-            .name = node->name,
-            .type = type,
-            .value = result.ptr
-        })
-        : ecs_const_var(v->world, {
-            .parent = v->parent,
-            .name = node->name,
-            .type = type,
-            .value = result.ptr
-        });
+    ecs_entity_t const_var = flecs_script_diff_mut(v, node);
+    if (!const_var) {
+        const_var = node->node.kind == EcsAstExportMut
+            ? ecs_mut_var(v->world, {
+                .parent = v->parent,
+                .name = node->name,
+                .type = type,
+                .value = result.ptr
+            })
+            : ecs_const_var(v->world, {
+                .parent = v->parent,
+                .name = node->name,
+                .type = type,
+                .value = result.ptr
+            });
+    }
     if (!const_var) {
         flecs_script_eval_error(v, node,
             "failed to create exported %s variable '%s'",

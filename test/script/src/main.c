@@ -1982,6 +1982,7 @@ void Mut_set_struct_from_stage(void);
 void Mut_modified_from_stage(void);
 void Mut_typed_mut_single_line(void);
 void Mut_typed_mut_w_semicolon(void);
+void Mut_export_mut_script_struct_update(void);
 void Mut_delete_global_var_read_by_async(void);
 
 // Testsuite 'Error'
@@ -3953,6 +3954,10 @@ void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
 void Reactivity_for_var_change_skips_unrelated_dependents(void);
+void Reactivity_script_update_keeps_export_mut_value(void);
+void Reactivity_script_update_keeps_export_mut_value_used_in_same_script(void);
+void Reactivity_script_update_w_changed_initializer_resets_export_mut_value(void);
+void Reactivity_script_update_w_changed_type_resets_export_mut_value(void);
 void Reactivity_for_swap_reorders_named_children(void);
 void Reactivity_for_swap_reorders_anonymous_children(void);
 void Reactivity_for_swap_reorders_w_static_siblings(void);
@@ -4007,6 +4012,7 @@ void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void);
 void Reactivity_function_reads_query(void);
 void Reactivity_query_loop_read_component_set_later(void);
 void Reactivity_template_prop_has_component_added_later(void);
+void Reactivity_script_reload_keeps_export_mut_value(void);
 void Reactivity_for_entity_vector_insert_keeps_items(void);
 void Reactivity_for_entity_vector_reorder_moves_items(void);
 void Reactivity_for_entity_array_reorder_moves_items(void);
@@ -13134,6 +13140,10 @@ bake_test_case Mut_testcases[] = {
         Mut_typed_mut_w_semicolon
     },
     {
+        "export_mut_script_struct_update",
+        Mut_export_mut_script_struct_update
+    },
+    {
         "delete_global_var_read_by_async",
         Mut_delete_global_var_read_by_async
     }
@@ -20918,6 +20928,22 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_var_change_skips_unrelated_dependents
     },
     {
+        "script_update_keeps_export_mut_value",
+        Reactivity_script_update_keeps_export_mut_value
+    },
+    {
+        "script_update_keeps_export_mut_value_used_in_same_script",
+        Reactivity_script_update_keeps_export_mut_value_used_in_same_script
+    },
+    {
+        "script_update_w_changed_initializer_resets_export_mut_value",
+        Reactivity_script_update_w_changed_initializer_resets_export_mut_value
+    },
+    {
+        "script_update_w_changed_type_resets_export_mut_value",
+        Reactivity_script_update_w_changed_type_resets_export_mut_value
+    },
+    {
         "for_swap_reorders_named_children",
         Reactivity_for_swap_reorders_named_children
     },
@@ -21132,6 +21158,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "template_prop_has_component_added_later",
         Reactivity_template_prop_has_component_added_later
+    },
+    {
+        "script_reload_keeps_export_mut_value",
+        Reactivity_script_reload_keeps_export_mut_value
     },
     {
         "for_entity_vector_insert_keeps_items",
@@ -26445,7 +26475,7 @@ static bake_test_suite suites[] = {
         "Mut",
         Mut_setup,
         NULL,
-        75,
+        76,
         Mut_testcases,
         1,
         Mut_params
@@ -26549,7 +26579,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        320,
+        325,
         Reactivity_testcases,
         1,
         Reactivity_params

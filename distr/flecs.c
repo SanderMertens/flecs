@@ -52305,6 +52305,10 @@ bool flecs_script_diff_write(
     const void *value,
     const ecs_script_component_t *node);
 
+ecs_entity_t flecs_script_diff_mut(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_var_node_t *node);
+
 int flecs_script_update(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -73715,6 +73719,36 @@ void flecs_script_diff_begin(
             out->type.array = ecs_os_memdup(type->array, ECS_SIZEOF(ecs_id_t) * type->count);
         }
     }
+}
+
+ecs_entity_t flecs_script_diff_mut(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_var_node_t *node)
+{
+    flecs_script_diff_t *diff = v->base.script->diff;
+    if (!diff || node->node.kind != EcsAstExportMut || diff->reset) {
+        return 0;
+    }
+
+    flecs_script_output_t *outs = ecs_vec_first(&diff->entities);
+    for (int32_t i = 0; i < ecs_vec_count(&diff->entities); i ++) {
+        flecs_script_output_t *out = &outs[i];
+        const ecs_script_node_t *n = out->node;
+        if (!n || n->kind != EcsAstExportMut || !out->name ||
+            ecs_os_strcmp(node->name, out->name) ||
+            ecs_get_parent(v->world, out->entity) != v->parent ||
+            node->eval_type != ((const ecs_script_var_node_t*)n)->eval_type)
+        {
+            continue;
+        }
+        if (n->end - n->pos == node->node.end - node->node.pos &&
+            !ecs_os_strncmp(n->pos, node->node.pos, n->end - n->pos))
+        {
+            ecs_set_name(v->world, out->entity, out->name);
+            return out->entity;
+        }
+    }
+    return 0;
 }
 
 bool flecs_script_diff_write(
@@ -100882,19 +100916,22 @@ int flecs_script_eval_const(
         goto done;
     }
 
-    ecs_entity_t const_var = node->node.kind == EcsAstExportMut
-        ? ecs_mut_var(v->world, {
-            .parent = v->parent,
-            .name = node->name,
-            .type = type,
-            .value = result.ptr
-        })
-        : ecs_const_var(v->world, {
-            .parent = v->parent,
-            .name = node->name,
-            .type = type,
-            .value = result.ptr
-        });
+    ecs_entity_t const_var = flecs_script_diff_mut(v, node);
+    if (!const_var) {
+        const_var = node->node.kind == EcsAstExportMut
+            ? ecs_mut_var(v->world, {
+                .parent = v->parent,
+                .name = node->name,
+                .type = type,
+                .value = result.ptr
+            })
+            : ecs_const_var(v->world, {
+                .parent = v->parent,
+                .name = node->name,
+                .type = type,
+                .value = result.ptr
+            });
+    }
     if (!const_var) {
         flecs_script_eval_error(v, node,
             "failed to create exported %s variable '%s'",
