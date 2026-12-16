@@ -1400,6 +1400,8 @@
                 "assign_float_var_to_enum_var",
                 "assign_enum_to_float_var",
                 "assign_float_to_bitmask_var",
+                "template_script_delete_cancels",
+                "template_script_delete_cancels_instance_of_other_script",
                 "error_assign_unresolved_entity",
                 "error_await_deleted_event",
                 "assign_non_copyable_component",
@@ -4788,7 +4790,14 @@
                 "saved_code_from_code",
                 "undo",
                 "undo_same_code",
-                "undo_bounded"
+                "undo_bounded",
+                "recreate_deleted_script_w_function",
+                "redefine_function_of_deleted_script",
+                "function_of_deleted_script_is_deleted",
+                "recreate_deleted_script_w_template",
+                "redefine_template_of_deleted_script",
+                "delete_script_deletes_its_entities",
+                "update_deletes_own_script_entity"
             ]
         }, {
             "id": "Command",

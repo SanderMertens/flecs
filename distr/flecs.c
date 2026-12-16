@@ -74327,6 +74327,7 @@ void FlecsScriptImport(
     });
 
     ecs_add_id(world, ecs_id(EcsScript), EcsPairIsTag);
+    ecs_add_pair(world, ecs_id(EcsScript), EcsOnDeleteTarget, EcsDelete);
     ecs_add_pair(world, ecs_id(EcsScript), EcsOnInstantiate, EcsDontInherit);
 
     flecs_script_refs_import(world);
@@ -98951,6 +98952,13 @@ ecs_entity_t flecs_script_new_entity(
     ecs_entity_t result = name ? ecs_lookup_path_w_sep(
         v->world, parent, name, NULL, NULL, false) : 0;
     if (result) {
+        if (v->script_entity && v->script_entity != result &&
+            ecs_has(v->world, result, EcsScript) &&
+            !ecs_get_target(v->world, result, ecs_id(EcsScript), 0) &&
+            !ecs_get(v->world, result, EcsScript)->template_)
+        {
+            ecs_add_id(v->world, result, v->script_tag);
+        }
         return result;
     }
 
