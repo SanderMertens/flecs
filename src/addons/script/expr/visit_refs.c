@@ -143,7 +143,8 @@ static int flecs_expr_ref_visit(
             : ((ecs_expr_element_t*)node)->left;
         ecs_script_ref_t ref = {
             .entity = flecs_expr_ref_entity(script, left),
-            .component = is_has ? ((ecs_expr_has_t*)node)->id : node->type,
+            .component = is_has ? ((ecs_expr_has_t*)node)->id :
+                ((ecs_expr_element_t*)node)->component,
             .is_has = is_has
         };
         if (ref.component) {

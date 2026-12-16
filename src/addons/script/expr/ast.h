@@ -174,6 +174,8 @@ typedef struct ecs_expr_element_t {
     ecs_expr_node_t node;
     ecs_expr_node_t *left;
     ecs_expr_node_t *index;
+    const char *second;
+    ecs_id_t component;
     uint64_t dyn_input;
     ecs_size_t elem_size;
     int32_t elem_count;

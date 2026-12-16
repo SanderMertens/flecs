@@ -614,19 +614,7 @@ static void flecs_irc_compile_expr(
         ecs_expr_element_t *n = (ecs_expr_element_t*)node;
         int32_t left = flecs_irc_compile_tmp(c, n->left);
 
-        ecs_expr_node_t *index = n->index;
-        if (index && index->kind == EcsExprIdentifier) {
-            index = ((ecs_expr_identifier_t*)index)->expr;
-        }
-
-        ecs_entity_t component;
-        if (index) {
-            ecs_assert(index->kind == EcsExprValue, ECS_INTERNAL_ERROR, NULL);
-            component = ((ecs_expr_value_node_t*)index)->storage.entity;
-        } else {
-            component = node->type;
-        }
-
+        ecs_id_t component = n->component;
         op = flecs_irc_emit(c, EcsIrComponentGet, dst, left, 0, node);
         flecs_irc_op(c, op)->imm.entity = component;
         return;

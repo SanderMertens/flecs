@@ -518,6 +518,28 @@ static const char* flecs_script_parse_rhs(
             case EcsTokBracketOpen: {
                 const char *node_pos = parser->pos;
                 ecs_expr_node_t *index = NULL;
+                bool pair = false;
+                LookAhead_2('(', EcsTokIdentifier, {
+                    ecs_token_t next;
+                    pair = flecs_token(parser, lookahead, &next, true) &&
+                        next.kind == ',';
+                })
+                if (pair) {
+                    ecs_expr_element_t *result = flecs_expr_element(parser);
+                    result->node.pos = node_pos;
+                    result->left = *out;
+                    *out = (ecs_expr_node_t*)result;
+                    Parse_1('(', {})
+                    Parse_1(EcsTokIdentifier, {
+                        result->index = (ecs_expr_node_t*)
+                            flecs_expr_identifier(parser, t->value);
+                    })
+                    Parse_1(',', {})
+                    Parse_1(EcsTokIdentifier, result->second = t->value;)
+                    Parse_1(')', {})
+                    Parse_1(']', {})
+                    break;
+                }
                 bool is_slice = false;
                 bool is_empty = false;
 
