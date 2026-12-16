@@ -9,6 +9,8 @@ typedef struct flecs_script_output_t {
     const ecs_script_entity_t *match;
     char *name;
     ecs_type_t type;
+    ecs_entity_t parent;
+    bool parent_component;
     bool keep;
 } flecs_script_output_t;
 
@@ -110,6 +112,70 @@ static void flecs_script_match_outputs(
     }
 }
 
+static ecs_script_entity_t* flecs_script_next_child(
+    const ecs_script_entity_t *parent,
+    int32_t *cursor)
+{
+    ecs_script_node_t **nodes = ecs_vec_first(&parent->scope->stmts);
+    while (*cursor < ecs_vec_count(&parent->scope->stmts)) {
+        ecs_script_node_t *node = nodes[(*cursor) ++];
+        if (node->kind == EcsAstEntity) {
+            return (ecs_script_entity_t*)node;
+        }
+    }
+    return NULL;
+}
+
+static bool flecs_script_tree_changed(
+    const ecs_script_entity_t *a,
+    const ecs_script_entity_t *b)
+{
+    int32_t i = 0, j = 0;
+    for (;;) {
+        ecs_script_entity_t *x = flecs_script_next_child(a, &i);
+        ecs_script_entity_t *y = flecs_script_next_child(b, &j);
+        if (!x || !y) {
+            return x != y;
+        }
+        if (!x->name || !y->name || ecs_os_strcmp(x->name, y->name) ||
+            flecs_script_tree_changed(x, y))
+        {
+            return true;
+        }
+    }
+}
+
+static bool flecs_script_rebuild(
+    flecs_script_diff_t *diff,
+    flecs_script_output_t *out)
+{
+    if (!out->match || !out->node || out->node->kind != EcsAstEntity) {
+        return true;
+    }
+    const ecs_script_entity_t *prev = (const ecs_script_entity_t*)out->node;
+    if (prev->base_count != out->match->base_count) {
+        return true;
+    }
+
+    ecs_script_tag_t **a = ecs_vec_first(&prev->scope->stmts);
+    ecs_script_tag_t **b = ecs_vec_first(&out->match->scope->stmts);
+    for (int32_t i = 0; i < prev->base_count; i ++) {
+        if (ecs_os_strcmp(a[i]->id.second, b[i]->id.second)) {
+            return true;
+        }
+        ecs_entity_t base = ecs_get_target(
+            diff->prev->pub.world, out->entity, EcsIsA, i);
+        flecs_script_output_t *old = flecs_script_output(diff, base);
+        if (old && old->match && old->node && old->node->kind == EcsAstEntity &&
+            flecs_script_tree_changed((const ecs_script_entity_t*)old->node,
+                old->match))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool flecs_script_runtime_children(
     ecs_world_t *world,
     ecs_entity_t entity)
@@ -172,13 +238,23 @@ void flecs_script_diff_begin(
             out->keep = true;
             continue;
         }
-        if (!out->node || !out->match ||
+        if (flecs_script_rebuild(diff, out) ||
             (reset && flecs_script_runtime_children(world, e)))
         {
             const char *name = ecs_get_name(world, e);
             if (name) {
                 out->name = ecs_os_strdup(name);
                 ecs_set_name(world, e, NULL);
+            }
+            if (flecs_script_is_prefab(world, e) &&
+                (out->parent = ecs_get_parent(world, e)))
+            {
+                out->parent_component = ecs_has(world, e, EcsParent);
+                if (out->parent_component) {
+                    ecs_remove(world, e, EcsParent);
+                } else {
+                    ecs_remove_pair(world, e, EcsChildOf, out->parent);
+                }
             }
         } else {
             const ecs_type_t *type = ecs_get_type(world, e);
@@ -423,7 +499,12 @@ void flecs_script_diff_end(
                 if (!out->keep) {
                     ecs_delete(world, e);
                 }
-            } else if (out->name) {
+            } else if (out->name || out->parent) {
+                if (out->parent_component) {
+                    ecs_set(world, e, EcsParent, {out->parent});
+                } else if (out->parent) {
+                    ecs_add_pair(world, e, EcsChildOf, out->parent);
+                }
                 ecs_set_name(world, e, out->name);
             } else if (out->type.array) {
                 flecs_script_restore_type(world, out);
