@@ -536,6 +536,7 @@ void Http_idle_connection_does_not_block(void);
 void Http_recv_timeout(void);
 void Http_deferred_reply_not_on_connection(void);
 void Http_deferred_reply(void);
+void Http_deferred_reply_after_write_shutdown(void);
 void Http_deferred_reply_does_not_block(void);
 void Http_deferred_reply_cancel_on_close(void);
 void Http_invalid_send_queue_wait(void);
@@ -2822,6 +2823,10 @@ bake_test_case Http_testcases[] = {
         Http_deferred_reply
     },
     {
+        "deferred_reply_after_write_shutdown",
+        Http_deferred_reply_after_write_shutdown
+    },
+    {
         "deferred_reply_does_not_block",
         Http_deferred_reply_does_not_block
     },
@@ -4132,7 +4137,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        37,
+        38,
         Http_testcases
     },
     {

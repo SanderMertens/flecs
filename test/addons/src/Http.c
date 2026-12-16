@@ -1469,7 +1469,7 @@ void Http_deferred_reply_not_on_connection(void) {
 }
 
 #ifndef _WIN32
-void Http_deferred_reply(void) {
+static void Http_test_deferred_reply(bool shutdown_write, uint16_t port) {
     ecs_set_os_api_impl();
 
     http_defer_polls = 0;
@@ -1477,7 +1477,7 @@ void Http_deferred_reply(void) {
     http_defer_result = -1;
 
     ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
-        .port = 27810,
+        .port = port,
         .callback = OnRequestDefer
     });
     test_assert(srv != NULL);
@@ -1485,7 +1485,7 @@ void Http_deferred_reply(void) {
 
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(27810);
+    addr.sin_port = htons(port);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
     int sock = -1;
@@ -1501,6 +1501,9 @@ void Http_deferred_reply(void) {
     test_assert(sock >= 0);
     const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 4\r\n\r\ndone";
     test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+    if (shutdown_write) {
+        test_int(shutdown(sock, SHUT_WR), 0);
+    }
 
     char buf[512];
     int32_t len = 0;
@@ -1532,6 +1535,14 @@ void Http_deferred_reply(void) {
     test_assert(strstr(buf, "discarded") == NULL);
 
     ecs_http_server_fini(srv);
+}
+
+void Http_deferred_reply(void) {
+    Http_test_deferred_reply(false, 27810);
+}
+
+void Http_deferred_reply_after_write_shutdown(void) {
+    Http_test_deferred_reply(true, 27815);
 }
 
 void Http_deferred_reply_does_not_block(void) {
@@ -1644,6 +1655,8 @@ void Http_deferred_reply_cancel_on_close(void) {
     test_assert(http_defer_polls != 0);
     test_int(http_defer_cancels, 0);
 
+    struct linger reset = { .l_onoff = 1, .l_linger = 0 };
+    test_int(setsockopt(sock, SOL_SOCKET, SO_LINGER, &reset, sizeof(reset)), 0);
     close(sock);
 
     for (int i = 0; i < 300 && !http_defer_cancels; i ++) {
@@ -1663,6 +1676,8 @@ void Http_deferred_reply_cancel_on_close(void) {
 }
 #else
 void Http_deferred_reply(void) { }
+
+void Http_deferred_reply_after_write_shutdown(void) { }
 
 void Http_deferred_reply_does_not_block(void) { }
 

@@ -6304,6 +6304,8 @@ void Rest_command_async_cancel_on_disconnect(void) {
     test_int(rest_async_count, 1);
     test_int(rest_async_cancelled, 0);
 
+    struct linger reset = { .l_onoff = 1, .l_linger = 0 };
+    test_int(setsockopt(sock, SOL_SOCKET, SO_LINGER, &reset, sizeof(reset)), 0);
     close(sock);
 
     for (int i = 0; i < 300 && !rest_async_cancelled; i ++) {

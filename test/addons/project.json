@@ -584,6 +584,7 @@
                 "recv_timeout",
                 "deferred_reply_not_on_connection",
                 "deferred_reply",
+                "deferred_reply_after_write_shutdown",
                 "deferred_reply_does_not_block",
                 "deferred_reply_cancel_on_close",
                 "invalid_send_queue_wait",

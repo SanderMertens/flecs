@@ -1124,7 +1124,7 @@ static void http_handle_request(
     if (req->poll) {
         char ch;
         ecs_size_t n = http_recv(conn->sock, &ch, 1, MSG_PEEK);
-        if (!n || (n < 0 && !http_would_block())) {
+        if (n < 0 && !http_would_block()) {
             http_connection_free(conn);
             return;
         }
