@@ -3823,7 +3823,7 @@ void Reactivity_component_ref_via_var_entity_is_reactive(void);
 void Reactivity_component_ref_via_for_elem_var_entity_is_reactive(void);
 void Reactivity_component_presence_via_var_entity_is_reactive(void);
 void Reactivity_component_ref_via_var_entity_in_if_is_reactive(void);
-void Reactivity_for_keyed_does_not_reorder_children(void);
+void Reactivity_for_keyed_reorders_children(void);
 void Reactivity_base_component_w_conditional_override(void);
 void Reactivity_two_dyn_refs_alternating_updates(void);
 void Reactivity_three_dyn_refs_alternating_updates(void);
@@ -3953,6 +3953,16 @@ void Reactivity_external_set_on_entity_declared_in_same_script_deferred(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_with_input(void);
 void Reactivity_external_set_on_entity_declared_in_same_script_self_ref(void);
 void Reactivity_for_var_change_skips_unrelated_dependents(void);
+void Reactivity_for_swap_reorders_named_children(void);
+void Reactivity_for_swap_reorders_anonymous_children(void);
+void Reactivity_for_swap_reorders_w_static_siblings(void);
+void Reactivity_for_swap_reorders_nested_for(void);
+void Reactivity_for_swap_reorders_nested_for_same_parent(void);
+void Reactivity_for_swap_reorders_template_instances(void);
+void Reactivity_for_swap_reorders_in_script_scope(void);
+void Reactivity_for_swap_wo_ordered_children(void);
+void Reactivity_for_from_empty_keeps_declaration_order(void);
+void Reactivity_if_branch_keeps_declaration_order(void);
 void Reactivity_query_loop_pair_read_child_created_w_name(void);
 void Reactivity_template_more_than_64_consts_memoized(void);
 void Reactivity_template_more_than_64_consts_chain(void);
@@ -20350,8 +20360,8 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_component_ref_via_var_entity_in_if_is_reactive
     },
     {
-        "for_keyed_does_not_reorder_children",
-        Reactivity_for_keyed_does_not_reorder_children
+        "for_keyed_reorders_children",
+        Reactivity_for_keyed_reorders_children
     },
     {
         "base_component_w_conditional_override",
@@ -20868,6 +20878,46 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_var_change_skips_unrelated_dependents",
         Reactivity_for_var_change_skips_unrelated_dependents
+    },
+    {
+        "for_swap_reorders_named_children",
+        Reactivity_for_swap_reorders_named_children
+    },
+    {
+        "for_swap_reorders_anonymous_children",
+        Reactivity_for_swap_reorders_anonymous_children
+    },
+    {
+        "for_swap_reorders_w_static_siblings",
+        Reactivity_for_swap_reorders_w_static_siblings
+    },
+    {
+        "for_swap_reorders_nested_for",
+        Reactivity_for_swap_reorders_nested_for
+    },
+    {
+        "for_swap_reorders_nested_for_same_parent",
+        Reactivity_for_swap_reorders_nested_for_same_parent
+    },
+    {
+        "for_swap_reorders_template_instances",
+        Reactivity_for_swap_reorders_template_instances
+    },
+    {
+        "for_swap_reorders_in_script_scope",
+        Reactivity_for_swap_reorders_in_script_scope
+    },
+    {
+        "for_swap_wo_ordered_children",
+        Reactivity_for_swap_wo_ordered_children
+    },
+    {
+        "for_from_empty_keeps_declaration_order",
+        Reactivity_for_from_empty_keeps_declaration_order
+    },
+    {
+        "if_branch_keeps_declaration_order",
+        Reactivity_if_branch_keeps_declaration_order
     },
     {
         "query_loop_pair_read_child_created_w_name",
@@ -26309,7 +26359,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        310,
+        320,
         Reactivity_testcases,
         1,
         Reactivity_params
