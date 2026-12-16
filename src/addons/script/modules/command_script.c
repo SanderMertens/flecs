@@ -753,6 +753,36 @@ static void flecs_command_script_diff(
     }
 }
 
+static bool flecs_command_disk_changed(
+    const EcsScript *s)
+{
+    if (!s->filename) {
+        return false;
+    }
+    FILE *f = ecs_os_fopen(s->filename, "r");
+    if (!f) {
+        return false;
+    }
+    ecs_os_fclose(f);
+    char *disk = flecs_load_from_file(s->filename, NULL);
+    bool changed = disk && ecs_os_strcmp(disk,
+        s->saved_code ? s->saved_code : "");
+    ecs_os_free(disk);
+    return changed;
+}
+
+static void flecs_command_script_disk_changed(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    const EcsScript *s = flecs_command_get_script(
+        ctx, flecs_command_arg(argv, 0, ecs_entity_t));
+    *(bool*)result->ptr = s && flecs_command_disk_changed(s);
+}
+
 static void flecs_command_script_check(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -815,19 +845,11 @@ static void flecs_command_script_save(
     }
 
     if (s->filename && !ecs_os_strcmp(filename, s->filename)) {
-        FILE *f = ecs_os_fopen(filename, "r");
-        if (f) {
-            ecs_os_fclose(f);
-            char *disk = flecs_load_from_file(filename, NULL);
-            bool changed = disk && ecs_os_strcmp(disk,
-                s->saved_code ? s->saved_code : "");
-            ecs_os_free(disk);
-            if (changed) {
-                flecs_command_err(ctx, "file '%s' changed on disk since it "
-                    "was loaded or saved, reload the script before saving",
-                    filename);
-                return;
-            }
+        if (flecs_command_disk_changed(s)) {
+            flecs_command_err(ctx, "file '%s' changed on disk since it "
+                "was loaded or saved, reload the script before saving",
+                filename);
+            return;
         }
     } else {
         EcsScript *ms = ecs_get_mut(world, script, EcsScript);
@@ -972,6 +994,9 @@ void flecs_command_script_import(
         { "script_reset", flecs_command_script_clear, 0,
             "Recreate entities from the current script code", {
             { "script", entity_t, false, "Script" }}, (void*)1 },
+        { "script_disk_changed", flecs_command_script_disk_changed,
+            ecs_id(ecs_bool_t), "Check for external changes to a file", {
+            { "script", entity_t, false, "Script" }}},
         { "script_set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
