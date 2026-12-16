@@ -4816,7 +4816,8 @@
                 "set_append_no_scope_two_components",
                 "set_append_to_one_line_scope_two_components",
                 "set_null_entity_member",
-                "set_null_entity_positional"
+                "set_null_entity_positional",
+                "from_scene_changed_value_w_char_literal"
             ]
         }, {
             "id": "EditTemplate",
