@@ -35,6 +35,7 @@ typedef struct ecs_script_for_entry_t {
 typedef struct ecs_script_for_slot_t {
     ecs_map_t entries;
     ecs_map_t keys;
+    ecs_map_t conditions;
     ecs_entity_t cache_entity;
     ecs_script_for_entry_t *cache_entry;
     int32_t scope_slot;

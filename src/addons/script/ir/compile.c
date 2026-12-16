@@ -978,12 +978,14 @@ static void flecs_irc_compile_if(
     ecs_script_ir_compiler_t *c,
     ecs_script_if_t *node)
 {
+    int32_t cached = flecs_irc_emit(c, EcsIrIfCached, 0, 0, 0, node);
     int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t cond = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrToBool, cond, 0, 0, node);
     flecs_irc_expr_end(c, begin, true);
 
     int32_t enter = flecs_irc_emit(c, EcsIrIfEnter, 0, 0, 0, node);
+    flecs_irc_op(c, cached)->a = enter;
     flecs_irc_compile_body(c, node->if_true, 0);
     int32_t jump = flecs_irc_emit(c, EcsIrJump, 0, 0, 0, node);
     flecs_irc_op(c, enter)->b = flecs_irc_pc(c);
@@ -1021,9 +1023,7 @@ static void flecs_irc_compile_for(
     flecs_irc_emit(c, EcsIrForEnter, from, to, 0, node);
     int32_t next = flecs_irc_emit(c, EcsIrForNext, 0, 0, 0, node);
 
-    c->force_depth ++;
     flecs_irc_compile_body(c, node->scope, 0);
-    c->force_depth --;
 
     flecs_irc_emit(c, EcsIrJump, next, 0, 0, node);
     flecs_irc_op(c, next)->a = flecs_irc_pc(c);
