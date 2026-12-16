@@ -2215,7 +2215,7 @@ void Command_grep(void) {
     r = ecs_shell_run(world, session, "grep 42 scene");
     test_int(ecs_vec_count(&r.errors), 0);
     str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{entity: scene.b, id: Position, text: \"{x: 42, y: 0}\"}]");
+    test_str(str, "[{entity: scene.b, id: Position, text: \"\\{x: 42, y: 0}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2319,8 +2319,8 @@ void Command_script_read(void) {
     ecs_shell_result_t r = ecs_shell_run(world, session, "script_read s");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 1, text: \"e {}\"}, {line: 2, text: \"\"}, "
-        "{line: 3, text: \"f {}\"}]");
+    test_str(str, "[{line: 1, text: \"e \\{}\"}, {line: 2, text: \"\"}, "
+        "{line: 3, text: \"f \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2362,17 +2362,17 @@ void Command_script_grep(void) {
     ecs_shell_result_t r = ecs_shell_run(world, session, "script_grep foo a");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{script: a, line: 1, text: \"foo {}\"}, "
-        "{script: a, line: 3, text: \"foo_bar {}\"}]");
+    test_str(str, "[{script: a, line: 1, text: \"foo \\{}\"}, "
+        "{script: a, line: 3, text: \"foo_bar \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
     r = ecs_shell_run(world, session, "script_grep foo");
     test_int(ecs_vec_count(&r.errors), 0);
     str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{script: a, line: 1, text: \"foo {}\"}, "
-        "{script: a, line: 3, text: \"foo_bar {}\"}, "
-        "{script: b, line: 1, text: \"my_foo {}\"}]");
+    test_str(str, "[{script: a, line: 1, text: \"foo \\{}\"}, "
+        "{script: a, line: 3, text: \"foo_bar \\{}\"}, "
+        "{script: b, line: 1, text: \"my_foo \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2470,7 +2470,7 @@ void Command_script_replace(void) {
         "script_replace s \"b {}\" \"d {}\\ne {}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 2, text: \"d {}\"}, {line: 3, text: \"e {}\"}]");
+    test_str(str, "[{line: 2, text: \"d \\{}\"}, {line: 3, text: \"e \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2546,7 +2546,7 @@ void Command_script_replace_all(void) {
         "script_replace_all s a x");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 1, text: \"x {}\"}, {line: 3, text: \"xb {}\"}]");
+    test_str(str, "[{line: 1, text: \"x \\{}\"}, {line: 3, text: \"xb \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2624,8 +2624,8 @@ void Command_script_patch(void) {
         LINE "```");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 1, text: \"a {}\"}, {line: 2, text: \"e {}\"}, "
-        "{line: 3, text: \"c {}\"}]");
+    test_str(str, "[{line: 1, text: \"a \\{}\"}, {line: 2, text: \"e \\{}\"}, "
+        "{line: 3, text: \"c \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2667,7 +2667,7 @@ void Command_script_patch_anchor(void) {
         LINE "```");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 5, text: \"  y {}\"}]");
+    test_str(str, "[{line: 5, text: \"  y \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2745,7 +2745,7 @@ void Command_script_patch_multiple_hunks(void) {
         LINE "```");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 1, text: \"x {}\"}, {line: 4, text: \"y {}\"}]");
+    test_str(str, "[{line: 1, text: \"x \\{}\"}, {line: 4, text: \"y \\{}\"}]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -2905,7 +2905,7 @@ void Command_script_edit_reload_error(void) {
         "script_replace s \"a {}\" \"a { Foo }\"");
     test_assert(ecs_vec_first_t(&r.results, ecs_value_t)->type != 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "[{line: 1, text: \"a { Foo }\"}]");
+    test_str(str, "[{line: 1, text: \"a \\{ Foo }\"}]");
     ecs_os_free(str);
     test_int(ecs_vec_count(&r.errors), 1);
     ecs_shell_result_fini(world, &r);
@@ -2937,7 +2937,7 @@ void Command_script_set(void) {
         "script_set e Position {y: 20}");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
-    test_str(str, "{line: 3, text: \"  Position: {1, 20}\"}");
+    test_str(str, "{line: 3, text: \"  Position: \\{1, 20}\"}");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
@@ -3194,21 +3194,21 @@ void Command_script_diff_patch_roundtrip(void) {
         LINE;
 
     ecs_entity_t a = ecs_script(world, {
-        .entity = ecs_entity(world, { .name = "a" }),
+        .entity = ecs_entity(world, { .name = "script_a" }),
         .code = original
     });
     ecs_script_update(world, a, 0, changed);
 
     ecs_entity_t b = ecs_script(world, {
-        .entity = ecs_entity(world, { .name = "b" }),
+        .entity = ecs_entity(world, { .name = "script_b" }),
         .code = original
     });
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_diff a");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_diff script_a");
     test_int(ecs_vec_count(&r.errors), 0);
-    char *cmd = flecs_asprintf("script_patch b ```%s```",
+    char *cmd = flecs_asprintf("script_patch script_b ```%s```",
         *(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     ecs_shell_result_fini(world, &r);
 
@@ -4837,3 +4837,6 @@ void Command_emit_wildcard_event(void) {
 
     ecs_fini(world);
 }
+
+
+

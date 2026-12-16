@@ -63697,9 +63697,9 @@ char* flecs_chresc(
         *bptr = '['; /* Used for terminal colors */
         break;
     default:
-        if (in == delimiter) {
+        if (in == delimiter || in == '{' || in == '$') {
             *bptr++ = '\\';
-            *bptr = delimiter;
+            *bptr = in;
         } else {
             *bptr = in;
         }
