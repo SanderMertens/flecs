@@ -27504,6 +27504,24 @@ void Eval_interpolated_name_unresolved_var_reeval(void) {
     ecs_fini(world);
 }
 
+void Eval_entity_as_index(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const names: string[] = [\"a\", \"b\"]"
+    LINE "Foo {}"
+    LINE "const v = names[Foo]";
+
+    ecs_log_set_level(-4);
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_int(result.line, 3);
+    ecs_os_free(result.error);
+
+    ecs_fini(world);
+}
+
 void Eval_const_w_conditional_initializers(void) {
     ecs_world_t *world = ecs_init();
 

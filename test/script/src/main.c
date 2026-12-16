@@ -836,6 +836,7 @@ void Eval_fini_w_prefab_hierarchy_w_inherited_child(void);
 void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
+void Eval_entity_as_index(void);
 void Eval_const_w_conditional_initializers(void);
 void Eval_const_w_conditional_value_and_initializer(void);
 void Eval_const_w_conditional_values(void);
@@ -2431,6 +2432,8 @@ void Expr_mod_by_0_var(void);
 void Expr_int_to_bool(void);
 void Expr_bool_to_int(void);
 void Expr_bool_to_uint(void);
+void Expr_bool_to_entity(void);
+void Expr_float_to_entity(void);
 void Expr_char(void);
 void Expr_char_to_int(void);
 void Expr_add_mul_3_int_literals(void);
@@ -8438,6 +8441,10 @@ bake_test_case Eval_testcases[] = {
     {
         "typed_var_w_newline_after_assign",
         Eval_typed_var_w_newline_after_assign
+    },
+    {
+        "entity_as_index",
+        Eval_entity_as_index
     },
     {
         "const_w_conditional_initializers",
@@ -14719,6 +14726,14 @@ bake_test_case Expr_testcases[] = {
     {
         "bool_to_uint",
         Expr_bool_to_uint
+    },
+    {
+        "bool_to_entity",
+        Expr_bool_to_entity
+    },
+    {
+        "float_to_entity",
+        Expr_float_to_entity
     },
     {
         "char",
@@ -25467,7 +25482,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        897,
+        898,
         Eval_testcases,
         1,
         Eval_params
@@ -25566,7 +25581,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        541,
+        543,
         Expr_testcases,
         2,
         Expr_params
