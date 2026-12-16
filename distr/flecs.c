@@ -20242,6 +20242,10 @@ static void flecs_stage_merge(
         }
     }
 
+#ifdef FLECS_SCRIPT
+    flecs_script_flush_pending(world);
+#endif
+
     if (measure_frame_time) {
         world->info.merge_time_total += (ecs_ftime_t)ecs_time_measure(&t_start);
     }
@@ -132254,7 +132258,7 @@ void flecs_script_flush_pending(
     ecs_world_t *world)
 {
     ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_vec_count(&rt->pending)) {
+    if (!rt || !ecs_vec_count(&rt->pending) || (world->flags & EcsWorldReadonly)) {
         return;
     }
 
