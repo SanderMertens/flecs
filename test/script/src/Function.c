@@ -2807,6 +2807,26 @@ void Function_void_return_call(void) {
     ecs_fini(world);
 }
 
+void Function_void_call_statement(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_function(world, {
+        .name = "notify",
+        .callback = Function_void_callback,
+        .is_mut = true
+    });
+
+    const char *code =
+        HEAD "fn relay() { notify() }"
+        LINE "relay()"
+        LINE "parent { relay() }";
+
+    test_int(ecs_script_run_w_desc(world, NULL, code, &ir_desc, NULL), 0);
+    test_int(Function_void_invoked, 2);
+
+    ecs_fini(world);
+}
+
 void Function_void_return_in_expr(void) {
     ecs_world_t *world = ecs_init();
 
@@ -3726,13 +3746,14 @@ void Function_error_fails_script(void) {
 
     const char *expr =
     HEAD "using flecs.script"
-    LINE "core.error(\"value out of range\")"
+    LINE "const limit = 10"
+    LINE "core.error(\"value out of range: {limit}\")"
     LINE "Foo {}";
 
     ecs_script_eval_result_t result = {0};
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, &result) != 0);
     test_assert(result.error != NULL);
-    test_assert(strstr(result.error, "value out of range") != NULL);
+    test_assert(strstr(result.error, "value out of range: 10") != NULL);
     ecs_os_free(result.error);
 
     test_assert(ecs_lookup(world, "Foo") == 0);

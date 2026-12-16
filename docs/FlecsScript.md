@@ -1084,7 +1084,7 @@ fn factorial(n: i32) -> i32 {
 }
 ```
 
-The return type of a function is optional. A function without a return type doesn't return a value, and can only be called as a statement in an async block or in another function (see [Mutable functions](#mutable-functions)). A function can call itself up to a depth of 64 nested calls, after which the call fails with an error. Arguments are passed by value. Functions can't use `await` or `try`.
+The return type of a function is optional. Call a function without a return type as a statement, for example `notify()`. A function can call itself up to a depth of 64 nested calls, after which the call fails with an error. Arguments are passed by value. Functions can't use `await` or `try`.
 
 ### Methods
 Methods are functions that are called on instances of the method's type. The first argument of a method is the instance on which the method is called. The following snippet shows examples of method calls:
@@ -1987,7 +1987,7 @@ async {
 }
 ```
 
-Mutable functions can only be called from async blocks and from other functions. Calling a mutable function from a template body or from an expression outside of an async block is an error. A function call can be used as a statement in an async block or function, in which case the return value, if any, is discarded.
+A mutable function without a return type can be called as a statement in any script scope. Mutable functions that return a value can be called from async blocks and other functions. In those scopes, a call used as a statement discards its return value.
 
 Functions created with the C API can be marked as mutable by setting `is_mut` in `ecs_function_desc_t`. Whether a function is mutable is stored in the `is_mut` member of the `EcsScriptFunction` component.
 
