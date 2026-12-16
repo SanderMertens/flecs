@@ -3928,6 +3928,15 @@ void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
 void Reactivity_query_member_value_term(void);
 void Reactivity_query_member_value_term_bound_loop_var(void);
+void Reactivity_for_entity_vector_insert_keeps_items(void);
+void Reactivity_for_entity_vector_reorder_moves_items(void);
+void Reactivity_for_entity_array_reorder_moves_items(void);
+void Reactivity_for_entity_vector_replace_deletes_item(void);
+void Reactivity_for_entity_vector_duplicate_entities(void);
+void Reactivity_for_entity_vector_null_element_uses_index(void);
+void Reactivity_for_vector_insert_keys_by_index(void);
+void Reactivity_for_struct_w_entity_vector_insert_keys_by_index(void);
+void Reactivity_template_for_entity_vector_insert_keeps_items(void);
 void Reactivity_delete_component_used_by_script(void);
 void Reactivity_delete_tag_used_by_script(void);
 void Reactivity_delete_pair_target_used_by_script(void);
@@ -20691,6 +20700,42 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_query_member_value_term_bound_loop_var
     },
     {
+        "for_entity_vector_insert_keeps_items",
+        Reactivity_for_entity_vector_insert_keeps_items
+    },
+    {
+        "for_entity_vector_reorder_moves_items",
+        Reactivity_for_entity_vector_reorder_moves_items
+    },
+    {
+        "for_entity_array_reorder_moves_items",
+        Reactivity_for_entity_array_reorder_moves_items
+    },
+    {
+        "for_entity_vector_replace_deletes_item",
+        Reactivity_for_entity_vector_replace_deletes_item
+    },
+    {
+        "for_entity_vector_duplicate_entities",
+        Reactivity_for_entity_vector_duplicate_entities
+    },
+    {
+        "for_entity_vector_null_element_uses_index",
+        Reactivity_for_entity_vector_null_element_uses_index
+    },
+    {
+        "for_vector_insert_keys_by_index",
+        Reactivity_for_vector_insert_keys_by_index
+    },
+    {
+        "for_struct_w_entity_vector_insert_keys_by_index",
+        Reactivity_for_struct_w_entity_vector_insert_keys_by_index
+    },
+    {
+        "template_for_entity_vector_insert_keeps_items",
+        Reactivity_template_for_entity_vector_insert_keeps_items
+    },
+    {
         "delete_component_used_by_script",
         Reactivity_delete_component_used_by_script
     },
@@ -25914,7 +25959,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        235,
+        244,
         Reactivity_testcases,
         1,
         Reactivity_params
