@@ -720,7 +720,7 @@ void EditTemplate_set_body_entity_empty_scope(void) {
     test_str(result,
         HEAD "template Tree {"
         LINE "  trunk {"
-        LINE "      Position: {x: 10, y: 20}"
+        LINE "    Position: {x: 10, y: 20}"
         LINE "  }"
         LINE "}"
         LINE ""
