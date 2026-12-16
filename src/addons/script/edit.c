@@ -1238,7 +1238,21 @@ int ecs_script_edits_delete(
     }
 
     int32_t offset, length;
-    flecs_script_edit_line_span(edits->script->code, node->node.pos,
+    const char *code = edits->script->code;
+    const char *start = node->node.pos;
+    while (start > code) {
+        const char *line = flecs_script_edit_line_start(code, start);
+        if (line == code) {
+            break;
+        }
+        line = flecs_script_edit_line_start(code, line - 1);
+        line += strspn(line, " \t");
+        if (*line != '@') {
+            break;
+        }
+        start = line;
+    }
+    flecs_script_edit_line_span(code, start,
         node->node.end, &offset, &length);
     flecs_script_edit_collapse_blank(edits->script->code, &offset, &length);
 

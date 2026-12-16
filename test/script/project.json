@@ -4745,6 +4745,7 @@
                 "remove_missing_component",
                 "remove_tag",
                 "delete_first",
+                "delete_w_annotation",
                 "delete_middle",
                 "delete_last",
                 "delete_nested_child",
