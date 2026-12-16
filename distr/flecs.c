@@ -70187,6 +70187,7 @@ int ecs_script_save(
 
     EcsScript *ms = ecs_get_mut(world, script, EcsScript);
     ecs_os_strset(&ms->saved_code, code);
+    ecs_modified(world, script, EcsScript);
     return 0;
 error:
     return -1;
