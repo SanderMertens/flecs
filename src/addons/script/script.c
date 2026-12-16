@@ -554,13 +554,17 @@ void flecs_script_dependency(
     ecs_vec_append_t(NULL, &impl->dependencies, ecs_entity_t)[0] = owner;
 }
 
-static void flecs_script_dependents(
+typedef enum flecs_script_update_state_t {
+    ScriptUpdatePending, ScriptUpdateReady, ScriptUpdateVisited
+} flecs_script_update_state_t;
+
+static void flecs_script_collect_dependents(
     ecs_world_t *world,
-    ecs_world_t *stage,
-    ecs_entity_t script)
+    ecs_entity_t script,
+    ecs_map_t *updates,
+    ecs_vec_t *order,
+    bool ready)
 {
-    ecs_vec_t pending = {0};
-    ecs_vec_init_t(NULL, &pending, ecs_entity_t, 0);
     ecs_iter_t it = ecs_each(world, EcsScript);
     while (ecs_each_next(&it)) {
         EcsScript *scripts = ecs_field(&it, EcsScript, 0);
@@ -572,24 +576,50 @@ static void flecs_script_dependents(
             ecs_script_impl_t *impl = flecs_script_impl(s->script);
             ecs_entity_t *deps = ecs_vec_first(&impl->dependencies);
             for (int32_t j = 0; j < ecs_vec_count(&impl->dependencies); j ++) {
-                if (deps[j] == script) {
-                    ecs_vec_append_t(NULL, &pending, ecs_entity_t)[0] =
-                        it.entities[i];
-                    break;
+                if (deps[j] != script) {
+                    continue;
                 }
+
+                ecs_entity_t e = it.entities[i];
+                if (updates) {
+                    ecs_map_val_t *state = ecs_map_get(updates, e);
+                    if (state) {
+                        if (ready && *state == ScriptUpdatePending) {
+                            *state = ScriptUpdateReady;
+                        }
+                        break;
+                    }
+                    ecs_map_insert(updates, e,
+                        ready ? ScriptUpdateReady : ScriptUpdatePending);
+                    flecs_script_collect_dependents(world, e, updates, order, false);
+                }
+                ecs_vec_append_t(NULL, order, ecs_entity_t)[0] = e;
+                break;
             }
         }
     }
+}
 
-    ecs_entity_t *ids = ecs_vec_first(&pending);
-    for (int32_t i = 0; i < ecs_vec_count(&pending); i ++) {
+static void flecs_script_dependents(
+    ecs_world_t *world,
+    ecs_world_t *stage,
+    ecs_entity_t script)
+{
+    ecs_vec_t order;
+    ecs_vec_init_t(NULL, &order, ecs_entity_t, 0);
+    ecs_map_t *updates = stage ? NULL : flecs_script_runtime_get(world)->updates;
+    flecs_script_collect_dependents(world, script, updates, &order, true);
+    ecs_entity_t *ids = ecs_vec_first(&order);
+    for (int32_t i = ecs_vec_count(&order) - 1; i >= 0; i --) {
         if (stage) {
             flecs_script_ref_enqueue(world, stage, ids[i], 0, 0, false);
-        } else if (ecs_is_alive(world, ids[i])) {
+        } else if (*ecs_map_get(updates, ids[i]) == ScriptUpdateReady &&
+            ecs_is_alive(world, ids[i]))
+        {
             flecs_script_resolve_run(world, ids[i]);
         }
     }
-    ecs_vec_fini_t(NULL, &pending, ecs_entity_t);
+    ecs_vec_fini_t(NULL, &order, ecs_entity_t);
 }
 
 static void flecs_script_on_remove(
@@ -635,7 +665,8 @@ static int flecs_script_update_impl(
             flecs_errstr(ecs_get_path(world, e)));
         goto done;
     }
-    if (eval_runtime && rt->updates && ecs_map_get(rt->updates, e)) {
+    ecs_map_val_t *state = rt->updates ? ecs_map_get(rt->updates, e) : NULL;
+    if (eval_runtime && state && *state == ScriptUpdateVisited) {
         result = 0;
         goto done;
     }
@@ -655,7 +686,7 @@ static int flecs_script_update_impl(
             ecs_map_init(&updates, NULL);
             rt->updates = &updates;
         }
-        ecs_map_ensure(rt->updates, e)[0] = 1;
+        ecs_map_ensure(rt->updates, e)[0] = ScriptUpdateVisited;
         rt->update_depth ++;
         s->script = parsed;
         ecs_script_impl_t *impl = flecs_script_impl(parsed);

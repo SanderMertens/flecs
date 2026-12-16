@@ -4966,6 +4966,7 @@
                 "function_of_other_script",
                 "transitive_dependents",
                 "dependent_evaluated_once",
+                "diamond_dependents",
                 "cyclic_dependents",
                 "failed_update_reevaluates_dependents",
                 "deleted_script_keeps_dependents",
