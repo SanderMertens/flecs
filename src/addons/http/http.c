@@ -233,6 +233,13 @@ static void http_connection_free(ecs_http_connection_impl_t *conn) {
         http_close(&conn->sock);
     }
 
+    ecs_http_request_impl_t *req = &conn->request;
+    if (req->poll && req->cancel) {
+        conn->pub.server->dispatch_depth ++;
+        req->cancel(&req->pub, req->ctx);
+        conn->pub.server->dispatch_depth --;
+    }
+
     ecs_os_free(conn->request.res);
     ecs_strbuf_reset(&conn->frag.buf);
     flecs_sparse_remove_t(&conn->pub.server->connections, 
@@ -1034,6 +1041,28 @@ retry:
     return NULL;
 }
 
+int ecs_http_reply_defer(
+    const ecs_http_request_t *request,
+    ecs_http_reply_action_t poll,
+    ecs_http_cancel_action_t cancel,
+    void *ctx)
+{
+    if (!request || !request->conn || !poll) {
+        return -1;
+    }
+
+    ecs_http_connection_impl_t *conn = (ecs_http_connection_impl_t*)request->conn;
+    ecs_http_request_impl_t *req = &conn->request;
+    if (&req->pub != request || req->poll || !conn->pub.server->dispatch_depth) {
+        return -1;
+    }
+
+    req->poll = poll;
+    req->cancel = cancel;
+    req->ctx = ctx;
+    return 0;
+}
+
 static void http_dispatch(
     ecs_http_server_t *srv,
     ecs_http_request_impl_t *req,
@@ -1043,17 +1072,31 @@ static void http_dispatch(
     ecs_check(srv->callback != NULL, ECS_INVALID_OPERATION, 
         "missing request handler for server");
 
+    bool deferred = req->poll != NULL;
     srv->dispatch_depth ++;
-    if (srv->callback((ecs_http_request_t*)req, reply, srv->ctx) == false) {
+    bool handled = deferred
+        ? req->poll(&req->pub, reply, req->ctx)
+        : srv->callback(&req->pub, reply, srv->ctx);
+    srv->dispatch_depth --;
+
+    if (deferred && handled) {
+        req->poll = NULL;
+    }
+
+    if (req->poll) {
+        ecs_strbuf_reset(&reply->body);
+        ecs_strbuf_reset(&reply->headers);
+        return;
+    }
+
+    if (!handled) {
         reply->code = 404;
         reply->status = "Resource not found";
         ecs_os_linc(&ecs_http_request_not_handled_count);
+    } else if (reply->code >= 400) {
+        ecs_os_linc(&ecs_http_request_handled_error_count);
     } else {
-        if (reply->code >= 400) {
-            ecs_os_linc(&ecs_http_request_handled_error_count);
-        } else {
-            ecs_os_linc(&ecs_http_request_handled_ok_count);
-        }
+        ecs_os_linc(&ecs_http_request_handled_ok_count);
     }
 
     if (req->pub.method == EcsHttpGet && !ECS_EQZERO(srv->cache_timeout) &&
@@ -1064,7 +1107,6 @@ static void http_dispatch(
         http_insert_request_entry(srv, req, reply);
     }
 
-    srv->dispatch_depth --;
 error:
     return;
 }
@@ -1079,7 +1121,20 @@ static void http_handle_request(
 
     ecs_assert(req->pub.method != EcsHttpOptions, ECS_INTERNAL_ERROR, NULL);
 
+    if (req->poll) {
+        char ch;
+        ecs_size_t n = http_recv(conn->sock, &ch, 1, MSG_PEEK);
+        if (!n || (n < 0 && !http_would_block())) {
+            http_connection_free(conn);
+            return;
+        }
+    }
+
     http_dispatch(srv, req, &reply);
+    if (req->poll) {
+        return;
+    }
+
     http_send_reply(conn, &reply, false);
     ecs_dbg_2("http: reply sent to '%s:%s'", conn->pub.host, conn->pub.port);
 
