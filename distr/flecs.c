@@ -68525,6 +68525,7 @@ struct ecs_script_edits_t {
     ecs_vec_t edits;
     ecs_hashmap_t index; /* hashmap<flecs_script_edit_key_t, int32_t> with the
                           * index of the edit for a key, incremented by one */
+    char *step;
     int32_t seq;
 };
 
@@ -69204,18 +69205,19 @@ static char* flecs_script_edit_indent_str(
     return result;
 }
 
-static char* flecs_script_edit_child_indent(
-    const char *indent)
+static char* flecs_script_edit_step(
+    const char *code)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-    ecs_strbuf_appendstr(&buf, indent);
-    if (strchr(indent, 0x09)) {
-        ecs_strbuf_appendlit(&buf, "\t");
-    } else {
-        ecs_strbuf_appendlit(&buf, "    ");
+    while ((code = strchr(code, '\n'))) {
+        const char *line = ++ code;
+        while (*code == ' ' || *code == '\t') {
+            code ++;
+        }
+        if (code != line && *code && *code != '\n') {
+            return flecs_asprintf("%.*s", flecs_ito(int, code - line), line);
+        }
     }
-
-    return ecs_strbuf_get(&buf);
+    return ecs_os_strdup("  ");
 }
 
 static void flecs_script_edit_line_span(
@@ -69360,6 +69362,7 @@ ecs_script_edits_t* ecs_script_edits_new(
     ecs_script_edits_t *result = ecs_os_calloc_t(ecs_script_edits_t);
     result->script = script;
     ecs_vec_init_t(NULL, &result->edits, flecs_script_edit_t, 0);
+    result->step = flecs_script_edit_step(script->code);
     flecs_hashmap_init(&result->index, flecs_script_edit_key_t, int32_t,
         flecs_script_edit_key_hash, flecs_script_edit_key_compare, NULL);
     return result;
@@ -69380,6 +69383,7 @@ void ecs_script_edits_free(
         ecs_os_free(elems[i].text);
     }
 
+    ecs_os_free(edits->step);
     flecs_hashmap_fini(&edits->index);
     ecs_vec_fini_t(NULL, &edits->edits, flecs_script_edit_t);
     ecs_os_free(edits);
@@ -69899,7 +69903,7 @@ static int flecs_script_edit_set_text(
     }
 
     char *indent = flecs_script_edit_indent_str(code, node->node.pos);
-    char *child_indent = flecs_script_edit_child_indent(indent);
+    char *child_indent = flecs_asprintf("%s%s", indent, edits->step);
 
     ecs_script_scope_t *scope = node->scope;
     ecs_strbuf_t buf = ECS_STRBUF_INIT;
@@ -69919,6 +69923,7 @@ static int flecs_script_edit_set_text(
                     stmts[i]->end <= close)
                 {
                     anchor = stmts[i]->end;
+                    ecs_os_free(stmt_indent);
                     stmt_indent = flecs_script_edit_indent_str(
                         code, stmts[i]->pos);
                 }

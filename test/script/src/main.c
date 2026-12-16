@@ -4688,6 +4688,8 @@ void Edit_save(void);
 void Edit_save_no_filename(void);
 void Edit_save_not_a_script(void);
 void Edit_set_append_no_scope_two_components(void);
+void Edit_set_append_no_scope_four_spaces(void);
+void Edit_set_append_no_scope_tabs(void);
 void Edit_set_append_to_one_line_scope_two_components(void);
 void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
@@ -23875,6 +23877,14 @@ bake_test_case Edit_testcases[] = {
         Edit_set_append_no_scope_two_components
     },
     {
+        "set_append_no_scope_four_spaces",
+        Edit_set_append_no_scope_four_spaces
+    },
+    {
+        "set_append_no_scope_tabs",
+        Edit_set_append_no_scope_tabs
+    },
+    {
         "set_append_to_one_line_scope_two_components",
         Edit_set_append_to_one_line_scope_two_components
     },
@@ -27120,7 +27130,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        154,
+        156,
         Edit_testcases,
         1,
         Edit_params
