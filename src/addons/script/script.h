@@ -125,6 +125,7 @@ struct ecs_script_impl_t {
     ecs_vec_t unresolved_component_refs;
     ecs_vec_t failed_includes;
     ecs_vec_t includes;
+    ecs_vec_t dependencies;
     struct flecs_script_diff_t *diff;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
     ecs_script_ir_t *ir;
@@ -196,6 +197,10 @@ int flecs_script_try_update(
     ecs_world_t *world,
     ecs_entity_t script,
     const char *code);
+
+void flecs_script_dependency(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t e);
 
 bool flecs_script_component_is_const(
     const ecs_script_component_t *stmt);

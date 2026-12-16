@@ -3127,6 +3127,192 @@ void Include_include_error_not_masked_by_forward_ref(void) {
     ecs_fini(world);
 }
 
+void Include_include_managed_reload_include_reevaluates_sibling(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+
+    test_files[0] = (test_file_t){ "main.flecs",
+        "include stage\ninclude hud\n", 0 };
+    test_files[1] = (test_file_t){ "stage.flecs", "window {}\n", 0 };
+    test_files[2] = (test_file_t){ "hud.flecs",
+        "hud {\n  screen { Ref: {target: window} }\n}\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ref = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Ref" }),
+        .members = {
+            {"target", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t main_script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "main.flecs"
+    });
+    test_assert(main_script != 0);
+
+    ecs_entity_t stage = ecs_lookup_path_w_sep(
+        world, 0, "stage.flecs", "/", NULL, false);
+    test_assert(stage != 0);
+
+    ecs_entity_t window = ecs_lookup(world, "window");
+    test_assert(window != 0);
+    {
+        const ecs_entity_t *target = ecs_get_id(
+            world, ecs_lookup(world, "hud.screen"), ref);
+        test_assert(target != NULL);
+        test_uint(*target, window);
+    }
+
+    test_files[1].content = "window {}\nwall {}\n";
+    test_int(0, ecs_script_reload(world, stage, NULL));
+
+    test_assert(ecs_lookup(world, "wall") != 0);
+    ecs_entity_t window_2 = ecs_lookup(world, "window");
+    test_assert(window_2 != 0);
+    test_assert(window_2 == window);
+
+    ecs_entity_t screen = ecs_lookup(world, "hud.screen");
+    test_assert(screen != 0);
+    const ecs_entity_t *target = ecs_get_id(world, screen, ref);
+    test_assert(target != NULL);
+    test_uint(*target, window_2);
+
+    ecs_fini(world);
+}
+
+void Include_include_managed_reload_parent_keeps_loaded_include(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+
+    test_files[0] = (test_file_t){ "main.flecs",
+        "include config\ne { Position: {x: config.speed, y: 0} }\n", 0 };
+    test_files[1] = (test_file_t){ "config.flecs",
+        "config {\n  export const speed = 1\n}\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t main_script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "main.flecs"
+    });
+    test_assert(main_script != 0);
+
+    ecs_entity_t config = ecs_lookup_path_w_sep(
+        world, 0, "config.flecs", "/", NULL, false);
+    test_assert(config != 0);
+
+    {
+        const Position *p = ecs_get(world, ecs_lookup(world, "e"), Position);
+        test_assert(p != NULL);
+        test_int(p->x, 1);
+    }
+
+    test_files[1].content = "config {\n  export const speed = 2\n}\n";
+    test_int(0, ecs_script_reload(world, main_script, NULL));
+
+    {
+        const Position *p = ecs_get(world, ecs_lookup(world, "e"), Position);
+        test_assert(p != NULL);
+        test_int(p->x, 1);
+    }
+
+    test_int(0, ecs_script_reload(world, config, NULL));
+
+    const Position *p = ecs_get(world, ecs_lookup(world, "e"), Position);
+    test_assert(p != NULL);
+    test_int(p->x, 2);
+
+    ecs_fini(world);
+}
+
+void Include_include_managed_reload_include_restores_children_of_sibling(void) {
+    memset(test_files, 0, sizeof(test_files));
+    test_fopen_remap_from = NULL;
+    test_fopen_remap_to = NULL;
+
+    ecs_os_set_api_defaults();
+    test_default_fopen = ecs_os_api.fopen_;
+    test_default_fread = ecs_os_api.fread_;
+    test_default_fclose = ecs_os_api.fclose_;
+
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.fopen_ = test_fopen;
+    os_api.fread_ = test_fread;
+    os_api.fclose_ = test_fclose;
+    ecs_os_set_api(&os_api);
+
+    test_files[0] = (test_file_t){ "main.flecs",
+        "include gate\ninclude structures\n", 0 };
+    test_files[1] = (test_file_t){ "gate.flecs",
+        "gate {}\n", 0 };
+    test_files[2] = (test_file_t){ "structures.flecs",
+        "gate {\n  pylon_0 {}\n  pylon_1 {}\n}\n", 0 };
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t main_script = ecs_script(world, { .ir = ir_enabled,
+        .filename = "main.flecs"
+    });
+    test_assert(main_script != 0);
+
+    ecs_entity_t gate_script = ecs_lookup_path_w_sep(
+        world, 0, "gate.flecs", "/", NULL, false);
+    test_assert(gate_script != 0);
+
+    ecs_entity_t gate = ecs_lookup(world, "gate");
+    test_assert(gate != 0);
+    test_assert(ecs_lookup(world, "gate.pylon_0") != 0);
+
+    test_int(0, ecs_script_reload(world, gate_script, NULL));
+
+    ecs_entity_t gate_2 = ecs_lookup(world, "gate");
+    test_assert(gate_2 != 0);
+    test_assert(gate_2 == gate);
+
+    ecs_entity_t pylon_0 = ecs_lookup(world, "gate.pylon_0");
+    ecs_entity_t pylon_1 = ecs_lookup(world, "gate.pylon_1");
+    test_assert(pylon_0 != 0);
+    test_assert(pylon_1 != 0);
+    test_assert(ecs_has_pair(world, pylon_0, EcsChildOf, gate_2));
+    test_assert(ecs_has_pair(world, pylon_1, EcsChildOf, gate_2));
+
+    ecs_fini(world);
+}
+
 void Include_include_managed_unloaded_when_no_longer_included(void) {
     memset(test_files, 0, sizeof(test_files));
     test_fopen_remap_from = NULL;

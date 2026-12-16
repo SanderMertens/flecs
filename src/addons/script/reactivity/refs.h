@@ -90,6 +90,10 @@ void flecs_script_ref_enqueue(
     uint64_t input,
     bool instantiate);
 
+int flecs_script_resolve_run(
+    ecs_world_t *world,
+    ecs_entity_t script);
+
 void flecs_script_run_pending_resolves(
     ecs_world_t *world);
 
