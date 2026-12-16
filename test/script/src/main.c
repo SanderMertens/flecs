@@ -4691,6 +4691,9 @@ void Edit_set_append_to_one_line_scope_two_components(void);
 void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
 void Edit_from_scene_changed_value_w_char_literal(void);
+void Edit_lookup_in_scope(void);
+void Edit_id_str_in_scope(void);
+void Edit_set_names_component_in_scope(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -23843,6 +23846,18 @@ bake_test_case Edit_testcases[] = {
     {
         "from_scene_changed_value_w_char_literal",
         Edit_from_scene_changed_value_w_char_literal
+    },
+    {
+        "lookup_in_scope",
+        Edit_lookup_in_scope
+    },
+    {
+        "id_str_in_scope",
+        Edit_id_str_in_scope
+    },
+    {
+        "set_names_component_in_scope",
+        Edit_set_names_component_in_scope
     }
 };
 
@@ -26910,7 +26925,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        127,
+        130,
         Edit_testcases,
         1,
         Edit_params

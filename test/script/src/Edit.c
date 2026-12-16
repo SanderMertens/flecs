@@ -5080,4 +5080,147 @@ void Edit_from_scene_changed_value_w_char_literal(void) {
     ecs_fini(world);
 }
 
+void Edit_lookup_in_scope(void) {
+    ecs_world_t *world = ecs_init();
 
+    ecs_entity_t a_x = ecs_entity(world, { .name = "a.X" });
+    ecs_entity_t b_x = ecs_entity(world, { .name = "b.X" });
+    test_assert(a_x != 0);
+
+    const char *expr =
+    HEAD "using a"
+    LINE "using b"
+    LINE "player {"
+    LINE "  view {"
+    LINE "    gtao {}"
+    LINE "  }"
+    LINE "  camera {}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t view = ecs_lookup(world, "player.view");
+    ecs_entity_t gtao = ecs_lookup(world, "player.view.gtao");
+    ecs_entity_t camera = ecs_lookup(world, "player.camera");
+    test_assert(view != 0);
+    test_assert(gtao != 0);
+    test_assert(camera != 0);
+
+    test_uint(ecs_script_lookup(script, view, "gtao"), gtao);
+    test_uint(ecs_script_lookup(script, view, "camera"), camera);
+    test_uint(ecs_script_lookup(script, view, "player.camera"), camera);
+    test_uint(ecs_script_lookup(script, 0, "gtao"), 0);
+    test_uint(ecs_script_lookup(script, 0, "X"), b_x);
+    test_uint(ecs_script_lookup(script, view, "f32"), ecs_id(ecs_f32_t));
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_id_str_in_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a_x = ecs_entity(world, { .name = "a.X" });
+    ecs_entity_t deep = ecs_entity(world, { .name = "a.inner.Deep" });
+    ecs_entity_t b_x = ecs_entity(world, { .name = "b.X" });
+
+    const char *expr =
+    HEAD "using a"
+    LINE "using b"
+    LINE "player {"
+    LINE "  view {"
+    LINE "    gtao {}"
+    LINE "  }"
+    LINE "  camera {}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t player = ecs_lookup(world, "player");
+    ecs_entity_t view = ecs_lookup(world, "player.view");
+    ecs_entity_t gtao = ecs_lookup(world, "player.view.gtao");
+    ecs_entity_t camera = ecs_lookup(world, "player.camera");
+
+    char *str = ecs_script_id_str(script, view, gtao);
+    test_str(str, "gtao");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, camera);
+    test_str(str, "camera");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, view);
+    test_str(str, "view");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, player);
+    test_str(str, "player");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, 0, gtao);
+    test_str(str, "player.view.gtao");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, b_x);
+    test_str(str, "X");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, a_x);
+    test_str(str, "a.X");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, deep);
+    test_str(str, "inner.Deep");
+    ecs_os_free(str);
+
+    str = ecs_script_id_str(script, view, ecs_pair(EcsChildOf, camera));
+    test_str(str, "(ChildOf, camera)");
+    ecs_os_free(str);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_names_component_in_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t health = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "player.Health" }),
+        .members = {
+            { "value", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "player {"
+    LINE "  view {"
+    LINE "    gtao {}"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_expr(edits,
+        ecs_lookup(world, "player.view"), health, "{value: 10}"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "player {"
+        LINE "  view {"
+        LINE "    gtao {}"
+        LINE "    Health: {value: 10}"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}

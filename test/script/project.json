@@ -4835,7 +4835,10 @@
                 "set_append_to_one_line_scope_two_components",
                 "set_null_entity_member",
                 "set_null_entity_positional",
-                "from_scene_changed_value_w_char_literal"
+                "from_scene_changed_value_w_char_literal",
+                "lookup_in_scope",
+                "id_str_in_scope",
+                "set_names_component_in_scope"
             ]
         }, {
             "id": "EditTemplate",

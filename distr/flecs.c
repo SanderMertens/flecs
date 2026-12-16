@@ -50910,6 +50910,12 @@ int flecs_script_assign_apply(
     flecs_script_assign_action_t action,
     void *ctx);
 
+ecs_entity_t flecs_script_lookup_path(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    const ecs_vec_t *scopes,
+    const char *name);
+
 ecs_entity_t flecs_script_lookup_name(
     ecs_script_eval_visitor_t *v,
     const char *name);
@@ -68519,11 +68525,6 @@ struct ecs_script_edits_t {
     ecs_vec_t edits;
     ecs_hashmap_t index; /* hashmap<flecs_script_edit_key_t, int32_t> with the
                           * index of the edit for a key, incremented by one */
-    ecs_vec_t scopes; /* vec<ecs_entity_t> with the scopes of the using
-                       * statements, resolved once per edit session */
-    ecs_map_t id_strs; /* map<ecs_id_t, char*> with the identifier written for
-                        * a component, resolved once per edit session */
-    bool scopes_init;
     int32_t seq;
 };
 
@@ -68974,106 +68975,56 @@ static void flecs_script_edit_using_scopes(
     }
 }
 
-static ecs_entity_t flecs_script_edit_lookup(
-    ecs_world_t *world,
-    const ecs_vec_t *scopes,
+ecs_entity_t ecs_script_lookup(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
     const char *name)
 {
-    ecs_entity_t result = ecs_lookup_path_w_sep(
-        world, 0, name, ".", NULL, false);
-    if (result) {
-        return result;
-    }
-
-    ecs_entity_t *elems = ecs_vec_first(scopes);
-    int32_t i, count = ecs_vec_count(scopes);
-    for (i = 0; i < count; i ++) {
-        result = ecs_lookup_path_w_sep(
-            world, elems[i], name, ".", NULL, false);
-        if (result) {
-            return result;
-        }
-    }
-
-    return 0;
+    ecs_vec_t scopes;
+    ecs_vec_init_t(NULL, &scopes, ecs_entity_t, 0);
+    flecs_script_edit_using_scopes(flecs_script_impl(script), &scopes);
+    ecs_entity_t result = flecs_script_lookup_path(
+        script->world, scope, &scopes, name);
+    ecs_vec_fini_t(NULL, &scopes, ecs_entity_t);
+    return result;
 }
 
-static char* flecs_script_edit_entity_name(
-    ecs_script_impl_t *impl,
-    const ecs_vec_t *scopes,
-    ecs_entity_t entity)
-{
-    ecs_world_t *world = impl->pub.world;
-
-    char *best = ecs_get_path_w_sep(world, 0, entity, ".", NULL);
-    if (!best) {
-        return NULL;
-    }
-
-    ecs_size_t best_len = ecs_os_strlen(best);
-
-    ecs_entity_t *elems = ecs_vec_first(scopes);
-    int32_t i, count = ecs_vec_count(scopes);
-    for (i = 0; i < count; i ++) {
-        if (!elems[i] || elems[i] == entity) {
-            continue;
-        }
-
-        char *rel = ecs_get_path_w_sep(world, elems[i], entity, ".", NULL);
-        if (!rel) {
-            continue;
-        }
-
-        ecs_size_t rel_len = ecs_os_strlen(rel);
-        if (!rel_len || rel_len >= best_len ||
-            flecs_script_edit_lookup(world, scopes, rel) != entity)
-        {
-            ecs_os_free(rel);
-            continue;
-        }
-
-        ecs_os_free(best);
-        best = rel;
-        best_len = rel_len;
-    }
-
-    return best;
-}
-
-static char* flecs_script_edit_id_str(
-    ecs_script_impl_t *impl,
-    const ecs_vec_t *scopes,
+char* ecs_script_id_str(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
     ecs_id_t id)
 {
-    ecs_world_t *world = impl->pub.world;
-
+    ecs_world_t *world = script->world;
     if (ECS_IS_PAIR(id)) {
-        char *first = flecs_script_edit_entity_name(
-            impl, scopes, ecs_pair_first(world, id));
-        char *second = flecs_script_edit_entity_name(
-            impl, scopes, ecs_pair_second(world, id));
-        if (!first || !second) {
-            ecs_os_free(first);
-            ecs_os_free(second);
-            return NULL;
-        }
-
-        ecs_strbuf_t buf = ECS_STRBUF_INIT;
-        ecs_strbuf_appendlit(&buf, "(");
-        ecs_strbuf_appendstr(&buf, first);
-        ecs_strbuf_appendlit(&buf, ", ");
-        ecs_strbuf_appendstr(&buf, second);
-        ecs_strbuf_appendlit(&buf, ")");
-        ecs_os_free(first);
-        ecs_os_free(second);
-        return ecs_strbuf_get(&buf);
+        char *a = ecs_script_id_str(script, scope, ecs_pair_first(world, id));
+        char *b = ecs_script_id_str(script, scope, ecs_pair_second(world, id));
+        char *result = a && b ? flecs_asprintf("(%s, %s)", a, b) : NULL;
+        ecs_os_free(a);
+        ecs_os_free(b);
+        return result;
     }
 
     if (id & ECS_ID_FLAGS_MASK) {
         return NULL;
     }
 
-    return flecs_script_edit_entity_name(impl, scopes, id);
+    char *path = ecs_get_path(world, id);
+    if (!path) {
+        return NULL;
+    }
+
+    const char *best = path;
+    for (const char *ptr = path; *ptr; ptr ++) {
+        if (*ptr == '.' && ecs_script_lookup(script, scope, ptr + 1) == id) {
+            best = ptr + 1;
+        }
+    }
+    if (best != path) {
+        char *result = ecs_os_strdup(best);
+        ecs_os_free(path);
+        return result;
+    }
+    return path;
 }
 
 static flecs_script_value_style_t flecs_script_edit_value_style(
@@ -69363,8 +69314,6 @@ ecs_script_edits_t* ecs_script_edits_new(
     ecs_script_edits_t *result = ecs_os_calloc_t(ecs_script_edits_t);
     result->script = script;
     ecs_vec_init_t(NULL, &result->edits, flecs_script_edit_t, 0);
-    ecs_vec_init_t(NULL, &result->scopes, ecs_entity_t, 0);
-    ecs_map_init(&result->id_strs, NULL);
     flecs_hashmap_init(&result->index, flecs_script_edit_key_t, int32_t,
         flecs_script_edit_key_hash, flecs_script_edit_key_compare, NULL);
     return result;
@@ -69385,14 +69334,7 @@ void ecs_script_edits_free(
         ecs_os_free(elems[i].text);
     }
 
-    ecs_map_iter_t mit = ecs_map_iter(&edits->id_strs);
-    while (ecs_map_next(&mit)) {
-        ecs_os_free(ecs_map_ptr(&mit));
-    }
-
-    ecs_map_fini(&edits->id_strs);
     flecs_hashmap_fini(&edits->index);
-    ecs_vec_fini_t(NULL, &edits->scopes, ecs_entity_t);
     ecs_vec_fini_t(NULL, &edits->edits, flecs_script_edit_t);
     ecs_os_free(edits);
 }
@@ -69457,29 +69399,6 @@ static ecs_script_entity_t* flecs_script_edit_entity(
     return node;
 }
 
-/* Resolve the identifier that is written for a component. The identifier and
- * the scopes it is resolved against are cached for the edit session. */
-static const char* flecs_script_edit_component_str(
-    ecs_script_edits_t *edits,
-    ecs_id_t component)
-{
-    ecs_map_val_t *cached = ecs_map_get(&edits->id_strs, component);
-    if (cached) {
-        return (const char*)(uintptr_t)cached[0];
-    }
-
-    ecs_script_impl_t *impl = flecs_script_impl(edits->script);
-    if (!edits->scopes_init) {
-        flecs_script_edit_using_scopes(impl, &edits->scopes);
-        edits->scopes_init = true;
-    }
-
-    char *result = flecs_script_edit_id_str(impl, &edits->scopes, component);
-    ecs_map_insert_ptr(&edits->id_strs, component, result);
-
-    return result;
-}
-
 static int flecs_script_edit_set_text(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,
@@ -69532,7 +69451,7 @@ static int flecs_script_edit_set_text(
         }
     }
 
-    const char *id_str = flecs_script_edit_component_str(edits, component);
+    char *id_str = ecs_script_id_str(script, entity, component);
 
     if (!id_str) {
         char *idstr = ecs_id_str(script->world, component);
@@ -69545,6 +69464,7 @@ static int flecs_script_edit_set_text(
     char *value_str = flecs_script_edit_value_str(script->world, component,
         value, expr, FlecsScriptValueNamed, false);
     if (!value_str) {
+        ecs_os_free(id_str);
         return -1;
     }
 
@@ -69553,6 +69473,7 @@ static int flecs_script_edit_set_text(
     ecs_strbuf_appendlit(&stmt_buf, ": ");
     ecs_strbuf_appendstr(&stmt_buf, value_str);
     ecs_os_free(value_str);
+    ecs_os_free(id_str);
     char *stmt_str = ecs_strbuf_get(&stmt_buf);
 
     if (stmt && stmt->kind == EcsAstTag && stmt->pos && stmt->end) {
@@ -99498,6 +99419,34 @@ void flecs_script_symbol_set(
     }
 }
 
+ecs_entity_t flecs_script_lookup_path(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    const ecs_vec_t *scopes,
+    const char *name)
+{
+    ecs_entity_t result = ecs_lookup_path_w_sep(
+        world, FlecsMeta, name, NULL, NULL, false);
+
+    if (!result && scopes) {
+        result = ecs_lookup_path_w_sep(
+            world, parent, name, NULL, NULL, true);
+    }
+
+    if (!result && scopes) {
+        int32_t i, using_count = ecs_vec_count(scopes);
+        ecs_entity_t *using = ecs_vec_first(scopes);
+        for (i = using_count - 1; i >= 0 && !result; i --) {
+            if (ecs_is_alive(world, using[i])) {
+                result = ecs_lookup_path_w_sep(
+                    world, using[i], name, NULL, NULL, false);
+            }
+        }
+    }
+
+    return result;
+}
+
 int flecs_script_symbol_lookup(
     const ecs_script_t *script,
     const ecs_expr_eval_desc_t *desc,
@@ -99547,25 +99496,8 @@ int flecs_script_symbol_lookup(
         result = ecs_lookup_path_w_sep(
             world, from, name, NULL, NULL, false);
     } else if (valid_path) {
-        result = ecs_lookup_path_w_sep(
-            world, FlecsMeta, name, NULL, NULL, false);
-
-        if (!result && v) {
-            result = ecs_lookup_path_w_sep(
-                world, v->parent, name, NULL, NULL, true);
-        }
-
-        if (!result && v) {
-            int32_t i, using_count = ecs_vec_count(&v->r->using);
-            ecs_entity_t *using = ecs_vec_first(&v->r->using);
-            for (i = using_count - 1; i >= 0 && !result; i --) {
-                if (ecs_is_alive(world, using[i])) {
-                    result = ecs_lookup_path_w_sep(
-                        world, using[i], name, NULL, NULL, false);
-                }
-            }
-        }
-
+        result = flecs_script_lookup_path(
+            world, v ? v->parent : 0, v ? &v->r->using : NULL, name);
         if (!result && desc && desc->lookup_action) {
             result = desc->lookup_action(world, name, desc->lookup_ctx);
         }

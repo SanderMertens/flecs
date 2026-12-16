@@ -610,6 +610,18 @@ ecs_entity_t ecs_script_entity_owner(
  */
 typedef struct ecs_script_edits_t ecs_script_edits_t;
 
+FLECS_API
+ecs_entity_t ecs_script_lookup(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
+    const char *name);
+
+FLECS_API
+char* ecs_script_id_str(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
+    ecs_id_t id);
+
 /** Create an edit set for a script.
  * An edit set collects changes that are keyed by entity id, and turns them into
  * new script source code with ecs_script_edits_apply(). Only the edited

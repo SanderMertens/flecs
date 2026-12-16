@@ -314,6 +314,12 @@ int flecs_script_assign_apply(
     flecs_script_assign_action_t action,
     void *ctx);
 
+ecs_entity_t flecs_script_lookup_path(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    const ecs_vec_t *scopes,
+    const char *name);
+
 ecs_entity_t flecs_script_lookup_name(
     ecs_script_eval_visitor_t *v,
     const char *name);

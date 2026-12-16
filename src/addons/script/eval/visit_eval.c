@@ -198,6 +198,34 @@ void flecs_script_symbol_set(
     }
 }
 
+ecs_entity_t flecs_script_lookup_path(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    const ecs_vec_t *scopes,
+    const char *name)
+{
+    ecs_entity_t result = ecs_lookup_path_w_sep(
+        world, FlecsMeta, name, NULL, NULL, false);
+
+    if (!result && scopes) {
+        result = ecs_lookup_path_w_sep(
+            world, parent, name, NULL, NULL, true);
+    }
+
+    if (!result && scopes) {
+        int32_t i, using_count = ecs_vec_count(scopes);
+        ecs_entity_t *using = ecs_vec_first(scopes);
+        for (i = using_count - 1; i >= 0 && !result; i --) {
+            if (ecs_is_alive(world, using[i])) {
+                result = ecs_lookup_path_w_sep(
+                    world, using[i], name, NULL, NULL, false);
+            }
+        }
+    }
+
+    return result;
+}
+
 int flecs_script_symbol_lookup(
     const ecs_script_t *script,
     const ecs_expr_eval_desc_t *desc,
@@ -247,25 +275,8 @@ int flecs_script_symbol_lookup(
         result = ecs_lookup_path_w_sep(
             world, from, name, NULL, NULL, false);
     } else if (valid_path) {
-        result = ecs_lookup_path_w_sep(
-            world, FlecsMeta, name, NULL, NULL, false);
-
-        if (!result && v) {
-            result = ecs_lookup_path_w_sep(
-                world, v->parent, name, NULL, NULL, true);
-        }
-
-        if (!result && v) {
-            int32_t i, using_count = ecs_vec_count(&v->r->using);
-            ecs_entity_t *using = ecs_vec_first(&v->r->using);
-            for (i = using_count - 1; i >= 0 && !result; i --) {
-                if (ecs_is_alive(world, using[i])) {
-                    result = ecs_lookup_path_w_sep(
-                        world, using[i], name, NULL, NULL, false);
-                }
-            }
-        }
-
+        result = flecs_script_lookup_path(
+            world, v ? v->parent : 0, v ? &v->r->using : NULL, name);
         if (!result && desc && desc->lookup_action) {
             result = desc->lookup_action(world, name, desc->lookup_ctx);
         }
