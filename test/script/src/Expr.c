@@ -12958,7 +12958,7 @@ void Expr_match_bool_enum_const_var(void) {
 
     const char *expr =
     HEAD "enum Quality(Low, Medium, High)"
-    LINE "const flag: bool = false"
+    LINE "export const flag: bool = false"
     LINE "export const q: Quality = match flag {"
     LINE "  true: Low"
     LINE "  _: High"
@@ -12978,8 +12978,8 @@ void Expr_match_bool_enum_const_var_to_mut_var(void) {
 
     const char *expr =
     HEAD "enum Quality(Low, Medium, High)"
-    LINE "const flag: bool = false"
-    LINE "const q: Quality = match flag {"
+    LINE "export const flag: bool = false"
+    LINE "export const q: Quality = match flag {"
     LINE "  true: Low"
     LINE "  _: High"
     LINE "}"
@@ -13000,7 +13000,7 @@ void Expr_enum_const_var_to_mut_var(void) {
 
     const char *expr =
     HEAD "enum Quality(Low, Medium, High)"
-    LINE "const q: Quality = High"
+    LINE "export const q: Quality = High"
     LINE "export mut r: Quality = q";
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
 
@@ -14075,11 +14075,11 @@ void Expr_conditional(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: i32 = true ? 1 : 2"
-    LINE "const b: i32 = false ? 1 : 2"
-    LINE "const c: f64 = 2 > 1 ? 1.5 : 2"
-    LINE "const d: i32 = 1 + 2 == 3 ? 3 * 3 : 2 * 2"
-    LINE "const e: string = false ? \"foo\" : \"bar\""
+    HEAD "export const a: i32 = true ? 1 : 2"
+    LINE "export const b: i32 = false ? 1 : 2"
+    LINE "export const c: f64 = 2 > 1 ? 1.5 : 2"
+    LINE "export const d: i32 = 1 + 2 == 3 ? 3 * 3 : 2 * 2"
+    LINE "export const e: string = false ? \"foo\" : \"bar\""
     LINE "export const r_a = a"
     LINE "export const r_b = b"
     LINE "export const r_c = c"
@@ -14264,12 +14264,12 @@ void Expr_bitwise_not(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a_i8: flecs.meta.i8 = 1"
-    LINE "const a_u8: flecs.meta.u8 = 1"
-    LINE "const a_i32: i32 = 1"
-    LINE "const a_u32: u32 = 1"
-    LINE "const a_i64: i64 = 1"
-    LINE "const a_u64: u64 = 1"
+    HEAD "export const a_i8: flecs.meta.i8 = 1"
+    LINE "export const a_u8: flecs.meta.u8 = 1"
+    LINE "export const a_i32: i32 = 1"
+    LINE "export const a_u32: u32 = 1"
+    LINE "export const a_i64: i64 = 1"
+    LINE "export const a_u64: u64 = 1"
     LINE "export const r_i8 = ~a_i8"
     LINE "export const r_u8 = ~a_u8"
     LINE "export const r_i32 = ~a_i32"
@@ -14492,7 +14492,7 @@ void Expr_conditional_vector_w_strings(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const c = true"
+    HEAD "export const c = true"
     LINE "export const r: string[] = c ? [\"a]\", \"b\\\"]\"] : [\"d\"]";
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
 
@@ -14508,7 +14508,7 @@ void Expr_bitwise_not_uptr(void) {
     ecs_world_t *world = ecs_init();
 
     const char *expr =
-    HEAD "const a: uptr = 1"
+    HEAD "export const a: uptr = 1"
     LINE "export const r = ~a";
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
 

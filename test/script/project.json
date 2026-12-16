@@ -904,7 +904,16 @@
                 "redeclare_struct_in_use_as_bitmask",
                 "redeclare_enum_in_use_as_bitmask",
                 "new_unresolved_entity_name_reeval",
-                "interpolated_name_unresolved_var_reeval"
+                "interpolated_name_unresolved_var_reeval",
+                "export_const_from_export_const",
+                "export_mut_from_export_const",
+                "export_const_from_local_const",
+                "export_const_from_local_const_collection",
+                "export_const_from_local_const_in_initializer",
+                "export_mut_from_local_const",
+                "export_const_from_local_const_in_scope",
+                "export_const_from_template_prop",
+                "export_const_from_template_mut"
             ]
         }, {
             "id": "Collection",
@@ -1671,6 +1680,7 @@
                 "type_args_invalid_param_type",
                 "type_args_to_str",
                 "copy_preserves_is_mut_is_event",
+                "export_const_from_call",
                 "call_component_wo_callback",
                 "fn_param_non_copyable_type"
             ]

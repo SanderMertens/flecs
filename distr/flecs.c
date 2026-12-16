@@ -104874,7 +104874,12 @@ static int flecs_script_type_const(
     ecs_entity_t type = expected_type;
     int32_t prev_unresolved = ecs_vec_count(
         &t->v->base.script->unresolved_refs);
+    ecs_script_vars_t *vars = t->v->vars;
+    if (export) {
+        t->v->vars = NULL;
+    }
     int expr_result = flecs_script_type_check_var_expr(t, &node->expr, &type);
+    t->v->vars = vars;
     if (expr_result) {
         if (expr_result == 1) {
             flecs_script_type_skip_var(t, node->name);
