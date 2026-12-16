@@ -4904,6 +4904,7 @@ void Command_multi_command_history(void);
 void Command_multi_command_history_errors_per_command(void);
 void Command_multi_command_help(void);
 void Command_query_sparse(void);
+void Command_query_derived_component(void);
 void Command_script_update_emits_on_set(void);
 void Command_script_reeval_error_emits_on_set(void);
 void Command_query_none_sparse(void);
@@ -24578,6 +24579,10 @@ bake_test_case Command_testcases[] = {
         Command_query_sparse
     },
     {
+        "query_derived_component",
+        Command_query_derived_component
+    },
+    {
         "script_update_emits_on_set",
         Command_script_update_emits_on_set
     },
@@ -26475,7 +26480,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        169,
+        170,
         Command_testcases
     },
     {
