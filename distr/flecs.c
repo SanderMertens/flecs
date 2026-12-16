@@ -114396,6 +114396,12 @@ int flecs_expr_visit_fold_const(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_expr_node_t *node = *node_ptr;
+    if ((node->kind == EcsExprCast || node->kind == EcsExprCastNumber) &&
+        ((ecs_expr_cast_t*)node)->expr->kind == EcsExprValue)
+    {
+        return flecs_expr_fold_eval(script, node_ptr, desc);
+    }
+
     if (node->kind != EcsExprInitializer ||
         !((ecs_expr_initializer_t*)node)->is_partial)
     {
