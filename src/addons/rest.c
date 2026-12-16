@@ -1002,6 +1002,51 @@ static bool flecs_rest_command_get(
     return true;
 }
 
+static void flecs_rest_command_reply(
+    ecs_world_t *world,
+    const ecs_http_request_t *req,
+    ecs_http_reply_t *reply,
+    const ecs_shell_result_t *result)
+{
+    int32_t offset = 0, limit = -1;
+    flecs_rest_int_param(req, "offset", &offset);
+    flecs_rest_int_param(req, "limit", &limit);
+    if (offset < 0) {
+        offset = 0;
+    }
+
+    ecs_strbuf_appendlit(&reply->body, "{\"results\":[");
+    const ecs_value_t *values = ecs_vec_first(&result->results);
+    int32_t i, value_count = ecs_vec_count(&result->results);
+    for (i = 0; i < value_count; i ++) {
+        if (i) {
+            ecs_strbuf_appendlit(&reply->body, ", ");
+        }
+
+        ecs_strbuf_appendch(&reply->body, '{');
+        if (values[i].type) {
+            flecs_rest_command_value_to_json(
+                world, &values[i], offset, limit, &reply->body);
+        }
+        ecs_strbuf_appendch(&reply->body, '}');
+    }
+
+    ecs_strbuf_appendlit(&reply->body, "], \"errors\":[");
+    char **errors = ecs_vec_first(&result->errors);
+    int32_t count = ecs_vec_count(&result->errors);
+    for (i = 0; i < count; i ++) {
+        if (i) {
+            ecs_strbuf_appendlit(&reply->body, ", ");
+        }
+        flecs_rest_command_string(world, errors[i], &reply->body);
+    }
+    ecs_strbuf_appendlit(&reply->body, "]}");
+
+    if (count && (!value_count || !values[value_count - 1].type)) {
+        reply->code = 400;
+    }
+}
+
 static bool flecs_rest_command_run(
     ecs_world_t *world,
     const ecs_http_request_t* req,
@@ -1019,47 +1064,9 @@ static bool flecs_rest_command_run(
         return false;
     }
 
-    int32_t offset = 0, limit = -1;
-    flecs_rest_int_param(req, "offset", &offset);
-    flecs_rest_int_param(req, "limit", &limit);
-    if (offset < 0) {
-        offset = 0;
-    }
-
     ecs_shell_result_t result = ecs_shell_run(
         world, session, req->body ? req->body : "");
-
-    ecs_strbuf_appendlit(&reply->body, "{\"results\":[");
-    const ecs_value_t *values = ecs_vec_first(&result.results);
-    int32_t i, value_count = ecs_vec_count(&result.results);
-    for (i = 0; i < value_count; i ++) {
-        if (i) {
-            ecs_strbuf_appendlit(&reply->body, ", ");
-        }
-
-        ecs_strbuf_appendch(&reply->body, '{');
-        if (values[i].type) {
-            flecs_rest_command_value_to_json(
-                world, &values[i], offset, limit, &reply->body);
-        }
-        ecs_strbuf_appendch(&reply->body, '}');
-    }
-
-    ecs_strbuf_appendlit(&reply->body, "], \"errors\":[");
-    char **errors = ecs_vec_first(&result.errors);
-    int32_t count = ecs_vec_count(&result.errors);
-    for (i = 0; i < count; i ++) {
-        if (i) {
-            ecs_strbuf_appendlit(&reply->body, ", ");
-        }
-        flecs_rest_command_string(world, errors[i], &reply->body);
-    }
-    ecs_strbuf_appendlit(&reply->body, "]}");
-
-    if (count && (!value_count || !values[value_count - 1].type)) {
-        reply->code = 400;
-    }
-
+    flecs_rest_command_reply(world, req, reply, &result);
     ecs_shell_result_fini(world, &result);
     return true;
 }
