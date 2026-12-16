@@ -219,6 +219,11 @@ void flecs_script_diff_end(
     ecs_script_impl_t *next,
     bool success);
 
+void flecs_script_diff_pair(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t src,
+    ecs_id_t id);
+
 bool flecs_script_diff_write(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t src,

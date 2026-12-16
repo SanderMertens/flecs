@@ -5446,6 +5446,7 @@ void Reconcile_parse_error_keeps_entities(void);
 void Reconcile_eval_error_keeps_entities(void);
 void Reconcile_eval_error_keeps_renamed_entity(void);
 void Reconcile_runtime_error_keeps_entities(void);
+void Reconcile_runtime_error_restores_exclusive_pair(void);
 void Reconcile_runtime_error_then_update(void);
 void Reconcile_eval_error_keeps_prefab_instance(void);
 void Reconcile_eval_error_keeps_template_instance(void);
@@ -26864,6 +26865,10 @@ bake_test_case Reconcile_testcases[] = {
         Reconcile_runtime_error_keeps_entities
     },
     {
+        "runtime_error_restores_exclusive_pair",
+        Reconcile_runtime_error_restores_exclusive_pair
+    },
+    {
         "runtime_error_then_update",
         Reconcile_runtime_error_then_update
     },
@@ -27417,7 +27422,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        47,
+        48,
         Reconcile_testcases,
         1,
         Reconcile_params

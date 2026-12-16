@@ -18,6 +18,7 @@ typedef struct flecs_script_write_t {
     ecs_entity_t entity;
     ecs_id_t id;
     ecs_value_t before;
+    bool displaced;
 } flecs_script_write_t;
 
 typedef struct flecs_script_diff_t {
@@ -388,6 +389,37 @@ ecs_entity_t flecs_script_diff_mut(
     return 0;
 }
 
+void flecs_script_diff_pair(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t src,
+    ecs_id_t id)
+{
+    flecs_script_diff_t *diff = v->base.script->diff;
+    if (!diff || !ECS_IS_PAIR(id) || ECS_IS_VALUE_PAIR(id)) {
+        return;
+    }
+
+    ecs_world_t *world = v->world;
+    ecs_entity_t rel = ecs_pair_first(world, id);
+    if (!ecs_has_id(world, rel, EcsExclusive)) {
+        return;
+    }
+
+    ecs_entity_t target = ecs_get_target(world, src, rel, 0);
+    ecs_id_t prev = ecs_pair(rel, target);
+    if (!target || prev == id || !ecs_owns_id(world, src, prev)) {
+        return;
+    }
+
+    flecs_script_write_t *write = ecs_vec_append_t(
+        NULL, &diff->writes, flecs_script_write_t);
+    *write = (flecs_script_write_t){.entity = src, .id = prev, .displaced = true};
+    const ecs_type_info_t *ti = ecs_get_type_info(world, prev);
+    if (ti && !(ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL)) {
+        ecs_value_set(world, &write->before, ti->component, ecs_get_id(world, src, prev));
+    }
+}
+
 bool flecs_script_diff_write(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t src,
@@ -398,6 +430,7 @@ bool flecs_script_diff_write(
 {
     flecs_script_diff_t *diff = v->base.script->diff;
     if (!diff || !ecs_owns_id(v->world, src, id)) {
+        flecs_script_diff_pair(v, src, id);
         return false;
     }
     const void *cur = ecs_get_id(v->world, src, id);
@@ -550,6 +583,10 @@ void flecs_script_diff_end(
     for (int32_t i = ecs_vec_count(&diff->writes) - 1; i >= 0; i --) {
         flecs_script_write_t *w = &writes[i];
         const ecs_type_info_t *ti = ecs_get_type_info(world, w->id);
+        if (w->displaced && (success || !ecs_id_is_valid(world, w->id))) {
+            ecs_value_fini(world, &w->before);
+            continue;
+        }
         if (success && ti && ecs_is_alive(world, w->entity) &&
             flecs_script_is_prefab(world, w->entity))
         {
@@ -559,9 +596,13 @@ void flecs_script_diff_end(
                 flecs_script_update_instances(next, w->entity, w->id,
                     w->before.ptr, flecs_itosize(ti->size));
             }
-        } else if (!success && ti && ecs_is_alive(world, w->entity)) {
-            ecs_set_id(world, w->entity, w->id,
-                flecs_itosize(ti->size), w->before.ptr);
+        } else if (!success && ecs_is_alive(world, w->entity)) {
+            if (w->before.ptr && ti) {
+                ecs_set_id(world, w->entity, w->id,
+                    flecs_itosize(ti->size), w->before.ptr);
+            } else if (w->displaced) {
+                ecs_add_id(world, w->entity, w->id);
+            }
         }
         ecs_value_fini(world, &w->before);
     }

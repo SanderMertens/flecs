@@ -2079,3 +2079,38 @@ void Reconcile_reload_unresolved_value_keeps_prefab_child(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_runtime_error_restores_exclusive_pair(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, One);
+    ECS_TAG(world, Two);
+    ecs_add_id(world, Rel, EcsExclusive);
+    ecs_entity(world, { .name = "ext" });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .code = "a { (Rel, One) }"
+    });
+    ecs_entity_t a = ecs_lookup(world, "a");
+    test_assert(a != 0);
+    test_uint(ecs_get_target(world, a, Rel, 0), One);
+
+    int32_t added = 0;
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_pair(Rel, Two), .src.id = a }},
+        .events = { EcsOnAdd },
+        .callback = Reconcile_invoked,
+        .ctx = &added
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0,
+        "a { (Rel, Two) }\n"
+        "b { i32: {ext[i32]} }") != 0);
+    ecs_log_set_level(-1);
+
+    test_int(added, 1);
+    test_uint(ecs_get_target(world, a, Rel, 0), One);
+
+    ecs_fini(world);
+}
