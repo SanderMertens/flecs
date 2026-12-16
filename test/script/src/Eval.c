@@ -27504,4 +27504,324 @@ void Eval_interpolated_name_unresolved_var_reeval(void) {
     ecs_fini(world);
 }
 
+void Eval_const_w_conditional_initializers(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "export const c = true"
+    LINE "export const a: Position = c ? {1, 2} : {3, 4}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t value = ecs_const_var_get(world, ecs_lookup(world, "a"));
+    test_uint(value.type, ecs_id(Position));
+    test_int(((Position*)value.ptr)->x, 1);
+    test_int(((Position*)value.ptr)->y, 2);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_conditional_value_and_initializer(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "export const c = false"
+    LINE "export const ps: Position[] = [{5, 6}]"
+    LINE "export const a: Position = c ? ps[0] : {3, 4}"
+    LINE "export const b: Position = !c ? ps[0] : {3, 4}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t a = ecs_const_var_get(world, ecs_lookup(world, "a"));
+    test_uint(a.type, ecs_id(Position));
+    test_int(((Position*)a.ptr)->x, 3);
+    test_int(((Position*)a.ptr)->y, 4);
+
+    ecs_value_t b = ecs_const_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(Position));
+    test_int(((Position*)b.ptr)->x, 5);
+    test_int(((Position*)b.ptr)->y, 6);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_conditional_values(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "export const c = false"
+    LINE "export const ps: Position[] = [{1, 2}, {3, 4}]"
+    LINE "export const a: Position = c ? ps[0] : ps[1]"
+    LINE "export const b: Position = !c ? ps[0] : ps[1]";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t a = ecs_const_var_get(world, ecs_lookup(world, "a"));
+    test_uint(a.type, ecs_id(Position));
+    test_int(((Position*)a.ptr)->x, 3);
+    test_int(((Position*)a.ptr)->y, 4);
+
+    ecs_value_t b = ecs_const_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(Position));
+    test_int(((Position*)b.ptr)->x, 1);
+    test_int(((Position*)b.ptr)->y, 2);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_positional_list_wo_braces(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "export const a: Position = 1, 2";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "a") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_member_list_wo_braces(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "export const a: Position = x: 1, y: 2", &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "a") == 0);
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "export const b: Position = y: 3", &ir_desc, NULL) != 0);
+    test_assert(ecs_lookup(world, "b") == 0);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_match_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "export const i = 2"
+    LINE "export const ps: Position[] = [{1, 2}, {3, 4}]"
+    LINE "export const a: Position = match i { 1: ps[0]; 2: ps[1] }"
+    LINE "export const b: Position = match i { 1: {5, 6}; 2: ps[0] }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t a = ecs_const_var_get(world, ecs_lookup(world, "a"));
+    test_uint(a.type, ecs_id(Position));
+    test_int(((Position*)a.ptr)->x, 3);
+    test_int(((Position*)a.ptr)->y, 4);
+
+    ecs_value_t b = ecs_const_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(Position));
+    test_int(((Position*)b.ptr)->x, 1);
+    test_int(((Position*)b.ptr)->y, 2);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_function_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "fn pos(v: f32) -> Position { {v, v * 2} }"
+    LINE "export const c = true"
+    LINE "export const a: Position = pos(3)"
+    LINE "export const b: Position = c ? pos(4) : pos(5)";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_value_t a = ecs_const_var_get(world, ecs_lookup(world, "a"));
+    test_uint(a.type, ecs_id(Position));
+    test_int(((Position*)a.ptr)->x, 3);
+    test_int(((Position*)a.ptr)->y, 6);
+
+    ecs_value_t b = ecs_const_var_get(world, ecs_lookup(world, "b"));
+    test_uint(b.type, ecs_id(Position));
+    test_int(((Position*)b.ptr)->x, 4);
+    test_int(((Position*)b.ptr)->y, 8);
+
+    ecs_fini(world);
+}
+
+void Eval_component_w_single_value_for_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "e { Position: 10 }", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_single_value_for_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "const p: Position = 10", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Eval_component_w_single_value_for_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Ints" }),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "e { Ints: 1 }", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Eval_const_w_single_value_for_vector(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Ints" }),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        HEAD "const v: Ints = 1", &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Eval_component_and_const_w_single_value_of_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const ps: Position[] = [{1, 2}, {3, 4}]"
+    LINE "const c = false"
+    LINE "const p: Position = c ? ps[0] : ps[1]"
+    LINE "e { Position: c ? ps[0] : ps[1] }"
+    LINE "f { Position: p }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *ep = ecs_get(world, e, Position);
+    test_assert(ep != NULL);
+    test_int(ep->x, 3);
+    test_int(ep->y, 4);
+
+    ecs_entity_t f = ecs_lookup(world, "f");
+    test_assert(f != 0);
+    const Position *fp = ecs_get(world, f, Position);
+    test_assert(fp != NULL);
+    test_int(fp->x, ep->x);
+    test_int(fp->y, ep->y);
+
+    ecs_fini(world);
+}
+
 

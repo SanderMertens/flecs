@@ -72046,25 +72046,8 @@ static const char* flecs_script_parse_var(
                         kind_str, var->name);
                 )
 
-                LookAhead(
-                    case '{':
-                    case '[':
-                    case EcsTokKeywordMatch:
-                        Expr(
-                            var->expr = EXPR;
-                            EndOfRule;
-                        )
-                )
-
-                LookAhead_2(EcsTokIdentifier, '(',
-                    Expr(
-                        var->expr = EXPR;
-                        EndOfRule;
-                    )
-                )
-
-                Initializer('\n',
-                    var->expr = INITIALIZER;
+                Expr(
+                    var->expr = EXPR;
                     EndOfRule;
                 )
             }

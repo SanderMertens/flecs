@@ -836,6 +836,18 @@ void Eval_fini_w_prefab_hierarchy_w_inherited_child(void);
 void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
+void Eval_const_w_conditional_initializers(void);
+void Eval_const_w_conditional_value_and_initializer(void);
+void Eval_const_w_conditional_values(void);
+void Eval_const_w_positional_list_wo_braces(void);
+void Eval_const_w_member_list_wo_braces(void);
+void Eval_const_w_match_value(void);
+void Eval_const_w_function_value(void);
+void Eval_component_w_single_value_for_struct(void);
+void Eval_const_w_single_value_for_struct(void);
+void Eval_component_w_single_value_for_vector(void);
+void Eval_const_w_single_value_for_vector(void);
+void Eval_component_and_const_w_single_value_of_type(void);
 void Eval_redefine_struct_owned_by_other_script(void);
 void Eval_redefine_struct_w_scope_owned_by_other_script(void);
 void Eval_redefine_enum_owned_by_other_script(void);
@@ -8402,6 +8414,54 @@ bake_test_case Eval_testcases[] = {
     {
         "typed_var_w_newline_after_assign",
         Eval_typed_var_w_newline_after_assign
+    },
+    {
+        "const_w_conditional_initializers",
+        Eval_const_w_conditional_initializers
+    },
+    {
+        "const_w_conditional_value_and_initializer",
+        Eval_const_w_conditional_value_and_initializer
+    },
+    {
+        "const_w_conditional_values",
+        Eval_const_w_conditional_values
+    },
+    {
+        "const_w_positional_list_wo_braces",
+        Eval_const_w_positional_list_wo_braces
+    },
+    {
+        "const_w_member_list_wo_braces",
+        Eval_const_w_member_list_wo_braces
+    },
+    {
+        "const_w_match_value",
+        Eval_const_w_match_value
+    },
+    {
+        "const_w_function_value",
+        Eval_const_w_function_value
+    },
+    {
+        "component_w_single_value_for_struct",
+        Eval_component_w_single_value_for_struct
+    },
+    {
+        "const_w_single_value_for_struct",
+        Eval_const_w_single_value_for_struct
+    },
+    {
+        "component_w_single_value_for_vector",
+        Eval_component_w_single_value_for_vector
+    },
+    {
+        "const_w_single_value_for_vector",
+        Eval_const_w_single_value_for_vector
+    },
+    {
+        "component_and_const_w_single_value_of_type",
+        Eval_component_and_const_w_single_value_of_type
     },
     {
         "redefine_struct_owned_by_other_script",
@@ -25287,7 +25347,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        872,
+        884,
         Eval_testcases,
         1,
         Eval_params
