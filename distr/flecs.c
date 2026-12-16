@@ -73820,6 +73820,58 @@ static bool flecs_script_has_declaration(
     return false;
 }
 
+static void flecs_script_update_instances(
+    ecs_script_impl_t *impl,
+    ecs_entity_t prefab,
+    ecs_id_t id,
+    const void *value,
+    size_t size)
+{
+    ecs_world_t *world = impl->pub.world;
+    ecs_entity_t root = prefab, parent;
+    while ((parent = ecs_get_parent(world, root)) &&
+        flecs_script_is_prefab(world, parent))
+    {
+        root = parent;
+    }
+
+    char *path = root != prefab ? ecs_get_path_w_sep(
+        world, root, prefab, ".", NULL) : NULL;
+    ecs_iter_t it = ecs_each_pair(world, EcsIsA, root);
+    ecs_vec_t targets;
+    ecs_vec_init_t(NULL, &targets, ecs_entity_t, 0);
+    while (ecs_each_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i];
+            ecs_entity_t target = path ?
+                ecs_lookup_path_w_sep(world, e, path, ".", NULL, false) : e;
+            if (target && ecs_owns_id(world, target, id)) {
+                ecs_vec_append_t(NULL, &targets, ecs_entity_t)[0] = target;
+            }
+        }
+    }
+    ecs_os_free(path);
+
+    ecs_entity_t *ids = ecs_vec_first(&targets);
+    for (int32_t i = 0; i < ecs_vec_count(&targets); i ++) {
+        ecs_entity_t target = ids[i];
+        if (!ecs_is_alive(world, target)) {
+            continue;
+        }
+        ecs_entity_t owner = ecs_get_target(world, target, ecs_id(EcsScript), 0);
+        const EcsScript *s = owner ? ecs_get(world, owner, EcsScript) : NULL;
+        ecs_script_impl_t *script = s ? flecs_script_impl(s->script) : impl;
+        if (script && flecs_script_has_declaration(script, target, id)) {
+            continue;
+        }
+        ecs_set_id(world, target, id, size, value);
+        if (flecs_script_is_prefab(world, target)) {
+            flecs_script_update_instances(impl, target, id, value, size);
+        }
+    }
+    ecs_vec_fini_t(NULL, &targets, ecs_entity_t);
+}
+
 static void flecs_script_diff_commit(
     ecs_script_impl_t *next,
     flecs_script_diff_t *diff)
@@ -73882,7 +73934,16 @@ void flecs_script_diff_end(
     for (int32_t i = ecs_vec_count(&diff->writes) - 1; i >= 0; i --) {
         flecs_script_write_t *w = &writes[i];
         const ecs_type_info_t *ti = ecs_get_type_info(world, w->id);
-        if (!success && ti && ecs_is_alive(world, w->entity)) {
+        if (success && ti && ecs_is_alive(world, w->entity) &&
+            flecs_script_is_prefab(world, w->entity))
+        {
+            const void *value = ecs_get_id(world, w->entity, w->id);
+            if (value) {
+                ecs_value_set(world, &w->before, w->before.type, value);
+                flecs_script_update_instances(next, w->entity, w->id,
+                    w->before.ptr, flecs_itosize(ti->size));
+            }
+        } else if (!success && ti && ecs_is_alive(world, w->entity)) {
             ecs_set_id(world, w->entity, w->id,
                 flecs_itosize(ti->size), w->before.ptr);
         }

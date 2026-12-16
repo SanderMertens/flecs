@@ -5300,6 +5300,13 @@ void Reconcile_child_order(void);
 void Reconcile_conditional_entity_recreated(void);
 void Reconcile_for_entity_recreated(void);
 void Reconcile_anonymous_entity_recreated(void);
+void Reconcile_prefab_change_updates_instance(void);
+void Reconcile_prefab_value_change_keeps_instance(void);
+void Reconcile_prefab_child_value_change_keeps_instance(void);
+void Reconcile_prefab_child_value_change_keeps_override(void);
+void Reconcile_prefab_child_value_change_keeps_instance_in_other_script(void);
+void Reconcile_prefab_child_value_change_updates_inherited_component(void);
+void Reconcile_prefab_child_value_change_keeps_values_script_did_not_change(void);
 void Reconcile_with_block(void);
 void Reconcile_change_var(void);
 void Reconcile_template_instance(void);
@@ -26152,6 +26159,34 @@ bake_test_case Reconcile_testcases[] = {
         Reconcile_anonymous_entity_recreated
     },
     {
+        "prefab_change_updates_instance",
+        Reconcile_prefab_change_updates_instance
+    },
+    {
+        "prefab_value_change_keeps_instance",
+        Reconcile_prefab_value_change_keeps_instance
+    },
+    {
+        "prefab_child_value_change_keeps_instance",
+        Reconcile_prefab_child_value_change_keeps_instance
+    },
+    {
+        "prefab_child_value_change_keeps_override",
+        Reconcile_prefab_child_value_change_keeps_override
+    },
+    {
+        "prefab_child_value_change_keeps_instance_in_other_script",
+        Reconcile_prefab_child_value_change_keeps_instance_in_other_script
+    },
+    {
+        "prefab_child_value_change_updates_inherited_component",
+        Reconcile_prefab_child_value_change_updates_inherited_component
+    },
+    {
+        "prefab_child_value_change_keeps_values_script_did_not_change",
+        Reconcile_prefab_child_value_change_keeps_values_script_did_not_change
+    },
+    {
         "with_block",
         Reconcile_with_block
     },
@@ -26777,7 +26812,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        35,
+        42,
         Reconcile_testcases,
         1,
         Reconcile_params
