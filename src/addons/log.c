@@ -167,8 +167,13 @@ static void flecs_log_collect_log(
         return;
     }
 
-    if (level <= -4 && frame->prev_log) {
-        frame->prev_log(level, file, line, msg);
+    flecs_log_collect_frame_t *outer = frame;
+    while (outer->prev && outer->prev_log == flecs_log_collect_log) {
+        outer = outer->prev;
+    }
+
+    if (level <= -4 && outer->prev_log) {
+        outer->prev_log(level, file, line, msg);
     }
 
     if (level <= -3) {
@@ -182,8 +187,8 @@ static void flecs_log_collect_log(
         return;
     }
 
-    if (frame->prev_log && level <= frame->prev_level) {
-        frame->prev_log(level, file, line, msg);
+    if (outer->prev_log && level <= outer->prev_level) {
+        outer->prev_log(level, file, line, msg);
     }
 }
 
