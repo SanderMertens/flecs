@@ -23885,7 +23885,7 @@ void flecs_strbuf_ftoa(
         if (delim) ecs_strbuf_appendch(out, delim);
         return;
     }
-    if (!value) {
+    if (ECS_EQZERO(value)) {
         ecs_strbuf_appendch(out, '0');
         return;
     }

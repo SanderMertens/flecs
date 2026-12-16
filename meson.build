@@ -13,6 +13,7 @@ flecs_deps = [
 ]
 
 cc = meson.get_compiler('c')
+flecs_deps += cc.find_library('m', required : false)
 
 if host_machine.system() == 'windows'
     flecs_deps += cc.find_library('ws2_32') # Required for http addon
@@ -84,6 +85,7 @@ flecs_src = files(
     'src/addons/script/function.c',
     'src/addons/script/functions_builtin.c',
     'src/addons/script/parser.c',
+    'src/addons/script/reconcile.c',
     'src/addons/script/script.c',
     'src/addons/script/serialize.c',
     'src/addons/script/serialize_type.c',
@@ -102,6 +104,7 @@ flecs_src = files(
     'src/addons/script/modules/command.c',
     'src/addons/script/modules/command_core.c',
     'src/addons/script/modules/command_diff.c',
+    'src/addons/script/modules/command_edit.c',
     'src/addons/script/modules/command_input.c',
     'src/addons/script/modules/command_script.c',
     'src/addons/script/modules/functions_math.c',

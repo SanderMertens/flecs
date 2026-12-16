@@ -245,6 +245,7 @@
 #define FLECS_SCRIPT_ASYNC   /**< Async/await support for Flecs script. */
 // #define FLECS_SCRIPT_MATH /**< Math functions for Flecs script (may require linking with libm). */
 // #define FLECS_SCRIPT_PLATFORM /**< Platform constants for Flecs script. */
+#define FLECS_SCRIPT_EDIT
 #define FLECS_SCRIPT_INPUT   /**< Mouse and keyboard events for Flecs script. */
 #define FLECS_SCRIPT_SHELL /**< Command line interface for interacting with a world. */
 #define FLECS_SYSTEM         /**< System support. */
@@ -301,6 +302,9 @@
 #endif
 #ifdef FLECS_NO_SCRIPT_PLATFORM
 #undef FLECS_SCRIPT_PLATFORM
+#endif
+#ifdef FLECS_NO_SCRIPT_EDIT
+#undef FLECS_SCRIPT_EDIT
 #endif
 #ifdef FLECS_NO_SCRIPT_INPUT
 #undef FLECS_SCRIPT_INPUT
@@ -377,7 +381,7 @@
 
 #if defined(FLECS_SCRIPT_ASYNC) || defined(FLECS_SCRIPT_MATH) || \
     defined(FLECS_SCRIPT_PLATFORM) || defined(FLECS_SCRIPT_INPUT) || \
-    defined(FLECS_SCRIPT_SHELL)
+    defined(FLECS_SCRIPT_EDIT) || defined(FLECS_SCRIPT_SHELL)
 #ifndef FLECS_SCRIPT
 #define FLECS_SCRIPT
 #endif
@@ -4126,10 +4130,8 @@ void ecs_os_set_api_defaults(void);
 #endif
 
 #ifdef ECS_TARGET_MINGW
-/* mingw bug: without this, a conversion error is thrown, but isnan/isinf should
- * accept float, double, and long double. */
-#define ecs_os_isnan(val) (isnan((float)val))
-#define ecs_os_isinf(val) (isinf((float)val))
+#define ecs_os_isnan(val) __builtin_isnan(val)
+#define ecs_os_isinf(val) __builtin_isinf(val)
 #else
 #define ecs_os_isnan(val) (isnan(val))
 #define ecs_os_isinf(val) (isinf(val))
@@ -17275,6 +17277,7 @@ typedef struct EcsScriptShell {
     int32_t edit_width;
 } EcsScriptShell;
 
+#ifdef FLECS_SCRIPT_EDIT
 typedef struct ecs_shell_script_value_t {
     ecs_entity_t script;
     ecs_entity_t template_;
@@ -17283,6 +17286,7 @@ typedef struct ecs_shell_script_value_t {
     bool declared;
     bool constant;
 } ecs_shell_script_value_t;
+#endif
 
 /** Used with ecs_shell_session_init(). */
 typedef struct ecs_shell_session_desc_t {
@@ -17372,6 +17376,7 @@ typedef struct ecs_shell_script_match_t {
     char *text;              /**< Text of the line. */
 } ecs_shell_script_match_t;
 
+#ifdef FLECS_SCRIPT_EDIT
 /** Location of an entity statement, returned by script.where. */
 typedef struct ecs_shell_script_location_t {
     ecs_entity_t script;     /**< Script that declares the entity. */
@@ -17380,6 +17385,7 @@ typedef struct ecs_shell_script_location_t {
     ecs_entity_t template_;  /**< Template that declares the statement, if any. */
     char *statement;         /**< First line of the statement. */
 } ecs_shell_script_location_t;
+#endif
 
 /** Script error, returned by script.errors. */
 typedef struct ecs_shell_script_error_t {
@@ -18600,6 +18606,15 @@ char* ecs_script_ast_to_str(
     ecs_script_t *script,
     bool colors);
 
+#ifdef FLECS_SCRIPT_EDIT
+#ifdef FLECS_SCRIPT_EDIT
+#ifndef FLECS_SCRIPT_EDIT_H
+#define FLECS_SCRIPT_EDIT_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Source preserving script edits */
 
 /** Source location of a script statement.
@@ -18978,6 +18993,42 @@ FLECS_API
 char* ecs_script_edits_apply(
     const ecs_script_edits_t *edits);
 
+/** Update the code of a managed script with the current values of its entities.
+ * This operation iterates the entities created by a managed script, and for
+ * each component statement in the scope of an entity statement compares the
+ * value the statement assigns with the current value of the component. When the
+ * values differ, the statement is updated with ecs_script_edits_set(), which
+ * preserves the rest of the source code.
+ *
+ * Only statements with a constant value are compared. A statement whose value
+ * depends on a variable, a function call or another non-constant expression is
+ * left untouched. Statements in template bodies, components that the entity
+ * no longer has and components that are added or removed after evaluation are
+ * ignored.
+ *
+ * When there are changes, the script is reloaded with the new code (see
+ * ecs_script_reload()), which updates EcsScript::code. When there are no
+ * changes the script is left untouched.
+ *
+ * @param world The world.
+ * @param script The script entity.
+ * @return 1 if the script was updated, 0 if there were no changes, -1 if
+ *   failed.
+ */
+FLECS_API
+int ecs_script_from_scene(
+    ecs_world_t *world,
+    ecs_entity_t script);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+#endif
+
+#endif
+
 /* Managed scripts (script associated with entity that outlives the function) */
 
 /** Used with ecs_script_init(). */
@@ -19081,33 +19132,6 @@ void ecs_script_clear(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance);
-
-/** Update the code of a managed script with the current values of its entities.
- * This operation iterates the entities created by a managed script, and for
- * each component statement in the scope of an entity statement compares the
- * value the statement assigns with the current value of the component. When the
- * values differ, the statement is updated with ecs_script_edits_set(), which
- * preserves the rest of the source code.
- *
- * Only statements with a constant value are compared. A statement whose value
- * depends on a variable, a function call or another non-constant expression is
- * left untouched. Statements in template bodies, components that the entity
- * no longer has and components that are added or removed after evaluation are
- * ignored.
- *
- * When there are changes, the script is reloaded with the new code (see
- * ecs_script_reload()), which updates EcsScript::code. When there are no
- * changes the script is left untouched.
- *
- * @param world The world.
- * @param script The script entity.
- * @return 1 if the script was updated, 0 if there were no changes, -1 if
- *   failed.
- */
-FLECS_API
-int ecs_script_from_scene(
-    ecs_world_t *world,
-    ecs_entity_t script);
 
 /** Save the code of a managed script to the file it was loaded from.
  * This operation writes EcsScript::code to EcsScript::filename, and updates
@@ -20327,6 +20351,12 @@ void FlecsScriptImport(
 
 #endif
 
+#endif
+
+#ifdef FLECS_SCRIPT_EDIT
+#ifdef FLECS_NO_SCRIPT_EDIT
+#error "FLECS_NO_SCRIPT_EDIT failed: SCRIPT_EDIT is required by other addons"
+#endif
 #endif
 
 #ifdef FLECS_DOC

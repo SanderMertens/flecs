@@ -170,6 +170,12 @@
 #include "../addons/script.h"
 #endif
 
+#ifdef FLECS_SCRIPT_EDIT
+#ifdef FLECS_NO_SCRIPT_EDIT
+#error "FLECS_NO_SCRIPT_EDIT failed: SCRIPT_EDIT is required by other addons"
+#endif
+#endif
+
 #ifdef FLECS_DOC
 #ifdef FLECS_NO_DOC
 #error "FLECS_NO_DOC failed: DOC is required by other addons"

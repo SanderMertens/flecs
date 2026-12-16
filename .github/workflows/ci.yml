@@ -526,7 +526,7 @@ jobs:
   build-fedora:
     needs: build-linux
     runs-on: ubuntu-latest
-    container: fedora:latest
+    container: registry.fedoraproject.org/fedora:latest
     timeout-minutes: 60
     strategy:
       fail-fast: false

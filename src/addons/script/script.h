@@ -129,9 +129,11 @@ struct ecs_script_impl_t {
     struct flecs_script_diff_t *diff;
     ecs_vec_t skip_unknown_warned; /* vec<const char*> */
     ecs_script_ir_t *ir;
+#ifdef FLECS_SCRIPT_EDIT
     ecs_map_t entity_index;
     int32_t entity_index_visit;
     bool entity_index_valid;
+#endif
     ecs_vec_t line_index; /* vec<int32_t> with the offset of each line start */
     const char *line_index_code; /* Code the line index was built for */
     int32_t line_index_len; /* Length of the code the line index was built for */
@@ -323,6 +325,12 @@ const char* flecs_script_stmt(
     ecs_parser_t *parser,
     const char *pos);
 
+#ifdef FLECS_SCRIPT_EDIT
+int flecs_script_edits_insert(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *code);
+
 void flecs_script_edit_cache_fini(
     ecs_script_impl_t *impl);
 
@@ -335,6 +343,7 @@ char* flecs_script_ptr_to_expr_precise(
     ecs_entity_t type,
     const void *ptr,
     bool positional);
+#endif
 
 const char* flecs_script_stmt_w_separator(
     ecs_parser_t *parser,

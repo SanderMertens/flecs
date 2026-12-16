@@ -265,6 +265,9 @@
 #ifdef FLECS_NO_SCRIPT_PLATFORM
 #undef FLECS_SCRIPT_PLATFORM
 #endif
+#ifdef FLECS_NO_SCRIPT_EDIT
+#undef FLECS_SCRIPT_EDIT
+#endif
 #ifdef FLECS_NO_SCRIPT_INPUT
 #undef FLECS_SCRIPT_INPUT
 #endif
@@ -326,7 +329,7 @@
 
 #if defined(FLECS_SCRIPT_ASYNC) || defined(FLECS_SCRIPT_MATH) || \
     defined(FLECS_SCRIPT_PLATFORM) || defined(FLECS_SCRIPT_INPUT) || \
-    defined(FLECS_SCRIPT_SHELL)
+    defined(FLECS_SCRIPT_EDIT) || defined(FLECS_SCRIPT_SHELL)
 #endif
 
 #if defined(FLECS_DOC) || defined(FLECS_META) || defined(FLECS_SYSTEM) || \
@@ -3899,10 +3902,8 @@ void ecs_os_set_api_defaults(void);
 #endif
 
 #ifdef ECS_TARGET_MINGW
-/* mingw bug: without this, a conversion error is thrown, but isnan/isinf should
- * accept float, double, and long double. */
-#define ecs_os_isnan(val) (isnan((float)val))
-#define ecs_os_isinf(val) (isinf((float)val))
+#define ecs_os_isnan(val) __builtin_isnan(val)
+#define ecs_os_isinf(val) __builtin_isinf(val)
 #else
 #define ecs_os_isnan(val) (isnan(val))
 #define ecs_os_isinf(val) (isinf(val))

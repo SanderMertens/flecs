@@ -140,6 +140,7 @@ typedef struct EcsScriptShell {
     int32_t edit_width;
 } EcsScriptShell;
 
+#ifdef FLECS_SCRIPT_EDIT
 typedef struct ecs_shell_script_value_t {
     ecs_entity_t script;
     ecs_entity_t template_;
@@ -148,6 +149,7 @@ typedef struct ecs_shell_script_value_t {
     bool declared;
     bool constant;
 } ecs_shell_script_value_t;
+#endif
 
 /** Used with ecs_shell_session_init(). */
 typedef struct ecs_shell_session_desc_t {
@@ -237,6 +239,7 @@ typedef struct ecs_shell_script_match_t {
     char *text;              /**< Text of the line. */
 } ecs_shell_script_match_t;
 
+#ifdef FLECS_SCRIPT_EDIT
 /** Location of an entity statement, returned by script.where. */
 typedef struct ecs_shell_script_location_t {
     ecs_entity_t script;     /**< Script that declares the entity. */
@@ -245,6 +248,7 @@ typedef struct ecs_shell_script_location_t {
     ecs_entity_t template_;  /**< Template that declares the statement, if any. */
     char *statement;         /**< First line of the statement. */
 } ecs_shell_script_location_t;
+#endif
 
 /** Script error, returned by script.errors. */
 typedef struct ecs_shell_script_error_t {

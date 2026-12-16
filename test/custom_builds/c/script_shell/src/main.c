@@ -1,12 +1,21 @@
 #include <script_shell.h>
 #include <stdio.h>
 
+#ifdef FLECS_SCRIPT_EDIT
+#error "FLECS_SCRIPT_SHELL should not enable FLECS_SCRIPT_EDIT"
+#endif
+
 int main(int argc, char *argv[]) {
     ecs_world_t *world = ecs_init_w_args(argc, argv);
 
     ECS_IMPORT(world, FlecsScriptShell);
 
     assert(ecs_lookup(world, "flecs.script.shell.commands.core.ls") != 0);
+
+    assert(ecs_lookup(world, "flecs.script.shell.commands.script.list") != 0);
+    assert(ecs_lookup(world, "flecs.script.shell.commands.script.read") != 0);
+    assert(ecs_lookup(world, "flecs.script.shell.commands.script.write") == 0);
+    assert(ecs_lookup(world, "flecs.script.shell.commands.script.set") == 0);
 
     ecs_entity_t e = ecs_entity(world, { .name = "e" });
     (void)e;

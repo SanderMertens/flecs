@@ -22,8 +22,10 @@ ECS_COMPONENT_DECLARE(ecs_shell_grep_match_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
+#ifdef FLECS_SCRIPT_EDIT
 ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
+#endif
 ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -1501,6 +1503,7 @@ static void flecs_command_register_types(
         { .name = "text", .type = string_t }
     });
 
+#ifdef FLECS_SCRIPT_EDIT
     flecs_command_struct(world, ecs_shell_script_value_t, "ScriptValue", {
         { .name = "script", .type = entity_t },
         { .name = "template", .type = entity_t },
@@ -1518,6 +1521,7 @@ static void flecs_command_register_types(
         { .name = "template", .type = entity_t },
         { .name = "statement", .type = string_t }
     });
+#endif
 
     flecs_command_struct(world, ecs_shell_script_error_t, "ScriptError", {
         { .name = "script", .type = entity_t },
@@ -1621,6 +1625,9 @@ void FlecsScriptShellImport(
     });
     ecs_add_id(world, script, EcsModule);
     flecs_command_script_import(world, script);
+#ifdef FLECS_SCRIPT_EDIT
+    flecs_command_edit_import(world, script);
+#endif
 
     ecs_singleton_add(world, EcsCommandState);
 }

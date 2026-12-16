@@ -54,6 +54,9 @@
 #ifdef FLECS_NO_SCRIPT_PLATFORM
 #undef FLECS_SCRIPT_PLATFORM
 #endif
+#ifdef FLECS_NO_SCRIPT_EDIT
+#undef FLECS_SCRIPT_EDIT
+#endif
 #ifdef FLECS_NO_SCRIPT_INPUT
 #undef FLECS_SCRIPT_INPUT
 #endif
@@ -129,7 +132,7 @@
 
 #if defined(FLECS_SCRIPT_ASYNC) || defined(FLECS_SCRIPT_MATH) || \
     defined(FLECS_SCRIPT_PLATFORM) || defined(FLECS_SCRIPT_INPUT) || \
-    defined(FLECS_SCRIPT_SHELL)
+    defined(FLECS_SCRIPT_EDIT) || defined(FLECS_SCRIPT_SHELL)
 #ifndef FLECS_SCRIPT
 #define FLECS_SCRIPT
 #endif

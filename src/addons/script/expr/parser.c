@@ -355,7 +355,7 @@ static ecs_expr_node_t* flecs_script_parse_number(
     if (base == 10 &&
         (strchr(expr, '.') || strchr(expr, 'e') || strchr(expr, 'E')))
     {
-        double v = atof(expr);
+        double v = strtod(expr, NULL);
         return (ecs_expr_node_t*)flecs_expr_float(parser, is_negative ? -v : v);
     }
 

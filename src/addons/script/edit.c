@@ -5,10 +5,9 @@
 
 #include "flecs.h"
 
-#ifdef FLECS_SCRIPT
+#ifdef FLECS_SCRIPT_EDIT
 
 #include "script.h"
-#include "modules/command.h"
 
 typedef enum flecs_script_edit_kind_t {
     FlecsScriptEditValue,
@@ -1190,9 +1189,6 @@ static char* flecs_edit_member(
         path += len;
     }
 
-    if (node && init && init->is_collection != (name == NULL)) {
-        return NULL;
-    }
     ecs_entity_t child_type = flecs_edit_type(script, type, name, &index);
     if (!child_type || (*path && *path != '.' && *path != '[') ||
         (*path == '.' && !path[1]))
@@ -1200,7 +1196,10 @@ static char* flecs_edit_member(
         return NULL;
     }
     ecs_expr_node_t *child = NULL;
-    if (init) {
+    if (node && init) {
+        if (init->is_collection != (name == NULL)) {
+            return NULL;
+        }
         ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
         for (int32_t i = 0; i < ecs_vec_count(&init->elements); i ++) {
             if (elems[i].member ? name && !ecs_os_strcmp(elems[i].member, name)
@@ -2012,100 +2011,6 @@ error:
     return NULL;
 }
 
-bool flecs_script_expr_is_const(
-    ecs_expr_node_t *node)
-{
-    if (!node) {
-        return false;
-    }
-
-    switch(node->kind) {
-    case EcsExprValue:
-    case EcsExprEmptyInitializer:
-        return true;
-    case EcsExprInitializer: {
-        ecs_expr_initializer_t *init = (ecs_expr_initializer_t*)node;
-        ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
-        int32_t i, count = ecs_vec_count(&init->elements);
-        for (i = 0; i < count; i ++) {
-            if (elems[i].key && !flecs_script_expr_is_const(elems[i].key)) {
-                return false;
-            }
-
-            if (!flecs_script_expr_is_const(elems[i].value)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-    case EcsExprIdentifier:
-        return flecs_script_expr_is_const(
-            ((ecs_expr_identifier_t*)node)->expr);
-    case EcsExprCast:
-    case EcsExprCastNumber:
-        return flecs_script_expr_is_const(((ecs_expr_cast_t*)node)->expr);
-    case EcsExprUnary:
-        return flecs_script_expr_is_const(((ecs_expr_unary_t*)node)->expr);
-    case EcsExprBinary:
-        return flecs_script_expr_is_const(
-            ((ecs_expr_binary_t*)node)->left) &&
-            flecs_script_expr_is_const(
-                ((ecs_expr_binary_t*)node)->right);
-    case EcsExprInterpolatedString:
-    case EcsExprVariable:
-    case EcsExprGlobalVariable:
-    case EcsExprFunction:
-    case EcsExprMethod:
-    case EcsExprTemplate:
-    case EcsExprMember:
-    case EcsExprSwizzle:
-    case EcsExprElement:
-    case EcsExprComponent:
-    case EcsExprHas:
-    case EcsExprMatch:
-    case EcsExprRange:
-    case EcsExprNew:
-    case EcsExprScript:
-    case EcsExprLambda:
-    case EcsExprIterate:
-    default:
-        return false;
-    }
-}
-
-static bool flecs_script_edit_text_has_var(
-    const char *pos,
-    const char *end)
-{
-    while (pos < end) {
-        char c = pos[0];
-        if (c == '"' || c == '`' || c == '\'') {
-            pos ++;
-            while (pos < end && pos[0] != c) {
-                if (pos[0] == '\\' && (pos + 1) < end) {
-                    pos ++;
-                }
-                pos ++;
-            }
-        } else if (c == '$') {
-            return true;
-        }
-
-        pos ++;
-    }
-
-    return false;
-}
-
-bool flecs_script_component_is_const(
-    const ecs_script_component_t *stmt)
-{
-    return stmt->value_pos && stmt->value_end &&
-        flecs_script_expr_is_const(stmt->expr) &&
-        !flecs_script_edit_text_has_var(stmt->value_pos, stmt->value_end);
-}
-
 static int flecs_script_edit_stmt_changed(
     ecs_world_t *world,
     ecs_script_t *script,
@@ -2293,38 +2198,6 @@ done:
     ecs_script_edits_free(edits);
     ecs_os_free(code);
     return result;
-error:
-    return -1;
-}
-
-int ecs_script_save(
-    ecs_world_t *world,
-    ecs_entity_t script)
-{
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(script != 0, ECS_INVALID_PARAMETER, NULL);
-
-    const EcsScript *s = ecs_get(world, script, EcsScript);
-    if (!s) {
-        char *path = ecs_get_path(world, script);
-        ecs_err("entity '%s' is not a script", path);
-        ecs_os_free(path);
-        return -1;
-    }
-
-    if (!s->filename) {
-        return 0;
-    }
-
-    const char *code = s->code ? s->code : "";
-    if (flecs_save_to_file(s->filename, code, ecs_os_strlen(code))) {
-        return -1;
-    }
-
-    EcsScript *ms = ecs_get_mut(world, script, EcsScript);
-    ecs_os_strset(&ms->saved_code, code);
-    ecs_modified(world, script, EcsScript);
-    return 0;
 error:
     return -1;
 }
