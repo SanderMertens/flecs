@@ -18033,3 +18033,33 @@ void Reactivity_template_of_other_script_runs_once_per_update(void) {
     ecs_os_free(code);
     ecs_fini(world);
 }
+
+void Reactivity_nested_lookup_after_reparent(void) {
+    ecs_world_t *world = ecs_init();
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_entity_t q = ecs_entity(world, { .name = "q", .parent = p });
+    ecs_entity_t leaf = ecs_entity(world, { .name = "leaf", .parent = q });
+    ecs_entity_t other = ecs_entity(world, { .name = "other" });
+
+    ecs_script(world, { .ir = ir_enabled, .code =
+        HEAD "template T {"
+        LINE "  prop scope: entity = 0"
+        LINE "  child { flecs.meta.entity: {scope.lookup(\"q.leaf\")} }"
+        LINE "}"
+        LINE "t { T: {p} }"
+    });
+
+    ecs_entity_t child = ecs_lookup(world, "t.child");
+    test_assert(child != 0);
+    const ecs_entity_t *found = ecs_get(world, child, ecs_entity_t);
+    test_assert(found != NULL);
+    test_uint(*found, leaf);
+
+    ecs_add_pair(world, leaf, EcsChildOf, other);
+    test_uint(ecs_lookup(world, "p.q.leaf"), 0);
+    found = ecs_get(world, child, ecs_entity_t);
+    test_assert(found != NULL);
+    test_uint(*found, 0);
+
+    ecs_fini(world);
+}

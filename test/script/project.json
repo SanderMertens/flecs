@@ -4133,6 +4133,7 @@
                 "lookup_root_entity",
                 "lookup_child_entity",
                 "lookup_from_entity",
+                "nested_lookup_after_reparent",
                 "lookup_in_function",
                 "root_query_loop_not_reevaluated_by_own_observers",
                 "function_reads_query",
