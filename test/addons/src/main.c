@@ -530,6 +530,10 @@ void Http_request_body_in_chunks(void);
 void Http_request_not_handled(void);
 void Http_cached_reply_content_type(void);
 void Http_cached_reply_status(void);
+void Http_request_after_delay(void);
+void Http_request_after_dequeues(void);
+void Http_idle_connection_does_not_block(void);
+void Http_recv_timeout(void);
 void Http_invalid_send_queue_wait(void);
 void Http_send_queue_wait_over_1s(void);
 void Http_cached_reply_status_after_purge(void);
@@ -2784,6 +2788,22 @@ bake_test_case Http_testcases[] = {
         Http_cached_reply_status
     },
     {
+        "request_after_delay",
+        Http_request_after_delay
+    },
+    {
+        "request_after_dequeues",
+        Http_request_after_dequeues
+    },
+    {
+        "idle_connection_does_not_block",
+        Http_idle_connection_does_not_block
+    },
+    {
+        "recv_timeout",
+        Http_recv_timeout
+    },
+    {
         "invalid_send_queue_wait",
         Http_invalid_send_queue_wait
     },
@@ -4062,7 +4082,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        29,
+        33,
         Http_testcases
     },
     {

@@ -34,13 +34,7 @@ typedef int ecs_http_socket_t;
 
 #endif
 
-/* Max length of request method */
-
-/* Timeout (s) before connection purge */
-#define ECS_HTTP_CONNECTION_PURGE_TIMEOUT (1.0)
-
-/* Number of dequeues before purging */
-#define ECS_HTTP_CONNECTION_PURGE_RETRY_COUNT (5)
+#define ECS_HTTP_SEND_TIMEOUT (1.0)
 
 /* Minimum interval between dequeueing requests (ms) */
 #define ECS_HTTP_MIN_DEQUEUE_INTERVAL (50)
@@ -99,6 +93,7 @@ struct ecs_http_server_t {
     ecs_http_reply_action_t callback;
     void *ctx;
 
+    double recv_timeout;
     double cache_timeout;
     double cache_purge_timeout;
 
@@ -140,12 +135,7 @@ typedef struct {
     ecs_http_socket_t sock;
     ecs_http_request_impl_t request;
     ecs_http_fragment_t frag;
-
-    /* Connection is purged after both the timeout expires and the connection has
-     * exceeded the retry count. This ensures that a connection does not
-     * immediately timeout when a frame takes longer than usual */
-    double dequeue_timeout;
-    int32_t dequeue_retries;    
+    double deadline;
 } ecs_http_connection_impl_t;
 
 #endif
