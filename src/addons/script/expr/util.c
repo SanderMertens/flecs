@@ -839,6 +839,8 @@ const void* flecs_expr_component_get(
     if (node->dyn_input && v && v->run_refs) {
         flecs_script_record_dyn_ref(v->run_refs, entity, component,
             node->dyn_input, false);
+    } else if (flecs_script_runtime_get(world)->caller) {
+        ecs_function_read(flecs_script_runtime_get(world)->caller, entity, component);
     }
 
     const void *ptr = ecs_get_id(world, entity, component);
@@ -867,6 +869,8 @@ bool flecs_expr_has_eval(
     if (node->dyn_input && v && v->run_refs) {
         flecs_script_record_dyn_ref(v->run_refs, entity, node->id,
             node->dyn_input, true);
+    } else if (flecs_script_runtime_get(world)->caller) {
+        ecs_function_read_has(flecs_script_runtime_get(world)->caller, entity, node->id);
     }
 
     return ecs_has_id(world, entity, node->id);

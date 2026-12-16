@@ -2128,6 +2128,8 @@ void flecs_script_user_function_callback(
         return;
     }
 
+    const ecs_function_ctx_t *prev = runtime->caller;
+    runtime->caller = ctx;
     runtime->fn_depth ++;
 
     ecs_script_impl_t *impl = flecs_script_impl(uf->script);
@@ -2140,6 +2142,7 @@ void flecs_script_user_function_callback(
     }
 
     runtime->fn_depth --;
+    runtime->caller = prev;
 }
 
 void flecs_script_user_function_ctx_free(
@@ -2160,8 +2163,7 @@ static int flecs_script_function_ref(
     ecs_expr_node_t *dynamic,
     void *ctx)
 {
-    (void)dynamic;
-    if (ref->entity) {
+    if (ref->entity || dynamic) {
         flecs_script_ref_ensure(ctx, ref);
     }
 
@@ -2288,6 +2290,15 @@ int flecs_script_eval_function(
     EcsScriptFunction *fcomp = ecs_ensure(world, fn_entity, EcsScriptFunction);
     if (fcomp->binding_ctx && fcomp->binding_ctx_free) {
         fcomp->binding_ctx_free(fcomp->binding_ctx);
+    }
+
+    ecs_script_ref_t *refs = ecs_vec_first(&uf->refs);
+    fcomp->reactive = false;
+    for (int32_t i = ecs_vec_count(&uf->refs) - 1; i >= 0; i --) {
+        if (!refs[i].entity) {
+            fcomp->reactive = true;
+            ecs_vec_remove_t(&uf->refs, ecs_script_ref_t, i);
+        }
     }
 
     fcomp->binding_ctx = uf;

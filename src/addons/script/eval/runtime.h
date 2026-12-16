@@ -65,6 +65,7 @@ struct ecs_script_runtime_t {
     int32_t template_depth;
     int32_t eval_depth;
     int32_t fn_depth;
+    const ecs_function_ctx_t *caller;
 
     bool resolving;
     bool error;
@@ -96,11 +97,16 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_function_calldata_invoke(
     ecs_world_t *world,
     const ecs_function_calldata_t *calldata,
+    ecs_vec_t *reads,
+    uint64_t input,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
+    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
     ecs_function_ctx_t ctx = {
+        .reads = input ? reads : r->caller ? r->caller->reads : NULL,
+        .input = input ? input : r->caller ? r->caller->input : 0,
         .world = world,
         .function = calldata->function,
         .ctx = calldata->ctx
@@ -113,7 +119,6 @@ int flecs_function_calldata_invoke(
         calldata->is.callback(&ctx, argc, argv, result);
     }
 
-    ecs_script_runtime_t *r = flecs_script_runtime_get(world);
     if (r->error) {
         r->error = false;
         return -1;
@@ -125,6 +130,7 @@ int flecs_function_calldata_invoke(
 int flecs_expr_vector_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *reads,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out);
@@ -133,6 +139,7 @@ static inline FLECS_ALWAYS_INLINE
 int flecs_expr_function_call(
     const ecs_script_t *script,
     const ecs_expr_function_t *node,
+    ecs_vec_t *reads,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *out)
@@ -149,9 +156,9 @@ int flecs_expr_function_call(
 #endif
 
     if (node->calldata.vector_elem_count < 0
-        ? flecs_expr_vector_function_call(script, node, argc, argv, out)
-        : flecs_function_calldata_invoke(
-            script->world, &node->calldata, argc, argv, out))
+        ? flecs_expr_vector_function_call(script, node, reads, argc, argv, out)
+        : flecs_function_calldata_invoke(script->world, &node->calldata,
+            reads, node->dyn_input, argc, argv, out))
     {
         flecs_expr_visit_error(script, node,
             "error in script %s '%s'", kind, node->function_name);

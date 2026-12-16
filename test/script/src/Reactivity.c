@@ -12364,6 +12364,146 @@ void Reactivity_reactive_function_call(void) {
     ecs_fini(world);
 }
 
+void Reactivity_non_reactive_function_call_not_reevaluated(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){10});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const e: entity = src"
+            LINE "out { Mass: {mass_of(e)} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 10);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){20});
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 10);
+
+    ecs_fini(world);
+}
+
+void Reactivity_reactive_function_call_only_reevaluates_call(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){2});
+
+    reactivity_read_calls = 0;
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const ea: entity = a"
+            LINE "const eb: entity = b"
+            LINE "out_a { Mass: {mass_of(ea)} }"
+            LINE "out_b { Mass: {mass_of(eb)} }"
+    });
+    test_assert(script != 0);
+    test_int(reactivity_read_calls, 2);
+
+    ecs_entity_t out_a = ecs_lookup(world, "out_a");
+    ecs_entity_t out_b = ecs_lookup(world, "out_b");
+
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){20});
+    test_int(reactivity_read_calls, 3);
+    test_int(((const Mass*)ecs_get_id(world, out_a, mass))->value, 1);
+    test_int(((const Mass*)ecs_get_id(world, out_b, mass))->value, 20);
+
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){10});
+    test_int(reactivity_read_calls, 4);
+    test_int(((const Mass*)ecs_get_id(world, out_a, mass))->value, 10);
+    test_int(((const Mass*)ecs_get_id(world, out_b, mass))->value, 20);
+
+    ecs_fini(world);
+}
+
+void Reactivity_reactive_function_call_follows_argument(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){2});
+
+    ecs_entity_t var = ecs_mut_var(world, {
+        .name = "target",
+        .type = ecs_id(ecs_entity_t),
+        .value = &a
+    });
+    test_assert(var != 0);
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "out { Mass: {mass_of(target)} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    EcsScriptMutVar *mv = ecs_ensure(world, var, EcsScriptMutVar);
+    *(ecs_entity_t*)mv->value.ptr = b;
+    ecs_modified(world, var, EcsScriptMutVar);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 2);
+
+    reactivity_read_calls = 0;
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){10});
+    test_int(reactivity_read_calls, 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 2);
+
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){20});
+    test_int(reactivity_read_calls, 1);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 20);
+
+    ecs_fini(world);
+}
+
 void Reactivity_reactive_function_read_any_entity(void) {
     ecs_world_t *world = ecs_init();
 
@@ -12446,6 +12586,273 @@ void Reactivity_reactive_function_read_has_wildcard(void) {
 
     ecs_remove_id(world, src, tag_a);
     test_int(((const Mass*)ecs_get_id(world, out, mass))->value, base);
+
+    ecs_fini(world);
+}
+
+void Reactivity_user_function_dynamic_read(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){10});
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "fn mass_of(e: entity) -> f32 {"
+            LINE "  e.has(Mass) ? e[Mass].value * 2 : 0"
+            LINE "}"
+            LINE "const e: entity = src"
+            LINE "out { Mass: {mass_of(e)} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 20);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){15});
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 30);
+
+    ecs_remove_id(world, src, mass);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){4});
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 8);
+
+    ecs_fini(world);
+}
+
+void Reactivity_user_function_calls_reactive_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){10});
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "fn double(e: entity) -> f32 {"
+            LINE "  mass_of(e) * 2"
+            LINE "}"
+            LINE "fn quad(e: entity) -> f32 {"
+            LINE "  double(e) * 2"
+            LINE "}"
+            LINE "const e: entity = src"
+            LINE "out { Mass: {quad(e)} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 40);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){3});
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 12);
+
+    ecs_fini(world);
+}
+
+void Reactivity_user_function_static_read_not_dynamic(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){10});
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "fn plain(v: f32) -> f32 {"
+            LINE "  v * 2"
+            LINE "}"
+            LINE "fn src_mass() -> f32 {"
+            LINE "  src[Mass].value"
+            LINE "}"
+            LINE "out { Mass: {plain(src_mass())} }"
+    });
+
+    ecs_entity_t plain = ecs_lookup(world, "plain");
+    ecs_entity_t src_mass = ecs_lookup(world, "src_mass");
+    test_assert(plain != 0);
+    test_assert(src_mass != 0);
+    test_bool(ecs_get(world, plain, EcsScriptFunction)->reactive, false);
+    test_bool(ecs_get(world, src_mass, EcsScriptFunction)->reactive, false);
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 20);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){7});
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 14);
+
+    ecs_fini(world);
+}
+
+void Reactivity_reactive_function_call_in_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){2});
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template Show {"
+            LINE "  prop target: entity = 0"
+            LINE "  Mass: {mass_of(target)}"
+            LINE "}"
+            LINE "Show show_a(target: a)"
+            LINE "Show show_b(target: b)"
+    });
+
+    ecs_entity_t show_a = ecs_lookup(world, "show_a");
+    ecs_entity_t show_b = ecs_lookup(world, "show_b");
+    test_int(((const Mass*)ecs_get_id(world, show_a, mass))->value, 1);
+    test_int(((const Mass*)ecs_get_id(world, show_b, mass))->value, 2);
+
+    reactivity_read_calls = 0;
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){10});
+    test_int(reactivity_read_calls, 1);
+    test_int(((const Mass*)ecs_get_id(world, show_a, mass))->value, 10);
+    test_int(((const Mass*)ecs_get_id(world, show_b, mass))->value, 2);
+
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){20});
+    test_int(reactivity_read_calls, 2);
+    test_int(((const Mass*)ecs_get_id(world, show_a, mass))->value, 10);
+    test_int(((const Mass*)ecs_get_id(world, show_b, mass))->value, 20);
+
+    ecs_fini(world);
+}
+
+void Reactivity_reactive_function_call_in_for(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){2});
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const list: entity[] = [a, b]"
+            LINE "for i in 0..2 {"
+            LINE "  \"out_{i}\" { Mass: {mass_of(list[i])} }"
+            LINE "}"
+    });
+
+    ecs_entity_t out_0 = ecs_lookup(world, "out_0");
+    ecs_entity_t out_1 = ecs_lookup(world, "out_1");
+    test_int(((const Mass*)ecs_get_id(world, out_0, mass))->value, 1);
+    test_int(((const Mass*)ecs_get_id(world, out_1, mass))->value, 2);
+
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){20});
+    test_int(((const Mass*)ecs_get_id(world, out_0, mass))->value, 1);
+    test_int(((const Mass*)ecs_get_id(world, out_1, mass))->value, 20);
+    test_assert(ecs_lookup(world, "out_1") == out_1);
+
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){10});
+    test_int(((const Mass*)ecs_get_id(world, out_0, mass))->value, 10);
+    test_int(((const Mass*)ecs_get_id(world, out_1, mass))->value, 20);
+
+    ecs_fini(world);
+}
+
+void Reactivity_reactive_function_call_in_async_not_tracked(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t var = ecs_mut_var(world, {
+        .name = "seen",
+        .type = ecs_id(ecs_f32_t),
+        .value = &(ecs_f32_t){0}
+    });
+    test_assert(var != 0);
+
+    reactivity_read_calls = 0;
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "async {"
+            LINE "  const e: entity = src"
+            LINE "  seen = mass_of(e)"
+            LINE "}"
+    });
+
+    ecs_progress(world, 0);
+    test_int(reactivity_read_calls, 1);
+    test_int(*(ecs_f32_t*)ecs_get(world, var, EcsScriptMutVar)->value.ptr, 1);
+
+    ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){5});
+    ecs_progress(world, 0);
+    test_int(reactivity_read_calls, 1);
+    test_int(*(ecs_f32_t*)ecs_get(world, var, EcsScriptMutVar)->value.ptr, 1);
 
     ecs_fini(world);
 }
