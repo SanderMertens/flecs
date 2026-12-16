@@ -3351,6 +3351,52 @@ static ecs_expr_mutate_t* flecs_expr_mutate_from_function(
     return result;
 }
 
+static int flecs_expr_to_constant(
+    ecs_script_t *script,
+    ecs_expr_node_t **node_ptr,
+    const ecs_expr_eval_desc_t *desc)
+{
+    ecs_expr_function_t *call = (ecs_expr_function_t*)*node_ptr;
+    ecs_world_t *world = script->world;
+    if (ecs_vec_count(&call->args->elements) != 1) {
+        goto invalid;
+    }
+    ecs_expr_initializer_element_t *arg = ecs_vec_first(&call->args->elements);
+    if (!arg->value || arg->value->kind != EcsExprIdentifier) {
+        goto invalid;
+    }
+    const char *name = ((ecs_expr_identifier_t*)arg->value)->value;
+    flecs_script_symbol_t symbol;
+    if (flecs_script_symbol_lookup(script, desc, 0, name,
+        FlecsScriptLookupAll, &symbol))
+    {
+        goto invalid;
+    }
+    ecs_entity_t e = symbol.entity;
+    if (e && ecs_has(world, e, EcsScriptConstVar)) {
+        ecs_value_t v = ecs_const_var_get(world, e);
+        e = v.type == ecs_id(ecs_entity_t) ? *(ecs_entity_t*)v.ptr : 0;
+    }
+    if (!e || !ecs_is_alive(world, e)) {
+        goto invalid;
+    }
+    ecs_entity_t type = ecs_get_parent(world, e);
+    const EcsEnum *et = type ? ecs_get(world, type, EcsEnum) : NULL;
+    const void *ptr = et ? ecs_get_id(world, e,
+        ecs_pair(EcsConstant, et->underlying_type)) : NULL;
+    if (!ptr) {
+        goto invalid;
+    }
+    ecs_expr_value_node_t *result = flecs_expr_value_from(script, *node_ptr, type);
+    ecs_os_memcpy(result->ptr, ptr, result->node.type_info->size);
+    flecs_expr_visit_free(script, *node_ptr);
+    *node_ptr = (ecs_expr_node_t*)result;
+    return 0;
+invalid:
+    flecs_expr_visit_error(script, call, "expected an enum constant entity");
+    return -1;
+}
+
 static int flecs_expr_function_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
@@ -3369,6 +3415,9 @@ static int flecs_expr_function_visit_type(
          * otherwise it's a regular function. */
         ecs_expr_identifier_t *ident = (ecs_expr_identifier_t*)node->left;
         func_identifier = ident->value;
+        if (!ecs_os_strcmp(func_identifier, "to_constant")) {
+            return flecs_expr_to_constant(script, node_ptr, desc);
+        }
 
         last_elem = ECS_CONST_CAST(char*, strrchr(func_identifier, '.'));
         if (last_elem && last_elem != ident->value && last_elem[-1] != '\\') {

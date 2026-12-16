@@ -836,7 +836,17 @@ void Eval_fini_w_prefab_hierarchy_w_inherited_child(void);
 void Eval_typed_var_w_multiline_binary_expr(void);
 void Eval_typed_var_w_multiline_conditional(void);
 void Eval_typed_var_w_newline_after_assign(void);
+void Eval_to_constant_w_enum_type(void);
+void Eval_to_constant_wo_type(void);
+void Eval_to_constant_w_explicit_values(void);
+void Eval_to_constant_w_entity_var(void);
+void Eval_to_constant_not_a_constant(void);
+void Eval_qualified_enum_constant_wo_type(void);
+void Eval_qualified_enum_constant_w_entity_type(void);
+void Eval_to_constant_compare_w_int(void);
+void Eval_to_constant_as_index(void);
 void Eval_entity_as_index(void);
+void Eval_entity_as_index_in_export_const(void);
 void Eval_const_w_conditional_initializers(void);
 void Eval_const_w_conditional_value_and_initializer(void);
 void Eval_const_w_conditional_values(void);
@@ -8444,8 +8454,48 @@ bake_test_case Eval_testcases[] = {
         Eval_typed_var_w_newline_after_assign
     },
     {
+        "to_constant_w_enum_type",
+        Eval_to_constant_w_enum_type
+    },
+    {
+        "to_constant_wo_type",
+        Eval_to_constant_wo_type
+    },
+    {
+        "to_constant_w_explicit_values",
+        Eval_to_constant_w_explicit_values
+    },
+    {
+        "to_constant_w_entity_var",
+        Eval_to_constant_w_entity_var
+    },
+    {
+        "to_constant_not_a_constant",
+        Eval_to_constant_not_a_constant
+    },
+    {
+        "qualified_enum_constant_wo_type",
+        Eval_qualified_enum_constant_wo_type
+    },
+    {
+        "qualified_enum_constant_w_entity_type",
+        Eval_qualified_enum_constant_w_entity_type
+    },
+    {
+        "to_constant_compare_w_int",
+        Eval_to_constant_compare_w_int
+    },
+    {
+        "to_constant_as_index",
+        Eval_to_constant_as_index
+    },
+    {
         "entity_as_index",
         Eval_entity_as_index
+    },
+    {
+        "entity_as_index_in_export_const",
+        Eval_entity_as_index_in_export_const
     },
     {
         "const_w_conditional_initializers",
@@ -25487,7 +25537,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        899,
+        909,
         Eval_testcases,
         1,
         Eval_params
