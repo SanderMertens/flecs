@@ -544,7 +544,7 @@ void flecs_instantiate(
                 EcsTreeSpawner *ts = flecs_get_mut(
                     world, ecs_id(EcsTreeSpawner), record,
                     sizeof(EcsTreeSpawner)).ptr;
-                if (!ts) {
+                if (!ts || !ecs_vec_count(&ts->data[0].children)) {
                     ts = flecs_prefab_spawner_build(world, base);
                 }
 

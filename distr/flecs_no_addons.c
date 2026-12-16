@@ -8768,6 +8768,8 @@ void ecs_modified_id(
         }
     }
 
+    deferred |= (world->flags & (EcsWorldReadonly | EcsWorldMultiThreaded))
+        == EcsWorldReadonly;
     if (flecs_defer_modified(stage, deferred, entity, component)) {
         return;
     }

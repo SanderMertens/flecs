@@ -8695,6 +8695,18 @@ static void flecs_move_entity(
         ECS_INTERNAL_ERROR, NULL);
     ecs_assert(record->table == src_table, ECS_INTERNAL_ERROR, NULL);
 
+#ifdef FLECS_PREFAB
+    if ((src_table->flags & EcsTableIsPrefab) &&
+        (src_table->flags & EcsTableHasParent))
+    {
+        ecs_entity_t parent = ecs_get_parent(world, entity);
+        while (parent && ecs_has_id(world, parent, EcsPrefab)) {
+            flecs_tree_spawner_fini(world, parent);
+            parent = ecs_get_parent(world, parent);
+        }
+    }
+#endif
+
     /* Invoke remove actions for removed components */
     flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff, 0);
 
@@ -10415,6 +10427,8 @@ void ecs_modified_id(
         }
     }
 
+    deferred |= (world->flags & (EcsWorldReadonly | EcsWorldMultiThreaded))
+        == EcsWorldReadonly;
     if (flecs_defer_modified(stage, deferred, entity, component)) {
         return;
     }
@@ -66525,7 +66539,7 @@ void flecs_instantiate(
                 EcsTreeSpawner *ts = flecs_get_mut(
                     world, ecs_id(EcsTreeSpawner), record,
                     sizeof(EcsTreeSpawner)).ptr;
-                if (!ts) {
+                if (!ts || !ecs_vec_count(&ts->data[0].children)) {
                     ts = flecs_prefab_spawner_build(world, base);
                 }
 
