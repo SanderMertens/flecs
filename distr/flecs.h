@@ -16843,6 +16843,7 @@ typedef struct EcsScriptMouseEvent {
     bool meta;         /**< Meta (Command/Windows) key is held down. */
 
     uint64_t id;       /**< Set by the module. 0 for enter and leave. */
+    int32_t clicks;
 } EcsScriptMouseEvent;
 
 /** Keyboard event.

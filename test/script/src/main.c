@@ -1343,6 +1343,14 @@ void AsyncBlock_error_await_in_nested_loop_in_query_loop(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
+void Input_click_count_double(void);
+void Input_click_count_other_target(void);
+void Input_click_count_moved(void);
+void Input_click_count_other_button(void);
+void Input_click_count_timeout(void);
+void Input_click_count_within_time(void);
+void Input_click_count_zero_on_move(void);
+void Input_click_count_in_script(void);
 void Input_import(void);
 void Input_press(void);
 void Input_press_other_target(void);
@@ -10375,6 +10383,38 @@ bake_test_case AsyncBlock_testcases[] = {
 };
 
 bake_test_case Input_testcases[] = {
+    {
+        "click_count_double",
+        Input_click_count_double
+    },
+    {
+        "click_count_other_target",
+        Input_click_count_other_target
+    },
+    {
+        "click_count_moved",
+        Input_click_count_moved
+    },
+    {
+        "click_count_other_button",
+        Input_click_count_other_button
+    },
+    {
+        "click_count_timeout",
+        Input_click_count_timeout
+    },
+    {
+        "click_count_within_time",
+        Input_click_count_within_time
+    },
+    {
+        "click_count_zero_on_move",
+        Input_click_count_zero_on_move
+    },
+    {
+        "click_count_in_script",
+        Input_click_count_in_script
+    },
     {
         "import",
         Input_import
@@ -25223,7 +25263,7 @@ static bake_test_suite suites[] = {
         "Input",
         Input_setup,
         NULL,
-        88,
+        96,
         Input_testcases,
         1,
         Input_params

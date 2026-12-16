@@ -1370,6 +1370,14 @@
             },
             "setup": true,
             "testcases": [
+                "click_count_double",
+                "click_count_other_target",
+                "click_count_moved",
+                "click_count_other_button",
+                "click_count_timeout",
+                "click_count_within_time",
+                "click_count_zero_on_move",
+                "click_count_in_script",
                 "import",
                 "press",
                 "press_other_target",
@@ -4705,7 +4713,7 @@
                 "undo_same_code",
                 "undo_bounded"
             ]
-        },{
+        }, {
             "id": "Command",
             "setup": true,
             "testcases": [
@@ -4897,7 +4905,7 @@
                 "world_fini",
                 "command_returns_resource"
             ]
-        },{
+        }, {
             "id": "SerializeType",
             "testcases": [
                 "struct",
