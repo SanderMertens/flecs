@@ -2114,3 +2114,42 @@ void Reconcile_runtime_error_restores_exclusive_pair(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_prefab_add_component_updates_instance(void) {
+    ecs_world_t *world = ecs_init();
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .code = "prefab Base {}\ninst : Base {}"
+    });
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+    test_assert(!ecs_has(world, inst, ecs_i32_t));
+
+    test_int(ecs_script_reload(world, s,
+        "prefab Base { i32: {10} }\ninst : Base {}"), 0);
+    test_assert(ecs_has(world, ecs_lookup(world, "Base"), ecs_i32_t));
+    test_uint(ecs_lookup(world, "inst"), inst);
+    const ecs_i32_t *value = ecs_get(world, inst, ecs_i32_t);
+    test_assert(value != NULL);
+    test_int(*value, 10);
+
+    ecs_fini(world);
+}
+
+void Reconcile_prefab_remove_component_updates_instance(void) {
+    ecs_world_t *world = ecs_init();
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .code = "prefab Base { i32: {10} }\ninst : Base {}"
+    });
+
+    ecs_entity_t inst = ecs_lookup(world, "inst");
+    test_assert(inst != 0);
+    test_assert(ecs_owns(world, inst, ecs_i32_t));
+
+    test_int(ecs_script_reload(world, s, "prefab Base {}\ninst : Base {}"), 0);
+    test_assert(!ecs_has(world, ecs_lookup(world, "Base"), ecs_i32_t));
+    test_uint(ecs_lookup(world, "inst"), inst);
+    test_assert(!ecs_has(world, inst, ecs_i32_t));
+
+    ecs_fini(world);
+}

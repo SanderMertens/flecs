@@ -74711,6 +74711,7 @@ static void flecs_script_update_instances(
     ecs_script_impl_t *impl,
     ecs_entity_t prefab,
     ecs_id_t id,
+    ecs_entity_t event,
     const void *value,
     size_t size)
 {
@@ -74732,7 +74733,7 @@ static void flecs_script_update_instances(
             ecs_entity_t e = it.entities[i];
             ecs_entity_t target = path ?
                 ecs_lookup_path_w_sep(world, e, path, ".", NULL, false) : e;
-            if (target && ecs_owns_id(world, target, id)) {
+            if (target && ecs_owns_id(world, target, id) != (event == EcsOnAdd)) {
                 ecs_vec_append_t(NULL, &targets, ecs_entity_t)[0] = target;
             }
         }
@@ -74751,12 +74752,31 @@ static void flecs_script_update_instances(
         if (script && flecs_script_has_declaration(script, target, id)) {
             continue;
         }
-        ecs_set_id(world, target, id, size, value);
+        if (event == EcsOnRemove) {
+            ecs_remove_id(world, target, id);
+        } else if (value) {
+            ecs_set_id(world, target, id, size, value);
+        } else {
+            ecs_add_id(world, target, id);
+        }
         if (flecs_script_is_prefab(world, target)) {
-            flecs_script_update_instances(impl, target, id, value, size);
+            flecs_script_update_instances(impl, target, id, event, value, size);
         }
     }
     ecs_vec_fini_t(NULL, &targets, ecs_entity_t);
+}
+
+static bool flecs_script_prefab_copies(
+    ecs_world_t *world,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    if (!flecs_script_is_prefab(world, e)) {
+        return false;
+    }
+    ecs_flags32_t flags = flecs_component_get_flags(world, id);
+    return !(flags & EcsIdOnInstantiateDontInherit) &&
+        (!(flags & EcsIdOnInstantiateInherit) || ecs_owns_id(world, e, ECS_AUTO_OVERRIDE | id));
 }
 
 static void flecs_script_diff_commit(
@@ -74787,8 +74807,41 @@ static void flecs_script_diff_commit(
         if (e && (!out || out->keep) && ecs_is_alive(world, e) && ecs_owns_id(world, e, id) &&
             !flecs_script_has_declaration(next, e, id))
         {
+            if (flecs_script_prefab_copies(world, e, id)) {
+                flecs_script_update_instances(next, e, id, EcsOnRemove, NULL, 0);
+            }
             ecs_remove_id(world, e, id);
         }
+    }
+
+    list = &next->state.component_slots;
+    components = ecs_vec_first(list);
+    for (int32_t i = 0; i < ecs_vec_count(list); i ++) {
+        ecs_id_t id = components[i].component;
+        if (!id) {
+            continue;
+        }
+        ecs_entity_t e = flecs_script_state_component_src(
+            world, &next->state, &components[i]);
+        flecs_script_output_t *out = flecs_script_output(diff, e);
+        if (!out || !out->keep || !ecs_is_alive(world, e) ||
+            !flecs_script_prefab_copies(world, e, id) ||
+            flecs_script_has_declaration(prev, e, id) || !ecs_owns_id(world, e, id))
+        {
+            continue;
+        }
+
+        ecs_value_t copy = {0};
+        const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+        if (ti) {
+            if (ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL) {
+                continue;
+            }
+            ecs_value_set(world, &copy, ti->component, ecs_get_id(world, e, id));
+        }
+        flecs_script_update_instances(next, e, id, EcsOnAdd, copy.ptr,
+            ti ? flecs_itosize(ti->size) : 0);
+        ecs_value_fini(world, &copy);
     }
 }
 
@@ -74826,12 +74879,13 @@ void flecs_script_diff_end(
             continue;
         }
         if (success && ti && ecs_is_alive(world, w->entity) &&
-            flecs_script_is_prefab(world, w->entity))
+            flecs_script_is_prefab(world, w->entity) &&
+            flecs_script_has_declaration(diff->prev, w->entity, w->id))
         {
             const void *value = ecs_get_id(world, w->entity, w->id);
             if (value) {
                 ecs_value_set(world, &w->before, w->before.type, value);
-                flecs_script_update_instances(next, w->entity, w->id,
+                flecs_script_update_instances(next, w->entity, w->id, EcsOnSet,
                     w->before.ptr, flecs_itosize(ti->size));
             }
         } else if (!success && ecs_is_alive(world, w->entity)) {
