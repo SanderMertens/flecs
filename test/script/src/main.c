@@ -5417,6 +5417,8 @@ void Reconcile_conditional_entity_recreated(void);
 void Reconcile_for_entity_recreated(void);
 void Reconcile_anonymous_entity_recreated(void);
 void Reconcile_prefab_change_updates_instance(void);
+void Reconcile_prefab_add_component_updates_instance(void);
+void Reconcile_prefab_remove_component_updates_instance(void);
 void Reconcile_prefab_value_change_keeps_instance(void);
 void Reconcile_prefab_child_value_change_keeps_instance(void);
 void Reconcile_prefab_child_value_change_keeps_override(void);
@@ -26749,6 +26751,14 @@ bake_test_case Reconcile_testcases[] = {
         Reconcile_prefab_change_updates_instance
     },
     {
+        "prefab_add_component_updates_instance",
+        Reconcile_prefab_add_component_updates_instance
+    },
+    {
+        "prefab_remove_component_updates_instance",
+        Reconcile_prefab_remove_component_updates_instance
+    },
+    {
         "prefab_value_change_keeps_instance",
         Reconcile_prefab_value_change_keeps_instance
     },
@@ -27422,7 +27432,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        48,
+        50,
         Reconcile_testcases,
         1,
         Reconcile_params

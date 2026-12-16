@@ -5600,6 +5600,8 @@
                 "for_entity_recreated",
                 "anonymous_entity_recreated",
                 "prefab_change_updates_instance",
+                "prefab_add_component_updates_instance",
+                "prefab_remove_component_updates_instance",
                 "prefab_value_change_keeps_instance",
                 "prefab_child_value_change_keeps_instance",
                 "prefab_child_value_change_keeps_override",
