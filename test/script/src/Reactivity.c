@@ -3328,7 +3328,7 @@ void Reactivity_script_deleted_while_evaluating(void) {
     ecs_fini(world);
 }
 
-void Reactivity_parse_failure_clears_observers(void) {
+void Reactivity_parse_failure_keeps_observers(void) {
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t mass = ecs_struct(world, {
@@ -3376,37 +3376,26 @@ void Reactivity_parse_failure_clears_observers(void) {
 
     int32_t i;
     for (i = 0; i < observer_count; i ++) {
-        test_assert(!ecs_is_alive(world, observers[i]));
+        test_assert(ecs_is_alive(world, observers[i]));
     }
 
-    observer_count = 0;
-    it = ecs_children(world, script);
-    while (ecs_children_next(&it)) {
-        int32_t j;
-        for (j = 0; j < it.count; j ++) {
-            if (ecs_has_id(world, it.entities[j], EcsObserver)) {
-                observer_count ++;
-            }
-        }
-    }
-    test_int(observer_count, 0);
-
-    /* A parse error leaves the entities from the last successful run in
-     * place, but the script must no longer react to source changes. */
     ecs_entity_t item = ecs_lookup(world, "item");
     test_assert(item != 0);
-
-    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){20});
-
-    test_uint(ecs_lookup(world, "item"), item);
     const Position *p = ecs_get_id(world, item, position);
     test_assert(p != NULL);
     test_int(p->x, 10);
 
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){20});
+
+    test_uint(ecs_lookup(world, "item"), item);
+    p = ecs_get_id(world, item, position);
+    test_assert(p != NULL);
+    test_int(p->x, 20);
+
     const EcsScript *s = ecs_get(world, script, EcsScript);
     test_assert(s != NULL);
     test_assert(s->error != NULL);
-    test_assert(s->script == NULL);
+    test_assert(s->script != NULL);
 
     ecs_fini(world);
 }

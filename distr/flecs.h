@@ -17668,6 +17668,7 @@ typedef struct EcsScript {
     /** Previous versions of the code, most recent last (vec<char*>). Updating
      * the code of the script appends the replaced code. See ecs_script_undo(). */
     ecs_vec_t undo;
+    ecs_script_t *last_good;
 } EcsScript;
 
 /** Maximum number of versions kept in the undo history of a script. */

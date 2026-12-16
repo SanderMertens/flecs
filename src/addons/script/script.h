@@ -191,8 +191,30 @@ void flecs_script_unresolved_ref_add(
     const char *name,
     flecs_script_unresolved_kind_t kind);
 
+int flecs_script_try_update(
+    ecs_world_t *world,
+    ecs_entity_t script,
+    const char *code);
+
 bool flecs_script_component_is_const(
     const ecs_script_component_t *stmt);
+
+void flecs_script_diff_begin(
+    ecs_script_impl_t *next,
+    ecs_script_impl_t *prev,
+    bool reset);
+
+void flecs_script_diff_end(
+    ecs_script_impl_t *next,
+    bool success);
+
+bool flecs_script_diff_write(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t src,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    const void *value,
+    const ecs_script_component_t *node);
 
 int flecs_script_update(
     ecs_world_t *world,

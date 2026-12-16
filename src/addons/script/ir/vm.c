@@ -871,6 +871,10 @@ static int flecs_ir_component_end(
     }
 
     flecs_ir_prof(EcsIrProfileComponentSet);
+    if (flecs_script_diff_write(v, src, id, ti, value, node)) {
+        flecs_script_track_component(v, desc->component_slot, id);
+        return 0;
+    }
     if (desc->needs_set || (!desc->ti && ti->hooks.on_replace)) {
         ecs_set_id(v->world, src, id, flecs_itosize(ti->size), value);
     } else {

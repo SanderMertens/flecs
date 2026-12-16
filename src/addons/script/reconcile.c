@@ -1,0 +1,329 @@
+#include "flecs.h"
+
+#ifdef FLECS_SCRIPT
+#include "script.h"
+
+typedef struct flecs_script_output_t {
+    ecs_entity_t entity;
+    const ecs_script_node_t *node;
+    const ecs_script_entity_t *match;
+    char *name;
+    ecs_type_t type;
+    bool keep;
+} flecs_script_output_t;
+
+typedef struct flecs_script_write_t {
+    ecs_entity_t entity;
+    ecs_id_t id;
+    ecs_value_t before;
+} flecs_script_write_t;
+
+typedef struct flecs_script_diff_t {
+    ecs_script_impl_t *prev;
+    ecs_map_t index;
+    ecs_vec_t entities;
+    ecs_vec_t writes;
+    bool reset;
+} flecs_script_diff_t;
+
+static void flecs_script_outputs(
+    ecs_script_impl_t *impl,
+    ecs_vec_t *out)
+{
+    ecs_iter_t it = ecs_each_pair_t(impl->pub.world, EcsScript, impl->entity);
+    while (ecs_each_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            ecs_vec_append_t(NULL, out, flecs_script_output_t)[0] =
+                (flecs_script_output_t){.entity = it.entities[i]};
+        }
+    }
+}
+
+static flecs_script_output_t* flecs_script_output(
+    flecs_script_diff_t *diff,
+    ecs_entity_t entity)
+{
+    ecs_map_val_t *index = ecs_map_get(&diff->index, entity);
+    if (!index) {
+        return NULL;
+    }
+    return ecs_vec_get_t(&diff->entities, flecs_script_output_t, (int32_t)*index);
+}
+
+static void flecs_script_static_outputs(
+    flecs_script_diff_t *diff,
+    ecs_script_scope_t *scope)
+{
+    ecs_script_node_t **nodes = ecs_vec_first(&scope->stmts);
+    ecs_script_symbol_slot_t *slots = ecs_vec_first(&diff->prev->state.symbol_slots);
+    for (int32_t i = 0; i < ecs_vec_count(&scope->stmts); i ++) {
+        ecs_script_node_t *node = nodes[i];
+        int32_t symbol;
+        if (node->kind == EcsAstEntity) {
+            ecs_script_entity_t *n = (ecs_script_entity_t*)node;
+            if (n->is_type || !n->name || n->name_expr) {
+                continue;
+            }
+            symbol = n->symbol;
+            flecs_script_static_outputs(diff, n->scope);
+        } else if (node->kind == EcsAstExportMut && !diff->reset) {
+            symbol = ((ecs_script_var_node_t*)node)->symbol;
+        } else {
+            continue;
+        }
+        if (symbol >= 0 && symbol < ecs_vec_count(&diff->prev->state.symbol_slots)) {
+            flecs_script_output_t *out = flecs_script_output(
+                diff, slots[symbol].entity);
+            if (out) {
+                out->node = node;
+            }
+        }
+    }
+}
+
+static void flecs_script_match_outputs(
+    flecs_script_diff_t *diff,
+    ecs_script_scope_t *scope,
+    ecs_entity_t parent)
+{
+    ecs_world_t *world = diff->prev->pub.world;
+    ecs_script_node_t **nodes = ecs_vec_first(&scope->stmts);
+    for (int32_t i = 0; i < ecs_vec_count(&scope->stmts); i ++) {
+        if (nodes[i]->kind == EcsAstModule) {
+            parent = ecs_lookup(world, ((ecs_script_module_t*)nodes[i])->name);
+        } else if (nodes[i]->kind == EcsAstEntity) {
+            ecs_script_entity_t *n = (ecs_script_entity_t*)nodes[i];
+            if (!n->name || n->name_expr) {
+                continue;
+            }
+            ecs_entity_t e = ecs_lookup_path_w_sep(
+                world, parent, n->name, NULL, NULL, false);
+            if (!e) {
+                continue;
+            }
+            flecs_script_output_t *out = flecs_script_output(diff, e);
+            if (out) {
+                out->match = n;
+            }
+            flecs_script_match_outputs(diff, n->scope, e);
+        }
+    }
+}
+
+static bool flecs_script_is_prefab(
+    ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    const ecs_table_t *table = ecs_get_table(world, entity);
+    return table && (table->flags & EcsTableIsPrefab);
+}
+
+void flecs_script_diff_begin(
+    ecs_script_impl_t *next,
+    ecs_script_impl_t *prev,
+    bool reset)
+{
+    ecs_world_t *world = next->pub.world;
+    flecs_script_diff_t *diff = next->diff = ecs_os_calloc_t(flecs_script_diff_t);
+    diff->prev = prev;
+    diff->reset = reset;
+    ecs_map_init(&diff->index, NULL);
+    ecs_vec_init_t(NULL, &diff->entities, flecs_script_output_t, 0);
+    ecs_vec_init_t(NULL, &diff->writes, flecs_script_write_t, 0);
+    flecs_script_outputs(prev, &diff->entities);
+    flecs_script_output_t *outputs = ecs_vec_first(&diff->entities);
+    int32_t i, count = ecs_vec_count(&diff->entities);
+    for (i = 0; i < count; i ++) {
+        ecs_map_insert(&diff->index, outputs[i].entity, (ecs_map_val_t)i);
+    }
+    flecs_script_static_outputs(diff, prev->root);
+    flecs_script_match_outputs(diff, next->root, 0);
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t e = outputs[i].entity;
+        if (flecs_script_is_prefab(world, e)) {
+            flecs_tree_spawner_fini(world, e);
+        }
+    }
+    for (i = 0; i < count; i ++) {
+        flecs_script_output_t *out = &outputs[i];
+        ecs_entity_t e = out->entity;
+        ecs_entity_t tmpl = ecs_get_target(world, e, EcsScriptTemplate, 0);
+        if (tmpl && !ecs_has_pair(world, tmpl, ecs_id(EcsScript), prev->entity)) {
+            out->keep = true;
+            continue;
+        }
+        if (!out->node || !out->match)
+        {
+            const char *name = ecs_get_name(world, e);
+            if (name) {
+                out->name = ecs_os_strdup(name);
+                ecs_set_name(world, e, NULL);
+            }
+        } else {
+            const ecs_type_t *type = ecs_get_type(world, e);
+            out->type.count = type->count;
+            out->type.array = ecs_os_memdup(type->array, ECS_SIZEOF(ecs_id_t) * type->count);
+        }
+    }
+}
+
+bool flecs_script_diff_write(
+    ecs_script_eval_visitor_t *v,
+    ecs_entity_t src,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    const void *value,
+    const ecs_script_component_t *node)
+{
+    flecs_script_diff_t *diff = v->base.script->diff;
+    if (!diff || !ecs_owns_id(v->world, src, id)) {
+        return false;
+    }
+    const void *cur = ecs_get_id(v->world, src, id);
+    bool equal = ti->hooks.equals && !(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL)
+        ? flecs_type_info_equals(cur, value, ti)
+        : !ti->hooks.dtor && !ecs_os_memcmp(cur, value, ti->size);
+    if (equal && !ecs_has(v->world, ti->component, EcsScript) &&
+        flecs_script_component_is_const(node))
+    {
+        return true;
+    }
+    if (!(ti->hooks.flags & ECS_TYPE_HOOK_COPY_ILLEGAL)) {
+        flecs_script_write_t *write = ecs_vec_append_t(
+            NULL, &diff->writes, flecs_script_write_t);
+        *write = (flecs_script_write_t){.entity = src, .id = id};
+        ecs_value_set(v->world, &write->before, ti->component, cur);
+    }
+    return false;
+}
+
+static bool flecs_script_has_declaration(
+    ecs_script_impl_t *impl,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    ecs_vec_t *list = &impl->state.component_slots;
+    ecs_script_component_slot_t *slots = ecs_vec_first(list);
+    for (int32_t i = 0; i < ecs_vec_count(list); i ++) {
+        if (slots[i].component == id &&
+            flecs_script_state_component_src(
+                impl->pub.world, &impl->state, &slots[i]) == e)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void flecs_script_diff_commit(
+    ecs_script_impl_t *next,
+    flecs_script_diff_t *diff)
+{
+    ecs_world_t *world = next->pub.world;
+    ecs_vec_t *symbols = &next->state.symbol_slots;
+    ecs_script_symbol_slot_t *slots = ecs_vec_first(symbols);
+    for (int32_t i = 0; i < ecs_vec_count(symbols); i ++) {
+        flecs_script_output_t *out = flecs_script_output(diff, slots[i].entity);
+        if (out) {
+            out->keep = true;
+        }
+    }
+
+    ecs_script_impl_t *prev = diff->prev;
+    ecs_vec_t *list = &prev->state.component_slots;
+    ecs_script_component_slot_t *components = ecs_vec_first(list);
+    for (int32_t i = 0; i < ecs_vec_count(list); i ++) {
+        ecs_id_t id = components[i].component;
+        if (!id) {
+            continue;
+        }
+        ecs_entity_t e = flecs_script_state_component_src(
+            world, &prev->state, &components[i]);
+        flecs_script_output_t *out = flecs_script_output(diff, e);
+        if (e && (!out || out->keep) && ecs_is_alive(world, e) && ecs_owns_id(world, e, id) &&
+            !flecs_script_has_declaration(next, e, id))
+        {
+            ecs_remove_id(world, e, id);
+        }
+    }
+}
+
+static void flecs_script_restore_type(
+    ecs_world_t *world,
+    flecs_script_output_t *out)
+{
+    ecs_entity_t e = out->entity;
+    const ecs_type_t *cur = ecs_get_type(world, e);
+    for (int32_t i = cur->count - 1; i >= 0; i --) {
+        ecs_id_t id = cur->array[i];
+        int32_t j = 0;
+        while (j < out->type.count && out->type.array[j] != id) {
+            j ++;
+        }
+        if (j == out->type.count && ecs_owns_id(world, e, id)) {
+            ecs_remove_id(world, e, id);
+        }
+    }
+}
+
+void flecs_script_diff_end(
+    ecs_script_impl_t *next,
+    bool success)
+{
+    ecs_world_t *world = next->pub.world;
+    flecs_script_diff_t *diff = next->diff;
+    next->diff = NULL;
+    flecs_script_write_t *writes = ecs_vec_first(&diff->writes);
+    for (int32_t i = ecs_vec_count(&diff->writes) - 1; i >= 0; i --) {
+        flecs_script_write_t *w = &writes[i];
+        const ecs_type_info_t *ti = ecs_get_type_info(world, w->id);
+        if (!success && ti && ecs_is_alive(world, w->entity)) {
+            ecs_set_id(world, w->entity, w->id,
+                flecs_itosize(ti->size), w->before.ptr);
+        }
+        ecs_value_fini(world, &w->before);
+    }
+    if (success) {
+        if (!ecs_vec_count(&next->root->stmts)) {
+            ecs_script_clear(world, next->entity, 0);
+        } else {
+            flecs_script_diff_commit(next, diff);
+        }
+    } else if (ecs_is_alive(world, next->entity)) {
+        ecs_vec_t current;
+        ecs_vec_init_t(NULL, &current, flecs_script_output_t, 0);
+        flecs_script_outputs(next, &current);
+        flecs_script_output_t *outputs = ecs_vec_first(&current);
+        for (int32_t i = 0; i < ecs_vec_count(&current); i ++) {
+            ecs_entity_t e = outputs[i].entity;
+            if (!flecs_script_output(diff, e) && ecs_is_alive(world, e)) {
+                ecs_delete(world, e);
+            }
+        }
+        ecs_vec_fini_t(NULL, &current, flecs_script_output_t);
+    }
+    flecs_script_output_t *outputs = ecs_vec_first(&diff->entities);
+    for (int32_t i = ecs_vec_count(&diff->entities) - 1; i >= 0; i --) {
+        flecs_script_output_t *out = &outputs[i];
+        ecs_entity_t e = out->entity;
+        if (ecs_is_alive(world, e)) {
+            if (success) {
+                if (!out->keep) {
+                    ecs_delete(world, e);
+                }
+            } else if (out->name) {
+                ecs_set_name(world, e, out->name);
+            } else if (out->type.array) {
+                flecs_script_restore_type(world, out);
+            }
+        }
+        ecs_os_free(out->name);
+        ecs_os_free(out->type.array);
+    }
+    ecs_vec_fini_t(NULL, &diff->entities, flecs_script_output_t);
+    ecs_vec_fini_t(NULL, &diff->writes, flecs_script_write_t);
+    ecs_map_fini(&diff->index);
+    ecs_os_free(diff);
+}
+
+#endif
