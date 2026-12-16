@@ -199,7 +199,7 @@ static void flecs_command_move(
     }
 
     if (argc == 2) {
-        flecs_command_err(ctx, "move expects both x and y");
+        flecs_command_err(ctx, "input.move expects both x and y");
         return;
     }
 

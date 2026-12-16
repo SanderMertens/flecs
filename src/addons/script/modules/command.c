@@ -1608,12 +1608,19 @@ void FlecsScriptShellImport(
     flecs_command_register_types(world);
     flecs_command_core_import(world,
         flecs_command_path_init(world, "commands.core"));
+    ecs_entity_t commands = flecs_command_path_init(world, "commands");
 #ifdef FLECS_SCRIPT_INPUT
-    flecs_command_input_import(world,
-        flecs_command_path_init(world, "commands.input"));
+    ecs_entity_t input = ecs_entity(world, {
+        .parent = commands, .name = "input"
+    });
+    ecs_add_id(world, input, EcsModule);
+    flecs_command_input_import(world, input);
 #endif
-    flecs_command_script_import(world,
-        flecs_command_path_init(world, "commands.script"));
+    ecs_entity_t script = ecs_entity(world, {
+        .parent = commands, .name = "script"
+    });
+    ecs_add_id(world, script, EcsModule);
+    flecs_command_script_import(world, script);
 
     ecs_singleton_add(world, EcsCommandState);
 }

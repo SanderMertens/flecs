@@ -4993,6 +4993,7 @@ void Command_call_from_script(void);
 void Command_shell_singleton(void);
 void Command_custom_command_path(void);
 void Command_command_path_order(void);
+void Command_help_command_modules(void);
 void Command_help_custom_command_path(void);
 void Command_nested_command(void);
 void Command_nested_command_unknown(void);
@@ -25109,6 +25110,10 @@ bake_test_case Command_testcases[] = {
         Command_command_path_order
     },
     {
+        "help_command_modules",
+        Command_help_command_modules
+    },
+    {
         "help_custom_command_path",
         Command_help_custom_command_path
     },
@@ -27350,7 +27355,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        209,
+        210,
         Command_testcases
     },
     {

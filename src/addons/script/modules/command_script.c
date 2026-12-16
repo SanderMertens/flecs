@@ -454,7 +454,7 @@ static void flecs_command_script_replace(
         flecs_command_err(ctx, "text '%s' not found in script", old);
     } else if (!all && occurrences > 1) {
         flecs_command_err(ctx, "text '%s' occurs %d times in script, it must "
-            "occur exactly once (use script_replace_all to replace all "
+            "occur exactly once (use script.replace_all to replace all "
             "occurrences)", old, occurrences);
     } else {
         ecs_script_update(world, script, 0, new_code ? new_code : "");
@@ -924,106 +924,106 @@ void flecs_command_script_import(
         world, ecs_id(ecs_shell_script_error_t));
 
     flecs_command_desc_t commands[] = {
-        { "scripts", flecs_command_scripts, script_info_vec,
+        { "list", flecs_command_scripts, script_info_vec,
             "Scripts in descendants", {
             { "scope", entity_t, true,
                 "Scope to search (default: session scope)" }}, .reactive = true },
-        { "script_read", flecs_command_script_read, line_vec,
+        { "read", flecs_command_script_read, line_vec,
             "Read the code of a script", {
             { "script", entity_t, false, "Script" }}, .reactive = true },
-        { "script_grep", flecs_command_script_grep, script_match_vec,
+        { "grep", flecs_command_script_grep, script_match_vec,
             "Find lines in script code", {
             { "text", string_t, false, "Text to find" },
             { "script", entity_t, true,
                 "Script (default: scripts in session scope)" }}, .reactive = true },
-        { "script_where", flecs_command_script_where,
+        { "where", flecs_command_script_where,
             ecs_id(ecs_shell_script_location_t),
             "Script statement that declares an entity", {
             { "entity", entity_t, false, "Entity" }}, .reactive = true },
-        { "script_errors", flecs_command_script_errors, script_error_vec,
+        { "errors", flecs_command_script_errors, script_error_vec,
             "Scripts with errors", .reactive = true },
-        { "script_replace", flecs_command_script_replace, line_vec,
+        { "replace", flecs_command_script_replace, line_vec,
             "Replace text in script, returns the changed lines", {
             { "script", entity_t, false, "Script" },
             { "old", string_t, false,
                 "Text to replace, must occur exactly once" },
             { "new", string_t, false, "Replacement text" }}},
-        { "script_replace_all", flecs_command_script_replace, line_vec,
+        { "replace_all", flecs_command_script_replace, line_vec,
             "Replace all occurrences of text in script, returns the changed "
             "lines", {
             { "script", entity_t, false, "Script" },
             { "old", string_t, false, "Text to replace" },
             { "new", string_t, false, "Replacement text" }}, (void*)1 },
-        { "script_write", flecs_command_script_write, entity_t,
+        { "write", flecs_command_script_write, entity_t,
             "Replace the code of a script, creates the script if it doesn't "
             "exist", {
             { "script", string_t, false, "Script name" },
             { "code", string_t, false, "Script code" }}},
-        { "script_patch", flecs_command_script_patch, line_vec,
+        { "patch", flecs_command_script_patch, line_vec,
             "Apply patch to script, returns the lines of the patched hunks", {
             { "script", entity_t, false, "Script" },
             { "patch", string_t, false,
                 "Unified diff, '@@ <anchor>' lines may be used instead of line "
                 "numbers" }}},
-        { "script_get", flecs_command_script_get,
+        { "get", flecs_command_script_get,
             ecs_id(ecs_shell_script_value_t), "Read a component expression", {
             { "entity", entity_t, false, "Entity, $ for singleton" },
             { "component", id_t, false, "Component" },
             { "member", string_t, true, "Member path" }}, .reactive = true },
-        { "script_set_member", flecs_command_script_set,
+        { "set_member", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t), "Edit a component member", {
             { "entity", entity_t, false, "Entity, $ for singleton" },
             { "component", id_t, false, "Component" },
             { "member", string_t, false, "Member path" },
             { "value", string_t, false, "Value" }}},
-        { "script_insert", flecs_command_script_insert, ecs_id(ecs_i32_t),
+        { "insert", flecs_command_script_insert, ecs_id(ecs_i32_t),
             "Insert statements into a script or entity", {
             { "entity", entity_t, false, "Script or entity" },
             { "code", string_t, false, "Statements" }}},
-        { "script_rename", flecs_command_script_insert, ecs_id(ecs_i32_t),
+        { "rename", flecs_command_script_insert, ecs_id(ecs_i32_t),
             "Rename an entity declaration", {
             { "entity", entity_t, false, "Entity" },
             { "name", string_t, false, "New name" }}, (void*)1 },
-        { "script_check", flecs_command_script_check, string_t,
+        { "check", flecs_command_script_check, string_t,
             "Check script syntax", {
             { "script", entity_t, false, "Script" },
             { "code", string_t, false, "Code" }}},
-        { "script_clear", flecs_command_script_clear, 0,
+        { "clear", flecs_command_script_clear, 0,
             "Clear entities created by a script", {
             { "script", entity_t, false, "Script" }}},
-        { "script_reset", flecs_command_script_clear, 0,
+        { "reset", flecs_command_script_clear, 0,
             "Recreate entities from the current script code", {
             { "script", entity_t, false, "Script" }}, (void*)1 },
-        { "script_disk_changed", flecs_command_script_disk_changed,
+        { "disk_changed", flecs_command_script_disk_changed,
             ecs_id(ecs_bool_t), "Check for external changes to a file", {
             { "script", entity_t, false, "Script" }}},
-        { "script_set", flecs_command_script_set,
+        { "set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
             { "entity", entity_t, false, "Entity, $ for singleton" },
             { "component", id_t, false, "Component" },
             { "value", string_t, false, "Value" }}},
-        { "script_remove", flecs_command_script_remove, 0,
+        { "remove", flecs_command_script_remove, 0,
             "Remove component from the script that declares the entity", {
             { "entity", entity_t, false, "Entity, $ for singleton" },
             { "component", id_t, false, "Component" }}},
-        { "script_delete", flecs_command_script_remove, 0,
+        { "delete", flecs_command_script_remove, 0,
             "Delete entity from the script that declares it", {
             { "entity", entity_t, false, "Entity" }}, (void*)1 },
-        { "script_sync", flecs_command_script_sync, ecs_id(ecs_bool_t),
+        { "sync", flecs_command_script_sync, ecs_id(ecs_bool_t),
             "Update script code with the current component values", {
             { "script", entity_t, false, "Script" }}},
-        { "script_diff", flecs_command_script_diff, string_t,
+        { "diff", flecs_command_script_diff, string_t,
             "Changes since the script was loaded or saved", {
             { "script", entity_t, false, "Script" }}, .reactive = true },
-        { "script_save", flecs_command_script_save, 0, "Save script to file", {
+        { "save", flecs_command_script_save, 0, "Save script to file", {
             { "script", entity_t, false, "Script" },
             { "filename", string_t, true,
                 "File to save to (default: script file)" }}},
-        { "script_reload", flecs_command_script_reload, 0,
+        { "reload", flecs_command_script_reload, 0,
             "Reload script from file", {
             { "script", entity_t, false, "Script" }}},
-        { "script_undo", flecs_command_script_undo, 0,
+        { "undo", flecs_command_script_undo, 0,
             "Undo the last change to the script code", {
             { "script", entity_t, false, "Script" }}},
     };

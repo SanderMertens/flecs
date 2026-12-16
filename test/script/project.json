@@ -5147,6 +5147,7 @@
                 "shell_singleton",
                 "custom_command_path",
                 "command_path_order",
+                "help_command_modules",
                 "help_custom_command_path",
                 "nested_command",
                 "nested_command_unknown",

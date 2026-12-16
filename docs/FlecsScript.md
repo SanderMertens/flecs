@@ -1533,7 +1533,7 @@ ecs_shell_result_t result = ecs_shell_run(world, session, "ls");
 ecs_shell_result_fini(world, &result);
 ```
 
-The following table lists the most commonly used builtin commands. Run `help` to get the full list, or `help <command>` for its parameters:
+The [shell command reference](script-commands.html) lists all built-in commands with examples. The following table covers common commands. Run `help` to get the full list, `help script` or `help input` for a module, or `help <command>` for its parameters:
 
 | **Command**       | **Description**                                                  |
 |-------------------|------------------------------------------------------------------|
@@ -1549,14 +1549,14 @@ The following table lists the most commonly used builtin commands. Run `help` to
 | `eval`            | Evaluate an expression                                           |
 | `schema`          | Show a type as script code                                       |
 | `man`             | Show the documentation of an entity                              |
-| `scripts`         | List scripts                                                     |
-| `script_read`     | Show the code of a script                                        |
-| `script_write`    | Replace the code of a script                                     |
-| `script_replace`, `script_patch` | Edit the code of a script                         |
-| `script_errors`   | List scripts with errors                                         |
-| `script_diff`     | Show changes since a script was loaded or saved                  |
-| `script_save`, `script_reload`, `script_undo` | Save, reload or undo changes to a script |
-| `click`, `key`, `type` | Simulate input events (see [Input](#input))                 |
+| `script.list`     | List scripts                                                     |
+| `script.read`     | Show the code of a script                                        |
+| `script.write`    | Replace the code of a script                                     |
+| `script.replace`, `script.patch` | Edit the code of a script                         |
+| `script.errors`   | List scripts with errors                                         |
+| `script.diff`     | Show changes since a script was loaded or saved                  |
+| `script.save`, `script.reload`, `script.undo` | Save, reload or undo changes to a script |
+| `input.click`, `input.key`, `input.type` | Simulate input events (see [Input](#input)) |
 
 Commands are regular script functions. The builtin commands live in the `flecs.script.shell.commands` namespace. Applications can add their own commands by creating functions in a scope and adding that scope to the `command_paths` member of the `EcsScriptShell` singleton.
 

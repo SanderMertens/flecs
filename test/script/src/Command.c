@@ -614,7 +614,7 @@ void Command_quoted_arg_w_escape(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_write s \"a {}\\nb { \\\"c\\\" {} }\"");
+        "script.write s \"a {}\\nb { \\\"c\\\" {} }\"");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_entity_t s = *(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     ecs_shell_result_fini(world, &r);
@@ -634,7 +634,7 @@ void Command_backtick_arg(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_write s ```a {}\n\"b\" {} // \\n```");
+        "script.write s ```a {}\n\"b\" {} // \\n```");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_entity_t s = *(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     ecs_shell_result_fini(world, &r);
@@ -2403,7 +2403,7 @@ void Command_scripts(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "scripts");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.list");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(ecs_vec_count(ecs_vec_first_t(&r.results, ecs_value_t)->ptr), 2);
     ecs_shell_script_info_t *info = ecs_vec_first(ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
@@ -2433,7 +2433,7 @@ void Command_scripts_unsaved(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "scripts");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.list");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(ecs_vec_count(ecs_vec_first_t(&r.results, ecs_value_t)->ptr), 1);
     ecs_shell_script_info_t *info = ecs_vec_first(ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
@@ -2454,7 +2454,7 @@ void Command_script_read(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_read s");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.read s");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[{line: 1, text: \"e \\{}\"}, {line: 2, text: \"\"}, "
@@ -2472,7 +2472,7 @@ void Command_script_read_not_a_script(void) {
     ecs_entity(world, { .name = "e" });
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_read e");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.read e");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0], "'e' is not a script");
@@ -2497,7 +2497,7 @@ void Command_script_grep(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_grep foo a");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.grep foo a");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[{script: a, line: 1, text: \"foo \\{}\"}, "
@@ -2505,7 +2505,7 @@ void Command_script_grep(void) {
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_grep foo");
+    r = ecs_shell_run(world, session, "script.grep foo");
     test_int(ecs_vec_count(&r.errors), 0);
     str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[{script: a, line: 1, text: \"foo \\{}\"}, "
@@ -2534,7 +2534,7 @@ void Command_script_where(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_where parent.child");
+        "script.where parent.child");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_location_t *loc = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(loc->script, s);
@@ -2554,7 +2554,7 @@ void Command_script_where_not_declared(void) {
     ecs_entity(world, { .name = "e" });
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_where e");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.where e");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
@@ -2582,7 +2582,7 @@ void Command_script_errors(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_errors");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.errors");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(ecs_vec_count(ecs_vec_first_t(&r.results, ecs_value_t)->ptr), 1);
     ecs_shell_script_error_t *err = ecs_vec_first(ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
@@ -2605,7 +2605,7 @@ void Command_script_replace(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s \"b {}\" \"d {}\\ne {}\"");
+        "script.replace s \"b {}\" \"d {}\\ne {}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[{line: 2, text: \"d \\{}\"}, {line: 3, text: \"e \\{}\"}]");
@@ -2632,7 +2632,7 @@ void Command_script_replace_not_found(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s foo bar");
+        "script.replace s foo bar");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
@@ -2656,12 +2656,12 @@ void Command_script_replace_multiple(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s a c");
+        "script.replace s a c");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "text 'a' occurs 2 times in script, it must occur exactly once "
-        "(use script_replace_all to replace all occurrences)");
+        "(use script.replace_all to replace all occurrences)");
     ecs_shell_result_fini(world, &r);
 
     test_str(ecs_get(world, s, EcsScript)->code, "a {}\nab {}");
@@ -2681,7 +2681,7 @@ void Command_script_replace_all(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace_all s a x");
+        "script.replace_all s a x");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[{line: 1, text: \"x \\{}\"}, {line: 3, text: \"xb \\{}\"}]");
@@ -2701,14 +2701,14 @@ void Command_script_write(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_write s \"a {}\"");
+        "script.write s \"a {}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_entity_t s = *(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(s, ecs_lookup(world, "s"));
     ecs_shell_result_fini(world, &r);
     test_assert(ecs_lookup(world, "a") != 0);
 
-    r = ecs_shell_run(world, session, "script_write s \"b {}\"");
+    r = ecs_shell_run(world, session, "script.write s \"b {}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(*(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, s);
     ecs_shell_result_fini(world, &r);
@@ -2728,7 +2728,7 @@ void Command_script_write_in_scope(void) {
         &(ecs_shell_session_desc_t){ .scope = parent });
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_write s \"a {}\"");
+        "script.write s \"a {}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(*(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, ecs_lookup(world, "parent.s"));
     ecs_shell_result_fini(world, &r);
@@ -2753,7 +2753,7 @@ void Command_script_patch(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@ -1,3 +1,3 @@"
         LINE " a {}"
         LINE "-b {}"
@@ -2798,7 +2798,7 @@ void Command_script_patch_anchor(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@ b {"
         LINE "-  x {}"
         LINE "+  y {}"
@@ -2839,7 +2839,7 @@ void Command_script_patch_insert_after_anchor(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@ a {"
         LINE "+  b {}"
         LINE "```");
@@ -2873,7 +2873,7 @@ void Command_script_patch_multiple_hunks(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@"
         LINE "-a {}"
         LINE "+x {}"
@@ -2913,7 +2913,7 @@ void Command_script_patch_no_match(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@"
         LINE " b {}"
         LINE "-c  {}"
@@ -2954,7 +2954,7 @@ void Command_script_patch_ambiguous(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@"
         LINE "-  x {}"
         LINE "+  y {}"
@@ -2984,7 +2984,7 @@ void Command_script_patch_all_or_nothing(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@"
         LINE "-a {}"
         LINE "+x {}"
@@ -3015,7 +3015,7 @@ void Command_script_patch_anchor_not_found(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_patch s ```"
+        "script.patch s ```"
         HEAD "@@ foo"
         LINE "+b {}"
         LINE "```");
@@ -3040,7 +3040,7 @@ void Command_script_edit_reload_error(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s \"a {}\" \"a { Foo }\"");
+        "script.replace s \"a {}\" \"a { Foo }\"");
     test_assert(ecs_vec_first_t(&r.results, ecs_value_t)->type != 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[{line: 1, text: \"a \\{ Foo }\"}]");
@@ -3072,7 +3072,7 @@ void Command_script_set(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set e Position {y: 20}");
+        "script.set e Position {y: 20}");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "{line: 3, text: \"  Position: \\{1, 20}\"}");
@@ -3116,7 +3116,7 @@ void Command_script_set_edit_width(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set e Line {start: {x: 10, y: 20}, stop: {x: 30, y: 40}}");
+        "script.set e Line {start: {x: 10, y: 20}, stop: {x: 30, y: 40}}");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3124,7 +3124,7 @@ void Command_script_set_edit_width(void) {
     ecs_singleton_modified(world, EcsScriptShell);
 
     r = ecs_shell_run(world, session,
-        "script_set f Line {start: {x: 10, y: 20}, stop: {x: 30, y: 40}}");
+        "script.set f Line {start: {x: 10, y: 20}, stop: {x: 30, y: 40}}");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3154,7 +3154,7 @@ void Command_script_set_not_declared(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set e Position {1, 2}");
+        "script.set e Position {1, 2}");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
@@ -3181,7 +3181,7 @@ void Command_script_remove(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_remove e Tag");
+        "script.remove e Tag");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     ecs_shell_result_fini(world, &r);
@@ -3214,7 +3214,7 @@ void Command_script_remove_zero_component(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_remove e 0");
+        "script.remove e 0");
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "invalid component '#0': components cannot be 0 (is the component "
@@ -3248,7 +3248,7 @@ void Command_script_delete(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_delete a");
+        "script.delete a");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     ecs_shell_result_fini(world, &r);
@@ -3277,7 +3277,7 @@ void Command_script_sync(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_sync s");
+        "script.sync s");
     test_int(ecs_vec_count(&r.errors), 0);
     test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
     ecs_shell_result_fini(world, &r);
@@ -3285,7 +3285,7 @@ void Command_script_sync(void) {
     r = ecs_shell_run(world, session, "set e Position {x: 5}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_sync s");
+    r = ecs_shell_run(world, session, "script.sync s");
     test_int(ecs_vec_count(&r.errors), 0);
     test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, true);
     ecs_shell_result_fini(world, &r);
@@ -3322,7 +3322,7 @@ void Command_script_diff(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_diff s");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.diff s");
     test_int(ecs_vec_count(&r.errors), 0);
     test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, "");
     ecs_shell_result_fini(world, &r);
@@ -3341,7 +3341,7 @@ void Command_script_diff(void) {
         LINE "k {}"
         LINE);
 
-    r = ecs_shell_run(world, session, "script_diff s");
+    r = ecs_shell_run(world, session, "script.diff s");
     test_int(ecs_vec_count(&r.errors), 0);
     test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr,
         HEAD "@@ -1,5 +1,5 @@"
@@ -3394,9 +3394,9 @@ void Command_script_diff_patch_roundtrip(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_diff script_a");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.diff script_a");
     test_int(ecs_vec_count(&r.errors), 0);
-    char *cmd = flecs_asprintf("script_patch script_b ```%s```",
+    char *cmd = flecs_asprintf("script.patch script_b ```%s```",
         *(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     ecs_shell_result_fini(world, &r);
 
@@ -3427,23 +3427,23 @@ void Command_script_save(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s a b");
+        "script.replace s a b");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "scripts");
+    r = ecs_shell_run(world, session, "script.list");
     test_bool(((ecs_shell_script_info_t*)
         ecs_vec_first(ecs_vec_first_t(&r.results, ecs_value_t)->ptr))->unsaved, true);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_save s");
+    r = ecs_shell_run(world, session, "script.save s");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
     test_str(command_files[0].content, "b {}\n");
     test_str(ecs_get(world, s, EcsScript)->saved_code, "b {}\n");
 
-    r = ecs_shell_run(world, session, "scripts");
+    r = ecs_shell_run(world, session, "script.list");
     test_bool(((ecs_shell_script_info_t*)
         ecs_vec_first(ecs_vec_first_t(&r.results, ecs_value_t)->ptr))->unsaved, false);
     ecs_shell_result_fini(world, &r);
@@ -3469,11 +3469,11 @@ void Command_script_save_conflict(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s a b");
+        "script.replace s a b");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_save s");
+    r = ecs_shell_run(world, session, "script.save s");
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "file 's.flecs' changed on disk since it was loaded or saved, "
@@ -3507,27 +3507,27 @@ void Command_script_disk_changed(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_disk_changed s");
+        "script.disk_changed s");
     test_int(ecs_vec_count(&r.errors), 0);
     test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_replace s a b");
+    r = ecs_shell_run(world, session, "script.replace s a b");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_disk_changed s");
+    r = ecs_shell_run(world, session, "script.disk_changed s");
     test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
     ecs_shell_result_fini(world, &r);
 
     strcpy(command_files[0].content, "c {}\n");
 
-    r = ecs_shell_run(world, session, "script_disk_changed s");
+    r = ecs_shell_run(world, session, "script.disk_changed s");
     test_int(ecs_vec_count(&r.errors), 0);
     test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, true);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_disk_changed t");
+    r = ecs_shell_run(world, session, "script.disk_changed t");
     test_int(ecs_vec_count(&r.errors), 0);
     test_bool(*(bool*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, false);
     ecs_shell_result_fini(world, &r);
@@ -3546,13 +3546,13 @@ void Command_script_save_as(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_save s");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.save s");
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "script 's' has no filename");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_save s out.flecs");
+    r = ecs_shell_run(world, session, "script.save s out.flecs");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3581,7 +3581,7 @@ void Command_script_reload(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_reload s");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.reload s");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3606,7 +3606,7 @@ void Command_script_clear(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_clear s");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.clear s");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3636,7 +3636,7 @@ void Command_script_reset(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_reset s");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.reset s");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3663,12 +3663,12 @@ void Command_script_check(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_check s \"b {}\"");
+        "script.check s \"b {}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, "");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_check s \"b {\"");
+    r = ecs_shell_run(world, session, "script.check s \"b {\"");
     test_int(ecs_vec_count(&r.errors), 0);
     char *error = *(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_assert(error != NULL);
@@ -3695,25 +3695,25 @@ void Command_script_undo(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_replace s a b");
+        "script.replace s a b");
     ecs_shell_result_fini(world, &r);
-    r = ecs_shell_run(world, session, "script_replace s b c");
+    r = ecs_shell_run(world, session, "script.replace s b c");
     ecs_shell_result_fini(world, &r);
     test_str(ecs_get(world, s, EcsScript)->code, "c {}");
 
-    r = ecs_shell_run(world, session, "script_undo s");
+    r = ecs_shell_run(world, session, "script.undo s");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
     test_str(ecs_get(world, s, EcsScript)->code, "b {}");
     test_assert(ecs_lookup(world, "b") != 0);
     test_assert(ecs_lookup(world, "c") == 0);
 
-    r = ecs_shell_run(world, session, "script_undo s");
+    r = ecs_shell_run(world, session, "script.undo s");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
     test_str(ecs_get(world, s, EcsScript)->code, "a {}");
 
-    r = ecs_shell_run(world, session, "script_undo s");
+    r = ecs_shell_run(world, session, "script.undo s");
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "undo history of script is empty");
@@ -3730,18 +3730,18 @@ void Command_focus_blur(void) {
     ecs_entity_t e = ecs_entity(world, { .name = "e" });
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "focus");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.focus");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(*(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, 0);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "focus e");
+    r = ecs_shell_run(world, session, "input.focus e");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(*(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, e);
     ecs_shell_result_fini(world, &r);
     test_uint(ecs_script_get_focus(world), e);
 
-    r = ecs_shell_run(world, session, "blur");
+    r = ecs_shell_run(world, session, "input.blur");
     test_int(ecs_vec_count(&r.errors), 0);
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     ecs_shell_result_fini(world, &r);
@@ -3779,7 +3779,7 @@ void Command_click(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "click w");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.click w");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "{resolved: 1, stopped: false}");
@@ -3790,7 +3790,7 @@ void Command_click(void) {
     test_int(v[0], 1);
     test_int(v[1], 0);
 
-    r = ecs_shell_run(world, session, "click w ctrl+right");
+    r = ecs_shell_run(world, session, "input.click w ctrl+right");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3825,7 +3825,7 @@ void Command_press_release(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "press w");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.press w");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(((ecs_script_event_result_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr)->resolved, 1);
     ecs_shell_result_fini(world, &r);
@@ -3834,7 +3834,7 @@ void Command_press_release(void) {
     test_int(v[0], 1);
     test_int(v[1], 0);
 
-    r = ecs_shell_run(world, session, "pointer");
+    r = ecs_shell_run(world, session, "input.pointer");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_pointer_state_t *ps = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(ps->pressed, w);
@@ -3842,7 +3842,7 @@ void Command_press_release(void) {
     test_uint(ps->event.buttons, 1);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "release");
+    r = ecs_shell_run(world, session, "input.release");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3850,7 +3850,7 @@ void Command_press_release(void) {
     test_int(v[0], 1);
     test_int(v[1], 1);
 
-    r = ecs_shell_run(world, session, "pointer");
+    r = ecs_shell_run(world, session, "input.pointer");
     test_int(ecs_vec_count(&r.errors), 0);
     ps = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(ps->pressed, 0);
@@ -3888,7 +3888,7 @@ void Command_move_drag(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "move w 1 2");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.move w 1 2");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3896,7 +3896,7 @@ void Command_move_drag(void) {
     test_int(v->moves, 1);
     test_int(v->drags, 0);
 
-    r = ecs_shell_run(world, session, "move_by 3 4");
+    r = ecs_shell_run(world, session, "input.move_by 3 4");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3904,18 +3904,18 @@ void Command_move_drag(void) {
     test_int(v->moves, 2);
     test_int(v->drags, 0);
 
-    r = ecs_shell_run(world, session, "pointer");
+    r = ecs_shell_run(world, session, "input.pointer");
     ecs_shell_pointer_state_t *ps = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_flt(ps->event.local_x, 4);
     test_flt(ps->event.local_y, 6);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "press w");
+    r = ecs_shell_run(world, session, "input.press w");
     ecs_shell_result_fini(world, &r);
     v = ecs_get_id(world, w, mut);
     test_int(v->drags, 1);
 
-    r = ecs_shell_run(world, session, "move_by 5 0");
+    r = ecs_shell_run(world, session, "input.move_by 5 0");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3924,10 +3924,10 @@ void Command_move_drag(void) {
     test_int(v->drags, 2);
     test_flt(v->dx, 5);
 
-    r = ecs_shell_run(world, session, "release");
+    r = ecs_shell_run(world, session, "input.release");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "drag w 10 0");
+    r = ecs_shell_run(world, session, "input.drag w 10 0");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3935,7 +3935,7 @@ void Command_move_drag(void) {
     test_int(v->drags, 4);
     test_flt(v->dx, 15);
 
-    r = ecs_shell_run(world, session, "pointer");
+    r = ecs_shell_run(world, session, "input.pointer");
     ps = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(ps->event.buttons, 0);
     ecs_shell_result_fini(world, &r);
@@ -3954,7 +3954,7 @@ void Command_move_to_screen(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "move e 1 2");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.move e 1 2");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -3997,10 +3997,10 @@ void Command_key(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "focus w");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.focus w");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "key a");
+    r = ecs_shell_run(world, session, "input.key a");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(((ecs_script_event_result_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr)->resolved, 2);
     ecs_shell_result_fini(world, &r);
@@ -4010,7 +4010,7 @@ void Command_key(void) {
     test_int(v->ups, 1);
     test_bool(v->ctrl, false);
 
-    r = ecs_shell_run(world, session, "key_down ctrl+a");
+    r = ecs_shell_run(world, session, "input.key_down ctrl+a");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -4019,7 +4019,7 @@ void Command_key(void) {
     test_int(v->ups, 1);
     test_bool(v->ctrl, true);
 
-    r = ecs_shell_run(world, session, "key_up ctrl+a");
+    r = ecs_shell_run(world, session, "input.key_up ctrl+a");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -4027,7 +4027,7 @@ void Command_key(void) {
     test_int(v->downs, 2);
     test_int(v->ups, 2);
 
-    r = ecs_shell_run(world, session, "type \"abc\"");
+    r = ecs_shell_run(world, session, "input.type \"abc\"");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(((ecs_script_event_result_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr)->resolved, 6);
     ecs_shell_result_fini(world, &r);
@@ -4064,10 +4064,10 @@ void Command_key_plus(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "focus w");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.focus w");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "key_down shift++");
+    r = ecs_shell_run(world, session, "input.key_down shift++");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -4085,14 +4085,14 @@ void Command_invalid_button(void) {
     ecs_entity(world, { .name = "e" });
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "click e up");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.click e up");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "invalid button 'up', expected left, middle or right");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "click e foo+left");
+    r = ecs_shell_run(world, session, "input.click e foo+left");
     test_uint(ecs_vec_first_t(&r.results, ecs_value_t)->type, 0);
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
@@ -4128,7 +4128,7 @@ void Command_mouse_keyboard_event(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "mouse_event {target: w, buttons: 1, local_x: 5}");
+        "input.mouse_event {target: w, buttons: 1, local_x: 5}");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(((ecs_script_event_result_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr)->resolved, 1);
     ecs_shell_result_fini(world, &r);
@@ -4138,7 +4138,7 @@ void Command_mouse_keyboard_event(void) {
     test_uint(ecs_script_get_focus(world), w);
 
     r = ecs_shell_run(world, session,
-        "keyboard_event {key: \"x\", down: true}");
+        "input.keyboard_event {key: \"x\", down: true}");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(((ecs_script_event_result_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr)->resolved, 1);
     ecs_shell_result_fini(world, &r);
@@ -4168,14 +4168,14 @@ void Command_listeners(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "listeners w");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "input.listeners w");
     test_int(ecs_vec_count(&r.errors), 0);
     char *str = ecs_ptr_to_expr(world, ecs_vec_first_t(&r.results, ecs_value_t)->type, ecs_vec_first_t(&r.results, ecs_value_t)->ptr);
     test_str(str, "[\"click\", \"key_down\"]");
     ecs_os_free(str);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "listeners other");
+    r = ecs_shell_run(world, session, "input.listeners other");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(ecs_vec_count(ecs_vec_first_t(&r.results, ecs_value_t)->ptr), 0);
     ecs_shell_result_fini(world, &r);
@@ -4213,19 +4213,17 @@ void Command_shell_singleton(void) {
 
     const EcsScriptShell *shell = ecs_singleton_get(world, EcsScriptShell);
     test_assert(shell != NULL);
-    test_int(ecs_vec_count(&shell->command_paths), 3);
+    test_int(ecs_vec_count(&shell->command_paths), 2);
 
     ecs_entity_t *paths = ecs_vec_first(&shell->command_paths);
     test_uint(paths[0], ecs_lookup(world, "flecs.script.shell.commands.core"));
-    test_uint(paths[1], ecs_lookup(world, "flecs.script.shell.commands.input"));
-    test_uint(paths[2], ecs_lookup(world, "flecs.script.shell.commands.script"));
+    test_uint(paths[1], ecs_lookup(world, "flecs.script.shell.commands"));
     test_assert(paths[0] != 0);
     test_assert(paths[1] != 0);
-    test_assert(paths[2] != 0);
 
     test_assert(ecs_lookup(world, "flecs.script.shell.commands.core.ls") != 0);
     test_assert(ecs_lookup(world, "flecs.script.shell.commands.input.click") != 0);
-    test_assert(ecs_lookup(world, "flecs.script.shell.commands.script.scripts") != 0);
+    test_assert(ecs_lookup(world, "flecs.script.shell.commands.script.list") != 0);
     test_assert(ecs_lookup(world, "flecs.script.shell.commands.core.click") == 0);
     test_assert(ecs_lookup(world, "flecs.script.shell.commands.core.scripts") == 0);
 
@@ -4332,6 +4330,34 @@ void Command_command_path_order(void) {
     ecs_fini(world);
 }
 
+void Command_help_command_modules(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "help script; help input; help script.write");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_int(ecs_vec_count(&r.results), 3);
+
+    ecs_value_t *results = ecs_vec_first(&r.results);
+    const char *prefixes[] = { "script.", "input." };
+    for (int i = 0; i < 2; i ++) {
+        ecs_vec_t *infos = results[i].ptr;
+        ecs_shell_info_t *info = ecs_vec_first(infos);
+        test_assert(ecs_vec_count(infos) > 0);
+        for (int j = 0; j < ecs_vec_count(infos); j ++) {
+            test_assert(!strncmp(info[j].name, prefixes[i], strlen(prefixes[i])));
+        }
+    }
+
+    ecs_vec_t *infos = results[2].ptr;
+    test_int(ecs_vec_count(infos), 1);
+    test_str(ecs_vec_first_t(infos, ecs_shell_info_t)->name, "script.write");
+    ecs_shell_result_fini(world, &r);
+    ecs_fini(world);
+}
+
 void Command_help_custom_command_path(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
@@ -4373,9 +4399,9 @@ void Command_help_custom_command_path(void) {
         } else if (!strcmp(info[i].name, "ls")) {
             ls_count ++;
             test_assert(info[i].return_type != ecs_id(ecs_entity_t));
-        } else if (!strcmp(info[i].name, "click")) {
+        } else if (!strcmp(info[i].name, "input.click")) {
             click_count ++;
-        } else if (!strcmp(info[i].name, "scripts")) {
+        } else if (!strcmp(info[i].name, "script.list")) {
             scripts_count ++;
         }
     }
@@ -4633,7 +4659,7 @@ void Command_command_path_from_script(void) {
     test_uint(*(ecs_entity_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, custom);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "scripts");
+    r = ecs_shell_run(world, session, "script.list");
     test_int(ecs_vec_count(&r.errors), 1);
     ecs_shell_result_fini(world, &r);
 
@@ -5087,7 +5113,7 @@ void Command_script_set_ctor_illegal(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set e Point {x: 1}");
+        "script.set e Point {x: 1}");
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "cannot assign a value to 'Point'");
@@ -5223,7 +5249,7 @@ void Command_script_get(void) {
     ecs_entity_t tower = ecs_lookup(world, "Tower");
     test_assert(tower != 0);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Position");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.get a Position");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -5234,7 +5260,7 @@ void Command_script_get(void) {
     test_str(v->value, "{x: -1.5e1, y: 2}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get a Paint");
+    r = ecs_shell_run(world, session, "script.get a Paint");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5242,7 +5268,7 @@ void Command_script_get(void) {
     test_str(v->value, "{color: Green, parent: a}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get b Position");
+    r = ecs_shell_run(world, session, "script.get b Position");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5250,14 +5276,14 @@ void Command_script_get(void) {
     test_str(v->value, "{1, h}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get c Position");
+    r = ecs_shell_run(world, session, "script.get c Position");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
     test_bool(v->constant, false);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get t.base Position");
+    r = ecs_shell_run(world, session, "script.get t.base Position");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -5267,7 +5293,7 @@ void Command_script_get(void) {
     test_str(v->value, "{0, 0.5}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get t.top Position");
+    r = ecs_shell_run(world, session, "script.get t.top Position");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5275,7 +5301,7 @@ void Command_script_get(void) {
     test_uint(v->template_, tower);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get t.base Paint");
+    r = ecs_shell_run(world, session, "script.get t.base Paint");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -5283,7 +5309,7 @@ void Command_script_get(void) {
     test_uint(v->template_, tower);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get t Tower");
+    r = ecs_shell_run(world, session, "script.get t Tower");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5310,7 +5336,7 @@ void Command_script_get_not_declared(void) {
     ecs_entity(world, { .name = "e" });
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Velocity");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.get a Velocity");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -5318,7 +5344,7 @@ void Command_script_get_not_declared(void) {
     test_assert(v->value == NULL);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get e Position");
+    r = ecs_shell_run(world, session, "script.get e Position");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, 0);
@@ -5348,14 +5374,14 @@ void Command_script_insert(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_insert parent.child \"leaf {\\n  Position: {3, 4}\\n}\"");
+        "script.insert parent.child \"leaf {\\n  Position: {3, 4}\\n}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     test_int(*(int32_t*)ecs_vec_first_t(&r.results, ecs_value_t)->ptr, 6);
     ecs_shell_result_fini(world, &r);
     test_assert(ecs_lookup(world, "parent.child.leaf") != 0);
 
     r = ecs_shell_run(world, session,
-        "script_insert parent.other \"Position: {5, 6}\"");
+        "script.insert parent.other \"Position: {5, 6}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -5390,7 +5416,7 @@ void Command_script_insert_in_script(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_insert s \"b {\\n  c { }\\n}\"");
+        "script.insert s \"b {\\n  c { }\\n}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -5423,7 +5449,7 @@ void Command_script_insert_error(void) {
 
     ecs_log_set_level(-4);
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_insert a \"Missing: {1}\"");
+        "script.insert a \"Missing: {1}\"");
     ecs_log_set_level(-1);
     test_assert(ecs_vec_count(&r.errors) != 0);
     ecs_shell_result_fini(world, &r);
@@ -5454,7 +5480,7 @@ void Command_script_get_member(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Nested pos.x");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.get a Nested pos.x");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -5464,7 +5490,7 @@ void Command_script_get_member(void) {
     test_str(v->value, "1");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get a Nested pos.y");
+    r = ecs_shell_run(world, session, "script.get a Nested pos.y");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5472,7 +5498,7 @@ void Command_script_get_member(void) {
     test_str(v->value, "h");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get a Nested pos");
+    r = ecs_shell_run(world, session, "script.get a Nested pos");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5480,7 +5506,7 @@ void Command_script_get_member(void) {
     test_str(v->value, "{1, h}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get a Nested n");
+    r = ecs_shell_run(world, session, "script.get a Nested n");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5488,7 +5514,7 @@ void Command_script_get_member(void) {
     test_str(v->value, "3");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get a Nested other");
+    r = ecs_shell_run(world, session, "script.get a Nested other");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5496,14 +5522,14 @@ void Command_script_get_member(void) {
     test_str(v->value, "a");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get a Nested v");
+    r = ecs_shell_run(world, session, "script.get a Nested v");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
     test_bool(v->declared, false);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get b Nested pos.y");
+    r = ecs_shell_run(world, session, "script.get b Nested pos.y");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5511,13 +5537,13 @@ void Command_script_get_member(void) {
     test_str(v->value, "h + 1");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get b Nested pos.x");
+    r = ecs_shell_run(world, session, "script.get b Nested pos.x");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, false);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get b Nested n");
+    r = ecs_shell_run(world, session, "script.get b Nested n");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5525,7 +5551,7 @@ void Command_script_get_member(void) {
     test_str(v->value, "4");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get b Nested v[1]");
+    r = ecs_shell_run(world, session, "script.get b Nested v[1]");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5533,7 +5559,7 @@ void Command_script_get_member(void) {
     test_str(v->value, "h");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get b Nested v[2]");
+    r = ecs_shell_run(world, session, "script.get b Nested v[2]");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_bool(v->declared, true);
@@ -5561,7 +5587,7 @@ void Command_script_set_member(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set_member a Nested pos.x 5");
+        "script.set_member a Nested pos.x 5");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_line_t *l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_int(l->line, 4);
@@ -5573,26 +5599,26 @@ void Command_script_set_member(void) {
     test_flt(f[0], 5);
     test_flt(f[1], 2);
 
-    r = ecs_shell_run(world, session, "script_set_member a Nested n 7");
+    r = ecs_shell_run(world, session, "script.set_member a Nested n 7");
     test_int(ecs_vec_count(&r.errors), 0);
     l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_str(l->text, "a { Nested: {pos: {5, h}, n: 7} }");
     ecs_shell_result_fini(world, &r);
 
     r = ecs_shell_run(world, session,
-        "script_set_member a Nested v \"[1, 2, 3]\"");
+        "script.set_member a Nested v \"[1, 2, 3]\"");
     test_int(ecs_vec_count(&r.errors), 0);
     l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_str(l->text, "a { Nested: {pos: {5, h}, n: 7, v: [1, 2, 3]} }");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_set_member a Nested v[1] 9");
+    r = ecs_shell_run(world, session, "script.set_member a Nested v[1] 9");
     test_int(ecs_vec_count(&r.errors), 0);
     l = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_str(l->text, "a { Nested: {pos: {5, h}, n: 7, v: [1, 9, 3]} }");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_set_member b Nested pos.y 4");
+    r = ecs_shell_run(world, session, "script.set_member b Nested pos.y 4");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -5627,11 +5653,11 @@ void Command_script_set_member_multiline(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set_member a Nested flag true");
+        "script.set_member a Nested flag true");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_set_member a Nested pos.y 2");
+    r = ecs_shell_run(world, session, "script.set_member a Nested pos.y 2");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -5670,16 +5696,16 @@ void Command_script_set_member_error(void) {
     ecs_log_set_level(-4);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set_member a Position nope 5");
+        "script.set_member a Position nope 5");
     test_assert(ecs_vec_count(&r.errors) != 0);
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_set_member b Position x 5");
+    r = ecs_shell_run(world, session, "script.set_member b Position x 5");
     test_assert(ecs_vec_count(&r.errors) != 0);
     ecs_shell_result_fini(world, &r);
 
     r = ecs_shell_run(world, session,
-        "script_set_member a Position x \"not a number\"");
+        "script.set_member a Position x \"not a number\"");
     test_assert(ecs_vec_count(&r.errors) != 0);
     ecs_shell_result_fini(world, &r);
 
@@ -5706,7 +5732,7 @@ void Command_script_where_template(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_where Tree");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.where Tree");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_location_t *loc = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(loc->script, s);
@@ -5854,8 +5880,8 @@ void Command_script_errors_is_reactive(void) {
     ecs_script(world, {
         .entity = ecs_entity(world, { .name = "view" }),
         .code =
-            HEAD "using flecs.script.shell.commands.script"
-            LINE "out { Mass: {script_errors().count()} }"
+            HEAD "using flecs.script.shell.commands"
+            LINE "out { Mass: {script.errors().count()} }"
     });
 
     ecs_entity_t out = ecs_lookup(world, "view.out");
@@ -5895,9 +5921,9 @@ void Command_scripts_is_reactive(void) {
     ecs_script(world, {
         .entity = ecs_entity(world, { .name = "view" }),
         .code =
-            HEAD "using flecs.script.shell.commands.script"
+            HEAD "using flecs.script.shell.commands"
             LINE "const root: entity = 0"
-            LINE "out { Mass: {scripts(root).filter((i) -> { i.unsaved }).count()} }"
+            LINE "out { Mass: {script.list(root).filter((i) -> { i.unsaved }).count()} }"
     });
 
     ecs_entity_t out = ecs_lookup(world, "out");
@@ -5942,9 +5968,9 @@ void Command_script_read_is_reactive(void) {
     ecs_script(world, {
         .entity = ecs_entity(world, { .name = "view" }),
         .code =
-            HEAD "using flecs.script.shell.commands.script"
+            HEAD "using flecs.script.shell.commands"
             LINE "const src: entity = s"
-            LINE "out { Mass: {script_read(src).count()} }"
+            LINE "out { Mass: {script.read(src).count()} }"
     });
 
     ecs_entity_t out = ecs_lookup(world, "out");
@@ -5985,9 +6011,9 @@ void Command_script_get_is_reactive(void) {
     ecs_script(world, {
         .entity = ecs_entity(world, { .name = "view" }),
         .code =
-            HEAD "using flecs.script.shell.commands.script"
+            HEAD "using flecs.script.shell.commands"
             LINE "const target: entity = e"
-            LINE "out { Label: {script_get(target, Position).value} }"
+            LINE "out { Label: {script.get(target, Position).value} }"
     });
 
     ecs_entity_t out = ecs_lookup(world, "out");
@@ -6021,7 +6047,7 @@ void Command_script_get_singleton(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_get $ Position");
+        "script.get $ Position");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -6031,7 +6057,7 @@ void Command_script_get_singleton(void) {
     test_str(v->value, "{1, 2}");
     ecs_shell_result_fini(world, &r);
 
-    r = ecs_shell_run(world, session, "script_get Position Position y");
+    r = ecs_shell_run(world, session, "script.get Position Position y");
     test_int(ecs_vec_count(&r.errors), 0);
     v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, s);
@@ -6065,7 +6091,7 @@ void Command_script_get_singleton_not_declared(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_get $ Velocity");
+        "script.get $ Velocity");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
     test_uint(v->script, 0);
@@ -6092,7 +6118,7 @@ void Command_script_set_singleton(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set $ Position {3, 4}");
+        "script.set $ Position {3, 4}");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -6134,7 +6160,7 @@ void Command_script_set_singleton_second_scope(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set $ Velocity {7, 8}");
+        "script.set $ Velocity {7, 8}");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -6184,7 +6210,7 @@ void Command_script_set_singleton_not_declared(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set $ Velocity {5, 6}");
+        "script.set $ Velocity {5, 6}");
     test_int(ecs_vec_count(&r.errors), 1);
     test_str(ecs_vec_first_t(&r.errors, char*)[0],
         "singleton 'Velocity' is not set by a managed script");
@@ -6210,7 +6236,7 @@ void Command_script_set_member_singleton(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_set_member $ Position y 9");
+        "script.set_member $ Position y 9");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -6249,7 +6275,7 @@ void Command_script_remove_singleton(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_remove $ Velocity");
+        "script.remove $ Velocity");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -6294,7 +6320,7 @@ void Command_script_remove_last_singleton(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_remove $ Velocity");
+        "script.remove $ Velocity");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -6332,7 +6358,7 @@ void Command_script_rename(void) {
 
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
-    ecs_shell_result_t r = ecs_shell_run(world, session, "script_rename b d");
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script.rename b d");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 
@@ -6366,14 +6392,14 @@ void Command_script_insert_reindents(void) {
     ecs_entity_t session = ecs_shell_session_init(world, NULL);
 
     ecs_shell_result_t r = ecs_shell_run(world, session,
-        "script_insert parent \"leaf {\\nPosition: {3, 4}\\ninner {\\n"
+        "script.insert parent \"leaf {\\nPosition: {3, 4}\\ninner {\\n"
         "Position: {5, 6}\\n}\\n}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
     test_assert(ecs_lookup(world, "parent.leaf.inner") != 0);
 
     r = ecs_shell_run(world, session,
-        "script_insert s \"top {\\n  more {\\n      Position: {1, 2}\\n  }\\n}\"");
+        "script.insert s \"top {\\n  more {\\n      Position: {1, 2}\\n  }\\n}\"");
     test_int(ecs_vec_count(&r.errors), 0);
     ecs_shell_result_fini(world, &r);
 

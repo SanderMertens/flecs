@@ -84,7 +84,13 @@ static void flecs_command_help_collect(
     ecs_entity_t *entities = ecs_vec_first(&children);
     for (i = 0; i < count; i ++) {
         ecs_entity_t e = entities[i];
-        if (!ecs_get_name(world, e) || !ecs_has(world, e, EcsScriptFunction)) {
+        if (!ecs_get_name(world, e)) {
+            continue;
+        }
+        if (!ecs_has(world, e, EcsScriptFunction)) {
+            if (ecs_has_id(world, e, EcsModule)) {
+                flecs_command_help_collect(world, path, e, filter, elems);
+            }
             continue;
         }
 
