@@ -206,9 +206,16 @@ int32_t flecs_script_query_data_fields(
     const ecs_query_t *query,
     int8_t *fields)
 {
+    ecs_termset_t data = query->data_fields;
     int32_t f, count = 0;
+    for (f = 0; f < query->term_count; f ++) {
+        const ecs_term_t *term = &query->terms[f];
+        if (term->flags_ & EcsTermIsMember) {
+            data &= ~((ecs_termset_t)1 << term->field_index);
+        }
+    }
     for (f = 0; f < query->field_count; f ++) {
-        if (query->data_fields & ((ecs_termset_t)1 << f)) {
+        if (data & ((ecs_termset_t)1 << f)) {
             if (fields) {
                 fields[count] = flecs_ito(int8_t, f);
             }
@@ -328,6 +335,14 @@ static void flecs_script_query_observe(
 
         observable |= ecs_term_match_this(term) ||
             !(term->src.id & EcsIsVariable);
+
+        if (term->flags_ & EcsTermIsMember) {
+            *term = (ecs_term_t){
+                .id = ecs_get_parent(world, ECS_TERM_REF_ID(&term->first)),
+                .src = term->src
+            };
+            continue;
+        }
 
         ecs_entity_t first = flecs_script_query_ref_bound(
             node, &slot->value, &term->first);

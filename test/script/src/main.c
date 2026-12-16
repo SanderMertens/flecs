@@ -3683,6 +3683,8 @@ void Query_reactive_bind_src(void);
 void Query_reactive_bind_first(void);
 void Query_comments_and_strings(void);
 void Query_nested_braces(void);
+void Query_for_member_value_term(void);
+void Query_for_member_value_term_and_component(void);
 void Query_update_script_w_query(void);
 void Query_update_script_w_query_template_and_child(void);
 void Query_query_stmt_in_interpolated_string_w_traversal(void);
@@ -3924,6 +3926,8 @@ void Reactivity_template_for_query_anonymous_kept(void);
 void Reactivity_template_query_batch_single_update(void);
 void Reactivity_remove_sibling_template_w_for(void);
 void Reactivity_for_range_from_var(void);
+void Reactivity_query_member_value_term(void);
+void Reactivity_query_member_value_term_bound_loop_var(void);
 void Reactivity_delete_component_used_by_script(void);
 void Reactivity_delete_tag_used_by_script(void);
 void Reactivity_delete_pair_target_used_by_script(void);
@@ -19716,6 +19720,14 @@ bake_test_case Query_testcases[] = {
         Query_nested_braces
     },
     {
+        "for_member_value_term",
+        Query_for_member_value_term
+    },
+    {
+        "for_member_value_term_and_component",
+        Query_for_member_value_term_and_component
+    },
+    {
         "update_script_w_query",
         Query_update_script_w_query
     },
@@ -20669,6 +20681,14 @@ bake_test_case Reactivity_testcases[] = {
     {
         "for_range_from_var",
         Reactivity_for_range_from_var
+    },
+    {
+        "query_member_value_term",
+        Reactivity_query_member_value_term
+    },
+    {
+        "query_member_value_term_bound_loop_var",
+        Reactivity_query_member_value_term_bound_loop_var
     },
     {
         "delete_component_used_by_script",
@@ -25885,7 +25905,7 @@ static bake_test_suite suites[] = {
         "Query",
         Query_setup,
         NULL,
-        62,
+        64,
         Query_testcases,
         1,
         Query_params
@@ -25894,7 +25914,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        233,
+        235,
         Reactivity_testcases,
         1,
         Reactivity_params
