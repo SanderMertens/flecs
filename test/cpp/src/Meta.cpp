@@ -1786,3 +1786,36 @@ void Meta_untyped_constant_w_invalid_id_name(void) {
     test_expect_abort_code(ECS_INVALID_OPERATION);
     c.constant("#0", 1);
 }
+
+void Meta_string_null_neq_empty(void) {
+    flecs::world ecs;
+
+    flecs::string null_str;
+    null_str.clear();
+    flecs::string empty_str;
+    flecs::string_view empty_view("");
+    flecs::string_view a_view("a");
+    const char *null_ptr = nullptr;
+    const char *empty_ptr = "";
+
+    test_assert(null_str != empty_str);
+    test_assert(empty_str != null_str);
+    test_assert(null_str != empty_view);
+    test_assert(null_str != empty_ptr);
+    test_assert(empty_str != null_ptr);
+    test_assert(empty_view != null_ptr);
+    test_assert(!(null_str == empty_str));
+    test_assert(!(empty_str == null_ptr));
+    test_assert(null_str == null_ptr);
+
+    test_assert(null_str != a_view);
+    test_assert(a_view != null_str);
+    test_assert(a_view != null_ptr);
+    test_assert(!(a_view == null_ptr));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(
+        ecs.c_ptr(), ecs_id(ecs_string_t));
+    test_assert(ti != nullptr);
+    test_bool(ti->hooks.equals(&null_ptr, &empty_ptr, ti), null_str == empty_ptr);
+    test_bool(ti->hooks.equals(&empty_ptr, &null_ptr, ti), empty_str == null_ptr);
+}
