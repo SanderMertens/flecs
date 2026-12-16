@@ -458,6 +458,7 @@ static ecs_entity_t flecs_script_function_init(
     f->ctx = desc->ctx;
     f->is_event = false;
     f->is_mut = desc->is_mut;
+    f->reactive = desc->reactive;
 
     flecs_script_function_parse_args(desc, &f->params);
 
