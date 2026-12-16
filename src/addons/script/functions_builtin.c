@@ -202,6 +202,19 @@ static const struct {
 
 #endif
 
+static void flecs_meta_core_error(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)result;
+    const char *message = *(char**)argv[0].ptr;
+    ecs_err("%s", message ? message : "");
+    flecs_script_runtime_get(ctx->world)->error = true;
+}
+
 void flecs_script_register_builtin_functions(
     ecs_world_t *world)
 {
@@ -246,6 +259,13 @@ void flecs_script_register_builtin_functions(
         entity_methods[i].parent = ecs_id(ecs_entity_t);
         ecs_method_init(world, &entity_methods[i]);
     }
+
+    ecs_function(world, {
+        .name = "error",
+        .parent = ecs_entity(world, { .name = "core" }),
+        .params = {{ .name = "message", .type = ecs_id(ecs_string_t) }},
+        .callback = flecs_meta_core_error
+    });
 
     ecs_function(world, {
         .name = "pair",
