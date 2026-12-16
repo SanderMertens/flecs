@@ -7,6 +7,66 @@ void Reconcile_setup(void) {
     ir_enabled = ir_param && !strcmp(ir_param, "enabled");
 }
 
+static void Reconcile_count(ecs_iter_t *it) {
+    int32_t *count = it->ctx;
+    count[0] += it->count;
+}
+
+void Reconcile_unchanged_component_not_set(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Reconcile_count,
+        .ctx = &count
+    });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a { Position: {1, 2} }\n"
+            "b { Position: {3, 4} }\n"
+    });
+    test_assert(s != 0);
+    test_int(count, 2);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+
+    count = 0;
+    test_int(0, ecs_script_update(world, s, 0,
+        "a { Position: {1, 2} }\n"
+        "b { Position: {5, 6} }\n"));
+    test_int(count, 1);
+
+    test_assert(ecs_lookup(world, "a") == a);
+    test_assert(ecs_lookup(world, "b") == b);
+
+    const Position *p = ecs_get(world, a, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    p = ecs_get(world, b, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 5);
+    test_int(p->y, 6);
+
+    ecs_fini(world);
+}
+
 void Reconcile_reload_unresolved_value_keeps_prefab_child(void) {
     ecs_world_t *world = ecs_init();
 

@@ -5350,6 +5350,7 @@
             },
             "setup": true,
             "testcases": [
+                "unchanged_component_not_set",
                 "reload_unresolved_value_keeps_prefab_child"
             ]
         }, {

@@ -5167,6 +5167,7 @@ void CollectionOps_contains_and_sort_type_wo_hooks(void);
 
 // Testsuite 'Reconcile'
 void Reconcile_setup(void);
+void Reconcile_unchanged_component_not_set(void);
 void Reconcile_reload_unresolved_value_keeps_prefab_child(void);
 
 // Testsuite 'Ast'
@@ -25465,6 +25466,10 @@ bake_test_case CollectionOps_testcases[] = {
 
 bake_test_case Reconcile_testcases[] = {
     {
+        "unchanged_component_not_set",
+        Reconcile_unchanged_component_not_set
+    },
+    {
         "reload_unresolved_value_keeps_prefab_child",
         Reconcile_reload_unresolved_value_keeps_prefab_child
     }
@@ -26002,7 +26007,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        1,
+        2,
         Reconcile_testcases,
         1,
         Reconcile_params

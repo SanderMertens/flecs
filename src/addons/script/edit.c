@@ -1482,6 +1482,14 @@ static bool flecs_script_edit_text_has_var(
     return false;
 }
 
+bool flecs_script_component_is_const(
+    const ecs_script_component_t *stmt)
+{
+    return stmt->value_pos && stmt->value_end &&
+        flecs_script_edit_expr_is_const(stmt->expr) &&
+        !flecs_script_edit_text_has_var(stmt->value_pos, stmt->value_end);
+}
+
 static int flecs_script_edit_stmt_changed(
     ecs_world_t *world,
     ecs_script_t *script,
@@ -1509,13 +1517,7 @@ static int flecs_script_edit_stmt_changed(
         return 0;
     }
 
-    if (!flecs_script_edit_expr_is_const(stmt->expr)) {
-        return 0;
-    }
-
-    if (!stmt->value_pos || !stmt->value_end ||
-        flecs_script_edit_text_has_var(stmt->value_pos, stmt->value_end))
-    {
+    if (!flecs_script_component_is_const(stmt)) {
         return 0;
     }
 
