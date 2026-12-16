@@ -346,7 +346,7 @@
                 "delete_enum_used_as_map_key",
                 "remove_map_w_enum_key_type_info_to_json"
             ]
-        },  {
+        }, {
             "id": "Units",
             "testcases": [
                 "member_w_unit",
@@ -760,6 +760,7 @@
                 "value_api_move",
                 "value_api_move_ctor",
                 "value_component_lifecycle",
+                "set_string_to_f32_value",
                 "set_bitmask_long_token",
                 "set_enum_bitmask_invalid_value",
                 "push_exceeds_max_depth",
@@ -1060,6 +1061,10 @@
                 "struct_double_inf",
                 "struct_double_large",
                 "struct_double_large_e",
+                "struct_float_shortest",
+                "struct_double_shortest",
+                "struct_float_roundtrip",
+                "struct_double_roundtrip",
                 "struct_enum",
                 "struct_bitmask",
                 "struct_i32_i32",
@@ -1668,7 +1673,7 @@
                 "unit_prefix_from_suspend_defer",
                 "quantity_from_suspend_defer"
             ]
-        },{
+        }, {
             "id": "PrimitiveCompare",
             "testcases": [
                 "bool",
@@ -1691,7 +1696,7 @@
                 "string",
                 "const_string"
             ]
-        },{
+        }, {
             "id": "RttCompare",
             "testcases": [
                 "struct_with_array",
@@ -1727,7 +1732,7 @@
                 "map_of_strings",
                 "map_of_struct_with_strings"
             ]
-        },{
+        }, {
             "id": "SetRttHooks",
             "testcases": [
                 "set_cmp_on_in_use_w_copy_illegal",

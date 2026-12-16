@@ -2489,7 +2489,8 @@ static flecs_script_run_status_t flecs_ir_exec(
             } else if (op->flags == EcsExprNumUnsigned) {
                 ecs_strbuf_append(buf, "%" PRIu64, value.u);
             } else {
-                ecs_strbuf_append(buf, "%f", value.f);
+                flecs_strbuf_ftoa(buf, value.f,
+                    flecs_ir_reg(vm, op->a)->value.type == ecs_id(ecs_f32_t), 0);
             }
 
             break;

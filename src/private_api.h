@@ -279,4 +279,10 @@ const char* flecs_errstr_5(
 int32_t flecs_ctz64(
     uint64_t v);
 
+void flecs_strbuf_ftoa(
+    ecs_strbuf_t *out,
+    double value,
+    bool single,
+    char delim);
+
 #endif

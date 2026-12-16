@@ -2616,6 +2616,7 @@ void Expr_vector_add_struct_struct_const_vars(void);
 void Expr_vector_shift_struct_int(void);
 void Expr_vector_add_struct_incompatible_struct(void);
 void Expr_interpolate_string_w_i32_var(void);
+void Expr_interpolate_string_w_f32_struct_var(void);
 void Expr_interpolate_string_w_string_var(void);
 void Expr_interpolate_string_w_null_string_var(void);
 void Expr_interpolate_string_w_null_string_member(void);
@@ -2832,6 +2833,8 @@ void Expr_error_match_multiple_patterns(void);
 void Expr_match_multiple_patterns_to_str(void);
 void Expr_conditional_vector_w_strings(void);
 void Expr_bitwise_not_uptr(void);
+void Expr_interpolate_var_f32_shortest(void);
+void Expr_interpolate_member_f32_shortest(void);
 void Expr_long_binary_chain(void);
 void Expr_interpolated_string_w_script_and_query(void);
 void Expr_index_vector_of_interpolated_strings(void);
@@ -2957,6 +2960,10 @@ void Serialize_float_nan(void);
 void Serialize_float_inf(void);
 void Serialize_double_nan(void);
 void Serialize_double_inf(void);
+void Serialize_float_shortest(void);
+void Serialize_double_shortest(void);
+void Serialize_float_roundtrip(void);
+void Serialize_double_roundtrip(void);
 void Serialize_struct_enum(void);
 void Serialize_struct_bitmask(void);
 void Serialize_struct_i32(void);
@@ -15416,6 +15423,10 @@ bake_test_case Expr_testcases[] = {
         Expr_interpolate_string_w_i32_var
     },
     {
+        "interpolate_string_w_f32_struct_var",
+        Expr_interpolate_string_w_f32_struct_var
+    },
+    {
         "interpolate_string_w_string_var",
         Expr_interpolate_string_w_string_var
     },
@@ -16280,6 +16291,14 @@ bake_test_case Expr_testcases[] = {
         Expr_bitwise_not_uptr
     },
     {
+        "interpolate_var_f32_shortest",
+        Expr_interpolate_var_f32_shortest
+    },
+    {
+        "interpolate_member_f32_shortest",
+        Expr_interpolate_member_f32_shortest
+    },
+    {
         "long_binary_chain",
         Expr_long_binary_chain
     },
@@ -16759,6 +16778,22 @@ bake_test_case Serialize_testcases[] = {
     {
         "double_inf",
         Serialize_double_inf
+    },
+    {
+        "float_shortest",
+        Serialize_float_shortest
+    },
+    {
+        "double_shortest",
+        Serialize_double_shortest
+    },
+    {
+        "float_roundtrip",
+        Serialize_float_roundtrip
+    },
+    {
+        "double_roundtrip",
+        Serialize_double_roundtrip
     },
     {
         "struct_enum",
@@ -25341,7 +25376,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        528,
+        531,
         Expr_testcases,
         2,
         Expr_params
@@ -25366,7 +25401,7 @@ static bake_test_suite suites[] = {
         "Serialize",
         NULL,
         NULL,
-        95,
+        99,
         Serialize_testcases
     },
     {

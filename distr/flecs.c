@@ -4832,6 +4832,12 @@ const char* flecs_errstr_5(
 int32_t flecs_ctz64(
     uint64_t v);
 
+void flecs_strbuf_ftoa(
+    ecs_strbuf_t *out,
+    double value,
+    bool single,
+    char delim);
+
 #endif
 
 /* -- Identifier Component -- */
@@ -34965,9 +34971,6 @@ void flecs_stack_fini(
  *  Copyright (c) 2011-2020 Anton B. Gusev aka AHTOXA
  */
 
-#define EXP_THRESHOLD   (3)
-#define INT64_MAX_F ((double)INT64_MAX)
-
 static char* flecs_strbuf_itoa(
     char *buf,
     int64_t v)
@@ -35010,124 +35013,57 @@ static char* flecs_strbuf_itoa(
     return ptr;
 }
 
-static void flecs_strbuf_ftoa(
-    ecs_strbuf_t *out, 
-    double f, 
-    char nan_delim)
+void flecs_strbuf_ftoa(
+    ecs_strbuf_t *out,
+    double value,
+    bool single,
+    char delim)
 {
-    char buf[64];
-	char * ptr = buf;
-	char c;
-	int64_t intPart;
-    int64_t exp = 0;
-
-    bool nan = ecs_os_isnan(f);
-    if (nan || ecs_os_isinf(f)) {
-        if (nan_delim) {
-            ecs_strbuf_appendch(out, nan_delim);
-        }
-
-        ecs_strbuf_appendstrn(out, nan ? "NaN" : "Inf", 3);
-        if (nan_delim) {
-            ecs_strbuf_appendch(out, nan_delim);
-        }
-
+    if (ecs_os_isnan(value) || ecs_os_isinf(value)) {
+        if (delim) ecs_strbuf_appendch(out, delim);
+        ecs_strbuf_appendstrn(out, ecs_os_isnan(value) ? "NaN" : "Inf", 3);
+        if (delim) ecs_strbuf_appendch(out, delim);
+        return;
+    }
+    if (!value) {
+        ecs_strbuf_appendch(out, '0');
         return;
     }
 
-	if (f < 0) {
-		f = -f;
-		*ptr++ = '-';
-	}
-
-    f += 0.00000000005;
-
-    /* Make sure that number can be represented as 64bit int, increase exp */
-    while (f >= INT64_MAX_F) {
-        f /= 1000 * 1000 * 1000;
-        exp += 9;
-    }
-
-	intPart = (int64_t)f;
-	f -= (double)intPart;
-
-    ptr = flecs_strbuf_itoa(ptr, intPart);
-
-    *ptr++ = '.';
-    for (int32_t i = 0; i < 10; i ++) {
-        f *= 10.0;
-        c = (char)f;
-        *ptr++ = (char)('0' + c);
-        f -= c;
-    }
-
-	*ptr = 0;
-
-    /* Remove trailing 0s */
-    while ((&ptr[-1] != buf) && (ptr[-1] == '0')) {
-        ptr[-1] = '\0';
-        ptr --;
-    }
-    if (ptr != buf && ptr[-1] == '.') {
-        ptr[-1] = '\0';
-        ptr --;
-    }
-
-    /* If trailing zeros exceed the threshold, convert to exponent notation to
-     * save space without losing precision. */
-    char *cur = ptr;
-    while ((&cur[-1] != buf) && (cur[-1] == '0')) {
-        cur --;
-    }
-
-    if (exp || ((ptr - cur) > EXP_THRESHOLD)) {
-        cur[0] = '\0';
-        exp += (ptr - cur);
-        ptr = cur;
-    }
-
-    if (exp) {
-        char *p1 = &buf[1];
-        if (nan_delim) {
-            ecs_os_memmove(buf + 1, buf, 1 + (ptr - buf));
-            buf[0] = nan_delim;
-            p1 ++;
-        }
-
-        /* Place decimal point after the first digit */
-        c = p1[0];
-
-        if (c) {
-            p1[0] = '.';
-            do {
-                char t = (++p1)[0];
-                if (t == '.') {
-                    exp ++;
-                    p1 --;
-                    break;
-                }
-
-                p1[0] = c;
-                c = t;
-                exp ++;
-            } while (c);
-            ptr = p1 + 1;
+    char buf[32];
+    double magnitude = fabs(value);
+    int digits = 1, max = single ? 9 : 17;
+    while (digits < max) {
+        int mid = (digits + max) / 2;
+        ecs_os_snprintf(buf, sizeof(buf), "%.*e", mid - 1, magnitude);
+        double parsed = single ? (double)strtof(buf, NULL) : strtod(buf, NULL);
+        if (!memcmp(&parsed, &magnitude, sizeof(double))) {
+            max = mid;
         } else {
-            ptr = p1;
+            digits = mid + 1;
         }
-
-        ptr[0] = 'e';
-        ptr = flecs_strbuf_itoa(ptr + 1, exp);
-
-        if (nan_delim) {
-            ptr[0] = nan_delim;
-            ptr ++;
-        }
-
-        ptr[0] = '\0';
     }
-    
-    ecs_strbuf_appendstrn(out, buf, (int32_t)(ptr - buf));
+    ecs_os_snprintf(buf, sizeof(buf), "%.*e", digits - 1, magnitude);
+    char *e = strchr(buf, 'e');
+    int exp = atoi(e + 1);
+    if (digits > 1) {
+        memmove(buf + 1, e - digits + 1, (size_t)digits - 1);
+    }
+
+    bool scientific = exp < -10 || exp >= 18 || exp >= digits + 3;
+    if (scientific && delim) ecs_strbuf_appendch(out, delim);
+    if (value < 0) ecs_strbuf_appendch(out, '-');
+    int point = scientific ? 1 : exp + 1;
+    if (point <= 0) ecs_strbuf_appendch(out, '0');
+    for (int i = point < 0 ? point : 0; i < digits || i < point; i ++) {
+        if (i == point) ecs_strbuf_appendch(out, '.');
+        ecs_strbuf_appendch(out, i >= 0 && i < digits ? buf[i] : '0');
+    }
+    if (scientific) {
+        ecs_strbuf_appendch(out, 'e');
+        ecs_strbuf_appendint(out, exp);
+        if (delim) ecs_strbuf_appendch(out, delim);
+    }
 }
 
 /* Grow the buffer */
@@ -35310,7 +35246,7 @@ void ecs_strbuf_appendflt(
     char nan_delim)
 {
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL); 
-    flecs_strbuf_ftoa(b, flt, nan_delim);
+    flecs_strbuf_ftoa(b, flt, false, nan_delim);
 }
 
 void ecs_strbuf_appendbool(
@@ -58382,7 +58318,13 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
         case EcsChar: result = flecs_asprintf("%c", (char)number.i); break;
         case EcsI64: result = flecs_asprintf("%"PRId64, number.i); break;
         case EcsU64: result = flecs_asprintf("%"PRIu64, number.u); break;
-        case EcsF64: result = flecs_asprintf("%f", number.f); break;
+        case EcsF32:
+        case EcsF64: {
+            ecs_strbuf_t buf = ECS_STRBUF_INIT;
+            flecs_strbuf_ftoa(&buf, number.f, from == EcsF32, 0);
+            result = ecs_strbuf_get(&buf);
+            break;
+        }
         case EcsEntity: result = ecs_get_path(cursor->world, number.u); break;
         case EcsId: result = ecs_id_str(cursor->world, number.u); break;
         default: goto error;
@@ -58594,7 +58536,8 @@ int ecs_meta_set_value(
             k == EcsEntity || k == EcsId) ? k :
             (k == EcsF32 || k == EcsF64) ? EcsF64 :
             ((k >= EcsI8 && k <= EcsI64) || k == EcsIPtr) ? EcsI64 : EcsU64;
-        return flecs_meta_set_number(cursor, to, flecs_meta_to_number(
+        return flecs_meta_set_number(cursor,
+            k == EcsF32 && op->kind == EcsOpString ? k : to, flecs_meta_to_number(
             flecs_meta_primitive_to_op_kind(k), value->ptr, to));
     } else {
         if (op->type != value->type) {
@@ -59691,7 +59634,7 @@ static int flecs_meta_ser_scalar(
         ecs_strbuf_appendint(str, *(const int64_t*)ptr);
         break;
     case EcsOpF32:
-        ecs_strbuf_appendflt(str, (double)*(const float*)ptr, 0);
+        flecs_strbuf_ftoa(str, (double)*(const float*)ptr, true, 0);
         break;
     case EcsOpF64:
         ecs_strbuf_appendflt(str, *(const double*)ptr, 0);
@@ -61354,45 +61297,6 @@ static int flecs_meta_write_forward(
     ecs_strbuf_t *str,
     flecs_meta_format_t format);
 
-#if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wfloat-equal"
-#endif
-
-static void flecs_meta_flt_to_str(
-    char *buf,
-    int32_t size,
-    double value,
-    bool is_f32)
-{
-    if (value == 0) {
-        ecs_os_strcpy(buf, "0");
-        return;
-    }
-
-    int32_t precision = is_f32 ? 6 : 15;
-    int32_t max_precision = is_f32 ? 9 : 17;
-
-    for (; precision < max_precision; precision ++) {
-        ecs_os_snprintf(buf, size, "%.*g", precision, value);
-        if (is_f32) {
-            if ((float)strtod(buf, NULL) == (float)value) {
-                return;
-            }
-        } else {
-            if (strtod(buf, NULL) == value) {
-                return;
-            }
-        }
-    }
-
-    ecs_os_snprintf(buf, size, "%.*g", max_precision, value);
-}
-
-#if defined(ECS_TARGET_GNU) || defined(ECS_TARGET_CLANG)
-#pragma GCC diagnostic pop
-#endif
-
 static void flecs_meta_write_member(
     ecs_strbuf_t *str,
     const char *name,
@@ -61720,25 +61624,15 @@ static int flecs_meta_write_primitive(
         }
         case EcsOpF32:
         case EcsOpF64:
-            ecs_strbuf_appendflt(str, kind == EcsOpF32
-                ? (double)*(const float*)ptr : *(const double*)ptr, '"');
+            flecs_strbuf_ftoa(str, kind == EcsOpF32
+                ? (double)*(const float*)ptr : *(const double*)ptr,
+                kind == EcsOpF32, '"');
             return 0;
         default:
             break;
         }
     }
 #endif
-    if ((format == EcsMetaExprPrecise || format == EcsMetaExprPrecisePositional)
-        && (kind == EcsOpF32 || kind == EcsOpF64))
-    {
-        char buf[32];
-        bool is_f32 = kind == EcsOpF32;
-        flecs_meta_flt_to_str(buf, 32, is_f32
-            ? (double)*(const float*)ptr : *(const double*)ptr, is_f32);
-        ecs_strbuf_appendstr(str, buf);
-        return 0;
-    }
-
     if (kind <= EcsOpPrimitive || kind > EcsMetaTypeOpKindLast) {
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }
@@ -122650,7 +122544,8 @@ static flecs_script_run_status_t flecs_ir_exec(
             } else if (op->flags == EcsExprNumUnsigned) {
                 ecs_strbuf_append(buf, "%" PRIu64, value.u);
             } else {
-                ecs_strbuf_append(buf, "%f", value.f);
+                flecs_strbuf_ftoa(buf, value.f,
+                    flecs_ir_reg(vm, op->a)->value.type == ecs_id(ecs_f32_t), 0);
             }
 
             break;
