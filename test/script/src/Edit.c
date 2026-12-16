@@ -5038,4 +5038,46 @@ void Edit_set_null_entity_positional(void) {
     ecs_fini(world);
 }
 
+void Edit_from_scene_changed_value_w_char_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char symbol;
+        int32_t n;
+    } Tile;
+
+    ECS_COMPONENT(world, Tile);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Tile),
+        .members = {
+            {"symbol", ecs_id(ecs_char_t)},
+            {"n", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .code =
+            HEAD "foo {"
+            LINE "  Tile: {symbol: '$', n: 1}"
+            LINE "}",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+    ecs_set(world, foo, Tile, {'$', 2});
+
+    test_int(1, ecs_script_from_scene(world, s));
+
+    const EcsScript *sc = ecs_get(world, s, EcsScript);
+    test_str(sc->code,
+        HEAD "foo {"
+        LINE "  Tile: {symbol: \"\\$\", n: 2}"
+        LINE "}");
+
+    ecs_fini(world);
+}
+
 

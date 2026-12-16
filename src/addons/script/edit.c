@@ -1500,7 +1500,7 @@ static bool flecs_script_edit_text_has_var(
 {
     while (pos < end) {
         char c = pos[0];
-        if (c == '"' || c == '`') {
+        if (c == '"' || c == '`' || c == '\'') {
             pos ++;
             while (pos < end && pos[0] != c) {
                 if (pos[0] == '\\' && (pos + 1) < end) {
