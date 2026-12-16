@@ -12300,6 +12300,29 @@ static void reactivity_read_mass(
     *(ecs_f32_t*)result->ptr = m ? m->value : 0;
 }
 
+static int reactivity_dead_reads = 0;
+
+static void reactivity_read_mass_alive(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t e = *(ecs_entity_t*)argv[0].ptr;
+    ecs_entity_t mass = (ecs_entity_t)(uintptr_t)ctx->ctx;
+    if (!ecs_is_alive(ctx->world, e)) {
+        reactivity_dead_reads ++;
+        *(ecs_f32_t*)result->ptr = -1;
+        return;
+    }
+
+    ecs_function_read_has(ctx, e, mass);
+    ecs_function_read(ctx, e, mass);
+    const Mass *m = ecs_get_id(ctx->world, e, mass);
+    *(ecs_f32_t*)result->ptr = m ? m->value : 0;
+}
+
 static void reactivity_count_mass(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -12953,6 +12976,67 @@ void Reactivity_reactive_function_call_in_async_not_tracked(void) {
     ecs_progress(world, 0);
     test_int(reactivity_read_calls, 1);
     test_int(*(ecs_f32_t*)ecs_get(world, var, EcsScriptMutVar)->value.ptr, 1);
+
+    ecs_fini(world);
+}
+
+void Reactivity_instance_updates_after_parent_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_function(world, {
+        .name = "mass_of",
+        .return_type = ecs_id(ecs_f32_t),
+        .params = {{ .name = "e", .type = ecs_id(ecs_entity_t) }},
+        .callback = reactivity_read_mass_alive,
+        .ctx = (void*)(uintptr_t)mass,
+        .reactive = true
+    });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, a, mass, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, b, mass, sizeof(Mass), &(Mass){2});
+
+    ecs_entity_t var = ecs_mut_var(world, {
+        .name = "target",
+        .type = ecs_id(ecs_entity_t),
+        .value = &a
+    });
+    test_assert(var != 0);
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "template Inner {\n"
+            "  prop e: entity = 0\n"
+            "  Mass: {mass_of(e)}\n"
+            "}\n"
+            "template Outer {\n"
+            "  Inner inner(e: target)\n"
+            "}\n"
+            "Outer outer\n"
+    });
+
+    ecs_entity_t inner = ecs_lookup(world, "outer.inner");
+    test_assert(inner != 0);
+    test_int(((const Mass*)ecs_get_id(world, inner, mass))->value, 1);
+
+    reactivity_dead_reads = 0;
+    EcsScriptMutVar *mv = ecs_get_mut(world, var, EcsScriptMutVar);
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_delete(stage, a);
+    *(ecs_entity_t*)mv->value.ptr = b;
+    ecs_modified(stage, var, EcsScriptMutVar);
+    ecs_readonly_end(world);
+
+    test_int(reactivity_dead_reads, 0);
+    test_int(((const Mass*)ecs_get_id(world, inner, mass))->value, 2);
 
     ecs_fini(world);
 }
@@ -14034,6 +14118,97 @@ void Reactivity_template_rerun_by_other_script_keeps_children(void) {
     ecs_fini(world);
 }
 
+static int reactivity_error_count = 0;
+
+static void reactivity_error_count_callback(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg)
+{
+    (void)file;
+    (void)line;
+    (void)msg;
+    if (level <= -3) {
+        reactivity_error_count ++;
+    }
+}
+
+void Reactivity_template_rerun_of_deleted_entity_row(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.log_ = reactivity_error_count_callback;
+    ecs_os_set_api(&os_api);
+    reactivity_error_count = 0;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t leaf_val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "LeafVal" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t item_val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "ItemVal" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t row_val = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "RowVal" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    ecs_add_id(world, a, tag);
+    ecs_set_id(world, a, leaf_val, sizeof(Mass), &(Mass){1});
+    ecs_set_id(world, a, item_val, sizeof(Mass), &(Mass){1});
+    ecs_entity_t b = ecs_entity(world, { .name = "b" });
+    ecs_set_id(world, b, row_val, sizeof(Mass), &(Mass){1});
+
+    ecs_entity_t ui = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "ui" }),
+        .code =
+            HEAD "template Leaf {"
+            LINE "  prop e: entity = 0"
+            LINE "  const v = e[LeafVal].value"
+            LINE "}"
+            LINE "template Row {"
+            LINE "  prop e: entity = 0"
+            LINE "  prop src: entity = 0"
+            LINE "  \"r_{e.name()}_{src[RowVal].value}\" {}"
+            LINE "  Leaf leaf(e: e)"
+            LINE "}"
+            LINE "template Item {"
+            LINE "  prop e: entity = 0"
+            LINE "  const v = e[ItemVal].value"
+            LINE "  Row row(e: e, src: b)"
+            LINE "}"
+            LINE "template List {"
+            LINE "  query items { Tag }"
+            LINE "  for k in items {"
+            LINE "    Item \"item_{k.name()}\"(e: k)"
+            LINE "  }"
+            LINE "}"
+            LINE "List list()"
+    });
+    test_assert(ui != 0);
+    test_assert(ecs_lookup(world, "list.item_a.row.leaf") != 0);
+    test_assert(ecs_get(world, ui, EcsScript)->error == NULL);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_set_id(stage, a, leaf_val, sizeof(Mass), &(Mass){2});
+    ecs_set_id(stage, a, item_val, sizeof(Mass), &(Mass){2});
+    ecs_delete(stage, a);
+    ecs_set_id(stage, b, row_val, sizeof(Mass), &(Mass){2});
+    ecs_readonly_end(world);
+
+    test_assert(ecs_lookup(world, "list.item_a") == 0);
+    test_assert(ecs_get(world, ui, EcsScript)->error == NULL);
+    test_int(reactivity_error_count, 0);
+
+    ecs_fini(world);
+}
+
 void Reactivity_query_member_value_term(void) {
     typedef struct {
         ecs_entity_t e;
@@ -14299,6 +14474,67 @@ void Reactivity_lookup_in_function(void) {
 
     ecs_delete(world, a);
     test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_fini(world);
+}
+
+static int Reactivity_count_calls = 0;
+
+static void Reactivity_count_call(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    (void)argv;
+    Reactivity_count_calls ++;
+    *(int32_t*)result->ptr = 0;
+}
+
+void Reactivity_root_query_loop_not_reevaluated_by_own_observers(void) {
+    ecs_world_t *world = ecs_init();
+
+    Reactivity_count_calls = 0;
+
+    ecs_function(world, {
+        .name = "count_call",
+        .return_type = ecs_id(ecs_i32_t),
+        .callback = Reactivity_count_call,
+        .reactive = true
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  query roots {"
+            LINE "    !(flecs.core.ChildOf, *), !flecs.script.ConstVar,"
+            LINE "    !flecs.script.MutVar, ?flecs.core.Prefab, ?flecs.core.Disabled"
+            LINE "  }"
+            LINE "  for k in roots {"
+            LINE "    const c = count_call()"
+            LINE "    if k.name() == \"a\" {"
+            LINE "      child {}"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+            LINE "a {}"
+            LINE "t { T: {} }"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_lookup(world, "t.child") != 0);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!(ChildOf, *), !flecs.script.ConstVar, "
+            "!flecs.script.MutVar, ?Prefab, ?Disabled"
+    });
+    test_assert(q != NULL);
+    int32_t roots = ecs_query_count(q).entities;
+    ecs_query_fini(q);
+
+    test_int(Reactivity_count_calls, roots);
 
     ecs_fini(world);
 }
@@ -15307,5 +15543,78 @@ void Reactivity_template_for_entity_vector_insert_keeps_items(void) {
     }
 
     ecs_vec_fini_t(NULL, &items, ecs_entity_t);
+    ecs_fini(world);
+}
+
+static int32_t reactivity_count_tag_calls = 0;
+
+static void reactivity_count_tag(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    (void)argv;
+    ecs_entity_t tag = (ecs_entity_t)(uintptr_t)ctx->ctx;
+    reactivity_count_tag_calls ++;
+    ecs_function_read_query(ctx, "Tag");
+    *(ecs_f32_t*)result->ptr = (ecs_f32_t)ecs_count_id(ctx->world, tag);
+}
+
+void Reactivity_template_of_other_script_runs_once_per_update(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_function(world, {
+        .name = "count_tag",
+        .return_type = ecs_id(ecs_f32_t),
+        .callback = reactivity_count_tag,
+        .ctx = (void*)(uintptr_t)tag,
+        .reactive = true
+    });
+
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "ui" }),
+        .code =
+            HEAD "template Watch {"
+            LINE "  Mass: {count_tag()}"
+            LINE "}"
+            LINE "Watch watch()"
+    }) != 0);
+
+    ecs_entity_t watch = ecs_lookup(world, "watch");
+    test_assert(watch != 0);
+    test_int(((const Mass*)ecs_get_id(world, watch, mass))->value, 0);
+
+    ecs_entity_t scene = ecs_entity(world, { .name = "scene" });
+    test_assert(ecs_script(world, { .ir = ir_enabled,
+        .entity = scene, .code = "" }) == scene);
+
+    const int32_t count = 100;
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_strbuf_append(&buf, "e_%d { Tag }\n", i);
+    }
+
+    char *code = ecs_strbuf_get(&buf);
+    int32_t calls = reactivity_count_tag_calls;
+    test_int(ecs_script_update(world, scene, 0, code), 0);
+    test_int(reactivity_count_tag_calls - calls, 1);
+    test_int(((const Mass*)ecs_get_id(world, watch, mass))->value, count);
+
+    calls = reactivity_count_tag_calls;
+    test_int(ecs_script_update(world, scene, 0, ""), 0);
+    test_int(reactivity_count_tag_calls - calls, 1);
+    test_int(((const Mass*)ecs_get_id(world, watch, mass))->value, 0);
+
+    ecs_os_free(code);
     ecs_fini(world);
 }
