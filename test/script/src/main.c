@@ -4960,6 +4960,7 @@ void Command_script_save(void);
 void Command_script_save_conflict(void);
 void Command_script_save_as(void);
 void Command_script_reload(void);
+void Command_script_check(void);
 void Command_script_undo(void);
 void Command_focus_blur(void);
 void Command_click(void);
@@ -24952,6 +24953,10 @@ bake_test_case Command_testcases[] = {
         Command_script_reload
     },
     {
+        "script_check",
+        Command_script_check
+    },
+    {
         "script_undo",
         Command_script_undo
     },
@@ -27225,7 +27230,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        197,
+        198,
         Command_testcases
     },
     {

@@ -753,6 +753,26 @@ static void flecs_command_script_diff(
     }
 }
 
+static void flecs_command_script_check(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_entity_t script = flecs_command_arg(argv, 0, ecs_entity_t);
+    const EcsScript *s = flecs_command_get_script(ctx, script);
+    if (s) {
+        ecs_script_eval_result_t check = {0};
+        ecs_script_t *parsed = ecs_script_parse(ctx->world, s->filename,
+            flecs_command_arg(argv, 1, char*), NULL, &check);
+        if (parsed) {
+            ecs_script_free(parsed);
+        }
+        *(char**)result->ptr = check.error ? check.error : ecs_os_strdup("");
+    }
+}
+
 static void flecs_command_script_save(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -923,6 +943,10 @@ void flecs_command_script_import(
             "Rename an entity declaration", {
             { "entity", entity_t, false, "Entity" },
             { "name", string_t, false, "New name" }}, (void*)1 },
+        { "script_check", flecs_command_script_check, string_t,
+            "Check script syntax", {
+            { "script", entity_t, false, "Script" },
+            { "code", string_t, false, "Code" }}},
         { "script_set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
