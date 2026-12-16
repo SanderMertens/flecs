@@ -102734,6 +102734,10 @@ bool flecs_script_for_next(
             return false;
         }
         elem->value.ptr = ECS_OFFSET(state->elems, state->elem_size * i);
+        if (elem->value.type == ecs_id(ecs_entity_t)) {
+            ecs_entity_t e = *(ecs_entity_t*)elem->value.ptr;
+            key = e ? e : flecs_script_for_key(0, key);
+        }
         elem->owned = false;
         break;
     case FlecsScriptForQuery:
