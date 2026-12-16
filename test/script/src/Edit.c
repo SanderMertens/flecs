@@ -2190,6 +2190,59 @@ void Edit_delete_w_annotation(void) {
     ecs_fini(world);
 }
 
+void Edit_remove_component_second_block(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t p = ecs_id(Position);
+
+    ecs_entity_init(world, &(ecs_entity_desc_t){ .name = "Tag" });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Tag"
+    LINE "}"
+    LINE ""
+    LINE "foo {"
+    LINE "  Position: {10, 20}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_component_source(script, foo, p, &src));
+    test_int(6, src.line);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_remove(edits, foo, p));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Tag"
+        LINE "}"
+        LINE ""
+        LINE "foo {"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_delete_middle(void) {
     ecs_world_t *world = ecs_init();
 
@@ -5038,6 +5091,1097 @@ void Edit_set_null_entity_positional(void) {
     ecs_fini(world);
 }
 
+void Edit_source_entity_id_is_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t a;
+        ecs_entity_t b;
+    } Refs;
+
+    ECS_COMPONENT(world, Refs);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Refs),
+        .members = {
+            {"a", ecs_id(ecs_entity_t)},
+            {"b", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "bar {}"
+    LINE "foo {"
+    LINE "  Refs: {a: #0, b: bar}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_component_source(script, foo, ecs_id(Refs), &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Refs), "a", &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Refs), "b", &src));
+    test_bool(true, src.constant);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_source_entity_id_expr_not_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_entity_t a;
+    } Refs;
+
+    ECS_COMPONENT(world, Refs);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Refs),
+        .members = {
+            {"a", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "bar { child {} }"
+    LINE "foo {"
+    LINE "  Refs: {a: #0.lookup(\"bar.child\")}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Refs), "a", &src));
+    test_bool(false, src.constant);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_of_vector_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *name;
+        int32_t count;
+    } Item;
+
+    typedef struct {
+        ecs_vec_t items;
+    } Bag;
+
+    ECS_COMPONENT(world, Item);
+    ECS_COMPONENT(world, Bag);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Item),
+        .members = {
+            {"name", ecs_id(ecs_string_t)},
+            {"count", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t items = ecs_vector(world, { .type = ecs_id(Item) });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Bag),
+        .members = {
+            {"items", items}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Bag: {items: [{name: \"a\", count: 1}, {name: \"b\", count: 2}]}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, foo, ecs_id(Bag), "items[1].name",
+        "\"c\""));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Bag: {items: [{name: \"a\", count: 1}, {name: \"c\", count: 2}]}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_through_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int32_t x;
+        int32_t y;
+    } Point;
+
+    typedef struct {
+        int64_t a;
+        ecs_value_t v;
+    } S;
+
+    ecs_entity_t ecs_id(Point) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Point" }),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) },
+            { "y", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_entity_t ecs_id(S) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {
+            { "a", ecs_id(ecs_i64_t) },
+            { "v", ecs_id(ecs_value_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "a { S: {a: 1, v: {Point: {x: 10, y: 20}}} }"
+    LINE "b { S: {a: 1, v: 4} }"
+    LINE "c { S: {a: 1} }";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    ecs_entity_t c = ecs_lookup(world, "c");
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_member_source(script, a, ecs_id(S), "v.Point.y", &src));
+    test_bool(true, src.constant);
+    test_bool(false, ecs_script_member_source(script, b, ecs_id(S), "v.f32", &src));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, a, ecs_id(S), "v.Point.y", "5"));
+    test_int(0, ecs_script_edits_set_member(edits, b, ecs_id(S), "v.f32", "2.5"));
+    test_int(0, ecs_script_edits_set_member(edits, c, ecs_id(S), "v.Point.x", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "a { S: {a: 1, v: {Point: {x: 10, y: 5}}} }"
+        LINE "b { S: {a: 1, v: {f32: 2.5}} }"
+        LINE "c { S: {a: 1, v: {Point: {x: 3}}} }");
+
+    ecs_script_free(script);
+    script = ecs_script_parse(world, "test", result, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    const S *sb = ecs_get_id(world, b, ecs_id(S));
+    test_uint(sb->v.type, ecs_id(ecs_f32_t));
+    test_flt(*(float*)sb->v.ptr, 2.5);
+    const S *sc = ecs_get_id(world, c, ecs_id(S));
+    test_uint(sc->v.type, ecs_id(Point));
+    test_int(((Point*)sc->v.ptr)->x, 3);
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_f32_member_shortest(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        float x;
+        float y;
+        float z;
+    } Size;
+
+    ECS_COMPONENT(world, Size);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Size),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)},
+            {"z", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Size: {60, 1, 60}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Size v = {6.8f, 0.2f, 5.6f};
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Size), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Size: {6.8, 0.2, 5.6}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Range) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Range" }),
+        .members = {
+            { "min", ecs_id(ecs_f32_t) },
+            { "max", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    ecs_entity_t ecs_id(Ranges) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Ranges" }),
+        .members = {
+            { "size", ecs_id(Range) },
+            { "speed", ecs_id(Range) },
+            { "count", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Ranges: {"
+    LINE "    size: {min: 1, max: 2}"
+    LINE "    speed: {min: 3, max: 4}"
+    LINE "    count: 5"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Ranges), "size.max", "7"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Ranges: {"
+        LINE "    size: {min: 1, max: 7}"
+        LINE "    speed: {min: 3, max: 4}"
+        LINE "    count: 5"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+
+    edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Ranges), "speed", "{min: 8, max: 9}"));
+
+    result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Ranges: {"
+        LINE "    size: {min: 1, max: 2}"
+        LINE "    speed: {min: 8, max: 9}"
+        LINE "    count: 5"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_positional(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Position: {"
+    LINE "    10"
+    LINE "    20"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Position), "y", "30"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Position: {"
+        LINE "    10"
+        LINE "    30"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_array(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *name;
+        int32_t count;
+    } Item;
+
+    typedef struct {
+        ecs_vec_t items;
+    } Bag;
+
+    ECS_COMPONENT(world, Item);
+    ECS_COMPONENT(world, Bag);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Item),
+        .members = {
+            {"name", ecs_id(ecs_string_t)},
+            {"count", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t items = ecs_vector(world, { .type = ecs_id(Item) });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Bag),
+        .members = {
+            {"items", items}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Bag: {items: ["
+    LINE "    {name: \"a\", count: 1}"
+    LINE "    {name: \"b\", count: 2}"
+    LINE "  ]}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Bag), "items[1].count", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Bag: {items: ["
+        LINE "    {name: \"a\", count: 1}"
+        LINE "    {name: \"b\", count: 3}"
+        LINE "  ]}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_negative(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_vec_t values;
+    } Ints;
+
+    ECS_COMPONENT(world, Ints);
+
+    ecs_entity_t values = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Ints),
+        .members = {
+            {"values", values}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Ints: {values: ["
+    LINE "    1"
+    LINE "    -2"
+    LINE "    3"
+    LINE "  ]}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    const Ints *ints = ecs_get(world, foo, Ints);
+    test_assert(ints != NULL);
+    test_int(3, ecs_vec_count(&ints->values));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, foo,
+        ecs_id(Ints), "values[1]", "5"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Ints: {values: ["
+        LINE "    1"
+        LINE "    5"
+        LINE "    3"
+        LINE "  ]}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_operator(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int32_t a;
+        int32_t b;
+        int32_t c;
+    } Vals;
+
+    ECS_COMPONENT(world, Vals);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Vals),
+        .members = {
+            {"a", ecs_id(ecs_i32_t)},
+            {"b", ecs_id(ecs_i32_t)},
+            {"c", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Vals: {"
+    LINE "    a: 1 +"
+    LINE "      2"
+    LINE "    b: 3"
+    LINE "      * 4"
+    LINE "    c: 5"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    const Vals *v = ecs_get(world, foo, Vals);
+    test_assert(v != NULL);
+    test_int(3, v->a);
+    test_int(12, v->b);
+    test_int(5, v->c);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, foo,
+        ecs_id(Vals), "b", "7"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Vals: {"
+        LINE "    a: 1 +"
+        LINE "      2"
+        LINE "    b: 7"
+        LINE "    c: 5"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_string(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char *text;
+        int32_t n;
+    } Label;
+
+    ECS_COMPONENT(world, Label);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Label),
+        .members = {
+            {"text", ecs_id(ecs_string_t)},
+            {"n", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Label: {"
+    LINE "    text: `a"
+    LINE "    n: 1`"
+    LINE "    n: 2"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Label), "n", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Label: {"
+        LINE "    text: `a"
+        LINE "    n: 1`"
+        LINE "    n: 3"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_nested(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Range) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Range" }),
+        .members = {
+            { "min", ecs_id(ecs_f32_t) },
+            { "max", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    ecs_entity_t ecs_id(Ranges) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Ranges" }),
+        .members = {
+            { "size", ecs_id(Range) },
+            { "count", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Ranges: {"
+    LINE "    size: {"
+    LINE "      min: 1"
+    LINE "      max: 2"
+    LINE "    }"
+    LINE "    count: 5"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Ranges), "size.min", "7"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Ranges: {"
+        LINE "    size: {"
+        LINE "      min: 7"
+        LINE "      max: 2"
+        LINE "    }"
+        LINE "    count: 5"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+
+    edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Ranges), "count", "6"));
+
+    result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Ranges: {"
+        LINE "    size: {"
+        LINE "      min: 1"
+        LINE "      max: 2"
+        LINE "    }"
+        LINE "    count: 6"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_comment(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int32_t a;
+        int32_t b;
+        int32_t c;
+    } Vals;
+
+    ECS_COMPONENT(world, Vals);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Vals),
+        .members = {
+            {"a", ecs_id(ecs_i32_t)},
+            {"b", ecs_id(ecs_i32_t)},
+            {"c", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Vals: {"
+    LINE "    a: 1 // first, a"
+    LINE "    b: 2 /* it's b */"
+    LINE "    c: 3"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Vals), "b", "5"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Vals: {"
+        LINE "    a: 1 // first, a"
+        LINE "    b: 5 /* it's b */"
+        LINE "    c: 3"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_add(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int32_t a;
+        int32_t b;
+        int32_t c;
+    } Vals;
+
+    ECS_COMPONENT(world, Vals);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Vals),
+        .members = {
+            {"a", ecs_id(ecs_i32_t)},
+            {"b", ecs_id(ecs_i32_t)},
+            {"c", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Vals: {"
+    LINE "    a: 1"
+    LINE "    b: 2 // second"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Vals), "c", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Vals: {"
+        LINE "    a: 1"
+        LINE "    b: 2 // second"
+        LINE "    c: 3"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_add_after_comment(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        int32_t a;
+        int32_t b;
+        int32_t c;
+    } Vals;
+
+    ECS_COMPONENT(world, Vals);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Vals),
+        .members = {
+            {"a", ecs_id(ecs_i32_t)},
+            {"b", ecs_id(ecs_i32_t)},
+            {"c", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Vals: {"
+    LINE "    a: 1,"
+    LINE "    b: 2 // second"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Vals), "c", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Vals: {"
+        LINE "    a: 1,"
+        LINE "    b: 2, // second"
+        LINE "    c: 3"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_vector_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        float x;
+        float y;
+    } Point;
+
+    typedef struct {
+        int32_t count;
+        ecs_vec_t values;
+        ecs_vec_t points;
+    } Lists;
+
+    ECS_COMPONENT(world, Point);
+    ECS_COMPONENT(world, Lists);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Point),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t values = ecs_vector(world, { .type = ecs_id(ecs_f32_t) });
+    ecs_entity_t points = ecs_vector(world, { .type = ecs_id(Point) });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Lists),
+        .members = {
+            {"count", ecs_id(ecs_i32_t)},
+            {"values", values},
+            {"points", points}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Lists: {"
+    LINE "    count: 2"
+    LINE "    values: [1, 2, 3]"
+    LINE "    points: [{x: 0, y: 0}, {x: 1, y: 1}]"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Lists), "values[1]", "5"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Lists: {"
+        LINE "    count: 2"
+        LINE "    values: [1, 5, 3]"
+        LINE "    points: [{x: 0, y: 0}, {x: 1, y: 1}]"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_newline_separated_vector_struct_element(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        float x;
+        float y;
+    } Point;
+
+    typedef struct {
+        int32_t count;
+        ecs_vec_t values;
+        ecs_vec_t points;
+    } Lists;
+
+    ECS_COMPONENT(world, Point);
+    ECS_COMPONENT(world, Lists);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Point),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t values = ecs_vector(world, { .type = ecs_id(ecs_f32_t) });
+    ecs_entity_t points = ecs_vector(world, { .type = ecs_id(Point) });
+
+    ecs_struct(world, {
+        .entity = ecs_id(Lists),
+        .members = {
+            {"count", ecs_id(ecs_i32_t)},
+            {"values", values},
+            {"points", points}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Lists: {"
+    LINE "    count: 2"
+    LINE "    values: [1, 2, 3]"
+    LINE "    points: [{x: 0, y: 0}, {x: 1, y: 1}]"
+    LINE "  }"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Lists), "points[0].y", "2"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Lists: {"
+        LINE "    count: 2"
+        LINE "    values: [1, 2, 3]"
+        LINE "    points: [{x: 0, y: 2}, {x: 1, y: 1}]"
+        LINE "  }"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_source_char_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char symbol;
+        int32_t n;
+    } Tile;
+
+    ECS_COMPONENT(world, Tile);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Tile),
+        .members = {
+            {"symbol", ecs_id(ecs_char_t)},
+            {"n", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Tile: {symbol: '.', n: 1}"
+    LINE "}"
+    LINE "bar {"
+    LINE "  Tile: {symbol: '\\'', n: 2}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+    ecs_entity_t bar = ecs_lookup(world, "bar");
+    test_assert(bar != 0);
+
+    ecs_script_component_source_t src;
+    test_bool(true, ecs_script_component_source(script, foo, ecs_id(Tile), &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, foo, ecs_id(Tile), "symbol", &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_component_source(script, bar, ecs_id(Tile), &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, bar, ecs_id(Tile), "symbol", &src));
+    test_bool(true, src.constant);
+
+    test_bool(true, ecs_script_member_source(script, bar, ecs_id(Tile), "n", &src));
+    test_bool(true, src.constant);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_after_char_literal(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        char symbol;
+        int32_t n;
+    } Tile;
+
+    ECS_COMPONENT(world, Tile);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Tile),
+        .members = {
+            {"symbol", ecs_id(ecs_char_t)},
+            {"n", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Tile: {symbol: ',', n: 1}"
+    LINE "}"
+    LINE "bar {"
+    LINE "  Tile: {symbol: '}', n: 2}"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Tile), "symbol", "'.'"));
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "bar"),
+        ecs_id(Tile), "n", "3"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Tile: {symbol: '.', n: 1}"
+        LINE "}"
+        LINE "bar {"
+        LINE "  Tile: {symbol: '}', n: 3}"
+        LINE "}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_from_scene_changed_value_w_char_literal(void) {
     ecs_world_t *world = ecs_init();
 
@@ -5169,6 +6313,43 @@ void Edit_rename_instance(void) {
     test_str(result,
         HEAD "prefab Base {}"
         LINE "baz : Base {}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_set_member_empty_path_on_tag(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {"
+    LINE "  Position"
+    LINE "}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_set_member(edits, ecs_lookup(world, "foo"),
+        ecs_id(Position), "", "{y: 2}"));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Position: {y: 2}"
+        LINE "}");
 
     ecs_os_free(result);
     ecs_script_edits_free(edits);

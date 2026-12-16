@@ -4619,6 +4619,7 @@ void Edit_remove_missing_component(void);
 void Edit_remove_tag(void);
 void Edit_delete_first(void);
 void Edit_delete_w_annotation(void);
+void Edit_remove_component_second_block(void);
 void Edit_delete_middle(void);
 void Edit_delete_last(void);
 void Edit_delete_nested_child(void);
@@ -4690,10 +4691,30 @@ void Edit_set_append_no_scope_two_components(void);
 void Edit_set_append_to_one_line_scope_two_components(void);
 void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
+void Edit_source_entity_id_is_literal(void);
+void Edit_source_entity_id_expr_not_literal(void);
+void Edit_set_member_of_vector_element(void);
+void Edit_set_member_through_value(void);
+void Edit_set_f32_member_shortest(void);
+void Edit_set_member_newline_separated(void);
+void Edit_set_member_newline_separated_positional(void);
+void Edit_set_member_newline_separated_array(void);
+void Edit_set_member_newline_separated_negative(void);
+void Edit_set_member_newline_separated_operator(void);
+void Edit_set_member_newline_separated_string(void);
+void Edit_set_member_newline_separated_nested(void);
+void Edit_set_member_newline_separated_comment(void);
+void Edit_set_member_newline_separated_add(void);
+void Edit_set_member_add_after_comment(void);
+void Edit_set_member_newline_separated_vector_element(void);
+void Edit_set_member_newline_separated_vector_struct_element(void);
+void Edit_source_char_literal(void);
+void Edit_set_member_after_char_literal(void);
 void Edit_from_scene_changed_value_w_char_literal(void);
 void Edit_rename_entity(void);
 void Edit_rename_entity_w_kind(void);
 void Edit_rename_instance(void);
+void Edit_set_member_empty_path_on_tag(void);
 void Edit_lookup_in_scope(void);
 void Edit_id_str_in_scope(void);
 void Edit_set_names_component_in_scope(void);
@@ -4893,6 +4914,9 @@ void Command_script_grep(void);
 void Command_script_where(void);
 void Command_script_where_not_declared(void);
 void Command_script_where_template(void);
+void Command_script_get(void);
+void Command_script_get_not_declared(void);
+void Command_script_get_member(void);
 void Command_script_errors(void);
 void Command_script_replace(void);
 void Command_script_replace_not_found(void);
@@ -4959,6 +4983,18 @@ void Command_query_derived_component(void);
 void Command_script_update_emits_on_set(void);
 void Command_script_save_emits_on_set(void);
 void Command_script_reeval_error_emits_on_set(void);
+void Command_script_errors_is_reactive(void);
+void Command_scripts_is_reactive(void);
+void Command_script_read_is_reactive(void);
+void Command_script_get_is_reactive(void);
+void Command_script_get_singleton(void);
+void Command_script_get_singleton_not_declared(void);
+void Command_script_set_singleton(void);
+void Command_script_set_singleton_second_scope(void);
+void Command_script_set_singleton_not_declared(void);
+void Command_script_set_member_singleton(void);
+void Command_script_remove_singleton(void);
+void Command_script_remove_last_singleton(void);
 void Command_query_none_sparse(void);
 void Command_script_reload_parse_error(void);
 void Command_cd_from_script(void);
@@ -23563,6 +23599,10 @@ bake_test_case Edit_testcases[] = {
         Edit_delete_w_annotation
     },
     {
+        "remove_component_second_block",
+        Edit_remove_component_second_block
+    },
+    {
         "delete_middle",
         Edit_delete_middle
     },
@@ -23847,6 +23887,82 @@ bake_test_case Edit_testcases[] = {
         Edit_set_null_entity_positional
     },
     {
+        "source_entity_id_is_literal",
+        Edit_source_entity_id_is_literal
+    },
+    {
+        "source_entity_id_expr_not_literal",
+        Edit_source_entity_id_expr_not_literal
+    },
+    {
+        "set_member_of_vector_element",
+        Edit_set_member_of_vector_element
+    },
+    {
+        "set_member_through_value",
+        Edit_set_member_through_value
+    },
+    {
+        "set_f32_member_shortest",
+        Edit_set_f32_member_shortest
+    },
+    {
+        "set_member_newline_separated",
+        Edit_set_member_newline_separated
+    },
+    {
+        "set_member_newline_separated_positional",
+        Edit_set_member_newline_separated_positional
+    },
+    {
+        "set_member_newline_separated_array",
+        Edit_set_member_newline_separated_array
+    },
+    {
+        "set_member_newline_separated_negative",
+        Edit_set_member_newline_separated_negative
+    },
+    {
+        "set_member_newline_separated_operator",
+        Edit_set_member_newline_separated_operator
+    },
+    {
+        "set_member_newline_separated_string",
+        Edit_set_member_newline_separated_string
+    },
+    {
+        "set_member_newline_separated_nested",
+        Edit_set_member_newline_separated_nested
+    },
+    {
+        "set_member_newline_separated_comment",
+        Edit_set_member_newline_separated_comment
+    },
+    {
+        "set_member_newline_separated_add",
+        Edit_set_member_newline_separated_add
+    },
+    {
+        "set_member_add_after_comment",
+        Edit_set_member_add_after_comment
+    },
+    {
+        "set_member_newline_separated_vector_element",
+        Edit_set_member_newline_separated_vector_element
+    },
+    {
+        "set_member_newline_separated_vector_struct_element",
+        Edit_set_member_newline_separated_vector_struct_element
+    },
+    {
+        "source_char_literal",
+        Edit_source_char_literal
+    },
+    {
+        "set_member_after_char_literal",
+        Edit_set_member_after_char_literal
+    },
+    {
         "from_scene_changed_value_w_char_literal",
         Edit_from_scene_changed_value_w_char_literal
     },
@@ -23861,6 +23977,10 @@ bake_test_case Edit_testcases[] = {
     {
         "rename_instance",
         Edit_rename_instance
+    },
+    {
+        "set_member_empty_path_on_tag",
+        Edit_set_member_empty_path_on_tag
     },
     {
         "lookup_in_scope",
@@ -24632,6 +24752,18 @@ bake_test_case Command_testcases[] = {
         Command_script_where_template
     },
     {
+        "script_get",
+        Command_script_get
+    },
+    {
+        "script_get_not_declared",
+        Command_script_get_not_declared
+    },
+    {
+        "script_get_member",
+        Command_script_get_member
+    },
+    {
         "script_errors",
         Command_script_errors
     },
@@ -24894,6 +25026,54 @@ bake_test_case Command_testcases[] = {
     {
         "script_reeval_error_emits_on_set",
         Command_script_reeval_error_emits_on_set
+    },
+    {
+        "script_errors_is_reactive",
+        Command_script_errors_is_reactive
+    },
+    {
+        "scripts_is_reactive",
+        Command_scripts_is_reactive
+    },
+    {
+        "script_read_is_reactive",
+        Command_script_read_is_reactive
+    },
+    {
+        "script_get_is_reactive",
+        Command_script_get_is_reactive
+    },
+    {
+        "script_get_singleton",
+        Command_script_get_singleton
+    },
+    {
+        "script_get_singleton_not_declared",
+        Command_script_get_singleton_not_declared
+    },
+    {
+        "script_set_singleton",
+        Command_script_set_singleton
+    },
+    {
+        "script_set_singleton_second_scope",
+        Command_script_set_singleton_second_scope
+    },
+    {
+        "script_set_singleton_not_declared",
+        Command_script_set_singleton_not_declared
+    },
+    {
+        "script_set_member_singleton",
+        Command_script_set_member_singleton
+    },
+    {
+        "script_remove_singleton",
+        Command_script_remove_singleton
+    },
+    {
+        "script_remove_last_singleton",
+        Command_script_remove_last_singleton
     },
     {
         "query_none_sparse",
@@ -26940,7 +27120,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        133,
+        154,
         Edit_testcases,
         1,
         Edit_params
@@ -26965,7 +27145,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        173,
+        188,
         Command_testcases
     },
     {

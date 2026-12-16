@@ -4960,6 +4960,248 @@ void Command_query_derived_component(void) {
     ecs_fini(world);
 }
 
+void Command_script_get(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "enum Color(Red, Green)"
+        LINE "struct Paint(color: Color, parent: entity)"
+        LINE "const h = 2"
+        LINE "template Tower {"
+        LINE "  prop height: f32 = 3"
+        LINE "  base { Position: {0, 0.5} }"
+        LINE "  top { Position: {0, height} }"
+        LINE "}"
+        LINE "a {"
+        LINE "  Position: {x: -1.5e1, y: 2}"
+        LINE "  Paint: {color: Green, parent: a}"
+        LINE "}"
+        LINE "b { Position: {1, h} }"
+        LINE "c { Position: {1, 1 + 1} }"
+        LINE "Tower t(height: 4)"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_entity_t tower = ecs_lookup(world, "Tower");
+    test_assert(tower != 0);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_int(v->line, 11);
+    test_uint(v->template_, 0);
+    test_str(v->value, "{x: -1.5e1, y: 2}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Paint");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "{color: Green, parent: a}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "{1, h}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get c Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t.base Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_uint(v->template_, tower);
+    test_str(v->value, "{0, 0.5}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t.top Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_uint(v->template_, tower);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t.base Paint");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, false);
+    test_uint(v->template_, tower);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get t Tower");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "(height: 4)");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_not_declared(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "a { Position: {1, 2} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity(world, { .name = "e" });
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, false);
+    test_assert(v->value == NULL);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get e Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, 0);
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_member(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Nested(pos: Position, n: i32, v: i32[3], other: entity)"
+        LINE "const h = 2"
+        LINE "a { Nested: {pos: {1, h}, n: 3, other: a} }"
+        LINE "b { Nested: {{y: h + 1}, 4, [1, h, 3]} }"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_get a Nested pos.x");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_int(v->line, 4);
+    test_str(v->value, "1");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested pos.y");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "h");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested pos");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "{1, h}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested n");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "3");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested other");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "a");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get a Nested v");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested pos.y");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "h + 1");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested pos.x");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested n");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "4");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested v[1]");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, false);
+    test_str(v->value, "h");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get b Nested v[2]");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_str(v->value, "3");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
 void Command_script_where_template(void) {
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptShell);
@@ -5099,6 +5341,485 @@ void Command_script_reeval_error_emits_on_set(void) {
 
     ecs_set_id(world, src, mass, sizeof(Mass), &(Mass){0});
     test_int(command_script_set_count, 2);
+
+    ecs_fini(world);
+}
+
+void Command_script_errors_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t b = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "b" }),
+        .code = "e {}"
+    });
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "out { Mass: {script_errors().count()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "view.out");
+    if (!out) {
+        out = ecs_lookup(world, "out");
+    }
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    test_assert(ecs_script_update(world, b, 0, "e { Foo }") != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    test_int(ecs_script_update(world, b, 0, "e {}"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_fini(world);
+}
+
+void Command_scripts_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    command_files[0].name = "s.flecs";
+    strcpy(command_files[0].content, "a {}\n");
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .filename = "s.flecs"
+    });
+    test_assert(s != 0);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "const root: entity = 0"
+            LINE "out { Mass: {scripts(root).filter((i) -> { i.unsaved }).count()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    test_int(ecs_script_update(world, s, 0, "b {}\n"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    test_int(ecs_script_save(world, s), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_entity_t t = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "t" }),
+        .code = "c {}"
+    });
+    test_assert(t != 0);
+    test_int(ecs_script_update(world, t, 0, "d {}"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    ecs_delete(world, t);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_fini(world);
+}
+
+void Command_script_read_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "a {}"
+    });
+    test_assert(s != 0);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "const src: entity = s"
+            LINE "out { Mass: {script_read(src).count()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    test_int(ecs_script_update(world, s, 0, "a {}\nb {}\nc {}"), 0);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 3);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_is_reactive(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t label = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {{"text", ecs_id(ecs_string_t)}}
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "e { Position: {1, 2} }"
+    });
+    test_assert(s != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "view" }),
+        .code =
+            HEAD "using flecs.script.shell.commands.script"
+            LINE "const target: entity = e"
+            LINE "out { Label: {script_get(target, Position).value} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_str(*(char**)ecs_get_id(world, out, label), "{1, 2}");
+
+    test_int(ecs_script_update(world, s, 0, "e { Position: {3, 4} }"), 0);
+    out = ecs_lookup(world, "out");
+    test_assert(out != 0);
+    test_str(*(char**)ecs_get_id(world, out, label), "{3, 4}");
+
+    ecs_fini(world);
+}
+
+void Command_script_get_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "e {}"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_get $ Position");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_bool(v->constant, true);
+    test_int(v->line, 4);
+    test_str(v->value, "{1, 2}");
+    ecs_shell_result_fini(world, &r);
+
+    r = ecs_shell_run(world, session, "script_get Position Position y");
+    test_int(ecs_vec_count(&r.errors), 0);
+    v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, s);
+    test_bool(v->declared, true);
+    test_str(v->value, "2");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_get_singleton_not_declared(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t velocity = ecs_lookup(world, "Velocity");
+    test_assert(velocity != 0);
+    ecs_add_id(world, velocity, velocity);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_get $ Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_script_value_t *v = ecs_vec_first_t(&r.results, ecs_value_t)->ptr;
+    test_uint(v->script, 0);
+    test_bool(v->declared, false);
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set $ Position {3, 4}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {3, 4}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    const Position *p = ecs_get_id(world, position, position);
+    test_assert(p != NULL);
+    test_int(p->x, 3);
+    test_int(p->y, 4);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_singleton_second_scope(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "e {}"
+        LINE "$ {"
+        LINE "  Velocity: {5, 6}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set $ Velocity {7, 8}");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "e {}"
+        LINE "$ {"
+        LINE "  Velocity: {7, 8}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t velocity = ecs_lookup(world, "Velocity");
+    const Position *v = ecs_get_id(world, velocity, velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 7);
+    test_int(v->y, 8);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    const Position *p = ecs_get_id(world, position, position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_singleton_not_declared(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set $ Velocity {5, 6}");
+    test_int(ecs_vec_count(&r.errors), 1);
+    test_str(ecs_vec_first_t(&r.errors, char*)[0],
+        "singleton 'Velocity' is not set by a managed script");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}
+
+void Command_script_set_member_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {x: 1, y: 2}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_set_member $ Position y 9");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {x: 1, y: 9}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    const Position *p = ecs_get_id(world, position, position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 9);
+
+    ecs_fini(world);
+}
+
+void Command_script_remove_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "  Velocity: {3, 4}"
+        LINE "}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_remove $ Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE);
+
+    ecs_entity_t velocity = ecs_lookup(world, "Velocity");
+    test_assert(!ecs_has_id(world, velocity, velocity));
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    test_assert(ecs_has_id(world, position, position));
+
+    ecs_fini(world);
+}
+
+void Command_script_remove_last_singleton(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+        LINE "$ {"
+        LINE "  Velocity: {3, 4}"
+        LINE "}"
+        LINE
+        LINE "e {}"
+        LINE
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_remove $ Velocity");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "struct Velocity(x: f32, y: f32)"
+        LINE "$ {"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE
+        LINE "e {}"
+        LINE);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    test_assert(ecs_has_id(world, position, position));
 
     ecs_fini(world);
 }

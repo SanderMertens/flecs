@@ -23,6 +23,7 @@ ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
+ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -1225,6 +1226,7 @@ void flecs_command_register(
             .parent = scope,
             .return_type = cmd->return_type,
             .callback = cmd->callback,
+            .reactive = cmd->reactive,
             .ctx = cmd->ctx
         };
 
@@ -1329,6 +1331,15 @@ static void flecs_command_register_types(
         { .name = "script", .type = entity_t },
         { .name = "line", .type = i32_t },
         { .name = "text", .type = string_t }
+    });
+
+    flecs_command_struct(world, ecs_shell_script_value_t, "ScriptValue", {
+        { .name = "script", .type = entity_t },
+        { .name = "template", .type = entity_t },
+        { .name = "value", .type = string_t },
+        { .name = "line", .type = i32_t },
+        { .name = "declared", .type = bool_t },
+        { .name = "constant", .type = bool_t }
     });
 
     flecs_command_struct(world, ecs_shell_script_location_t,
