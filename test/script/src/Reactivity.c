@@ -12708,6 +12708,94 @@ void Reactivity_user_function_static_read_not_dynamic(void) {
     ecs_fini(world);
 }
 
+void Reactivity_has_method_w_id_var(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {{"value", ecs_id(ecs_f32_t)}}
+    });
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const e: entity = src"
+            LINE "const c: id = Tag"
+            LINE "out { Mass: {e.has(c) ? 1 : 0} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_add_id(world, src, tag);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 1);
+
+    ecs_remove_id(world, src, tag);
+    test_int(((const Mass*)ecs_get_id(world, out, mass))->value, 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_name_method_follows_rename(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t label = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {{"text", ecs_id(ecs_string_t)}}
+    });
+
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const e: entity = src"
+            LINE "out { Label: {e.name()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_str(*(char**)ecs_get_id(world, out, label), "src");
+
+    ecs_set_name(world, src, "renamed");
+    test_str(*(char**)ecs_get_id(world, out, label), "renamed");
+
+    ecs_fini(world);
+}
+
+void Reactivity_path_method_follows_parent_rename(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t label = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Label" }),
+        .members = {{"text", ecs_id(ecs_string_t)}}
+    });
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_entity_t other = ecs_entity(world, { .name = "other" });
+    ecs_entity_t child = ecs_entity(world, { .name = "child", .parent = parent });
+
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const e: entity = parent.child"
+            LINE "out { Label: {e.path()} }"
+    });
+
+    ecs_entity_t out = ecs_lookup(world, "out");
+    test_str(*(char**)ecs_get_id(world, out, label), "parent.child");
+
+    ecs_set_name(world, parent, "base");
+    test_str(*(char**)ecs_get_id(world, out, label), "base.child");
+
+    ecs_add_pair(world, child, EcsChildOf, other);
+    test_str(*(char**)ecs_get_id(world, out, label), "other.child");
+
+    ecs_fini(world);
+}
+
 void Reactivity_reactive_function_call_in_template(void) {
     ecs_world_t *world = ecs_init();
 
@@ -13219,6 +13307,172 @@ void Reactivity_query_member_value_term_bound_loop_var(void) {
     ecs_delete(world, b);
     test_assert(ecs_lookup(world, "m_t1") == 0);
     test_assert(ecs_lookup(world, "m_t2") == 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_lookup_root_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t found = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Found" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  const root: entity = 0"
+            LINE "  child { Found: {root.lookup(\"a\")} }"
+            LINE "}"
+            LINE "t { T: {} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "t.child");
+    test_assert(child != 0);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), a);
+
+    ecs_delete(world, a);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_entity_t a2 = ecs_entity(world, { .name = "a" });
+    test_assert(a2 != a);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), a2);
+
+    ecs_set_name(world, a2, "b");
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_set_name(world, a2, "a");
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), a2);
+
+    ecs_fini(world);
+}
+
+void Reactivity_lookup_child_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t found = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Found" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_entity_t q = ecs_entity(world, { .name = "q" });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  const root: entity = 0"
+            LINE "  child { Found: {root.lookup(\"p.c\")} }"
+            LINE "}"
+            LINE "t { T: {} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "t.child");
+    test_assert(child != 0);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_entity_t c = ecs_entity(world, { .name = "c", .parent = p });
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), c);
+
+    ecs_add_pair(world, c, EcsChildOf, q);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_add_pair(world, c, EcsChildOf, p);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), c);
+
+    ecs_set_name(world, p, "r");
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_set_name(world, p, "p");
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), c);
+
+    ecs_delete(world, c);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_lookup_from_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t found = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Found" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "template T {"
+            LINE "  prop scope: entity = 0"
+            LINE "  child { Found: {scope.lookup(\"c\")} }"
+            LINE "}"
+            LINE "t { T: {p} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "t.child");
+    test_assert(child != 0);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_entity_t c = ecs_entity(world, { .name = "c", .parent = p });
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), c);
+
+    ecs_delete(world, c);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_fini(world);
+}
+
+void Reactivity_lookup_in_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t found = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Found" }),
+        .members = {
+            {"e", ecs_id(ecs_entity_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "fn find(path: string) -> entity {"
+            LINE "  const root: entity = 0"
+            LINE "  root.lookup(path)"
+            LINE "}"
+            LINE "template T {"
+            LINE "  child { Found: {find(\"a\")} }"
+            LINE "}"
+            LINE "t { T: {} }"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "t.child");
+    test_assert(child != 0);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
+
+    ecs_entity_t a = ecs_entity(world, { .name = "a" });
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), a);
+
+    ecs_delete(world, a);
+    test_uint(*(const ecs_entity_t*)ecs_get_id(world, child, found), 0);
 
     ecs_fini(world);
 }
