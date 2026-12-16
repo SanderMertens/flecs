@@ -138,6 +138,15 @@ typedef struct EcsScriptShell {
     ecs_vec_t command_paths; /**< Scopes that contain commands, searched in order (vec<ecs_entity_t>). */
 } EcsScriptShell;
 
+typedef struct ecs_shell_script_value_t {
+    ecs_entity_t script;
+    ecs_entity_t template_;
+    char *value;
+    int32_t line;
+    bool declared;
+    bool constant;
+} ecs_shell_script_value_t;
+
 /** Used with ecs_shell_session_init(). */
 typedef struct ecs_shell_session_desc_t {
     ecs_entity_t entity;     /**< Entity to use for the session (optional). */

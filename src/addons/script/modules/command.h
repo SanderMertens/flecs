@@ -24,6 +24,7 @@ extern ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
+extern ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 extern ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -39,6 +40,7 @@ typedef struct flecs_command_desc_t {
     const char *brief;
     ecs_script_parameter_t params[4];
     void *ctx;
+    bool reactive;
 } flecs_command_desc_t;
 
 void flecs_command_register(

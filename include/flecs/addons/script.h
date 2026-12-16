@@ -610,6 +610,30 @@ ecs_entity_t ecs_script_entity_owner(
  */
 typedef struct ecs_script_edits_t ecs_script_edits_t;
 
+typedef struct ecs_script_component_source_t {
+    int32_t offset;
+    int32_t length;
+    int32_t line;
+    int32_t column;
+    ecs_entity_t template_;
+    bool constant;
+} ecs_script_component_source_t;
+
+FLECS_API
+bool ecs_script_component_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    ecs_script_component_source_t *source);
+
+FLECS_API
+bool ecs_script_member_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *path,
+    ecs_script_component_source_t *source);
+
 FLECS_API
 ecs_entity_t ecs_script_lookup(
     const ecs_script_t *script,
@@ -621,6 +645,14 @@ char* ecs_script_id_str(
     const ecs_script_t *script,
     ecs_entity_t scope,
     ecs_id_t id);
+
+FLECS_API
+int ecs_script_edits_set_member(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *path,
+    const char *expr);
 
 FLECS_API
 int ecs_script_edits_rename(

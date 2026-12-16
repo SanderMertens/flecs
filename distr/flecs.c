@@ -69131,6 +69131,52 @@ static ecs_script_node_t* flecs_script_edit_find_stmt(
     return result;
 }
 
+typedef struct flecs_script_edit_block_t {
+    ecs_script_impl_t *script;
+    ecs_entity_t entity;
+    ecs_id_t component;
+    ecs_script_entity_t *block;
+} flecs_script_edit_block_t;
+
+static int flecs_script_edit_match_block(
+    ecs_script_entity_t *node,
+    void *ctx)
+{
+    flecs_script_edit_block_t *find = ctx;
+    const ecs_vec_t *slots = &find->script->state.symbol_slots;
+    ecs_entity_t e = node->eval;
+    if (node->symbol >= 0 && node->symbol < ecs_vec_count(slots)) {
+        e = ecs_vec_get_t(slots, ecs_script_symbol_slot_t, node->symbol)->entity;
+    }
+    if ((e == find->entity || (e == EcsVariable &&
+        flecs_script_get_src(find->script->pub.world, e, find->component)
+            == find->entity)) &&
+        flecs_script_edit_find_stmt(node, find->component))
+    {
+        find->block = node;
+    }
+    return 0;
+}
+
+static ecs_script_entity_t* flecs_script_edit_block(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    ecs_entity_t *template_out)
+{
+    ecs_script_impl_t *impl = flecs_script_impl(script);
+    ecs_script_entity_t *node = flecs_script_edit_find_w_template(
+        impl, entity, template_out);
+    if (node && flecs_script_edit_find_stmt(node, component)) {
+        return node;
+    }
+
+    flecs_script_edit_block_t find = {impl, entity, component, node};
+    flecs_script_edit_walk_t walk = {flecs_script_edit_match_block, &find};
+    flecs_script_edit_walk(impl->root, &walk);
+    return find.block;
+}
+
 static const char* flecs_script_edit_line_start(
     const char *code,
     const char *pos)
@@ -69399,6 +69445,373 @@ static ecs_script_entity_t* flecs_script_edit_entity(
     return node;
 }
 
+static void flecs_edit_locate(
+    ecs_expr_node_t *node)
+{
+    if (node->kind != EcsExprInitializer) {
+        return;
+    }
+    ecs_expr_initializer_t *init = (ecs_expr_initializer_t*)node;
+    ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
+    const char *ptr = node->pos + 1;
+    for (int32_t i = 0; i < ecs_vec_count(&init->elements); i ++) {
+        ecs_expr_node_t *value = elems[i].value;
+        ptr = flecs_script_edit_skip_ws(ptr, node->end);
+        if (*ptr == ',') {
+            ptr = flecs_script_edit_skip_ws(ptr + 1, node->end);
+        }
+        if (elems[i].member) {
+            ptr = flecs_script_edit_skip_ws(ptr + ecs_os_strlen(elems[i].member),
+                node->end);
+            if (*ptr == ':') {
+                ptr = flecs_script_edit_skip_ws(ptr + 1, node->end);
+            }
+        }
+        if (!elems[i].key && ptr < value->end) {
+            value->pos = ptr;
+        }
+        flecs_edit_locate(value);
+        ptr = value->end;
+    }
+}
+
+static ecs_script_t* flecs_edit_parse(
+    ecs_world_t *world,
+    const char *text)
+{
+    ecs_parser_t parser;
+    ecs_script_t *script = flecs_script_parse_init(world, NULL, text, &parser);
+    parser.significant_newline = false;
+    ecs_expr_node_t **out = &parser.script->expr;
+    const char *end;
+    if (*text == '(') {
+        end = flecs_script_parse_initializer(&parser, script->code + 1, ')', out);
+    } else {
+        end = flecs_script_parse_expr(&parser, script->code, 0, out);
+    }
+    if (!end || !*out || *end) {
+        ecs_script_free(script);
+        return NULL;
+    }
+    (*out)->pos = script->code;
+    (*out)->end = end;
+    flecs_edit_locate(*out);
+    return script;
+}
+
+static ecs_expr_initializer_t* flecs_edit_initializer(
+    ecs_expr_node_t *node)
+{
+    if (node && (node->kind == EcsExprInitializer ||
+        node->kind == EcsExprEmptyInitializer))
+    {
+        return (ecs_expr_initializer_t*)node;
+    }
+    return NULL;
+}
+
+static ecs_entity_t flecs_edit_type(
+    const ecs_script_t *script,
+    ecs_entity_t type,
+    const char *name,
+    int32_t *index)
+{
+    ecs_world_t *world = script->world;
+    if (!type) {
+        return 0;
+    }
+    if (type == ecs_id(ecs_value_t) || ecs_has(world, type, EcsValue)) {
+        return name ? ecs_script_lookup(script, 0, name) : 0;
+    }
+
+    const EcsStruct *st = ecs_get(world, type, EcsStruct);
+    if (st) {
+        ecs_member_t *members = ecs_vec_first(&st->members);
+        for (int32_t i = 0; i < ecs_vec_count(&st->members); i ++) {
+            if (name ? !ecs_os_strcmp(members[i].name, name) : i == *index) {
+                *index = i;
+                return members[i].type;
+            }
+        }
+    } else if (!name) {
+        const EcsArray *a = ecs_get(world, type, EcsArray);
+        const EcsVector *v = ecs_get(world, type, EcsVector);
+        return a && *index < a->count ? a->type : v ? v->type : 0;
+    }
+    return 0;
+}
+
+static bool flecs_edit_literal(
+    const ecs_script_t *script,
+    ecs_entity_t type,
+    ecs_expr_node_t *node)
+{
+    if (node->kind == EcsExprValue) {
+        return true;
+    }
+    if (node->kind == EcsExprIdentifier && type) {
+        return type == ecs_id(ecs_entity_t) || type == ecs_id(ecs_id_t) ||
+            ecs_has(script->world, type, EcsEnum) ||
+            ecs_has(script->world, type, EcsBitmask);
+    }
+    ecs_expr_initializer_t *init = flecs_edit_initializer(node);
+    if (!init) {
+        return false;
+    }
+    ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
+    for (int32_t i = 0; i < ecs_vec_count(&init->elements); i ++) {
+        int32_t index = i;
+        ecs_entity_t child = flecs_edit_type(script, type, elems[i].member,
+            &index);
+        if (!flecs_edit_literal(script, child, elems[i].value)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static char* flecs_edit_append_member(
+    ecs_expr_initializer_t *init,
+    const char *name,
+    const char *value)
+{
+    if (!init) {
+        return flecs_asprintf("{%s: %s}", name, value);
+    }
+    if (!ecs_vec_count(&init->elements)) {
+        return flecs_asprintf("%c%s: %s%c", init->node.pos[0],
+            name, value, init->node.end[-1]);
+    }
+
+    const char *pos = init->node.pos, *close = init->node.end - 1;
+    ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
+    int32_t count = ecs_vec_count(&init->elements);
+    const char *end = elems[count - 1].value->end;
+    const char *tail = flecs_script_edit_skip_ws(end, close);
+    bool comma = tail != close && *tail == ',';
+    const char *line = flecs_script_edit_line_start(pos, close);
+    if (line <= end) {
+        return flecs_asprintf("%.*s, %s: %s%c",
+            flecs_ito(int, end - pos), pos, name, value, *close);
+    }
+
+    bool separated = count == 1 ||
+        *flecs_script_edit_skip_ws(elems[0].value->end, close) == ',';
+    char *indent = flecs_script_edit_indent_str(pos, elems[count - 1].value->pos);
+    char *out = flecs_asprintf("%.*s%s%.*s%s%s: %s%s\n%.*s",
+        flecs_ito(int, end - pos), pos, separated && !comma ? "," : "",
+        flecs_ito(int, line - end), end, indent, name, value, comma ? "," : "",
+        flecs_ito(int, close - line + 1), line);
+    ecs_os_free(indent);
+    return out;
+}
+
+static char* flecs_edit_replace(
+    ecs_expr_node_t *node,
+    ecs_expr_node_t *child,
+    const char *value)
+{
+    return flecs_asprintf("%.*s%s%.*s",
+        flecs_ito(int, child->pos - node->pos), node->pos, value,
+        flecs_ito(int, node->end - child->end), child->end);
+}
+
+static char* flecs_edit_member(
+    const ecs_script_t *script,
+    ecs_entity_t type,
+    ecs_expr_node_t *node,
+    const char *path,
+    const char *value,
+    ecs_script_component_source_t *source,
+    int32_t depth)
+{
+    if (!path || !*path) {
+        if (!value && node) {
+            source->length = flecs_ito(int32_t, node->end - node->pos);
+            source->constant = flecs_edit_literal(script, type, node);
+        }
+        return value ? ecs_os_strdup(value) : NULL;
+    }
+    if (!type || depth > ECS_PARSER_MAX_RECURSION_DEPTH) {
+        return NULL;
+    }
+    ecs_expr_initializer_t *init = flecs_edit_initializer(node);
+    bool boxed = type == ecs_id(ecs_value_t) ||
+        ecs_has(script->world, type, EcsValue);
+    if (node && !init && !boxed) {
+        return NULL;
+    }
+
+    int32_t index = 0;
+    char name_buf[ECS_MAX_TOKEN_SIZE];
+    const char *name = NULL;
+    if (*path == '[') {
+        char *end;
+        long n = strtol(path + 1, &end, 10);
+        if (end == path + 1 || *end != ']' || n < 0 || n > INT32_MAX) {
+            return NULL;
+        }
+        index = flecs_ito(int32_t, n);
+        path = end + 1;
+    } else {
+        size_t len = strcspn(path, ".[");
+        if (!len || len >= sizeof(name_buf)) {
+            return NULL;
+        }
+        memcpy(name_buf, path, len);
+        name_buf[len] = '\0';
+        name = name_buf;
+        path += len;
+    }
+
+    if (node && init && init->is_collection != (name == NULL)) {
+        return NULL;
+    }
+    ecs_entity_t child_type = flecs_edit_type(script, type, name, &index);
+    if (!child_type || (*path && *path != '.' && *path != '[') ||
+        (*path == '.' && !path[1]))
+    {
+        return NULL;
+    }
+    ecs_expr_node_t *child = NULL;
+    if (init) {
+        ecs_expr_initializer_element_t *elems = ecs_vec_first(&init->elements);
+        for (int32_t i = 0; i < ecs_vec_count(&init->elements); i ++) {
+            if (elems[i].member ? name && !ecs_os_strcmp(elems[i].member, name)
+                : i == index)
+            {
+                child = elems[i].value;
+                break;
+            }
+        }
+    }
+    if (!child && (!value || !name)) {
+        return NULL;
+    }
+    if (!value) {
+        source->offset += flecs_ito(int32_t, child->pos - node->pos);
+    }
+    char *part = flecs_edit_member(script, child_type, child,
+        *path == '.' ? path + 1 : path, value, source, depth + 1);
+    if (!part) {
+        return NULL;
+    }
+    char *out = child ? flecs_edit_replace(node, child, part) :
+        flecs_edit_append_member(boxed ? NULL : init, name, part);
+    ecs_os_free(part);
+    return out;
+}
+
+static int flecs_edit_value(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t id,
+    const char *path,
+    ecs_script_component_source_t *source,
+    ecs_script_edits_t *edits,
+    const char *value)
+{
+    ecs_script_entity_t *node = flecs_script_edit_block(
+        script, entity, id, &source->template_);
+    if (!node) {
+        return -1;
+    }
+    ecs_script_node_t *stmt = flecs_script_edit_find_stmt(node, id);
+    char *text = NULL;
+    if (stmt && stmt->kind == EcsAstComponent) {
+        ecs_script_component_t *comp = (ecs_script_component_t*)stmt;
+        if (!comp->value_pos || !comp->value_end) {
+            return -1;
+        }
+        const char *pos = flecs_script_edit_skip_ws(
+            comp->value_pos, comp->value_end);
+        source->offset = flecs_ito(int32_t, pos - script->code);
+        text = flecs_asprintf("%.*s", flecs_ito(int, comp->value_end - pos), pos);
+    } else if (!edits) {
+        return -1;
+    }
+    if (edits && text) {
+        flecs_script_edit_key_t key = {entity, id};
+        int32_t *index = flecs_hashmap_get(&edits->index, &key, int32_t);
+        if (index && *index) {
+            flecs_script_edit_t *prev = ecs_vec_get_t(
+                &edits->edits, flecs_script_edit_t, *index - 1);
+            if (prev->kind == FlecsScriptEditValue) {
+                ecs_os_strset(&text, prev->text);
+            }
+        }
+    }
+    ecs_script_t *parsed = text ? flecs_edit_parse(script->world, text) : NULL;
+    ecs_os_free(text);
+    if (stmt && stmt->kind == EcsAstComponent && !parsed) {
+        return -1;
+    }
+    ecs_entity_t type = ecs_get_typeid(script->world, id);
+    char *out = flecs_edit_member(script, type,
+        parsed ? flecs_script_impl(parsed)->expr : NULL,
+        path, value, source, 0);
+    if (parsed) {
+        ecs_script_free(parsed);
+    }
+    if (!edits) {
+        if (!source->length) {
+            return -1;
+        }
+        flecs_script_pos_to_line_col(flecs_script_impl(script),
+            script->code + source->offset, &source->line, &source->column);
+        return 0;
+    }
+    if (!out) {
+        return -1;
+    }
+    int result = ecs_script_edits_set_expr(edits, entity, id, out);
+    ecs_os_free(out);
+    return result;
+}
+
+bool ecs_script_member_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *path,
+    ecs_script_component_source_t *source)
+{
+    ecs_script_component_source_t local = {0};
+    int result = flecs_edit_value(script, entity, component, path, &local,
+        NULL, NULL);
+    if (source) {
+        *source = local;
+    }
+    return result == 0;
+}
+
+bool ecs_script_component_source(
+    const ecs_script_t *script,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    ecs_script_component_source_t *source)
+{
+    return ecs_script_member_source(script, entity, component, NULL, source);
+}
+
+int ecs_script_edits_set_member(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    ecs_id_t component,
+    const char *path,
+    const char *expr)
+{
+    if (!path || !expr) {
+        return -1;
+    }
+    if (!path[0]) {
+        return ecs_script_edits_set_expr(edits, entity, component, expr);
+    }
+    ecs_script_component_source_t source = {0};
+    return flecs_edit_value(edits->script, entity, component, path,
+        &source, edits, expr);
+}
+
 static int flecs_script_edit_set_text(
     ecs_script_edits_t *edits,
     ecs_entity_t entity,
@@ -69412,7 +69825,8 @@ static int flecs_script_edit_set_text(
     ecs_script_t *script = edits->script;
     const char *code = script->code;
 
-    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    ecs_script_entity_t *node = flecs_script_edit_block(
+        edits->script, entity, component, NULL);
     if (!node) {
         return -1;
     }
@@ -69598,7 +70012,8 @@ int ecs_script_edits_remove(
     ecs_check(edits != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(component != 0, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_script_entity_t *node = flecs_script_edit_entity(edits, entity);
+    ecs_script_entity_t *node = flecs_script_edit_block(
+        edits->script, entity, component, NULL);
     if (!node) {
         return -1;
     }
@@ -69617,8 +70032,16 @@ int ecs_script_edits_remove(
     }
 
     int32_t offset, length;
+    bool singleton = node->name && !ecs_os_strcmp(node->name, "$") &&
+        ecs_vec_count(&node->scope->stmts) == 1;
+    if (singleton) {
+        stmt = &node->node;
+    }
     flecs_script_edit_line_span(edits->script->code, stmt->pos, stmt->end,
         &offset, &length);
+    if (singleton) {
+        flecs_script_edit_collapse_blank(edits->script->code, &offset, &length);
+    }
 
     flecs_script_edit_add(edits, entity, component, FlecsScriptEditRemove,
         offset, length, ecs_os_strdup(""));
@@ -124073,6 +124496,7 @@ extern ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
+extern ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
 extern ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 extern ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -124088,6 +124512,7 @@ typedef struct flecs_command_desc_t {
     const char *brief;
     ecs_script_parameter_t params[4];
     void *ctx;
+    bool reactive;
 } flecs_command_desc_t;
 
 void flecs_command_register(
@@ -124215,6 +124640,7 @@ ECS_COMPONENT_DECLARE(ecs_shell_script_info_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_line_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_match_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_location_t);
+ECS_COMPONENT_DECLARE(ecs_shell_script_value_t);
 ECS_COMPONENT_DECLARE(ecs_shell_script_error_t);
 #ifdef FLECS_SCRIPT_INPUT
 ECS_COMPONENT_DECLARE(ecs_shell_pointer_state_t);
@@ -125417,6 +125843,7 @@ void flecs_command_register(
             .parent = scope,
             .return_type = cmd->return_type,
             .callback = cmd->callback,
+            .reactive = cmd->reactive,
             .ctx = cmd->ctx
         };
 
@@ -125521,6 +125948,15 @@ static void flecs_command_register_types(
         { .name = "script", .type = entity_t },
         { .name = "line", .type = i32_t },
         { .name = "text", .type = string_t }
+    });
+
+    flecs_command_struct(world, ecs_shell_script_value_t, "ScriptValue", {
+        { .name = "script", .type = entity_t },
+        { .name = "template", .type = entity_t },
+        { .name = "value", .type = string_t },
+        { .name = "line", .type = i32_t },
+        { .name = "declared", .type = bool_t },
+        { .name = "constant", .type = bool_t }
     });
 
     flecs_command_struct(world, ecs_shell_script_location_t,
@@ -127820,6 +128256,7 @@ static const EcsScript* flecs_command_get_script(
         return NULL;
     }
 
+    ecs_function_read(ctx, e, ecs_id(EcsScript));
     const EcsScript *s = ecs_get(ctx->world, e, EcsScript);
     if (!s || s->template_) {
         flecs_command_err(ctx, "'%s' is not a script",
@@ -127830,16 +128267,47 @@ static const EcsScript* flecs_command_get_script(
     return s;
 }
 
+static ecs_entity_t flecs_command_owner(
+    const ecs_function_ctx_t *ctx,
+    ecs_entity_t e,
+    ecs_id_t id)
+{
+    if (e != id) {
+        return ecs_script_entity_owner(ctx->world, e);
+    }
+    ecs_iter_t it = ecs_each(ctx->world, EcsScript);
+    while (ecs_each_next(&it)) {
+        EcsScript *s = ecs_field(&it, EcsScript, 0);
+        for (int32_t i = 0; i < it.count; i ++) {
+            if (!s[i].template_ && s[i].script &&
+                ecs_script_component_source(s[i].script, e, id, NULL))
+            {
+                ecs_entity_t result = it.entities[i];
+                ecs_iter_fini(&it);
+                return result;
+            }
+        }
+    }
+    return 0;
+}
+
 static const EcsScript* flecs_command_get_owner(
     const ecs_function_ctx_t *ctx,
     ecs_entity_t e,
+    ecs_id_t id,
     ecs_entity_t *owner_out)
 {
     if (!flecs_command_check_alive(ctx, e)) {
         return NULL;
     }
 
-    ecs_entity_t owner = ecs_script_entity_owner(ctx->world, e);
+    ecs_entity_t owner = flecs_command_owner(ctx, e, id);
+    if (!owner && id == e) {
+        flecs_command_err(ctx, "singleton '%s' is not set by a managed script",
+            flecs_errstr(ecs_get_path(ctx->world, e)));
+        return NULL;
+    }
+    ecs_function_read(ctx, owner, ecs_id(EcsScript));
     const EcsScript *s = owner ? ecs_get(ctx->world, owner, EcsScript) : NULL;
     if (!s) {
         flecs_command_err(ctx,
@@ -127930,6 +128398,7 @@ static void flecs_command_scripts(
     }
 
     ecs_vec_t scripts;
+    ecs_function_read(ctx, 0, ecs_id(EcsScript));
     ecs_vec_init_t(NULL, &scripts, ecs_entity_t, 0);
     flecs_command_collect_scripts(world, scope, false, &scripts);
 
@@ -128013,6 +128482,7 @@ static void flecs_command_script_grep(
     }
 
     ecs_vec_t scripts;
+    ecs_function_read(ctx, 0, ecs_id(EcsScript));
     ecs_vec_init_t(NULL, &scripts, ecs_entity_t, 0);
     flecs_command_collect_scripts(
         world, flecs_command_scope(world), false, &scripts);
@@ -128036,7 +128506,7 @@ static void flecs_command_script_where(
     (void)argc;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_entity_t owner = 0;
-    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    const EcsScript *s = flecs_command_get_owner(ctx, e, 0, &owner);
     if (!s) {
         return;
     }
@@ -128074,6 +128544,7 @@ static void flecs_command_script_errors(
     (void)argv;
     ecs_world_t *world = ctx->world;
     ecs_vec_t scripts;
+    ecs_function_read(ctx, 0, ecs_id(EcsScript));
     ecs_vec_init_t(NULL, &scripts, ecs_entity_t, 0);
     flecs_command_collect_scripts(world, 0, true, &scripts);
 
@@ -128246,6 +128717,39 @@ static char* flecs_command_edits_apply(
     return code;
 }
 
+static void flecs_command_script_get(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
+    ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
+    const char *path = argc > 2 ? flecs_command_arg(argv, 2, char*) : NULL;
+    ecs_shell_script_value_t *v = result->ptr;
+    if (!e || !ecs_is_alive(ctx->world, e) || !id) {
+        return;
+    }
+    v->script = flecs_command_owner(ctx, e, id);
+    ecs_function_read(ctx, v->script, ecs_id(EcsScript));
+    if (!v->script) {
+        return;
+    }
+
+    const EcsScript *s = ecs_get(ctx->world, v->script, EcsScript);
+    if (s && s->script) {
+        ecs_script_component_source_t src;
+        v->declared = ecs_script_member_source(s->script, e, id, path, &src);
+        v->line = src.line;
+        v->constant = src.constant;
+        v->template_ = src.template_;
+        if (v->declared) {
+            v->value = flecs_asprintf("%.*s", src.length,
+                s->script->code + src.offset);
+        }
+    }
+}
+
 static void flecs_command_script_set(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -128258,7 +128762,7 @@ static void flecs_command_script_set(
     ecs_id_t id = flecs_command_arg(argv, 1, ecs_id_t);
     const char *expr = flecs_command_arg(argv, 2, char*);
     ecs_entity_t owner = 0;
-    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    const EcsScript *s = flecs_command_get_owner(ctx, e, id, &owner);
     if (!s) {
         return;
     }
@@ -128309,19 +128813,20 @@ static void flecs_command_script_remove(
     (void)result;
     ecs_entity_t e = flecs_command_arg(argv, 0, ecs_entity_t);
     ecs_entity_t owner = 0;
-    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
-    if (!s || (!ctx->ctx &&
-        !flecs_command_check_id(ctx, flecs_command_arg(argv, 1, ecs_id_t))))
-    {
+    ecs_id_t id = ctx->ctx ? 0 : flecs_command_arg(argv, 1, ecs_id_t);
+    const EcsScript *s = flecs_command_get_owner(ctx, e, id, &owner);
+    if (!s || (!ctx->ctx && !flecs_command_check_id(ctx, id))) {
         return;
     }
 
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
     int r = ctx->ctx ? ecs_script_edits_delete(edits, e) :
-        ecs_script_edits_remove(edits, e, flecs_command_arg(argv, 1, ecs_id_t));
+        ecs_script_edits_remove(edits, e, id);
     char *new_code = flecs_command_edits_apply(ctx, edits, r);
     if (new_code) {
-        ecs_script_update(ctx->world, owner, 0, new_code);
+        if (flecs_script_try_update(ctx->world, owner, new_code)) {
+            flecs_command_err(ctx, "failed to edit script");
+        }
         ecs_os_free(new_code);
     }
 }
@@ -128475,21 +128980,21 @@ void flecs_command_script_import(
         { "scripts", flecs_command_scripts, script_info_vec,
             "Scripts in descendants", {
             { "scope", entity_t, true,
-                "Scope to search (default: session scope)" }}},
+                "Scope to search (default: session scope)" }}, .reactive = true },
         { "script_read", flecs_command_script_read, line_vec,
             "Read the code of a script", {
-            { "script", entity_t, false, "Script" }}},
+            { "script", entity_t, false, "Script" }}, .reactive = true },
         { "script_grep", flecs_command_script_grep, script_match_vec,
             "Find lines in script code", {
             { "text", string_t, false, "Text to find" },
             { "script", entity_t, true,
-                "Script (default: scripts in session scope)" }}},
+                "Script (default: scripts in session scope)" }}, .reactive = true },
         { "script_where", flecs_command_script_where,
             ecs_id(ecs_shell_script_location_t),
             "Script statement that declares an entity", {
-            { "entity", entity_t, false, "Entity" }}},
+            { "entity", entity_t, false, "Entity" }}, .reactive = true },
         { "script_errors", flecs_command_script_errors, script_error_vec,
-            "Scripts with errors" },
+            "Scripts with errors", .reactive = true },
         { "script_replace", flecs_command_script_replace, line_vec,
             "Replace text in script, returns the changed lines", {
             { "script", entity_t, false, "Script" },
@@ -128513,6 +129018,11 @@ void flecs_command_script_import(
             { "patch", string_t, false,
                 "Unified diff, '@@ <anchor>' lines may be used instead of line "
                 "numbers" }}},
+        { "script_get", flecs_command_script_get,
+            ecs_id(ecs_shell_script_value_t), "Read a component expression", {
+            { "entity", entity_t, false, "Entity, $ for singleton" },
+            { "component", id_t, false, "Component" },
+            { "member", string_t, true, "Member path" }}, .reactive = true },
         { "script_set", flecs_command_script_set,
             ecs_id(ecs_shell_script_line_t),
             "Set component value in the script that declares the entity", {
@@ -128531,7 +129041,7 @@ void flecs_command_script_import(
             { "script", entity_t, false, "Script" }}},
         { "script_diff", flecs_command_script_diff, string_t,
             "Changes since the script was loaded or saved", {
-            { "script", entity_t, false, "Script" }}},
+            { "script", entity_t, false, "Script" }}, .reactive = true },
         { "script_save", flecs_command_script_save, 0, "Save script to file", {
             { "script", entity_t, false, "Script" },
             { "filename", string_t, true,
