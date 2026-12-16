@@ -6686,3 +6686,54 @@ void ComponentLifecycle_set_same_size_of_component_in_use(void) {
 
     ecs_fini(world);
 }
+
+void ComponentLifecycle_delete_component_after_ctor(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, { .ctor = ecs_ctor(Position) });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_int(ctor_position, 1);
+    ecs_remove(world, e, Position);
+
+    ecs_delete(world, ecs_id(Position));
+    test_assert(ecs_get_type_info(world, ecs_id(Position)) == NULL);
+
+    ecs_fini(world);
+}
+
+void ComponentLifecycle_reregister_deleted_component_after_ctor(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, { .ctor = ecs_ctor(Position) });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_int(ctor_position, 1);
+    ecs_remove(world, e, Position);
+
+    ecs_entity_t c = ecs_id(Position);
+    ecs_delete(world, c);
+    ecs_make_alive(world, c);
+
+    test_assert(c == ecs_component(world, {
+        .entity = c,
+        .type.size = ECS_SIZEOF(Velocity) * 2,
+        .type.alignment = ECS_ALIGNOF(Velocity)
+    }));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, c);
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Velocity) * 2);
+    test_int(ti->alignment, ECS_ALIGNOF(Velocity));
+    test_assert(ti->hooks.ctor != ecs_ctor(Position));
+
+    ecs_add_id(world, e, c);
+    test_assert(ecs_get_id(world, e, c) != NULL);
+    test_int(ctor_position, 1);
+
+    ecs_fini(world);
+}
