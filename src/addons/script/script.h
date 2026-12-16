@@ -188,6 +188,9 @@ void flecs_script_unresolved_ref_add(
     const char *name,
     flecs_script_unresolved_kind_t kind);
 
+bool flecs_script_component_is_const(
+    const ecs_script_component_t *stmt);
+
 int flecs_script_update(
     ecs_world_t *world,
     ecs_entity_t e,
