@@ -2095,7 +2095,9 @@
                 "set_size_of_relationship_in_use",
                 "set_size_of_component_w_hooks_after_use",
                 "set_size_of_component_not_in_use",
-                "set_same_size_of_component_in_use"
+                "set_same_size_of_component_in_use",
+                "delete_component_after_ctor",
+                "reregister_deleted_component_after_ctor"
             ]
         }, {
             "id": "Pairs",
