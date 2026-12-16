@@ -4949,6 +4949,8 @@
                 "multi_command_history_errors_per_command",
                 "multi_command_help",
                 "query_sparse",
+                "script_update_emits_on_set",
+                "script_reeval_error_emits_on_set",
                 "query_none_sparse",
                 "script_reload_parse_error",
                 "cd_from_script",
