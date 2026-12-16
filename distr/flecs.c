@@ -124915,11 +124915,13 @@ void flecs_command_history_clear(
 }
 
 static ECS_CTOR(EcsScriptShell, ptr, {
+    ptr->edit_width = 0;
     ecs_vec_init_t(NULL, &ptr->command_paths, ecs_entity_t, 0);
 })
 
 static ECS_COPY(EcsScriptShell, dst, src, {
     ecs_vec_fini_t(NULL, &dst->command_paths, ecs_entity_t);
+    dst->edit_width = src->edit_width;
     dst->command_paths = ecs_vec_copy_t(
         NULL, &src->command_paths, ecs_entity_t);
 })
@@ -126242,7 +126244,8 @@ void FlecsScriptShellImport(
         .entity = ecs_id(EcsScriptShell),
         .members = {
             { .name = "command_paths", .type = flecs_script_vector_type(
-                world, ecs_id(ecs_entity_t)) }
+                world, ecs_id(ecs_entity_t)) },
+            { .name = "edit_width", .type = ecs_id(ecs_i32_t) }
         }
     });
 
@@ -128986,6 +128989,10 @@ static void flecs_command_script_set(
     ecs_script_source_t src = {0};
     ecs_script_entity_source(s->script, e, &src);
     ecs_script_edits_t *edits = ecs_script_edits_new(s->script);
+    const EcsScriptShell *shell = ecs_singleton_get(world, EcsScriptShell);
+    if (shell) {
+        ecs_script_edits_set_width(edits, shell->edit_width);
+    }
     int r;
     if (argc == 4) {
         r = ecs_script_edits_set_member(edits, e, id,
