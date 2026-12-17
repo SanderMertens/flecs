@@ -1401,11 +1401,6 @@ void ecs_delete(
             flecs_entity_remove_non_fragmenting(world, entity, r);
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
 
-            /* Data of component was cleaned up, type info is no longer used */
-            if (row_flags & EcsEntityIsId) {
-                flecs_type_info_free(world, entity);
-            }
-
             if (row_flags & EcsEntityIsTraversable) {
                 flecs_table_traversable_add(table, -1);
             }

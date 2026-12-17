@@ -1808,6 +1808,7 @@ void ValueType_set_int_deleted_component_constraint(void);
 void ValueType_set_value_deleted_struct_constraint(void);
 void ValueType_member_deleted_struct_constraint(void);
 void ValueType_accepts_deleted_struct_constraint(void);
+void ValueType_reregister_deleted_component_after_value_new(void);
 
 bake_test_case PrimitiveTypes_testcases[] = {
     {
@@ -8875,6 +8876,10 @@ bake_test_case ValueType_testcases[] = {
     {
         "accepts_deleted_struct_constraint",
         ValueType_accepts_deleted_struct_constraint
+    },
+    {
+        "reregister_deleted_component_after_value_new",
+        ValueType_reregister_deleted_component_after_value_new
     }
 };
 
@@ -9065,7 +9070,7 @@ static bake_test_suite suites[] = {
         "ValueType",
         NULL,
         NULL,
-        94,
+        95,
         ValueType_testcases
     }
 };

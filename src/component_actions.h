@@ -12,6 +12,7 @@
 void flecs_invoke_hook(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     const ecs_component_record_t *cr,
     int16_t column,
     int32_t count,

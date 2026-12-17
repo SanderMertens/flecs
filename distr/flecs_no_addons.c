@@ -1545,6 +1545,7 @@ void flecs_query_iter_constrain(
 void flecs_invoke_hook(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     const ecs_component_record_t *cr,
     int16_t column,
     int32_t count,
@@ -3610,10 +3611,15 @@ static void flecs_on_component(ecs_iter_t *it) {
                 ecs_os_free(path);
             }
             #endif
+            /* Keep type info if only EcsComponent is removed from a component
+             * that's still in use, free it if the component is deleted (no
+             * destination table). */
             if (ecs_vec_count(&world->store.marked_ids)) {
                 ecs_vec_append_t(&world->allocator, 
                     &world->store.deleted_components, ecs_entity_t)[0] = e;
-            } else if (!flecs_component_in_use(world, e, ti)) {
+            } else if (!it->other_table ||
+                !flecs_component_in_use(world, e, ti))
+            {
                 flecs_type_info_free(world, e);
             }
         }
@@ -5887,6 +5893,7 @@ void flecs_commands_reset_entries(
 void flecs_invoke_hook(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     const ecs_component_record_t *cr,
     int16_t column,
     int32_t count,
@@ -5912,6 +5919,7 @@ void flecs_invoke_hook(
     it.stage = ecs_get_stage(world, 0);
     it.world = world;
     it.table = table;
+    it.other_table = other_table;
     it.trs = &tr;
     it.columns = &column;
     it.row_fields = !!(cr->flags & EcsIdSparse);
@@ -6428,8 +6436,8 @@ void flecs_notify_on_set_ids(
 
                 if (on_set) {
                     int32_t hook_row = (cr->flags & EcsIdSparse) ? row : row + j;
-                    flecs_invoke_hook(world, table, cr, column, 1, hook_row,
-                        &entities[j], id, ti, EcsOnSet, on_set, ptr);
+                    flecs_invoke_hook(world, table, NULL, cr, column, 1,
+                        hook_row, &entities[j], id, ti, EcsOnSet, on_set, ptr);
                 }
 
                 if (emit) {
@@ -6452,11 +6460,11 @@ void flecs_notify_on_set_ids(
         if (cr->flags & EcsIdSparse) {
             int32_t j;
             for (j = 0; j < count; j ++) {
-                flecs_invoke_hook(world, table, cr, -1, 1, row,
+                flecs_invoke_hook(world, table, NULL, cr, -1, 1, row,
                     &entities[j], id, ti, EcsOnSet, on_set, NULL);
             }
         } else {
-            flecs_invoke_hook(world, table, cr, column, count, row,
+            flecs_invoke_hook(world, table, NULL, cr, column, count, row,
                 entities, id, ti, EcsOnSet, on_set, NULL);
         }
     }
@@ -6550,7 +6558,7 @@ void flecs_notify_on_set_w_cr(
                 column = elem->column;
             }
 
-            flecs_invoke_hook(world, table, cr, column, 1, row,
+            flecs_invoke_hook(world, table, NULL, cr, column, 1, row,
                 entities, id, ti, EcsOnSet, on_set, ptr);
         }
     }
@@ -8272,11 +8280,6 @@ void ecs_delete(
                 ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
             flecs_entity_remove_non_fragmenting(world, entity, r);
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
-
-            /* Data of component was cleaned up, type info is no longer used */
-            if (row_flags & EcsEntityIsId) {
-                flecs_type_info_free(world, entity);
-            }
 
             if (row_flags & EcsEntityIsTraversable) {
                 flecs_table_traversable_add(table, -1);
@@ -29557,7 +29560,7 @@ static ecs_entity_t flecs_component_sparse_remove_intern(
 
     ecs_iter_action_t on_remove = ti->hooks.on_remove;
     if (on_remove) {
-        flecs_invoke_hook(world, table, cr, -1, 1, row,
+        flecs_invoke_hook(world, table, NULL, cr, -1, 1, row,
             &entity, cr->id, ti, EcsOnRemove, on_remove, ptr);
     }
 
@@ -29701,7 +29704,7 @@ static void flecs_component_sparse_remove_all_id(
             for (i = 0; i < count; i ++) {
                 ecs_entity_t e = entities[i];
                 ecs_record_t *r = flecs_entities_get(world, e);
-                flecs_invoke_hook(world, r->table, cr, -1, 1,
+                flecs_invoke_hook(world, r->table, NULL, cr, -1, 1,
                     ECS_RECORD_TO_ROW(r->row), &entities[i], component_id, ti,
                     EcsOnRemove, on_remove, NULL);
             }
@@ -29911,7 +29914,7 @@ void* flecs_component_sparse_insert(
         return ptr;
     }
 
-    flecs_invoke_hook(world, table, cr, -1, 1, row,
+    flecs_invoke_hook(world, table, NULL, cr, -1, 1, row,
         &entity, component_id, ti, EcsOnAdd, on_add, ptr);
 
     return ptr;
@@ -30726,6 +30729,7 @@ static void flecs_table_notify_on_remove(
 static void flecs_table_invoke_hook(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     ecs_iter_action_t callback,
     ecs_entity_t event,
     ecs_column_t *column,
@@ -30741,7 +30745,8 @@ static void flecs_table_invoke_hook(
     ecs_assert(type_index < table->type.count, ECS_INTERNAL_ERROR, NULL);
     const ecs_table_record_t *tr = &table->_->records[type_index];
     ecs_component_record_t *cr = tr->hdr.cr;
-    flecs_invoke_hook(world, table, cr, tr->column, count, row, entities,
+    flecs_invoke_hook(world, table, other_table, cr, tr->column, count, row,
+        entities,
         table->type.array[type_index], column->ti, event, callback, NULL);
 }
 
@@ -30767,7 +30772,7 @@ static void flecs_table_invoke_ctor(
         }
 
         if (ti->hooks.on_set) {
-            flecs_invoke_hook(world, table, tr->hdr.cr, tr->column,
+            flecs_invoke_hook(world, table, NULL, tr->hdr.cr, tr->column,
                 count, row, &table->data.entities[row], ti->component, ti,
                 EcsOnSet, ti->hooks.on_set, ptr);
         }
@@ -30812,7 +30817,7 @@ static void flecs_table_invoke_add_hooks(
 
     ecs_iter_action_t on_add = ti->hooks.on_add;
     if (on_add) {
-        flecs_table_invoke_hook(world, table, on_add, EcsOnAdd, column,
+        flecs_table_invoke_hook(world, table, NULL, on_add, EcsOnAdd, column,
             entities, row, count);
     }
 }
@@ -30821,6 +30826,7 @@ static void flecs_table_invoke_add_hooks(
 static void flecs_table_invoke_remove_hooks(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     ecs_column_t *column,
     ecs_entity_t *entities,
     int32_t row,
@@ -30834,8 +30840,8 @@ static void flecs_table_invoke_remove_hooks(
 
     ecs_iter_action_t on_remove = ti->hooks.on_remove;
     if (on_remove) {
-        flecs_table_invoke_hook(world, table, on_remove, EcsOnRemove, column,
-            entities, row, count);
+        flecs_table_invoke_hook(world, table, other_table, on_remove,
+            EcsOnRemove, column, entities, row, count);
     }
     
     if (dtor) {
@@ -30865,8 +30871,8 @@ static void flecs_table_dtor_all(
             ecs_column_t *column = &table->data.columns[c];
             ecs_iter_action_t on_remove = column->ti->hooks.on_remove;
             if (on_remove) {
-                flecs_table_invoke_hook(world, table, on_remove, EcsOnRemove, 
-                    column, &entities[0], 0, count);
+                flecs_table_invoke_hook(world, table, NULL, on_remove,
+                    EcsOnRemove, column, &entities[0], 0, count);
             }
         }
     }
@@ -31339,7 +31345,7 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
         }
 
         if (on_add && to_add && ti->hooks.on_add) {
-            flecs_table_invoke_hook(world, table, ti->hooks.on_add,
+            flecs_table_invoke_hook(world, table, NULL, ti->hooks.on_add,
                 EcsOnAdd, column, e, count, to_add);
         }
     }
@@ -31483,8 +31489,8 @@ void flecs_table_delete(
         /* If table has component destructors, invoke */
         if (destruct && (table->flags & EcsTableHasDtors)) {            
             for (i = 0; i < column_count; i ++) {
-                flecs_table_invoke_remove_hooks(world, table, &columns[i], 
-                    &entity_to_delete, row, 1, true);
+                flecs_table_invoke_remove_hooks(world, table, NULL,
+                    &columns[i], &entity_to_delete, row, 1, true);
             }
         }
 
@@ -31501,7 +31507,7 @@ void flecs_table_delete(
                     ecs_column_t *column = &columns[i];
                     ecs_iter_action_t on_remove = column->ti->hooks.on_remove;
                     if (on_remove) {
-                        flecs_table_invoke_hook(world, table, on_remove,
+                        flecs_table_invoke_hook(world, table, NULL, on_remove,
                             EcsOnRemove, column, &entity_to_delete, row, 1);
                     }
                 }
@@ -31657,7 +31663,7 @@ void flecs_table_move(
                     i_new, &dst_entity, dst_index, 1, dst_id != emplace_id);
             } else {
                 flecs_table_invoke_remove_hooks(world, src_table,
-                    src_column, &src_entity, src_index, 1,
+                    dst_table, src_column, &src_entity, src_index, 1,
                     use_move_dtor || !src_column->ti->hooks.move_ctor);
             }
         }
@@ -31674,8 +31680,8 @@ void flecs_table_move(
 
     for (; (i_old < src_column_count); i_old ++) {
         ecs_column_t *src_column = &src_columns[i_old];
-        flecs_table_invoke_remove_hooks(world, src_table, src_column,
-            &src_entity, src_index, 1,
+        flecs_table_invoke_remove_hooks(world, src_table, dst_table,
+            src_column, &src_entity, src_index, 1,
             use_move_dtor || !src_column->ti->hooks.move_ctor);
     }
 
