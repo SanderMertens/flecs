@@ -1864,7 +1864,8 @@
                 "set_int_deleted_component_constraint",
                 "set_value_deleted_struct_constraint",
                 "member_deleted_struct_constraint",
-                "accepts_deleted_struct_constraint"
+                "accepts_deleted_struct_constraint",
+                "reregister_deleted_component_after_value_new"
             ]
         }]
     }

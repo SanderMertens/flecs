@@ -16,6 +16,7 @@
 void flecs_invoke_hook(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     const ecs_component_record_t *cr,
     int16_t column,
     int32_t count,
@@ -41,6 +42,7 @@ void flecs_invoke_hook(
     it.stage = ecs_get_stage(world, 0);
     it.world = world;
     it.table = table;
+    it.other_table = other_table;
     it.trs = &tr;
     it.columns = &column;
     it.row_fields = !!(cr->flags & EcsIdSparse);
@@ -557,8 +559,8 @@ void flecs_notify_on_set_ids(
 
                 if (on_set) {
                     int32_t hook_row = (cr->flags & EcsIdSparse) ? row : row + j;
-                    flecs_invoke_hook(world, table, cr, column, 1, hook_row,
-                        &entities[j], id, ti, EcsOnSet, on_set, ptr);
+                    flecs_invoke_hook(world, table, NULL, cr, column, 1,
+                        hook_row, &entities[j], id, ti, EcsOnSet, on_set, ptr);
                 }
 
                 if (emit) {
@@ -581,11 +583,11 @@ void flecs_notify_on_set_ids(
         if (cr->flags & EcsIdSparse) {
             int32_t j;
             for (j = 0; j < count; j ++) {
-                flecs_invoke_hook(world, table, cr, -1, 1, row,
+                flecs_invoke_hook(world, table, NULL, cr, -1, 1, row,
                     &entities[j], id, ti, EcsOnSet, on_set, NULL);
             }
         } else {
-            flecs_invoke_hook(world, table, cr, column, count, row,
+            flecs_invoke_hook(world, table, NULL, cr, column, count, row,
                 entities, id, ti, EcsOnSet, on_set, NULL);
         }
     }
@@ -679,7 +681,7 @@ void flecs_notify_on_set_w_cr(
                 column = elem->column;
             }
 
-            flecs_invoke_hook(world, table, cr, column, 1, row,
+            flecs_invoke_hook(world, table, NULL, cr, column, 1, row,
                 entities, id, ti, EcsOnSet, on_set, ptr);
         }
     }

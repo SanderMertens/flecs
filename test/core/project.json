@@ -2102,7 +2102,9 @@
                 "set_size_of_component_not_in_use",
                 "set_same_size_of_component_in_use",
                 "delete_component_after_ctor",
-                "reregister_deleted_component_after_ctor"
+                "reregister_deleted_component_after_ctor",
+                "reregister_component_deleted_while_in_use",
+                "reregister_deleted_component_after_enqueue"
             ]
         }, {
             "id": "Pairs",

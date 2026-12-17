@@ -2418,3 +2418,36 @@ void ValueType_accepts_deleted_struct_constraint(void) {
 
     ecs_fini(world);
 }
+
+void ValueType_reregister_deleted_component_after_value_new(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct { float x, y, z; } V3;
+    typedef struct { float x, y; } V2;
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_new(world),
+        .type.size = ECS_SIZEOF(V3),
+        .type.alignment = ECS_ALIGNOF(V3)
+    });
+
+    ecs_value_t v = ecs_value_new(world, c);
+    ecs_value_fini(world, &v);
+    ecs_delete(world, c);
+    test_assert(ecs_get_type_info(world, c) == NULL);
+    ecs_make_alive(world, c);
+
+    test_assert(c == ecs_component(world, {
+        .entity = c,
+        .type.size = ECS_SIZEOF(V2),
+        .type.alignment = ECS_ALIGNOF(V2)
+    }));
+
+    test_assert(ecs_has(world, c, EcsComponent));
+    const ecs_type_info_t *ti = ecs_get_type_info(world, c);
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(V2));
+    test_int(ti->alignment, ECS_ALIGNOF(V2));
+
+    ecs_fini(world);
+}

@@ -392,10 +392,15 @@ static void flecs_on_component(ecs_iter_t *it) {
                 ecs_os_free(path);
             }
             #endif
+            /* Keep type info if only EcsComponent is removed from a component
+             * that's still in use, free it if the component is deleted (no
+             * destination table). */
             if (ecs_vec_count(&world->store.marked_ids)) {
                 ecs_vec_append_t(&world->allocator, 
                     &world->store.deleted_components, ecs_entity_t)[0] = e;
-            } else if (!flecs_component_in_use(world, e, ti)) {
+            } else if (!it->other_table ||
+                !flecs_component_in_use(world, e, ti))
+            {
                 flecs_type_info_free(world, e);
             }
         }
