@@ -11947,6 +11947,33 @@ void Basic_dont_keep_alive_delete_pair_target(void) {
     ecs_fini(world);
 }
 
+void Basic_dont_keep_alive_delete_pair_target_up(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t root = ecs_new(world);
+    ecs_entity_t rel = ecs_new(world);
+    ecs_entity_t owner = ecs_new_w_pair(world, rel, root);
+    ecs_new_w_pair(world, EcsChildOf, owner);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{
+            .id = ecs_pair(rel, root),
+            .src.id = EcsSelf | EcsUp,
+            .trav = EcsChildOf
+        }},
+        .cache_kind = cache_kind,
+        .flags = EcsQueryDontKeepAlive
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, root);
+    test_assert(!ecs_is_alive(world, root));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void Basic_dont_keep_alive_eq_deleted_entity(void) {
     ecs_world_t *world = ecs_mini();
 

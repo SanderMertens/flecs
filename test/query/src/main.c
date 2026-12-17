@@ -720,6 +720,7 @@ void Basic_add_on_self_ref_by_name(void);
 void Basic_delete_id_after_delete_query(void);
 void Basic_dont_keep_alive_delete_id(void);
 void Basic_dont_keep_alive_delete_pair_target(void);
+void Basic_dont_keep_alive_delete_pair_target_up(void);
 void Basic_pair_sweep_tag(void);
 void Basic_pair_sweep_wildcard_first(void);
 void Basic_pair_sweep_wildcard_second(void);
@@ -5966,6 +5967,10 @@ bake_test_case Basic_testcases[] = {
     {
         "dont_keep_alive_delete_pair_target",
         Basic_dont_keep_alive_delete_pair_target
+    },
+    {
+        "dont_keep_alive_delete_pair_target_up",
+        Basic_dont_keep_alive_delete_pair_target_up
     },
     {
         "pair_sweep_tag",
@@ -15609,7 +15614,7 @@ static bake_test_suite suites[] = {
         "Basic",
         Basic_setup,
         NULL,
-        257,
+        258,
         Basic_testcases,
         1,
         Basic_params
