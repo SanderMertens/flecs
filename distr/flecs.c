@@ -81512,7 +81512,7 @@ static int flecs_query_cache_rematch_observers_init(
     desc.events[1] = EcsOnRemove;
     desc.flags_ = EcsObserverBypassQuery|EcsObserverIsUpNotify;
     desc.query.flags = EcsQueryNested|EcsQueryMatchPrefab|
-        EcsQueryMatchDisabled;
+        EcsQueryMatchDisabled|(cache->query->flags & EcsQueryDontKeepAlive);
 
     cache->rematch_observer = flecs_observer_init(world, entity, &desc);
     if (!cache->rematch_observer) {
@@ -81524,8 +81524,7 @@ static int flecs_query_cache_rematch_observers_init(
     ancestry_desc.events[0] = EcsOnAdd;
     ancestry_desc.events[1] = EcsOnRemove;
     ancestry_desc.flags_ = EcsObserverBypassQuery|EcsObserverIsUpNotify;
-    ancestry_desc.query.flags = EcsQueryNested|EcsQueryMatchPrefab|
-        EcsQueryMatchDisabled;
+    ancestry_desc.query.flags = desc.query.flags;
 
     cache->ancestry_observer = flecs_observer_init(
         world, entity, &ancestry_desc);
