@@ -268,6 +268,7 @@ static void enum_modified(ecs_iter_t *it) {
 }
 
 /* Checks that observers watching enum changes are notified */
+
 void EnumTypes_enum_modified_event(void) {
     ecs_world_t *world = ecs_init();
 
@@ -1639,6 +1640,26 @@ void EnumTypes_delete_scope_w_enum_used_in_struct(void) {
     test_assert(!ecs_is_alive(world, p));
     test_assert(!ecs_is_alive(world, c));
     test_assert(!ecs_is_alive(world, s));
+
+    ecs_fini(world);
+}
+
+void EnumTypes_redefine_same_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_enum(world, {
+        .constants = {{ .name = "Red" }, { .name = "Blue" }}
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    int32_t v = 1;
+    ecs_set_id(world, e, t, sizeof(int32_t), &v);
+
+    ecs_set(world, t, EcsEnum, { .underlying_type = ecs_id(ecs_i32_t) });
+
+    const int32_t *ptr = ecs_get_id(world, e, t);
+    test_assert(ptr != NULL);
+    test_int(*ptr, 1);
 
     ecs_fini(world);
 }

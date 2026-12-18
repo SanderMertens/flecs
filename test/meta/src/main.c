@@ -69,6 +69,7 @@ void PrimitiveTypes_bulk_init_different_kinds(void);
 void PrimitiveTypes_redefine_existing_primitive_kind(void);
 void PrimitiveTypes_remove_primitive_unregisters_type(void);
 void PrimitiveTypes_remove_primitive_used_in_struct(void);
+void PrimitiveTypes_redefine_same_in_use(void);
 
 // Testsuite 'EnumTypes'
 void EnumTypes_enum_1_constant(void);
@@ -112,6 +113,7 @@ void EnumTypes_remove_constants_unregisters_enum(void);
 void EnumTypes_remove_constants_from_enum_after_struct_deleted(void);
 void EnumTypes_delete_enum_used_in_struct(void);
 void EnumTypes_delete_scope_w_enum_used_in_struct(void);
+void EnumTypes_redefine_same_in_use(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -296,6 +298,7 @@ void ArrayTypes_array_of_type_wo_reflection(void);
 void ArrayTypes_remove_array_unregisters_type(void);
 void ArrayTypes_remove_struct_used_in_array(void);
 void ArrayTypes_remove_array_used_in_struct(void);
+void ArrayTypes_redefine_same_in_use(void);
 
 // Testsuite 'VectorTypes'
 void VectorTypes_vector_bool(void);
@@ -305,6 +308,7 @@ void VectorTypes_vector_w_short_notation(void);
 void VectorTypes_remove_vector_unregisters_type(void);
 void VectorTypes_remove_struct_used_in_vector(void);
 void VectorTypes_remove_vector_type_to_script(void);
+void VectorTypes_redefine_same_in_use(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -1000,6 +1004,7 @@ void DeserializeFromJson_entity_rename_builtin(void);
 void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void);
 void DeserializeFromJson_world_map_type(void);
 void DeserializeFromJson_world_from_json_struct_member_type_not_a_type(void);
+void DeserializeFromJson_world_from_json_enum_in_use(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -2054,6 +2059,10 @@ bake_test_case PrimitiveTypes_testcases[] = {
     {
         "remove_primitive_used_in_struct",
         PrimitiveTypes_remove_primitive_used_in_struct
+    },
+    {
+        "redefine_same_in_use",
+        PrimitiveTypes_redefine_same_in_use
     }
 };
 
@@ -2221,6 +2230,10 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "delete_scope_w_enum_used_in_struct",
         EnumTypes_delete_scope_w_enum_used_in_struct
+    },
+    {
+        "redefine_same_in_use",
+        EnumTypes_redefine_same_in_use
     }
 };
 
@@ -2932,6 +2945,10 @@ bake_test_case ArrayTypes_testcases[] = {
     {
         "remove_array_used_in_struct",
         ArrayTypes_remove_array_used_in_struct
+    },
+    {
+        "redefine_same_in_use",
+        ArrayTypes_redefine_same_in_use
     }
 };
 
@@ -2963,6 +2980,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "remove_vector_type_to_script",
         VectorTypes_remove_vector_type_to_script
+    },
+    {
+        "redefine_same_in_use",
+        VectorTypes_redefine_same_in_use
     }
 };
 
@@ -5718,6 +5739,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "world_from_json_struct_member_type_not_a_type",
         DeserializeFromJson_world_from_json_struct_member_type_not_a_type
+    },
+    {
+        "world_from_json_enum_in_use",
+        DeserializeFromJson_world_from_json_enum_in_use
     }
 };
 
@@ -8908,14 +8933,14 @@ static bake_test_suite suites[] = {
         "PrimitiveTypes",
         NULL,
         NULL,
-        60,
+        61,
         PrimitiveTypes_testcases
     },
     {
         "EnumTypes",
         NULL,
         NULL,
-        41,
+        42,
         EnumTypes_testcases
     },
     {
@@ -8950,14 +8975,14 @@ static bake_test_suite suites[] = {
         "ArrayTypes",
         NULL,
         NULL,
-        30,
+        31,
         ArrayTypes_testcases
     },
     {
         "VectorTypes",
         NULL,
         NULL,
-        7,
+        8,
         VectorTypes_testcases
     },
     {
@@ -8992,7 +9017,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        251,
+        252,
         DeserializeFromJson_testcases
     },
     {
