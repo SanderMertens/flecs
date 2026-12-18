@@ -3488,7 +3488,8 @@
                 "delete_empty_tables_while_readonly",
                 "range_make_alive_recycled_id_of_inactive_range",
                 "range_make_alive_one_of_multiple_recycled_ids_of_inactive_range",
-                "set_invalid_frame_settings"
+                "set_invalid_frame_settings",
+                "copy_map_type_in_storage_order"
             ]
         }, {
             "id": "ExclusiveAccess",

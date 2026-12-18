@@ -5119,3 +5119,34 @@ void World_set_invalid_frame_settings(void) {
 
     ecs_fini(world);
 }
+
+void World_copy_map_type_in_storage_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_f32_t)
+    });
+    test_assert(t != 0);
+
+    ecs_world_t *world2 = ecs_init();
+    ecs_entity_t t2 = ecs_new(world2);
+
+    const ecs_type_t *type = ecs_get_type(world, t);
+    int32_t i;
+    for (i = 0; i < type->count; i ++) {
+        ecs_id_t id = type->array[i];
+        if (id == ecs_id(EcsMap) || id == ecs_id(EcsType)) {
+            const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+            ecs_set_id(world2, t2, id, (size_t)ti->size,
+                ecs_get_id(world, t, id));
+        }
+    }
+
+    const EcsComponent *c = ecs_get(world2, t2, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, ECS_SIZEOF(ecs_map_t));
+
+    ecs_fini(world2);
+    ecs_fini(world);
+}

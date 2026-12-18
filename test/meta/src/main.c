@@ -997,6 +997,7 @@ void DeserializeFromJson_entity_pair_isa_indirect_cycle(void);
 void DeserializeFromJson_entity_component_isa_self(void);
 void DeserializeFromJson_entity_rename_builtin(void);
 void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void);
+void DeserializeFromJson_world_map_type(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5703,6 +5704,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_remove_ordered_children_w_parent_children",
         DeserializeFromJson_entity_remove_ordered_children_w_parent_children
+    },
+    {
+        "world_map_type",
+        DeserializeFromJson_world_map_type
     }
 };
 
@@ -8977,7 +8982,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        249,
+        250,
         DeserializeFromJson_testcases
     },
     {

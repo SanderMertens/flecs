@@ -1025,7 +1025,8 @@
                 "entity_pair_isa_indirect_cycle",
                 "entity_component_isa_self",
                 "entity_rename_builtin",
-                "entity_remove_ordered_children_w_parent_children"
+                "entity_remove_ordered_children_w_parent_children",
+                "world_map_type"
             ]
         }, {
             "id": "SerializeToJson",
