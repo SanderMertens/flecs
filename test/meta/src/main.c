@@ -239,6 +239,7 @@ void StructTypes_remove_type_unregisters_struct(void);
 void StructTypes_remove_struct_used_in_struct(void);
 void StructTypes_remove_type_from_struct_used_in_struct(void);
 void StructTypes_remove_struct_type_to_script(void);
+void StructTypes_struct_member_type_not_a_type(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -998,6 +999,7 @@ void DeserializeFromJson_entity_component_isa_self(void);
 void DeserializeFromJson_entity_rename_builtin(void);
 void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void);
 void DeserializeFromJson_world_map_type(void);
+void DeserializeFromJson_world_from_json_struct_member_type_not_a_type(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -2712,6 +2714,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "remove_struct_type_to_script",
         StructTypes_remove_struct_type_to_script
+    },
+    {
+        "struct_member_type_not_a_type",
+        StructTypes_struct_member_type_not_a_type
     }
 };
 
@@ -5708,6 +5714,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "world_map_type",
         DeserializeFromJson_world_map_type
+    },
+    {
+        "world_from_json_struct_member_type_not_a_type",
+        DeserializeFromJson_world_from_json_struct_member_type_not_a_type
     }
 };
 
@@ -8926,7 +8936,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        53,
+        54,
         StructTypes_testcases
     },
     {
@@ -8982,7 +8992,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        250,
+        251,
         DeserializeFromJson_testcases
     },
     {
