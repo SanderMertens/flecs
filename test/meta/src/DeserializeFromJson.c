@@ -9578,3 +9578,41 @@ void DeserializeFromJson_world_map_type(void) {
     ecs_fini(world2);
     ecs_fini(world);
 }
+
+void DeserializeFromJson_world_from_json_struct_member_type_not_a_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t seg = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Seg" }),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        }
+    });
+    test_assert(seg != 0);
+
+    ecs_entity_t seg_vec = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "SegVec" }),
+        .type = seg
+    });
+    test_assert(seg_vec != 0);
+
+    ecs_entity_t path = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Path" }),
+        .members = {
+            { "segments", seg_vec }
+        }
+    });
+    test_assert(path != 0);
+
+    char *json = ecs_world_to_json(world, NULL);
+    test_assert(json != NULL);
+
+    ecs_world_t *world2 = ecs_init();
+    test_assert(ecs_world_from_json(world2, json, NULL) != NULL);
+    test_assert(ecs_lookup(world2, "Path") != 0);
+
+    ecs_os_free(json);
+    ecs_fini(world2);
+    ecs_fini(world);
+}

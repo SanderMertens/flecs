@@ -1619,3 +1619,27 @@ void StructTypes_remove_struct_type_to_script(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_struct_member_type_not_a_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {
+            { "x", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    EcsStruct *s = ecs_get_mut(world, t, EcsStruct);
+    ecs_vec_first_t(&s->members, ecs_member_t)[0].type = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    ecs_set(world, t, EcsType, { .kind = EcsStructType });
+    test_assert(ecs_has(world, t, EcsTypeSerializer));
+
+    int32_t v = 0;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, &v);
+    test_assert(ecs_meta_push(&cur) == 0);
+    test_assert(ecs_meta_member(&cur, "x") != 0);
+
+    ecs_fini(world);
+}

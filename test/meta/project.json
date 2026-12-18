@@ -251,7 +251,8 @@
                 "remove_type_unregisters_struct",
                 "remove_struct_used_in_struct",
                 "remove_type_from_struct_used_in_struct",
-                "remove_struct_type_to_script"
+                "remove_struct_type_to_script",
+                "struct_member_type_not_a_type"
             ]
         }, {
             "id": "NestedStructTypes",
@@ -1026,7 +1027,8 @@
                 "entity_component_isa_self",
                 "entity_rename_builtin",
                 "entity_remove_ordered_children_w_parent_children",
-                "world_map_type"
+                "world_map_type",
+                "world_from_json_struct_member_type_not_a_type"
             ]
         }, {
             "id": "SerializeToJson",
