@@ -3408,6 +3408,7 @@ void World_delete_empty_tables_while_readonly(void);
 void World_range_make_alive_recycled_id_of_inactive_range(void);
 void World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range(void);
 void World_set_invalid_frame_settings(void);
+void World_copy_map_type_in_storage_order(void);
 
 // Testsuite 'ExclusiveAccess'
 void ExclusiveAccess_self(void);
@@ -17403,6 +17404,10 @@ bake_test_case World_testcases[] = {
     {
         "set_invalid_frame_settings",
         World_set_invalid_frame_settings
+    },
+    {
+        "copy_map_type_in_storage_order",
+        World_copy_map_type_in_storage_order
     }
 };
 
@@ -20083,7 +20088,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        205,
+        206,
         World_testcases
     },
     {

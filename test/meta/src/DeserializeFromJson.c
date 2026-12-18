@@ -9556,3 +9556,25 @@ void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void) 
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_world_map_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "Lookup" }),
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_f32_t)
+    });
+    test_assert(t != 0);
+
+    char *json = ecs_world_to_json(world, NULL);
+    test_assert(json != NULL);
+
+    ecs_world_t *world2 = ecs_init();
+    test_assert(ecs_world_from_json(world2, json, NULL) != NULL);
+    test_assert(ecs_lookup(world2, "Lookup") != 0);
+
+    ecs_os_free(json);
+    ecs_fini(world2);
+    ecs_fini(world);
+}
