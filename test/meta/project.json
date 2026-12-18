@@ -73,7 +73,8 @@
                 "bulk_init_different_kinds",
                 "redefine_existing_primitive_kind",
                 "remove_primitive_unregisters_type",
-                "remove_primitive_used_in_struct"
+                "remove_primitive_used_in_struct",
+                "redefine_same_in_use"
             ]
         }, {
             "id": "EnumTypes",
@@ -118,7 +119,8 @@
                 "remove_constants_unregisters_enum",
                 "remove_constants_from_enum_after_struct_deleted",
                 "delete_enum_used_in_struct",
-                "delete_scope_w_enum_used_in_struct"
+                "delete_scope_w_enum_used_in_struct",
+                "redefine_same_in_use"
             ]
         }, {
             "id": "BitmaskTypes",
@@ -312,7 +314,8 @@
                 "array_of_type_wo_reflection",
                 "remove_array_unregisters_type",
                 "remove_struct_used_in_array",
-                "remove_array_used_in_struct"
+                "remove_array_used_in_struct",
+                "redefine_same_in_use"
             ]
         }, {
             "id": "VectorTypes",
@@ -323,7 +326,8 @@
                 "vector_w_short_notation",
                 "remove_vector_unregisters_type",
                 "remove_struct_used_in_vector",
-                "remove_vector_type_to_script"
+                "remove_vector_type_to_script",
+                "redefine_same_in_use"
             ]
         }, {
             "id": "MapTypes",
@@ -1028,7 +1032,8 @@
                 "entity_rename_builtin",
                 "entity_remove_ordered_children_w_parent_children",
                 "world_map_type",
-                "world_from_json_struct_member_type_not_a_type"
+                "world_from_json_struct_member_type_not_a_type",
+                "world_from_json_enum_in_use"
             ]
         }, {
             "id": "SerializeToJson",

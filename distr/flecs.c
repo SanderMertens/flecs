@@ -59927,8 +59927,6 @@ int flecs_init_type(
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
-    flecs_assert_valid(flecs_validate_redefine(world, type));
-
     EcsType *meta_type = ecs_ensure(stage, type, EcsType);
     if (meta_type->kind == 0) {
         meta_type->kind = kind;
@@ -62557,6 +62555,31 @@ static int flecs_meta_serialize_type(
     return 0;
 }
 
+static bool flecs_meta_ops_equal(
+    const ecs_vec_t *a,
+    const ecs_vec_t *b)
+{
+    int32_t i, count = ecs_vec_count(a);
+    if (count != ecs_vec_count(b)) {
+        return false;
+    }
+
+    const ecs_meta_op_t *ao = ecs_vec_first(a), *bo = ecs_vec_first(b);
+    for (i = 0; i < count; i ++) {
+        if (ao[i].kind != bo[i].kind || ao[i].type != bo[i].type ||
+            ao[i].offset != bo[i].offset || ao[i].elem_size != bo[i].elem_size ||
+            ao[i].op_count != bo[i].op_count ||
+            ao[i].underlying_kind != bo[i].underlying_kind ||
+            (ao[i].name != bo[i].name && (!ao[i].name || !bo[i].name ||
+                ecs_os_strcmp(ao[i].name, bo[i].name))))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void flecs_meta_type_serializer_init(
     ecs_iter_t *it)
 {
@@ -62581,6 +62604,11 @@ void flecs_meta_type_serializer_init(
         if (ret != 0) {
             flecs_type_serializer_dtor(&(EcsTypeSerializer){ .ops = ops });
             continue;
+        }
+
+        const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
+        if (!prev || !flecs_meta_ops_equal(&prev->ops, &ops)) {
+            flecs_assert_valid(flecs_validate_redefine(world, type));
         }
 
         EcsTypeSerializer *ptr = ecs_ensure(it->stage, type, EcsTypeSerializer);
@@ -96511,53 +96539,6 @@ static void flecs_set_struct_member(
     member->warning_range = m->warning_range;
 }
 
-static bool flecs_struct_range_equals(
-    const ecs_member_value_range_t *a,
-    const ecs_member_value_range_t *b)
-{
-    return ECS_EQ(a->min, b->min) && ECS_EQ(a->max, b->max);
-}
-
-static bool flecs_struct_member_unchanged(
-    const ecs_member_t *existing,
-    ecs_entity_t member_entity,
-    const ecs_member_t *m,
-    ecs_entity_t unit)
-{
-    if (existing->member != member_entity) {
-        return false;
-    }
-
-    if (ecs_os_strcmp(existing->name, m->name)) {
-        return false;
-    }
-
-    if (existing->type != m->type || existing->count != m->count) {
-        return false;
-    }
-
-    if (existing->unit != unit) {
-        return false;
-    }
-
-    if (existing->use_offset != m->use_offset) {
-        return false;
-    }
-
-    if ((m->offset || m->use_offset) && existing->offset != m->offset) {
-        return false;
-    }
-
-    if (!flecs_struct_range_equals(&existing->range, &m->range) ||
-        !flecs_struct_range_equals(&existing->error_range, &m->error_range) ||
-        !flecs_struct_range_equals(&existing->warning_range, &m->warning_range))
-    {
-        return false;
-    }
-
-    return true;
-}
-
 static ecs_entity_t flecs_struct_base(
     ecs_world_t *world,
     ecs_entity_t struct_type,
@@ -96684,7 +96665,6 @@ static int flecs_struct_layout(
     ecs_entity_t struct_type,
     EcsStruct *s,
     bool explicit_offset,
-    bool member_unchanged,
     bool deferred);
 
 static int flecs_add_member_to_struct(
@@ -96770,7 +96750,6 @@ static int flecs_add_member_to_struct(
     int32_t inherited = flecs_struct_inherited_count(world, struct_type, s);
 
     bool has_member = false;
-    bool unchanged = false;
     for (i = 0; i < count; i ++) {
         if (i < inherited) {
             if (!ecs_os_strcmp(name, members[i].name)) {
@@ -96786,23 +96765,15 @@ static int flecs_add_member_to_struct(
 
         if (member_entity && members[i].member) {
             if (members[i].member == member_entity) {
-                unchanged = flecs_struct_member_unchanged(
+                flecs_set_struct_member(
                     &members[i], member_entity, &m, unit);
-                if (!unchanged) {
-                    flecs_set_struct_member(
-                        &members[i], member_entity, &m, unit);
-                }
 
                 break;
             }
         } else {
             if (!ecs_os_strcmp(name, members[i].name)) {
-                unchanged = flecs_struct_member_unchanged(
+                flecs_set_struct_member(
                     &members[i], member_entity, &m, unit);
-                if (!unchanged) {
-                    flecs_set_struct_member(
-                        &members[i], member_entity, &m, unit);
-                }
 
                 break;
             }
@@ -96826,7 +96797,7 @@ static int flecs_add_member_to_struct(
     bool explicit_offset = m.offset || m.use_offset;
 
     return flecs_struct_layout(
-        world, struct_type, s, explicit_offset, unchanged, deferred);
+        world, struct_type, s, explicit_offset, deferred);
 }
 
 static int flecs_struct_layout(
@@ -96834,14 +96805,12 @@ static int flecs_struct_layout(
     ecs_entity_t struct_type,
     EcsStruct *s,
     bool explicit_offset,
-    bool member_unchanged,
     bool deferred)
 {
     ecs_world_t *stage = deferred ? ecs_get_stage(world, 0) : world;
     ecs_member_t *members = ecs_vec_first_t(&s->members, ecs_member_t);
     int32_t count = ecs_vec_count(&s->members);
     ecs_size_t size = 0, alignment = 0;
-    bool layout_changed = false;
     const EcsStruct *base_st = NULL;
     ecs_entity_t base = explicit_offset ? 0 :
         flecs_struct_base(world, struct_type, &base_st);
@@ -96887,7 +96856,6 @@ static int flecs_struct_layout(
             return -1;
         }
 
-        layout_changed |= elem->size != member_size || elem->offset != offset;
         elem->size = (ecs_size_t)member_size;
         elem->offset = offset;
         size = ECS_MAX(size, offset + elem->size);
@@ -96922,16 +96890,6 @@ static int flecs_struct_layout(
 
     /* Align struct size to struct alignment */
     size = ECS_ALIGN(size, alignment);
-
-    if (member_unchanged && !layout_changed) {
-        const EcsComponent *comp = ecs_get(world, struct_type, EcsComponent);
-        const EcsType *type = ecs_get(world, struct_type, EcsType);
-        if (comp && type && type->kind == EcsStructType &&
-            comp->size == size && comp->alignment == alignment)
-        {
-            return 0;
-        }
-    }
 
     ecs_modified(stage, struct_type, EcsStruct);
 
@@ -97222,7 +97180,7 @@ ecs_entity_t ecs_struct_init(
         ecs_assert(s != NULL, ECS_INTERNAL_ERROR, NULL);
         ecs_vec_init_if_t(&s->members, ecs_member_t);
         flecs_struct_inherit(world, type, s);
-        if (flecs_struct_layout(world, type, s, false, false, false)) {
+        if (flecs_struct_layout(world, type, s, false, false)) {
             goto error;
         }
 
@@ -97270,7 +97228,7 @@ static void flecs_struct_on_add_base(ecs_iter_t *it) {
         }
 
         if (flecs_struct_inherit(world, e, s)) {
-            flecs_struct_layout(world, e, s, false, false, true);
+            flecs_struct_layout(world, e, s, false, true);
         }
 
         ecs_modified(it->stage, e, EcsStruct);

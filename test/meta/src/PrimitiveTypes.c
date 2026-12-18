@@ -622,3 +622,21 @@ void PrimitiveTypes_remove_primitive_used_in_struct(void) {
     test_expect_abort();
     ecs_remove(world, t, EcsPrimitive);
 }
+
+void PrimitiveTypes_redefine_same_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_primitive(world, { .kind = EcsEntity });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t v = ecs_new(world);
+    ecs_set_id(world, e, t, sizeof(ecs_entity_t), &v);
+
+    ecs_set(world, t, EcsPrimitive, { .kind = EcsEntity });
+
+    const ecs_entity_t *ptr = ecs_get_id(world, e, t);
+    test_assert(ptr != NULL);
+    test_uint(*ptr, v);
+
+    ecs_fini(world);
+}

@@ -769,3 +769,22 @@ void ArrayTypes_remove_array_used_in_struct(void) {
     test_expect_abort();
     ecs_remove(world, a, EcsArray);
 }
+
+void ArrayTypes_redefine_same_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t a = ecs_array(world, { .type = ecs_id(ecs_f32_t), .count = 2 });
+
+    ecs_entity_t e = ecs_new(world);
+    float v[2] = {1, 2};
+    ecs_set_id(world, e, a, sizeof(v), v);
+
+    ecs_set(world, a, EcsArray, { .type = ecs_id(ecs_f32_t), .count = 2 });
+
+    const float *ptr = ecs_get_id(world, e, a);
+    test_assert(ptr != NULL);
+    test_flt(ptr[0], 1);
+    test_flt(ptr[1], 2);
+
+    ecs_fini(world);
+}

@@ -240,6 +240,31 @@ static int flecs_meta_serialize_type(
     return 0;
 }
 
+static bool flecs_meta_ops_equal(
+    const ecs_vec_t *a,
+    const ecs_vec_t *b)
+{
+    int32_t i, count = ecs_vec_count(a);
+    if (count != ecs_vec_count(b)) {
+        return false;
+    }
+
+    const ecs_meta_op_t *ao = ecs_vec_first(a), *bo = ecs_vec_first(b);
+    for (i = 0; i < count; i ++) {
+        if (ao[i].kind != bo[i].kind || ao[i].type != bo[i].type ||
+            ao[i].offset != bo[i].offset || ao[i].elem_size != bo[i].elem_size ||
+            ao[i].op_count != bo[i].op_count ||
+            ao[i].underlying_kind != bo[i].underlying_kind ||
+            (ao[i].name != bo[i].name && (!ao[i].name || !bo[i].name ||
+                ecs_os_strcmp(ao[i].name, bo[i].name))))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void flecs_meta_type_serializer_init(
     ecs_iter_t *it)
 {
@@ -264,6 +289,11 @@ void flecs_meta_type_serializer_init(
         if (ret != 0) {
             flecs_type_serializer_dtor(&(EcsTypeSerializer){ .ops = ops });
             continue;
+        }
+
+        const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
+        if (!prev || !flecs_meta_ops_equal(&prev->ops, &ops)) {
+            flecs_assert_valid(flecs_validate_redefine(world, type));
         }
 
         EcsTypeSerializer *ptr = ecs_ensure(it->stage, type, EcsTypeSerializer);

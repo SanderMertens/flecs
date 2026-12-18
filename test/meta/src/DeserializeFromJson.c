@@ -9616,3 +9616,31 @@ void DeserializeFromJson_world_from_json_struct_member_type_not_a_type(void) {
     ecs_fini(world2);
     ecs_fini(world);
 }
+
+void DeserializeFromJson_world_from_json_enum_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t room = ecs_enum(world, {
+        .entity = ecs_entity(world, { .name = "Room" }),
+        .constants = {
+            { .name = "Bridge" }, { .name = "Reactor" }
+        }
+    });
+    test_assert(room != 0);
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    int32_t v = 1;
+    ecs_set_id(world, e, room, sizeof(int32_t), &v);
+
+    char *json = ecs_world_to_json(world, NULL);
+    test_assert(json != NULL);
+
+    test_assert(ecs_world_from_json(world, json, NULL) != NULL);
+
+    const int32_t *ptr = ecs_get_id(world, e, room);
+    test_assert(ptr != NULL);
+    test_assert(*ptr == 1);
+
+    ecs_os_free(json);
+    ecs_fini(world);
+}

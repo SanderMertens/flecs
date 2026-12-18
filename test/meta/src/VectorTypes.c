@@ -140,3 +140,23 @@ void VectorTypes_remove_vector_type_to_script(void) {
 
     ecs_fini(world);
 }
+
+void VectorTypes_redefine_same_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_vector(world, { .type = ecs_id(ecs_f32_t) });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_vec_t *v = ecs_ensure_id(world, e, t, sizeof(ecs_vec_t));
+    ecs_vec_append_t(NULL, v, float)[0] = 10;
+    ecs_modified_id(world, e, t);
+
+    ecs_set(world, t, EcsVector, { .type = ecs_id(ecs_f32_t) });
+
+    const ecs_vec_t *ptr = ecs_get_id(world, e, t);
+    test_assert(ptr != NULL);
+    test_int(ecs_vec_count(ptr), 1);
+    test_flt(ecs_vec_first_t(ptr, float)[0], 10);
+
+    ecs_fini(world);
+}
