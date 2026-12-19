@@ -10907,3 +10907,36 @@ void Template_redefine_template_w_other_base_in_same_script(void) {
 
     ecs_fini(world);
 }
+
+void Template_script_entity_same_as_template_failed_eval(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_entity(world, { .name = "T" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script(world, {
+        .entity = s,
+        .code = "f\ntemplate T {}"
+    }) == s);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_has(world, s, EcsScript));
+
+    ecs_fini(world);
+}
+
+void Template_script_entity_same_as_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_entity(world, { .name = "T" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_update(world, s, 0, "template T {}") != 0);
+    ecs_log_set_level(-1);
+
+    const EcsScript *script = ecs_get(world, s, EcsScript);
+    test_assert(script != NULL);
+    test_assert(script->template_ == NULL);
+
+    ecs_fini(world);
+}
