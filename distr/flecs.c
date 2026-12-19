@@ -101710,6 +101710,12 @@ int flecs_script_eval_entity_enter_w_name(
     }
 
     if (v->body_template && (state->created || v->force)) {
+        if (flecs_script_invalid(v, node,
+            flecs_validate_delete(v->world, state->eval)))
+        {
+            return -1;
+        }
+
         ecs_add_pair(
             v->world, state->eval, EcsScriptTemplate, v->body_template);
     }
