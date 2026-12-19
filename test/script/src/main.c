@@ -920,6 +920,7 @@ void Eval_export_mut_from_local_const(void);
 void Eval_export_const_from_local_const_in_scope(void);
 void Eval_export_const_from_template_prop(void);
 void Eval_export_const_from_template_mut(void);
+void Eval_pair_scope_isa_creates_cycle(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1997,6 +1998,7 @@ void Mut_delete_global_var_read_by_async(void);
 // Testsuite 'Error'
 void Error_setup(void);
 void Error_missing_separator_between_components(void);
+void Error_pair_scope_isa_entity_creates_cycle(void);
 void Error_unexpected_mod_token(void);
 void Error_missing_separator_between_component_and_tag(void);
 void Error_missing_separator_between_component_and_pair(void);
@@ -9104,6 +9106,10 @@ bake_test_case Eval_testcases[] = {
     {
         "export_const_from_template_mut",
         Eval_export_const_from_template_mut
+    },
+    {
+        "pair_scope_isa_creates_cycle",
+        Eval_pair_scope_isa_creates_cycle
     }
 };
 
@@ -13331,6 +13337,10 @@ bake_test_case Error_testcases[] = {
     {
         "missing_separator_between_components",
         Error_missing_separator_between_components
+    },
+    {
+        "pair_scope_isa_entity_creates_cycle",
+        Error_pair_scope_isa_entity_creates_cycle
     },
     {
         "unexpected_mod_token",
@@ -27113,7 +27123,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        910,
+        911,
         Eval_testcases,
         1,
         Eval_params
@@ -27194,7 +27204,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        271,
+        272,
         Error_testcases,
         1,
         Error_params
