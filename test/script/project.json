@@ -2340,7 +2340,8 @@
                 "entity_name_var_w_base",
                 "set_script_component",
                 "parse_error_on_other_thread_not_captured",
-                "interpolated_string_w_script_expr"
+                "interpolated_string_w_script_expr",
+                "serialize_ast_initializer_var_not_member"
             ]
         }, {
             "id": "Format",

@@ -6383,3 +6383,22 @@ void Error_interpolated_string_w_script_expr(void) {
 
     ecs_fini(world);
 }
+
+void Error_serialize_ast_initializer_var_not_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, "fuzz",
+        "template Bar{}\n{Bar:{$}}", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t bar = ecs_lookup(world, "Bar");
+    test_assert(bar != 0);
+    test_assert(ecs_has(world, bar, EcsScript));
+
+    char *json = ecs_entity_to_json(world, bar, NULL);
+    test_assert(json != NULL);
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

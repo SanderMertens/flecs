@@ -2289,6 +2289,7 @@ void Error_entity_name_var_w_base(void);
 void Error_set_script_component(void);
 void Error_parse_error_on_other_thread_not_captured(void);
 void Error_interpolated_string_w_script_expr(void);
+void Error_serialize_ast_initializer_var_not_member(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -14521,6 +14522,10 @@ bake_test_case Error_testcases[] = {
     {
         "interpolated_string_w_script_expr",
         Error_interpolated_string_w_script_expr
+    },
+    {
+        "serialize_ast_initializer_var_not_member",
+        Error_serialize_ast_initializer_var_not_member
     }
 };
 
@@ -27304,7 +27309,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        273,
+        274,
         Error_testcases,
         1,
         Error_params

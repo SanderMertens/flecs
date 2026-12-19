@@ -117544,12 +117544,13 @@ static int flecs_expr_initializer_visit_type(
         if (elem->value->kind == EcsExprVariable) {
             ecs_expr_variable_t *var = (ecs_expr_variable_t*)elem->value;
             if (var->name && !var->name[0]) {
-                var->name = ecs_meta_get_member(cur);
-                if (!var->name) {
+                const char *member = ecs_meta_get_member(cur);
+                if (!member) {
                     flecs_expr_visit_error(script, node, 
                         "cannot deduce variable name: not a member");
                     goto error;
                 }
+                var->name = member;
             }
         }
 
