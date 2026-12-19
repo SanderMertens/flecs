@@ -6615,3 +6615,60 @@ void Rest_delete_entity_builtin(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_components_wo_stats_module_in_other_world(void) {
+    ecs_world_t *stats_world = ecs_init();
+    ECS_IMPORT(stats_world, FlecsStats);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/components", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+    ecs_fini(stats_world);
+}
+
+void Rest_tables_wo_stats_module_in_other_world(void) {
+    ecs_world_t *stats_world = ecs_init();
+    ECS_IMPORT(stats_world, FlecsStats);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/tables", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+    ecs_fini(stats_world);
+}
+
+void Rest_queries_wo_stats_module_in_other_world(void) {
+    ecs_world_t *stats_world = ecs_init();
+    ECS_IMPORT(stats_world, FlecsStats);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET", "/queries", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+    ecs_fini(stats_world);
+}

@@ -802,7 +802,10 @@
                 "toggle_invalid_id_0",
                 "put_entity_while_world_readonly",
                 "delete_entity_builtin",
-                "script_interpolated_query_unresolved_identifier"
+                "script_interpolated_query_unresolved_identifier",
+                "components_wo_stats_module_in_other_world",
+                "tables_wo_stats_module_in_other_world",
+                "queries_wo_stats_module_in_other_world"
             ]
         }, {
             "id": "Metrics",
