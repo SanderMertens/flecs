@@ -489,6 +489,12 @@ ecs_entity_t flecs_script_new_entity(
         return result;
     }
 
+    if (non_fragmenting_parent && flecs_script_invalid(v, NULL,
+        flecs_validate_children(v->world, parent)))
+    {
+        return 0;
+    }
+
     ecs_entity_desc_t desc = {0};
     if (non_fragmenting_parent) {
         desc.id = ecs_new_w_parent(v->world, parent, name);

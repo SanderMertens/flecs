@@ -2073,14 +2073,6 @@ ecs_entity_t flecs_get_prefab_instance_child(
     ecs_entity_t entity,
     ecs_entity_t prefab_child);
 
-#ifdef FLECS_DEBUG
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent);
-#else
-#define flecs_tree_spawner_assert_not_instantiated(world, parent)
-#endif
-
 /* Called during bootstrap to register spawner entities with the world. */
 void flecs_bootstrap_prefab(
     ecs_world_t *world);
@@ -2913,6 +2905,11 @@ char* flecs_validate_hooks(
     const ecs_world_t *world,
     const ecs_type_info_t *ti,
     ecs_flags32_t illegal);
+
+FLECS_DBG_API
+char* flecs_validate_children(
+    const ecs_world_t *world,
+    ecs_entity_t parent);
 
 FLECS_DBG_API
 char* flecs_validate_delete(
@@ -20044,6 +20041,28 @@ char* flecs_validate_set(
     return NULL;
 }
 
+char* flecs_validate_children(
+    const ecs_world_t *world,
+    ecs_entity_t parent)
+{
+    world = ecs_get_world(world);
+    if ((world->flags & EcsWorldFini) ||
+        !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
+    {
+        return NULL;
+    }
+
+    for (ecs_entity_t p = parent; p; p = ecs_get_parent(world, p)) {
+        const EcsTreeSpawner *ts = ecs_get(world, p, EcsTreeSpawner);
+        if (ts && ecs_vec_count(&ts->data[0].children)) {
+            return flecs_invalid(world, "cannot change children of prefab "
+                "'%I' after it has been instantiated", p);
+        }
+    }
+
+    return NULL;
+}
+
 char* flecs_validate_delete(
     const ecs_world_t *world,
     ecs_entity_t entity)
@@ -29049,7 +29068,7 @@ void flecs_add_non_fragmenting_child_w_records(
 
     flecs_ordered_entities_append(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, 1);
-    flecs_tree_spawner_assert_not_instantiated(world, parent);
+    flecs_assert_valid(flecs_validate_children(world, parent));
 
 }
 
@@ -29069,7 +29088,7 @@ static ecs_component_record_t* flecs_remove_non_fragmenting_child(
 
     flecs_ordered_entities_remove(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, -1);
-    flecs_tree_spawner_assert_not_instantiated(world, parent);
+    flecs_assert_valid(flecs_validate_children(world, parent));
 
     return cr;
 }
@@ -29254,7 +29273,7 @@ void flecs_non_fragmenting_childof_move(
 
         flecs_ordered_entities_remove(world, cr, e);
 
-        flecs_tree_spawner_assert_not_instantiated(world, p);
+        flecs_assert_valid(flecs_validate_children(world, p));
 
         if (names) {
             flecs_on_reparent_update_name(world, e, &names[i], p, cr_name_dst);
@@ -35080,16 +35099,6 @@ ecs_entity_t flecs_get_prefab_instance_child(
     (void)prefab_child;
     return 0;
 }
-
-#ifdef FLECS_DEBUG
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent)
-{
-    (void)world;
-    (void)parent;
-}
-#endif
 
 static bool flecs_query_needs_plan(
     const ecs_query_impl_t *query)

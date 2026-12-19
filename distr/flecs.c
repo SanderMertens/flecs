@@ -3443,14 +3443,6 @@ ecs_entity_t flecs_get_prefab_instance_child(
     ecs_entity_t entity,
     ecs_entity_t prefab_child);
 
-#ifdef FLECS_DEBUG
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent);
-#else
-#define flecs_tree_spawner_assert_not_instantiated(world, parent)
-#endif
-
 /* Called during bootstrap to register spawner entities with the world. */
 void flecs_bootstrap_prefab(
     ecs_world_t *world);
@@ -4413,6 +4405,11 @@ char* flecs_validate_hooks(
     const ecs_world_t *world,
     const ecs_type_info_t *ti,
     ecs_flags32_t illegal);
+
+FLECS_DBG_API
+char* flecs_validate_children(
+    const ecs_world_t *world,
+    ecs_entity_t parent);
 
 FLECS_DBG_API
 char* flecs_validate_delete(
@@ -22133,6 +22130,28 @@ char* flecs_validate_set(
 
     if (id == ecs_pair(ecs_id(EcsIdentifier), EcsName)) {
         return flecs_validate_rename(world, entity);
+    }
+
+    return NULL;
+}
+
+char* flecs_validate_children(
+    const ecs_world_t *world,
+    ecs_entity_t parent)
+{
+    world = ecs_get_world(world);
+    if ((world->flags & EcsWorldFini) ||
+        !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
+    {
+        return NULL;
+    }
+
+    for (ecs_entity_t p = parent; p; p = ecs_get_parent(world, p)) {
+        const EcsTreeSpawner *ts = ecs_get(world, p, EcsTreeSpawner);
+        if (ts && ecs_vec_count(&ts->data[0].children)) {
+            return flecs_invalid(world, "cannot change children of prefab "
+                "'%I' after it has been instantiated", p);
+        }
     }
 
     return NULL;
@@ -41570,7 +41589,7 @@ void flecs_add_non_fragmenting_child_w_records(
 
     flecs_ordered_entities_append(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, 1);
-    flecs_tree_spawner_assert_not_instantiated(world, parent);
+    flecs_assert_valid(flecs_validate_children(world, parent));
 
 #ifdef FLECS_PREFAB
     ecs_record_t *r_parent = flecs_entities_get(world, parent);
@@ -41596,7 +41615,7 @@ static ecs_component_record_t* flecs_remove_non_fragmenting_child(
 
     flecs_ordered_entities_remove(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, -1);
-    flecs_tree_spawner_assert_not_instantiated(world, parent);
+    flecs_assert_valid(flecs_validate_children(world, parent));
 
     return cr;
 }
@@ -41781,7 +41800,7 @@ void flecs_non_fragmenting_childof_move(
 
         flecs_ordered_entities_remove(world, cr, e);
 
-        flecs_tree_spawner_assert_not_instantiated(world, p);
+        flecs_assert_valid(flecs_validate_children(world, p));
 
         if (names) {
             flecs_on_reparent_update_name(world, e, &names[i], p, cr_name_dst);
@@ -67650,53 +67669,6 @@ static void flecs_spawner_transpose_depth(
     }
 }
 
-#ifdef FLECS_DEBUG
-static bool flecs_tree_spawner_is_empty(
-    const EcsTreeSpawner *ts)
-{
-    int32_t i;
-    for (i = 0; i < FLECS_TREE_SPAWNER_DEPTH_CACHE_SIZE; i ++) {
-        if (ecs_vec_count(&ts->data[i].children)) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent)
-{
-    if (world->flags & EcsWorldFini) {
-        return;
-    }
-
-    ecs_record_t *r = flecs_entities_get(world, parent);
-    if (!r || !r->table || !(r->table->flags & EcsTableIsPrefab)) {
-        return;
-    }
-
-    ecs_entity_t cur = parent;
-    while (cur) {
-        r = flecs_entities_get(world, cur);
-        if (!r || !r->table) {
-            break;
-        }
-
-        const EcsTreeSpawner *ts = ecs_get(world, cur, EcsTreeSpawner);
-        if (ts != NULL && !flecs_tree_spawner_is_empty(ts)) {
-            char *path = ecs_get_path(world, cur);
-            ecs_abort(ECS_INVALID_OPERATION,
-                "cannot change children of prefab '%s' after it has been "
-                "instantiated", path);
-        }
-
-        cur = ecs_get_parent(world, cur);
-    }
-}
-#endif
-
 EcsTreeSpawner* flecs_prefab_spawner_build(
     ecs_world_t *world,
     ecs_entity_t base)
@@ -67923,18 +67895,6 @@ void flecs_tree_spawner_fini(
         ecs_os_zeromem(ts);
     }
 }
-
-#else
-
-#ifdef FLECS_DEBUG
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent)
-{
-    (void)world;
-    (void)parent;
-}
-#endif
 
 #endif
 
@@ -101087,6 +101047,12 @@ ecs_entity_t flecs_script_new_entity(
             ecs_add_id(v->world, result, v->script_tag);
         }
         return result;
+    }
+
+    if (non_fragmenting_parent && flecs_script_invalid(v, NULL,
+        flecs_validate_children(v->world, parent)))
+    {
+        return 0;
     }
 
     ecs_entity_desc_t desc = {0};

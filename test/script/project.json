@@ -933,7 +933,8 @@
                 "template_redefines_component_in_use",
                 "type_component_on_non_component",
                 "template_child_w_relationship_tag",
-                "redeclare_struct_after_failed_managed_script"
+                "redeclare_struct_after_failed_managed_script",
+                "redefine_instantiated_prefab_w_child"
             ]
         }, {
             "id": "Collection",

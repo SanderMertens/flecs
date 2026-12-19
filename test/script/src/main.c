@@ -927,6 +927,7 @@ void Eval_template_redefines_component_in_use(void);
 void Eval_type_component_on_non_component(void);
 void Eval_template_child_w_relationship_tag(void);
 void Eval_redeclare_struct_after_failed_managed_script(void);
+void Eval_redefine_instantiated_prefab_w_child(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9148,6 +9149,10 @@ bake_test_case Eval_testcases[] = {
     {
         "redeclare_struct_after_failed_managed_script",
         Eval_redeclare_struct_after_failed_managed_script
+    },
+    {
+        "redefine_instantiated_prefab_w_child",
+        Eval_redefine_instantiated_prefab_w_child
     }
 };
 
@@ -27193,7 +27198,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        917,
+        918,
         Eval_testcases,
         1,
         Eval_params
