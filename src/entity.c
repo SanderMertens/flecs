@@ -881,7 +881,7 @@ static int flecs_entity_init_name(
 
     if (name && !name_assigned) {
         if (!ecs_add_path_w_sep(world, entity, scope, name,
-            desc->sep, desc->root_sep) && !deferred && name[0] == '#')
+            desc->sep, desc->root_sep) && !deferred)
         {
             return -1;
         }

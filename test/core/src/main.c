@@ -209,6 +209,8 @@ void Entity_entity_w_parent(void);
 void Entity_entity_w_parent_w_name(void);
 void Entity_entity_w_new_id_and_double_dot(void);
 void Entity_entity_w_existing_id_and_double_dot(void);
+void Entity_entity_w_empty_path_elem(void);
+void Entity_new_from_path_w_empty_path_elem(void);
 void Entity_entity_w_large_id_name(void);
 void Entity_toggle_component(void);
 void Entity_toggle_component_before_add(void);
@@ -4828,6 +4830,14 @@ bake_test_case Entity_testcases[] = {
     {
         "entity_w_existing_id_and_double_dot",
         Entity_entity_w_existing_id_and_double_dot
+    },
+    {
+        "entity_w_empty_path_elem",
+        Entity_entity_w_empty_path_elem
+    },
+    {
+        "new_from_path_w_empty_path_elem",
+        Entity_new_from_path_w_empty_path_elem
     },
     {
         "entity_w_large_id_name",
@@ -19846,7 +19856,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        120,
+        122,
         Entity_testcases
     },
     {
