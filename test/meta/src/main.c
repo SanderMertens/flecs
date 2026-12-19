@@ -752,6 +752,7 @@ void Cursor_opaque_set_int_to_char_out_of_signed_range(void);
 void Cursor_opaque_set_uint_to_char_out_of_signed_range(void);
 void Cursor_vector_elem_dtor_illegal(void);
 void Cursor_vector_elem_ctor_illegal(void);
+void Cursor_array_next_out_of_bounds_no_ptr(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -4738,6 +4739,10 @@ bake_test_case Cursor_testcases[] = {
     {
         "vector_elem_ctor_illegal",
         Cursor_vector_elem_ctor_illegal
+    },
+    {
+        "array_next_out_of_bounds_no_ptr",
+        Cursor_array_next_out_of_bounds_no_ptr
     }
 };
 
@@ -9020,7 +9025,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        321,
+        322,
         Cursor_testcases
     },
     {

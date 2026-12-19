@@ -1091,7 +1091,8 @@
                 "nested_type_fn_param_and_return",
                 "nested_type_template_prop",
                 "too_many_type_dims",
-                "nested_type_to_str"
+                "nested_type_to_str",
+                "array_of_vectors_initializer_too_many_elements"
             ]
         }, {
             "id": "Await",

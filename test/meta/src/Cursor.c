@@ -10319,3 +10319,18 @@ void Cursor_set_string_to_f32_value(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_array_next_out_of_bounds_no_ptr(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 2 });
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, t, NULL);
+    test_ok(ecs_meta_push(&cur));
+    test_ok(ecs_meta_next(&cur));
+
+    ecs_log_set_level(-4);
+    test_fail(ecs_meta_next(&cur));
+
+    ecs_fini(world);
+}
