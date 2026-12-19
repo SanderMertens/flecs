@@ -28481,3 +28481,23 @@ void Eval_template_child_named_variable_entity(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_adds_singleton_to_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+    ecs_add_id(world, Foo, EcsSingleton);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "template T { Foo }\n"
+        "e { T }\n", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    if (e) {
+        test_assert(!ecs_has(world, e, Foo));
+    }
+
+    ecs_fini(world);
+}

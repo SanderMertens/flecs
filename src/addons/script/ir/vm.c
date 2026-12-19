@@ -845,7 +845,7 @@ static int flecs_ir_component_end(
         return -1;
     }
 
-    if (flecs_script_eval_owner_check(v, node)) {
+    if (flecs_script_eval_owner_check(v, node, id)) {
         return -1;
     }
 

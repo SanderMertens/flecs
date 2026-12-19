@@ -423,12 +423,26 @@ static bool flecs_script_owned_by_other(
 
 int flecs_script_eval_owner_check(
     ecs_script_eval_visitor_t *v,
-    const void *node)
+    const void *node,
+    ecs_id_t id)
 {
     if (v->entity && v->entity->owned_by_other) {
         flecs_script_eval_error(v, node, "cannot modify '%s': entity is "
             "owned by another script",
                 flecs_errstr(ecs_get_path(v->world, v->entity->eval)));
+        return -1;
+    }
+
+    /* A template can't add a singleton to its instances */
+    if (v->body_template && v->entity && v->entity->eval != EcsVariable &&
+        (flecs_component_get_flags(v->world, id) & EcsIdSingleton) &&
+        (uint32_t)v->entity->eval != (uint32_t)(ECS_IS_PAIR(id)
+            ? ECS_PAIR_FIRST(id) : id))
+    {
+        flecs_script_eval_error(v, node, "cannot add singleton '%s' to '%s': "
+            "singleton must be added to itself",
+                flecs_errstr(ecs_id_str(v->world, id)),
+                flecs_errstr_1(ecs_get_path(v->world, v->entity->eval)));
         return -1;
     }
 
@@ -1402,7 +1416,7 @@ int flecs_script_eval_tag_id(
 
     ecs_assert(v->entity != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (flecs_script_eval_owner_check(v, node)) {
+    if (flecs_script_eval_owner_check(v, node, id)) {
         return -1;
     }
 
@@ -1497,7 +1511,7 @@ int flecs_script_eval_component_visit(
         return -1;
     }
 
-    if (flecs_script_eval_owner_check(v, node)) {
+    if (flecs_script_eval_owner_check(v, node, id)) {
         return -1;
     }
 
@@ -1524,7 +1538,7 @@ int flecs_script_eval_component_add(
     const ecs_script_component_t *node,
     ecs_id_t id)
 {
-    if (flecs_script_eval_owner_check(v, node)) {
+    if (flecs_script_eval_owner_check(v, node, id)) {
         return -1;
     }
 
@@ -1581,7 +1595,9 @@ static int flecs_script_eval_component(
         return -1;
     }
 
-    if (node->expr && flecs_script_eval_owner_check(v, node)) {
+    if (node->expr &&
+        flecs_script_eval_owner_check(v, node, node->id.eval))
+    {
         return -1;
     }
 

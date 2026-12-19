@@ -929,6 +929,7 @@ void Eval_template_child_w_relationship_tag(void);
 void Eval_redeclare_struct_after_failed_managed_script(void);
 void Eval_redefine_instantiated_prefab_w_child(void);
 void Eval_template_child_named_variable_entity(void);
+void Eval_template_adds_singleton_to_instance(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1931,6 +1932,7 @@ void Template_failed_update_deletes_template_and_prop_type(void);
 void Template_redeclare_base_template_w_prop(void);
 void Template_redefine_template_in_use_by_other_script(void);
 void Template_redefine_template_in_use_by_other_script_same_size(void);
+void Template_template_adds_singleton_pair_to_instance(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -9158,6 +9160,10 @@ bake_test_case Eval_testcases[] = {
     {
         "template_child_named_variable_entity",
         Eval_template_child_named_variable_entity
+    },
+    {
+        "template_adds_singleton_to_instance",
+        Eval_template_adds_singleton_to_instance
     }
 };
 
@@ -13103,6 +13109,10 @@ bake_test_case Template_testcases[] = {
     {
         "redefine_template_in_use_by_other_script_same_size",
         Template_redefine_template_in_use_by_other_script_same_size
+    },
+    {
+        "template_adds_singleton_pair_to_instance",
+        Template_template_adds_singleton_pair_to_instance
     }
 };
 
@@ -27203,7 +27213,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        919,
+        920,
         Eval_testcases,
         1,
         Eval_params
@@ -27266,7 +27276,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        236,
+        237,
         Template_testcases,
         1,
         Template_params
