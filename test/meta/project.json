@@ -1033,7 +1033,8 @@
                 "entity_remove_ordered_children_w_parent_children",
                 "world_map_type",
                 "world_from_json_struct_member_type_not_a_type",
-                "world_from_json_enum_in_use"
+                "world_from_json_enum_in_use",
+                "entity_tag_path_many_empty_elems"
             ]
         }, {
             "id": "SerializeToJson",

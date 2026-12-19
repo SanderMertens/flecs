@@ -2269,6 +2269,32 @@ void Entity_entity_w_existing_id_and_double_dot(void) {
     ecs_fini(world);
 }
 
+void Entity_entity_w_empty_path_elem(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t e = ecs_entity(world, {
+        .name = "a..b"
+    });
+
+    test_assert(e == 0);
+    test_assert(ecs_lookup(world, "a.b") == 0);
+
+    ecs_fini(world);
+}
+
+void Entity_new_from_path_w_empty_path_elem(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t e = ecs_new_from_path(world, 0, "a..b");
+
+    test_assert(e == 0);
+    test_assert(ecs_lookup(world, "a.b") == 0);
+
+    ecs_fini(world);
+}
+
 void Entity_entity_w_large_id_name(void) {
     ecs_world_t *world = ecs_mini();
 

@@ -976,6 +976,16 @@ ecs_entity_t ecs_add_path_w_sep(
 
     if (sep[0]) {
         while ((ptr = flecs_path_elem(ptr, sep, &elem, &size))) {
+            if (!elem[0]) {
+                if (!name) {
+                    continue; /* Ignore leading separators */
+                }
+
+                ecs_err("invalid empty element in path '%s'", path);
+                cur = entity = 0;
+                break;
+            }
+
             ecs_entity_t e = ecs_lookup_child(world, cur, elem);
 
             if (name) {
@@ -1027,6 +1037,7 @@ ecs_entity_t ecs_add_path_w_sep(
         }
     } else {
         flecs_add_path(world, suspend_defer, parent, entity, path);
+        cur = entity;
     }
 
     return cur;

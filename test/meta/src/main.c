@@ -1005,6 +1005,7 @@ void DeserializeFromJson_entity_remove_ordered_children_w_parent_children(void);
 void DeserializeFromJson_world_map_type(void);
 void DeserializeFromJson_world_from_json_struct_member_type_not_a_type(void);
 void DeserializeFromJson_world_from_json_enum_in_use(void);
+void DeserializeFromJson_entity_tag_path_many_empty_elems(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5743,6 +5744,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "world_from_json_enum_in_use",
         DeserializeFromJson_world_from_json_enum_in_use
+    },
+    {
+        "entity_tag_path_many_empty_elems",
+        DeserializeFromJson_entity_tag_path_many_empty_elems
     }
 };
 
@@ -9017,7 +9022,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        252,
+        253,
         DeserializeFromJson_testcases
     },
     {

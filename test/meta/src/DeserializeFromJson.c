@@ -9644,3 +9644,19 @@ void DeserializeFromJson_world_from_json_enum_in_use(void) {
     ecs_os_free(json);
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_tag_path_many_empty_elems(void) {
+    ecs_world_t *world = ecs_init();
+
+    char json[512];
+    char *ptr = json;
+    ptr += sprintf(ptr, "{\"name\":\"e\", \"tags\":[\"a");
+    for (int i = 0; i < 200; i ++) *ptr++ = '.';
+    sprintf(ptr, "b\"]}");
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e, json, NULL) == NULL);
+
+    ecs_fini(world);
+}
