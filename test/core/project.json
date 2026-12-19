@@ -2147,7 +2147,10 @@
                 "delete_component_after_ctor",
                 "reregister_deleted_component_after_ctor",
                 "reregister_component_deleted_while_in_use",
-                "reregister_deleted_component_after_enqueue"
+                "reregister_deleted_component_after_enqueue",
+                "set_size_of_tag_in_use_as_pair_target",
+                "validate_set_size_of_tag_in_use_as_pair_target",
+                "validate_redefine_tag_in_use_as_pair_target"
             ]
         }, {
             "id": "Pairs",

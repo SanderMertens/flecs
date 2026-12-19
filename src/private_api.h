@@ -73,6 +73,11 @@ void flecs_assert_relation_unused(
     ecs_entity_t rel,
     ecs_entity_t trait);
 
+bool flecs_component_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const ecs_type_info_t *ti);
+
 bool flecs_component_layout_locked(
     const ecs_world_t *world,
     ecs_entity_t component,

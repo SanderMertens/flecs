@@ -136,6 +136,7 @@ bool flecs_id_creates_cycle(
     ecs_id_t id);
 
 #ifdef FLECS_META
+FLECS_DBG_API
 char* flecs_validate_redefine(
     const ecs_world_t *world,
     ecs_entity_t type);
