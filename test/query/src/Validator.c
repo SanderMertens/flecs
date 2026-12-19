@@ -4296,6 +4296,20 @@ void Validator_query_for_relationship_trait_as_component_2_terms(void) {
     ecs_fini(world);
 }
 
+void Validator_query_for_target_trait_as_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t tgt = ecs_entity(world, { .name = "Tgt" });
+    ecs_add_id(world, tgt, EcsTarget);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query_init(world, &(ecs_query_desc_t){
+        .terms = {{ tgt }}
+    }));
+
+    ecs_fini(world);
+}
+
 void Validator_from_op_w_pair(void) {
     ecs_world_t *world = ecs_mini();
 

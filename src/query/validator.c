@@ -508,11 +508,13 @@ static int flecs_term_verify(
     }
 
 #ifdef FLECS_CONSTRAINT_TRAITS
+    bool is_rel = false;
     if (!ECS_HAS_ID_FLAG(id, PAIR) && !ecs_id_is_wildcard(id) &&
-        ecs_has_id(world, id & ECS_COMPONENT_MASK, EcsRelationship))
+        ((is_rel = ecs_has_id(world, id & ECS_COMPONENT_MASK, EcsRelationship))
+            || ecs_has_id(world, id & ECS_COMPONENT_MASK, EcsTarget)))
     {
-        flecs_query_validator_error(ctx,
-            "cannot query for relationship '%s' as component",
+        flecs_query_validator_error(ctx, "cannot query for %s '%s' as component",
+            is_rel ? "relationship" : "target",
             flecs_errstr(ecs_get_path(world, id & ECS_COMPONENT_MASK)));
         return -1;
     }
@@ -1571,7 +1573,8 @@ bool flecs_query_finalize_simple(
             world, ECS_PAIR_FIRST(id)) : id & ECS_COMPONENT_MASK;
         if (component && ecs_is_alive(world, component) && (ECS_IS_PAIR(id) ?
             flecs_get_oneof(world, component) != 0 :
-            ecs_has_id(world, component, EcsRelationship)))
+            (ecs_has_id(world, component, EcsRelationship) ||
+                ecs_has_id(world, component, EcsTarget))))
         {
             return false; /* Slow path reports the error */
         }
