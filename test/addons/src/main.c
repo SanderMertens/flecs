@@ -865,6 +865,7 @@ void Log_capture_keeps_log_level_of_other_thread(void);
 
 // Testsuite 'Json'
 void Json_entity_from_json_component_change_alignment_in_use(void);
+void Json_entity_from_json_pair_target_trav_flag(void);
 void Json_entity_from_json_component_change_size_in_use_partially_parsed(void);
 
 bake_test_case Doc_testcases[] = {
@@ -4135,6 +4136,10 @@ bake_test_case Json_testcases[] = {
         Json_entity_from_json_component_change_alignment_in_use
     },
     {
+        "entity_from_json_pair_target_trav_flag",
+        Json_entity_from_json_pair_target_trav_flag
+    },
+    {
         "entity_from_json_component_change_size_in_use_partially_parsed",
         Json_entity_from_json_component_change_size_in_use_partially_parsed
     }
@@ -4341,7 +4346,7 @@ static bake_test_suite suites[] = {
         "Json",
         NULL,
         NULL,
-        2,
+        3,
         Json_testcases
     }
 };

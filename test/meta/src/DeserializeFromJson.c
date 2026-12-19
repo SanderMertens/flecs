@@ -9712,3 +9712,15 @@ void DeserializeFromJson_entity_component_invalid_size_alignment(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_pair_target_unparsable(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(F,@*)\":{}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
