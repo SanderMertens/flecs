@@ -926,7 +926,8 @@
                 "export_mut_from_local_const",
                 "export_const_from_local_const_in_scope",
                 "export_const_from_template_prop",
-                "export_const_from_template_mut"
+                "export_const_from_template_mut",
+                "pair_scope_isa_creates_cycle"
             ]
         }, {
             "id": "Collection",
@@ -2049,6 +2050,7 @@
             "setup": true,
             "testcases": [
                 "missing_separator_between_components",
+                "pair_scope_isa_entity_creates_cycle",
                 "unexpected_mod_token",
                 "missing_separator_between_component_and_tag",
                 "missing_separator_between_component_and_pair",

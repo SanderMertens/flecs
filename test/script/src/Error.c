@@ -86,6 +86,21 @@ static void os_file_stub_close(FILE *file) {
     }
 }
 
+void Error_pair_scope_isa_entity_creates_cycle(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "(IsA, Tree) { Tree {} }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t tree = ecs_lookup(world, "Tree");
+    test_assert(tree != 0);
+    test_assert(!ecs_has_pair(world, tree, EcsIsA, tree));
+
+    ecs_fini(world);
+}
+
 void Error_multi_line_comment_after_newline_before_newline_scope_open(void) {
     ecs_world_t *world = ecs_init();
 

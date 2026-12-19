@@ -435,12 +435,12 @@ int flecs_script_eval_owner_check(
     return 0;
 }
 
-static void flecs_script_apply_with(
+static int flecs_script_apply_with(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t entity)
 {
     if (flecs_script_owned_by_other(v, entity)) {
-        return;
+        return 0;
     }
 
     ecs_script_with_value_t *with = ecs_vec_first(&v->r->with);
@@ -449,6 +449,11 @@ static void flecs_script_apply_with(
         ecs_value_t *value = &with[i].value;
         if (v->visit && !v->force && ecs_owns_id(v->world, entity, value->type)) {
             continue;
+        }
+        if (flecs_script_invalid(v, NULL,
+            flecs_validate_add(v->world, entity, value->type)))
+        {
+            return -1;
         }
         flecs_script_diff_pair(v, entity, value->type);
         if (value->ptr) {
@@ -460,6 +465,8 @@ static void flecs_script_apply_with(
             ecs_add_id(v->world, entity, value->type);
         }
     }
+
+    return 0;
 }
 
 ecs_entity_t flecs_script_new_entity(
@@ -504,11 +511,7 @@ ecs_entity_t flecs_script_create_entity(
 {
     ecs_entity_t result = flecs_script_new_entity(v, v->parent, name,
         v->entity && v->entity->node && v->entity->node->non_fragmenting_parent);
-    if (result) {
-        flecs_script_apply_with(v, result);
-    }
-
-    return result;
+    return result && !flecs_script_apply_with(v, result) ? result : 0;
 }
 
 int flecs_script_eval_id_elem(
@@ -1100,6 +1103,9 @@ int flecs_script_eval_entity_enter_w_name(
         if (!state->eval) {
             state->eval = flecs_script_create_entity(v, node->name);
             state->created = true;
+            if (!state->eval) {
+                return -1;
+            }
         }
     }
 
@@ -1124,8 +1130,10 @@ int flecs_script_eval_entity_enter_w_name(
         }
     }
 
-    if (apply_with && !node->name_expr && v->force) {
-        flecs_script_apply_with(v, state->eval);
+    if (apply_with && !node->name_expr && v->force &&
+        flecs_script_apply_with(v, state->eval))
+    {
+        return -1;
     }
 
     if (node->symbol != -1) {

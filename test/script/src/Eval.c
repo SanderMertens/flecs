@@ -28351,3 +28351,18 @@ void Eval_export_const_from_template_mut(void) {
 
     ecs_fini(world);
 }
+
+void Eval_pair_scope_isa_creates_cycle(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "(IsA, Tree) { (s, Tree) {} }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t tree = ecs_lookup(world, "Tree");
+    test_assert(tree != 0);
+    test_assert(!ecs_has_pair(world, tree, EcsIsA, tree));
+
+    ecs_fini(world);
+}
