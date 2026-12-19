@@ -28366,3 +28366,13 @@ void Eval_pair_scope_isa_creates_cycle(void) {
 
     ecs_fini(world);
 }
+
+void Eval_struct_member_unit_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "struct(v:{type,7,44})", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

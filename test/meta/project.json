@@ -365,6 +365,7 @@
                 "unit_w_over",
                 "unit_w_prefix",
                 "member_w_invalid_unit",
+                "member_w_not_alive_unit",
                 "unit_w_invalid_quantity",
                 "unit_w_invalid_derived",
                 "unit_w_invalid_symbol_w_over",

@@ -342,6 +342,7 @@ void Units_unit_w_derived(void);
 void Units_unit_w_over(void);
 void Units_unit_w_prefix(void);
 void Units_member_w_invalid_unit(void);
+void Units_member_w_not_alive_unit(void);
 void Units_unit_w_invalid_quantity(void);
 void Units_unit_w_invalid_derived(void);
 void Units_unit_w_invalid_symbol_w_over(void);
@@ -3107,6 +3108,10 @@ bake_test_case Units_testcases[] = {
     {
         "member_w_invalid_unit",
         Units_member_w_invalid_unit
+    },
+    {
+        "member_w_not_alive_unit",
+        Units_member_w_not_alive_unit
     },
     {
         "unit_w_invalid_quantity",
@@ -9001,7 +9006,7 @@ static bake_test_suite suites[] = {
         "Units",
         NULL,
         NULL,
-        29,
+        30,
         Units_testcases
     },
     {
