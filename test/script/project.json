@@ -928,7 +928,8 @@
                 "export_const_from_template_prop",
                 "export_const_from_template_mut",
                 "pair_scope_isa_creates_cycle",
-                "struct_member_unit_not_alive"
+                "struct_member_unit_not_alive",
+                "redeclare_base_struct_w_member"
             ]
         }, {
             "id": "Collection",
