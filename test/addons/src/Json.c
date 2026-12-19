@@ -19,6 +19,18 @@ void Json_entity_from_json_component_change_alignment_in_use(void) {
     ecs_fini(world);
 }
 
+void Json_entity_from_json_pair_target_trav_flag(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"(F,self)\":null}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 void Json_entity_from_json_component_change_size_in_use_partially_parsed(void) {
     ecs_world_t *world = ecs_init();
 

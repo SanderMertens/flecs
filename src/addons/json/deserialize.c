@@ -333,7 +333,11 @@ static const char* flecs_json_deser_components(
             }
 
             ecs_assert(term.first.name != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(term.second.name != NULL, ECS_INTERNAL_ERROR, NULL);
+            if (!term.second.name) {
+                ecs_parser_error(desc->name, desc->expr, 0,
+                    "expected name for pair target in '%s'", token);
+                goto error;
+            }
 
             ecs_entity_t rel = flecs_json_lookup(
                 world, 0, term.first.name, desc);

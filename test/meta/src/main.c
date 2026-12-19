@@ -1014,6 +1014,7 @@ void DeserializeFromJson_entity_tag_path_many_empty_elems(void);
 void DeserializeFromJson_world_from_json_component_change_layout_in_use(void);
 void DeserializeFromJson_world_from_json_type_kind_wo_kind_component(void);
 void DeserializeFromJson_entity_component_invalid_size_alignment(void);
+void DeserializeFromJson_entity_pair_target_unparsable(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5788,6 +5789,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_component_invalid_size_alignment",
         DeserializeFromJson_entity_component_invalid_size_alignment
+    },
+    {
+        "entity_pair_target_unparsable",
+        DeserializeFromJson_entity_pair_target_unparsable
     }
 };
 
@@ -9062,7 +9067,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        256,
+        257,
         DeserializeFromJson_testcases
     },
     {
