@@ -1392,6 +1392,48 @@ void OrderBy_sort_shared_component_childof(void) {
     ecs_fini(world);
 }
 
+void OrderBy_sort_shared_component_non_fragmenting_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t p1 = ecs_insert(world, ecs_value(Position, {1, 0}));
+    ecs_entity_t p2 = ecs_insert(world, ecs_value(Position, {2, 0}));
+    ecs_entity_t p3 = ecs_insert(world, ecs_value(Position, {3, 0}));
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsChildOf, p1);
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(EcsParent, {p2}));
+    ecs_entity_t e3 = ecs_new_w_pair(world, EcsChildOf, p3);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position(up)",
+        .order_by = ecs_id(Position),
+        .order_by_callback = compare_position,
+    });
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_assert(ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_assert(it.entities[0] == e1);
+    test_assert(it.sources[0] == p1);
+
+    test_assert(ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_assert(it.entities[0] == e2);
+    test_assert(it.sources[0] == p2);
+
+    test_assert(ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_assert(it.entities[0] == e3);
+    test_assert(it.sources[0] == p3);
+
+    test_assert(!ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void OrderBy_sort_2_entities_2_types(void) {
     ecs_world_t *world = ecs_mini();
 
