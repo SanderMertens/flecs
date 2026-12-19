@@ -2082,6 +2082,7 @@ void ComponentLifecycle_set_size_of_relationship_in_use(void);
 void ComponentLifecycle_set_size_of_component_w_hooks_after_use(void);
 void ComponentLifecycle_set_size_of_component_not_in_use(void);
 void ComponentLifecycle_set_same_size_of_component_in_use(void);
+void ComponentLifecycle_validate_set_size_wo_alignment(void);
 void ComponentLifecycle_delete_component_after_ctor(void);
 void ComponentLifecycle_reregister_deleted_component_after_ctor(void);
 void ComponentLifecycle_reregister_component_deleted_while_in_use(void);
@@ -12178,6 +12179,10 @@ bake_test_case ComponentLifecycle_testcases[] = {
         ComponentLifecycle_set_same_size_of_component_in_use
     },
     {
+        "validate_set_size_wo_alignment",
+        ComponentLifecycle_validate_set_size_wo_alignment
+    },
+    {
         "delete_component_after_ctor",
         ComponentLifecycle_delete_component_after_ctor
     },
@@ -20088,7 +20093,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        207,
+        208,
         ComponentLifecycle_testcases
     },
     {

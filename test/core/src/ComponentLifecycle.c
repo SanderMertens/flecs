@@ -1,4 +1,5 @@
 #include <core.h>
+#include "../../../src/private_api.h"
 
 static ECS_COMPONENT_DECLARE(Position);
 static ECS_COMPONENT_DECLARE(String);
@@ -6683,6 +6684,18 @@ void ComponentLifecycle_set_same_size_of_component_in_use(void) {
     test_assert(p != NULL);
     test_int(p->x, 10);
     test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void ComponentLifecycle_validate_set_size_wo_alignment(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_new(world);
+
+    char *err = flecs_validate_layout(world, c, &(EcsComponent){4, 0});
+    test_assert(err != NULL);
+    ecs_os_free(err);
 
     ecs_fini(world);
 }
