@@ -526,7 +526,8 @@
                 "order_by_up_non_fragmenting_parent",
                 "or_flag_cache_init_error",
                 "query_entity_as_own_term",
-                "target_trait_as_component_cached"
+                "target_trait_as_component_cached",
+                "cache_query_init_error_fini"
             ]
         }, {
             "id": "Basic",
