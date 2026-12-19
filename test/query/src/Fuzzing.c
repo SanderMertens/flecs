@@ -158,3 +158,22 @@ void Fuzzing_cache_query_init_error_fini(void) {
 
     ecs_fini(world);
 }
+
+void Fuzzing_self_ref_src_wildcard_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_entity_t e = ecs_entity(world, { .name = "q" });
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .entity = e,
+        .expr = "Rel(q, $t)"
+    });
+    test_assert(q != NULL);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+

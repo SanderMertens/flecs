@@ -25140,7 +25140,9 @@ static void flecs_query_add_self_ref(
 
         for (t = 0; t < term_count; t ++) {
             ecs_term_t *term = &terms[t];
-            if (ECS_TERM_REF_ID(&term->src) == q->entity) {
+            if (ECS_TERM_REF_ID(&term->src) == q->entity &&
+                !ecs_id_is_wildcard(term->id))
+            {
                 ecs_add_id(q->stage, q->entity, term->id);
             }
         }
