@@ -28411,3 +28411,13 @@ void Eval_template_redefines_component_in_use(void) {
 
     ecs_fini(world);
 }
+
+void Eval_type_component_on_non_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "type Foo", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

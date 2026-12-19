@@ -426,6 +426,13 @@ char* flecs_validate_add(
             id, entity);
     }
 
+#ifdef FLECS_META
+    if (id == ecs_id(EcsType) && !flecs_validate_type_info(world, entity)) {
+        return flecs_invalid(world, "cannot add '%I' to '%I': entity is not "
+            "a component", id, entity);
+    }
+#endif
+
     const ecs_type_info_t *ti = cr ? cr->type_info
         : flecs_validate_type_info(world, id);
     if (ti && (ti->hooks.flags & ECS_TYPE_HOOK_CTOR_ILLEGAL) &&

@@ -4433,6 +4433,7 @@ char* flecs_validate_id(
     const ecs_world_t *world,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_add(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -22047,6 +22048,13 @@ char* flecs_validate_add(
         return flecs_invalid(world, "cannot add '%I' to '%I': cycle detected",
             id, entity);
     }
+
+#ifdef FLECS_META
+    if (id == ecs_id(EcsType) && !flecs_validate_type_info(world, entity)) {
+        return flecs_invalid(world, "cannot add '%I' to '%I': entity is not "
+            "a component", id, entity);
+    }
+#endif
 
     const ecs_type_info_t *ti = cr ? cr->type_info
         : flecs_validate_type_info(world, id);
