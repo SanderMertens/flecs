@@ -22206,6 +22206,16 @@ char* flecs_validate_set(
         return flecs_validate_entity(world, ((const EcsMember*)value)->type);
     }
 
+    if (value && id == ecs_id(EcsStruct)) {
+        const ecs_vec_t *members = &((const EcsStruct*)value)->members;
+        for (int32_t i = 0; i < ecs_vec_count(members); i ++) {
+            if (ecs_vec_get_t(members, ecs_member_t, i)->type == entity) {
+                return flecs_invalid(world, "cannot set '%I' of '%I': struct "
+                    "cannot contain itself", id, entity);
+            }
+        }
+    }
+
     if (value && id == ecs_id(EcsType)) {
         ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsBitmask),
             ecs_id(EcsEnum), ecs_id(EcsStruct), ecs_id(EcsArray),
@@ -59566,7 +59576,8 @@ int flecs_init_type(
     ecs_size_t size,
     ecs_size_t alignment);
 
-void flecs_meta_detect_cycles(
+/* Returns true (and logs an error) if type depends on target. */
+bool flecs_meta_detect_cycles(
     ecs_world_t *world,
     ecs_entity_t type,
     ecs_entity_t target);
@@ -60025,7 +60036,6 @@ static const char* flecs_type_kind_str(
     }
 }
 
-#ifdef FLECS_DEBUG
 static bool flecs_meta_detect_cycles_w_stack(
     ecs_world_t *world,
     ecs_entity_t type,
@@ -60074,30 +60084,24 @@ static bool flecs_meta_detect_cycles_w_stack(
 
     return false;
 }
-#endif
 
-void flecs_meta_detect_cycles(
+bool flecs_meta_detect_cycles(
     ecs_world_t *world,
     ecs_entity_t type,
     ecs_entity_t target)
 {
-    (void)world;
-    (void)type;
-    (void)target;
-#ifdef FLECS_DEBUG
     ecs_vec_t visited;
     ecs_vec_init_t(NULL, &visited, ecs_entity_t, 0);
     bool cycles_detected = flecs_meta_detect_cycles_w_stack(
         world, type, target, &visited);
     ecs_vec_fini_t(NULL, &visited, ecs_entity_t);
+    if (cycles_detected) {
+        ecs_err("cyclic type definition: '%s' depends on '%s'",
+            flecs_errstr(ecs_get_path(world, target)),
+            flecs_errstr_1(ecs_get_path(world, type)));
+    }
 
-    ecs_assert(
-        !cycles_detected,
-        ECS_CYCLE_DETECTED,
-        "cyclic type definition: '%s' depends on '%s'",
-        flecs_errstr(ecs_get_path(world, target)),
-        flecs_errstr_1(ecs_get_path(world, type)));
-#endif
+    return cycles_detected;
 }
 
 int flecs_init_type(
@@ -95476,7 +95480,8 @@ static void flecs_set_array(ecs_iter_t *it) {
             continue;
         }
 
-        flecs_meta_detect_cycles(world, elem_type, e);
+        ecs_assert(!flecs_meta_detect_cycles(world, elem_type, e),
+            ECS_CYCLE_DETECTED, NULL);
 
         const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
         if (!ti || !ecs_has(world, elem_type, EcsTypeSerializer)) {
@@ -96835,7 +96840,8 @@ static int flecs_add_member_to_struct(
         return -1;
     }
 
-    flecs_meta_detect_cycles(world, m.type, struct_type);
+    ecs_assert(!flecs_meta_detect_cycles(world, m.type, struct_type),
+        ECS_CYCLE_DETECTED, NULL);
 
     ecs_entity_t unit = m.unit;
     if (unit) {
@@ -97344,6 +97350,20 @@ error:
     return 0;
 }
 
+static void flecs_set_struct(ecs_iter_t *it) {
+    EcsStruct *s = ecs_field(it, EcsStruct, 0);
+    for (int32_t i = 0; i < it->count; i ++) {
+        ecs_entity_t e = it->entities[i];
+        ecs_member_t *members = ecs_vec_first(&s[i].members);
+        for (int32_t m = 0; m < ecs_vec_count(&s[i].members); m ++) {
+            if (flecs_meta_detect_cycles(it->world, members[m].type, e)) {
+                ecs_remove(it->stage, e, EcsStruct);
+                break;
+            }
+        }
+    }
+}
+
 static void flecs_struct_on_add_base(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     ecs_entity_t base = ecs_pair_second(world, ecs_field_id(it, 0));
@@ -97479,7 +97499,8 @@ void flecs_meta_struct_init(
         .ctor = flecs_default_ctor,
         .move = ecs_move(EcsStruct),
         .copy = ecs_copy(EcsStruct),
-        .dtor = ecs_dtor(EcsStruct)
+        .dtor = ecs_dtor(EcsStruct),
+        .on_set = flecs_set_struct
     });
 
     ecs_set_hooks(world, EcsMember, { 

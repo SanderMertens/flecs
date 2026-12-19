@@ -257,7 +257,10 @@
                 "remove_type_from_struct_used_in_struct",
                 "remove_struct_type_to_script",
                 "struct_member_type_not_a_type",
-                "struct_member_type_not_alive"
+                "struct_member_type_not_alive",
+                "set_struct_w_member_of_own_type",
+                "set_struct_w_nested_struct_w_member_of_own_type",
+                "set_struct_w_member_of_own_type_deferred"
             ]
         }, {
             "id": "NestedStructTypes",
@@ -1046,7 +1049,9 @@
                 "entity_component_invalid_size_alignment",
                 "entity_pair_target_unparsable",
                 "entity_vector_type_kind_w_rejected_kind_component",
-                "world_from_json_ondelete_invalid_target_in_use"
+                "world_from_json_ondelete_invalid_target_in_use",
+                "entity_struct_type_kind_w_rejected_kind_component",
+                "entity_struct_type_kind_w_nested_struct_w_member_of_own_type"
             ]
         }, {
             "id": "SerializeToJson",

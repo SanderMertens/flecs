@@ -518,3 +518,22 @@ void Add_validate_add_on_instantiate_invalid_target(void) {
 
     ecs_fini(world);
 }
+
+void Add_validate_set_struct_w_member_of_own_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_new(world);
+
+    EcsStruct value = {0};
+    ecs_vec_init_t(NULL, &value.members, ecs_member_t, 1);
+    ecs_vec_append_t(NULL, &value.members, ecs_member_t)[0] =
+        (ecs_member_t){ .name = "x", .type = s };
+
+    char *err = flecs_validate_set(world, s, ecs_id(EcsStruct), &value);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_vec_fini_t(NULL, &value.members, ecs_member_t);
+
+    ecs_fini(world);
+}

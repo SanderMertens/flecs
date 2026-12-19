@@ -9753,3 +9753,41 @@ void DeserializeFromJson_world_from_json_ondelete_invalid_target_in_use(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_struct_type_kind_w_rejected_kind_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "S" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.core.Component\":{\"size\":8, \"alignment\":4}, "
+        "\"flecs.meta.struct\":{\"members\":[{\"name\":\"x\", \"type\":\"S\"}]}, "
+        "\"flecs.meta.type\":{\"kind\":\"StructType\"}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .type = { .size = 8, .alignment = 4 }
+    });
+    ecs_entity_t t = ecs_entity(world, { .name = "T" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, t,
+        "{\"name\":\"T\", \"components\":{\"flecs.core.Component\":{\"size\":8, \"alignment\":4}, "
+        "\"flecs.meta.struct\":{\"members\":[{\"name\":\"x\", \"type\":\"S\"}]}, "
+        "\"flecs.meta.type\":{\"kind\":\"StructType\"}}}", NULL) != NULL);
+    test_assert(ecs_lookup(world, "T") == t);
+
+    test_assert(ecs_entity_from_json(world, s,
+        "{\"components\":{\"flecs.core.Component\":{\"size\":8, \"alignment\":4}, "
+        "\"flecs.meta.struct\":{\"members\":[{\"name\":\"x\", \"type\":\"T\"}]}, "
+        "\"flecs.meta.type\":{\"kind\":\"StructType\"}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}

@@ -245,6 +245,9 @@ void StructTypes_remove_type_from_struct_used_in_struct(void);
 void StructTypes_remove_struct_type_to_script(void);
 void StructTypes_struct_member_type_not_a_type(void);
 void StructTypes_struct_member_type_not_alive(void);
+void StructTypes_set_struct_w_member_of_own_type(void);
+void StructTypes_set_struct_w_nested_struct_w_member_of_own_type(void);
+void StructTypes_set_struct_w_member_of_own_type_deferred(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -1018,6 +1021,8 @@ void DeserializeFromJson_entity_component_invalid_size_alignment(void);
 void DeserializeFromJson_entity_pair_target_unparsable(void);
 void DeserializeFromJson_entity_vector_type_kind_w_rejected_kind_component(void);
 void DeserializeFromJson_world_from_json_ondelete_invalid_target_in_use(void);
+void DeserializeFromJson_entity_struct_type_kind_w_rejected_kind_component(void);
+void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -2756,6 +2761,18 @@ bake_test_case StructTypes_testcases[] = {
     {
         "struct_member_type_not_alive",
         StructTypes_struct_member_type_not_alive
+    },
+    {
+        "set_struct_w_member_of_own_type",
+        StructTypes_set_struct_w_member_of_own_type
+    },
+    {
+        "set_struct_w_nested_struct_w_member_of_own_type",
+        StructTypes_set_struct_w_nested_struct_w_member_of_own_type
+    },
+    {
+        "set_struct_w_member_of_own_type_deferred",
+        StructTypes_set_struct_w_member_of_own_type_deferred
     }
 };
 
@@ -5808,6 +5825,14 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "world_from_json_ondelete_invalid_target_in_use",
         DeserializeFromJson_world_from_json_ondelete_invalid_target_in_use
+    },
+    {
+        "entity_struct_type_kind_w_rejected_kind_component",
+        DeserializeFromJson_entity_struct_type_kind_w_rejected_kind_component
+    },
+    {
+        "entity_struct_type_kind_w_nested_struct_w_member_of_own_type",
+        DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type
     }
 };
 
@@ -9026,7 +9051,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        57,
+        60,
         StructTypes_testcases
     },
     {
@@ -9082,7 +9107,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        259,
+        261,
         DeserializeFromJson_testcases
     },
     {
