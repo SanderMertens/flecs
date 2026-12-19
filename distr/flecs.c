@@ -105936,7 +105936,7 @@ static ecs_script_type_entity_t* flecs_script_type_declare(
             entity->node = node;
         }
 
-        if (node && entity->node == node) {
+        if (node) {
             node->type_index = (int32_t)(entity -
                 (ecs_script_type_entity_t*)ecs_vec_first(&t->entities)) + 1;
         }

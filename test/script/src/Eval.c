@@ -28534,3 +28534,18 @@ void Eval_template_on_pair_target_w_other_pairs(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redeclare_struct_in_tree_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "@tree Parent"
+    LINE "{"
+    LINE "  struct Def"
+    LINE "  struct Def"
+    LINE "}";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
+
+    ecs_fini(world);
+}
