@@ -28421,3 +28421,15 @@ void Eval_type_component_on_non_component(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_child_w_relationship_tag(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "template T { { ChildOf } }\n"
+        "e { T }\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
