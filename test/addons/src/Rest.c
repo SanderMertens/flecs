@@ -6672,3 +6672,52 @@ void Rest_queries_wo_stats_module_in_other_world(void) {
     ecs_fini(world);
     ecs_fini(stats_world);
 }
+
+void Rest_put_script_wo_script_module(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_IMPORT(world, FlecsRest);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT", "/script/foo", NULL, &reply));
+    test_int(reply.code, 404);
+    ecs_strbuf_reset(&reply.body);
+    test_assert(ecs_lookup(world, "foo") == 0);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_call_wo_script_module(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_IMPORT(world, FlecsRest);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "GET", "/call/foo", NULL, &reply));
+    test_int(reply.code, 404);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
+
+void Rest_shell_session_wo_script_module(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_IMPORT(world, FlecsRest);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT", "/shell/session", NULL, &reply));
+    test_int(reply.code, 404);
+    ecs_strbuf_reset(&reply.body);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

@@ -2294,10 +2294,10 @@ the function can be called with:
 GET /call/my_func?arg_1=foo&arg_2=bar
 ```
 
-This endpoint requires the Flecs script addon.
+This endpoint requires the Flecs script addon, and is only available if the script module is imported.
 
 ### PUT script
-Update code for Flecs script. If the `code` parameter is not provided, the request body is used as the script code.
+Update code for Flecs script. If the `code` parameter is not provided, the request body is used as the script code. This endpoint is only available if the script module is imported.
 
 ```
 PUT /script/<path>?code=<code>
@@ -2368,7 +2368,7 @@ world.script(null).update(s, "SpaceShip{}");
 </div>
 
 ### Command sessions
-Run commands of the script shell addon (`FLECS_SCRIPT_SHELL`). A session stores the scope relative to which commands resolve identifiers, and a bounded command history. Use the `help` command to list the available commands. See the [Flecs Shell manual](FlecsShell.md) for the command syntax and the builtin commands.
+Run commands of the script shell addon (`FLECS_SCRIPT_SHELL`). These endpoints are only available if the script module is imported. A session stores the scope relative to which commands resolve identifiers, and a bounded command history. Use the `help` command to list the available commands. See the [Flecs Shell manual](FlecsShell.md) for the command syntax and the builtin commands.
 
 | Method | Path | Description |
 |--------|------|-------------|
