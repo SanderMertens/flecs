@@ -1960,7 +1960,8 @@
                 "using_entity_deleted_by_template_reinstance",
                 "using_wildcard_child_deleted_by_template_reinstance",
                 "script_entity_same_as_template_failed_eval",
-                "script_entity_same_as_template"
+                "script_entity_same_as_template",
+                "failed_update_deletes_template_and_prop_type"
             ]
         }, {
             "id": "Mut",

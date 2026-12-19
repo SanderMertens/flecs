@@ -1919,6 +1919,7 @@ void Template_using_entity_deleted_by_template_reinstance(void);
 void Template_using_wildcard_child_deleted_by_template_reinstance(void);
 void Template_script_entity_same_as_template_failed_eval(void);
 void Template_script_entity_same_as_template(void);
+void Template_failed_update_deletes_template_and_prop_type(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13043,6 +13044,10 @@ bake_test_case Template_testcases[] = {
     {
         "script_entity_same_as_template",
         Template_script_entity_same_as_template
+    },
+    {
+        "failed_update_deletes_template_and_prop_type",
+        Template_failed_update_deletes_template_and_prop_type
     }
 };
 
@@ -27206,7 +27211,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        232,
+        233,
         Template_testcases,
         1,
         Template_params

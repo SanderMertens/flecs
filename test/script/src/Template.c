@@ -10940,3 +10940,26 @@ void Template_script_entity_same_as_template(void) {
 
     ecs_fini(world);
 }
+
+void Template_failed_update_deletes_template_and_prop_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_entity(world, { .name = "s" });
+    test_assert(ecs_script(world, { .entity = s, .code = "" }) == s);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script(world, {
+        .entity = s,
+        .code =
+            "struct Rgb(r: u8)\n"
+            "template Myod {\n"
+            "  prop color: Rgb = {}\n"
+            "}\n"
+            "lue"
+    }) == s);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_has(world, s, EcsScript));
+
+    ecs_fini(world);
+}
