@@ -936,7 +936,8 @@
                 "redeclare_struct_after_failed_managed_script",
                 "redefine_instantiated_prefab_w_child",
                 "template_child_named_variable_entity",
-                "template_adds_singleton_to_instance"
+                "template_adds_singleton_to_instance",
+                "struct_member_type_not_alive_in_struct"
             ]
         }, {
             "id": "Collection",

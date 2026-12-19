@@ -1688,3 +1688,19 @@ void StructTypes_add_member_after_member_entity_deleted(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_struct_member_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_entity(world, { .name = "T" });
+    ecs_entity_t m = ecs_entity(world, { .name = "m", .parent = t });
+
+    ecs_log_set_level(-4);
+    ecs_set(world, m, EcsMember, { .type = 232 });
+    ecs_log_set_level(-1);
+
+    const EcsStruct *st = ecs_get(world, t, EcsStruct);
+    test_assert(st == NULL || ecs_vec_count(&st->members) == 0);
+
+    ecs_fini(world);
+}

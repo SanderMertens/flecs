@@ -500,6 +500,12 @@ char* flecs_validate_set(
         return flecs_validate_layout(world, entity, value);
     }
 
+#ifdef FLECS_META
+    if (value && id == ecs_id(EcsMember) && ((const EcsMember*)value)->type) {
+        return flecs_validate_entity(world, ((const EcsMember*)value)->type);
+    }
+#endif
+
     if (id == ecs_pair(ecs_id(EcsIdentifier), EcsName)) {
         return flecs_validate_rename(world, entity);
     }

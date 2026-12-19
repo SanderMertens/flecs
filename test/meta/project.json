@@ -256,7 +256,8 @@
                 "remove_struct_used_in_struct",
                 "remove_type_from_struct_used_in_struct",
                 "remove_struct_type_to_script",
-                "struct_member_type_not_a_type"
+                "struct_member_type_not_a_type",
+                "struct_member_type_not_alive"
             ]
         }, {
             "id": "NestedStructTypes",
