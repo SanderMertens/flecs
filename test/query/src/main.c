@@ -512,6 +512,7 @@ void Fuzzing_5(void);
 void Fuzzing_6(void);
 void Fuzzing_order_by_up_non_fragmenting_parent(void);
 void Fuzzing_or_flag_cache_init_error(void);
+void Fuzzing_query_entity_as_own_term(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -5162,6 +5163,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "or_flag_cache_init_error",
         Fuzzing_or_flag_cache_init_error
+    },
+    {
+        "query_entity_as_own_term",
+        Fuzzing_query_entity_as_own_term
     }
 };
 
@@ -15695,7 +15700,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        8,
+        9,
         Fuzzing_testcases,
         1,
         Fuzzing_params

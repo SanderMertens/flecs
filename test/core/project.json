@@ -1725,7 +1725,9 @@
                 "delete_builtin_any",
                 "delete_target_w_cached_up_query",
                 "delete_with_panic_component_and_user",
-                "delete_with_panic_target_and_user"
+                "delete_with_panic_target_and_user",
+                "delete_query_entity_w_self_as_term",
+                "delete_parent_of_query_entity_w_self_as_term"
             ]
         }, {
             "id": "Set",

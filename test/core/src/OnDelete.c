@@ -3784,3 +3784,40 @@ void OnDelete_delete_with_panic_target_and_user(void) {
 
     ecs_fini(world);
 }
+
+void OnDelete_delete_query_entity_w_self_as_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_query_t *q = ecs_query(world, {
+        .entity = e,
+        .terms = {{ .id = e }}
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, e);
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void OnDelete_delete_parent_of_query_entity_w_self_as_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, EcsParent, {parent});
+
+    ecs_query_t *q = ecs_query(world, {
+        .entity = e,
+        .terms = {{ .id = e }}
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
