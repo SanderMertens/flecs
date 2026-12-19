@@ -6854,3 +6854,47 @@ void Edit_set_names_component_in_scope(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Edit_add_child_to_prefab_not_owned_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_add_id(world, p, EcsPrefab);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .ir = ir_enabled,
+        .code = "prefab p { cld {} }\n"
+                "prefab q : p { child {} }\n"
+    });
+    ecs_log_set_level(-1);
+    test_assert(s != 0);
+    test_assert(ecs_get(world, s, EcsScript)->error != NULL);
+    test_assert(ecs_is_alive(world, p));
+    test_assert(ecs_lookup(world, "p.cld") == 0);
+    test_assert(ecs_lookup(world, "q") == 0);
+
+    ecs_fini(world);
+}
+
+void Edit_set_parent_to_prefab_not_owned_by_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t p = ecs_entity(world, { .name = "p" });
+    ecs_add_id(world, p, EcsPrefab);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .ir = ir_enabled,
+        .code = "x { Parent: {p} }\n"
+                "prefab q : p {}\n"
+    });
+    ecs_log_set_level(-1);
+    test_assert(s != 0);
+    test_assert(ecs_get(world, s, EcsScript)->error != NULL);
+    test_assert(ecs_is_alive(world, p));
+    test_assert(ecs_lookup(world, "x") == 0);
+    test_assert(ecs_lookup(world, "q") == 0);
+
+    ecs_fini(world);
+}

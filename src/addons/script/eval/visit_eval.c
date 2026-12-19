@@ -504,7 +504,7 @@ ecs_entity_t flecs_script_new_entity(
     }
 
     if (non_fragmenting_parent && flecs_script_invalid(v, NULL,
-        flecs_validate_children(v->world, parent)))
+        flecs_validate_children(v->world, parent, v->script_tag)))
     {
         return 0;
     }

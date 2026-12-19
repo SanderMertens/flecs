@@ -520,8 +520,20 @@ char* flecs_validate_set(
 
     if (value && id == ecs_id(EcsParent)) {
         ecs_entity_t parent = ((const EcsParent*)value)->value;
-        return (err = flecs_validate_entity(world, parent)) ? err
-            : flecs_validate_add(world, entity, ecs_childof(parent));
+        if ((err = flecs_validate_entity(world, parent)) ||
+            (err = flecs_validate_add(world, entity, ecs_childof(parent))) ||
+            parent == ecs_get_parent(world, entity))
+        {
+            return err;
+        }
+
+        ecs_id_t owner = 0;
+#ifdef FLECS_SCRIPT
+        ecs_entity_t script = ecs_get_target(
+            world, entity, ecs_id(EcsScript), 0);
+        owner = script ? ecs_pair_t(EcsScript, script) : 0;
+#endif
+        return flecs_validate_children(world, parent, owner);
     }
 
     if (value && id == ecs_id(EcsComponent)) {
@@ -554,13 +566,20 @@ char* flecs_validate_set(
 
 char* flecs_validate_children(
     const ecs_world_t *world,
-    ecs_entity_t parent)
+    ecs_entity_t parent,
+    ecs_id_t owner)
 {
     world = ecs_get_world(world);
     if ((world->flags & EcsWorldFini) ||
         !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
     {
         return NULL;
+    }
+
+    /* Cleaning up the owner deletes its children, but not the prefab */
+    if (owner && !ecs_owns_id(world, parent, owner)) {
+        return flecs_invalid(world, "cannot add child to prefab '%I': prefab "
+            "is not owned by '%I'", parent, owner);
     }
 
     for (ecs_entity_t p = parent; p; p = ecs_get_parent(world, p)) {

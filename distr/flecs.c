@@ -4409,7 +4409,8 @@ char* flecs_validate_hooks(
 FLECS_DBG_API
 char* flecs_validate_children(
     const ecs_world_t *world,
-    ecs_entity_t parent);
+    ecs_entity_t parent,
+    ecs_id_t owner);
 
 FLECS_DBG_API
 char* flecs_validate_delete(
@@ -22180,8 +22181,20 @@ char* flecs_validate_set(
 
     if (value && id == ecs_id(EcsParent)) {
         ecs_entity_t parent = ((const EcsParent*)value)->value;
-        return (err = flecs_validate_entity(world, parent)) ? err
-            : flecs_validate_add(world, entity, ecs_childof(parent));
+        if ((err = flecs_validate_entity(world, parent)) ||
+            (err = flecs_validate_add(world, entity, ecs_childof(parent))) ||
+            parent == ecs_get_parent(world, entity))
+        {
+            return err;
+        }
+
+        ecs_id_t owner = 0;
+#ifdef FLECS_SCRIPT
+        ecs_entity_t script = ecs_get_target(
+            world, entity, ecs_id(EcsScript), 0);
+        owner = script ? ecs_pair_t(EcsScript, script) : 0;
+#endif
+        return flecs_validate_children(world, parent, owner);
     }
 
     if (value && id == ecs_id(EcsComponent)) {
@@ -22214,13 +22227,20 @@ char* flecs_validate_set(
 
 char* flecs_validate_children(
     const ecs_world_t *world,
-    ecs_entity_t parent)
+    ecs_entity_t parent,
+    ecs_id_t owner)
 {
     world = ecs_get_world(world);
     if ((world->flags & EcsWorldFini) ||
         !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
     {
         return NULL;
+    }
+
+    /* Cleaning up the owner deletes its children, but not the prefab */
+    if (owner && !ecs_owns_id(world, parent, owner)) {
+        return flecs_invalid(world, "cannot add child to prefab '%I': prefab "
+            "is not owned by '%I'", parent, owner);
     }
 
     for (ecs_entity_t p = parent; p; p = ecs_get_parent(world, p)) {
@@ -41676,7 +41696,7 @@ void flecs_add_non_fragmenting_child_w_records(
 
     flecs_ordered_entities_append(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, 1);
-    flecs_assert_valid(flecs_validate_children(world, parent));
+    flecs_assert_valid(flecs_validate_children(world, parent, 0));
 
 #ifdef FLECS_PREFAB
     ecs_record_t *r_parent = flecs_entities_get(world, parent);
@@ -41702,7 +41722,7 @@ static ecs_component_record_t* flecs_remove_non_fragmenting_child(
 
     flecs_ordered_entities_remove(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, -1);
-    flecs_assert_valid(flecs_validate_children(world, parent));
+    flecs_assert_valid(flecs_validate_children(world, parent, 0));
 
     return cr;
 }
@@ -41887,7 +41907,7 @@ void flecs_non_fragmenting_childof_move(
 
         flecs_ordered_entities_remove(world, cr, e);
 
-        flecs_assert_valid(flecs_validate_children(world, p));
+        flecs_assert_valid(flecs_validate_children(world, p, 0));
 
         if (names) {
             flecs_on_reparent_update_name(world, e, &names[i], p, cr_name_dst);
@@ -101163,7 +101183,7 @@ ecs_entity_t flecs_script_new_entity(
     }
 
     if (non_fragmenting_parent && flecs_script_invalid(v, NULL,
-        flecs_validate_children(v->world, parent)))
+        flecs_validate_children(v->world, parent, v->script_tag)))
     {
         return 0;
     }

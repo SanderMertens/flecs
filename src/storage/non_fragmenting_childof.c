@@ -46,7 +46,7 @@ void flecs_add_non_fragmenting_child_w_records(
 
     flecs_ordered_entities_append(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, 1);
-    flecs_assert_valid(flecs_validate_children(world, parent));
+    flecs_assert_valid(flecs_validate_children(world, parent, 0));
 
 #ifdef FLECS_PREFAB
     ecs_record_t *r_parent = flecs_entities_get(world, parent);
@@ -72,7 +72,7 @@ static ecs_component_record_t* flecs_remove_non_fragmenting_child(
 
     flecs_ordered_entities_remove(world, cr, entity);
     flecs_non_fragmenting_childof_count(world, cr, r->table, -1);
-    flecs_assert_valid(flecs_validate_children(world, parent));
+    flecs_assert_valid(flecs_validate_children(world, parent, 0));
 
     return cr;
 }
@@ -257,7 +257,7 @@ void flecs_non_fragmenting_childof_move(
 
         flecs_ordered_entities_remove(world, cr, e);
 
-        flecs_assert_valid(flecs_validate_children(world, p));
+        flecs_assert_valid(flecs_validate_children(world, p, 0));
 
         if (names) {
             flecs_on_reparent_update_name(world, e, &names[i], p, cr_name_dst);

@@ -4768,6 +4768,8 @@ void Edit_set_member_empty_path_on_tag(void);
 void Edit_lookup_in_scope(void);
 void Edit_id_str_in_scope(void);
 void Edit_set_names_component_in_scope(void);
+void Edit_add_child_to_prefab_not_owned_by_script(void);
+void Edit_set_parent_to_prefab_not_owned_by_script(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -24269,6 +24271,14 @@ bake_test_case Edit_testcases[] = {
     {
         "set_names_component_in_scope",
         Edit_set_names_component_in_scope
+    },
+    {
+        "add_child_to_prefab_not_owned_by_script",
+        Edit_add_child_to_prefab_not_owned_by_script
+    },
+    {
+        "set_parent_to_prefab_not_owned_by_script",
+        Edit_set_parent_to_prefab_not_owned_by_script
     }
 };
 
@@ -27500,7 +27510,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        161,
+        163,
         Edit_testcases,
         1,
         Edit_params

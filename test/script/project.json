@@ -4912,7 +4912,9 @@
                 "set_member_empty_path_on_tag",
                 "lookup_in_scope",
                 "id_str_in_scope",
-                "set_names_component_in_scope"
+                "set_names_component_in_scope",
+                "add_child_to_prefab_not_owned_by_script",
+                "set_parent_to_prefab_not_owned_by_script"
             ]
         }, {
             "id": "EditTemplate",
