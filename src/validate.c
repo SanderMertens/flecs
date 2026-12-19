@@ -545,6 +545,16 @@ char* flecs_validate_set(
         return flecs_validate_entity(world, ((const EcsMember*)value)->type);
     }
 
+    if (value && id == ecs_id(EcsStruct)) {
+        const ecs_vec_t *members = &((const EcsStruct*)value)->members;
+        for (int32_t i = 0; i < ecs_vec_count(members); i ++) {
+            if (ecs_vec_get_t(members, ecs_member_t, i)->type == entity) {
+                return flecs_invalid(world, "cannot set '%I' of '%I': struct "
+                    "cannot contain itself", id, entity);
+            }
+        }
+    }
+
     if (value && id == ecs_id(EcsType)) {
         ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsBitmask),
             ecs_id(EcsEnum), ecs_id(EcsStruct), ecs_id(EcsArray),

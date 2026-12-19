@@ -224,7 +224,8 @@ static int flecs_add_member_to_struct(
         return -1;
     }
 
-    flecs_meta_detect_cycles(world, m.type, struct_type);
+    ecs_assert(!flecs_meta_detect_cycles(world, m.type, struct_type),
+        ECS_CYCLE_DETECTED, NULL);
 
     ecs_entity_t unit = m.unit;
     if (unit) {
@@ -733,6 +734,20 @@ error:
     return 0;
 }
 
+static void flecs_set_struct(ecs_iter_t *it) {
+    EcsStruct *s = ecs_field(it, EcsStruct, 0);
+    for (int32_t i = 0; i < it->count; i ++) {
+        ecs_entity_t e = it->entities[i];
+        ecs_member_t *members = ecs_vec_first(&s[i].members);
+        for (int32_t m = 0; m < ecs_vec_count(&s[i].members); m ++) {
+            if (flecs_meta_detect_cycles(it->world, members[m].type, e)) {
+                ecs_remove(it->stage, e, EcsStruct);
+                break;
+            }
+        }
+    }
+}
+
 static void flecs_struct_on_add_base(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
     ecs_entity_t base = ecs_pair_second(world, ecs_field_id(it, 0));
@@ -868,7 +883,8 @@ void flecs_meta_struct_init(
         .ctor = flecs_default_ctor,
         .move = ecs_move(EcsStruct),
         .copy = ecs_copy(EcsStruct),
-        .dtor = ecs_dtor(EcsStruct)
+        .dtor = ecs_dtor(EcsStruct),
+        .on_set = flecs_set_struct
     });
 
     ecs_set_hooks(world, EcsMember, { 

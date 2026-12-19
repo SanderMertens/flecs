@@ -1704,3 +1704,70 @@ void StructTypes_struct_member_type_not_alive(void) {
 
     ecs_fini(world);
 }
+
+static void set_struct_w_member(
+    ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_entity_t member_type)
+{
+    EcsStruct *s = ecs_ensure(world, type, EcsStruct);
+    ecs_vec_init_t(NULL, &s->members, ecs_member_t, 1);
+    ecs_vec_append_t(NULL, &s->members, ecs_member_t)[0] = (ecs_member_t){
+        .name = ecs_os_strdup("x"), .type = member_type };
+    ecs_modified(world, type, EcsStruct);
+}
+
+void StructTypes_set_struct_w_member_of_own_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    ecs_log_set_level(-4);
+    set_struct_w_member(world, s, s);
+    test_assert(!ecs_has(world, s, EcsStruct));
+
+    ecs_fini(world);
+}
+
+void StructTypes_set_struct_w_nested_struct_w_member_of_own_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+    ecs_entity_t t = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    set_struct_w_member(world, t, s);
+    test_assert(ecs_has(world, t, EcsStruct));
+
+    ecs_log_set_level(-4);
+    set_struct_w_member(world, s, t);
+    test_assert(!ecs_has(world, s, EcsStruct));
+    test_assert(ecs_has(world, t, EcsStruct));
+
+    ecs_fini(world);
+}
+
+void StructTypes_set_struct_w_member_of_own_type_deferred(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    ecs_log_set_level(-4);
+    ecs_readonly_begin(world, false);
+    set_struct_w_member(ecs_get_stage(world, 0), s, s);
+    ecs_readonly_end(world);
+    test_assert(!ecs_has(world, s, EcsStruct));
+
+    ecs_fini(world);
+}

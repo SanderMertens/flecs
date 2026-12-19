@@ -97,7 +97,6 @@ static const char* flecs_type_kind_str(
 }
 
 
-#ifdef FLECS_DEBUG
 static bool flecs_meta_detect_cycles_w_stack(
     ecs_world_t *world,
     ecs_entity_t type,
@@ -146,30 +145,24 @@ static bool flecs_meta_detect_cycles_w_stack(
 
     return false;
 }
-#endif
 
-void flecs_meta_detect_cycles(
+bool flecs_meta_detect_cycles(
     ecs_world_t *world,
     ecs_entity_t type,
     ecs_entity_t target)
 {
-    (void)world;
-    (void)type;
-    (void)target;
-#ifdef FLECS_DEBUG
     ecs_vec_t visited;
     ecs_vec_init_t(NULL, &visited, ecs_entity_t, 0);
     bool cycles_detected = flecs_meta_detect_cycles_w_stack(
         world, type, target, &visited);
     ecs_vec_fini_t(NULL, &visited, ecs_entity_t);
+    if (cycles_detected) {
+        ecs_err("cyclic type definition: '%s' depends on '%s'",
+            flecs_errstr(ecs_get_path(world, target)),
+            flecs_errstr_1(ecs_get_path(world, type)));
+    }
 
-    ecs_assert(
-        !cycles_detected,
-        ECS_CYCLE_DETECTED,
-        "cyclic type definition: '%s' depends on '%s'",
-        flecs_errstr(ecs_get_path(world, target)),
-        flecs_errstr_1(ecs_get_path(world, type)));
-#endif
+    return cycles_detected;
 }
 
 int flecs_init_type(

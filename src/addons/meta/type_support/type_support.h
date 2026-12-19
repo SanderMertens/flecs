@@ -17,7 +17,8 @@ int flecs_init_type(
     ecs_size_t size,
     ecs_size_t alignment);
 
-void flecs_meta_detect_cycles(
+/* Returns true (and logs an error) if type depends on target. */
+bool flecs_meta_detect_cycles(
     ecs_world_t *world,
     ecs_entity_t type,
     ecs_entity_t target);

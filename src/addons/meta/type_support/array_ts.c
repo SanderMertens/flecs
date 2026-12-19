@@ -32,7 +32,8 @@ static void flecs_set_array(ecs_iter_t *it) {
             continue;
         }
 
-        flecs_meta_detect_cycles(world, elem_type, e);
+        ecs_assert(!flecs_meta_detect_cycles(world, elem_type, e),
+            ECS_CYCLE_DETECTED, NULL);
 
         const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
         if (!ti || !ecs_has(world, elem_type, EcsTypeSerializer)) {
