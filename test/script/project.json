@@ -1957,7 +1957,9 @@
                 "define_template_w_type_error_used_by_other_script",
                 "template_in_dynamic_scope_in_for",
                 "using_entity_deleted_by_template_reinstance",
-                "using_wildcard_child_deleted_by_template_reinstance"
+                "using_wildcard_child_deleted_by_template_reinstance",
+                "script_entity_same_as_template_failed_eval",
+                "script_entity_same_as_template"
             ]
         }, {
             "id": "Mut",

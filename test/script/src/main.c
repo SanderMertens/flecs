@@ -1916,6 +1916,8 @@ void Template_define_template_w_type_error_used_by_other_script(void);
 void Template_template_in_dynamic_scope_in_for(void);
 void Template_using_entity_deleted_by_template_reinstance(void);
 void Template_using_wildcard_child_deleted_by_template_reinstance(void);
+void Template_script_entity_same_as_template_failed_eval(void);
+void Template_script_entity_same_as_template(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13028,6 +13030,14 @@ bake_test_case Template_testcases[] = {
     {
         "using_wildcard_child_deleted_by_template_reinstance",
         Template_using_wildcard_child_deleted_by_template_reinstance
+    },
+    {
+        "script_entity_same_as_template_failed_eval",
+        Template_script_entity_same_as_template_failed_eval
+    },
+    {
+        "script_entity_same_as_template",
+        Template_script_entity_same_as_template
     }
 };
 
@@ -27191,7 +27201,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        230,
+        232,
         Template_testcases,
         1,
         Template_params
