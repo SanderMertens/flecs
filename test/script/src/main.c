@@ -1080,6 +1080,7 @@ void Collection_nested_type_fn_param_and_return(void);
 void Collection_nested_type_template_prop(void);
 void Collection_too_many_type_dims(void);
 void Collection_nested_type_to_str(void);
+void Collection_array_of_vectors_initializer_too_many_elements(void);
 
 // Testsuite 'Await'
 void Await_setup(void);
@@ -9745,6 +9746,10 @@ bake_test_case Collection_testcases[] = {
     {
         "nested_type_to_str",
         Collection_nested_type_to_str
+    },
+    {
+        "array_of_vectors_initializer_too_many_elements",
+        Collection_array_of_vectors_initializer_too_many_elements
     }
 };
 
@@ -27172,7 +27177,7 @@ static bake_test_suite suites[] = {
         "Collection",
         Collection_setup,
         NULL,
-        154,
+        155,
         Collection_testcases,
         1,
         Collection_params

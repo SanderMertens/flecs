@@ -57260,9 +57260,8 @@ static int flecs_meta_array_bounds_check(
     ecs_assert(cursor->scope != scope, ECS_INTERNAL_ERROR, NULL);
     ecs_meta_scope_t *parent = &scope[-1];
     ecs_meta_op_kind_t kind = flecs_cursor_get_collection_kind(scope);
-    if (parent->elem < 0 || (parent->ptr &&
-        parent->elem >= (kind == EcsOpPushVector ? INT32_MAX /
-            flecs_cursor_get_elem_size(scope) : parent->elem_count)))
+    if (parent->elem < 0 || parent->elem >= (kind == EcsOpPushVector ?
+        INT32_MAX / flecs_cursor_get_elem_size(scope) : parent->elem_count))
     {
         char *str = ecs_get_path(cursor->world, parent->type);
         ecs_err("out of collection bounds for type '%s' (%d elements vs. size %d)", 
