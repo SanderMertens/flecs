@@ -1665,7 +1665,9 @@ int flecs_script_template_eval_var(
         });
     }
 
-    if (ecs_struct_add_member(v->world, vars->type, &(ecs_member_t){
+    if ((!ecs_struct_get_member(v->world, vars->type, node->name) &&
+        flecs_struct_has_derived(v->world, vars->type)) ||
+        ecs_struct_add_member(v->world, vars->type, &(ecs_member_t){
         .name = node->name,
         .type = var->value.type
     }))

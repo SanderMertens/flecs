@@ -10963,3 +10963,24 @@ void Template_failed_update_deletes_template_and_prop_type(void) {
 
     ecs_fini(world);
 }
+
+void Template_redeclare_base_template_w_prop(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run(world, NULL,
+        "template Base {}\n"
+        "template Derived : Base {}\n", NULL) == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "template Base {\n"
+        "  prop x: f32 = 5\n"
+        "}\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t base = ecs_lookup(world, "Base");
+    test_assert(base != 0);
+    test_int(ecs_get(world, base, EcsStruct)->members.count, 0);
+
+    ecs_fini(world);
+}
