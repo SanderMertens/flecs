@@ -756,6 +756,9 @@ void Rest_script_interpolated_query_unresolved_identifier(void);
 void Rest_components_wo_stats_module_in_other_world(void);
 void Rest_tables_wo_stats_module_in_other_world(void);
 void Rest_queries_wo_stats_module_in_other_world(void);
+void Rest_put_script_wo_script_module(void);
+void Rest_call_wo_script_module(void);
+void Rest_shell_session_wo_script_module(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3717,6 +3720,18 @@ bake_test_case Rest_testcases[] = {
     {
         "queries_wo_stats_module_in_other_world",
         Rest_queries_wo_stats_module_in_other_world
+    },
+    {
+        "put_script_wo_script_module",
+        Rest_put_script_wo_script_module
+    },
+    {
+        "call_wo_script_module",
+        Rest_call_wo_script_module
+    },
+    {
+        "shell_session_wo_script_module",
+        Rest_shell_session_wo_script_module
     }
 };
 
@@ -4254,7 +4269,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        197,
+        200,
         Rest_testcases
     },
     {

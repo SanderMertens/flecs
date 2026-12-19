@@ -2537,6 +2537,18 @@ static bool flecs_rest_reply(
         return true;
     }
 
+#ifdef FLECS_SCRIPT
+    if ((!ecs_os_strncmp(req->path, "script/", 7) ||
+        !ecs_os_strncmp(req->path, "call/", 5) ||
+        !ecs_os_strncmp(req->path, "shell/", 6)) &&
+        !ecs_lookup_symbol(world, "flecs.script", false, false))
+    {
+        flecs_reply_error(reply, "script module is not imported");
+        reply->code = 404;
+        return true;
+    }
+#endif
+
     if (req->method == EcsHttpGet) {
         /* Root endpoint */
         if (!req->path[0]) {
