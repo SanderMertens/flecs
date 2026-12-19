@@ -92,6 +92,7 @@ void Id_toggle_id_is_valid(void);
 void Id_toggle_id_w_not_alive_entity_is_valid(void);
 void Id_in_use_from_stage(void);
 void Id_get_flags_from_stage(void);
+void Id_validate_set_value_checked_component(void);
 
 // Testsuite 'Entity'
 void Entity_init_id(void);
@@ -4375,6 +4376,10 @@ bake_test_case Id_testcases[] = {
     {
         "get_flags_from_stage",
         Id_get_flags_from_stage
+    },
+    {
+        "validate_set_value_checked_component",
+        Id_validate_set_value_checked_component
     }
 };
 
@@ -19889,7 +19894,7 @@ static bake_test_suite suites[] = {
         "Id",
         NULL,
         NULL,
-        83,
+        84,
         Id_testcases
     },
     {

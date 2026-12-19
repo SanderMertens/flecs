@@ -1,4 +1,5 @@
 #include <core.h>
+#include "../../../src/private_api.h"
 
 void Id_0_is_wildcard(void) {
     test_assert( !ecs_id_is_wildcard(0) );
@@ -693,4 +694,8 @@ void Id_get_flags_from_stage(void) {
 
     ecs_stage_free(stage);
     ecs_fini(world);
+}
+
+void Id_validate_set_value_checked_component(void) {
+    test_assert(flecs_validate_set_value_checked(ecs_id(EcsComponent)));
 }

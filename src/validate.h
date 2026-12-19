@@ -113,6 +113,11 @@ char* flecs_validate_set(
     ecs_id_t component,
     const void *value);
 
+/* Returns whether flecs_validate_set() checks the value of a component. */
+FLECS_DBG_API
+bool flecs_validate_set_value_checked(
+    ecs_id_t component);
+
 char* flecs_validate_get(
     const ecs_world_t *world,
     ecs_entity_t entity,

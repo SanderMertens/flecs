@@ -78,3 +78,13 @@ void Vec_set_count_w_type_info_size_overflow(void) {
     test_expect_abort();
     ecs_vec_set_count_w_type_info(NULL, &v, 16, 1 << 28, &ti);
 }
+
+void Vec_copy_zero_initialized(void) {
+    ecs_vec_t v = {0};
+
+    ecs_vec_t copy = ecs_vec_copy_t(NULL, &v, int32_t);
+    test_int(ecs_vec_count(&copy), 0);
+    test_assert(ecs_vec_first(&copy) == NULL);
+
+    ecs_vec_fini_t(NULL, &copy, int32_t);
+}

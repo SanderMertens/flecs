@@ -923,6 +923,12 @@
                 "collect_errors_ignores_error_from_other_thread",
                 "capture_keeps_log_level_of_other_thread"
             ]
+        }, {
+            "id": "Json",
+            "testcases": [
+                "entity_from_json_component_change_alignment_in_use",
+                "entity_from_json_component_change_size_in_use_partially_parsed"
+            ]
         }]
     }
 }

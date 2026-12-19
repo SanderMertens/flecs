@@ -203,6 +203,7 @@ void StructTypes_incomplete_member(void);
 void StructTypes_partial_type(void);
 void StructTypes_partial_type_custom_offset(void);
 void StructTypes_member_size_initialized_on_layout_error(void);
+void StructTypes_remove_member_component_from_member_entity(void);
 void StructTypes_add_member_after_member_entity_deleted(void);
 void StructTypes_struct_w_short_notation(void);
 void StructTypes_value_range(void);
@@ -1010,6 +1011,7 @@ void DeserializeFromJson_world_map_type(void);
 void DeserializeFromJson_world_from_json_struct_member_type_not_a_type(void);
 void DeserializeFromJson_world_from_json_enum_in_use(void);
 void DeserializeFromJson_entity_tag_path_many_empty_elems(void);
+void DeserializeFromJson_world_from_json_component_change_layout_in_use(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -2580,6 +2582,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "member_size_initialized_on_layout_error",
         StructTypes_member_size_initialized_on_layout_error
+    },
+    {
+        "remove_member_component_from_member_entity",
+        StructTypes_remove_member_component_from_member_entity
     },
     {
         "add_member_after_member_entity_deleted",
@@ -5768,6 +5774,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_tag_path_many_empty_elems",
         DeserializeFromJson_entity_tag_path_many_empty_elems
+    },
+    {
+        "world_from_json_component_change_layout_in_use",
+        DeserializeFromJson_world_from_json_component_change_layout_in_use
     }
 };
 
@@ -8986,7 +8996,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        56,
+        57,
         StructTypes_testcases
     },
     {
@@ -9042,7 +9052,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        253,
+        254,
         DeserializeFromJson_testcases
     },
     {

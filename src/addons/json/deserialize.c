@@ -364,6 +364,15 @@ static const char* flecs_json_deser_components(
             const char *next = NULL;
             if (ti && !skip) {
                 void *ptr = ecs_ensure_id(world, e, id, flecs_ito(size_t, ti->size));
+                if (flecs_validate_set_value_checked(id)) {
+                    ecs_value_t v = ecs_value_init(world, ti->component, ptr);
+                    ecs_ptr_from_json(world, v.type, v.ptr, json, desc);
+                    char *err = flecs_validate_set(world, e, id, v.ptr);
+                    ecs_value_fini(world, &v);
+                    if (flecs_json_invalid(desc, json, err)) {
+                        goto error;
+                    }
+                }
                 next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
                 if (next) {
                     ecs_modified_id(world, e, id);

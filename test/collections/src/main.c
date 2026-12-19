@@ -125,6 +125,7 @@ void Vec_setup(void);
 void Vec_set_size_large_elem_count(void);
 void Vec_set_size_elem_count_out_of_range(void);
 void Vec_set_count_w_type_info_size_overflow(void);
+void Vec_copy_zero_initialized(void);
 
 // Testsuite 'Stack'
 void Stack_setup(void);
@@ -555,6 +556,10 @@ bake_test_case Vec_testcases[] = {
     {
         "set_count_w_type_info_size_overflow",
         Vec_set_count_w_type_info_size_overflow
+    },
+    {
+        "copy_zero_initialized",
+        Vec_copy_zero_initialized
     }
 };
 
@@ -602,7 +607,7 @@ static bake_test_suite suites[] = {
         "Vec",
         Vec_setup,
         NULL,
-        3,
+        4,
         Vec_testcases
     },
     {

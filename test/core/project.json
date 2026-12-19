@@ -96,7 +96,8 @@
                 "toggle_id_is_valid",
                 "toggle_id_w_not_alive_entity_is_valid",
                 "in_use_from_stage",
-                "get_flags_from_stage"
+                "get_flags_from_stage",
+                "validate_set_value_checked_component"
             ]
         }, {
             "id": "Entity",

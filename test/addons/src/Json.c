@@ -1,0 +1,39 @@
+#include <addons.h>
+
+void Json_entity_from_json_component_change_alignment_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add(world, ecs_new(world), Position);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, ecs_id(Position),
+        "{\"components\":{\"flecs.core.Component\":{\"alignment\":1}}}",
+        NULL) == NULL);
+
+    const EcsComponent *ptr = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(ptr != NULL);
+    test_int(ptr->size, ECS_SIZEOF(Position));
+    test_int(ptr->alignment, ECS_ALIGNOF(Position));
+
+    ecs_fini(world);
+}
+
+void Json_entity_from_json_component_change_size_in_use_partially_parsed(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add(world, ecs_new(world), Position);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, ecs_id(Position),
+        "{\"components\":{\"flecs.core.Component\":{\"size\":16, \"alignment\"}}}",
+        NULL) == NULL);
+
+    const EcsComponent *ptr = ecs_get(world, ecs_id(Position), EcsComponent);
+    test_assert(ptr != NULL);
+    test_int(ptr->size, ECS_SIZEOF(Position));
+    test_int(ptr->alignment, ECS_ALIGNOF(Position));
+
+    ecs_fini(world);
+}
