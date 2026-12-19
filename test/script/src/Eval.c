@@ -28467,3 +28467,17 @@ void Eval_redeclare_struct_after_failed_managed_script(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_child_named_variable_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_script_run_w_desc(world, NULL,
+        "template Tree { $ {} }\n"
+        "e { Tree }\n", &ir_desc, NULL);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_is_alive(world, EcsVariable));
+
+    ecs_fini(world);
+}
