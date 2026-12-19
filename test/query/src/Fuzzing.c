@@ -127,3 +127,19 @@ void Fuzzing_query_entity_as_own_term(void) {
 
     ecs_fini(world);
 }
+
+void Fuzzing_target_trait_as_component_cached(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgt);
+    ecs_add_id(world, Tgt, EcsTarget);
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tgt",
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q == NULL);
+
+    ecs_fini(world);
+}

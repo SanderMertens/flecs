@@ -179,6 +179,7 @@
                 "exceed_max_var_count",
                 "query_for_relationship_trait_as_component",
                 "query_for_relationship_trait_as_component_2_terms",
+                "query_for_target_trait_as_component",
                 "from_op_w_pair",
                 "validate_scope_close_w_this_src",
                 "validate_too_many_vars",
@@ -524,7 +525,8 @@
                 "6",
                 "order_by_up_non_fragmenting_parent",
                 "or_flag_cache_init_error",
-                "query_entity_as_own_term"
+                "query_entity_as_own_term",
+                "target_trait_as_component_cached"
             ]
         }, {
             "id": "Basic",

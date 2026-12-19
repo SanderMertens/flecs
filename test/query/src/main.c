@@ -174,6 +174,7 @@ void Validator_validator_1_tag_term_this_src_match_this(void);
 void Validator_exceed_max_var_count(void);
 void Validator_query_for_relationship_trait_as_component(void);
 void Validator_query_for_relationship_trait_as_component_2_terms(void);
+void Validator_query_for_target_trait_as_component(void);
 void Validator_from_op_w_pair(void);
 void Validator_validate_scope_close_w_this_src(void);
 void Validator_validate_too_many_vars(void);
@@ -513,6 +514,7 @@ void Fuzzing_6(void);
 void Fuzzing_order_by_up_non_fragmenting_parent(void);
 void Fuzzing_or_flag_cache_init_error(void);
 void Fuzzing_query_entity_as_own_term(void);
+void Fuzzing_target_trait_as_component_cached(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -3827,6 +3829,10 @@ bake_test_case Validator_testcases[] = {
         Validator_query_for_relationship_trait_as_component_2_terms
     },
     {
+        "query_for_target_trait_as_component",
+        Validator_query_for_target_trait_as_component
+    },
+    {
         "from_op_w_pair",
         Validator_from_op_w_pair
     },
@@ -5167,6 +5173,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "query_entity_as_own_term",
         Fuzzing_query_entity_as_own_term
+    },
+    {
+        "target_trait_as_component_cached",
+        Fuzzing_target_trait_as_component_cached
     }
 };
 
@@ -15686,7 +15696,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        181,
+        182,
         Validator_testcases
     },
     {
@@ -15700,7 +15710,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        9,
+        10,
         Fuzzing_testcases,
         1,
         Fuzzing_params
