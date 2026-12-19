@@ -935,7 +935,8 @@
                 "template_child_w_relationship_tag",
                 "redeclare_struct_after_failed_managed_script",
                 "redefine_instantiated_prefab_w_child",
-                "template_child_named_variable_entity"
+                "template_child_named_variable_entity",
+                "template_adds_singleton_to_instance"
             ]
         }, {
             "id": "Collection",
@@ -1972,7 +1973,8 @@
                 "failed_update_deletes_template_and_prop_type",
                 "redeclare_base_template_w_prop",
                 "redefine_template_in_use_by_other_script",
-                "redefine_template_in_use_by_other_script_same_size"
+                "redefine_template_in_use_by_other_script_same_size",
+                "template_adds_singleton_pair_to_instance"
             ]
         }, {
             "id": "Mut",

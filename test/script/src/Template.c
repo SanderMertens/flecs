@@ -11036,3 +11036,26 @@ void Template_redefine_template_in_use_by_other_script_same_size(void) {
 
     ecs_fini(world);
 }
+
+void Template_template_adds_singleton_pair_to_instance(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_id(world, Rel, EcsSingleton);
+
+    const char *expr =
+    HEAD "template T { (Rel, Tgt) }"
+    LINE "e { T }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    if (e) {
+        test_assert(!ecs_has_pair(world, e, Rel, Tgt));
+    }
+
+    ecs_fini(world);
+}

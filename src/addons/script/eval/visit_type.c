@@ -3545,7 +3545,10 @@ int flecs_script_type_scope(
 
             bool batch = id && id->eval && !id->interface && !id->dynamic;
             char *err = batch ? flecs_validate_id(v->world, id->eval) : NULL;
-            if (batch && !err) {
+            /* Singleton validity depends on the instance, don't batch */
+            if (batch && !err && !(flecs_component_get_flags(
+                v->world, id->eval) & EcsIdSingleton))
+            {
                 ecs_vec_append_t(&v->base.script->allocator,
                     &scope->components, ecs_id_t)[0] = id->eval;
                 if (w_expr) {
