@@ -71,6 +71,7 @@ char* flecs_validate_hooks(
     const ecs_type_info_t *ti,
     ecs_flags32_t illegal);
 
+FLECS_DBG_API
 char* flecs_validate_delete(
     const ecs_world_t *world,
     ecs_entity_t entity);

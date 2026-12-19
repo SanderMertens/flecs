@@ -1,4 +1,5 @@
 #include <core.h>
+#include "../../../src/private_api.h"
 
 void Delete_setup(void) {
     ecs_log_set_level(-3);
@@ -898,6 +899,16 @@ void Delete_delete_w_on_remove_hook_removing_other_w_stage(void) {
     ecs_delete(world, e);
 
     test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void Delete_validate_delete_builtin(void) {
+    ecs_world_t *world = ecs_mini();
+
+    char *err = flecs_validate_delete(world, EcsPrefab);
+    test_assert(err != NULL);
+    ecs_os_free(err);
 
     ecs_fini(world);
 }

@@ -1573,7 +1573,8 @@
                 "clear_w_on_remove_removing_other",
                 "clear_w_on_remove_removing_other_w_stage",
                 "delete_w_on_remove_hook_removing_other",
-                "delete_w_on_remove_hook_removing_other_w_stage"
+                "delete_w_on_remove_hook_removing_other_w_stage",
+                "validate_delete_builtin"
             ]
         }, {
             "id": "OnDelete",

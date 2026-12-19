@@ -801,6 +801,7 @@
                 "put_component_invalid_id_0",
                 "toggle_invalid_id_0",
                 "put_entity_while_world_readonly",
+                "delete_entity_builtin",
                 "script_interpolated_query_unresolved_identifier"
             ]
         }, {
