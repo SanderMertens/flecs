@@ -6812,3 +6812,47 @@ void ComponentLifecycle_reregister_deleted_component_after_enqueue(void) {
 
     ecs_fini(world);
 }
+
+void ComponentLifecycle_set_size_of_tag_in_use_as_pair_target(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, rel, tgt);
+
+    test_expect_abort();
+    ecs_set(world, tgt, EcsComponent, {4, 4});
+}
+
+void ComponentLifecycle_validate_set_size_of_tag_in_use_as_pair_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, rel, tgt);
+
+    char *err = flecs_validate_layout(world, tgt, &(EcsComponent){4, 4});
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
+void ComponentLifecycle_validate_redefine_tag_in_use_as_pair_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, rel, tgt);
+
+    char *err = flecs_validate_redefine(world, tgt);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}

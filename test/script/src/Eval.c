@@ -28512,3 +28512,25 @@ void Eval_struct_member_type_not_alive_in_struct(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_on_pair_target_w_other_pairs(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Likes);
+    ECS_TAG(world, Apples);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, Tgt);
+    ecs_add_pair(world, e, Likes, Apples);
+
+    ecs_log_set_level(-4);
+    ecs_script_run(world, NULL, "template Apples {}", NULL);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_has_pair(world, e, Rel, Tgt));
+    test_assert(ecs_has_pair(world, e, Likes, Apples));
+
+    ecs_fini(world);
+}

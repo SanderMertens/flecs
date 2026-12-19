@@ -334,14 +334,31 @@ error:
     return;
 }
 
-static bool flecs_component_in_use(
+bool flecs_component_in_use(
     const ecs_world_t *world,
     ecs_entity_t component,
     const ecs_type_info_t *ti)
 {
-    return ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+    if (ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
         ecs_id_in_use(world, component) ||
-        ecs_id_in_use(world, ecs_pair(component, EcsWildcard)));
+        ecs_id_in_use(world, ecs_pair(component, EcsWildcard))))
+    {
+        return true;
+    }
+
+    /* Pairs with a tag relationship get their type from the target */
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_pair(EcsWildcard, component));
+    while (cr && (cr = flecs_component_second_next(cr))) {
+        if (!(cr->flags & EcsIdPairIsTag) &&
+            flecs_table_cache_count(&cr->cache) &&
+            (!cr->type_info || cr->type_info->component == component))
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool flecs_component_layout_locked(
@@ -350,7 +367,8 @@ bool flecs_component_layout_locked(
     const EcsComponent *c)
 {
     const ecs_type_info_t *ti = ecs_get_type_info(world, component);
-    return ti && (ti->size != c->size || ti->alignment != c->alignment) &&
+    return (ti ? ti->size != c->size || ti->alignment != c->alignment
+        : c->size != 0) &&
         flecs_component_in_use(world, component, ti);
 }
 
@@ -375,7 +393,8 @@ static void flecs_on_component(ecs_iter_t *it) {
                 "cannot change size of component '%s' while in use",
                 flecs_errstr(ecs_get_path(world, e)));
             if (locked) {
-                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                c[i] = ti ? (EcsComponent){ ti->size, ti->alignment }
+                    : (EcsComponent){0};
                 continue;
             }
 

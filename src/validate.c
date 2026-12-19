@@ -614,7 +614,10 @@ char* flecs_validate_redefine(
     const ecs_type_info_t *ti = flecs_validate_type_info(world, type);
     const EcsType *t = ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)
         ? ecs_get(world, type, EcsType) : NULL;
-    return t && !t->existing ? flecs_invalid(world, "cannot redefine type "
-        "'%I' while in use", type) : NULL;
+    /* A type without type info is redefined by giving it a non-empty layout */
+    return (t && !t->existing) || (!ti && flecs_component_layout_locked(
+        world, type, &(EcsComponent){1, 1}))
+        ? flecs_invalid(world, "cannot redefine type '%I' while in use", type)
+        : NULL;
 }
 #endif

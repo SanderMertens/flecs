@@ -2087,6 +2087,9 @@ void ComponentLifecycle_delete_component_after_ctor(void);
 void ComponentLifecycle_reregister_deleted_component_after_ctor(void);
 void ComponentLifecycle_reregister_component_deleted_while_in_use(void);
 void ComponentLifecycle_reregister_deleted_component_after_enqueue(void);
+void ComponentLifecycle_set_size_of_tag_in_use_as_pair_target(void);
+void ComponentLifecycle_validate_set_size_of_tag_in_use_as_pair_target(void);
+void ComponentLifecycle_validate_redefine_tag_in_use_as_pair_target(void);
 
 // Testsuite 'Pairs'
 void Pairs_disable_toggle_component_and_toggle_pair(void);
@@ -12197,6 +12200,18 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "reregister_deleted_component_after_enqueue",
         ComponentLifecycle_reregister_deleted_component_after_enqueue
+    },
+    {
+        "set_size_of_tag_in_use_as_pair_target",
+        ComponentLifecycle_set_size_of_tag_in_use_as_pair_target
+    },
+    {
+        "validate_set_size_of_tag_in_use_as_pair_target",
+        ComponentLifecycle_validate_set_size_of_tag_in_use_as_pair_target
+    },
+    {
+        "validate_redefine_tag_in_use_as_pair_target",
+        ComponentLifecycle_validate_redefine_tag_in_use_as_pair_target
     }
 };
 
@@ -20093,7 +20108,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        208,
+        211,
         ComponentLifecycle_testcases
     },
     {

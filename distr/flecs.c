@@ -4471,6 +4471,7 @@ bool flecs_id_creates_cycle(
     ecs_id_t id);
 
 #ifdef FLECS_META
+FLECS_DBG_API
 char* flecs_validate_redefine(
     const ecs_world_t *world,
     ecs_entity_t type);
@@ -4602,6 +4603,11 @@ void flecs_assert_relation_unused(
     ecs_world_t *world,
     ecs_entity_t rel,
     ecs_entity_t trait);
+
+bool flecs_component_in_use(
+    const ecs_world_t *world,
+    ecs_entity_t component,
+    const ecs_type_info_t *ti);
 
 bool flecs_component_layout_locked(
     const ecs_world_t *world,
@@ -5173,14 +5179,31 @@ error:
     return;
 }
 
-static bool flecs_component_in_use(
+bool flecs_component_in_use(
     const ecs_world_t *world,
     ecs_entity_t component,
     const ecs_type_info_t *ti)
 {
-    return ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
+    if (ti && ((ti->hooks.flags & ECS_TYPE_HOOK_IN_USE) ||
         ecs_id_in_use(world, component) ||
-        ecs_id_in_use(world, ecs_pair(component, EcsWildcard)));
+        ecs_id_in_use(world, ecs_pair(component, EcsWildcard))))
+    {
+        return true;
+    }
+
+    /* Pairs with a tag relationship get their type from the target */
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_pair(EcsWildcard, component));
+    while (cr && (cr = flecs_component_second_next(cr))) {
+        if (!(cr->flags & EcsIdPairIsTag) &&
+            flecs_table_cache_count(&cr->cache) &&
+            (!cr->type_info || cr->type_info->component == component))
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool flecs_component_layout_locked(
@@ -5189,7 +5212,8 @@ bool flecs_component_layout_locked(
     const EcsComponent *c)
 {
     const ecs_type_info_t *ti = ecs_get_type_info(world, component);
-    return ti && (ti->size != c->size || ti->alignment != c->alignment) &&
+    return (ti ? ti->size != c->size || ti->alignment != c->alignment
+        : c->size != 0) &&
         flecs_component_in_use(world, component, ti);
 }
 
@@ -5214,7 +5238,8 @@ static void flecs_on_component(ecs_iter_t *it) {
                 "cannot change size of component '%s' while in use",
                 flecs_errstr(ecs_get_path(world, e)));
             if (locked) {
-                c[i] = (EcsComponent){ ti->size, ti->alignment };
+                c[i] = ti ? (EcsComponent){ ti->size, ti->alignment }
+                    : (EcsComponent){0};
                 continue;
             }
 
@@ -22249,8 +22274,11 @@ char* flecs_validate_redefine(
     const ecs_type_info_t *ti = flecs_validate_type_info(world, type);
     const EcsType *t = ti && (ti->hooks.flags & ECS_TYPE_HOOK_IN_USE)
         ? ecs_get(world, type, EcsType) : NULL;
-    return t && !t->existing ? flecs_invalid(world, "cannot redefine type "
-        "'%I' while in use", type) : NULL;
+    /* A type without type info is redefined by giving it a non-empty layout */
+    return (t && !t->existing) || (!ti && flecs_component_layout_locked(
+        world, type, &(EcsComponent){1, 1}))
+        ? flecs_invalid(world, "cannot redefine type '%I' while in use", type)
+        : NULL;
 }
 #endif
 
@@ -138391,7 +138419,8 @@ int flecs_script_eval_template(
 
     if ((!existing || !existing->template_) &&
         (ecs_id_in_use(v->world, template_entity) ||
-            ecs_id_in_use(v->world, ecs_pair(template_entity, EcsWildcard))))
+            ecs_id_in_use(v->world, ecs_pair(template_entity, EcsWildcard)) ||
+            flecs_component_in_use(v->world, template_entity, NULL)))
     {
         flecs_script_eval_error(v, node,
             "cannot redefine '%s' as template while in use", node->name);
