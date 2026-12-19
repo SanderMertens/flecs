@@ -17509,6 +17509,7 @@ ecs_observer_t* flecs_observer_init(
         }
     } else {
         if (flecs_multi_observer_init(world, o, desc)) {
+            flecs_observer_fini(o);
             goto error;
         }
     }

@@ -510,6 +510,7 @@ void Fuzzing_3(void);
 void Fuzzing_4(void);
 void Fuzzing_5(void);
 void Fuzzing_6(void);
+void Fuzzing_or_flag_cache_init_error(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -5151,6 +5152,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "6",
         Fuzzing_6
+    },
+    {
+        "or_flag_cache_init_error",
+        Fuzzing_or_flag_cache_init_error
     }
 };
 
@@ -15680,7 +15685,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        6,
+        7,
         Fuzzing_testcases,
         1,
         Fuzzing_params
