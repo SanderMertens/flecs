@@ -243,6 +243,7 @@ void StructTypes_remove_struct_used_in_struct(void);
 void StructTypes_remove_type_from_struct_used_in_struct(void);
 void StructTypes_remove_struct_type_to_script(void);
 void StructTypes_struct_member_type_not_a_type(void);
+void StructTypes_struct_member_type_not_alive(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -2739,6 +2740,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "struct_member_type_not_a_type",
         StructTypes_struct_member_type_not_a_type
+    },
+    {
+        "struct_member_type_not_alive",
+        StructTypes_struct_member_type_not_alive
     }
 };
 
@@ -8981,7 +8986,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        55,
+        56,
         StructTypes_testcases
     },
     {

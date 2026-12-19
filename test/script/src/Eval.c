@@ -28501,3 +28501,14 @@ void Eval_template_adds_singleton_to_instance(void) {
 
     ecs_fini(world);
 }
+
+void Eval_struct_member_type_not_alive_in_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "str { { m { member: {232} } } }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

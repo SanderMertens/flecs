@@ -4441,6 +4441,7 @@ char* flecs_validate_remove(
     ecs_entity_t entity,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_set(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -22127,6 +22128,12 @@ char* flecs_validate_set(
     if (value && id == ecs_id(EcsComponent)) {
         return flecs_validate_layout(world, entity, value);
     }
+
+#ifdef FLECS_META
+    if (value && id == ecs_id(EcsMember) && ((const EcsMember*)value)->type) {
+        return flecs_validate_entity(world, ((const EcsMember*)value)->type);
+    }
+#endif
 
     if (id == ecs_pair(ecs_id(EcsIdentifier), EcsName)) {
         return flecs_validate_rename(world, entity);
@@ -96710,8 +96717,6 @@ static int flecs_add_member_to_struct(
         return -1;
     }
 
-    flecs_meta_detect_cycles(world, m.type, struct_type);
-
     if (ecs_get_typeid(world, m.type) == 0) {
         char *path = ecs_get_path(world, struct_type);
         char *ent_path = ecs_get_path(world, m.type);
@@ -96721,6 +96726,8 @@ static int flecs_add_member_to_struct(
         ecs_os_free(ent_path);
         return -1;
     }
+
+    flecs_meta_detect_cycles(world, m.type, struct_type);
 
     ecs_entity_t unit = m.unit;
     if (unit) {

@@ -930,6 +930,7 @@ void Eval_redeclare_struct_after_failed_managed_script(void);
 void Eval_redefine_instantiated_prefab_w_child(void);
 void Eval_template_child_named_variable_entity(void);
 void Eval_template_adds_singleton_to_instance(void);
+void Eval_struct_member_type_not_alive_in_struct(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9165,6 +9166,10 @@ bake_test_case Eval_testcases[] = {
     {
         "template_adds_singleton_to_instance",
         Eval_template_adds_singleton_to_instance
+    },
+    {
+        "struct_member_type_not_alive_in_struct",
+        Eval_struct_member_type_not_alive_in_struct
     }
 };
 
@@ -27218,7 +27223,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        920,
+        921,
         Eval_testcases,
         1,
         Eval_params

@@ -447,3 +447,18 @@ void Add_validate_add_type_to_non_component(void) {
 
     ecs_fini(world);
 }
+
+void Add_validate_set_member_w_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t dead = ecs_new(world);
+    ecs_delete(world, dead);
+
+    char *err = flecs_validate_set(world, e, ecs_id(EcsMember),
+        &(EcsMember){ .type = dead });
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}

@@ -533,6 +533,7 @@ void Add_add_random_id(void);
 void Add_table_of_added_not_alive_id(void);
 void Add_table_of_added_not_alive_pair(void);
 void Add_validate_add_type_to_non_component(void);
+void Add_validate_set_member_w_type_not_alive(void);
 
 // Testsuite 'Remove'
 void Remove_zero(void);
@@ -6089,6 +6090,10 @@ bake_test_case Add_testcases[] = {
     {
         "validate_add_type_to_non_component",
         Add_validate_add_type_to_non_component
+    },
+    {
+        "validate_set_member_w_type_not_alive",
+        Add_validate_set_member_w_type_not_alive
     }
 };
 
@@ -19947,7 +19952,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        28,
+        29,
         Add_testcases
     },
     {
