@@ -1724,7 +1724,8 @@
                 "function_shadowed_by_parent_scope_entity_qualified",
                 "export_const_from_call",
                 "call_component_wo_callback",
-                "fn_param_non_copyable_type"
+                "fn_param_non_copyable_type",
+                "fn_param_type_not_a_type"
             ]
         }, {
             "id": "Template",

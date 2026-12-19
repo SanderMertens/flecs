@@ -1688,6 +1688,7 @@ void Function_function_shadowed_by_parent_scope_entity_qualified(void);
 void Function_export_const_from_call(void);
 void Function_call_component_wo_callback(void);
 void Function_fn_param_non_copyable_type(void);
+void Function_fn_param_type_not_a_type(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -12136,6 +12137,10 @@ bake_test_case Function_testcases[] = {
     {
         "fn_param_non_copyable_type",
         Function_fn_param_non_copyable_type
+    },
+    {
+        "fn_param_type_not_a_type",
+        Function_fn_param_type_not_a_type
     }
 };
 
@@ -27237,7 +27242,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        144,
+        145,
         Function_testcases,
         1,
         Function_params
