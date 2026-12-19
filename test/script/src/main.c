@@ -932,6 +932,7 @@ void Eval_template_child_named_variable_entity(void);
 void Eval_template_adds_singleton_to_instance(void);
 void Eval_struct_member_type_not_alive_in_struct(void);
 void Eval_template_on_pair_target_w_other_pairs(void);
+void Eval_redeclare_struct_in_tree_scope(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9176,6 +9177,10 @@ bake_test_case Eval_testcases[] = {
     {
         "template_on_pair_target_w_other_pairs",
         Eval_template_on_pair_target_w_other_pairs
+    },
+    {
+        "redeclare_struct_in_tree_scope",
+        Eval_redeclare_struct_in_tree_scope
     }
 };
 
@@ -27233,7 +27238,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        922,
+        923,
         Eval_testcases,
         1,
         Eval_params
