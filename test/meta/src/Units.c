@@ -369,6 +369,24 @@ void Units_member_w_invalid_unit(void) {
     ecs_fini(world);
 }
 
+void Units_member_w_not_alive_unit(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t u = ecs_new(world);
+    ecs_delete(world, u); /* not alive */
+
+    ecs_log_set_level(-4);
+
+    ecs_entity_t s = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .members = {
+            { .name = "value", .type = ecs_id(ecs_f32_t), .unit = u }
+        }
+    });
+    test_assert(s == 0);
+
+    ecs_fini(world);
+}
+
 void Units_unit_w_invalid_quantity(void) {
     ecs_world_t *world = ecs_init();
 

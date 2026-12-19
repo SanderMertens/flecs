@@ -921,6 +921,7 @@ void Eval_export_const_from_local_const_in_scope(void);
 void Eval_export_const_from_template_prop(void);
 void Eval_export_const_from_template_mut(void);
 void Eval_pair_scope_isa_creates_cycle(void);
+void Eval_struct_member_unit_not_alive(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9110,6 +9111,10 @@ bake_test_case Eval_testcases[] = {
     {
         "pair_scope_isa_creates_cycle",
         Eval_pair_scope_isa_creates_cycle
+    },
+    {
+        "struct_member_unit_not_alive",
+        Eval_struct_member_unit_not_alive
     }
 };
 
@@ -27123,7 +27128,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        911,
+        912,
         Eval_testcases,
         1,
         Eval_params

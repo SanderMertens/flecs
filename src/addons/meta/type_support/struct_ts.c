@@ -230,9 +230,9 @@ static int flecs_add_member_to_struct(
 
     ecs_entity_t unit = m.unit;
     if (unit) {
-        if (!ecs_has(world, unit, EcsUnit)) {
+        if (!ecs_is_alive(world, unit) || !ecs_has(world, unit, EcsUnit)) {
             ecs_err("entity '%s' for member '%s' is not a unit",
-                ecs_get_name(world, unit), name);
+                flecs_errstr(ecs_get_path(world, unit)), name);
             return -1;
         }
 
