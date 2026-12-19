@@ -2119,7 +2119,7 @@ ecs_script_t* flecs_script_parse_nested(
     flecs_script_append_using(outer->scope, &buf);
 
     const char *outer_code = outer->code;
-    const char *outer_open = code - 1;
+    const char *outer_open = &outer_code[flecs_parser_errpos(outer, code - 1)];
     const char *line_start = outer_code;
     const char *ptr;
     for (ptr = outer_code; ptr < outer_open; ptr ++) {

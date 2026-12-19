@@ -2287,6 +2287,7 @@ void Error_entity_name_var_w_kind(void);
 void Error_entity_name_var_w_base(void);
 void Error_set_script_component(void);
 void Error_parse_error_on_other_thread_not_captured(void);
+void Error_interpolated_string_w_script_expr(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -14511,6 +14512,10 @@ bake_test_case Error_testcases[] = {
     {
         "parse_error_on_other_thread_not_captured",
         Error_parse_error_on_other_thread_not_captured
+    },
+    {
+        "interpolated_string_w_script_expr",
+        Error_interpolated_string_w_script_expr
     }
 };
 
@@ -27294,7 +27299,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        272,
+        273,
         Error_testcases,
         1,
         Error_params

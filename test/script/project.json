@@ -2338,7 +2338,8 @@
                 "entity_name_var_w_kind",
                 "entity_name_var_w_base",
                 "set_script_component",
-                "parse_error_on_other_thread_not_captured"
+                "parse_error_on_other_thread_not_captured",
+                "interpolated_string_w_script_expr"
             ]
         }, {
             "id": "Format",

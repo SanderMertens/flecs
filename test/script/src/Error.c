@@ -6367,3 +6367,19 @@ void Error_parse_error_on_other_thread_not_captured(void) {
 
     ecs_fini(world);
 }
+
+void Error_interpolated_string_w_script_expr(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_size_t len = 4 * 1024 * 1024;
+    char *code = ecs_os_malloc(len + 32);
+    ecs_os_memset(code, ' ', len);
+    ecs_os_strcpy(&code[len], "e\"{script { }}\"");
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, code, NULL) != 0);
+    ecs_log_set_level(-1);
+    ecs_os_free(code);
+
+    ecs_fini(world);
+}
