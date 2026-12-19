@@ -3542,7 +3542,9 @@ int flecs_script_type_scope(
                 id = &((ecs_script_tag_t*)node)->id;
             }
 
-            if (id && id->eval && !id->interface && !id->dynamic) {
+            bool batch = id && id->eval && !id->interface && !id->dynamic;
+            char *err = batch ? flecs_validate_id(v->world, id->eval) : NULL;
+            if (batch && !err) {
                 ecs_vec_append_t(&v->base.script->allocator,
                     &scope->components, ecs_id_t)[0] = id->eval;
                 if (w_expr) {
@@ -3550,6 +3552,7 @@ int flecs_script_type_scope(
                         &scope->set_components, ecs_id_t)[0] = id->eval;
                 }
             }
+            ecs_os_free(err);
         }
     }
 
