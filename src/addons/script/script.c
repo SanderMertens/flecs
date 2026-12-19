@@ -706,6 +706,12 @@ static int flecs_script_update_impl(
             UINT64_MAX, &eval_result);
         flecs_script_missing_component_pop(world, impl, start,
             result != 0 && !instance);
+#ifdef FLECS_SCRIPT_ASYNC
+        if (old && (!result || !ecs_is_alive(world, e))) {
+            /* Free tasks before the outputs they may use are deleted */
+            flecs_script_async_tasks_free(&flecs_script_impl(old)->async_tasks);
+        }
+#endif
         if (impl->diff) {
             flecs_script_diff_end(impl, !result && ecs_is_alive(world, e));
         } else if (result && ecs_is_alive(world, e)) {
@@ -738,9 +744,6 @@ static int flecs_script_update_impl(
             result = -1;
         }
         if (old) {
-#ifdef FLECS_SCRIPT_ASYNC
-            flecs_script_async_tasks_free(&flecs_script_impl(old)->async_tasks);
-#endif
             ecs_script_free(old);
         }
 

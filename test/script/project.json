@@ -1429,7 +1429,8 @@
                 "assign_mut_non_copyable_type",
                 "query_loop_type_deleted_while_suspended",
                 "error_await_var_in_query_loop",
-                "error_await_in_nested_loop_in_query_loop"
+                "error_await_in_nested_loop_in_query_loop",
+                "update_script_w_queued_event_of_deleted_type"
             ]
         }, {
             "id": "Input",

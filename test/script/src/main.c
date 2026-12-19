@@ -1408,6 +1408,7 @@ void AsyncBlock_assign_mut_non_copyable_type(void);
 void AsyncBlock_query_loop_type_deleted_while_suspended(void);
 void AsyncBlock_error_await_var_in_query_loop(void);
 void AsyncBlock_error_await_in_nested_loop_in_query_loop(void);
+void AsyncBlock_update_script_w_queued_event_of_deleted_type(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -11054,6 +11055,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "error_await_in_nested_loop_in_query_loop",
         AsyncBlock_error_await_in_nested_loop_in_query_loop
+    },
+    {
+        "update_script_w_queued_event_of_deleted_type",
+        AsyncBlock_update_script_w_queued_event_of_deleted_type
     }
 };
 
@@ -27265,7 +27270,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        233,
+        234,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params

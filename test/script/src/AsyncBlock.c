@@ -11409,3 +11409,29 @@ void AsyncBlock_template_script_delete_cancels_instance_of_other_script(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_update_script_w_queued_event_of_deleted_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+            "event Tick(n: i32)\n"
+            "async {\n"
+            "  emit Tick(n: 0)\n"
+            "  const e = await Tick\n"
+            "  emit Tick(n: 1)\n"
+            "  const f = await Tick\n"
+            "}\n",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+
+    ecs_script_tasks_progress(world);
+    ecs_script_tasks_progress(world);
+
+    test_assert(ecs_script_update(world, s, 0, "e {}") == 0);
+    test_assert(ecs_lookup(world, "e") != 0);
+
+    ecs_fini(world);
+}
