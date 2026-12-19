@@ -671,7 +671,7 @@ void flecs_script_diff_end(
         ecs_vec_init_t(NULL, &current, flecs_script_output_t, 0);
         flecs_script_outputs(next, &current);
         flecs_script_output_t *outputs = ecs_vec_first(&current);
-        for (int32_t i = 0; i < ecs_vec_count(&current); i ++) {
+        for (int32_t i = ecs_vec_count(&current) - 1; i >= 0; i --) {
             ecs_entity_t e = outputs[i].entity;
             if (!flecs_script_output(diff, e) && ecs_is_alive(world, e)) {
                 ecs_delete(world, e);
