@@ -7647,3 +7647,17 @@ void Refs_delete_script_during_ref_eval(void) {
 
     ecs_fini(world);
 }
+
+void Refs_interpolated_string_w_query_unresolved_identifier(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_script_eval_result_t result = {0};
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "const s = \"{new x { query q { Foo } }}\"", &ir_desc, &result) != 0);
+    test_assert(result.error != NULL);
+    test_assert(strstr(result.error, "unresolved reference 'Foo'") != NULL);
+    ecs_os_free(result.error);
+
+    ecs_fini(world);
+}

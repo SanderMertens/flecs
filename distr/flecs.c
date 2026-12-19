@@ -116792,9 +116792,21 @@ static int flecs_expr_interpolated_string_visit_type(
     char *ptr, *frag = NULL, *token_remaining = impl->token_remaining;
     char ch;
 
-    if (ecs_vec_count(&node->fragments)) {
+    ecs_expr_fragment_t *fragments = ecs_vec_first(&node->fragments);
+    int32_t i, count = ecs_vec_count(&node->fragments);
+    if (count && node->node.type_info) {
         return 0;
     }
+
+    /* Free fragments of a failed type check here instead of on error, as
+     * unresolved references may point into them until the next check. */
+    for (i = 0; i < count; i ++) {
+        flecs_expr_visit_free(script, fragments[i].expr);
+        flecs_expr_visit_free(script, fragments[i].format.width);
+        flecs_expr_visit_free(script, fragments[i].format.precision);
+    }
+
+    ecs_vec_clear(&node->fragments);
 
     const char *code = script->code, *src = node->node.pos;
     ecs_size_t len = ecs_os_strlen(node->value);
@@ -116984,8 +116996,8 @@ static int flecs_expr_interpolated_string_visit_type(
             (ecs_expr_fragment_t){.text = frag};
     }
 
-    ecs_expr_fragment_t *fragments = ecs_vec_first(&node->fragments);
-    int32_t i, count = ecs_vec_count(&node->fragments);
+    fragments = ecs_vec_first(&node->fragments);
+    count = ecs_vec_count(&node->fragments);
     for (i = 0; i < count; i ++) {
         if (fragments[i].text && !flecs_string_escape(fragments[i].text)) {
             goto error;
@@ -116996,15 +117008,6 @@ static int flecs_expr_interpolated_string_visit_type(
 error:
     ecs_os_memcpy(node->value, node->buffer, node->buffer_size);
     impl->token_remaining = token_remaining;
-    fragments = ecs_vec_first(&node->fragments);
-    count = ecs_vec_count(&node->fragments);
-    for (i = 0; i < count; i ++) {
-        flecs_expr_visit_free(script, fragments[i].expr);
-        flecs_expr_visit_free(script, fragments[i].format.width);
-        flecs_expr_visit_free(script, fragments[i].format.precision);
-    }
-
-    ecs_vec_clear(&node->fragments);
     return -1;
 }
 

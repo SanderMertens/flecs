@@ -751,6 +751,7 @@ void Rest_get_component_invalid_pair(void);
 void Rest_put_component_invalid_id_0(void);
 void Rest_toggle_invalid_id_0(void);
 void Rest_put_entity_while_world_readonly(void);
+void Rest_script_interpolated_query_unresolved_identifier(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3692,6 +3693,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_entity_while_world_readonly",
         Rest_put_entity_while_world_readonly
+    },
+    {
+        "script_interpolated_query_unresolved_identifier",
+        Rest_script_interpolated_query_unresolved_identifier
     }
 };
 
@@ -4229,7 +4234,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        192,
+        193,
         Rest_testcases
     },
     {
