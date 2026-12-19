@@ -926,6 +926,7 @@ void Eval_redeclare_base_struct_w_member(void);
 void Eval_template_redefines_component_in_use(void);
 void Eval_type_component_on_non_component(void);
 void Eval_template_child_w_relationship_tag(void);
+void Eval_redeclare_struct_after_failed_managed_script(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9143,6 +9144,10 @@ bake_test_case Eval_testcases[] = {
     {
         "template_child_w_relationship_tag",
         Eval_template_child_w_relationship_tag
+    },
+    {
+        "redeclare_struct_after_failed_managed_script",
+        Eval_redeclare_struct_after_failed_managed_script
     }
 };
 
@@ -27188,7 +27193,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        916,
+        917,
         Eval_testcases,
         1,
         Eval_params

@@ -932,7 +932,8 @@
                 "redeclare_base_struct_w_member",
                 "template_redefines_component_in_use",
                 "type_component_on_non_component",
-                "template_child_w_relationship_tag"
+                "template_child_w_relationship_tag",
+                "redeclare_struct_after_failed_managed_script"
             ]
         }, {
             "id": "Collection",

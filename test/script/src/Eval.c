@@ -28433,3 +28433,24 @@ void Eval_template_child_w_relationship_tag(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redeclare_struct_after_failed_managed_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct { float x, y; } Position;
+    ECS_COMPONENT(world, Position);
+    ecs_struct(world, { .entity = ecs_id(Position), .members = {
+        {"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)} } });
+
+    ecs_log_set_level(-4);
+    ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "a" }),
+        .code = "struct Position(z: f32, 2)"
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_script_run(world, NULL,
+        "struct Position(y: f32)", NULL) == 0);
+
+    ecs_fini(world);
+}
