@@ -138299,6 +138299,15 @@ int flecs_script_eval_template(
         return -1;
     }
 
+    if ((!existing || !existing->template_) &&
+        (ecs_id_in_use(v->world, template_entity) ||
+            ecs_id_in_use(v->world, ecs_pair(template_entity, EcsWildcard))))
+    {
+        flecs_script_eval_error(v, node,
+            "cannot redefine '%s' as template while in use", node->name);
+        return -1;
+    }
+
     ecs_script_template_t *template = flecs_script_template_init(v->base.script);
     template->props.type = template_entity;
     template->node = node;

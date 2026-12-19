@@ -923,6 +923,7 @@ void Eval_export_const_from_template_mut(void);
 void Eval_pair_scope_isa_creates_cycle(void);
 void Eval_struct_member_unit_not_alive(void);
 void Eval_redeclare_base_struct_w_member(void);
+void Eval_template_redefines_component_in_use(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9127,6 +9128,10 @@ bake_test_case Eval_testcases[] = {
     {
         "redeclare_base_struct_w_member",
         Eval_redeclare_base_struct_w_member
+    },
+    {
+        "template_redefines_component_in_use",
+        Eval_template_redefines_component_in_use
     }
 };
 
@@ -27168,7 +27173,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        913,
+        914,
         Eval_testcases,
         1,
         Eval_params
