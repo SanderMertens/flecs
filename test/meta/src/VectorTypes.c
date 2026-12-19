@@ -160,3 +160,17 @@ void VectorTypes_redefine_same_in_use(void) {
 
     ecs_fini(world);
 }
+
+void VectorTypes_vector_wo_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    ecs_set(world, t, EcsVector, { .type = 0 });
+
+    test_assert(!ecs_has(world, t, EcsVector));
+    test_assert(!ecs_has(world, t, EcsType));
+
+    ecs_fini(world);
+}

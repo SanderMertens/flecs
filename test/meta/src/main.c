@@ -312,6 +312,7 @@ void VectorTypes_remove_vector_unregisters_type(void);
 void VectorTypes_remove_struct_used_in_vector(void);
 void VectorTypes_remove_vector_type_to_script(void);
 void VectorTypes_redefine_same_in_use(void);
+void VectorTypes_vector_wo_element_type(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -1015,6 +1016,7 @@ void DeserializeFromJson_world_from_json_component_change_layout_in_use(void);
 void DeserializeFromJson_world_from_json_type_kind_wo_kind_component(void);
 void DeserializeFromJson_entity_component_invalid_size_alignment(void);
 void DeserializeFromJson_entity_pair_target_unparsable(void);
+void DeserializeFromJson_entity_vector_type_kind_w_rejected_kind_component(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -3006,6 +3008,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "redefine_same_in_use",
         VectorTypes_redefine_same_in_use
+    },
+    {
+        "vector_wo_element_type",
+        VectorTypes_vector_wo_element_type
     }
 };
 
@@ -5793,6 +5799,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_pair_target_unparsable",
         DeserializeFromJson_entity_pair_target_unparsable
+    },
+    {
+        "entity_vector_type_kind_w_rejected_kind_component",
+        DeserializeFromJson_entity_vector_type_kind_w_rejected_kind_component
     }
 };
 
@@ -9032,7 +9042,7 @@ static bake_test_suite suites[] = {
         "VectorTypes",
         NULL,
         NULL,
-        8,
+        9,
         VectorTypes_testcases
     },
     {
@@ -9067,7 +9077,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        257,
+        258,
         DeserializeFromJson_testcases
     },
     {
