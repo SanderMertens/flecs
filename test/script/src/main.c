@@ -3658,6 +3658,7 @@ void Refs_wait_for_has_unresolved_entity(void);
 void Refs_has_ref_resolve_observer_on_add(void);
 void Refs_update_script_during_ref_eval(void);
 void Refs_delete_script_during_ref_eval(void);
+void Refs_interpolated_string_w_query_unresolved_identifier(void);
 
 // Testsuite 'Query'
 void Query_setup(void);
@@ -19901,6 +19902,10 @@ bake_test_case Refs_testcases[] = {
     {
         "delete_script_during_ref_eval",
         Refs_delete_script_during_ref_eval
+    },
+    {
+        "interpolated_string_w_query_unresolved_identifier",
+        Refs_interpolated_string_w_query_unresolved_identifier
     }
 };
 
@@ -27266,7 +27271,7 @@ static bake_test_suite suites[] = {
         "Refs",
         Refs_setup,
         NULL,
-        133,
+        134,
         Refs_testcases,
         1,
         Refs_params

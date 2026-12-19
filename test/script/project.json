@@ -3749,7 +3749,8 @@
                 "wait_for_has_unresolved_entity",
                 "has_ref_resolve_observer_on_add",
                 "update_script_during_ref_eval",
-                "delete_script_during_ref_eval"
+                "delete_script_during_ref_eval",
+                "interpolated_string_w_query_unresolved_identifier"
             ]
         }, {
             "id": "Query",
