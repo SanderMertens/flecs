@@ -1045,7 +1045,8 @@
                 "world_from_json_type_kind_wo_kind_component",
                 "entity_component_invalid_size_alignment",
                 "entity_pair_target_unparsable",
-                "entity_vector_type_kind_w_rejected_kind_component"
+                "entity_vector_type_kind_w_rejected_kind_component",
+                "world_from_json_ondelete_invalid_target_in_use"
             ]
         }, {
             "id": "SerializeToJson",

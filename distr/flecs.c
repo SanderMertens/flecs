@@ -22082,6 +22082,20 @@ char* flecs_validate_add(
         return err;
     }
 
+    ecs_entity_t tgt = ECS_PAIR_SECOND(id);
+    if (((ECS_HAS_RELATION(id, EcsOnDelete) ||
+        ECS_HAS_RELATION(id, EcsOnDeleteTarget)) &&
+            (tgt < EcsRemove || tgt > EcsPanic))
+#ifdef FLECS_PREFAB
+        || (ECS_HAS_RELATION(id, EcsOnInstantiate) &&
+            (tgt < EcsCopy || tgt > EcsDontInherit))
+#endif
+        )
+    {
+        return flecs_invalid(world, "invalid trait '%I': unsupported target",
+            id);
+    }
+
     if ((!cr || (cr->flags & EcsIdTraversable)) &&
         flecs_id_creates_cycle(world, entity, id))
     {

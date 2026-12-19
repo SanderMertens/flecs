@@ -478,3 +478,43 @@ void Add_validate_set_type_kind_wo_kind_component(void) {
 
     ecs_fini(world);
 }
+
+void Add_validate_add_on_delete_invalid_target_to_component_in_use(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_add_id(world, ecs_new(world), c);
+
+    char *err = flecs_validate_add(world, c, ecs_pair(EcsOnDelete, tgt));
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
+void Add_validate_add_on_delete_target_invalid_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+
+    char *err = flecs_validate_add(world, c, ecs_pair(EcsOnDeleteTarget, tgt));
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
+void Add_validate_add_on_instantiate_invalid_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+
+    char *err = flecs_validate_add(world, c, ecs_pair(EcsOnInstantiate, tgt));
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
