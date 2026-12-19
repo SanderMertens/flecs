@@ -723,19 +723,20 @@ ecs_query_cache_t* flecs_query_cache_init(
     desc.ctx_free = NULL;
     desc.binding_ctx_free = NULL;
 
-    ecs_query_cache_t *result = flecs_bcalloc(&stage->allocators.query_cache);
-    result->entity = entity;
-    impl->cache = result;
-
     ecs_observer_desc_t observer_desc = { .query = desc };
     observer_desc.query.flags |= EcsQueryNested;
 
     desc.flags |= EcsQueryMatchEmptyTables | EcsQueryTableOnly | EcsQueryNested;
 
-    ecs_query_t *q = result->query = ecs_query_init(world, &desc);
+    ecs_query_t *q = ecs_query_init(world, &desc);
     if (!q) {
-        goto error;
+        return NULL;
     }
+
+    ecs_query_cache_t *result = flecs_bcalloc(&stage->allocators.query_cache);
+    result->entity = entity;
+    result->query = q;
+    impl->cache = result;
 
     /* Set flag for trivial caches which allows for faster iteration */
     if (impl->pub.flags & EcsQueryIsCacheable) {

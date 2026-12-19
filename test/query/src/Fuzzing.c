@@ -143,3 +143,18 @@ void Fuzzing_target_trait_as_component_cached(void) {
 
     ecs_fini(world);
 }
+
+void Fuzzing_cache_query_init_error_fini(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "auto_override|$s.F",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryMatchPrefab | EcsQueryMatchDisabled |
+            EcsQueryMatchEmptyTables
+    });
+    test_assert(q == NULL);
+
+    ecs_fini(world);
+}
