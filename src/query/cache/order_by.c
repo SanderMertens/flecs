@@ -51,12 +51,20 @@ typedef struct sort_helper_t {
 } sort_helper_t;
 
 static const void* ptr_from_helper(
+    const ecs_world_t *world,
+    ecs_id_t id,
     sort_helper_t *helper)
 {
     ecs_assert(helper->row < helper->count, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(helper->elem_size >= 0, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(helper->row >= 0, ECS_INTERNAL_ERROR, NULL);
-    if (helper->shared) {
+    if (helper->shared && !helper->ptr) {
+        /* Source is a non-fragmenting parent, which differs per entity */
+        ecs_entity_t src = 0;
+        ecs_search_relation_for_entity(world, helper->entities[helper->row], 
+            id, ecs_childof(EcsWildcard), false, NULL, &src, NULL, NULL);
+        return ecs_get_id(world, src, id);
+    } else if (helper->shared) {
         return helper->ptr;
     } else {
         return ECS_ELEM(helper->ptr, helper->elem_size, helper->row);
@@ -109,14 +117,15 @@ static void flecs_query_cache_build_sorted_table_range(
             int32_t field = term->field_index;
             ecs_size_t size = cache->query->sizes[field];
             ecs_entity_t src = qm->_sources[field];
+            helper[to_sort].ptr = NULL;
+            helper[to_sort].elem_size = size;
+            helper[to_sort].shared = src != 0;
             if (src == 0) {
                 int32_t column_index = qm->base.columns[field];
                 ecs_assert(column_index >= 0, ECS_INTERNAL_ERROR, NULL);
                 ecs_column_t *column = &table->data.columns[column_index];
                 helper[to_sort].ptr = column->data;
-                helper[to_sort].elem_size = size;
-                helper[to_sort].shared = false;
-            } else {
+            } else if (src != EcsWildcard) {
                 ecs_record_t *r = flecs_entities_get(world, src);
                 ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
                 ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -132,11 +141,10 @@ static void flecs_query_cache_build_sorted_table_range(
 
                 helper[to_sort].ptr = ecs_table_get_id(
                     world, r->table, id, ECS_RECORD_TO_ROW(r->row));
-                helper[to_sort].elem_size = size;
-                helper[to_sort].shared = true;
             }
 
-            ecs_assert(helper[to_sort].ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+            ecs_assert(helper[to_sort].ptr != NULL || src == EcsWildcard, 
+                ECS_INTERNAL_ERROR, NULL);
             ecs_assert(helper[to_sort].elem_size != 0, ECS_INTERNAL_ERROR, NULL);
         } else {
             helper[to_sort].ptr = NULL;
@@ -181,8 +189,8 @@ static void flecs_query_cache_build_sorted_table_range(
                 continue;
             }
 
-            const void *ptr1 = ptr_from_helper(&helper[min]);
-            const void *ptr2 = ptr_from_helper(&helper[j]);
+            const void *ptr1 = ptr_from_helper(world, id, &helper[min]);
+            const void *ptr2 = ptr_from_helper(world, id, &helper[j]);
 
             if (compare(e1, ptr1, e2, ptr2) > 0) {
                 min = j;

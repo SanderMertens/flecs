@@ -510,6 +510,7 @@ void Fuzzing_3(void);
 void Fuzzing_4(void);
 void Fuzzing_5(void);
 void Fuzzing_6(void);
+void Fuzzing_order_by_up_non_fragmenting_parent(void);
 void Fuzzing_or_flag_cache_init_error(void);
 
 // Testsuite 'Basic'
@@ -3041,6 +3042,7 @@ void OrderBy_sort_1000_entities_2_types_again(void);
 void OrderBy_sort_1000_entities_add_type_after_sort(void);
 void OrderBy_sort_shared_component(void);
 void OrderBy_sort_shared_component_childof(void);
+void OrderBy_sort_shared_component_non_fragmenting_parent(void);
 void OrderBy_sort_w_tags_only(void);
 void OrderBy_sort_childof_marked(void);
 void OrderBy_sort_isa_marked(void);
@@ -5152,6 +5154,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "6",
         Fuzzing_6
+    },
+    {
+        "order_by_up_non_fragmenting_parent",
+        Fuzzing_order_by_up_non_fragmenting_parent
     },
     {
         "or_flag_cache_init_error",
@@ -15126,6 +15132,10 @@ bake_test_case OrderBy_testcases[] = {
         OrderBy_sort_shared_component_childof
     },
     {
+        "sort_shared_component_non_fragmenting_parent",
+        OrderBy_sort_shared_component_non_fragmenting_parent
+    },
+    {
         "sort_w_tags_only",
         OrderBy_sort_w_tags_only
     },
@@ -15685,7 +15695,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        7,
+        8,
         Fuzzing_testcases,
         1,
         Fuzzing_params
@@ -15853,7 +15863,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        49,
+        50,
         OrderBy_testcases
     },
     {
