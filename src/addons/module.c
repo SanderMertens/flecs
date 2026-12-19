@@ -42,7 +42,7 @@ ecs_entity_t ecs_import(
     const char *old_name_prefix = world->info.name_prefix;
 
     char *path = flecs_module_path_from_c(module_name);
-    ecs_entity_t e = ecs_lookup(world, path);
+    ecs_entity_t e = ecs_lookup_symbol(world, path, false, false);
 
     if (!e) {
         ecs_trace("#[magenta]import#[reset] %s", module_name);
@@ -50,7 +50,7 @@ ecs_entity_t ecs_import(
 
         module(world);
 
-        e = ecs_lookup(world, path);
+        e = ecs_lookup_symbol(world, path, false, false);
         ecs_log_pop();
     }
 

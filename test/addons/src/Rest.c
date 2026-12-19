@@ -6721,3 +6721,22 @@ void Rest_shell_session_wo_script_module(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_shell_session_mini_world(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_IMPORT(world, FlecsScriptShell);
+    ECS_IMPORT(world, FlecsRest);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "PUT", "/shell/session", NULL, &reply));
+    test_int(reply.code, 200);
+    ecs_os_free(ecs_strbuf_get(&reply.body));
+
+    test_assert(ecs_lookup(world, "script.shell.sessions") != 0);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}
