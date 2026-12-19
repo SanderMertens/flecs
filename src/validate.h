@@ -74,7 +74,8 @@ char* flecs_validate_hooks(
 FLECS_DBG_API
 char* flecs_validate_children(
     const ecs_world_t *world,
-    ecs_entity_t parent);
+    ecs_entity_t parent,
+    ecs_id_t owner);
 
 FLECS_DBG_API
 char* flecs_validate_delete(

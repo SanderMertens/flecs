@@ -9738,7 +9738,7 @@ void NonFragmentingChildOf_validate_children_of_instantiated_prefab(void) {
     ecs_insert(world, ecs_value(EcsParent, {prefab}));
     ecs_new_w_pair(world, EcsIsA, prefab);
 
-    char *err = flecs_validate_children(world, prefab);
+    char *err = flecs_validate_children(world, prefab, 0);
     test_assert(err != NULL);
     ecs_os_free(err);
 
@@ -9752,9 +9752,25 @@ void NonFragmentingChildOf_validate_children_of_instantiated_prefab_child(void) 
     ecs_entity_t child = ecs_insert(world, ecs_value(EcsParent, {prefab}));
     ecs_new_w_pair(world, EcsIsA, prefab);
 
-    char *err = flecs_validate_children(world, child);
+    char *err = flecs_validate_children(world, child, 0);
     test_assert(err != NULL);
     ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_validate_children_of_prefab_w_owner(void) {
+    ecs_world_t* world = ecs_mini();
+
+    ecs_entity_t owner = ecs_new(world);
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+
+    char *err = flecs_validate_children(world, prefab, owner);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_add_id(world, prefab, owner);
+    test_assert(flecs_validate_children(world, prefab, owner) == NULL);
 
     ecs_fini(world);
 }

@@ -811,7 +811,8 @@
                 "call_wo_script_module",
                 "shell_session_wo_script_module",
                 "shell_session_mini_world",
-                "put_entity_path_exceeds_max_depth"
+                "put_entity_path_exceeds_max_depth",
+                "put_script_clear_child_of_instantiated_prefab"
             ]
         }, {
             "id": "Metrics",
