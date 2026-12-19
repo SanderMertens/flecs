@@ -2473,6 +2473,7 @@ void Observer_and_from_empty(void);
 void Observer_or_from_empty(void);
 void Observer_and_from_empty_w_tag(void);
 void Observer_or_from_empty_w_tag(void);
+void Observer_or_from_child_init_error(void);
 void Observer_notify_propagated_twice(void);
 void Observer_on_add_yield_existing(void);
 void Observer_on_add_yield_existing_2_tables(void);
@@ -13718,6 +13719,10 @@ bake_test_case Observer_testcases[] = {
         Observer_or_from_empty_w_tag
     },
     {
+        "or_from_child_init_error",
+        Observer_or_from_child_init_error
+    },
+    {
         "notify_propagated_twice",
         Observer_notify_propagated_twice
     },
@@ -20064,7 +20069,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        454,
+        455,
         Observer_testcases
     },
     {

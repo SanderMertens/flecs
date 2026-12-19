@@ -2540,6 +2540,7 @@
                 "or_from_empty",
                 "and_from_empty_w_tag",
                 "or_from_empty_w_tag",
+                "or_from_child_init_error",
                 "notify_propagated_twice",
                 "on_add_yield_existing",
                 "on_add_yield_existing_2_tables",

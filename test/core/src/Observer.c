@@ -3659,6 +3659,36 @@ void Observer_or_from_empty_w_tag(void) {
     ecs_fini(world);
 }
 
+void Observer_or_from_child_init_error(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ecs_add_pair(world, TagA, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t Type = ecs_new_w(world, TagA);
+    ecs_add_pair(world, Type, EcsOnInstantiate, EcsInherit);
+
+    Probe ctx = {0};
+    ecs_log_set_level(-4);
+    ecs_entity_t o = ecs_observer_init(world, &(ecs_observer_desc_t){
+        .query.terms = {
+            { TagB },
+            { Type, .oper = EcsOrFrom, .src.id = EcsUp, .trav = EcsIsA }
+        },
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+    test_assert(o == 0);
+
+    ecs_entity_t e = ecs_new_w(world, TagB);
+    test_assert(ecs_has(world, e, TagB));
+    test_int(ctx.invoked, 0);
+
+    ecs_fini(world);
+}
+
 static int invoke_count = 0;
 static ecs_entity_t base_ent = 0;
 static ecs_entity_t inst_ent_a = 0;

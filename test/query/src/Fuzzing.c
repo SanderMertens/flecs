@@ -58,3 +58,24 @@ void Fuzzing_5(void) {
 void Fuzzing_6(void) {
     fuzz("\x24\x6e\x23\x36\x2c\x23\x32\x2e\x2e\x2e\x2e\x2e\x2e\x24\x74\x6b\x6b\x69\x6b\x2e\x7d\x7d\x24\x6e\x24\x69\x2a\x2c\x20\x2a\x2c\x20\x2a\x2c\x2a\x2c\x2a\x2c\x2a\x2c\x24\x69\x2a\x2c\x20\x2a\x2c\x20\x2a\x7d\x7b\x7b\x2a\x2c\x20\x2a\x2c\x2a\x2c\x2a\x2c\x2a\x2c\x24\x69\x2a\x2c\x20\x2a\x2c\x20\x2a\x7d\x7b\x7b\x2a\x2c\x20\x2a\x2c\x2a\x2c\x2a\x2c");
 }
+
+void Fuzzing_or_flag_cache_init_error(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, or|Position",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q == NULL);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    ecs_add(world, e, Position);
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
