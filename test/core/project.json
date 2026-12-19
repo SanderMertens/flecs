@@ -222,7 +222,8 @@
                 "toggle_component",
                 "toggle_component_before_add",
                 "entity_init_w_name_of_deleted_id",
-                "entity_init_w_invalid_id_name"
+                "entity_init_w_invalid_id_name",
+                "new_from_path_exceeds_max_depth"
             ]
         }, {
             "id": "Each",

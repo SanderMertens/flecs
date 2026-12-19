@@ -6740,3 +6740,33 @@ void Rest_shell_session_mini_world(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_put_entity_path_exceeds_max_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_strbuf_t path = ECS_STRBUF_INIT;
+    ecs_strbuf_appendlit(&path, "/entity/");
+    for (int i = 0; i < FLECS_DAG_DEPTH_MAX + 2; i ++) {
+        ecs_strbuf_appendlit(&path, "a/");
+    }
+    ecs_strbuf_appendlit(&path, "a");
+    char *path_str = ecs_strbuf_get(&path);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        ecs_log_set_level(-4);
+        test_int(-1, ecs_http_server_request(srv, "PUT", path_str,
+            NULL, &reply));
+        test_int(reply.code, 400);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    ecs_os_free(path_str);
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+

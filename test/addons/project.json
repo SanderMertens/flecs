@@ -810,7 +810,8 @@
                 "put_script_wo_script_module",
                 "call_wo_script_module",
                 "shell_session_wo_script_module",
-                "shell_session_mini_world"
+                "shell_session_mini_world",
+                "put_entity_path_exceeds_max_depth"
             ]
         }, {
             "id": "Metrics",

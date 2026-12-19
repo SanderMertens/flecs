@@ -12538,6 +12538,7 @@ ecs_entity_t ecs_add_path_w_sep(
     ecs_entity_t cur = parent;
     ecs_entity_t cur_parent = parent;
     char *name = NULL;
+    int32_t depth = 0;
 
     if (sep[0]) {
         while ((ptr = flecs_path_elem(ptr, sep, &elem, &size))) {
@@ -12547,6 +12548,12 @@ ecs_entity_t ecs_add_path_w_sep(
                 }
 
                 ecs_err("invalid empty element in path '%s'", path);
+                cur = entity = 0;
+                break;
+            }
+
+            if (++depth > FLECS_DAG_DEPTH_MAX) {
+                ecs_err("path '%s' exceeds max hierarchy depth", path);
                 cur = entity = 0;
                 break;
             }

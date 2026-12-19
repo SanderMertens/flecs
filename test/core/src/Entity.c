@@ -2407,3 +2407,22 @@ void Entity_entity_init_w_invalid_id_name(void) {
 
     ecs_fini(world);
 }
+
+void Entity_new_from_path_exceeds_max_depth(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_strbuf_t path = ECS_STRBUF_INIT;
+    for (int i = 0; i < FLECS_DAG_DEPTH_MAX + 2; i ++) {
+        ecs_strbuf_appendlit(&path, "a.");
+    }
+    ecs_strbuf_appendlit(&path, "a");
+    char *path_str = ecs_strbuf_get(&path);
+
+    ecs_log_set_level(-4);
+    ecs_entity_t e = ecs_new_from_path(world, 0, path_str);
+    test_assert(e == 0);
+
+    ecs_os_free(path_str);
+
+    ecs_fini(world);
+}
