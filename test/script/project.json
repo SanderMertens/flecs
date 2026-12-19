@@ -1962,7 +1962,9 @@
                 "script_entity_same_as_template_failed_eval",
                 "script_entity_same_as_template",
                 "failed_update_deletes_template_and_prop_type",
-                "redeclare_base_template_w_prop"
+                "redeclare_base_template_w_prop",
+                "redefine_template_in_use_by_other_script",
+                "redefine_template_in_use_by_other_script_same_size"
             ]
         }, {
             "id": "Mut",

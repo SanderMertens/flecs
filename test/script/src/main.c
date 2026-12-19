@@ -1921,6 +1921,8 @@ void Template_script_entity_same_as_template_failed_eval(void);
 void Template_script_entity_same_as_template(void);
 void Template_failed_update_deletes_template_and_prop_type(void);
 void Template_redeclare_base_template_w_prop(void);
+void Template_redefine_template_in_use_by_other_script(void);
+void Template_redefine_template_in_use_by_other_script_same_size(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13053,6 +13055,14 @@ bake_test_case Template_testcases[] = {
     {
         "redeclare_base_template_w_prop",
         Template_redeclare_base_template_w_prop
+    },
+    {
+        "redefine_template_in_use_by_other_script",
+        Template_redefine_template_in_use_by_other_script
+    },
+    {
+        "redefine_template_in_use_by_other_script_same_size",
+        Template_redefine_template_in_use_by_other_script_same_size
     }
 };
 
@@ -27216,7 +27226,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        234,
+        236,
         Template_testcases,
         1,
         Template_params
