@@ -477,6 +477,17 @@ char* flecs_validate_remove(
         : NULL;
 }
 
+bool flecs_validate_set_value_checked(
+    ecs_id_t id)
+{
+    return id == ecs_id(EcsParent) || id == ecs_id(EcsComponent)
+#ifdef FLECS_META
+        || id == ecs_id(EcsMember) || id == ecs_id(EcsStruct)
+        || id == ecs_id(EcsType)
+#endif
+        ;
+}
+
 char* flecs_validate_set(
     const ecs_world_t *world,
     ecs_entity_t entity,

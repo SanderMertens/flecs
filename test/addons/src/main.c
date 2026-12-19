@@ -863,6 +863,10 @@ void Log_capture_on_other_thread(void);
 void Log_collect_errors_ignores_error_from_other_thread(void);
 void Log_capture_keeps_log_level_of_other_thread(void);
 
+// Testsuite 'Json'
+void Json_entity_from_json_component_change_alignment_in_use(void);
+void Json_entity_from_json_component_change_size_in_use_partially_parsed(void);
+
 bake_test_case Doc_testcases[] = {
     {
         "get_set_name",
@@ -4125,6 +4129,17 @@ bake_test_case Log_testcases[] = {
     }
 };
 
+bake_test_case Json_testcases[] = {
+    {
+        "entity_from_json_component_change_alignment_in_use",
+        Json_entity_from_json_component_change_alignment_in_use
+    },
+    {
+        "entity_from_json_component_change_size_in_use_partially_parsed",
+        Json_entity_from_json_component_change_size_in_use_partially_parsed
+    }
+};
+
 const char* MultiThread_worker_kind_param[] = {"thread", "task"};
 bake_test_param MultiThread_params[] = {
     {"worker_kind", (char**)MultiThread_worker_kind_param, 2}
@@ -4321,9 +4336,16 @@ static bake_test_suite suites[] = {
         NULL,
         5,
         Log_testcases
+    },
+    {
+        "Json",
+        NULL,
+        NULL,
+        2,
+        Json_testcases
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("addons", argc, argv, suites, 26);
+    return bake_test_run("addons", argc, argv, suites, 27);
 }

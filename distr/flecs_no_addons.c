@@ -2948,6 +2948,11 @@ char* flecs_validate_set(
     ecs_id_t component,
     const void *value);
 
+/* Returns whether flecs_validate_set() checks the value of a component. */
+FLECS_DBG_API
+bool flecs_validate_set_value_checked(
+    ecs_id_t component);
+
 char* flecs_validate_get(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -20012,6 +20017,13 @@ char* flecs_validate_remove(
         : NULL;
 }
 
+bool flecs_validate_set_value_checked(
+    ecs_id_t id)
+{
+    return id == ecs_id(EcsParent) || id == ecs_id(EcsComponent)
+        ;
+}
+
 char* flecs_validate_set(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -24622,7 +24634,9 @@ ecs_vec_t ecs_vec_copy(
     const ecs_vec_t *v,
     ecs_size_t size)
 {
-    ecs_san_assert(size == v->elem_size, ECS_INVALID_PARAMETER, NULL);
+    /* A zero initialized vector is a valid empty vector */
+    ecs_san_assert(!v->elem_size || size == v->elem_size, 
+        ECS_INVALID_PARAMETER, NULL);
     void *array;
     if (allocator) {
         array = flecs_dup(allocator, size * v->size, v->array);

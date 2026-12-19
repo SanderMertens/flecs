@@ -132,7 +132,9 @@ ecs_vec_t ecs_vec_copy(
     const ecs_vec_t *v,
     ecs_size_t size)
 {
-    ecs_san_assert(size == v->elem_size, ECS_INVALID_PARAMETER, NULL);
+    /* A zero initialized vector is a valid empty vector */
+    ecs_san_assert(!v->elem_size || size == v->elem_size, 
+        ECS_INVALID_PARAMETER, NULL);
     void *array;
     if (allocator) {
         array = flecs_dup(allocator, size * v->size, v->array);
