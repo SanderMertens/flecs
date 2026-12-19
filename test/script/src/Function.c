@@ -3977,3 +3977,15 @@ void Function_export_const_from_call(void) {
 
     ecs_fini(world);
 }
+
+void Function_fn_param_type_not_a_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, "Foo {}", &ir_desc, NULL) == 0);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "fn f(a: Foo) -> i32 { a }", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

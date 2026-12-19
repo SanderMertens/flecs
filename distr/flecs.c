@@ -107808,9 +107808,10 @@ static int flecs_script_type_function(
         var->value.type = params[i].eval_type;
         var->type_info = ecs_get_type_info(
             t->v->world, params[i].eval_type);
-        if (var->type_info && flecs_script_invalid(t->v, &params[i].node,
-            flecs_validate_hooks(t->v->world, var->type_info,
-                ECS_TYPE_HOOK_COPY_ILLEGAL)))
+        if (flecs_script_invalid(t->v, &params[i].node, flecs_validate_value(
+                t->v->world, params[i].eval_type, var->type_info)) ||
+            flecs_script_invalid(t->v, &params[i].node, flecs_validate_hooks(
+                t->v->world, var->type_info, ECS_TYPE_HOOK_COPY_ILLEGAL)))
         {
             goto done;
         }
