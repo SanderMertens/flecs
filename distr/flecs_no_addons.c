@@ -2921,6 +2921,7 @@ char* flecs_validate_toggle(
     ecs_entity_t entity,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_layout(
     const ecs_world_t *world,
     ecs_entity_t component,
@@ -19845,7 +19846,10 @@ char* flecs_validate_layout(
     ecs_entity_t component,
     const EcsComponent *c)
 {
-    return flecs_component_layout_locked(world, component, c)
+    return !c->size != !c->alignment
+        ? flecs_invalid(world, "invalid size/alignment (%d/%d) for "
+            "component '%I'", c->size, c->alignment, component)
+        : flecs_component_layout_locked(world, component, c)
         ? flecs_invalid(world, "cannot change size of component '%I' while "
             "in use", component) : NULL;
 }

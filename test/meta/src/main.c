@@ -1013,6 +1013,7 @@ void DeserializeFromJson_world_from_json_enum_in_use(void);
 void DeserializeFromJson_entity_tag_path_many_empty_elems(void);
 void DeserializeFromJson_world_from_json_component_change_layout_in_use(void);
 void DeserializeFromJson_world_from_json_type_kind_wo_kind_component(void);
+void DeserializeFromJson_entity_component_invalid_size_alignment(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5783,6 +5784,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "world_from_json_type_kind_wo_kind_component",
         DeserializeFromJson_world_from_json_type_kind_wo_kind_component
+    },
+    {
+        "entity_component_invalid_size_alignment",
+        DeserializeFromJson_entity_component_invalid_size_alignment
     }
 };
 
@@ -9057,7 +9062,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        255,
+        256,
         DeserializeFromJson_testcases
     },
     {
