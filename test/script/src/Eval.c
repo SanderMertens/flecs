@@ -28376,3 +28376,20 @@ void Eval_struct_member_unit_not_alive(void) {
 
     ecs_fini(world);
 }
+
+void Eval_redeclare_base_struct_w_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "struct Base\n"
+        "struct e : Base\n"
+        "struct Base(x: i32)\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t base = ecs_lookup(world, "Base");
+    test_assert(base != 0);
+    test_int(ecs_get(world, base, EcsStruct)->members.count, 0);
+
+    ecs_fini(world);
+}

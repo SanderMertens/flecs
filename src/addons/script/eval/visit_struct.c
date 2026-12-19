@@ -93,6 +93,15 @@ int flecs_script_struct_visit(
             return -1;
         }
 
+        if (!ecs_owns(world, m, EcsMember) &&
+            flecs_struct_has_derived(world, ctx->entity))
+        {
+            flecs_expr_visit_error(script, elem->value,
+                "cannot add member '%s' to struct '%s' that is the base of "
+                "other structs", elem->member, ecs_get_name(world, ctx->entity));
+            return -1;
+        }
+
         /* Evaluate into temporary storage. Evaluating the expression can
          * move the member entity, which would invalidate a pointer into
          * the component storage. */

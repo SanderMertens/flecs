@@ -131,8 +131,7 @@ static ecs_size_t flecs_struct_base_size(
     return size;
 }
 
-#if !defined(FLECS_NDEBUG) || defined(FLECS_KEEP_ASSERT)
-static bool flecs_struct_has_derived(
+bool flecs_struct_has_derived(
     ecs_world_t *world,
     ecs_entity_t struct_type)
 {
@@ -148,7 +147,6 @@ static bool flecs_struct_has_derived(
     }
     return false;
 }
-#endif
 
 static int32_t flecs_struct_inherit(
     ecs_world_t *world,

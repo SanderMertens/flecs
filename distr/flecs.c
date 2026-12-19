@@ -56403,6 +56403,10 @@ int32_t flecs_struct_inherited_count(
     ecs_entity_t struct_type,
     const EcsStruct *s);
 
+bool flecs_struct_has_derived(
+    ecs_world_t *world,
+    ecs_entity_t struct_type);
+
 bool flecs_struct_is_derived_from(
     const ecs_world_t *world,
     ecs_entity_t derived,
@@ -96636,8 +96640,7 @@ static ecs_size_t flecs_struct_base_size(
     return size;
 }
 
-#if !defined(FLECS_NDEBUG) || defined(FLECS_KEEP_ASSERT)
-static bool flecs_struct_has_derived(
+bool flecs_struct_has_derived(
     ecs_world_t *world,
     ecs_entity_t struct_type)
 {
@@ -96653,7 +96656,6 @@ static bool flecs_struct_has_derived(
     }
     return false;
 }
-#endif
 
 static int32_t flecs_struct_inherit(
     ecs_world_t *world,
@@ -105485,6 +105487,15 @@ int flecs_script_struct_visit(
 
         ecs_entity_t m = flecs_script_create_entity(v, elem->member);
         if (!m) {
+            return -1;
+        }
+
+        if (!ecs_owns(world, m, EcsMember) &&
+            flecs_struct_has_derived(world, ctx->entity))
+        {
+            flecs_expr_visit_error(script, elem->value,
+                "cannot add member '%s' to struct '%s' that is the base of "
+                "other structs", elem->member, ecs_get_name(world, ctx->entity));
             return -1;
         }
 
