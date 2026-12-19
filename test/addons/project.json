@@ -550,7 +550,8 @@
                 "import_2_worlds",
                 "component_parent_does_not_become_module",
                 "module_has_singleton",
-                "import_w_uppercase_name"
+                "import_w_uppercase_name",
+                "import_parent_from_child_module"
             ]
         }, {
             "id": "App",
@@ -808,7 +809,8 @@
                 "queries_wo_stats_module_in_other_world",
                 "put_script_wo_script_module",
                 "call_wo_script_module",
-                "shell_session_wo_script_module"
+                "shell_session_wo_script_module",
+                "shell_session_mini_world"
             ]
         }, {
             "id": "Metrics",

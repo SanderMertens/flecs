@@ -465,3 +465,31 @@ void Modules_import_w_uppercase_name(void) {
 
     ecs_fini(world);
 }
+
+static int parent_test_imported = 0;
+
+static void ParentTestImport(ecs_world_t *world) {
+    ECS_MODULE(world, ParentTest);
+    parent_test_imported ++;
+}
+
+static void ParentTestChildImport(ecs_world_t *world) {
+    ECS_MODULE(world, ParentTestChild);
+    ECS_IMPORT(world, ParentTest);
+}
+
+void Modules_import_parent_from_child_module(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t child = ECS_IMPORT(world, ParentTestChild);
+    test_assert(child != 0);
+    test_int(parent_test_imported, 1);
+
+    ecs_entity_t parent = ecs_lookup(world, "parent.test");
+    test_assert(parent != 0);
+    test_assert(ecs_has_pair(world, child, EcsChildOf, parent));
+    test_assert(parent == ECS_IMPORT(world, ParentTest));
+    test_int(parent_test_imported, 1);
+
+    ecs_fini(world);
+}

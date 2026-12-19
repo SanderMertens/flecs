@@ -507,6 +507,7 @@ void Modules_import_2_worlds(void);
 void Modules_component_parent_does_not_become_module(void);
 void Modules_module_has_singleton(void);
 void Modules_import_w_uppercase_name(void);
+void Modules_import_parent_from_child_module(void);
 
 // Testsuite 'App'
 void App_app_w_frame_action(void);
@@ -759,6 +760,7 @@ void Rest_queries_wo_stats_module_in_other_world(void);
 void Rest_put_script_wo_script_module(void);
 void Rest_call_wo_script_module(void);
 void Rest_shell_session_wo_script_module(void);
+void Rest_shell_session_mini_world(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2743,6 +2745,10 @@ bake_test_case Modules_testcases[] = {
     {
         "import_w_uppercase_name",
         Modules_import_w_uppercase_name
+    },
+    {
+        "import_parent_from_child_module",
+        Modules_import_parent_from_child_module
     }
 };
 
@@ -3732,6 +3738,10 @@ bake_test_case Rest_testcases[] = {
     {
         "shell_session_wo_script_module",
         Rest_shell_session_wo_script_module
+    },
+    {
+        "shell_session_mini_world",
+        Rest_shell_session_mini_world
     }
 };
 
@@ -4248,7 +4258,7 @@ static bake_test_suite suites[] = {
         "Modules",
         Modules_setup,
         NULL,
-        26,
+        27,
         Modules_testcases
     },
     {
@@ -4269,7 +4279,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        200,
+        201,
         Rest_testcases
     },
     {
