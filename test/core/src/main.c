@@ -535,6 +535,7 @@ void Add_table_of_added_not_alive_id(void);
 void Add_table_of_added_not_alive_pair(void);
 void Add_validate_add_type_to_non_component(void);
 void Add_validate_set_member_w_type_not_alive(void);
+void Add_validate_set_type_kind_wo_kind_component(void);
 
 // Testsuite 'Remove'
 void Remove_zero(void);
@@ -1682,6 +1683,7 @@ void OnDelete_delete_query_entity_w_self_as_term(void);
 void OnDelete_delete_parent_of_query_entity_w_self_as_term(void);
 
 // Testsuite 'Set'
+void Set_set_type_kind_wo_kind_component_from_script(void);
 void Set_set_empty(void);
 void Set_set_nonempty(void);
 void Set_set_non_empty_override(void);
@@ -6099,6 +6101,10 @@ bake_test_case Add_testcases[] = {
     {
         "validate_set_member_w_type_not_alive",
         Add_validate_set_member_w_type_not_alive
+    },
+    {
+        "validate_set_type_kind_wo_kind_component",
+        Add_validate_set_type_kind_wo_kind_component
     }
 };
 
@@ -10603,6 +10609,10 @@ bake_test_case OnDelete_testcases[] = {
 };
 
 bake_test_case Set_testcases[] = {
+    {
+        "set_type_kind_wo_kind_component_from_script",
+        Set_set_type_kind_wo_kind_component_from_script
+    },
     {
         "set_empty",
         Set_set_empty
@@ -19957,7 +19967,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        29,
+        30,
         Add_testcases
     },
     {
@@ -20050,7 +20060,7 @@ static bake_test_suite suites[] = {
         "Set",
         NULL,
         NULL,
-        45,
+        46,
         Set_testcases
     },
     {

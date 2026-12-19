@@ -22149,6 +22149,17 @@ char* flecs_validate_set(
     if (value && id == ecs_id(EcsMember) && ((const EcsMember*)value)->type) {
         return flecs_validate_entity(world, ((const EcsMember*)value)->type);
     }
+
+    if (value && id == ecs_id(EcsType)) {
+        ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsBitmask),
+            ecs_id(EcsEnum), ecs_id(EcsStruct), ecs_id(EcsArray),
+            ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), 0 };
+        uint32_t kind = (uint32_t)((const EcsType*)value)->kind;
+        return kind <= EcsTypeKindLast &&
+            (!kinds[kind] || ecs_has_id(world, entity, kinds[kind]))
+            ? NULL : flecs_invalid(world, "cannot set '%I' of '%I': type kind "
+                "does not match reflection data", id, entity);
+    }
 #endif
 
     if (id == ecs_pair(ecs_id(EcsIdentifier), EcsName)) {

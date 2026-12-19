@@ -1,5 +1,22 @@
 #include <core.h>
 
+void Set_set_type_kind_wo_kind_component_from_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "NoMeta" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+    test_assert(c != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "NoMeta { flecs.meta.type: {kind: StructType} }", NULL) != 0);
+    test_assert(!ecs_has(world, c, EcsType));
+
+    ecs_fini(world);
+}
+
 void Set_set_empty(void) {
     ecs_world_t *world = ecs_mini();
 

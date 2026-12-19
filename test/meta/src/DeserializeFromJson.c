@@ -9683,3 +9683,20 @@ void DeserializeFromJson_world_from_json_component_change_layout_in_use(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_world_from_json_type_kind_wo_kind_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "NoMeta" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+    test_assert(c != 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_world_from_json(world,
+        "{\"results\":[{\"name\":\"NoMeta\",\"components\":{"
+        "\"flecs.meta.type\":{\"kind\":\"StructType\"}}}]}", NULL) == NULL);
+
+    ecs_fini(world);
+}
