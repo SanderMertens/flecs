@@ -95470,23 +95470,17 @@ static void flecs_set_vector(ecs_iter_t *it) {
 
         if (!elem_type) {
             ecs_err("vector '%s' has no element type", ecs_get_name(world, e));
-            continue;
-        }
-
-        if (!ecs_is_alive(world, elem_type)) {
+        } else if (!ecs_is_alive(world, elem_type)) {
             ecs_err("vector '%s' has invalid element type", ecs_get_name(world, e));
-            continue;
-        }
-
-        if (!ecs_has(world, elem_type, EcsTypeSerializer)) {
+        } else if (!ecs_has(world, elem_type, EcsTypeSerializer)) {
             ecs_err("vector '%s' element type has no reflection data",
                 ecs_get_name(world, e));
+        } else {
+            flecs_init_type_t(it->stage, e, EcsVectorType, ecs_vec_t);
             continue;
         }
 
-        if (flecs_init_type_t(it->stage, e, EcsVectorType, ecs_vec_t)) {
-            continue;
-        }
+        ecs_remove(it->stage, e, EcsVector);
     }
 }
 

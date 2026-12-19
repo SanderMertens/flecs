@@ -330,7 +330,8 @@
                 "remove_vector_unregisters_type",
                 "remove_struct_used_in_vector",
                 "remove_vector_type_to_script",
-                "redefine_same_in_use"
+                "redefine_same_in_use",
+                "vector_wo_element_type"
             ]
         }, {
             "id": "MapTypes",
@@ -1043,7 +1044,8 @@
                 "world_from_json_component_change_layout_in_use",
                 "world_from_json_type_kind_wo_kind_component",
                 "entity_component_invalid_size_alignment",
-                "entity_pair_target_unparsable"
+                "entity_pair_target_unparsable",
+                "entity_vector_type_kind_w_rejected_kind_component"
             ]
         }, {
             "id": "SerializeToJson",
