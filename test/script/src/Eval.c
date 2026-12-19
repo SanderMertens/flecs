@@ -28393,3 +28393,21 @@ void Eval_redeclare_base_struct_w_member(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_redefines_component_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct { float x, y; } Position;
+    ECS_COMPONENT(world, Position);
+    ecs_struct(world, { .entity = ecs_id(Position), .members = {
+        {"x", ecs_id(ecs_f32_t)}, {"y", ecs_id(ecs_f32_t)} } });
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "template Position {}", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
