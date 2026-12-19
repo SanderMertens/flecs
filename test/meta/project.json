@@ -216,6 +216,8 @@
                 "partial_type",
                 "partial_type_custom_offset",
                 "member_size_initialized_on_layout_error",
+                "remove_member_component_from_member_entity",
+                "add_member_after_member_entity_deleted",
                 "struct_w_short_notation",
                 "value_range",
                 "error_range",

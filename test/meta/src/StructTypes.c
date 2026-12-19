@@ -1643,3 +1643,48 @@ void StructTypes_struct_member_type_not_a_type(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_remove_member_component_from_member_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {{ "x", ecs_id(ecs_f32_t) }}
+    });
+
+    ecs_entity_t y = ecs_entity(world, { .name = "y", .parent = t });
+    ecs_set(world, y, EcsMember, { .type = ecs_id(ecs_f32_t) });
+    ecs_remove(world, y, EcsMember);
+
+    const EcsStruct *st = ecs_get(world, t, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 1);
+    test_str(ecs_vec_first_t(&st->members, ecs_member_t)[0].name, "x");
+
+    ecs_fini(world);
+}
+
+void StructTypes_add_member_after_member_entity_deleted(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {{ "x", ecs_id(ecs_f32_t) }}
+    });
+
+    ecs_entity_t y = ecs_entity(world, { .name = "y", .parent = t });
+    ecs_set(world, y, EcsMember, { .type = ecs_id(ecs_f32_t) });
+    ecs_delete(world, y);
+
+    test_int(ecs_struct_add_member(world, t, &(ecs_member_t){
+        .name = "z", .type = ecs_id(ecs_f32_t)
+    }), 0);
+
+    const EcsStruct *st = ecs_get(world, t, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 2);
+    const ecs_member_t *members = ecs_vec_first_t(&st->members, ecs_member_t);
+    test_str(members[0].name, "x");
+    test_str(members[1].name, "z");
+    test_int(members[1].offset, 4);
+
+    ecs_fini(world);
+}

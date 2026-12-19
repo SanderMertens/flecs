@@ -469,6 +469,19 @@ static void flecs_set_member(ecs_iter_t *it) {
 
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
+        if (it->event == EcsOnRemove) { /* Don't keep deleted members */
+            ecs_entity_t e = it->entities[i], parent = ecs_get_parent(world, e);
+            EcsStruct *s = parent ? ecs_get_mut(world, parent, EcsStruct) : NULL;
+            ecs_member_t *m = s ? ecs_vec_first_t(&s->members, ecs_member_t) : NULL;
+            int32_t j, m_count = s ? ecs_vec_count(&s->members) : 0;
+            for (j = 0; j < m_count && m[j].member != e; j ++) { }
+            if (j < m_count) {
+                ecs_os_free(ECS_CONST_CAST(char*, m[j].name));
+                ecs_vec_remove_ordered_t(&s->members, ecs_member_t, j);
+            }
+            continue;
+        }
+
         flecs_set_member_from_component(world, it->entities[i], 
             &member[i], ranges ? &ranges[i] : NULL);
     }
@@ -868,7 +881,7 @@ void flecs_meta_struct_init(
 
     ecs_observer(world, {
         .query.terms[0] = { .id = ecs_id(EcsMember) },
-        .events = {EcsOnSet},
+        .events = {EcsOnSet, EcsOnRemove},
         .callback = flecs_set_member,
         .global_observer = true
     });

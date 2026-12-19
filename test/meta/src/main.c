@@ -203,6 +203,7 @@ void StructTypes_incomplete_member(void);
 void StructTypes_partial_type(void);
 void StructTypes_partial_type_custom_offset(void);
 void StructTypes_member_size_initialized_on_layout_error(void);
+void StructTypes_add_member_after_member_entity_deleted(void);
 void StructTypes_struct_w_short_notation(void);
 void StructTypes_value_range(void);
 void StructTypes_error_range(void);
@@ -2578,6 +2579,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "member_size_initialized_on_layout_error",
         StructTypes_member_size_initialized_on_layout_error
+    },
+    {
+        "add_member_after_member_entity_deleted",
+        StructTypes_add_member_after_member_entity_deleted
     },
     {
         "struct_w_short_notation",
@@ -8976,7 +8981,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        54,
+        55,
         StructTypes_testcases
     },
     {
