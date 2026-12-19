@@ -1665,8 +1665,15 @@ int flecs_script_template_eval_var(
         });
     }
 
-    if ((!ecs_struct_get_member(v->world, vars->type, node->name) &&
-        flecs_struct_has_derived(v->world, vars->type)) ||
+    const ecs_member_t *m = ecs_struct_get_member(
+        v->world, vars->type, node->name);
+    if ((!m || m->type != type) && flecs_script_invalid(v, node,
+        flecs_validate_redefine(v->world, vars->type)))
+    {
+        return -1;
+    }
+
+    if ((!m && flecs_struct_has_derived(v->world, vars->type)) ||
         ecs_struct_add_member(v->world, vars->type, &(ecs_member_t){
         .name = node->name,
         .type = var->value.type

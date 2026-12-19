@@ -10984,3 +10984,55 @@ void Template_redeclare_base_template_w_prop(void) {
 
     ecs_fini(world);
 }
+
+void Template_redefine_template_in_use_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .entity = s1, .code =
+        "template Outer {\n"
+        "  prop x: f32 = 1\n"
+        "}\n"
+        "e { Outer: {x: 5} }\n" }) == s1);
+
+    ecs_entity_t s2 = ecs_entity(world, { .name = "s2" });
+    ecs_log_set_level(-4);
+    ecs_script(world, { .entity = s2, .code =
+        "template Outer {\n"
+        "  prop x: f64 = 1\n"
+        "}\n" });
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "e") != 0);
+
+    ecs_fini(world);
+}
+
+void Template_redefine_template_in_use_by_other_script_same_size(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .entity = s1, .code =
+        "template Outer {\n"
+        "  prop x: f32 = 1\n"
+        "}\n"
+        "e { Outer: {x: 5} }\n" }) == s1);
+
+    ecs_entity_t s2 = ecs_entity(world, { .name = "s2" });
+    ecs_log_set_level(-4);
+    ecs_script(world, { .entity = s2, .code =
+        "template Outer {\n"
+        "  prop x: i32 = 1\n"
+        "}\n" });
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t outer = ecs_lookup(world, "Outer");
+    test_assert(outer != 0);
+    const ecs_member_t *m = ecs_struct_get_member(world, outer, "x");
+    test_assert(m != NULL);
+    test_uint(m->type, ecs_id(ecs_f32_t));
+
+    ecs_fini(world);
+}
