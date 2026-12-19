@@ -512,6 +512,8 @@ char* flecs_validate_delete(
     const char *reason = NULL;
     if (ecs_has_pair(world, entity, EcsOnDelete, EcsPanic)) {
         reason = "entity has the (OnDelete, Panic) trait";
+    } else if (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins) {
+        reason = "entity is builtin";
     }
 
     ecs_component_record_t *cr = flecs_components_get(

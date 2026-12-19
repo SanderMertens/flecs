@@ -4414,6 +4414,7 @@ char* flecs_validate_hooks(
     const ecs_type_info_t *ti,
     ecs_flags32_t illegal);
 
+FLECS_DBG_API
 char* flecs_validate_delete(
     const ecs_world_t *world,
     ecs_entity_t entity);
@@ -22122,6 +22123,8 @@ char* flecs_validate_delete(
     const char *reason = NULL;
     if (ecs_has_pair(world, entity, EcsOnDelete, EcsPanic)) {
         reason = "entity has the (OnDelete, Panic) trait";
+    } else if (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins) {
+        reason = "entity is builtin";
     }
 
     ecs_component_record_t *cr = flecs_components_get(

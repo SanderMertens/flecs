@@ -751,6 +751,7 @@ void Rest_get_component_invalid_pair(void);
 void Rest_put_component_invalid_id_0(void);
 void Rest_toggle_invalid_id_0(void);
 void Rest_put_entity_while_world_readonly(void);
+void Rest_delete_entity_builtin(void);
 void Rest_script_interpolated_query_unresolved_identifier(void);
 
 // Testsuite 'Metrics'
@@ -3695,6 +3696,10 @@ bake_test_case Rest_testcases[] = {
         Rest_put_entity_while_world_readonly
     },
     {
+        "delete_entity_builtin",
+        Rest_delete_entity_builtin
+    },
+    {
         "script_interpolated_query_unresolved_identifier",
         Rest_script_interpolated_query_unresolved_identifier
     }
@@ -4234,7 +4239,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        193,
+        194,
         Rest_testcases
     },
     {

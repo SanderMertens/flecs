@@ -1526,6 +1526,7 @@ void Delete_clear_w_on_remove_removing_other(void);
 void Delete_clear_w_on_remove_removing_other_w_stage(void);
 void Delete_delete_w_on_remove_hook_removing_other(void);
 void Delete_delete_w_on_remove_hook_removing_other_w_stage(void);
+void Delete_validate_delete_builtin(void);
 
 // Testsuite 'OnDelete'
 void OnDelete_flags(void);
@@ -9976,6 +9977,10 @@ bake_test_case Delete_testcases[] = {
     {
         "delete_w_on_remove_hook_removing_other_w_stage",
         Delete_delete_w_on_remove_hook_removing_other_w_stage
+    },
+    {
+        "validate_delete_builtin",
+        Delete_validate_delete_builtin
     }
 };
 
@@ -19976,7 +19981,7 @@ static bake_test_suite suites[] = {
         "Delete",
         Delete_setup,
         NULL,
-        39,
+        40,
         Delete_testcases
     },
     {
