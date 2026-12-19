@@ -1377,13 +1377,6 @@ void ecs_delete(
             flecs_on_delete(world, ecs_pair(EcsWildcard, entity), 0, true, true);
         }
 
-        /* Entity is still in use by a query */
-        ecs_assert((world->flags & EcsWorldQuit) || 
-                !flecs_component_is_delete_locked(world, entity), 
-            ECS_INVALID_OPERATION, 
-            "cannot delete '%s' as it is still in use by queries",
-                flecs_errstr(ecs_id_str(world, entity)));
-
         table = r->table;
 
         if (table) { /* NULL if entity got cleaned up as result of cycle */
@@ -1407,6 +1400,13 @@ void ecs_delete(
             }
         }
         
+        /* Entity is still in use by a query */
+        ecs_assert((world->flags & EcsWorldQuit) || 
+                !flecs_component_is_delete_locked(world, entity), 
+            ECS_INVALID_OPERATION, 
+            "cannot delete '%s' as it is still in use by queries",
+                flecs_errstr(ecs_id_str(world, entity)));
+
         flecs_entities_remove(world, entity);
 
         flecs_journal_end();

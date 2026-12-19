@@ -523,7 +523,8 @@
                 "5",
                 "6",
                 "order_by_up_non_fragmenting_parent",
-                "or_flag_cache_init_error"
+                "or_flag_cache_init_error",
+                "query_entity_as_own_term"
             ]
         }, {
             "id": "Basic",

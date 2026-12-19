@@ -1676,6 +1676,8 @@ void OnDelete_delete_builtin_any(void);
 void OnDelete_delete_target_w_cached_up_query(void);
 void OnDelete_delete_with_panic_component_and_user(void);
 void OnDelete_delete_with_panic_target_and_user(void);
+void OnDelete_delete_query_entity_w_self_as_term(void);
+void OnDelete_delete_parent_of_query_entity_w_self_as_term(void);
 
 // Testsuite 'Set'
 void Set_set_empty(void);
@@ -10579,6 +10581,14 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_with_panic_target_and_user",
         OnDelete_delete_with_panic_target_and_user
+    },
+    {
+        "delete_query_entity_w_self_as_term",
+        OnDelete_delete_query_entity_w_self_as_term
+    },
+    {
+        "delete_parent_of_query_entity_w_self_as_term",
+        OnDelete_delete_parent_of_query_entity_w_self_as_term
     }
 };
 
@@ -20023,7 +20033,7 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        141,
+        143,
         OnDelete_testcases
     },
     {
