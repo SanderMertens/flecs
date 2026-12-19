@@ -161,52 +161,6 @@ static void flecs_spawner_transpose_depth(
     }
 }
 
-#ifdef FLECS_DEBUG
-static bool flecs_tree_spawner_is_empty(
-    const EcsTreeSpawner *ts)
-{
-    int32_t i;
-    for (i = 0; i < FLECS_TREE_SPAWNER_DEPTH_CACHE_SIZE; i ++) {
-        if (ecs_vec_count(&ts->data[i].children)) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent)
-{
-    if (world->flags & EcsWorldFini) {
-        return;
-    }
-
-    ecs_record_t *r = flecs_entities_get(world, parent);
-    if (!r || !r->table || !(r->table->flags & EcsTableIsPrefab)) {
-        return;
-    }
-
-    ecs_entity_t cur = parent;
-    while (cur) {
-        r = flecs_entities_get(world, cur);
-        if (!r || !r->table) {
-            break;
-        }
-
-        const EcsTreeSpawner *ts = ecs_get(world, cur, EcsTreeSpawner);
-        if (ts != NULL && !flecs_tree_spawner_is_empty(ts)) {
-            char *path = ecs_get_path(world, cur);
-            ecs_abort(ECS_INVALID_OPERATION,
-                "cannot change children of prefab '%s' after it has been "
-                "instantiated", path);
-        }
-
-        cur = ecs_get_parent(world, cur);
-    }
-}
-#endif
 
 EcsTreeSpawner* flecs_prefab_spawner_build(
     ecs_world_t *world,
@@ -434,17 +388,5 @@ void flecs_tree_spawner_fini(
         ecs_os_zeromem(ts);
     }
 }
-
-#else
-
-#ifdef FLECS_DEBUG
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent)
-{
-    (void)world;
-    (void)parent;
-}
-#endif
 
 #endif

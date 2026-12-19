@@ -9730,3 +9730,31 @@ void NonFragmentingChildOf_delete_parent_w_mixed_children_w_childof_grandchild_c
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_validate_children_of_instantiated_prefab(void) {
+    ecs_world_t* world = ecs_mini();
+
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_insert(world, ecs_value(EcsParent, {prefab}));
+    ecs_new_w_pair(world, EcsIsA, prefab);
+
+    char *err = flecs_validate_children(world, prefab);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_validate_children_of_instantiated_prefab_child(void) {
+    ecs_world_t* world = ecs_mini();
+
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t child = ecs_insert(world, ecs_value(EcsParent, {prefab}));
+    ecs_new_w_pair(world, EcsIsA, prefab);
+
+    char *err = flecs_validate_children(world, child);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}

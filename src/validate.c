@@ -507,6 +507,28 @@ char* flecs_validate_set(
     return NULL;
 }
 
+char* flecs_validate_children(
+    const ecs_world_t *world,
+    ecs_entity_t parent)
+{
+    world = ecs_get_world(world);
+    if ((world->flags & EcsWorldFini) ||
+        !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
+    {
+        return NULL;
+    }
+
+    for (ecs_entity_t p = parent; p; p = ecs_get_parent(world, p)) {
+        const EcsTreeSpawner *ts = ecs_get(world, p, EcsTreeSpawner);
+        if (ts && ecs_vec_count(&ts->data[0].children)) {
+            return flecs_invalid(world, "cannot change children of prefab "
+                "'%I' after it has been instantiated", p);
+        }
+    }
+
+    return NULL;
+}
+
 char* flecs_validate_delete(
     const ecs_world_t *world,
     ecs_entity_t entity)

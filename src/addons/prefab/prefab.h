@@ -23,14 +23,6 @@ ecs_entity_t flecs_get_prefab_instance_child(
     ecs_entity_t entity,
     ecs_entity_t prefab_child);
 
-#ifdef FLECS_DEBUG
-void flecs_tree_spawner_assert_not_instantiated(
-    ecs_world_t *world,
-    ecs_entity_t parent);
-#else
-#define flecs_tree_spawner_assert_not_instantiated(world, parent)
-#endif
-
 /* Called during bootstrap to register spawner entities with the world. */
 void flecs_bootstrap_prefab(
     ecs_world_t *world);

@@ -1217,7 +1217,9 @@
                 "cached_childof_term_match_new_parent_table",
                 "cached_childof_term_delete_parent_table",
                 "delete_parent_w_childof_grandchild_cleanup_order",
-                "delete_parent_w_mixed_children_w_childof_grandchild_cleanup_order"
+                "delete_parent_w_mixed_children_w_childof_grandchild_cleanup_order",
+                "validate_children_of_instantiated_prefab",
+                "validate_children_of_instantiated_prefab_child"
             ]
         }, {
             "id": "Hierarchies",

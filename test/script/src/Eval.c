@@ -28434,6 +28434,19 @@ void Eval_template_child_w_relationship_tag(void) {
     ecs_fini(world);
 }
 
+void Eval_redefine_instantiated_prefab_w_child(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "prefab Base { {} }\n"
+        "s : Base {}\n"
+        "prefab Base { {} }\n", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
 void Eval_redeclare_struct_after_failed_managed_script(void) {
     ecs_world_t *world = ecs_init();
 

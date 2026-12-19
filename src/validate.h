@@ -72,6 +72,11 @@ char* flecs_validate_hooks(
     ecs_flags32_t illegal);
 
 FLECS_DBG_API
+char* flecs_validate_children(
+    const ecs_world_t *world,
+    ecs_entity_t parent);
+
+FLECS_DBG_API
 char* flecs_validate_delete(
     const ecs_world_t *world,
     ecs_entity_t entity);
