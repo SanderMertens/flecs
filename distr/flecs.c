@@ -30856,7 +30856,7 @@ static void flecs_rest_append_component_memory(
     (void)storage_bytes;
 
 #ifdef FLECS_STATS
-    if (!ecs_id(ecs_component_index_memory_t)) {
+    if (!ecs_id(FlecsStats) || !ecs_is_alive(world, ecs_id(FlecsStats))) {
         return;
     }
 
@@ -31102,7 +31102,7 @@ static void flecs_rest_append_query_memory(
     (void)reply;
 
 #ifdef FLECS_STATS
-    if (!ecs_id(ecs_query_memory_t)) {
+    if (!ecs_id(FlecsStats) || !ecs_is_alive(world, ecs_id(FlecsStats))) {
         return;
     }
 
@@ -31305,7 +31305,7 @@ static void flecs_rest_reply_table_append_memory(
     (void)table;
 
 #ifdef FLECS_STATS
-    if (!ecs_id(ecs_table_memory_t) || !ecs_id(ecs_component_memory_t)) {
+    if (!ecs_id(FlecsStats) || !ecs_is_alive(world, ecs_id(FlecsStats))) {
         return;
     }
 
