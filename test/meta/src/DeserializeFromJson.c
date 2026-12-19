@@ -9738,3 +9738,18 @@ void DeserializeFromJson_entity_vector_type_kind_w_rejected_kind_component(void)
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_world_from_json_ondelete_invalid_target_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+    ecs_add_id(world, ecs_new(world), tag);
+    ecs_entity(world, { .name = "Foo" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_world_from_json(world,
+        "{\"results\":[{\"name\":\"Tag\",\"pairs\":{\"flecs.core.OnDelete\":\"Foo\"}}]}", NULL) == NULL);
+    test_assert(!ecs_has_pair(world, tag, EcsOnDelete, EcsWildcard));
+
+    ecs_fini(world);
+}

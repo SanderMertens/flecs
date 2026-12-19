@@ -1017,6 +1017,7 @@ void DeserializeFromJson_world_from_json_type_kind_wo_kind_component(void);
 void DeserializeFromJson_entity_component_invalid_size_alignment(void);
 void DeserializeFromJson_entity_pair_target_unparsable(void);
 void DeserializeFromJson_entity_vector_type_kind_w_rejected_kind_component(void);
+void DeserializeFromJson_world_from_json_ondelete_invalid_target_in_use(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5803,6 +5804,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_vector_type_kind_w_rejected_kind_component",
         DeserializeFromJson_entity_vector_type_kind_w_rejected_kind_component
+    },
+    {
+        "world_from_json_ondelete_invalid_target_in_use",
+        DeserializeFromJson_world_from_json_ondelete_invalid_target_in_use
     }
 };
 
@@ -9077,7 +9082,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        258,
+        259,
         DeserializeFromJson_testcases
     },
     {

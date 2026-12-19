@@ -533,6 +533,9 @@ void Add_invalid_pair_w_0_obj(void);
 void Add_add_random_id(void);
 void Add_table_of_added_not_alive_id(void);
 void Add_table_of_added_not_alive_pair(void);
+void Add_validate_add_on_delete_invalid_target_to_component_in_use(void);
+void Add_validate_add_on_delete_target_invalid_target(void);
+void Add_validate_add_on_instantiate_invalid_target(void);
 void Add_validate_add_type_to_non_component(void);
 void Add_validate_set_member_w_type_not_alive(void);
 void Add_validate_set_type_kind_wo_kind_component(void);
@@ -6097,6 +6100,18 @@ bake_test_case Add_testcases[] = {
     {
         "table_of_added_not_alive_pair",
         Add_table_of_added_not_alive_pair
+    },
+    {
+        "validate_add_on_delete_invalid_target_to_component_in_use",
+        Add_validate_add_on_delete_invalid_target_to_component_in_use
+    },
+    {
+        "validate_add_on_delete_target_invalid_target",
+        Add_validate_add_on_delete_target_invalid_target
+    },
+    {
+        "validate_add_on_instantiate_invalid_target",
+        Add_validate_add_on_instantiate_invalid_target
     },
     {
         "validate_add_type_to_non_component",
@@ -19987,7 +20002,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        30,
+        33,
         Add_testcases
     },
     {
