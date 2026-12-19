@@ -2933,6 +2933,7 @@ char* flecs_validate_id(
     const ecs_world_t *world,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_add(
     const ecs_world_t *world,
     ecs_entity_t entity,

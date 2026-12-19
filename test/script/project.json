@@ -930,7 +930,8 @@
                 "pair_scope_isa_creates_cycle",
                 "struct_member_unit_not_alive",
                 "redeclare_base_struct_w_member",
-                "template_redefines_component_in_use"
+                "template_redefines_component_in_use",
+                "type_component_on_non_component"
             ]
         }, {
             "id": "Collection",

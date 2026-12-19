@@ -553,7 +553,8 @@
                 "invalid_pair_w_0_obj",
                 "add_random_id",
                 "table_of_added_not_alive_id",
-                "table_of_added_not_alive_pair"
+                "table_of_added_not_alive_pair",
+                "validate_add_type_to_non_component"
             ]
         }, {
             "id": "Remove",

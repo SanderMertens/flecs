@@ -1,5 +1,6 @@
 #include <core.h>
 #include <stdlib.h>
+#include "../../../src/private_api.h"
 
 void Add_component(void) {
     ecs_world_t *world = ecs_mini();
@@ -431,6 +432,18 @@ void Add_table_of_added_not_alive_pair(void) {
     test_assert(ecs_is_alive(world, 6000));
     test_assert(ecs_get_table(world, 6000) != NULL);
     test_int(ecs_get_type(world, 6000)->count, 0);
+
+    ecs_fini(world);
+}
+
+void Add_validate_add_type_to_non_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    char *err = flecs_validate_add(world, e, ecs_id(EcsType));
+    test_assert(err != NULL);
+    ecs_os_free(err);
 
     ecs_fini(world);
 }
