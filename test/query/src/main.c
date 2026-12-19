@@ -516,6 +516,7 @@ void Fuzzing_or_flag_cache_init_error(void);
 void Fuzzing_query_entity_as_own_term(void);
 void Fuzzing_target_trait_as_component_cached(void);
 void Fuzzing_cache_query_init_error_fini(void);
+void Fuzzing_self_ref_src_wildcard_pair(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -5182,6 +5183,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "cache_query_init_error_fini",
         Fuzzing_cache_query_init_error_fini
+    },
+    {
+        "self_ref_src_wildcard_pair",
+        Fuzzing_self_ref_src_wildcard_pair
     }
 };
 
@@ -15715,7 +15720,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        11,
+        12,
         Fuzzing_testcases,
         1,
         Fuzzing_params
