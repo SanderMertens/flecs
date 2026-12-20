@@ -2122,6 +2122,7 @@ void ChangeDetection_detect_w_not_cached_fixed_src_term(void);
 void ChangeDetection_detect_changes_w_order_by(void);
 void ChangeDetection_mark_dirty_w_optional_up_src_changed_during_iteration(void);
 void ChangeDetection_tag_field_not_written(void);
+void ChangeDetection_query_changed_no_matches_wo_detect_changes(void);
 void ChangeDetection_write_to_tag_w_component_does_not_change_other_query(void);
 void ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query(void);
 
@@ -11499,6 +11500,10 @@ bake_test_case ChangeDetection_testcases[] = {
         ChangeDetection_tag_field_not_written
     },
     {
+        "query_changed_no_matches_wo_detect_changes",
+        ChangeDetection_query_changed_no_matches_wo_detect_changes
+    },
+    {
         "write_to_tag_w_component_does_not_change_other_query",
         ChangeDetection_write_to_tag_w_component_does_not_change_other_query
     },
@@ -15764,7 +15769,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        82,
+        83,
         ChangeDetection_testcases
     },
     {

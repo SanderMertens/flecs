@@ -4205,3 +4205,30 @@ void ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query(void) {
 
     ecs_fini(world);
 }
+
+void ChangeDetection_query_changed_no_matches_wo_detect_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Rel);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { ecs_id(Position), .inout = EcsIn },
+            { ecs_pair(Rel, EcsWildcard) }
+        },
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    test_bool(true, ecs_query_changed(q));
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) { }
+    }
+    test_bool(false, ecs_query_changed(q));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

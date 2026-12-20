@@ -33,7 +33,13 @@ void flecs_query_cache_iter_init(
         qit->group = NULL;
     }
 
-    cache->prev_match_count = cache->match_count;
+    /* Only change detection and sorting read prev_match_count. Don't write it
+     * otherwise, so the query can be iterated from multiple threads. */
+    if (cache->order_by_callback ||
+        (impl->pub.flags & EcsQueryHasChangeDetection))
+    {
+        cache->prev_match_count = cache->match_count;
+    }
 }
 
 /* Find next match in cache. This function is called for non-trivial caches and
