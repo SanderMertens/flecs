@@ -2089,6 +2089,23 @@ void Pairs_get_target_from_base_w_pair_on_instance(void) {
     ecs_fini(world);
 }
 
+void Pairs_get_target_from_base_w_override_on_instance(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_pair(world, base, rel, tgt);
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    test_assert(ecs_owns_pair(world, inst, rel, tgt));
+
+    test_assert(ecs_get_target(world, inst, rel, 0) == tgt);
+    test_assert(ecs_get_target(world, inst, rel, 1) == 0);
+
+    ecs_fini(world);
+}
+
 void Pairs_get_childof_target_from_base(void) {
     ecs_world_t *world = ecs_mini();
 
