@@ -2049,9 +2049,10 @@ static flecs_script_run_status_t flecs_ir_exec(
             ecs_assert(frame->kind == op->a, ECS_INTERNAL_ERROR, NULL);
             if (frame->kind == EcsIrFrameEntity) {
                 vm->last_entity = frame->u.entity.eval;
+                res = flecs_script_eval_entity_leave(v, &frame->u.entity);
+            } else {
+                flecs_ir_frame_leave(vm, frame);
             }
-
-            flecs_ir_frame_leave(vm, frame);
             vm->frame_count --;
             break;
         }

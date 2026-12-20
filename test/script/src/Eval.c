@@ -28626,3 +28626,24 @@ void Eval_template_instantiates_itself_in_anonymous_child_eval_twice(void) {
     ecs_script_free(script);
     ecs_fini(world);
 }
+
+void Eval_enum_w_constant_named_as_enum(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "enum Big { Big }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
+void Eval_enum_used_by_child_in_own_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "enum Big { Child { Big } }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

@@ -91,7 +91,7 @@ int flecs_script_eval_entity_enter_w_name(
     const char *name,
     flecs_script_entity_state_t *state);
 
-void flecs_script_eval_entity_leave(
+int flecs_script_eval_entity_leave(
     ecs_script_eval_visitor_t *v,
     flecs_script_entity_state_t *state);
 
