@@ -28939,13 +28939,6 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
     EcsParent *old = ecs_field(it, EcsParent, 0);
     EcsParent *new = ecs_field(it, EcsParent, 1);
 
-    EcsIdentifier *names = NULL;
-    if (it->table->flags & EcsTableHasName) {
-        names = ecs_table_get_pair(
-            world, it->table, EcsIdentifier, EcsName, it->offset);
-        ecs_assert(names != NULL, ECS_INTERNAL_ERROR, NULL);
-    }
-
     int32_t i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t e = it->entities[i];
@@ -28998,9 +28991,10 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
         flecs_add_non_fragmenting_child_w_records(
             world, new_parent, e, cr_parent, r);
 
-        if (names) {
-            flecs_on_reparent_update_name(
-                world, e, &names[i], old_parent, cr_parent);
+        if (r->table->flags & EcsTableHasName) {
+            flecs_on_reparent_update_name(world, e, ecs_table_get_pair(
+                world, r->table, EcsIdentifier, EcsName,
+                    ECS_RECORD_TO_ROW(r->row)), old_parent, cr_parent);
         }
 
         /* Write new parent value to component storage before ecs_add_id, as

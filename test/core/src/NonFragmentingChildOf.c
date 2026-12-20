@@ -3304,6 +3304,30 @@ void NonFragmentingChildOf_lookup_after_reparent(void) {
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_lookup_after_reparent_second_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent_a = ecs_entity(world, { .name = "parent_a" });
+    ecs_entity_t parent_b = ecs_entity(world, { .name = "parent_b" });
+
+    ecs_entity_t child_1 = ecs_new(world);
+    ecs_set(world, child_1, EcsParent, { parent_a });
+    ecs_set_name(world, child_1, "child_1");
+
+    ecs_entity_t child_2 = ecs_new(world);
+    ecs_set(world, child_2, EcsParent, { parent_a });
+    ecs_set_name(world, child_2, "child_2");
+
+    ecs_set(world, child_2, EcsParent, { parent_b });
+
+    test_assert(ecs_lookup(world, "parent_a.child_1") == child_1);
+    test_assert(ecs_lookup(world, "parent_a.child_2") == 0);
+    test_assert(ecs_lookup(world, "parent_b.child_1") == 0);
+    test_assert(ecs_lookup(world, "parent_b.child_2") == child_2);
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_lookup_after_remove_parent(void) {
     ecs_world_t *world = ecs_mini();
 
