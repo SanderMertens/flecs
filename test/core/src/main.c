@@ -3734,6 +3734,7 @@ void Commands_set_sparse_in_on_remove_during_clear(void);
 void Commands_set_dont_fragment_in_on_remove_during_remove(void);
 void Commands_ensure_in_on_remove_during_clear(void);
 void Commands_set_dont_fragment_in_on_remove_during_clear(void);
+void Commands_set_from_multiple_stages_in_threads(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18626,6 +18627,10 @@ bake_test_case Commands_testcases[] = {
     {
         "set_dont_fragment_in_on_remove_during_clear",
         Commands_set_dont_fragment_in_on_remove_during_clear
+    },
+    {
+        "set_from_multiple_stages_in_threads",
+        Commands_set_from_multiple_stages_in_threads
     }
 };
 
@@ -19826,7 +19831,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        213,
+        214,
         Commands_testcases
     },
     {

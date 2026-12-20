@@ -6536,3 +6536,61 @@ void Commands_set_dont_fragment_in_on_remove_during_clear(void) {
 
     ecs_fini(world);
 }
+
+#define SET_STAGE_COUNT (4)
+#define SET_ENTITY_COUNT (1000)
+
+static ecs_world_t *set_stages_world;
+static ecs_entity_t set_stages_entities[SET_STAGE_COUNT][SET_ENTITY_COUNT];
+static ecs_entity_t set_stages_position;
+
+static void* set_from_stage_thread(void *arg) {
+    int32_t s = (int32_t)(intptr_t)arg, i;
+    ecs_world_t *stage = ecs_get_stage(set_stages_world, s);
+    for (i = 0; i < SET_ENTITY_COUNT; i ++) {
+        ecs_set_id(stage, set_stages_entities[s][i], set_stages_position,
+            sizeof(Position), &(Position){ s, i });
+    }
+    return NULL;
+}
+
+void Commands_set_from_multiple_stages_in_threads(void) {
+    ecs_world_t *world = set_stages_world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    set_stages_position = ecs_id(Position);
+
+    int32_t s, i;
+    for (s = 0; s < SET_STAGE_COUNT; s ++) {
+        for (i = 0; i < SET_ENTITY_COUNT; i ++) {
+            set_stages_entities[s][i] = ecs_new(world);
+        }
+    }
+
+    ecs_set_stage_count(world, SET_STAGE_COUNT);
+
+    ecs_readonly_begin(world, true);
+    ecs_os_thread_t threads[SET_STAGE_COUNT];
+    for (s = 0; s < SET_STAGE_COUNT; s ++) {
+        threads[s] = ecs_os_thread_new(set_from_stage_thread, (void*)(intptr_t)s);
+    }
+    for (s = 0; s < SET_STAGE_COUNT; s ++) {
+        ecs_os_thread_join(threads[s]);
+    }
+    ecs_readonly_end(world);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_id(Position));
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(Position));
+
+    for (s = 0; s < SET_STAGE_COUNT; s ++) {
+        for (i = 0; i < SET_ENTITY_COUNT; i ++) {
+            const Position *p = ecs_get(world, set_stages_entities[s][i], Position);
+            test_assert(p != NULL);
+            test_int(p->x, s);
+            test_int(p->y, i);
+        }
+    }
+
+    ecs_fini(world);
+}
