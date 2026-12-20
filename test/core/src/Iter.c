@@ -3224,3 +3224,67 @@ void Iter_set_var_to_wildcard_matches_all_values(void) {
 
     ecs_fini(world);
 }
+
+void Iter_page_iter_w_limit_no_this(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {30, 40}));
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Position($x)" });
+    test_assert(q != NULL);
+
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_t pit = ecs_page_iter(&it, 0, 1);
+
+    test_bool(true, ecs_page_next(&pit));
+    test_int(pit.count, 0);
+    ecs_entity_t x = ecs_iter_get_var(&pit, x_var);
+    test_assert(x == e1 || x == e2);
+    test_bool(false, ecs_page_next(&pit));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Iter_page_iter_w_offset_no_this(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {30, 40}));
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Position($x)" });
+    test_assert(q != NULL);
+
+    int32_t x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_entity_t first = 0;
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        first = ecs_iter_get_var(&it, x_var);
+        ecs_iter_fini(&it);
+    }
+    test_assert(first == e1 || first == e2);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_t pit = ecs_page_iter(&it, 1, 0);
+
+    test_bool(true, ecs_page_next(&pit));
+    test_int(pit.count, 0);
+    test_uint(ecs_iter_get_var(&pit, x_var), first == e1 ? e2 : e1);
+    test_bool(false, ecs_page_next(&pit));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
