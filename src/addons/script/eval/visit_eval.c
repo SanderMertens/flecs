@@ -1256,25 +1256,31 @@ int flecs_script_eval_entity_enter(
     return result;
 }
 
-void flecs_script_eval_entity_leave(
+int flecs_script_eval_entity_leave(
     ecs_script_eval_visitor_t *v,
     flecs_script_entity_state_t *state)
 {
     ecs_script_entity_t *node = state->node;
+    int result = 0;
 
     v->template_entity = state->prev_template_entity;
     v->is_with_scope = state->prev_is_with_scope;
     v->force = state->prev_force;
 
-    if (state->eval_kind) {
-        if (!node->kind_w_expr) {
-            if (ecs_get_type_info(v->world, state->eval_kind) != NULL) {
-                ecs_modified_id(v->world, state->eval, state->eval_kind);
-            }
+    if (state->eval_kind && !node->kind_w_expr) {
+        /* The scope of a new type can put the type in use before the type is
+         * registered, which is validated at entity enter. */
+        if (node->is_type && !ecs_has(v->world, state->eval, EcsType)) {
+            result = flecs_script_invalid(v, node,
+                flecs_validate_redefine(v->world, state->eval));
+        }
+        if (!result && ecs_get_type_info(v->world, state->eval_kind) != NULL) {
+            ecs_modified_id(v->world, state->eval, state->eval_kind);
         }
     }
 
     v->entity = state->prev_entity;
+    return result;
 }
 
 ecs_entity_t flecs_script_get_src(
@@ -3263,9 +3269,9 @@ static int flecs_script_step_entity(
     }
 
     r->last_entity = frame->state.entity.eval;
-    flecs_script_eval_entity_leave(&r->v, &frame->state.entity);
+    int result = flecs_script_eval_entity_leave(&r->v, &frame->state.entity);
     flecs_script_frame_pop(r);
-    return 0;
+    return result;
 }
 
 static int flecs_script_control_enter(
