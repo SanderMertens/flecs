@@ -385,7 +385,12 @@ void ecs_stage_shrink(
     ecs_stage_t *stage)
 {
     for (ecs_commands_t *cmd = &stage->cmd_root; cmd; cmd = cmd->next) {
+        if (!ecs_vec_count(&cmd->queue)) {
+            /* Entries only batch commands that are still in the queue */
+            flecs_sparse_clear(&cmd->entries);
+        }
         flecs_sparse_shrink(&cmd->entries);
+        flecs_stack_shrink(&cmd->stack);
         ecs_vec_reclaim_t(&stage->allocator, &cmd->queue, ecs_cmd_t);
     }
 }

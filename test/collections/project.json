@@ -139,6 +139,13 @@
                 "set_size_elem_count_out_of_range",
                 "set_count_w_type_info_size_overflow"
             ]
+        }, {
+            "id": "Stack",
+            "setup": true,
+            "testcases": [
+                "shrink_frees_unused_pages",
+                "shrink_keeps_page_in_use"
+            ]
         }]
     }
 }

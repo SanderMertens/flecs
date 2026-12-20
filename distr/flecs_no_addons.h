@@ -2429,6 +2429,14 @@ FLECS_DBG_API
 void flecs_stack_fini(
     ecs_stack_t *stack);
 
+/** Free the pages of a stack allocator that are not in use.
+ *
+ * @param stack The stack allocator to shrink.
+ */
+FLECS_DBG_API
+void flecs_stack_shrink(
+    ecs_stack_t *stack);
+
 /** Allocate memory from the stack.
  *
  * An allocation that may exceed FLECS_STACK_PAGE_SIZE must be paired with a
