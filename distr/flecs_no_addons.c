@@ -7679,6 +7679,7 @@ ecs_entity_t ecs_new_w_table(
     ecs_check(table != NULL, ECS_INVALID_PARAMETER, NULL);
 
     ecs_stage_t *stage = flecs_stage_from_world(&world);
+    flecs_check_writable(world, "call new_w_table()");
     ecs_entity_t entity = flecs_new_id(world);
     ecs_record_t *r = flecs_entities_get(world, entity);
     ecs_flags32_t flags = table->flags & EcsTableAddEdgeFlags;
@@ -20967,6 +20968,7 @@ int32_t ecs_delete_empty_tables(
     const ecs_delete_empty_tables_desc_t *desc)
 {
     flecs_poly_assert(world, ecs_world_t);
+    flecs_assert_writable(world, "call delete_empty_tables()");
 
     ecs_os_perf_trace_push("flecs.delete_empty_tables");
 
