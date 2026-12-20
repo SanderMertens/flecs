@@ -834,6 +834,11 @@ void Alerts_init_no_this_error_keeps_existing_entity(void);
 void Alerts_instance_w_non_alert_parent(void);
 void Alerts_alert_component_wo_severity(void);
 
+// Testsuite 'EntityRanges'
+void EntityRanges_make_alive_recycled_id_w_generation(void);
+void EntityRanges_make_alive_delete_recycled_id(void);
+void EntityRanges_new_from_range_recycled_id_made_alive(void);
+
 bake_test_case Doc_testcases[] = {
     {
         "get_set_name",
@@ -3995,6 +4000,21 @@ bake_test_case Alerts_testcases[] = {
     }
 };
 
+bake_test_case EntityRanges_testcases[] = {
+    {
+        "make_alive_recycled_id_w_generation",
+        EntityRanges_make_alive_recycled_id_w_generation
+    },
+    {
+        "make_alive_delete_recycled_id",
+        EntityRanges_make_alive_delete_recycled_id
+    },
+    {
+        "new_from_range_recycled_id_made_alive",
+        EntityRanges_new_from_range_recycled_id_made_alive
+    }
+};
+
 const char* MultiThread_worker_kind_param[] = {"thread", "task"};
 bake_test_param MultiThread_params[] = {
     {"worker_kind", (char**)MultiThread_worker_kind_param, 2}
@@ -4170,9 +4190,16 @@ static bake_test_suite suites[] = {
         NULL,
         40,
         Alerts_testcases
+    },
+    {
+        "EntityRanges",
+        NULL,
+        NULL,
+        3,
+        EntityRanges_testcases
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("addons", argc, argv, suites, 23);
+    return bake_test_run("addons", argc, argv, suites, 24);
 }

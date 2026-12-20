@@ -24999,8 +24999,24 @@ void flecs_entity_ranges_on_ensure(
     }
 
     ecs_entity_range_t *range = flecs_entity_index_find_range(index, id);
-    if (range) {
-        range->cur = id > range->cur ? id : range->cur;
+    if (!range) {
+        return;
+    }
+
+    if (id > range->cur) {
+        range->cur = id;
+        return;
+    }
+
+    /* Id was issued by the inactive range before. Remove it from the range's
+     * recycled ids, so it isn't reissued while it is alive. */
+    uint64_t *ids = ecs_vec_first_t(&range->recycled, uint64_t);
+    int32_t i = ecs_vec_count(&range->recycled);
+    while (i --) {
+        if ((uint32_t)ids[i] == id) {
+            ecs_vec_remove_ordered_t(&range->recycled, uint64_t, i);
+            break;
+        }
     }
 }
 
@@ -25199,13 +25215,14 @@ ecs_entity_t ecs_new_from_range(
     if (r == index->active_range) {
         e = flecs_entity_index_new_id(index);
     } else if (ecs_vec_count(&r->recycled)) {
+        /* Ensure removes the id from the range's recycled ids */
         e = ecs_vec_last_t(&r->recycled, uint64_t)[0];
-        ecs_vec_remove_last(&r->recycled);
         flecs_entity_index_ensure(index, e);
     } else {
         ecs_assert(r->cur < (r->max ? r->max : UINT32_MAX),
             ECS_OUT_OF_RANGE, NULL);
-        e = ++ r->cur;
+        /* Ensure updates the range's cursor */
+        e = r->cur + 1;
         ecs_assert(!flecs_entity_index_exists(index, e), ECS_INVALID_OPERATION,
             "new entity %u id already in use (likely due to overlapping "
                 "ranges)", (uint32_t)e);
