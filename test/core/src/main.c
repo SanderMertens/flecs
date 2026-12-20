@@ -2790,6 +2790,7 @@ void Observer_on_add_up_isa_removes_from_base(void);
 void Observer_on_add_up_isa_removes_from_base_propagate(void);
 void Observer_on_add_up_isa_adds_to_base_propagate(void);
 void Observer_yield_existing_deletes_other_observer(void);
+void Observer_on_remove_up_delete_grandparent_nonfragmenting(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -2929,6 +2930,8 @@ void Monitor_childof_not_delete(void);
 void Monitor_childof_not_delete_nonfragmenting(void);
 void Monitor_childof_component_not_nonfragmenting(void);
 void Monitor_monitor_adds_to_entity_from_entity_init(void);
+void Monitor_childof_wildcard_delete_nonfragmenting(void);
+void Monitor_up_delete_grandparent_nonfragmenting(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -14923,6 +14926,10 @@ bake_test_case Observer_testcases[] = {
     {
         "yield_existing_deletes_other_observer",
         Observer_yield_existing_deletes_other_observer
+    },
+    {
+        "on_remove_up_delete_grandparent_nonfragmenting",
+        Observer_on_remove_up_delete_grandparent_nonfragmenting
     }
 };
 
@@ -15450,6 +15457,14 @@ bake_test_case Monitor_testcases[] = {
     {
         "monitor_adds_to_entity_from_entity_init",
         Monitor_monitor_adds_to_entity_from_entity_init
+    },
+    {
+        "childof_wildcard_delete_nonfragmenting",
+        Monitor_childof_wildcard_delete_nonfragmenting
+    },
+    {
+        "up_delete_grandparent_nonfragmenting",
+        Monitor_up_delete_grandparent_nonfragmenting
     }
 };
 
@@ -19759,7 +19774,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        444,
+        445,
         Observer_testcases
     },
     {
@@ -19794,7 +19809,7 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        45,
+        47,
         Monitor_testcases
     },
     {

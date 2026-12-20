@@ -13557,10 +13557,11 @@ void flecs_emit_lifecycle(
  * for newly reachable ids (after adding a relationship) and propagating events
  * downwards. Both capabilities are not just useful in application logic, but
  * are also an important building block for keeping query caches in sync. */
-void flecs_emit(
+static void flecs_emit_w_evtx(
     ecs_world_t *world,
     ecs_world_t *stage,
-    ecs_event_desc_t *desc)
+    ecs_event_desc_t *desc,
+    int32_t evtx)
 {
     flecs_poly_assert(world, ecs_world_t);
     ecs_check(desc != NULL, ECS_INVALID_PARAMETER, NULL);
@@ -13595,13 +13596,6 @@ void flecs_emit(
         /* If no count is provided, forward event for all entities in table */
         count = ecs_table_count(table) - offset;
     }
-
-    /* The world event id is used to determine if an observer has already been
-     * triggered for an event. Observers for multiple components are split up
-     * into multiple observers for a single component, and this counter is used
-     * to make sure a multi observer only triggers once, even if multiple of its
-     * single-component observers trigger. */
-    int32_t evtx = ++world->event_id;
 
     ecs_id_t ids_cache = 0;
     ecs_size_t sizes_cache = 0;
@@ -13729,7 +13723,10 @@ repeat_event:
                 if (parent && flecs_entities_is_alive(world, parent)) {
                     pair = ecs_childof(parent);
                     pdesc.offset = desc->offset + p;
-                    flecs_emit(world, stage, &pdesc);
+                    /* Share event id with the original event so that
+                     * multi observers that match both the ChildOf pair and
+                     * another id of the event are only invoked once. */
+                    flecs_emit_w_evtx(world, stage, &pdesc, evtx);
                 }
             }
         }
@@ -13924,6 +13921,19 @@ error:
     }
 
     return;
+}
+
+void flecs_emit(
+    ecs_world_t *world,
+    ecs_world_t *stage,
+    ecs_event_desc_t *desc)
+{
+    /* The world event id is used to determine if an observer has already been
+     * triggered for an event. Observers for multiple components are split up
+     * into multiple observers for a single component, and this counter is used
+     * to make sure a multi observer only triggers once, even if multiple of its
+     * single-component observers trigger. */
+    flecs_emit_w_evtx(world, stage, desc, ++world->event_id);
 }
 
 void ecs_emit(

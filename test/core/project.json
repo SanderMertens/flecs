@@ -2856,7 +2856,8 @@
                 "on_add_up_isa_removes_from_base",
                 "on_add_up_isa_removes_from_base_propagate",
                 "on_add_up_isa_adds_to_base_propagate",
-                "yield_existing_deletes_other_observer"
+                "yield_existing_deletes_other_observer",
+                "on_remove_up_delete_grandparent_nonfragmenting"
             ]
         }, {
             "id": "ObserverOnSet",
@@ -3005,7 +3006,9 @@
                 "childof_not_delete",
                 "childof_not_delete_nonfragmenting",
                 "childof_component_not_nonfragmenting",
-                "monitor_adds_to_entity_from_entity_init"
+                "monitor_adds_to_entity_from_entity_init",
+                "childof_wildcard_delete_nonfragmenting",
+                "up_delete_grandparent_nonfragmenting"
             ]
         }, {
             "id": "Prefab",
