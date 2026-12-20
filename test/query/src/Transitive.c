@@ -5569,3 +5569,78 @@ void Transitive_this_src_tgt_var_skip_value_pair(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Transitive_written_src_tgt_var_reflexive_no_rel(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTransitive);
+    ecs_add_id(world, Rel, EcsReflexive);
+    ECS_TAG(world, Tgt);
+
+    ecs_new_w(world, Tag);
+    ecs_entity_t e2 = ecs_new_w(world, Tag);
+    ecs_add_pair(world, e2, Rel, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tag($this), Rel($this, $x)",
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    int32_t x = ecs_query_find_var(q, "x");
+    test_assert(x != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, e2), ecs_field_id(&it, 1));
+    test_uint(e2, ecs_iter_get_var(&it, x));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 1));
+    test_uint(Tgt, ecs_iter_get_var(&it, x));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Transitive_unknown_src_tgt_wildcard_first_or(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTransitive);
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t e1 = ecs_new_w(world, Tag);
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Rel($this, *) || Tag($this)",
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 0));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(Tag, ecs_field_id(&it, 0));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

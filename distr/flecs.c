@@ -87192,17 +87192,6 @@ int flecs_query_compile_term(
         op.kind = EcsQueryAll; /* Uses Any (_) component record */
     }
 
-    /* If this is a transitive term and both the target and source are unknown,
-     * find the targets for the relationship first. This clusters together 
-     * tables for the same target, which allows for more efficient usage of the
-     * traversal caches. */
-    if (term->flags_ & EcsTermTransitive && src_is_var && second_is_var) {
-        if (!src_written && !second_written) {
-            flecs_query_insert_unconstrained_transitive(
-                query, &op, ctx, cond_write);
-        }
-    }
-
     /* Check if this term has variables that have been conditionally written,
      * like variables written by an optional term. */
     if (ctx->cond_written) {
@@ -87225,6 +87214,17 @@ int flecs_query_compile_term(
         flecs_query_begin_block(EcsQueryOptional, ctx);
     } else if (first_or) {
         flecs_query_begin_block_or(&op, term, ctx);
+    }
+
+    /* If this is a transitive term and both the target and source are unknown,
+     * find the targets for the relationship first. This clusters together 
+     * tables for the same target, which allows for more efficient usage of the
+     * traversal caches. */
+    if (term->flags_ & EcsTermTransitive && src_is_var && second_is_var) {
+        if (!src_written && !second_written) {
+            flecs_query_insert_unconstrained_transitive(
+                query, &op, ctx, cond_write);
+        }
     }
 
     op.match_flags = term->flags_;
@@ -91837,8 +91837,10 @@ static bool flecs_query_trav_fixed_src_up_unknown_second(
     if (!redo) {
         flecs_query_get_trav_up_cache(ctx, &trav_ctx->cache, trav, table);
         trav_ctx->index = 0;
-        if (op->match_flags & EcsTermReflexive) {
-            trav_ctx->yield_reflexive = true;
+        /* Like when src is unknown, only sources with the relationship match */
+        trav_ctx->yield_reflexive = (op->match_flags & EcsTermReflexive) &&
+            ecs_vec_count(&trav_ctx->cache.entities);
+        if (trav_ctx->yield_reflexive) {
             trav_ctx->index = range.offset;
             trav_ctx->offset = range.offset;
             trav_ctx->count = range.count ? range.count : ecs_table_count(table);
