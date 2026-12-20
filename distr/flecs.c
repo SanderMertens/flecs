@@ -101217,6 +101217,13 @@ ecs_entity_t flecs_script_new_entity(
         return 0;
     }
 
+    if (parent && ecs_get_depth(v->world, parent, EcsChildOf) >=
+        FLECS_DAG_DEPTH_MAX)
+    {
+        flecs_script_eval_error(v, NULL, "hierarchy exceeds maximum depth");
+        return 0;
+    }
+
     ecs_entity_desc_t desc = {0};
     if (non_fragmenting_parent) {
         desc.id = ecs_new_w_parent(v->world, parent, name);

@@ -1944,6 +1944,7 @@ void Template_redeclare_base_template_w_prop(void);
 void Template_redefine_template_in_use_by_other_script(void);
 void Template_redefine_template_in_use_by_other_script_same_size(void);
 void Template_template_adds_singleton_pair_to_instance(void);
+void Template_template_instantiates_itself_exceeds_hierarchy_depth(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13172,6 +13173,10 @@ bake_test_case Template_testcases[] = {
     {
         "template_adds_singleton_pair_to_instance",
         Template_template_adds_singleton_pair_to_instance
+    },
+    {
+        "template_instantiates_itself_exceeds_hierarchy_depth",
+        Template_template_instantiates_itself_exceeds_hierarchy_depth
     }
 };
 
@@ -27351,7 +27356,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        237,
+        238,
         Template_testcases,
         1,
         Template_params
