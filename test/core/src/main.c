@@ -1169,6 +1169,8 @@ void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void
 void NonFragmentingChildOf_id_creates_cycle_parent(void);
 void NonFragmentingChildOf_cached_childof_term_match_new_parent_table(void);
 void NonFragmentingChildOf_cached_childof_term_delete_parent_table(void);
+void NonFragmentingChildOf_delete_parent_w_childof_grandchild_cleanup_order(void);
+void NonFragmentingChildOf_delete_parent_w_mixed_children_w_childof_grandchild_cleanup_order(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -8553,6 +8555,14 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "cached_childof_term_delete_parent_table",
         NonFragmentingChildOf_cached_childof_term_delete_parent_table
+    },
+    {
+        "delete_parent_w_childof_grandchild_cleanup_order",
+        NonFragmentingChildOf_delete_parent_w_childof_grandchild_cleanup_order
+    },
+    {
+        "delete_parent_w_mixed_children_w_childof_grandchild_cleanup_order",
+        NonFragmentingChildOf_delete_parent_w_mixed_children_w_childof_grandchild_cleanup_order
     }
 };
 
@@ -19697,7 +19707,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        350,
+        352,
         NonFragmentingChildOf_testcases
     },
     {
