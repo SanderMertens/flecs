@@ -1346,6 +1346,7 @@ void OrderedChildren_get_ordered_children_from_prefab_instance_nested_children(v
 void OrderedChildren_prefab_w_nested_ordered_children(void);
 void OrderedChildren_prefab_w_nested_ordered_children_2(void);
 void OrderedChildren_prefab_get_target_after_reorder(void);
+void OrderedChildren_prefab_get_target_reorder_before_instantiate(void);
 void OrderedChildren_recreate_named_child(void);
 void OrderedChildren_lookup_after_move_to_root(void);
 void OrderedChildren_lookup_after_clear(void);
@@ -9276,6 +9277,10 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "prefab_get_target_after_reorder",
         OrderedChildren_prefab_get_target_after_reorder
+    },
+    {
+        "prefab_get_target_reorder_before_instantiate",
+        OrderedChildren_prefab_get_target_reorder_before_instantiate
     },
     {
         "recreate_named_child",
@@ -19856,7 +19861,7 @@ static bake_test_suite suites[] = {
         "OrderedChildren",
         NULL,
         NULL,
-        59,
+        60,
         OrderedChildren_testcases
     },
     {
