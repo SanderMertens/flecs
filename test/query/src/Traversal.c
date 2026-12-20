@@ -14381,3 +14381,71 @@ void Traversal_up_pair_tgt_var_skip_value_pair(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+typedef struct {
+    ecs_world_t *stage;
+    ecs_query_t *q;
+    int32_t count;
+} up_from_stage_ctx_t;
+
+static
+void* up_from_stage_thread(
+    void *arg)
+{
+    up_from_stage_ctx_t *ctx = arg;
+    for (int r = 0; r < 100; r ++) {
+        ecs_iter_t it = ecs_query_iter(ctx->stage, ctx->q);
+        while (ecs_query_next(&it)) {
+            ctx->count += it.count;
+        }
+    }
+    return NULL;
+}
+
+void Traversal_up_childof_from_multiple_stages(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Mass);
+
+    for (int p = 0; p < 64; p ++) {
+        ecs_entity_t gp = ecs_new(world);
+        ecs_set(world, gp, Mass, {(float)p});
+        ecs_entity_t parent = ecs_new_w_pair(world, EcsChildOf, gp);
+        for (int c = 0; c < 8; c ++) {
+            ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+            ecs_set(world, child, Position, {(float)c, 0});
+        }
+    }
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { .id = ecs_id(Position) },
+            { .id = ecs_id(Mass), .src.id = EcsUp, .trav = EcsChildOf }
+        },
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    up_from_stage_ctx_t ctx[4] = {{0}};
+    ecs_os_thread_t threads[4];
+
+    ecs_set_stage_count(world, 4);
+    ecs_readonly_begin(world, true);
+    for (int i = 0; i < 4; i ++) {
+        ctx[i].stage = ecs_get_stage(world, i);
+        ctx[i].q = q;
+        threads[i] = ecs_os_thread_new(up_from_stage_thread, &ctx[i]);
+    }
+    for (int i = 0; i < 4; i ++) {
+        ecs_os_thread_join(threads[i]);
+    }
+    ecs_readonly_end(world);
+
+    for (int i = 0; i < 4; i ++) {
+        test_int(ctx[i].count, 100 * 64 * 8);
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

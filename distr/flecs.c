@@ -37090,7 +37090,7 @@ bool flecs_ref_is_written(
 ecs_allocator_t* flecs_query_get_allocator(
     const ecs_iter_t *it)
 {
-    ecs_world_t *world = it->world;
+    ecs_world_t *world = it->stage;
     if (flecs_poly_is(world, ecs_world_t)) {
         return &world->allocator;
     } else {

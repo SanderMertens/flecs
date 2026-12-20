@@ -1802,6 +1802,7 @@ void Traversal_this_written_up_cycle(void);
 void Traversal_this_written_up_cycle_w_match(void);
 void Traversal_up_trav_and_isa_same_table(void);
 void Traversal_up_pair_tgt_var_skip_value_pair(void);
+void Traversal_up_childof_from_multiple_stages(void);
 
 // Testsuite 'Cascade'
 void Cascade_parent_cascade(void);
@@ -10222,6 +10223,10 @@ bake_test_case Traversal_testcases[] = {
     {
         "up_pair_tgt_var_skip_value_pair",
         Traversal_up_pair_tgt_var_skip_value_pair
+    },
+    {
+        "up_childof_from_multiple_stages",
+        Traversal_up_childof_from_multiple_stages
     }
 };
 
@@ -15691,7 +15696,7 @@ static bake_test_suite suites[] = {
         "Traversal",
         Traversal_setup,
         NULL,
-        191,
+        192,
         Traversal_testcases,
         1,
         Traversal_params
