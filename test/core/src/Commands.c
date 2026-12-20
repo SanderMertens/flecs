@@ -6594,3 +6594,84 @@ void Commands_set_from_multiple_stages_in_threads(void) {
 
     ecs_fini(world);
 }
+
+void Commands_defer_set_pair_w_deleted_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+
+    ecs_frame_begin(world, 1);
+
+    ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
+
+    ecs_delete(stage_1, tgt);
+    ecs_set_pair(stage_1, e, Position, tgt, {10, 20});
+
+    ecs_merge(stage_1);
+
+    ecs_frame_end(world);
+
+    test_assert(!ecs_is_alive(world, tgt));
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has_pair(world, e, ecs_id(Position), tgt));
+
+    ecs_fini(world);
+}
+
+void Commands_defer_ensure_pair_w_deleted_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+
+    ecs_frame_begin(world, 1);
+
+    ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
+
+    ecs_delete(stage_1, tgt);
+    Position *p = ecs_ensure_pair(stage_1, e, Position, tgt);
+    test_assert(p != NULL);
+    p->x = 10;
+    p->y = 20;
+
+    ecs_merge(stage_1);
+
+    ecs_frame_end(world);
+
+    test_assert(!ecs_is_alive(world, tgt));
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has_pair(world, e, ecs_id(Position), tgt));
+
+    ecs_fini(world);
+}
+
+void Commands_defer_set_pair_w_deleted_target_delete_policy(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_pair(world, ecs_id(Position), EcsOnDeleteTarget, EcsDelete);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t tgt = ecs_new(world);
+
+    ecs_frame_begin(world, 1);
+
+    ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
+
+    ecs_delete(stage_1, tgt);
+    ecs_set_pair(stage_1, e, Position, tgt, {10, 20});
+
+    ecs_merge(stage_1);
+
+    ecs_frame_end(world);
+
+    test_assert(!ecs_is_alive(world, tgt));
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}

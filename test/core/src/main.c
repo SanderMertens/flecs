@@ -3750,6 +3750,9 @@ void Commands_set_dont_fragment_in_on_remove_during_remove(void);
 void Commands_ensure_in_on_remove_during_clear(void);
 void Commands_set_dont_fragment_in_on_remove_during_clear(void);
 void Commands_set_from_multiple_stages_in_threads(void);
+void Commands_defer_set_pair_w_deleted_target(void);
+void Commands_defer_ensure_pair_w_deleted_target(void);
+void Commands_defer_set_pair_w_deleted_target_delete_policy(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18706,6 +18709,18 @@ bake_test_case Commands_testcases[] = {
     {
         "set_from_multiple_stages_in_threads",
         Commands_set_from_multiple_stages_in_threads
+    },
+    {
+        "defer_set_pair_w_deleted_target",
+        Commands_defer_set_pair_w_deleted_target
+    },
+    {
+        "defer_ensure_pair_w_deleted_target",
+        Commands_defer_ensure_pair_w_deleted_target
+    },
+    {
+        "defer_set_pair_w_deleted_target_delete_policy",
+        Commands_defer_set_pair_w_deleted_target_delete_policy
     }
 };
 
@@ -19906,7 +19921,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        214,
+        217,
         Commands_testcases
     },
     {
