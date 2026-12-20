@@ -28675,3 +28675,26 @@ void Eval_template_on_existing_entity_to_str_after_failed_script(void) {
 
     ecs_fini(world);
 }
+
+void Eval_function_in_builtin_scope_fails_type_check(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "fn flecs.core.A() { 1 }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
+void Eval_function_in_builtin_parent_scope_fails_type_check(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "flecs { core { fn A() { 1 } } }", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "flecs.core.A") == 0);
+
+    ecs_fini(world);
+}
