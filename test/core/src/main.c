@@ -818,6 +818,8 @@ void Sparse_dont_fragment_exclusive_remove_stale_tgt(void);
 void Sparse_field_at_no_data_field(void);
 void Sparse_instantiate_parent_child_w_inherited(void);
 void Sparse_add_remove_in_stage_w_hooks(void);
+void Sparse_shrink_after_delete_high_id(void);
+void Sparse_set_after_shrink_w_removed(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_convert_storage_childof_observer(void);
@@ -7175,6 +7177,14 @@ bake_test_case Sparse_testcases[] = {
     {
         "add_remove_in_stage_w_hooks",
         Sparse_add_remove_in_stage_w_hooks
+    },
+    {
+        "shrink_after_delete_high_id",
+        Sparse_shrink_after_delete_high_id
+    },
+    {
+        "set_after_shrink_w_removed",
+        Sparse_set_after_shrink_w_removed
     }
 };
 
@@ -19793,7 +19803,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        260,
+        262,
         Sparse_testcases,
         1,
         Sparse_params

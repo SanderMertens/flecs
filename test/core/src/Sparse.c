@@ -8409,3 +8409,75 @@ void Sparse_add_remove_in_stage_w_hooks(void) {
 
     test_int(position_ctor_invoked, position_dtor_invoked);
 }
+
+void Sparse_shrink_after_delete_high_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    if (!fragment) ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e2 = 100000;
+    ecs_make_alive(world, e2);
+    ecs_set(world, e2, Position, {30, 40});
+    ecs_delete(world, e2);
+
+    ecs_shrink(world);
+
+    ecs_sparse_t *sparse = flecs_component_get_sparse(
+        flecs_components_get(world, ecs_id(Position)));
+    test_assert(sparse != NULL);
+    test_assert(ecs_vec_count(&sparse->pages) <= FLECS_SPARSE_PAGE(e1) + 1);
+
+    const Position *p = ecs_get(world, e1, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Sparse_set_after_shrink_w_removed(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    if (!fragment) ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {30, 40}));
+    ecs_entity_t e3 = ecs_insert(world, ecs_value(Position, {50, 60}));
+    ecs_remove(world, e2, Position);
+
+    ecs_shrink(world);
+
+    ecs_set(world, e2, Position, {70, 80});
+    ecs_entity_t e4 = ecs_insert(world, ecs_value(Position, {90, 100}));
+
+    const Position *p = ecs_get(world, e1, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    p = ecs_get(world, e2, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 70);
+    test_int(p->y, 80);
+
+    p = ecs_get(world, e3, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 50);
+    test_int(p->y, 60);
+
+    p = ecs_get(world, e4, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 90);
+    test_int(p->y, 100);
+
+    test_int(ecs_count(world, Position), 4);
+
+    ecs_fini(world);
+}

@@ -354,6 +354,34 @@ void Sparse_recreate_pages_after_shrink(void) {
     flecs_sparse_free(sp);
 }
 
+void Sparse_ensure_removed_after_shrink(void) {
+    ecs_sparse_t *sp = flecs_sparse_new(NULL, NULL, int);
+
+    flecs_sparse_ensure_t(sp, int, 1, NULL)[0] = 10;
+    flecs_sparse_ensure_t(sp, int, 2, NULL)[0] = 20;
+    flecs_sparse_ensure_t(sp, int, 3, NULL)[0] = 30;
+    flecs_sparse_remove_t(sp, int, 2);
+
+    flecs_sparse_shrink(sp);
+
+    bool is_new = true;
+    flecs_sparse_ensure_t(sp, int, 2, &is_new)[0] = 40;
+    test_bool(is_new, true);
+    flecs_sparse_ensure_t(sp, int, 4, &is_new)[0] = 50;
+    test_bool(is_new, true);
+
+    test_int(flecs_sparse_count(sp), 4);
+    const uint64_t *ids = flecs_sparse_ids(sp);
+    bool found[5] = {0};
+    for (int i = 0; i < 4; i ++) {
+        test_assert(ids[i] >= 1 && ids[i] <= 4);
+        test_assert(!found[ids[i]]);
+        found[ids[i]] = true;
+    }
+
+    flecs_sparse_free(sp);
+}
+
 void Sparse_create_low_page_after_high(void) {
     ecs_sparse_t *sp = flecs_sparse_new(NULL, NULL, int);
 
