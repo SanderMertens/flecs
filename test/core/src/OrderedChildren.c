@@ -1648,6 +1648,37 @@ void OrderedChildren_prefab_get_target_after_reorder(void) {
     ecs_get_target(world, i, pc1, 0);
 }
 
+void OrderedChildren_prefab_get_target_reorder_before_instantiate(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_id(world, p, EcsOrderedChildren);
+
+    ecs_entity_t pc1 = ecs_entity(world, { .name = "pc1", .parent = p });
+    ecs_entity_t pc2 = ecs_entity(world, { .name = "pc2", .parent = p });
+    ecs_entity_t pc3 = ecs_entity(world, { .name = "pc3", .parent = p });
+
+    ecs_entity_t children[] = {pc3, pc1, pc2};
+    ecs_set_child_order(world, p, children, 3);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+
+    ecs_entity_t ic1 = ecs_lookup_child(world, i, "pc1");
+    ecs_entity_t ic2 = ecs_lookup_child(world, i, "pc2");
+    ecs_entity_t ic3 = ecs_lookup_child(world, i, "pc3");
+    test_assert(ic1 != 0);
+    test_assert(ic2 != 0);
+    test_assert(ic3 != 0);
+
+    test_assert(ecs_get_target(world, i, pc1, 0) == ic1);
+    test_assert(ecs_get_target(world, i, pc2, 0) == ic2);
+    test_assert(ecs_get_target(world, i, pc3, 0) == ic3);
+
+    ecs_fini(world);
+}
+
 void OrderedChildren_recreate_named_child(void) {
     ecs_world_t *world = ecs_mini();
 

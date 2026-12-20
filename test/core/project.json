@@ -1384,6 +1384,7 @@
                 "prefab_w_nested_ordered_children",
                 "prefab_w_nested_ordered_children_2",
                 "prefab_get_target_after_reorder",
+                "prefab_get_target_reorder_before_instantiate",
                 "recreate_named_child",
                 "lookup_after_move_to_root",
                 "lookup_after_clear",
