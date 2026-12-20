@@ -94,7 +94,9 @@
                 "pair_match_value_pair",
                 "wildcard_pair_match_value_pair",
                 "toggle_id_is_valid",
-                "toggle_id_w_not_alive_entity_is_valid"
+                "toggle_id_w_not_alive_entity_is_valid",
+                "in_use_from_stage",
+                "get_flags_from_stage"
             ]
         }, {
             "id": "Entity",
@@ -1397,7 +1399,8 @@
                 "add_ordered_children_after_prefab_w_children",
                 "defer_reparent_then_remove_childof",
                 "defer_set_parent_after_remove_parent_order",
-                "defer_set_parent_after_add_childof_order"
+                "defer_set_parent_after_add_childof_order",
+                "set_child_order_from_stage"
             ]
         }, {
             "id": "Has",

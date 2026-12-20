@@ -10685,10 +10685,11 @@ void ecs_set_child_order(
     ecs_check(children != NULL || !child_count, ECS_INVALID_PARAMETER, 
         "children array passed to set_child_order() cannot be not-NULL if "
         "child_count is 0");
-    ecs_check(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION, 
-        "cannot call set_child_order() while in multithreaded mode");
 
     flecs_stage_from_world(&world);
+
+    ecs_check(!(world->flags & EcsWorldMultiThreaded), ECS_INVALID_OPERATION, 
+        "cannot call set_child_order() while in multithreaded mode");
 
     flecs_check_exclusive_world_access_write(world);
 
@@ -12858,7 +12859,8 @@ ecs_flags32_t ecs_id_get_flags(
     const ecs_world_t *world,
     ecs_id_t id)
 {
-    ecs_component_record_t *cr = flecs_components_get(world, id);
+    ecs_component_record_t *cr = flecs_components_get(
+        ecs_get_world(world), id);
     if (cr) {
         return cr->flags;
     } else {
@@ -13038,7 +13040,8 @@ bool ecs_id_in_use(
     const ecs_world_t *world,
     ecs_id_t id)
 {
-    ecs_component_record_t *cr = flecs_components_get(world, id);
+    ecs_component_record_t *cr = flecs_components_get(
+        ecs_get_world(world), id);
     if (!cr) {
         return false;
     }

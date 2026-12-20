@@ -663,3 +663,34 @@ void Id_toggle_id_w_not_alive_entity_is_valid(void) {
 
     ecs_fini(world);
 }
+
+void Id_in_use_from_stage(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_world_t *stage = ecs_stage_new(world);
+    test_bool(ecs_id_in_use(stage, ecs_id(Position)), false);
+
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_bool(ecs_id_in_use(stage, ecs_id(Position)), true);
+
+    ecs_stage_free(stage);
+    ecs_fini(world);
+}
+
+void Id_get_flags_from_stage(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new_w_id(world, EcsExclusive);
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_add_pair(world, ecs_new(world), rel, tgt);
+
+    ecs_world_t *stage = ecs_stage_new(world);
+    ecs_flags32_t flags = ecs_id_get_flags(stage, ecs_pair(rel, tgt));
+    test_assert(flags & EcsIdExclusive);
+    test_uint(flags, ecs_id_get_flags(world, ecs_pair(rel, tgt)));
+
+    ecs_stage_free(stage);
+    ecs_fini(world);
+}
