@@ -799,7 +799,8 @@
                 "toggle_enable_builtin_entity_not_disabled",
                 "get_component_invalid_pair",
                 "put_component_invalid_id_0",
-                "toggle_invalid_id_0"
+                "toggle_invalid_id_0",
+                "put_entity_while_world_readonly"
             ]
         }, {
             "id": "Metrics",

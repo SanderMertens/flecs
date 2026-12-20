@@ -5982,6 +5982,32 @@ void Rest_toggle_invalid_id_0(void) {
     ecs_fini(world);
 }
 
+void Rest_put_entity_while_world_readonly(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_log_set_level(-4);
+
+    ecs_readonly_begin(world, false);
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(-1, ecs_http_server_request(srv, "PUT",
+        "/entity/Foo", NULL, &reply));
+    ecs_readonly_end(world);
+
+    test_int(reply.code, 403);
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_str(reply_str, "{\"error\":\"world is readonly\"}");
+    ecs_os_free(reply_str);
+
+    test_assert(ecs_lookup(world, "Foo") == 0);
+
+    ecs_rest_server_fini(srv);
+
+    ecs_fini(world);
+}
+
 static ecs_script_future_t *rest_async_futures[2];
 static int32_t rest_async_count = 0;
 static int32_t rest_async_cancelled = 0;
