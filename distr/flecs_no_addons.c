@@ -8335,7 +8335,7 @@ void ecs_remove_id(
     ecs_id_t component)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_check_valid(flecs_validate_args(world, entity, component, true));
+    flecs_check_valid(flecs_validate_remove(world, entity, component));
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
@@ -29239,10 +29239,10 @@ void flecs_ordered_children_clear(
     ecs_assert(cr->flags & EcsIdOrderedChildren, ECS_INTERNAL_ERROR, NULL);
 
     if (!(cr->flags & EcsIdMarkedForDelete)) {
-        ecs_assert(!cr->pair->non_fragmenting_child_count,
-            ECS_UNSUPPORTED,
-            "cannot remove OrderedChildren trait from parent that has "
-            "children which use the Parent component");
+        if (cr->pair->non_fragmenting_child_count) {
+            /* Children with the Parent component are stored in the vector */
+            return;
+        }
 
         ecs_vec_clear(&cr->pair->ordered_children);
     }

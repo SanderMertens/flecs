@@ -1163,6 +1163,34 @@ void NonFragmentingChildOf_remove_ordered_children_trait_w_deleted_children_reve
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_clear_parent_w_ordered_children_trait(void) {
+    ecs_world_t *world = ecs_mini();
+    
+    ecs_entity_t parent = ecs_new(world);
+    ecs_add_id(world, parent, EcsOrderedChildren);
+
+    ecs_entity_t child = ecs_new(world);
+    ecs_set(world, child, EcsParent, { parent } );
+
+    ecs_clear(world, parent);
+
+    test_assert(!ecs_has_id(world, parent, EcsOrderedChildren));
+    test_assert(ecs_get_parent(world, child) == parent);
+
+    {
+        const ecs_entities_t children = ecs_get_ordered_children(world, parent);
+        test_int(children.count, 1);
+        test_int(children.ids[0], child);
+    }
+
+    ecs_delete(world, parent);
+
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_get_parent(void) {
     ecs_world_t *world = ecs_mini();
 

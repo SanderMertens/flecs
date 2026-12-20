@@ -1435,7 +1435,7 @@ void ecs_remove_id(
     ecs_id_t component)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_check_valid(flecs_validate_args(world, entity, component, true));
+    flecs_check_valid(flecs_validate_remove(world, entity, component));
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);

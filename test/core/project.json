@@ -902,6 +902,7 @@
                 "remove_ordered_children_trait_w_deleted_child",
                 "remove_ordered_children_trait_w_deleted_children",
                 "remove_ordered_children_trait_w_deleted_children_reverse",
+                "clear_parent_w_ordered_children_trait",
                 "get_parent",
                 "get_parent_2",
                 "get_parent_3",
