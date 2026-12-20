@@ -895,6 +895,11 @@
                 "make_alive_delete_recycled_id",
                 "new_from_range_recycled_id_made_alive"
             ]
+        }, {
+            "id": "Prefab",
+            "testcases": [
+                "set_parent_prefab_w_parent_child"
+            ]
         }]
     }
 }

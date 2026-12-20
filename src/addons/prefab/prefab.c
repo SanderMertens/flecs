@@ -51,7 +51,7 @@ static void flecs_on_add_prefab(ecs_iter_t *it) {
         ecs_iter_t cit = ecs_children(world, p);
         while (ecs_children_next(&cit)) {
             for (int32_t j = 0; j < cit.count; j ++) {
-                ecs_add_id(world, cit.entities[j], EcsPrefab);
+                ecs_add_id(it->stage, cit.entities[j], EcsPrefab);
             }
         }
     }

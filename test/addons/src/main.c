@@ -839,6 +839,9 @@ void EntityRanges_make_alive_recycled_id_w_generation(void);
 void EntityRanges_make_alive_delete_recycled_id(void);
 void EntityRanges_new_from_range_recycled_id_made_alive(void);
 
+// Testsuite 'Prefab'
+void Prefab_set_parent_prefab_w_parent_child(void);
+
 bake_test_case Doc_testcases[] = {
     {
         "get_set_name",
@@ -4015,6 +4018,13 @@ bake_test_case EntityRanges_testcases[] = {
     }
 };
 
+bake_test_case Prefab_testcases[] = {
+    {
+        "set_parent_prefab_w_parent_child",
+        Prefab_set_parent_prefab_w_parent_child
+    }
+};
+
 const char* MultiThread_worker_kind_param[] = {"thread", "task"};
 bake_test_param MultiThread_params[] = {
     {"worker_kind", (char**)MultiThread_worker_kind_param, 2}
@@ -4197,9 +4207,16 @@ static bake_test_suite suites[] = {
         NULL,
         3,
         EntityRanges_testcases
+    },
+    {
+        "Prefab",
+        NULL,
+        NULL,
+        1,
+        Prefab_testcases
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("addons", argc, argv, suites, 24);
+    return bake_test_run("addons", argc, argv, suites, 25);
 }
