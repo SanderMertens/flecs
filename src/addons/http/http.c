@@ -953,7 +953,8 @@ static int http_accept_connections(
         ecs_vec_set_count_t(NULL, &ids, uint64_t, count);
         struct pollfd *fd = ecs_vec_first_t(&fds, struct pollfd);
         uint64_t *id = ecs_vec_first_t(&ids, uint64_t);
-        fd[0] = (struct pollfd){ .fd = srv->sock, .events = POLLIN };
+        fd[0] = (struct pollfd){ .fd = srv->sock,
+            .events = count > srv->max_connections ? 0 : POLLIN };
         for (i = 1; i < count; i ++) {
             ecs_http_connection_impl_t *conn = flecs_sparse_get_dense_t(
                 &srv->connections, ecs_http_connection_impl_t, i);
@@ -1244,6 +1245,8 @@ ecs_http_server_t* ecs_http_server_init(
 
     srv->recv_timeout = desc->recv_timeout > 0 ? desc->recv_timeout : 5.0;
     srv->cache_timeout = desc->cache_timeout;
+    srv->max_connections = desc->max_connections > 0 ?
+        desc->max_connections : ECS_HTTP_CONNECTION_MAX;
     srv->cache_purge_timeout = desc->cache_purge_timeout;
 
     if (!ECS_EQZERO(srv->cache_timeout) && 

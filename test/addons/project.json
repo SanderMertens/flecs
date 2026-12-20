@@ -602,7 +602,8 @@
                 "unread_reply_closed_after_deadline",
                 "stop_closes_connection_with_pending_request",
                 "unread_reply_does_not_exhaust_send_queue",
-                "fini_in_request"
+                "fini_in_request",
+                "max_connections"
             ]
         }, {
             "id": "Rest",

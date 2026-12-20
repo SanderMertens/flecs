@@ -141,6 +141,7 @@ typedef struct {
     double cache_timeout;             /**< Cache invalidation timeout (0 disables caching). */
     double cache_purge_timeout;       /**< Cache purge timeout (for purging cache entries). */
     double recv_timeout;
+    int32_t max_connections;          /**< Max number of concurrent connections (default 64). */
 } ecs_http_server_desc_t;
 
 /** Create a server.
