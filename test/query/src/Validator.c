@@ -2392,6 +2392,24 @@ void Validator_validate_not_childof_any_expr(void) {
     ecs_fini(world); 
 }
 
+void Validator_validate_not_childof_var_expr(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!ChildOf($this, $$x)"
+    });
+
+    test_assert(q != NULL);
+    test_int(q->term_count, 1);
+    test_uint(q->terms[0].id, ecs_pair(EcsChildOf, EcsWildcard));
+    test_int(q->terms[0].oper, EcsNot);
+    test_assert(q->terms[0].second.id & EcsIsVariable);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world); 
+}
+
 void Validator_validate_w_inherited_id(void) {
     ecs_world_t *world = ecs_mini();
 
