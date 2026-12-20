@@ -313,6 +313,7 @@ static void flecs_query_end_block_or(
     if (src_is_var) {
         ecs_var_id_t src_var = first->src.var;
         ctx->written |= (1llu << src_var);
+        ctx->cond_written &= ctx->ctrlflow->cond_written_or | ~(1llu << src_var);
 
         /* If src is a table variable, it is possible that this was resolved to
          * an entity variable in all of the OR terms. If this is the case, mark
