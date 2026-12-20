@@ -529,7 +529,7 @@ static const char* flecs_entity_from_json(
 
             uint64_t id_value = strtoull(token, NULL, 10);
             if (token[0] == '-' ||
-                id_value > (field == Version ? UINT16_MAX : UINT32_MAX))
+                id_value > (field == Version ? (ECS_GENERATION_MASK >> 32) : UINT32_MAX))
             {
                 ecs_parser_error(desc->name, expr, json - expr,
                     "invalid value for %s", fields[field]);

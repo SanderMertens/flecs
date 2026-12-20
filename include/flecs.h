@@ -3297,6 +3297,9 @@ void ecs_set_id(
  * If this operation returns true, it is safe to use the entity with
  * other operations.
  * 
+ * The generation of an entity ID is 24 bits and wraps around (see
+ * ecs_is_alive()).
+ * 
  * This operation should only be used if an application cannot be sure that an
  * entity is initialized with a valid value. In all other cases where an entity
  * was initialized with a valid value, but the application wants to check if the
@@ -3333,6 +3336,11 @@ bool ecs_is_valid(
  * ecs_is_alive(world, e1);             // false
  * @endcode
  * 
+ * The generation count is 24 bits, and wraps around after an ID has been
+ * recycled 16777216 times. After that, an ID that was deleted 16777216
+ * recycles ago is equal to the alive ID, and this operation returns true for
+ * it.
+ *
  * Unlike ecs_is_valid(), this operation will panic if the passed-in entity
  * ID is 0 or has an invalid bit pattern.
  *
