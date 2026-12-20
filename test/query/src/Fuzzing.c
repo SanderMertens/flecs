@@ -177,3 +177,31 @@ void Fuzzing_self_ref_src_wildcard_pair(void) {
     ecs_fini(world);
 }
 
+
+void Fuzzing_or_chain_multiple_match_predicates(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ecs_entity_t e1 = ecs_entity(world, { .name = "ent_1" });
+    ecs_add(world, e1, Foo);
+    ecs_entity(world, { .name = "ent_3" });
+    ecs_entity(world, { .name = "ent_6" });
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo || $this ~= \"_3\" || $this ~= \"nt_6\"",
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    bool found_e1 = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) found_e1 = true;
+        }
+    }
+    test_assert(found_e1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

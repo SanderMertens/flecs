@@ -517,6 +517,7 @@ void Fuzzing_query_entity_as_own_term(void);
 void Fuzzing_target_trait_as_component_cached(void);
 void Fuzzing_cache_query_init_error_fini(void);
 void Fuzzing_self_ref_src_wildcard_pair(void);
+void Fuzzing_or_chain_multiple_match_predicates(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -5189,6 +5190,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "self_ref_src_wildcard_pair",
         Fuzzing_self_ref_src_wildcard_pair
+    },
+    {
+        "or_chain_multiple_match_predicates",
+        Fuzzing_or_chain_multiple_match_predicates
     }
 };
 
@@ -15730,7 +15735,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        12,
+        13,
         Fuzzing_testcases,
         1,
         Fuzzing_params
