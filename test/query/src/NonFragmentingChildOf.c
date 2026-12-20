@@ -25356,3 +25356,32 @@ void NonFragmentingChildOf_optional_up_pair_tgt_var_skip_value_pair(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_optional_this_childof_wildcard_pair_child_field_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add(world, c, Bar);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "?Foo, (ChildOf, *), Bar",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c, it.entities[0]);
+    test_bool(false, ecs_field_is_set(&it, 0));
+    test_uint(ecs_childof(p), ecs_field_id(&it, 1));
+    test_uint(Bar, ecs_field_id(&it, 2));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

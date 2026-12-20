@@ -3099,7 +3099,8 @@
                 "up_parent_wo_value",
                 "childof_up_grandparent_wo_value",
                 "up_pair_tgt_var_skip_value_pair",
-                "optional_up_pair_tgt_var_skip_value_pair"
+                "optional_up_pair_tgt_var_skip_value_pair",
+                "optional_this_childof_wildcard_pair_child_field_id"
             ]
         }, {
             "id": "OrderBy",

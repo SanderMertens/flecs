@@ -235,7 +235,9 @@ next:
             return false;
         }
 
-        it->ids[field_index] = pair;
+        if (op->match_flags & EcsTermMatchAny) {
+            it->ids[field_index] = pair;
+        }
         return true;
     }
     case EcsQueryTreeIterNext:
