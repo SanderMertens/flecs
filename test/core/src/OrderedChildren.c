@@ -1977,3 +1977,21 @@ void OrderedChildren_defer_set_parent_after_add_childof_order(void) {
 
     ecs_fini(world);
 }
+
+void OrderedChildren_set_child_order_from_stage(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t a = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_entity_t b = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_entity_t order[] = { b, a };
+    ecs_set_child_order(ecs_get_stage(world, 0), parent, order, 2);
+
+    ecs_entities_t oc = ecs_get_ordered_children(world, parent);
+    test_int(oc.count, 2);
+    test_uint(oc.ids[0], b);
+    test_uint(oc.ids[1], a);
+
+    ecs_fini(world);
+}

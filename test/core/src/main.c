@@ -90,6 +90,8 @@ void Id_pair_match_value_pair(void);
 void Id_wildcard_pair_match_value_pair(void);
 void Id_toggle_id_is_valid(void);
 void Id_toggle_id_w_not_alive_entity_is_valid(void);
+void Id_in_use_from_stage(void);
+void Id_get_flags_from_stage(void);
 
 // Testsuite 'Entity'
 void Entity_init_id(void);
@@ -1360,6 +1362,7 @@ void OrderedChildren_add_ordered_children_after_prefab_w_children(void);
 void OrderedChildren_defer_reparent_then_remove_childof(void);
 void OrderedChildren_defer_set_parent_after_remove_parent_order(void);
 void OrderedChildren_defer_set_parent_after_add_childof_order(void);
+void OrderedChildren_set_child_order_from_stage(void);
 
 // Testsuite 'Has'
 void Has_1_of_1(void);
@@ -4335,6 +4338,14 @@ bake_test_case Id_testcases[] = {
     {
         "toggle_id_w_not_alive_entity_is_valid",
         Id_toggle_id_w_not_alive_entity_is_valid
+    },
+    {
+        "in_use_from_stage",
+        Id_in_use_from_stage
+    },
+    {
+        "get_flags_from_stage",
+        Id_get_flags_from_stage
     }
 };
 
@@ -9328,6 +9339,10 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "defer_set_parent_after_add_childof_order",
         OrderedChildren_defer_set_parent_after_add_childof_order
+    },
+    {
+        "set_child_order_from_stage",
+        OrderedChildren_set_child_order_from_stage
     }
 };
 
@@ -19729,7 +19744,7 @@ static bake_test_suite suites[] = {
         "Id",
         NULL,
         NULL,
-        81,
+        83,
         Id_testcases
     },
     {
@@ -19836,7 +19851,7 @@ static bake_test_suite suites[] = {
         "OrderedChildren",
         NULL,
         NULL,
-        58,
+        59,
         OrderedChildren_testcases
     },
     {

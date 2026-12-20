@@ -143,7 +143,8 @@ ecs_flags32_t ecs_id_get_flags(
     const ecs_world_t *world,
     ecs_id_t id)
 {
-    ecs_component_record_t *cr = flecs_components_get(world, id);
+    ecs_component_record_t *cr = flecs_components_get(
+        ecs_get_world(world), id);
     if (cr) {
         return cr->flags;
     } else {
@@ -323,7 +324,8 @@ bool ecs_id_in_use(
     const ecs_world_t *world,
     ecs_id_t id)
 {
-    ecs_component_record_t *cr = flecs_components_get(world, id);
+    ecs_component_record_t *cr = flecs_components_get(
+        ecs_get_world(world), id);
     if (!cr) {
         return false;
     }
