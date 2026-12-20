@@ -133748,6 +133748,10 @@ static int flecs_script_dep_node_impl(
     node->direct_input = 0;
     node->internal = 0;
     node->direct_internal = 0;
+    if (node->skip) {
+        return 0;
+    }
+
     int32_t scope_slot = ctx->scope ? ctx->scope->scope_slot : -1;
 
     switch(node->kind) {
@@ -133841,10 +133845,6 @@ static int flecs_script_dep_node_impl(
     case EcsAstProp:
     case EcsAstMut: {
         ecs_script_var_node_t *n = (ecs_script_var_node_t*)node;
-        if (node->skip) {
-            break;
-        }
-
         ecs_script_template_member_t *member;
         if (n->base_member) {
             ecs_assert(ctx->template != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -133877,10 +133877,6 @@ static int flecs_script_dep_node_impl(
     case EcsAstExportMut: {
         ecs_script_var_node_t *n = (ecs_script_var_node_t*)node;
         n->computed = 0;
-        if (node->skip) {
-            break;
-        }
-
         bool no_deps = ctx->no_deps;
         ctx->no_deps = no_deps || node->kind == EcsAstExportMut;
         int dep_result = flecs_script_dep_expr(ctx, n->expr, node);
