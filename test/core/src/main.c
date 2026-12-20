@@ -1349,6 +1349,8 @@ void OrderedChildren_clone_child_fini(void);
 void OrderedChildren_clone_child_w_parent_component_sibling_remove_parent(void);
 void OrderedChildren_add_ordered_children_after_prefab_w_children(void);
 void OrderedChildren_defer_reparent_then_remove_childof(void);
+void OrderedChildren_defer_set_parent_after_remove_parent_order(void);
+void OrderedChildren_defer_set_parent_after_add_childof_order(void);
 
 // Testsuite 'Has'
 void Has_1_of_1(void);
@@ -9232,6 +9234,14 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "defer_reparent_then_remove_childof",
         OrderedChildren_defer_reparent_then_remove_childof
+    },
+    {
+        "defer_set_parent_after_remove_parent_order",
+        OrderedChildren_defer_set_parent_after_remove_parent_order
+    },
+    {
+        "defer_set_parent_after_add_childof_order",
+        OrderedChildren_defer_set_parent_after_add_childof_order
     }
 };
 
@@ -19576,7 +19586,7 @@ static bake_test_suite suites[] = {
         "OrderedChildren",
         NULL,
         NULL,
-        56,
+        58,
         OrderedChildren_testcases
     },
     {

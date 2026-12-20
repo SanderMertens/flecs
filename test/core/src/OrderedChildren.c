@@ -1930,3 +1930,50 @@ void OrderedChildren_defer_reparent_then_remove_childof(void) {
 
     ecs_fini(world);
 }
+
+void OrderedChildren_defer_set_parent_after_remove_parent_order(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p1 = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t p2 = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t a = ecs_new(world);
+    ecs_set(world, a, EcsParent, { p1 });
+    ecs_entity_t b = ecs_new(world);
+    ecs_set(world, b, EcsParent, { p1 });
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_remove(stage, b, EcsParent);
+    ecs_set(stage, b, EcsParent, { p2 });
+    ecs_set(stage, a, EcsParent, { p2 });
+    ecs_merge(stage);
+
+    ecs_entities_t oc = ecs_get_ordered_children(world, p2);
+    test_int(oc.count, 2);
+    test_uint(oc.ids[0], b);
+    test_uint(oc.ids[1], a);
+
+    ecs_fini(world);
+}
+
+void OrderedChildren_defer_set_parent_after_add_childof_order(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p1 = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t p2 = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_entity_t a = ecs_new(world);
+    ecs_set(world, a, EcsParent, { p1 });
+    ecs_entity_t b = ecs_new(world);
+    ecs_set(world, b, EcsParent, { p1 });
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add_pair(stage, b, EcsChildOf, p2);
+    ecs_set(stage, a, EcsParent, { p2 });
+    ecs_merge(stage);
+
+    ecs_entities_t oc = ecs_get_ordered_children(world, p2);
+    test_int(oc.count, 2);
+    test_uint(oc.ids[0], b);
+    test_uint(oc.ids[1], a);
+
+    ecs_fini(world);
+}
