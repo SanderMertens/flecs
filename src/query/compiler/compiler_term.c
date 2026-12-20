@@ -283,8 +283,12 @@ static void flecs_query_end_block_or(
 
     ecs_query_op_t *ops = ecs_vec_first_t(ctx->ops, ecs_query_op_t);
     int32_t i, prev_or = ctx->cur->lbl_begin + 1;
+    ecs_write_flags_t written_all = ~0ull, written_term = 0;
     for (i = ctx->cur->lbl_begin + 1; i < end; i ++) {
+        written_term |= ops[i].written;
         if (ops[i].next == FlecsRuleOrMarker) {
+            written_all &= written_term;
+            written_term = 0;
             if (i == (end - 1)) {
                 ops[prev_or].prev = ctx->cur->lbl_begin;
             } else {
@@ -312,7 +316,8 @@ static void flecs_query_end_block_or(
 
         /* If src is a table variable, it is possible that this was resolved to
          * an entity variable in all of the OR terms. If this is the case, mark
-         * entity variable as written as well. */
+         * entity variable as written as well. If only some of the terms wrote
+         * the entity variable, it can't be used after the OR chain. */
         ecs_query_var_t *var = &impl->vars[src_var];
         if (var->kind == EcsVarTable) {
             const char *name = var->name;
@@ -323,7 +328,7 @@ static void flecs_query_end_block_or(
             ecs_var_id_t evar = flecs_query_find_var_id(
                 impl, name, EcsVarEntity);
             if (evar != EcsVarNone && (ctx->cond_written & (1llu << evar))) {
-                ctx->written |= (1llu << evar);
+                ctx->written &= written_all | ~(1llu << evar);
                 ctx->cond_written &= ~(1llu << evar);
             }
         }

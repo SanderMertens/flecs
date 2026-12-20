@@ -530,7 +530,8 @@
                 "cache_query_init_error_fini",
                 "self_ref_src_wildcard_pair",
                 "or_chain_multiple_match_predicates",
-                "or_inherited_component_dont_fragment_pair"
+                "or_inherited_component_dont_fragment_pair",
+                "or_chain_this_as_id_then_this_term"
             ]
         }, {
             "id": "Basic",
@@ -1373,7 +1374,8 @@
                 "not_var_src_before_optional",
                 "not_var_first_before_name_match",
                 "or_3_up_w_vars",
-                "or_inherited_and_self_column"
+                "or_inherited_and_self_column",
+                "or_this_as_first_then_this_src"
             ]
         }, {
             "id": "Transitive",

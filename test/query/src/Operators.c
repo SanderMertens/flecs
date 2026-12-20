@@ -10676,3 +10676,33 @@ void Operators_leading_not_w_match_disabled(void) {
 
     ecs_fini(world);
 }
+
+void Operators_or_this_as_first_then_this_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { .first.name = "$x", .oper = EcsOr },
+            { .first.name = "$this" },
+            { Foo }
+        },
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    bool found = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            found |= it.entities[i] == e;
+        }
+    }
+    test_assert(found);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

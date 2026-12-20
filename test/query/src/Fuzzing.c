@@ -241,3 +241,28 @@ void Fuzzing_or_inherited_component_dont_fragment_pair(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Fuzzing_or_chain_this_as_id_then_this_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "$h || $this, Position"
+    });
+    test_assert(q != NULL);
+
+    bool found = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            found |= it.entities[i] == e;
+        }
+    }
+    test_assert(found);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
