@@ -139,3 +139,30 @@ void Count_count_rel_wildcard_w_dont_fragment_component_tgt(void) {
 
     ecs_fini(world);
 }
+
+void Count_count_childof_w_parent_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_new(world);
+    ecs_set(world, c, EcsParent, { p });
+    ecs_new_w_pair(world, EcsChildOf, p);
+
+    test_int(ecs_count_id(world, ecs_childof(p)), 2);
+
+    ecs_fini(world);
+}
+
+void Count_count_childof_wildcard_w_parent_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    int32_t count = ecs_count_id(world, ecs_childof(EcsWildcard));
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_new(world);
+    ecs_set(world, c, EcsParent, { p });
+
+    test_int(ecs_count_id(world, ecs_childof(EcsWildcard)), count + 1);
+
+    ecs_fini(world);
+}
