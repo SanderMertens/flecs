@@ -28590,3 +28590,17 @@ void Eval_struct_member_type_element_w_untyped_index(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_in_for_w_unknown_range_skip_unknown(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_script_eval_desc_t desc = { .skip_unknown = true };
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "for i in K { template G {} }", &desc, NULL) == 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "G") == 0);
+
+    ecs_fini(world);
+}
