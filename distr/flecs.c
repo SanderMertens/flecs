@@ -8529,6 +8529,19 @@ int32_t ecs_count_id(
         }
     }
 
+    /* Children stored with the Parent component aren't in (ChildOf, p) tables */
+    if (ECS_IS_PAIR(id) && ECS_PAIR_FIRST(id) == EcsChildOf) {
+        const ecs_world_t *real_world = ecs_get_world(world);
+        if (ECS_PAIR_SECOND(id) == EcsWildcard) {
+            count += real_world->non_fragmenting_child_count;
+        } else {
+            ecs_component_record_t *cr = flecs_components_get(real_world, id);
+            if (cr) {
+                count += cr->pair->non_fragmenting_child_count;
+            }
+        }
+    }
+
     return count;
 error:
     return 0;

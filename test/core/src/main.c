@@ -1395,6 +1395,8 @@ void Count_count_sparse_pair_rel_wildcard(void);
 void Count_count_dont_fragment_component(void);
 void Count_count_dont_fragment_pair_rel_wildcard(void);
 void Count_count_rel_wildcard_w_dont_fragment_component_tgt(void);
+void Count_count_childof_w_parent_component(void);
+void Count_count_childof_wildcard_w_parent_component(void);
 
 // Testsuite 'Get_component'
 void Get_component_setup(void);
@@ -9435,6 +9437,14 @@ bake_test_case Count_testcases[] = {
     {
         "count_rel_wildcard_w_dont_fragment_component_tgt",
         Count_count_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "count_childof_w_parent_component",
+        Count_count_childof_w_parent_component
+    },
+    {
+        "count_childof_wildcard_w_parent_component",
+        Count_count_childof_wildcard_w_parent_component
     }
 };
 
@@ -19735,7 +19745,7 @@ static bake_test_suite suites[] = {
         "Count",
         NULL,
         NULL,
-        9,
+        11,
         Count_testcases
     },
     {

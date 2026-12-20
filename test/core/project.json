@@ -1436,7 +1436,9 @@
                 "count_sparse_pair_rel_wildcard",
                 "count_dont_fragment_component",
                 "count_dont_fragment_pair_rel_wildcard",
-                "count_rel_wildcard_w_dont_fragment_component_tgt"
+                "count_rel_wildcard_w_dont_fragment_component_tgt",
+                "count_childof_w_parent_component",
+                "count_childof_wildcard_w_parent_component"
             ]
         }, {
             "id": "Get_component",
