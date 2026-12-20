@@ -1191,7 +1191,7 @@ static bool flecs_query_setfixed(
     for (i = 0; i < q->term_count; i ++) {
         const ecs_term_t *term = &q->terms[i];
         const ecs_term_ref_t *src = &term->src;
-        if (src->id & EcsIsEntity) {
+        if ((src->id & EcsIsEntity) || (ECS_TERM_REF_ID(src) == EcsWildcard)) {
             it->sources[term->field_index] = ECS_TERM_REF_ID(src);
             ECS_CONST_CAST(int16_t*, it->columns)[term->field_index] = -1;
         }

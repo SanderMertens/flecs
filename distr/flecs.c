@@ -85543,12 +85543,15 @@ int flecs_query_compile(
         return -1;
     }
 
-    /* If query contains fixed source terms, insert operation to set sources */
+    /* If query contains fixed or wildcard source terms, insert operation to 
+     * set sources */
     int32_t i, term_count = q->term_count;
     for (i = 0; i < term_count; i ++) {
         ecs_term_t *term = &terms[i];
 
-        if (term->src.id & EcsIsEntity) {
+        if ((term->src.id & EcsIsEntity) || 
+            (ECS_TERM_REF_ID(&term->src) == EcsWildcard)) 
+        {
             ecs_query_op_t set_fixed = {0};
             set_fixed.kind = EcsQuerySetFixed;
             flecs_query_op_insert(&set_fixed, &ctx);
@@ -88551,7 +88554,7 @@ static bool flecs_query_setfixed(
     for (i = 0; i < q->term_count; i ++) {
         const ecs_term_t *term = &q->terms[i];
         const ecs_term_ref_t *src = &term->src;
-        if (src->id & EcsIsEntity) {
+        if ((src->id & EcsIsEntity) || (ECS_TERM_REF_ID(src) == EcsWildcard)) {
             it->sources[term->field_index] = ECS_TERM_REF_ID(src);
             ECS_CONST_CAST(int16_t*, it->columns)[term->field_index] = -1;
         }

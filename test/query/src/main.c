@@ -579,6 +579,7 @@ void Basic_1_wildcard_src_w_pair_tgt_var(void);
 void Basic_1_wildcard_src_w_pair_rel_var(void);
 void Basic_1_wildcard_src_w_pair_tgt_this(void);
 void Basic_1_wildcard_src_w_pair_rel_this(void);
+void Basic_1_wildcard_src_component(void);
 void Basic_1_any_src(void);
 void Basic_1_any_src_component(void);
 void Basic_1_any_src_component_w_this_component(void);
@@ -5417,6 +5418,10 @@ bake_test_case Basic_testcases[] = {
     {
         "1_wildcard_src_w_pair_rel_this",
         Basic_1_wildcard_src_w_pair_rel_this
+    },
+    {
+        "1_wildcard_src_component",
+        Basic_1_wildcard_src_component
     },
     {
         "1_any_src",
@@ -15684,7 +15689,7 @@ static bake_test_suite suites[] = {
         "Basic",
         Basic_setup,
         NULL,
-        258,
+        259,
         Basic_testcases,
         1,
         Basic_params
