@@ -378,9 +378,7 @@ static const char* flecs_json_deser_components(
                     }
                 }
                 next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
-                if (next) {
-                    ecs_modified_id(world, e, id);
-                }
+                ecs_modified_id(world, e, id);
             }
 
             if (!next) {
