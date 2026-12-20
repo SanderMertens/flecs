@@ -9285,3 +9285,58 @@ void Cached_up_w_this_entity_src(void) {
 
     ecs_fini(world);
 }
+
+void Cached_not_only_cached_match_new_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ TagB, .oper = EcsNot }},
+        .cache_kind = EcsQueryCacheAll
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t e = ecs_new_w(world, TagA);
+
+    int32_t found = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            found += it.entities[i] == e;
+        }
+    }
+    test_int(found, 1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Cached_not_only_cached_unmatch_deleted_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_new_w(world, TagA);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ TagB, .oper = EcsNot }},
+        .cache_kind = EcsQueryCacheAll
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, TagA);
+    ecs_entity_t e = ecs_new_w(world, TagB);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            test_assert(it.entities[i] != e);
+        }
+    }
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

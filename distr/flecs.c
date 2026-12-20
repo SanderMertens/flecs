@@ -82046,17 +82046,18 @@ ecs_query_cache_t* flecs_query_cache_init(
             ecs_term_t, q->term_count);
         for (int32_t i = 0; i < q->term_count; i ++) {
             ecs_term_t *term = &observer_desc.query.terms[i];
-            if ((term->flags_ & EcsTermIsToggle) && term->oper == EcsNot) {
+            /* The cache matches tables itself. Observe Not terms as Optional,
+             * so the observer doesn't miss tables the query can match (any
+             * table for queries with only Not terms). */
+            if (term->oper == EcsNot) {
                 term->oper = EcsOptional;
             }
+
+            /* Cache matches ids without flags, so observe ids without flags */
+            term->id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
         }
         observer_desc.query.expr = NULL; /* Already parsed */
         observer_desc.query.flags |= EcsQueryTableOnly;
-
-        for (int32_t i = 0; i < q->term_count; i ++) {
-            /* Cache matches ids without flags, so observe ids without flags */
-            observer_desc.query.terms[i].id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
-        }
 
         result->observer = flecs_observer_init(world, entity, &observer_desc);
         if (!result->observer) {
