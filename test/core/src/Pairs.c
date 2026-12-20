@@ -4506,3 +4506,20 @@ void Pairs_id_creates_cycle_isa_ancestor(void) {
 
     ecs_fini(world);
 }
+
+void Pairs_detect_changes_query_w_any_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_entity_t rel = ecs_new(world);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_pair(rel, EcsAny), .inout = EcsIn }, { ecs_id(Position), .inout = EcsIn }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

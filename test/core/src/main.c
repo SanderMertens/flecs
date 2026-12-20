@@ -2242,6 +2242,7 @@ void Pairs_add_traversable_pair_cycle(void);
 void Pairs_id_creates_cycle_isa(void);
 void Pairs_id_creates_cycle_traversable(void);
 void Pairs_id_creates_cycle_isa_ancestor(void);
+void Pairs_detect_changes_query_w_any_target(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -12781,6 +12782,10 @@ bake_test_case Pairs_testcases[] = {
     {
         "id_creates_cycle_isa_ancestor",
         Pairs_id_creates_cycle_isa_ancestor
+    },
+    {
+        "detect_changes_query_w_any_target",
+        Pairs_detect_changes_query_w_any_target
     }
 };
 
@@ -19945,7 +19950,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        173,
+        174,
         Pairs_testcases
     },
     {

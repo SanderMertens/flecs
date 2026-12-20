@@ -27710,6 +27710,11 @@ static ecs_component_record_t* flecs_component_new(
 
     ecs_table_cache_init(world, &cr->cache);
 
+    /* (R, Any) and (R, *) share a record, so store the normalized pair */
+    if (ECS_IS_PAIR(id)) {
+        id = hash;
+    }
+
     cr->id = id;
     cr->refcount = 1;
 
