@@ -337,7 +337,7 @@ static void flecs_emit_propagate_id_for_range(
     }
 
     if (notify) {
-        it->event_cur = ++world->event_id;
+        it->event_cur = (int32_t)++world->event_id;
     }
 
     int32_t ider_i;
@@ -1398,7 +1398,7 @@ void flecs_emit(
      * into multiple observers for a single component, and this counter is used
      * to make sure a multi observer only triggers once, even if multiple of its
      * single-component observers trigger. */
-    flecs_emit_w_evtx(world, stage, desc, ++world->event_id);
+    flecs_emit_w_evtx(world, stage, desc, (int32_t)++world->event_id);
 }
 
 void ecs_emit(

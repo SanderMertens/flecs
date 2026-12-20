@@ -17194,3 +17194,30 @@ void Observer_on_add_yield_existing_match_prefab(void) {
 
     ecs_fini(world);
 }
+
+void Observer_multi_observer_event_id_past_int32_max(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ Tag }, { ecs_id(Position) }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_int(ctx.invoked, 0);
+
+    world->event_id = INT32_MAX;
+
+    ecs_add(world, e, Tag);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
