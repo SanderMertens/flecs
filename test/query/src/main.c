@@ -104,6 +104,7 @@ void Validator_validate_w_no_pair_not_same_vars(void);
 void Validator_validate_not_childof_any(void);
 void Validator_validate_not_childof_any_non_trivial(void);
 void Validator_validate_not_childof_any_expr(void);
+void Validator_validate_not_childof_var_expr(void);
 void Validator_validate_w_inherited_id(void);
 void Validator_validate_w_inherited_pair(void);
 void Validator_validate_w_non_inherited_id(void);
@@ -1263,6 +1264,7 @@ void Operators_root_entities_empty(void);
 void Operators_root_entities_empty_w_childof_0(void);
 void Operators_root_entities_empty_w_optional(void);
 void Operators_root_entities_empty_w_optional_childof_0(void);
+void Operators_not_childof_var_used_in_other_term(void);
 void Operators_optional_w_root_entities_empty(void);
 void Operators_not_w_root_entities_empty(void);
 void Operators_written_root_entities_empty(void);
@@ -3529,6 +3531,10 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_not_childof_any_expr",
         Validator_validate_not_childof_any_expr
+    },
+    {
+        "validate_not_childof_var_expr",
+        Validator_validate_not_childof_var_expr
     },
     {
         "validate_w_inherited_id",
@@ -8110,6 +8116,10 @@ bake_test_case Operators_testcases[] = {
     {
         "root_entities_empty_w_optional_childof_0",
         Operators_root_entities_empty_w_optional_childof_0
+    },
+    {
+        "not_childof_var_used_in_other_term",
+        Operators_not_childof_var_used_in_other_term
     },
     {
         "optional_w_root_entities_empty",
@@ -15606,7 +15616,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        178,
+        179,
         Validator_testcases
     },
     {
@@ -15663,7 +15673,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        174,
+        175,
         Operators_testcases,
         1,
         Operators_params

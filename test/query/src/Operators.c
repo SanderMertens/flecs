@@ -7472,6 +7472,45 @@ void Operators_root_entities_empty_w_optional_childof_0(void) {
     ecs_fini(world);
 }
 
+void Operators_not_childof_var_used_in_other_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Likes);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsChildOf, p1);
+    ecs_add_pair(world, e1, Likes, p1);
+    ecs_entity_t e2 = ecs_new_w_pair(world, EcsChildOf, p1);
+    ecs_add_pair(world, e2, Likes, p2);
+    ecs_add(world, e2, Likes); /* separate table from e1 */
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Likes($this, $x), !ChildOf($this, $x)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(1, it.count);
+        test_uint(e2, it.entities[0]);
+        test_uint(ecs_pair(Likes, p2), ecs_field_id(&it, 0));
+        test_uint(p2, ecs_iter_get_var(&it, x_var));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void Operators_optional_w_root_entities_empty(void) {
     ecs_world_t *world = ecs_mini();
 

@@ -38408,7 +38408,9 @@ int flecs_term_finalize(
         ))
     {
         /* Only if the source is not EcsAny */
-        if (!(ECS_TERM_REF_ID(&term->src) == EcsAny && (term->src.id & EcsIsVariable))) {
+        if (!second->name && !(ECS_TERM_REF_ID(&term->src) == EcsAny &&
+            (term->src.id & EcsIsVariable)))
+        {
             term->oper = EcsAnd;
             term->id = ecs_pair(EcsChildOf, 0);
             second->id = 0;
