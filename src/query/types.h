@@ -213,7 +213,7 @@ typedef struct {
     ecs_query_table_iter_ctx_t and_; /* For mixed results */
     ecs_component_record_t *cr;
     ecs_entity_t tgt;
-    ecs_entity_t *entities;
+    ecs_vec_t *children;
     const EcsParent *parents;
     ecs_table_range_t range;
     int32_t cur;
@@ -224,7 +224,6 @@ typedef struct {
 typedef struct {
     ecs_component_record_t *cr;
     ecs_table_cache_iter_t it;
-    ecs_entity_t *entities;
     int32_t count;
     int32_t cur;
     ecs_query_tree_iter_state_t state;
