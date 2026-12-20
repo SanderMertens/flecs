@@ -60,7 +60,8 @@ next:
         }
     }
 
-    ecs_entity_t child = op_ctx->entities[op_ctx->cur];
+    ecs_entity_t child = ecs_vec_get_t(
+        op_ctx->children, ecs_entity_t, op_ctx->cur)[0];
     ecs_assert(child != 0, ECS_INTERNAL_ERROR, NULL);
 
     ecs_table_range_t range = flecs_range_from_entity(ctx->world, child);
@@ -90,7 +91,8 @@ static bool flecs_query_tree_with_children(
     }
 
     for (; op_ctx->cur < op_ctx->count; op_ctx->cur ++) {
-        ecs_entity_t child = op_ctx->entities[op_ctx->cur];
+        ecs_entity_t child = ecs_vec_get_t(
+            op_ctx->children, ecs_entity_t, op_ctx->cur)[0];
         ecs_record_t *r = flecs_entities_get(ctx->world, child);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
         if (r->table != range.table) {
@@ -180,9 +182,8 @@ static bool flecs_query_tree_select(
 
         ecs_assert(op_ctx->tgt != EcsWildcard, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(cr->pair != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_vec_t *v_children = &cr->pair->ordered_children;
-        op_ctx->entities = ecs_vec_first_t(v_children, ecs_entity_t);
-        op_ctx->range.count = ecs_vec_count(v_children);
+        op_ctx->children = &cr->pair->ordered_children;
+        op_ctx->range.count = ecs_vec_count(op_ctx->children);
         if (!op_ctx->range.count) {
             return false;
         }
@@ -312,7 +313,6 @@ next:
                 it->count = ecs_vec_count(v_children);
                 goto done;
             } else {
-                op_ctx->entities = ecs_vec_first_t(v_children, ecs_entity_t);
                 op_ctx->count = ecs_vec_count(v_children);
                 op_ctx->cur = -1;
                 op_ctx->state = EcsQueryTreeIterEntities;
@@ -357,7 +357,8 @@ next:
             op_ctx->state = EcsQueryTreeIterNext;
             goto next;
         } else {
-            ecs_entity_t child = op_ctx->entities[op_ctx->cur];
+            ecs_entity_t child = ecs_vec_get_t(&op_ctx->cr->pair->ordered_children,
+                ecs_entity_t, op_ctx->cur)[0];
             ecs_assert(child != 0, ECS_INTERNAL_ERROR, NULL);
             ecs_table_range_t range = flecs_range_from_entity(ctx->world, child);
             if (flecs_query_table_filter(range.table, op->other, 
@@ -498,7 +499,7 @@ bool flecs_query_tree_with(
                 ctx->query->cache->order_by_callback;
 #endif
             if (count < range.count && !ordered) {
-                op_ctx->entities = ecs_vec_first_t(children, ecs_entity_t);
+                op_ctx->children = children;
                 op_ctx->count = count;
                 op_ctx->cur = 0;
                 op_ctx->tgt = tgt;
@@ -593,7 +594,7 @@ static bool flecs_query_children_select(
            /* Flag that we're going to iterate each entity separately because we
             * need to filter out disabled entities. */
            op_ctx->state = EcsQueryTreeIterEntities;
-           op_ctx->entities = ecs_vec_first_t(v_children, ecs_entity_t);
+           op_ctx->children = v_children;
            op_ctx->cur = -1;
            op_ctx->range.count = ecs_vec_count(v_children);
            op_ctx->cr = cr;
@@ -611,7 +612,7 @@ next:
             return false;
         }
 
-        ecs_entity_t *e = &op_ctx->entities[cur];
+        ecs_entity_t *e = ecs_vec_get_t(op_ctx->children, ecs_entity_t, cur);
         ecs_record_t *r = flecs_entities_get(ctx->world, *e);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);

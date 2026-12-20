@@ -28549,3 +28549,31 @@ void Eval_redeclare_struct_in_tree_scope(void) {
 
     ecs_fini(world);
 }
+
+void Eval_query_loop_creates_children_of_iterated_parent(void) {
+    const char *expr =
+    HEAD "template Children {"
+    LINE "  query q { (flecs.core.ChildOf, $t), ?flecs }"
+    LINE "  for e in q {"
+    LINE "    {}"
+    LINE "  }"
+    LINE "}"
+    LINE "n { Children }";
+
+    /* The loop body appends to the children vector the query iterates. Repeat
+     * so the reallocated vector is reused by another allocation. */
+    int w;
+    for (w = 0; w < 20; w ++) {
+        ecs_world_t *world = ecs_init();
+
+        ecs_entity_t n = ecs_entity(world, { .name = "n" });
+        int i;
+        for (i = 0; i < 5000; i ++) {
+            ecs_new_w_parent(world, n, NULL);
+        }
+
+        test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+        ecs_fini(world);
+    }
+}

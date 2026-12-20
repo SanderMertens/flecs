@@ -25385,3 +25385,87 @@ void NonFragmentingChildOf_optional_this_childof_wildcard_pair_child_field_id(vo
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_add_children_while_iterating_parent_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c[4];
+    for (int i = 0; i < 4; i ++) {
+        c[i] = ecs_new_w_parent(world, p, NULL);
+    }
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(ChildOf, $t), ?Foo",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t t = ecs_query_find_var(q, "t");
+    test_assert(t != -1);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        if (ecs_iter_get_var(&it, t) == p) {
+            test_int(1, it.count);
+            test_uint(c[count], it.entities[0]);
+            if (!count) {
+                /* Reallocate children of p, then let another parent's
+                 * children reuse the freed storage. */
+                ecs_new_w_parent(world, p, NULL);
+                ecs_entity_t p2 = ecs_new(world);
+                for (int i = 0; i < 4; i ++) {
+                    ecs_new_w_parent(world, p2, NULL);
+                }
+            }
+            count ++;
+        }
+    }
+    test_int(4, count);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_add_children_while_iterating_parent_filtered(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c[4];
+    for (int i = 0; i < 4; i ++) {
+        c[i] = ecs_new_w_parent(world, p, NULL);
+    }
+
+    /* Disabled child forces the query to return children one by one */
+    ecs_enable(world, c[3], false);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_childof(p) }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_int(1, it.count);
+        test_uint(c[count], it.entities[0]);
+        if (!count) {
+            /* Reallocate children of p, then let another parent's
+             * children reuse the freed storage. */
+            ecs_new_w_parent(world, p, NULL);
+            ecs_entity_t p2 = ecs_new(world);
+            for (int i = 0; i < 4; i ++) {
+                ecs_new_w_parent(world, p2, NULL);
+            }
+        }
+        count ++;
+    }
+    test_int(3, count);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
