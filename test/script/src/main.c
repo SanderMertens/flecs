@@ -939,6 +939,7 @@ void Eval_template_in_for_w_unknown_range_skip_unknown(void);
 void Eval_template_instantiates_itself_in_anonymous_child_eval_twice(void);
 void Eval_enum_w_constant_named_as_enum(void);
 void Eval_enum_used_by_child_in_own_scope(void);
+void Eval_template_on_existing_entity_to_str_after_failed_script(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9214,6 +9215,10 @@ bake_test_case Eval_testcases[] = {
     {
         "enum_used_by_child_in_own_scope",
         Eval_enum_used_by_child_in_own_scope
+    },
+    {
+        "template_on_existing_entity_to_str_after_failed_script",
+        Eval_template_on_existing_entity_to_str_after_failed_script
     }
 };
 
@@ -27283,7 +27288,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        929,
+        930,
         Eval_testcases,
         1,
         Eval_params

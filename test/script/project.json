@@ -945,7 +945,8 @@
                 "template_in_for_w_unknown_range_skip_unknown",
                 "template_instantiates_itself_in_anonymous_child_eval_twice",
                 "enum_w_constant_named_as_enum",
-                "enum_used_by_child_in_own_scope"
+                "enum_used_by_child_in_own_scope",
+                "template_on_existing_entity_to_str_after_failed_script"
             ]
         }, {
             "id": "Collection",

@@ -28647,3 +28647,31 @@ void Eval_enum_used_by_child_in_own_scope(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_on_existing_entity_to_str_after_failed_script(void) {
+    test_quarantine("21 Dec 2026");
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+            "template Tree {}\n"
+            "template e { Tree t() }\n"
+            "unresolved\n"
+    });
+    ecs_log_set_level(-1);
+    test_assert(s != 0);
+
+    test_assert(ecs_is_alive(world, e));
+    const EcsScript *sc = ecs_get(world, e, EcsScript);
+    if (sc) {
+        char *str = ecs_ptr_to_str(world, ecs_id(EcsScript), sc);
+        test_assert(str != NULL);
+        ecs_os_free(str);
+    }
+
+    ecs_fini(world);
+}
