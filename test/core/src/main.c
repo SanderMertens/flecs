@@ -3727,6 +3727,13 @@ void Commands_merge_cmds_for_deleted_component(void);
 void Commands_merge_event_cmd_for_deleted_event_type(void);
 void Commands_discard_event_cmd_for_deleted_event_type(void);
 void Commands_merge_cmds_for_deleted_component_w_dtor(void);
+void Commands_set_in_on_remove_during_clear(void);
+void Commands_set_in_on_remove_during_deferred_clear(void);
+void Commands_set_in_on_remove_during_clear_w_override(void);
+void Commands_set_sparse_in_on_remove_during_clear(void);
+void Commands_set_dont_fragment_in_on_remove_during_remove(void);
+void Commands_ensure_in_on_remove_during_clear(void);
+void Commands_set_dont_fragment_in_on_remove_during_clear(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18591,6 +18598,34 @@ bake_test_case Commands_testcases[] = {
     {
         "merge_cmds_for_deleted_component_w_dtor",
         Commands_merge_cmds_for_deleted_component_w_dtor
+    },
+    {
+        "set_in_on_remove_during_clear",
+        Commands_set_in_on_remove_during_clear
+    },
+    {
+        "set_in_on_remove_during_deferred_clear",
+        Commands_set_in_on_remove_during_deferred_clear
+    },
+    {
+        "set_in_on_remove_during_clear_w_override",
+        Commands_set_in_on_remove_during_clear_w_override
+    },
+    {
+        "set_sparse_in_on_remove_during_clear",
+        Commands_set_sparse_in_on_remove_during_clear
+    },
+    {
+        "set_dont_fragment_in_on_remove_during_remove",
+        Commands_set_dont_fragment_in_on_remove_during_remove
+    },
+    {
+        "ensure_in_on_remove_during_clear",
+        Commands_ensure_in_on_remove_during_clear
+    },
+    {
+        "set_dont_fragment_in_on_remove_during_clear",
+        Commands_set_dont_fragment_in_on_remove_during_clear
     }
 };
 
@@ -19791,7 +19826,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        206,
+        213,
         Commands_testcases
     },
     {

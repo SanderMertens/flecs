@@ -6301,3 +6301,238 @@ void Commands_merge_cmds_for_deleted_component_w_dtor(void) {
 
     ecs_fini(world);
 }
+
+static void Commands_set_position_on_remove(ecs_iter_t *it) {
+    ecs_id_t ecs_id(Position) = *(ecs_id_t*)it->ctx;
+    for (int i = 0; i < it->count; i ++) {
+        ecs_set(it->stage, it->entities[i], Position, {10, 20});
+    }
+}
+
+static void Commands_ensure_position_on_remove(ecs_iter_t *it) {
+    ecs_id_t ecs_id(Position) = *(ecs_id_t*)it->ctx;
+    for (int i = 0; i < it->count; i ++) {
+        Position *p = ecs_ensure(it->stage, it->entities[i], Position);
+        p->x = 10;
+        p->y = 20;
+        ecs_modified(it->stage, it->entities[i], Position);
+    }
+}
+
+void Commands_set_in_on_remove_during_clear(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_set_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {1, 2});
+    ecs_set(world, e, Velocity, {3, 4});
+
+    ecs_clear(world, e);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, e, Velocity));
+
+    ecs_fini(world);
+}
+
+void Commands_set_in_on_remove_during_deferred_clear(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_set_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {1, 2});
+    ecs_set(world, e, Velocity, {3, 4});
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_clear(stage, e);
+    ecs_merge(stage);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, e, Velocity));
+
+    ecs_fini(world);
+}
+
+void Commands_set_in_on_remove_during_clear_w_override(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_set_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_set(world, base, Position, {1, 2});
+    ecs_set(world, base, Velocity, {3, 4});
+
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, base);
+    test_assert(ecs_owns(world, e, Position));
+
+    ecs_clear(world, e);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, e, Velocity));
+
+    ecs_fini(world);
+}
+
+void Commands_set_sparse_in_on_remove_during_clear(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_set_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {1, 2});
+    ecs_set(world, e, Velocity, {3, 4});
+
+    ecs_clear(world, e);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, e, Velocity));
+
+    ecs_fini(world);
+}
+
+void Commands_set_dont_fragment_in_on_remove_during_remove(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_set_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {1, 2});
+
+    ecs_remove(world, e, Position);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Commands_ensure_in_on_remove_during_clear(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_ensure_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {1, 2});
+    ecs_set(world, e, Velocity, {3, 4});
+
+    ecs_clear(world, e);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, e, Velocity));
+
+    ecs_fini(world);
+}
+
+void Commands_set_dont_fragment_in_on_remove_during_clear(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnRemove },
+        .callback = Commands_set_position_on_remove,
+        .ctx = &ecs_id(Position)
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {1, 2});
+    ecs_set(world, e, Velocity, {3, 4});
+
+    ecs_clear(world, e);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, e, Velocity));
+
+    ecs_fini(world);
+}

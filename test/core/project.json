@@ -3815,7 +3815,14 @@
                 "merge_cmds_for_deleted_component",
                 "merge_event_cmd_for_deleted_event_type",
                 "discard_event_cmd_for_deleted_event_type",
-                "merge_cmds_for_deleted_component_w_dtor"
+                "merge_cmds_for_deleted_component_w_dtor",
+                "set_in_on_remove_during_clear",
+                "set_in_on_remove_during_deferred_clear",
+                "set_in_on_remove_during_clear_w_override",
+                "set_sparse_in_on_remove_during_clear",
+                "set_dont_fragment_in_on_remove_during_remove",
+                "ensure_in_on_remove_during_clear",
+                "set_dont_fragment_in_on_remove_during_clear"
             ]
         }, {
             "id": "SingleThreadStaging",
