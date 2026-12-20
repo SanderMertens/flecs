@@ -1314,3 +1314,29 @@ void Reference_ref_get_after_many_table_changes(void) {
 
     ecs_fini(world);
 }
+
+void Reference_get_ref_after_delete_in_other_range(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    uint32_t base = (uint32_t)ecs_get_max_id(world) + 1000;
+    const ecs_entity_range_t *lo = ecs_entity_range_new(world, 1, base - 1);
+    const ecs_entity_range_t *hi = ecs_entity_range_new(world, base, 0);
+
+    ecs_entity_range_set(world, hi);
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_ref_t ref = ecs_ref_init(world, e, Position);
+    const Position *p = ecs_ref_get(world, &ref, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_entity_range_set(world, lo);
+    ecs_delete(world, e);
+
+    test_assert(ecs_ref_get(world, &ref, Position) == NULL);
+
+    ecs_fini(world);
+}

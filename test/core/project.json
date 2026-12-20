@@ -1522,7 +1522,8 @@
                 "ref_get_const_after_add",
                 "ref_get_const_does_not_update",
                 "ref_get_const_after_remove_component",
-                "ref_get_after_many_table_changes"
+                "ref_get_after_many_table_changes",
+                "get_ref_after_delete_in_other_range"
             ]
         }, {
             "id": "Delete",
