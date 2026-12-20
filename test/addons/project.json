@@ -898,7 +898,8 @@
         }, {
             "id": "Prefab",
             "testcases": [
-                "set_parent_prefab_w_parent_child"
+                "set_parent_prefab_w_parent_child",
+                "instantiate_max_depth_tree"
             ]
         }]
     }

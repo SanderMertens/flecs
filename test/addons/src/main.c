@@ -841,6 +841,7 @@ void EntityRanges_new_from_range_recycled_id_made_alive(void);
 
 // Testsuite 'Prefab'
 void Prefab_set_parent_prefab_w_parent_child(void);
+void Prefab_instantiate_max_depth_tree(void);
 
 bake_test_case Doc_testcases[] = {
     {
@@ -4022,6 +4023,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "set_parent_prefab_w_parent_child",
         Prefab_set_parent_prefab_w_parent_child
+    },
+    {
+        "instantiate_max_depth_tree",
+        Prefab_instantiate_max_depth_tree
     }
 };
 
@@ -4212,7 +4217,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         NULL,
         NULL,
-        1,
+        2,
         Prefab_testcases
     }
 };
