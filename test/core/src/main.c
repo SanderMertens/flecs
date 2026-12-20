@@ -3753,6 +3753,12 @@ void Commands_set_from_multiple_stages_in_threads(void);
 void Commands_defer_set_pair_w_deleted_target(void);
 void Commands_defer_ensure_pair_w_deleted_target(void);
 void Commands_defer_set_pair_w_deleted_target_delete_policy(void);
+void Commands_defer_set_dont_fragment_clear(void);
+void Commands_defer_ensure_dont_fragment_clear(void);
+void Commands_defer_add_dont_fragment_clear(void);
+void Commands_defer_add_new_dont_fragment_tag_clear(void);
+void Commands_defer_clear_existing_dont_fragment(void);
+void Commands_defer_emplace_clear(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18721,6 +18727,30 @@ bake_test_case Commands_testcases[] = {
     {
         "defer_set_pair_w_deleted_target_delete_policy",
         Commands_defer_set_pair_w_deleted_target_delete_policy
+    },
+    {
+        "defer_set_dont_fragment_clear",
+        Commands_defer_set_dont_fragment_clear
+    },
+    {
+        "defer_ensure_dont_fragment_clear",
+        Commands_defer_ensure_dont_fragment_clear
+    },
+    {
+        "defer_add_dont_fragment_clear",
+        Commands_defer_add_dont_fragment_clear
+    },
+    {
+        "defer_add_new_dont_fragment_tag_clear",
+        Commands_defer_add_new_dont_fragment_tag_clear
+    },
+    {
+        "defer_clear_existing_dont_fragment",
+        Commands_defer_clear_existing_dont_fragment
+    },
+    {
+        "defer_emplace_clear",
+        Commands_defer_emplace_clear
     }
 };
 
@@ -19921,7 +19951,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        217,
+        223,
         Commands_testcases
     },
     {

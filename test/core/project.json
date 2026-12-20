@@ -3841,7 +3841,13 @@
                 "set_from_multiple_stages_in_threads",
                 "defer_set_pair_w_deleted_target",
                 "defer_ensure_pair_w_deleted_target",
-                "defer_set_pair_w_deleted_target_delete_policy"
+                "defer_set_pair_w_deleted_target_delete_policy",
+                "defer_set_dont_fragment_clear",
+                "defer_ensure_dont_fragment_clear",
+                "defer_add_dont_fragment_clear",
+                "defer_add_new_dont_fragment_tag_clear",
+                "defer_clear_existing_dont_fragment",
+                "defer_emplace_clear"
             ]
         }, {
             "id": "SingleThreadStaging",
