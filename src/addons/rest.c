@@ -2520,14 +2520,18 @@ static bool flecs_rest_reply(
     ecs_rest_ctx_t *impl = ctx;
     ecs_world_t *world = impl->world;
 
-    /* A readonly server only serves requests that do not modify the world.
-     * Function calls are GET requests, but a function can do anything. */
-    if (impl->readonly && ((req->method != EcsHttpGet) ||
+    /* A readonly server, or a server dequeued while the world is readonly (for
+     * example from a non-immediate system), only serves requests that do not
+     * modify the world. Function calls are GET requests, but a function can do
+     * anything. */
+    bool world_readonly = ecs_stage_is_readonly(world);
+    if ((impl->readonly || world_readonly) && ((req->method != EcsHttpGet) ||
         !ecs_os_strncmp(req->path, "call/", 5) ||
         !ecs_os_strncmp(req->path, "commands/capture", 16)))
     {
         ecs_dbg("rest: refused %s request on readonly server", req->path);
-        flecs_reply_error(reply, "server is readonly");
+        flecs_reply_error(reply, world_readonly ?
+            "world is readonly" : "server is readonly");
         reply->code = 403;
         reply->status = "Forbidden";
         return true;

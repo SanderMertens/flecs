@@ -68,6 +68,11 @@ typedef struct {
  * This allows for the creation of a REST server that can be managed by the
  * application without using Flecs systems.
  *
+ * Requests that modify the world are refused while the world is readonly, for
+ * example when ecs_http_server_dequeue() is called from a system that is not
+ * immediate. To serve such requests, dequeue from an immediate system or from
+ * outside of ecs_progress().
+ *
  * @param world The world.
  * @param desc The HTTP server descriptor.
  * @return The HTTP server, or NULL if failed.

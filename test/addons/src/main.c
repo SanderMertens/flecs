@@ -750,6 +750,7 @@ void Rest_toggle_enable_builtin_entity_not_disabled(void);
 void Rest_get_component_invalid_pair(void);
 void Rest_put_component_invalid_id_0(void);
 void Rest_toggle_invalid_id_0(void);
+void Rest_put_entity_while_world_readonly(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3680,6 +3681,10 @@ bake_test_case Rest_testcases[] = {
     {
         "toggle_invalid_id_0",
         Rest_toggle_invalid_id_0
+    },
+    {
+        "put_entity_while_world_readonly",
+        Rest_put_entity_while_world_readonly
     }
 };
 
@@ -4194,7 +4199,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        191,
+        192,
         Rest_testcases
     },
     {
