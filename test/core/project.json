@@ -1508,7 +1508,8 @@
                 "ref_get_const",
                 "ref_get_const_after_add",
                 "ref_get_const_does_not_update",
-                "ref_get_const_after_remove_component"
+                "ref_get_const_after_remove_component",
+                "ref_get_after_many_table_changes"
             ]
         }, {
             "id": "Delete",

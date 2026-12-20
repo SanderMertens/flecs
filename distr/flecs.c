@@ -1078,7 +1078,7 @@ struct ecs_table_t {
     uint64_t id;                     /* Table id in sparse set */
     ecs_flags32_t flags;             /* Flags for testing table properties */
     int16_t column_count;            /* Number of components (excluding tags) */
-    uint16_t version;                /* Version of table */
+    uint32_t version;                /* Version of table */
 
     uint64_t bloom_filter;           /* For quick matching with queries */
 
