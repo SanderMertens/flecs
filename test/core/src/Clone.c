@@ -591,3 +591,95 @@ void Clone_clone_pair_component_w_value_w_name(void) {
 
     ecs_fini(world);
 }
+
+typedef struct {
+    char *buf;
+} OwnedBuf;
+
+static ECS_DTOR(OwnedBuf, ptr, {
+    ecs_os_free(ptr->buf);
+})
+
+void Clone_clone_w_value_dtor_no_copy(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, OwnedBuf);
+
+    ecs_set_hooks(world, OwnedBuf, {
+        .dtor = ecs_dtor(OwnedBuf)
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(OwnedBuf, {
+        ecs_os_strdup("foo") }));
+
+    test_expect_abort();
+    ecs_clone(world, 0, e, true);
+}
+
+void Clone_clone_w_value_sparse_dtor_no_copy(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, OwnedBuf);
+    ecs_add_id(world, ecs_id(OwnedBuf), EcsSparse);
+
+    ecs_set_hooks(world, OwnedBuf, {
+        .dtor = ecs_dtor(OwnedBuf)
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(OwnedBuf, {
+        ecs_os_strdup("foo") }));
+
+    test_expect_abort();
+    ecs_clone(world, 0, e, true);
+}
+
+void Clone_clone_w_value_dont_fragment_dtor_no_copy(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, OwnedBuf);
+    ecs_add_id(world, ecs_id(OwnedBuf), EcsDontFragment);
+
+    ecs_set_hooks(world, OwnedBuf, {
+        .dtor = ecs_dtor(OwnedBuf)
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(OwnedBuf, {
+        ecs_os_strdup("foo") }));
+
+    test_expect_abort();
+    ecs_clone(world, 0, e, true);
+}
+
+void Clone_clone_dont_fragment_dtor_no_copy(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, OwnedBuf);
+    ecs_add_id(world, ecs_id(OwnedBuf), EcsDontFragment);
+
+    ecs_set_hooks(world, OwnedBuf, {
+        .dtor = ecs_dtor(OwnedBuf)
+    });
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(OwnedBuf, {
+        ecs_os_strdup("foo") }));
+
+    ecs_entity_t e2 = ecs_clone(world, 0, e1, false);
+    test_assert(e2 != 0);
+    test_assert(ecs_has(world, e2, OwnedBuf));
+
+    const OwnedBuf *b = ecs_get(world, e2, OwnedBuf);
+    test_assert(b != NULL);
+    test_assert(b->buf == NULL);
+
+    const OwnedBuf *b1 = ecs_get(world, e1, OwnedBuf);
+    test_assert(b1 != NULL);
+    test_str(b1->buf, "foo");
+
+    ecs_fini(world);
+}

@@ -1896,7 +1896,11 @@
                 "clone_component_w_entity",
                 "clone_component_w_entity_w_value",
                 "clone_after_delete_deferred",
-                "clone_pair_component_w_value_w_name"
+                "clone_pair_component_w_value_w_name",
+                "clone_w_value_dtor_no_copy",
+                "clone_w_value_sparse_dtor_no_copy",
+                "clone_w_value_dont_fragment_dtor_no_copy",
+                "clone_dont_fragment_dtor_no_copy"
             ]
         }, {
             "id": "ComponentLifecycle",

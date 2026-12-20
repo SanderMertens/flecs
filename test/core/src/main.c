@@ -1838,6 +1838,10 @@ void Clone_clone_component_w_entity(void);
 void Clone_clone_component_w_entity_w_value(void);
 void Clone_clone_after_delete_deferred(void);
 void Clone_clone_pair_component_w_value_w_name(void);
+void Clone_clone_w_value_dtor_no_copy(void);
+void Clone_clone_w_value_sparse_dtor_no_copy(void);
+void Clone_clone_w_value_dont_fragment_dtor_no_copy(void);
+void Clone_clone_dont_fragment_dtor_no_copy(void);
 
 // Testsuite 'ComponentLifecycle'
 void ComponentLifecycle_setup(void);
@@ -11126,6 +11130,22 @@ bake_test_case Clone_testcases[] = {
     {
         "clone_pair_component_w_value_w_name",
         Clone_clone_pair_component_w_value_w_name
+    },
+    {
+        "clone_w_value_dtor_no_copy",
+        Clone_clone_w_value_dtor_no_copy
+    },
+    {
+        "clone_w_value_sparse_dtor_no_copy",
+        Clone_clone_w_value_sparse_dtor_no_copy
+    },
+    {
+        "clone_w_value_dont_fragment_dtor_no_copy",
+        Clone_clone_w_value_dont_fragment_dtor_no_copy
+    },
+    {
+        "clone_dont_fragment_dtor_no_copy",
+        Clone_clone_dont_fragment_dtor_no_copy
     }
 };
 
@@ -19666,7 +19686,7 @@ static bake_test_suite suites[] = {
         "Clone",
         NULL,
         NULL,
-        22,
+        26,
         Clone_testcases
     },
     {

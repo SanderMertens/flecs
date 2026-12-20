@@ -51,6 +51,10 @@ char* flecs_validate_value(
     ecs_id_t component,
     const ecs_type_info_t *ti);
 
+char* flecs_validate_clone_value(
+    const ecs_world_t *world,
+    const ecs_type_info_t *ti);
+
 char* flecs_validate_size(
     const ecs_world_t *world,
     ecs_id_t component,

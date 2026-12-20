@@ -204,6 +204,17 @@ char* flecs_validate_hooks(
             ti->name, op);
 }
 
+char* flecs_validate_clone_value(
+    const ecs_world_t *world,
+    const ecs_type_info_t *ti)
+{
+    /* Without a copy hook values are copied with memcpy, which for a type with
+     * a destructor results in two values that own the same resources. */
+    return (ti->hooks.dtor && !ti->hooks.copy) ? flecs_invalid(world,
+        "values of type '%I' cannot be cloned: type has a destructor but no "
+        "copy hook", ti->component) : NULL;
+}
+
 char* flecs_validate_value(
     const ecs_world_t *world,
     ecs_id_t id,

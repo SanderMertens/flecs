@@ -1526,6 +1526,8 @@ ecs_entity_t ecs_clone(
 
             const void *src_ptr = ecs_get_id(world, src, component);
             const ecs_type_info_t *ti = dst_table->data.columns[i].ti;
+            flecs_check_valid_w_code(flecs_validate_clone_value(world, ti),
+                ECS_INVALID_OPERATION);
             ECS_TABLE_LOCK(world, dst_table);
             flecs_type_info_copy(dst_ptr, src_ptr, 1, ti);
             ECS_TABLE_UNLOCK(world, dst_table);
@@ -1543,6 +1545,8 @@ ecs_entity_t ecs_clone(
                     void *src_ptr = flecs_component_sparse_get(
                         world, cr, src_table, src);
                     if (src_ptr) {
+                        flecs_check_valid_w_code(flecs_validate_clone_value(
+                            world, cr->type_info), ECS_INVALID_OPERATION);
                         ecs_set_id(world, dst, cr->id, 
                             flecs_ito(size_t, cr->type_info->size), src_ptr);
                     }
@@ -1557,10 +1561,12 @@ ecs_entity_t ecs_clone(
             if (!ecs_id_is_wildcard(cur->id)) {
                 ecs_assert(cur->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
                 if (cur->sparse) {
-                    if (cur->type_info) {
+                    if (copy_value && cur->type_info) {
                         void *src_ptr = flecs_sparse_get(
                             cur->sparse, cur->type_info->size, src);
                         if (src_ptr) {
+                            flecs_check_valid_w_code(flecs_validate_clone_value(
+                                world, cur->type_info), ECS_INVALID_OPERATION);
                             ecs_set_id(world, dst, cur->id, 
                                 flecs_ito(size_t, cur->type_info->size), src_ptr);
                         }
