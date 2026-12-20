@@ -3796,3 +3796,59 @@ void Pipeline_run_pipeline_from_system_w_task_threads(void) {
 
     ecs_fini(world);
 }
+
+void Pipeline_run_pipeline_after_all_systems_removed(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG_DEFINE(world, TagA);
+
+    ecs_entity_t p = ecs_pipeline(world, {
+        .query.terms = {{ EcsSystem }, { TagA }}
+    });
+
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, 0);
+    ECS_SYSTEM(world, SysB, EcsOnUpdate, 0);
+    ecs_add(world, SysA, TagA);
+    ecs_add(world, SysB, TagA);
+
+    ecs_run_pipeline(world, p, 0);
+    test_int(sys_a_invoked, 1);
+    test_int(sys_b_invoked, 1);
+
+    ecs_remove(world, SysA, TagA);
+    ecs_remove(world, SysB, TagA);
+
+    ecs_run_pipeline(world, p, 0);
+    test_int(sys_a_invoked, 1);
+    test_int(sys_b_invoked, 1);
+
+    ecs_fini(world);
+}
+
+void Pipeline_run_pipeline_after_all_systems_deleted(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG_DEFINE(world, TagA);
+
+    ecs_entity_t p = ecs_pipeline(world, {
+        .query.terms = {{ EcsSystem }, { TagA }}
+    });
+
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, 0);
+    ECS_SYSTEM(world, SysB, EcsOnUpdate, 0);
+    ecs_add(world, SysA, TagA);
+    ecs_add(world, SysB, TagA);
+
+    ecs_run_pipeline(world, p, 0);
+    test_int(sys_a_invoked, 1);
+    test_int(sys_b_invoked, 1);
+
+    ecs_delete(world, SysA);
+    ecs_delete(world, SysB);
+
+    ecs_run_pipeline(world, p, 0);
+    test_int(sys_a_invoked, 1);
+    test_int(sys_b_invoked, 1);
+
+    ecs_fini(world);
+}

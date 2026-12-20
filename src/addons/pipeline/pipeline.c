@@ -545,7 +545,9 @@ static bool flecs_pipeline_update(
 
     bool rebuilt = flecs_pipeline_build(world, pq);
     if (start_of_frame) {
-        pq->cur_op = ecs_vec_first_t(&pq->ops, ecs_pipeline_op_t);
+        /* The ops array is not freed when the pipeline becomes empty */
+        pq->cur_op = ecs_vec_count(&pq->ops) ?
+            ecs_vec_first_t(&pq->ops, ecs_pipeline_op_t) : NULL;
         pq->cur_i = 0;
     } else {
         flecs_pipeline_next_system(pq);
