@@ -528,7 +528,8 @@
                 "query_entity_as_own_term",
                 "target_trait_as_component_cached",
                 "cache_query_init_error_fini",
-                "self_ref_src_wildcard_pair"
+                "self_ref_src_wildcard_pair",
+                "or_chain_multiple_match_predicates"
             ]
         }, {
             "id": "Basic",

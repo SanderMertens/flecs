@@ -1314,7 +1314,7 @@ int flecs_query_compile_term(
      * the table that match the right hand sides of the operator expressions. 
      * For this to work, the src variable needs to be resolved as entity, as an
      * Or chain would otherwise only yield the first match from a table. */
-    if (src_is_var && src_written && (builtin_pred || member_term) && term->oper == EcsOr) {
+    if (src_is_var && src_written && (builtin_pred || member_term) && first_or) {
         if (query->vars[op.src.var].kind == EcsVarTable) {
             flecs_query_compile_term_ref(world, query, &op, &term->src, 
                     &op.src, EcsQuerySrc, EcsVarEntity, ctx, true);
