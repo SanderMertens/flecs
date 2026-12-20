@@ -1084,6 +1084,46 @@ void Hierarchies_new_from_path_existing_depth_2(void) {
     ecs_fini(world);
 }
 
+void Hierarchies_new_from_path_w_wildcard_id_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    char path[32];
+    ecs_os_snprintf(path, 32, "#%u.x", (uint32_t)EcsWildcard);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_new_from_path(world, 0, path) == 0);
+
+    ecs_fini(world);
+}
+
+void Hierarchies_new_from_path_w_any_id_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    char path[32];
+    ecs_os_snprintf(path, 32, "#%u.x", (uint32_t)EcsAny);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_new_from_path(world, 0, path) == 0);
+
+    ecs_fini(world);
+}
+
+void Hierarchies_add_path_w_any_id_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+
+    char path[32];
+    ecs_os_snprintf(path, 32, "#%u.x", (uint32_t)EcsAny);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_add_path_w_sep(world, e, parent, path, ".", NULL) == 0);
+    test_assert(!ecs_has_pair(world, e, EcsChildOf, EcsWildcard));
+
+    ecs_fini(world);
+}
+
 void Hierarchies_add_path_depth_0(void) {
     ecs_world_t *world = ecs_mini();
 
