@@ -17023,3 +17023,36 @@ void Observer_yield_existing_deletes_other_observer(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_remove_up_delete_grandparent_nonfragmenting(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT_DEFINE(world, Position);
+    ECS_TAG(world, Tag);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_id(Position), .src.id = EcsUp, .trav = EcsChildOf },
+            { .id = Tag }
+        },
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t grandparent = ecs_new(world);
+    ecs_entity_t parent = ecs_new_w_pair(world, EcsChildOf, grandparent);
+    ecs_set(world, parent, Position, {10, 20});
+
+    ecs_entity_t e = ecs_new_w_parent(world, parent, NULL);
+    ecs_add(world, e, Tag);
+    test_int(ctx.invoked, 0);
+
+    ecs_delete(world, grandparent);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
