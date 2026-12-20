@@ -22108,6 +22108,16 @@ char* flecs_validate_add(
         return flecs_invalid(world, "cannot add '%I' to '%I': entity is not "
             "a component", id, entity);
     }
+
+    /* The EcsEnum OnSet hook adds the Exclusive and PairIsTag traits */
+    if (id == ecs_id(EcsEnum) && !(ecs_owns_id(world, entity, EcsExclusive) &&
+        ecs_owns_id(world, entity, EcsPairIsTag)) &&
+        (ecs_id_in_use(world, entity) ||
+            ecs_id_in_use(world, ecs_pair(entity, EcsWildcard))))
+    {
+        return flecs_invalid(world, "cannot add '%I' to '%I': component is "
+            "already in use", id, entity);
+    }
 #endif
 
     const ecs_type_info_t *ti = cr ? cr->type_info
