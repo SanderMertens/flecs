@@ -84658,7 +84658,8 @@ static int flecs_query_discover_vars(
             (ECS_TERM_REF_ID(second) == EcsThis) && (second->id & EcsIsVariable);
 
         if ((first_is_this || second_is_this) && !not_scopes &&
-            term->oper != EcsNot && term->oper != EcsOptional)
+            term->oper != EcsNot && term->oper != EcsOptional &&
+            !ecs_term_match_0(term))
         {
             if (!table_this) {
                 entity_before_table_this = true;

@@ -1150,6 +1150,7 @@ void Variables_cond_written_var_as_src_after_optional(void);
 void Variables_not_scope_written_var_as_src_after_scope(void);
 void Variables_pair_tgt_var_skip_value_pair(void);
 void Variables_pair_tgt_var_skip_value_pair_written_this(void);
+void Variables_this_first_in_0_src_term_before_this_src(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -7673,6 +7674,10 @@ bake_test_case Variables_testcases[] = {
     {
         "pair_tgt_var_skip_value_pair_written_this",
         Variables_pair_tgt_var_skip_value_pair_written_this
+    },
+    {
+        "this_first_in_0_src_term_before_this_src",
+        Variables_this_first_in_0_src_term_before_this_src
     }
 };
 
@@ -15684,7 +15689,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        247,
+        248,
         Variables_testcases,
         1,
         Variables_params
