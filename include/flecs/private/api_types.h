@@ -82,7 +82,7 @@ struct ecs_ref_t {
     ecs_entity_t entity;         /* Entity. */
     uint64_t table_id;           /* Table ID for detecting ABA issues. */
     uint32_t table_version_fast; /* Fast change detection with false positives. */
-    uint16_t table_version;      /* Change detection. */
+    uint32_t table_version;      /* Change detection. */
     void *ptr;                   /* Cached component pointer. */
 #ifdef FLECS_DEBUG
     ecs_entity_t id;             /* Component ID (debug only, used for asserts). */

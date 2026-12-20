@@ -1277,3 +1277,40 @@ void Reference_ref_get_const_after_remove_component(void) {
 
     ecs_fini(world);
 }
+
+void Reference_ref_get_after_many_table_changes(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_ref_t ref = ecs_ref_init(world, e, Position);
+
+    /* Grow table so that component storage is reallocated */
+    int32_t i, count = 4096;
+    ecs_entity_t *tmp = ecs_os_malloc_n(ecs_entity_t, count);
+    for (i = 0; i < count; i ++) {
+        tmp[i] = ecs_insert(world, ecs_value(Position, {1, 1}));
+    }
+    for (i = 0; i < count; i ++) {
+        ecs_delete(world, tmp[i]);
+    }
+    ecs_os_free(tmp);
+
+    for (i = 0; i < 40000; i ++) {
+        ecs_ref_t r = ref;
+        test_assert(ecs_ref_get(world, &r, Position) == 
+            ecs_get(world, e, Position));
+
+        ecs_entity_t d = ecs_insert(world, ecs_value(Position, {2, 2}));
+
+        r = ref;
+        test_assert(ecs_ref_get(world, &r, Position) == 
+            ecs_get(world, e, Position));
+
+        ecs_delete(world, d);
+    }
+
+    ecs_fini(world);
+}
