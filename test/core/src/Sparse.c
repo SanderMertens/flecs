@@ -8378,3 +8378,34 @@ void Sparse_instantiate_parent_child_w_inherited(void) {
 
     ecs_fini(world);
 }
+
+void Sparse_add_remove_in_stage_w_hooks(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .ctor = ecs_ctor(Position),
+        .dtor = ecs_dtor(Position)
+    });
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    if (!fragment) ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_world_t *stage = ecs_stage_new(world);
+    ecs_add(stage, e, Position);
+    ecs_remove(stage, e, Position);
+    ecs_merge(stage);
+    ecs_stage_free(stage);
+
+    test_assert(!ecs_has(world, e, Position));
+    test_int(position_ctor_invoked, position_dtor_invoked);
+
+    ecs_fini(world);
+
+    test_int(position_ctor_invoked, position_dtor_invoked);
+}
