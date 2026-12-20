@@ -17056,3 +17056,141 @@ void Observer_on_remove_up_delete_grandparent_nonfragmenting(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_add_yield_existing_skip_prefab(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_entity_t p = ecs_new_w(world, Tag);
+    ecs_add_id(world, p, EcsPrefab);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    test_assert(o != 0);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_yield_existing_skip_disabled(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_entity_t d = ecs_new_w(world, Tag);
+    ecs_enable(world, d, false);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag }},
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    test_assert(o != 0);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_yield_existing_skip_prefab(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_entity_t p = ecs_new_w(world, Tag);
+    ecs_add_id(world, p, EcsPrefab);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag }},
+        .events = {EcsOnRemove},
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    test_assert(o != 0);
+    test_int(ctx.invoked, 0);
+
+    ecs_delete(world, o);
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_yield_existing_skip_disabled(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_entity_t d = ecs_new_w(world, Tag);
+    ecs_enable(world, d, false);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag }},
+        .events = {EcsOnRemove},
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    test_assert(o != 0);
+    test_int(ctx.invoked, 0);
+
+    ecs_delete(world, o);
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_yield_existing_match_prefab(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t p = ecs_new_w(world, Tag);
+    ecs_add_id(world, p, EcsPrefab);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag }},
+        .query.flags = EcsQueryMatchPrefab,
+        .events = {EcsOnAdd},
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    test_assert(o != 0);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], p);
+
+    ecs_fini(world);
+}

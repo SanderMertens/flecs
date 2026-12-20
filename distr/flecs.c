@@ -16225,6 +16225,20 @@ static void flecs_observer_update_registration(
     }
 }
 
+static bool flecs_observer_ignore_table(
+    ecs_observer_impl_t *impl,
+    ecs_table_t *table)
+{
+    ecs_flags32_t table_flags = table->flags, query_flags = impl->flags;
+
+    bool result = (table_flags & EcsTableIsPrefab) &&
+        !(query_flags & EcsQueryMatchPrefab);
+    result = result || ((table_flags & EcsTableIsDisabled) &&
+        !(query_flags & EcsQueryMatchDisabled));
+
+    return result;
+}
+
 static bool flecs_ignore_observer(
     ecs_observer_t *o,
     ecs_table_t *table)
@@ -16238,14 +16252,7 @@ static bool flecs_ignore_observer(
         return true;
     }
 
-    ecs_flags32_t table_flags = table->flags, query_flags = impl->flags;
-
-    bool result = (table_flags & EcsTableIsPrefab) &&
-        !(query_flags & EcsQueryMatchPrefab);
-    result = result || ((table_flags & EcsTableIsDisabled) &&
-        !(query_flags & EcsQueryMatchDisabled));
-
-    return result;
+    return flecs_observer_ignore_table(impl, table);
 }
 
 static void flecs_default_uni_observer_run_callback(ecs_iter_t *it) {
@@ -16878,6 +16885,14 @@ static void flecs_observer_yield_existing(
         it.run_ctx = o->run_ctx;
         it.event = o->events[i];
         while (o->query ? ecs_query_next(&it) : ecs_each_next(&it)) {
+            /* Query-less observers iterate all tables with the id, which
+             * includes prefab and disabled tables */
+            if (!o->query && flecs_observer_ignore_table(
+                flecs_observer_impl(o), it.table))
+            {
+                continue;
+            }
+
             it.event_id = it.ids[0];
             it.event_cur = ++ world->event_id;
 
