@@ -31415,6 +31415,11 @@ static void flecs_table_resize_column(
     }
 
     const ecs_type_info_t *ti = column->ti;
+    int64_t bytes = (int64_t)ti->size * new_size;
+    if (bytes > INT32_MAX) {
+        ecs_abort(ECS_OUT_OF_RANGE, "table column allocation too large");
+    }
+
     void *old = column->data;
     if (!new_size) {
         column->data = NULL;
@@ -31459,9 +31464,8 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
     if (!complex) {
         if (prev_size != entities.size) {
             for (int32_t i = 0; i < table->column_count; i ++) {
-                ecs_column_t *column = &table->data.columns[i];
-                column->data = ecs_os_realloc(
-                    column->data, column->ti->size * entities.size);
+                flecs_table_resize_column(&table->data.columns[i], count,
+                    prev_size, entities.size);
             }
         }
 

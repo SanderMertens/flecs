@@ -3929,6 +3929,7 @@ void Table_remove_id_readonly(void);
 void Table_find_readonly(void);
 void Table_swap_rows_out_of_range(void);
 void Table_delete_table_w_sparse_edges(void);
+void Table_column_size_overflow(void);
 
 // Testsuite 'Poly'
 void Poly_on_set_poly_observer(void);
@@ -19434,6 +19435,10 @@ bake_test_case Table_testcases[] = {
     {
         "delete_table_w_sparse_edges",
         Table_delete_table_w_sparse_edges
+    },
+    {
+        "column_size_overflow",
+        Table_column_size_overflow
     }
 };
 
@@ -20102,7 +20107,7 @@ static bake_test_suite suites[] = {
         "Table",
         NULL,
         NULL,
-        55,
+        56,
         Table_testcases
     },
     {
