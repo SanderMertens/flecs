@@ -3838,7 +3838,10 @@
                 "set_dont_fragment_in_on_remove_during_remove",
                 "ensure_in_on_remove_during_clear",
                 "set_dont_fragment_in_on_remove_during_clear",
-                "set_from_multiple_stages_in_threads"
+                "set_from_multiple_stages_in_threads",
+                "defer_set_pair_w_deleted_target",
+                "defer_ensure_pair_w_deleted_target",
+                "defer_set_pair_w_deleted_target_delete_policy"
             ]
         }, {
             "id": "SingleThreadStaging",

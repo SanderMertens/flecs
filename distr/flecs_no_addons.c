@@ -5620,13 +5620,17 @@ resume:
 
         ecs_id_t id = cmd->id;
 
-        if ((kind == EcsCmdSet || kind == EcsCmdEnsure ||
-            kind == EcsCmdEmplace) && !flecs_cmd_parent_is_alive(world, cmd))
-        {
-            world->info.cmd.discard_count ++;
-            flecs_discard_cmd(cmd);
-            ecs_delete(world, e);
-            goto next;
+        if (kind == EcsCmdSet || kind == EcsCmdEnsure || kind == EcsCmdEmplace) {
+            bool valid = flecs_cmd_parent_is_alive(world, cmd) &&
+                flecs_remove_invalid(world, id, &id);
+            if (!valid || !id) {
+                world->info.cmd.discard_count ++;
+                flecs_discard_cmd(cmd);
+                if (!valid) {
+                    ecs_delete(world, e);
+                }
+                goto next;
+            }
         }
 
         switch(kind) {
