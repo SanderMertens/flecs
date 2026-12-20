@@ -2399,10 +2399,12 @@ FLECS_API
 void ecs_shrink(
     ecs_world_t *world);
 
-/** Get the largest issued entity ID (not counting generation).
+/** Get the last issued entity ID (not counting generation).
+ * When entity ranges are used, this returns the last ID issued from the active
+ * range, which may be lower than IDs issued from other ranges.
  *
  * @param world The world.
- * @return The largest issued entity ID.
+ * @return The last issued entity ID.
  */
 FLECS_API
 ecs_entity_t ecs_get_max_id(
@@ -2414,9 +2416,9 @@ ecs_entity_t ecs_get_max_id(
  * such as delayed triggering of events, which can be inconvenient when, for
  * example, running a test suite.
  *
- * The flags parameter specifies which aperiodic actions to run. Specify 0 to
- * run all actions. Supported flags start with 'EcsAperiodic'. Flags identify
- * internal mechanisms and may change unannounced.
+ * The flags parameter specifies which aperiodic actions to run. Supported
+ * flags start with 'EcsAperiodic'. Flags identify internal mechanisms and may
+ * change unannounced.
  *
  * @param world The world.
  * @param flags The flags specifying which actions to run.
@@ -3263,8 +3265,6 @@ void ecs_modified_id(
  * component. If the component has a copy hook registered, it will be used to
  * copy in the component.
  *
- * If the provided entity is 0, a new entity will be created.
- *
  * @param world The world.
  * @param entity The entity.
  * @param component The component to set.
@@ -3435,11 +3435,13 @@ void ecs_make_alive_id(
     ecs_id_t component);
 
 /** Test whether an entity exists.
- * Similar to ecs_is_alive(), but ignores the entity generation count.
+ * Similar to ecs_is_alive(), but ignores the entity generation count. An
+ * entity ID exists if it has been issued, even if the entity was deleted
+ * afterwards.
  *
  * @param world The world.
  * @param entity The entity.
- * @return True if the entity exists, false if the entity does not exist.
+ * @return True if the entity ID exists, false if it does not exist.
  */
 FLECS_API
 bool ecs_exists(
@@ -3487,7 +3489,7 @@ uint32_t ecs_get_version(
  *
  * @param world The world.
  * @param entity The entity.
- * @return The type of the entity, NULL if the entity has no components.
+ * @return The type of the entity, an empty type if the entity has no components.
  */
 FLECS_API
 const ecs_type_t* ecs_get_type(
@@ -3498,7 +3500,8 @@ const ecs_type_t* ecs_get_type(
  *
  * @param world The world.
  * @param entity The entity.
- * @return The table of the entity, NULL if the entity has no components or tags.
+ * @return The table of the entity, the root table if the entity has no
+ *         components or tags.
  */
 FLECS_API
 ecs_table_t* ecs_get_table(
@@ -4251,8 +4254,10 @@ bool ecs_id_is_any(
 /** Utility to check if an ID is valid.
  * A valid ID is an ID that can be added to an entity. Invalid IDs are:
  * - IDs that contain wildcards
- * - IDs that contain invalid entities
  * - IDs that are 0 or contain 0 entities
+ * - IDs with flags (like TOGGLE or AUTO_OVERRIDE) for an invalid entity
+ *
+ * This operation does not test whether the entities in an ID are alive.
  *
  * Note that the same rules apply to removing from an entity, with the exception
  * of wildcards.
