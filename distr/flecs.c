@@ -10914,7 +10914,7 @@ ecs_entity_t ecs_get_target(
         }
     }
 
-    if (!tr && !(cr->flags & EcsIdOnInstantiateInherit)) {
+    if (!(cr->flags & EcsIdOnInstantiateInherit)) {
         return 0;
     }
 
