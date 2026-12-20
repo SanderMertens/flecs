@@ -1179,7 +1179,8 @@
                 "cond_written_var_as_src_after_optional",
                 "not_scope_written_var_as_src_after_scope",
                 "pair_tgt_var_skip_value_pair",
-                "pair_tgt_var_skip_value_pair_written_this"
+                "pair_tgt_var_skip_value_pair_written_this",
+                "this_first_in_0_src_term_before_this_src"
             ]
         }, {
             "id": "Operators",
