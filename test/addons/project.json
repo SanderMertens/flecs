@@ -903,6 +903,11 @@
                 "set_parent_prefab_w_parent_child",
                 "instantiate_max_depth_tree"
             ]
+        }, {
+            "id": "Log",
+            "testcases": [
+                "parser_error_column_0_at_newline"
+            ]
         }]
     }
 }

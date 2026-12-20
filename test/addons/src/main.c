@@ -845,6 +845,9 @@ void EntityRanges_new_from_range_recycled_id_made_alive(void);
 void Prefab_set_parent_prefab_w_parent_child(void);
 void Prefab_instantiate_max_depth_tree(void);
 
+// Testsuite 'Log'
+void Log_parser_error_column_0_at_newline(void);
+
 bake_test_case Doc_testcases[] = {
     {
         "get_set_name",
@@ -4040,6 +4043,13 @@ bake_test_case Prefab_testcases[] = {
     }
 };
 
+bake_test_case Log_testcases[] = {
+    {
+        "parser_error_column_0_at_newline",
+        Log_parser_error_column_0_at_newline
+    }
+};
+
 const char* MultiThread_worker_kind_param[] = {"thread", "task"};
 bake_test_param MultiThread_params[] = {
     {"worker_kind", (char**)MultiThread_worker_kind_param, 2}
@@ -4229,9 +4239,16 @@ static bake_test_suite suites[] = {
         NULL,
         2,
         Prefab_testcases
+    },
+    {
+        "Log",
+        NULL,
+        NULL,
+        1,
+        Log_testcases
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("addons", argc, argv, suites, 25);
+    return bake_test_run("addons", argc, argv, suites, 26);
 }

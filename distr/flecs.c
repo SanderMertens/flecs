@@ -27019,24 +27019,12 @@ static void flecs_parser_errorv(
              * last occurring newline */
             if (column != -1) {
                 const char *ptr = &expr[column];
-                if (ptr[0] == '\n') {
+                while (ptr > expr && ptr[-1] != '\n') {
                     ptr --;
                 }
 
-                while (ptr[0] != '\n' && ptr > expr) {
-                    ptr --;
-                }
-                
-                if (ptr[0] == '\n') {
-                    ptr ++;
-                }
-
-                if (ptr == expr) {
-                    /* ptr is already at start of line */
-                } else {
-                    column -= (int32_t)(ptr - expr);
-                    expr = ptr;
-                }
+                column -= (int32_t)(ptr - expr);
+                expr = ptr;
             }
 
             /* Strip newlines from current statement, if any */            
