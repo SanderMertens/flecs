@@ -508,7 +508,7 @@ void flecs_instantiate(
     ecs_record_t *record = flecs_entities_get_any(world, base);
     ecs_table_t *base_table = record->table;
     ecs_assert(base_table != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_check(depth < FLECS_DAG_DEPTH_MAX, ECS_CYCLE_DETECTED, 
+    ecs_check(depth <= FLECS_DAG_DEPTH_MAX, ECS_CYCLE_DETECTED, 
         "likely cycle detected during instantiation of base %s",
         flecs_errstr(ecs_get_path(world, base)));
 
