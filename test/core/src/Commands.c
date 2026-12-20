@@ -6973,3 +6973,66 @@ void Commands_defer_set_after_remove_all(void) {
 
     ecs_fini(world);
 }
+
+typedef struct {
+    char value[256];
+} Medium;
+
+void Commands_shrink_releases_command_stack(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Medium);
+
+    ecs_entity_t entities[100];
+    for (int i = 0; i < 100; i ++) {
+        entities[i] = ecs_new(world);
+    }
+
+    ecs_readonly_begin(world, false);
+    ecs_set(ecs_get_stage(world, 0), entities[0], Medium, {{0}});
+    ecs_readonly_end(world);
+    ecs_shrink(world);
+
+    ecs_size_t expect = ecs_misc_memory_get(world).bytes_commands;
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    for (int i = 0; i < 100; i ++) {
+        ecs_set(stage, entities[i], Medium, {{(char)i}});
+    }
+    ecs_readonly_end(world);
+    ecs_shrink(world);
+
+    test_int(ecs_misc_memory_get(world).bytes_commands, expect);
+    test_int(ecs_get(world, entities[99], Medium)->value[0], 99);
+
+    ecs_fini(world);
+}
+
+void Commands_shrink_releases_command_entries(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t entities[1000];
+    for (int i = 0; i < 1000; i ++) {
+        entities[i] = ecs_new(world);
+    }
+
+    ecs_shrink(world);
+
+    ecs_size_t expect = ecs_misc_memory_get(world).bytes_commands;
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    for (int i = 0; i < 1000; i ++) {
+        ecs_add(stage, entities[i], Tag);
+    }
+    ecs_readonly_end(world);
+    ecs_shrink(world);
+
+    test_int(ecs_misc_memory_get(world).bytes_commands, expect);
+    test_assert(ecs_has(world, entities[999], Tag));
+
+    ecs_fini(world);
+}

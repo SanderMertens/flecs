@@ -126,6 +126,11 @@ void Vec_set_size_large_elem_count(void);
 void Vec_set_size_elem_count_out_of_range(void);
 void Vec_set_count_w_type_info_size_overflow(void);
 
+// Testsuite 'Stack'
+void Stack_setup(void);
+void Stack_shrink_frees_unused_pages(void);
+void Stack_shrink_keeps_page_in_use(void);
+
 bake_test_case Map_testcases[] = {
     {
         "count",
@@ -553,6 +558,17 @@ bake_test_case Vec_testcases[] = {
     }
 };
 
+bake_test_case Stack_testcases[] = {
+    {
+        "shrink_frees_unused_pages",
+        Stack_shrink_frees_unused_pages
+    },
+    {
+        "shrink_keeps_page_in_use",
+        Stack_shrink_keeps_page_in_use
+    }
+};
+
 static bake_test_suite suites[] = {
     {
         "Map",
@@ -588,9 +604,16 @@ static bake_test_suite suites[] = {
         NULL,
         3,
         Vec_testcases
+    },
+    {
+        "Stack",
+        Stack_setup,
+        NULL,
+        2,
+        Stack_testcases
     }
 };
 
 int main(int argc, char *argv[]) {
-    return bake_test_run("collections", argc, argv, suites, 5);
+    return bake_test_run("collections", argc, argv, suites, 6);
 }

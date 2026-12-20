@@ -3780,6 +3780,8 @@ void Commands_defer_add_after_delete_with(void);
 void Commands_defer_reparent_after_delete_parent(void);
 void Commands_defer_add_after_remove_all_private_stage(void);
 void Commands_defer_set_after_remove_all(void);
+void Commands_shrink_releases_command_stack(void);
+void Commands_shrink_releases_command_entries(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -18856,6 +18858,14 @@ bake_test_case Commands_testcases[] = {
     {
         "defer_set_after_remove_all",
         Commands_defer_set_after_remove_all
+    },
+    {
+        "shrink_releases_command_stack",
+        Commands_shrink_releases_command_stack
+    },
+    {
+        "shrink_releases_command_entries",
+        Commands_shrink_releases_command_entries
     }
 };
 
@@ -20056,7 +20066,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        228,
+        230,
         Commands_testcases
     },
     {

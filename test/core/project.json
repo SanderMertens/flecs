@@ -3868,7 +3868,9 @@
                 "defer_add_after_delete_with",
                 "defer_reparent_after_delete_parent",
                 "defer_add_after_remove_all_private_stage",
-                "defer_set_after_remove_all"
+                "defer_set_after_remove_all",
+                "shrink_releases_command_stack",
+                "shrink_releases_command_entries"
             ]
         }, {
             "id": "SingleThreadStaging",

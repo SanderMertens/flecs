@@ -20673,7 +20673,12 @@ void ecs_stage_shrink(
     ecs_stage_t *stage)
 {
     for (ecs_commands_t *cmd = &stage->cmd_root; cmd; cmd = cmd->next) {
+        if (!ecs_vec_count(&cmd->queue)) {
+            /* Entries only batch commands that are still in the queue */
+            flecs_sparse_clear(&cmd->entries);
+        }
         flecs_sparse_shrink(&cmd->entries);
+        flecs_stack_shrink(&cmd->stack);
         ecs_vec_reclaim_t(&stage->allocator, &cmd->queue, ecs_cmd_t);
     }
 }
@@ -34921,6 +34926,17 @@ static ecs_stack_page_t* flecs_stack_page_new(void) {
     return result;
 }
 
+static void flecs_stack_pages_free(
+    ecs_stack_page_t *cur)
+{
+    ecs_stack_page_t *next;
+    for (; cur; cur = next) {
+        next = cur->next;
+        ecs_os_linc(&ecs_stack_allocator_free_count);
+        ecs_os_free(cur);
+    }
+}
+
 #define FLECS_STACK_OVERSIZED_MSG \
     "an allocation that exceeds FLECS_STACK_PAGE_SIZE was not freed: callers " \
     "must pair flecs_stack_alloc with flecs_stack_free"
@@ -35171,7 +35187,6 @@ void flecs_stack_init(
 void flecs_stack_fini(
     ecs_stack_t *stack)
 {
-    ecs_stack_page_t *next, *cur = stack->first;
     ecs_dbg_assert(stack->cursor_count == 0, ECS_LEAK_DETECTED, 
         FLECS_STACK_LEAK_MSG);
     ecs_assert(stack->tail_page == stack->first, ECS_LEAK_DETECTED, 
@@ -35181,12 +35196,15 @@ void flecs_stack_fini(
     ecs_dbg_assert(stack->oversized_count == 0, ECS_LEAK_DETECTED,
         FLECS_STACK_OVERSIZED_MSG);
 
-    if (cur) {
-        do {
-            next = cur->next;
-            ecs_os_linc(&ecs_stack_allocator_free_count);
-            ecs_os_free(cur);
-        } while ((cur = next));
+    flecs_stack_pages_free(stack->first);
+}
+
+void flecs_stack_shrink(
+    ecs_stack_t *stack)
+{
+    if (stack->tail_page) {
+        flecs_stack_pages_free(stack->tail_page->next);
+        stack->tail_page->next = NULL;
     }
 }
 
