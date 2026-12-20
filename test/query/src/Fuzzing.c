@@ -205,3 +205,39 @@ void Fuzzing_or_chain_multiple_match_predicates(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Fuzzing_or_inherited_component_dont_fragment_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, RelX);
+    ECS_TAG(world, Tgt);
+    ecs_add_id(world, RelX, EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_add_id(world, p, EcsPrefab);
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_pair(world, e2, RelX, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position || (RelX, _)",
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    bool f1 = false, f2 = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) f1 = true;
+            if (it.entities[i] == e2) f2 = true;
+        }
+    }
+    test_assert(f1);
+    test_assert(f2);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

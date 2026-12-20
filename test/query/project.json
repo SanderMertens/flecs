@@ -529,7 +529,8 @@
                 "target_trait_as_component_cached",
                 "cache_query_init_error_fini",
                 "self_ref_src_wildcard_pair",
-                "or_chain_multiple_match_predicates"
+                "or_chain_multiple_match_predicates",
+                "or_inherited_component_dont_fragment_pair"
             ]
         }, {
             "id": "Basic",
