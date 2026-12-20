@@ -85321,6 +85321,16 @@ static int flecs_query_insert_fixed_src_terms(
             continue;
         }
 
+        /* Don't reorder terms with lookup variables (e.g. $x.child), as the
+         * variable they depend on can be written by a preceding term. */
+        const char *first_var = flecs_term_ref_var_name(&term->first);
+        const char *second_var = flecs_term_ref_var_name(&term->second);
+        if ((first_var && strchr(first_var, '.')) || 
+            (second_var && strchr(second_var, '.'))) 
+        {
+            continue;
+        }
+
         if (term->src.id & EcsIsEntity && ECS_TERM_REF_ID(&term->src)) {
             if (flecs_query_compile_term(world, impl, term, ctx)) {
                 return -1;
@@ -85543,8 +85553,9 @@ int flecs_query_compile(
     ecs_flags64_t compiled = 0;
 
     /* Always evaluate terms with fixed source before other terms */
-    flecs_query_insert_fixed_src_terms(
-        world, query, &compiled, &ctx);
+    if (flecs_query_insert_fixed_src_terms(world, query, &compiled, &ctx)) {
+        return -1;
+    }
 
     /* Compile cacheable terms */
     flecs_query_insert_cache_search(query, &compiled, &ctx);

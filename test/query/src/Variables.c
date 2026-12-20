@@ -11372,6 +11372,86 @@ void Variables_check_vars_this_as_tgt_before_src(void) {
     ecs_fini(world);
 }
 
+void Variables_lookup_as_first_w_fixed_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t parent_a = ecs_new_w(world, Foo);
+    ecs_entity_t parent_b = ecs_new_w(world, Foo);
+    ecs_entity_t tag_a = ecs_entity(world, { .name = "Tag", .parent = parent_a });
+    ecs_entity(world, { .name = "Tag", .parent = parent_b });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_pair(world, e, tag_a, Bar);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo($x), $x.Tag(e, *)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(0, it.count);
+    test_uint(Foo, ecs_field_id(&it, 0));
+    test_uint(ecs_pair(tag_a, Bar), ecs_field_id(&it, 1));
+    test_uint(parent_a, ecs_field_src(&it, 0));
+    test_uint(e, ecs_field_src(&it, 1));
+    test_uint(parent_a, ecs_iter_get_var(&it, x_var));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Variables_lookup_as_second_w_fixed_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t parent_a = ecs_new_w(world, Foo);
+    ecs_entity_t parent_b = ecs_new_w(world, Foo);
+    ecs_entity_t tag_a = ecs_entity(world, { .name = "Tag", .parent = parent_a });
+    ecs_entity(world, { .name = "Tag", .parent = parent_b });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_pair(world, e, Rel, tag_a);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo($x), *(e, $x.Tag)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int x_var = ecs_query_find_var(q, "x");
+    test_assert(x_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(0, it.count);
+    test_uint(Foo, ecs_field_id(&it, 0));
+    test_uint(ecs_pair(Rel, tag_a), ecs_field_id(&it, 1));
+    test_uint(parent_a, ecs_field_src(&it, 0));
+    test_uint(e, ecs_field_src(&it, 1));
+    test_uint(parent_a, ecs_iter_get_var(&it, x_var));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void Variables_check_vars_this_w_lookup_var(void) {
     ecs_world_t *world = ecs_mini();
 
