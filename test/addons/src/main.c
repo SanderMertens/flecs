@@ -555,6 +555,7 @@ void Http_unread_reply_closed_after_deadline(void);
 void Http_stop_closes_connection_with_pending_request(void);
 void Http_unread_reply_does_not_exhaust_send_queue(void);
 void Http_fini_in_request(void);
+void Http_max_connections(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2908,6 +2909,10 @@ bake_test_case Http_testcases[] = {
     {
         "fini_in_request",
         Http_fini_in_request
+    },
+    {
+        "max_connections",
+        Http_max_connections
     }
 };
 
@@ -4182,7 +4187,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        38,
+        39,
         Http_testcases
     },
     {

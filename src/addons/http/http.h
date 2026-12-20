@@ -48,6 +48,9 @@ typedef int ecs_http_socket_t;
 /* Max length of request (path + query + headers + body) */
 #define ECS_HTTP_REQUEST_LEN_MAX (10 * 1024 * 1024)
 
+/* Default max number of concurrent connections */
+#define ECS_HTTP_CONNECTION_MAX (64)
+
 /* Total number of outstanding send requests */
 #define ECS_HTTP_SEND_QUEUE_MAX (256)
 
@@ -96,6 +99,7 @@ struct ecs_http_server_t {
     double recv_timeout;
     double cache_timeout;
     double cache_purge_timeout;
+    int32_t max_connections;
 
     ecs_sparse_t connections; /* sparse<http_connection_t> */
 
