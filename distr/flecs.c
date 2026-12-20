@@ -38169,7 +38169,9 @@ static int flecs_term_verify_eq_pred(
     }
 
     if (first_id == EcsPredEq) {
-        if (second_id == EcsPredEq || second_id == EcsPredMatch) {
+        if (!ecs_term_ref_is_set(second) || 
+            second_id == EcsPredEq || second_id == EcsPredMatch) 
+        {
             flecs_query_validator_error(ctx, 
                 "invalid right-hand side for equality operator");
             goto error;
