@@ -888,6 +888,13 @@
                 "instance_w_non_alert_parent",
                 "alert_component_wo_severity"
             ]
+        }, {
+            "id": "EntityRanges",
+            "testcases": [
+                "make_alive_recycled_id_w_generation",
+                "make_alive_delete_recycled_id",
+                "new_from_range_recycled_id_made_alive"
+            ]
         }]
     }
 }
