@@ -6326,3 +6326,29 @@ void Error_set_script_component(void) {
 
     ecs_fini(world);
 }
+
+static void* parse_error_thread(void *arg) {
+    return ecs_script_parse(arg, NULL, "e {", NULL, NULL);
+}
+
+void Error_parse_error_on_other_thread_not_captured(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_os_api_log_t prev_log = ecs_os_api.log_;
+    ecs_os_api.log_ = os_stub_log_callback;
+
+    ecs_log_start_capture(true);
+    void *script = ecs_os_thread_join(
+        ecs_os_thread_new(parse_error_thread, world));
+    char *err = ecs_log_stop_capture();
+
+    ecs_os_api.log_ = prev_log;
+
+    test_assert(script == NULL);
+    test_assert(err == NULL);
+    test_assert(os_stub_log_message != NULL);
+    ecs_os_free(os_stub_log_message);
+    os_stub_log_message = NULL;
+
+    ecs_fini(world);
+}

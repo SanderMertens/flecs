@@ -61,6 +61,7 @@ typedef uintptr_t ecs_os_cond_t;                   /**< OS cond. */
 typedef uintptr_t ecs_os_mutex_t;                  /**< OS mutex. */
 typedef uintptr_t ecs_os_dl_t;                     /**< OS dynamic library. */
 typedef uintptr_t ecs_os_sock_t;                   /**< OS socket. */
+typedef uintptr_t ecs_os_tls_key_t;                /**< OS thread-local storage key. */
 
 /** 64-bit thread ID. */
 typedef uint64_t ecs_os_thread_id_t;
@@ -121,6 +122,21 @@ void* (*ecs_os_api_thread_join_t)(
 /** OS API thread_self function type. */
 typedef
 ecs_os_thread_id_t (*ecs_os_api_thread_self_t)(void);
+
+/** OS API tls_new function type. */
+typedef
+ecs_os_tls_key_t (*ecs_os_api_tls_new_t)(void);
+
+/** OS API tls_get function type. */
+typedef
+void* (*ecs_os_api_tls_get_t)(
+    ecs_os_tls_key_t key);
+
+/** OS API tls_set function type. */
+typedef
+void (*ecs_os_api_tls_set_t)(
+    ecs_os_tls_key_t key,
+    void *value);
 
 /** OS API task_new function type. */
 typedef
@@ -334,6 +350,12 @@ typedef struct ecs_os_api_t {
     ecs_os_api_thread_new_t thread_new_;           /**< thread_new callback. */
     ecs_os_api_thread_join_t thread_join_;         /**< thread_join callback. */
     ecs_os_api_thread_self_t thread_self_;         /**< thread_self callback. */
+
+    /* Thread-local storage. Flecs creates a key when the OS API is set, which
+     * stays in use for the lifetime of the process. */
+    ecs_os_api_tls_new_t tls_new_;                 /**< tls_new callback. */
+    ecs_os_api_tls_get_t tls_get_;                 /**< tls_get callback. */
+    ecs_os_api_tls_set_t tls_set_;                 /**< tls_set callback. */
 
     /* Tasks */
     ecs_os_api_thread_new_t task_new_;             /**< task_new callback. */
@@ -563,6 +585,11 @@ void ecs_os_set_api_defaults(void);
 #define ecs_os_thread_new(callback, param) ecs_os_api.thread_new_(callback, param)
 #define ecs_os_thread_join(thread) ecs_os_api.thread_join_(thread)
 #define ecs_os_thread_self() ecs_os_api.thread_self_()
+
+/* Thread-local storage */
+#define ecs_os_tls_new() ecs_os_api.tls_new_()
+#define ecs_os_tls_get(key) ecs_os_api.tls_get_(key)
+#define ecs_os_tls_set(key, value) ecs_os_api.tls_set_(key, value)
 
 /* Tasks */
 #define ecs_os_task_new(callback, param) ecs_os_api.task_new_(callback, param)

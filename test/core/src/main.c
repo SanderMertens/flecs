@@ -4025,6 +4025,7 @@ void Error_log_collect_errors_nested(void);
 void Error_log_collect_errors_restores_level(void);
 void Error_log_collect_errors_nested_forwards_log(void);
 void Error_log_pop_after_level_change(void);
+void Error_log_capture_ignores_os_err_from_other_thread(void);
 
 // Testsuite 'StackAlloc'
 void StackAlloc_init_fini(void);
@@ -19800,6 +19801,10 @@ bake_test_case Error_testcases[] = {
     {
         "log_pop_after_level_change",
         Error_log_pop_after_level_change
+    },
+    {
+        "log_capture_ignores_os_err_from_other_thread",
+        Error_log_capture_ignores_os_err_from_other_thread
     }
 };
 
@@ -20148,7 +20153,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        21,
+        22,
         Error_testcases
     },
     {

@@ -948,8 +948,8 @@ ecs_script_task_status_t ecs_script_task_resume(
     }
 
     if (result) {
-        result->error = flecs_log_capture_pop();
-        flecs_log_get_captured_error_pos(&result->line, &result->column);
+        result->error = flecs_log_capture_pop(
+            &result->line, &result->column);
     }
 
     if (task->status == EcsScriptTaskDone) {

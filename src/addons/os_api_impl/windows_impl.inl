@@ -50,6 +50,29 @@ static ecs_os_thread_id_t win_thread_self(void)
     return (ecs_os_thread_id_t)GetCurrentThreadId();
 }
 
+static ecs_os_tls_key_t win_tls_new(void) {
+    DWORD key = TlsAlloc();
+    if (key == TLS_OUT_OF_INDEXES) {
+        ecs_os_abort();
+    }
+    return (ecs_os_tls_key_t)key;
+}
+
+static void* win_tls_get(
+    ecs_os_tls_key_t key)
+{
+    return TlsGetValue((DWORD)key);
+}
+
+static void win_tls_set(
+    ecs_os_tls_key_t key,
+    void *value)
+{
+    if (!TlsSetValue((DWORD)key, value)) {
+        ecs_os_abort();
+    }
+}
+
 static int32_t win_ainc(
     int32_t *count) 
 {
@@ -282,6 +305,9 @@ void ecs_set_os_api_impl(void) {
     api.thread_new_ = win_thread_new;
     api.thread_join_ = win_thread_join;
     api.thread_self_ = win_thread_self;
+    api.tls_new_ = win_tls_new;
+    api.tls_get_ = win_tls_get;
+    api.tls_set_ = win_tls_set;
     api.task_new_ = win_thread_new;
     api.task_join_ = win_thread_join;
     api.ainc_ = win_ainc;

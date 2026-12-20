@@ -259,3 +259,24 @@ void Error_log_collect_errors_nested_forwards_log(void) {
     ecs_vec_fini_t(NULL, &outer, char*);
     ecs_vec_fini_t(NULL, &inner, char*);
 }
+
+static void* os_err_thread(void *arg) {
+    (void)arg;
+    ecs_os_err(__FILE__, __LINE__, "other thread error");
+    return NULL;
+}
+
+void Error_log_capture_ignores_os_err_from_other_thread(void) {
+    ecs_os_api_log_t prev_log = ecs_os_api.log_;
+    ecs_os_api.log_ = count_log;
+    forwarded_logs = 0;
+
+    ecs_log_start_capture(true);
+    ecs_os_thread_join(ecs_os_thread_new(os_err_thread, NULL));
+    char *err = ecs_log_stop_capture();
+
+    ecs_os_api.log_ = prev_log;
+
+    test_assert(err == NULL);
+    test_int(forwarded_logs, 1);
+}

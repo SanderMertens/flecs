@@ -209,10 +209,15 @@ void flecs_colorize_buf(
     bool enable_colors,
     ecs_strbuf_t *buf);
 
-/* Get line/column of first error logged during last log capture. */
-void flecs_log_get_captured_error_pos(
-    int32_t *line,
-    int32_t *column);
+/* Create thread-local storage for log capture state. */
+void flecs_log_init_tls(void);
+
+/* Send message to the log hook that is active for the current thread. */
+void flecs_log_dispatch(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg);
 
 bool flecs_log_capture_set_append(
     bool append);
@@ -220,7 +225,10 @@ bool flecs_log_capture_set_append(
 void flecs_log_capture_push(
     bool try);
 
-char* flecs_log_capture_pop(void);
+/* Stop capture, return captured errors and line/column of first error. */
+char* flecs_log_capture_pop(
+    int32_t *line,
+    int32_t *column);
 
 void flecs_log_uncaptured(
     int32_t level,
