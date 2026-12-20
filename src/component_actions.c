@@ -440,12 +440,13 @@ void flecs_actions_move_remove(
     ecs_flags32_t evt_flags)
 {
     ecs_assert(diff != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(other_table != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(count != 0, ECS_INTERNAL_ERROR, NULL);
 
+    /* other_table is NULL if entities are deleted */
+    ecs_flags32_t other_flags = other_table ? other_table->flags : 0;
     ecs_flags32_t diff_flags = diff->removed_flags;
     ecs_flags32_t table_flags = table->flags;
-    if ((table_flags & ~other_table->flags) & EcsTableIsDisabled) {
+    if ((table_flags & ~other_flags) & EcsTableIsDisabled) {
         flecs_observer_table_disable(world, table, row, count, false);
     }
 
@@ -479,7 +480,7 @@ void flecs_actions_move_remove(
     }
 
     if (unparent && table != other_table &&
-        !(other_table->flags & EcsTableHasChildOf))
+        !(other_flags & EcsTableHasChildOf))
     {
         if (unparent & EcsTableEdgeReparent) {
             flecs_unparent_name_index(world, table, other_table, row, count);

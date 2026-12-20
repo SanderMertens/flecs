@@ -1195,7 +1195,8 @@ struct ecs_iter_t {
     const int16_t *columns;
     const ecs_size_t *sizes;      /**< Component sizes. */
     ecs_table_t *table;           /**< Current table. */
-    ecs_table_t *other_table;     /**< Previous or next table when adding or removing. */
+    ecs_table_t *other_table;     /**< Previous or next table when adding or removing. NULL
+                                   * when removing because the entity is deleted. */
     ecs_id_t *ids;                /**< (Component) IDs. */
     ecs_entity_t *sources;        /**< Entity on which the ID was matched (0 if same as entities). */
 #ifdef FLECS_QUERY_PLANS

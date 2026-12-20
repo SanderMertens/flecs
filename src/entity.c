@@ -1397,7 +1397,7 @@ void ecs_delete(
                     ECS_RECORD_TO_ROW(r->row));
             }
 
-            flecs_actions_move_remove(world, table, &world->store.root,
+            flecs_actions_move_remove(world, table, NULL,
                 ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
             flecs_entity_remove_non_fragmenting(world, entity, r);
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
