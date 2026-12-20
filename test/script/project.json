@@ -940,7 +940,8 @@
                 "struct_member_type_not_alive_in_struct",
                 "template_on_pair_target_w_other_pairs",
                 "redeclare_struct_in_tree_scope",
-                "query_loop_creates_children_of_iterated_parent"
+                "query_loop_creates_children_of_iterated_parent",
+                "struct_member_type_element_w_untyped_index"
             ]
         }, {
             "id": "Collection",

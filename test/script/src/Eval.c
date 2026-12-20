@@ -28577,3 +28577,16 @@ void Eval_query_loop_creates_children_of_iterated_parent(void) {
         ecs_fini(world);
     }
 }
+
+void Eval_struct_member_type_element_w_untyped_index(void) {
+    ecs_world_t *world = ecs_init();
+    ecs_entity(world, { .name = "f" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "const N = r\n"
+        "struct A(a: f[N + 1])", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

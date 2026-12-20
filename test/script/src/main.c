@@ -934,6 +934,7 @@ void Eval_struct_member_type_not_alive_in_struct(void);
 void Eval_template_on_pair_target_w_other_pairs(void);
 void Eval_redeclare_struct_in_tree_scope(void);
 void Eval_query_loop_creates_children_of_iterated_parent(void);
+void Eval_struct_member_type_element_w_untyped_index(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9189,6 +9190,10 @@ bake_test_case Eval_testcases[] = {
     {
         "query_loop_creates_children_of_iterated_parent",
         Eval_query_loop_creates_children_of_iterated_parent
+    },
+    {
+        "struct_member_type_element_w_untyped_index",
+        Eval_struct_member_type_element_w_untyped_index
     }
 };
 
@@ -27258,7 +27263,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        924,
+        925,
         Eval_testcases,
         1,
         Eval_params

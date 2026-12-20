@@ -396,12 +396,6 @@ static void flecs_script_skip_unknown_skip_refs(
 
     ecs_vec_set_count_t(NULL, &impl->unresolved_refs,
         ecs_script_unresolved_ref_t, prev_unresolved);
-
-    t->skip_count ++;
-    ecs_script_visit_t *base = &t->v->base;
-    if (base->depth) {
-        base->nodes[base->depth - 1]->skip = true;
-    }
 }
 
 static void flecs_script_type_skip_var(
@@ -483,6 +477,11 @@ static int flecs_script_type_check_expr(
                 flecs_script_type_prune_skipped_refs(t, prev_unresolved);
                 if (v->base.script->skip_unknown) {
                     flecs_script_skip_unknown_skip_refs(t, prev_unresolved);
+                }
+
+                t->skip_count ++;
+                if (v->base.depth) {
+                    v->base.nodes[v->base.depth - 1]->skip = true;
                 }
 
                 return 1;
