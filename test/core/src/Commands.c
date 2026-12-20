@@ -6838,3 +6838,138 @@ void Commands_defer_emplace_clear(void) {
 
     ecs_fini(world);
 }
+
+void Commands_defer_add_after_remove_all(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+
+    ecs_add(stage, e, Bar);
+    ecs_remove_all(stage, Foo);
+    ecs_add(stage, e, Foo);
+
+    ecs_readonly_end(world);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
+
+void Commands_defer_add_after_delete_with(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+
+    ecs_add(stage, e, Bar);
+    ecs_delete_with(stage, Foo);
+    ecs_add(stage, e, Foo);
+
+    ecs_readonly_end(world);
+
+    test_assert(ecs_is_alive(world, e));
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
+
+void Commands_defer_reparent_after_delete_parent(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t old_parent = ecs_new(world);
+    ecs_entity_t new_parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, old_parent);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+
+    ecs_add(stage, child, Foo);
+    ecs_delete(stage, old_parent);
+    ecs_add_pair(stage, child, EcsChildOf, new_parent);
+
+    ecs_readonly_end(world);
+
+    test_assert(!ecs_is_alive(world, old_parent));
+    test_assert(!ecs_is_alive(world, child));
+    test_assert(ecs_is_alive(world, new_parent));
+
+    ecs_fini(world);
+}
+
+void Commands_defer_add_after_remove_all_private_stage(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_world_t *stage = ecs_stage_new(world);
+
+    ecs_add(stage, e, Bar);
+    ecs_remove_all(stage, Foo);
+    ecs_add(stage, e, Foo);
+
+    ecs_merge(stage);
+    ecs_stage_free(stage);
+
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
+
+void Commands_defer_set_after_remove_all(void) {
+    test_quarantine("19 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+
+    ecs_set(stage, e, Position, {10, 20});
+    ecs_remove_all(stage, ecs_id(Velocity));
+    ecs_set(stage, e, Velocity, {1, 2});
+
+    ecs_readonly_end(world);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    const Velocity *v = ecs_get(world, e, Velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 1);
+    test_int(v->y, 2);
+
+    ecs_fini(world);
+}
