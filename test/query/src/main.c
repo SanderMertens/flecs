@@ -520,6 +520,7 @@ void Fuzzing_self_ref_src_wildcard_pair(void);
 void Fuzzing_or_chain_multiple_match_predicates(void);
 void Fuzzing_or_inherited_component_dont_fragment_pair(void);
 void Fuzzing_or_chain_this_as_id_then_this_term(void);
+void Fuzzing_cache_wildcard_up_then_wildcard_pair(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -2054,6 +2055,7 @@ void Cached_auto_override_term_table_delete(void);
 void Cached_toggle_term_table_delete(void);
 void Cached_not_only_cached_match_new_table(void);
 void Cached_not_only_cached_unmatch_deleted_table(void);
+void Cached_wildcard_up_w_wildcard_pair(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -5205,6 +5207,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "or_chain_this_as_id_then_this_term",
         Fuzzing_or_chain_this_as_id_then_this_term
+    },
+    {
+        "cache_wildcard_up_then_wildcard_pair",
+        Fuzzing_cache_wildcard_up_then_wildcard_pair
     }
 };
 
@@ -11249,6 +11255,10 @@ bake_test_case Cached_testcases[] = {
     {
         "not_only_cached_unmatch_deleted_table",
         Cached_not_only_cached_unmatch_deleted_table
+    },
+    {
+        "wildcard_up_w_wildcard_pair",
+        Cached_wildcard_up_w_wildcard_pair
     }
 };
 
@@ -15750,7 +15760,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        15,
+        16,
         Fuzzing_testcases,
         1,
         Fuzzing_params
@@ -15852,7 +15862,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        186,
+        187,
         Cached_testcases
     },
     {

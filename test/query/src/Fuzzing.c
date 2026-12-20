@@ -266,3 +266,18 @@ void Fuzzing_or_chain_this_as_id_then_this_term(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Fuzzing_cache_wildcard_up_then_wildcard_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*(up), (Foo, *)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

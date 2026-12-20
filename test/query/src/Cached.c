@@ -4866,7 +4866,6 @@ void Cached_this_written_match_parent_component_after_query(void) {
     ecs_fini(world);
 }
 
-
 void Cached_match_parent_component_before_query_w_tag_add_tag_first(void) {
     ecs_world_t *world = ecs_mini();
     
@@ -9338,5 +9337,36 @@ void Cached_not_only_cached_unmatch_deleted_table(void) {
     }
 
     ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Cached_wildcard_up_w_wildcard_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*(up), (Foo, *)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t p = ecs_new_w(world, Bar);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_add_pair(world, e, Foo, Tgt);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(Bar, ecs_field_id(&it, 0));
+    test_uint(p, ecs_field_src(&it, 0));
+    test_uint(ecs_pair(Foo, Tgt), ecs_field_id(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
     ecs_fini(world);
 }

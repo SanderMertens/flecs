@@ -85425,38 +85425,6 @@ static void flecs_query_insert_cache_search(
     flecs_query_write_ctx(0, ctx, false);
     ecs_query_lbl_t cache_op = flecs_query_op_insert(&op, ctx);
 
-    ecs_flags64_t df_cached = 0;
-    if (df_term != -1) {
-        df_cached = cached & ~(1ull << df_term);
-        if (term_count < 64) {
-            df_cached &= (1ull << term_count) - 1;
-        }
-    }
-
-    if (df_cached) {
-        ecs_query_op_t if_op = {0};
-        if_op.kind = EcsQueryIfDontFragment;
-        if_op.other = cache_op;
-        ecs_query_lbl_t if_lbl = flecs_query_op_insert(&if_op, ctx);
-
-        for (i = 0; i < term_count; i ++) {
-            if (!(df_cached & (1ull << i))) {
-                continue;
-            }
-
-            flecs_query_compile_term(q->stage, query, &terms[i], ctx);
-        }
-
-        ecs_query_op_t end_op = {0};
-        end_op.kind = EcsQueryEnd;
-        end_op.field_index = -1;
-        ecs_query_lbl_t end_lbl = flecs_query_op_insert(&end_op, ctx);
-
-        ecs_query_op_t *ops = ecs_vec_first_t(ctx->ops, ecs_query_op_t);
-        ops[if_lbl].next = end_lbl;
-        ops[end_lbl].prev = if_lbl;
-    }
-
     if (childof_term != -1) {
         flecs_query_compile_term(
             q->stage, query, &q->terms[childof_term], ctx);
@@ -85495,8 +85463,41 @@ static void flecs_query_insert_cache_search(
                 }
                 flecs_query_compile_term(q->stage, query, term, ctx);
                 term->oper = (int16_t)oper;
+                cached &= ~(1ull << i);
             }
         }
+    }
+
+    ecs_flags64_t df_cached = 0;
+    if (df_term != -1) {
+        df_cached = cached & ~(1ull << df_term);
+        if (term_count < 64) {
+            df_cached &= (1ull << term_count) - 1;
+        }
+    }
+
+    if (df_cached) {
+        ecs_query_op_t if_op = {0};
+        if_op.kind = EcsQueryIfDontFragment;
+        if_op.other = cache_op;
+        ecs_query_lbl_t if_lbl = flecs_query_op_insert(&if_op, ctx);
+
+        for (i = 0; i < term_count; i ++) {
+            if (!(df_cached & (1ull << i))) {
+                continue;
+            }
+
+            flecs_query_compile_term(q->stage, query, &terms[i], ctx);
+        }
+
+        ecs_query_op_t end_op = {0};
+        end_op.kind = EcsQueryEnd;
+        end_op.field_index = -1;
+        ecs_query_lbl_t end_lbl = flecs_query_op_insert(&end_op, ctx);
+
+        ecs_query_op_t *ops = ecs_vec_first_t(ctx->ops, ecs_query_op_t);
+        ops[if_lbl].next = end_lbl;
+        ops[end_lbl].prev = if_lbl;
     }
 }
 

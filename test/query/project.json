@@ -531,7 +531,8 @@
                 "self_ref_src_wildcard_pair",
                 "or_chain_multiple_match_predicates",
                 "or_inherited_component_dont_fragment_pair",
-                "or_chain_this_as_id_then_this_term"
+                "or_chain_this_as_id_then_this_term",
+                "cache_wildcard_up_then_wildcard_pair"
             ]
         }, {
             "id": "Basic",
@@ -2115,7 +2116,8 @@
                 "auto_override_term_table_delete",
                 "toggle_term_table_delete",
                 "not_only_cached_match_new_table",
-                "not_only_cached_unmatch_deleted_table"
+                "not_only_cached_unmatch_deleted_table",
+                "wildcard_up_w_wildcard_pair"
             ]
         }, {
             "id": "ChangeDetection",
