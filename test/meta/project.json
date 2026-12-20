@@ -1053,6 +1053,7 @@
                 "world_from_json_ondelete_invalid_target_in_use",
                 "entity_struct_type_kind_w_rejected_kind_component",
                 "entity_vector_type_kind_w_unparsable_kind_component",
+                "entity_vector_type_kind_w_partially_parsed_kind_component",
                 "entity_struct_type_kind_w_nested_struct_w_member_of_own_type"
             ]
         }, {

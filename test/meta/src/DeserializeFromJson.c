@@ -9782,6 +9782,20 @@ void DeserializeFromJson_entity_vector_type_kind_w_unparsable_kind_component(voi
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_vector_type_kind_w_partially_parsed_kind_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.core.Component\":{\"size\":16, \"alignment\":8}, "
+        "\"flecs.meta.vector\":{\"y\"\"e.i2\"}, "
+        "\"flecs.meta.type\":{\"kind\":\"VectorType\"}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void) {
     ecs_world_t *world = ecs_init();
 

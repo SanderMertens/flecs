@@ -49,6 +49,34 @@ void Json_entity_from_json_member_wo_value(void) {
     ecs_fini(world);
 }
 
+typedef struct {
+    int32_t x;
+    int32_t y;
+} JsonPartial;
+
+void Json_entity_from_json_partially_parsed_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, JsonPartial);
+
+    ecs_struct(world, {
+        .entity = ecs_id(JsonPartial),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) },
+            { "y", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    ecs_from_json_desc_t desc = { .strict = true };
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"JsonPartial\":{\"x\":10, \"y\"}}}", &desc) == NULL);
+
+    ecs_fini(world);
+}
+
 void Json_entity_from_json_component_change_size_in_use_partially_parsed(void) {
     ecs_world_t *world = ecs_init();
 
