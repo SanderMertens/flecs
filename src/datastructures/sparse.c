@@ -515,7 +515,19 @@ const uint64_t* flecs_sparse_ids(
 void flecs_sparse_shrink(
     ecs_sparse_t *sparse)
 {
-    int32_t i, e, max_page_index = -1, count = ecs_vec_count(&sparse->pages);
+    int32_t i, e, max_page_index = -1, count = ecs_vec_count(&sparse->dense);
+    uint64_t *dense_array = ecs_vec_first_t(&sparse->dense, uint64_t);
+
+    /* Unpair not alive ids from the dense elements that are removed below */
+    for (i = sparse->count; i < count; i ++) {
+        ecs_sparse_page_t *page = flecs_sparse_get_page(
+            sparse, FLECS_SPARSE_PAGE(dense_array[i]));
+        if (page && page->sparse) {
+            page->sparse[FLECS_SPARSE_OFFSET(dense_array[i])] = 0;
+        }
+    }
+
+    count = ecs_vec_count(&sparse->pages);
     ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages,
         ecs_sparse_page_t);
     for (i = 0; i < count; i ++) {

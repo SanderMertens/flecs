@@ -62,6 +62,7 @@ void Sparse_try_low_after_ensure_high(void);
 void Sparse_is_alive_low_after_ensure_high(void);
 void Sparse_remove_low_after_ensure_high(void);
 void Sparse_recreate_pages_after_shrink(void);
+void Sparse_ensure_removed_after_shrink(void);
 void Sparse_create_low_page_after_high(void);
 void Sparse_bitset_negative_index(void);
 
@@ -326,6 +327,10 @@ bake_test_case Sparse_testcases[] = {
         Sparse_recreate_pages_after_shrink
     },
     {
+        "ensure_removed_after_shrink",
+        Sparse_ensure_removed_after_shrink
+    },
+    {
         "create_low_page_after_high",
         Sparse_create_low_page_after_high
     },
@@ -560,7 +565,7 @@ static bake_test_suite suites[] = {
         "Sparse",
         Sparse_setup,
         NULL,
-        21,
+        22,
         Sparse_testcases
     },
     {

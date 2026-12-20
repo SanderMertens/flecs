@@ -849,7 +849,9 @@
                 "dont_fragment_exclusive_remove_stale_tgt",
                 "field_at_no_data_field",
                 "instantiate_parent_child_w_inherited",
-                "add_remove_in_stage_w_hooks"
+                "add_remove_in_stage_w_hooks",
+                "shrink_after_delete_high_id",
+                "set_after_shrink_w_removed"
             ]
         }, {
             "id": "NonFragmentingChildOf",

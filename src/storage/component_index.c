@@ -937,6 +937,10 @@ void flecs_component_shrink(
 {
     ecs_map_reclaim(&cr->cache.index);
 
+    if (cr->sparse) {
+        flecs_sparse_shrink(cr->sparse);
+    }
+
     ecs_pair_record_t *pr = cr->pair;
     if (pr) {
         if (pr->name_index) {
