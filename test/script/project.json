@@ -1988,7 +1988,8 @@
                 "redefine_template_in_use_by_other_script",
                 "redefine_template_in_use_by_other_script_same_size",
                 "template_adds_singleton_pair_to_instance",
-                "template_instantiates_itself_exceeds_hierarchy_depth"
+                "template_instantiates_itself_exceeds_hierarchy_depth",
+                "redefine_base_template_in_use_by_other_script"
             ]
         }, {
             "id": "Mut",

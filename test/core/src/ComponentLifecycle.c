@@ -6856,3 +6856,23 @@ void ComponentLifecycle_validate_redefine_tag_in_use_as_pair_target(void) {
 
     ecs_fini(world);
 }
+
+void ComponentLifecycle_validate_redefine_base_struct_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t base = ecs_struct(world, {
+        .members = {{ .name = "x", .type = ecs_id(ecs_i32_t) }}
+    });
+    ecs_entity_t derived = ecs_struct(world, {
+        .entity = ecs_new_w_pair(world, EcsIsA, base),
+        .members = {{ .name = "y", .type = ecs_id(ecs_i32_t) }}
+    });
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, derived);
+
+    char *err = flecs_validate_redefine(world, base);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
