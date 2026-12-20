@@ -11059,3 +11059,19 @@ void Template_template_adds_singleton_pair_to_instance(void) {
 
     ecs_fini(world);
 }
+
+void Template_template_instantiates_itself_exceeds_hierarchy_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Bar {"
+    LINE "  { a { Bar e {} } }"
+    LINE "}"
+    LINE "Bar e {}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
