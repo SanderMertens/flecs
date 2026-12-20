@@ -1416,6 +1416,7 @@ static bool flecs_query_select_or(
         ctx->written[cur] = ctx->written[first - 1] | op->written;
         if (!redo) {
             flecs_reset_source_set_flag(it, op->field_index);
+            flecs_query_it_set_tr(it, op->field_index, NULL);
         }
 
         result = flecs_query_run_until_for_select_or(

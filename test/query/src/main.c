@@ -518,6 +518,7 @@ void Fuzzing_target_trait_as_component_cached(void);
 void Fuzzing_cache_query_init_error_fini(void);
 void Fuzzing_self_ref_src_wildcard_pair(void);
 void Fuzzing_or_chain_multiple_match_predicates(void);
+void Fuzzing_or_inherited_component_dont_fragment_pair(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -5194,6 +5195,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "or_chain_multiple_match_predicates",
         Fuzzing_or_chain_multiple_match_predicates
+    },
+    {
+        "or_inherited_component_dont_fragment_pair",
+        Fuzzing_or_inherited_component_dont_fragment_pair
     }
 };
 
@@ -15735,7 +15740,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        13,
+        14,
         Fuzzing_testcases,
         1,
         Fuzzing_params
