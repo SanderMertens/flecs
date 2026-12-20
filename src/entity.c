@@ -2646,13 +2646,8 @@ bool ecs_is_valid(
         return false;
     }
     
-    /* Entity identifiers should not contain flag bits */
-    if (entity & ECS_ID_FLAGS_MASK) {
-        return false;
-    }
-
-    /* Entities should not contain data in dead zone bits */
-    if (entity & ~0xFF00FFFFFFFFFFFF) {
+    /* Entity identifiers should not contain flag bits or dead zone bits */
+    if (entity & ~(ECS_ENTITY_MASK | ECS_GENERATION_MASK)) {
         return false;
     }
 

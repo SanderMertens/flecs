@@ -120,6 +120,8 @@ void Entity_find_id_path_mismatch_w_scope(void);
 void Entity_init_w_scope_name(void);
 void Entity_init_w_core_name(void);
 void Entity_is_valid(void);
+void Entity_is_valid_w_24_bit_generation(void);
+void Entity_is_valid_w_dead_zone_bits(void);
 void Entity_is_recycled_valid(void);
 void Entity_is_0_valid(void);
 void Entity_is_junk_valid(void);
@@ -1517,6 +1519,7 @@ void Delete_move_w_dtor_move(void);
 void Delete_move_w_dtor_no_move(void);
 void Delete_move_w_no_dtor_move(void);
 void Delete_wrap_generation_count(void);
+void Delete_no_wrap_generation_count_after_16_bits(void);
 void Delete_delete_w_on_remove_removing_other(void);
 void Delete_delete_w_on_remove_removing_other_w_stage(void);
 void Delete_clear_w_on_remove_removing_other(void);
@@ -4461,6 +4464,14 @@ bake_test_case Entity_testcases[] = {
     {
         "is_valid",
         Entity_is_valid
+    },
+    {
+        "is_valid_w_24_bit_generation",
+        Entity_is_valid_w_24_bit_generation
+    },
+    {
+        "is_valid_w_dead_zone_bits",
+        Entity_is_valid_w_dead_zone_bits
     },
     {
         "is_recycled_valid",
@@ -9930,6 +9941,10 @@ bake_test_case Delete_testcases[] = {
     {
         "wrap_generation_count",
         Delete_wrap_generation_count
+    },
+    {
+        "no_wrap_generation_count_after_16_bits",
+        Delete_no_wrap_generation_count_after_16_bits
     },
     {
         "delete_w_on_remove_removing_other",
@@ -19791,7 +19806,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        118,
+        120,
         Entity_testcases
     },
     {
@@ -19926,7 +19941,7 @@ static bake_test_suite suites[] = {
         "Delete",
         Delete_setup,
         NULL,
-        38,
+        39,
         Delete_testcases
     },
     {

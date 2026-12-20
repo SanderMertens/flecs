@@ -181,6 +181,8 @@ e2.add(Npc.class); // OK, 500v1 is alive
 </ul>
 </div>
 
+The version counter is 24 bits, and wraps around after 16777216 recycles of the same id. When that happens, a handle that was deleted 16777216 recycles ago has the same value as the currently alive entity, and is alive again. Applications that store entity handles for a long time and repeatedly delete and create entities should not rely on the version alone to detect deleted entities.
+
 It is valid to delete an already deleted entity:
 
 <div class="flecs-snippet-tabs">

@@ -726,29 +726,31 @@ void Delete_wrap_generation_count(void) {
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t start = ecs_new(world);
-    ecs_entity_t e = start;
-
-    for (int i = 0; i < 65535; i ++) {
-        ecs_delete(world, e);
-        e = ecs_new(world);
-        test_assert(e != start);
-        test_assert((uint32_t)e == start);
-    }
+    ecs_entity_t e = start | (0xFFFFFFull << 32);
+    ecs_set_version(world, e);
+    test_assert(ecs_is_alive(world, e));
 
     ecs_delete(world, e);
     e = ecs_new(world);
     test_assert(e == start);
+    test_assert(ecs_is_alive(world, start));
 
-    for (int i = 0; i < 65535; i ++) {
-        ecs_delete(world, e);
-        e = ecs_new(world);
-        test_assert(e != start);
-        test_assert((uint32_t)e == start);
-    }
+    ecs_fini(world);
+}
+
+void Delete_no_wrap_generation_count_after_16_bits(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t start = ecs_new(world);
+    ecs_entity_t e = start | (0xFFFFull << 32);
+    ecs_set_version(world, e);
 
     ecs_delete(world, e);
     e = ecs_new(world);
-    test_assert(e == start);
+    test_assert(e != start);
+    test_assert((uint32_t)e == start);
+    test_uint(ecs_get_version(e), 0x10000);
+    test_assert(!ecs_is_alive(world, start));
 
     ecs_fini(world);
 }

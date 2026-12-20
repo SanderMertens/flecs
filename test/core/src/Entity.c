@@ -662,6 +662,27 @@ void Entity_is_junk_valid(void) {
     ecs_fini(world);
 }
 
+void Entity_is_valid_w_24_bit_generation(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world) | (0xFFFFFFull << 32);
+    ecs_set_version(world, e);
+
+    test_bool(ecs_is_valid(world, e), true);
+
+    ecs_fini(world);
+}
+
+void Entity_is_valid_w_dead_zone_bits(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_bool(ecs_is_valid(world, e | (1ull << 56)), false);
+
+    ecs_fini(world);
+}
+
 void Entity_is_not_alive_valid(void) {
     ecs_world_t *world = ecs_mini();
 

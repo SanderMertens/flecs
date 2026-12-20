@@ -73,7 +73,7 @@ char* flecs_validate_entity(
         reason = "cannot use a pair as an entity";
     } else if (entity & ECS_ID_FLAGS_MASK) {
         reason = "entity id contains flag bits (TOGGLE or AUTO_OVERRIDE)";
-    } else if (entity & ~0xFF00FFFFFFFFFFFF) {
+    } else if (entity & ~(ECS_ENTITY_MASK | ECS_GENERATION_MASK)) {
         reason = "entity id is not a valid bit pattern for an entity";
     } else if (!ecs_is_alive(world, entity)) {
         reason = "entity is not alive";
