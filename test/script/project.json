@@ -942,7 +942,8 @@
                 "redeclare_struct_in_tree_scope",
                 "query_loop_creates_children_of_iterated_parent",
                 "struct_member_type_element_w_untyped_index",
-                "template_in_for_w_unknown_range_skip_unknown"
+                "template_in_for_w_unknown_range_skip_unknown",
+                "template_instantiates_itself_in_anonymous_child_eval_twice"
             ]
         }, {
             "id": "Collection",

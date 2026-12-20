@@ -1017,17 +1017,10 @@ static int flecs_script_template_instantiate_body(
     bool propagate = (rt->eval_depth || rt->template_depth) &&
         (!root || !root->state.initialized);
     bool prev_error = rt->error, body_ran = false;
+    int32_t prev_depth = rt->template_depth;
     if (!propagate) {
         rt->error = false;
         flecs_log_capture_push(true);
-    }
-
-    if (rt->template_depth >= FLECS_SCRIPT_TEMPLATE_DEPTH_MAX) {
-        ecs_err("too many nested instantiations of template '%s', "
-            "is the template instantiating itself?",
-                ecs_get_name(world, template_entity));
-        result = -1;
-        goto done;
     }
 
     if (instance == template_entity) {
@@ -1051,6 +1044,15 @@ static int flecs_script_template_instantiate_body(
 
     root = ecs_ensure_pair(
         world, instance, EcsScriptTemplateRoot, template_entity);
+    root->depth = ECS_MAX(root->depth, rt->template_depth);
+    if (root->depth >= FLECS_SCRIPT_TEMPLATE_DEPTH_MAX) {
+        ecs_err("too many nested instantiations of template '%s', "
+            "is the template instantiating itself?",
+                ecs_get_name(world, template_entity));
+        result = -1;
+        goto done;
+    }
+
     flecs_script_template_root_init(root, template);
     uint64_t run_input = root->state.initialized ? input : UINT64_MAX;
     if (root->evaluating || (!run_input && !force)) {
@@ -1070,10 +1072,10 @@ static int flecs_script_template_instantiate_body(
 
     body_ran = true;
     root->evaluating = run_input;
-    rt->template_depth ++;
+    rt->template_depth = root->depth + 1;
     result = flecs_script_template_run(world, template_entity, template,
         instance, parent, root, force ? UINT64_MAX : run_input);
-    rt->template_depth --;
+    rt->template_depth = prev_depth;
     root = ecs_is_alive(world, instance) ? ecs_get_mut_pair(world, instance,
         EcsScriptTemplateRoot, template_entity) : NULL;
     if (root) {
