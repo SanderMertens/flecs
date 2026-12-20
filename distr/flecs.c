@@ -107979,6 +107979,19 @@ static int flecs_script_type_function(
         }
     }
 
+    if (strchr(node->name, '.')) {
+        flecs_script_eval_error(t->v, node,
+            "invalid path '%s' in function name", node->name);
+        goto done;
+    }
+
+    /* Entities in flecs.core are builtin and cannot be deleted */
+    if (parent == EcsFlecsCore) {
+        flecs_script_eval_error(t->v, node,
+            "cannot create function '%s' in builtin scope", node->name);
+        goto done;
+    }
+
     if (flecs_script_type_function_exists(t, node, parent)) {
         flecs_script_eval_error(t->v, node,
             "function '%s' is already defined", node->name);
