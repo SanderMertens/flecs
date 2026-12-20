@@ -1446,7 +1446,9 @@
                 "this_src_value_pair",
                 "this_src_value_pair_w_id",
                 "isa_this_src_value_pair",
-                "this_src_tgt_var_skip_value_pair"
+                "this_src_tgt_var_skip_value_pair",
+                "written_src_tgt_var_reflexive_no_rel",
+                "unknown_src_tgt_wildcard_first_or"
             ]
         }, {
             "id": "ComponentInheritance",

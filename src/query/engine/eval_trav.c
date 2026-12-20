@@ -238,8 +238,10 @@ static bool flecs_query_trav_fixed_src_up_unknown_second(
     if (!redo) {
         flecs_query_get_trav_up_cache(ctx, &trav_ctx->cache, trav, table);
         trav_ctx->index = 0;
-        if (op->match_flags & EcsTermReflexive) {
-            trav_ctx->yield_reflexive = true;
+        /* Like when src is unknown, only sources with the relationship match */
+        trav_ctx->yield_reflexive = (op->match_flags & EcsTermReflexive) &&
+            ecs_vec_count(&trav_ctx->cache.entities);
+        if (trav_ctx->yield_reflexive) {
             trav_ctx->index = range.offset;
             trav_ctx->offset = range.offset;
             trav_ctx->count = range.count ? range.count : ecs_table_count(table);

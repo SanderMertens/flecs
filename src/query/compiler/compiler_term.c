@@ -1375,17 +1375,6 @@ int flecs_query_compile_term(
         op.kind = EcsQueryAll; /* Uses Any (_) component record */
     }
 
-    /* If this is a transitive term and both the target and source are unknown,
-     * find the targets for the relationship first. This clusters together 
-     * tables for the same target, which allows for more efficient usage of the
-     * traversal caches. */
-    if (term->flags_ & EcsTermTransitive && src_is_var && second_is_var) {
-        if (!src_written && !second_written) {
-            flecs_query_insert_unconstrained_transitive(
-                query, &op, ctx, cond_write);
-        }
-    }
-
     /* Check if this term has variables that have been conditionally written,
      * like variables written by an optional term. */
     if (ctx->cond_written) {
@@ -1408,6 +1397,17 @@ int flecs_query_compile_term(
         flecs_query_begin_block(EcsQueryOptional, ctx);
     } else if (first_or) {
         flecs_query_begin_block_or(&op, term, ctx);
+    }
+
+    /* If this is a transitive term and both the target and source are unknown,
+     * find the targets for the relationship first. This clusters together 
+     * tables for the same target, which allows for more efficient usage of the
+     * traversal caches. */
+    if (term->flags_ & EcsTermTransitive && src_is_var && second_is_var) {
+        if (!src_written && !second_written) {
+            flecs_query_insert_unconstrained_transitive(
+                query, &op, ctx, cond_write);
+        }
     }
 
     op.match_flags = term->flags_;
