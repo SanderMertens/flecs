@@ -948,6 +948,7 @@ void NonFragmentingChildOf_lookup_2_lvls(void);
 void NonFragmentingChildOf_lookup_from(void);
 void NonFragmentingChildOf_lookup_from_2_lvls(void);
 void NonFragmentingChildOf_lookup_after_reparent(void);
+void NonFragmentingChildOf_lookup_after_reparent_second_child(void);
 void NonFragmentingChildOf_lookup_after_remove_parent(void);
 void NonFragmentingChildOf_lookup_after_clear(void);
 void NonFragmentingChildOf_lookup_after_delete(void);
@@ -7644,6 +7645,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "lookup_after_reparent",
         NonFragmentingChildOf_lookup_after_reparent
+    },
+    {
+        "lookup_after_reparent_second_child",
+        NonFragmentingChildOf_lookup_after_reparent_second_child
     },
     {
         "lookup_after_remove_parent",
@@ -19572,7 +19577,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        348,
+        349,
         NonFragmentingChildOf_testcases
     },
     {

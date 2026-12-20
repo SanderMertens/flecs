@@ -982,6 +982,7 @@
                 "lookup_from",
                 "lookup_from_2_lvls",
                 "lookup_after_reparent",
+                "lookup_after_reparent_second_child",
                 "lookup_after_remove_parent",
                 "lookup_after_clear",
                 "lookup_after_delete",
