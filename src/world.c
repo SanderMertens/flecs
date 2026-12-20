@@ -1375,6 +1375,7 @@ int32_t ecs_delete_empty_tables(
     const ecs_delete_empty_tables_desc_t *desc)
 {
     flecs_poly_assert(world, ecs_world_t);
+    flecs_assert_writable(world, "call delete_empty_tables()");
 
     ecs_os_perf_trace_push("flecs.delete_empty_tables");
 

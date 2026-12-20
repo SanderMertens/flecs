@@ -5008,6 +5008,34 @@ void World_bulk_init_while_readonly(void) {
     });
 }
 
+void World_new_w_table_while_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+    ecs_entity_t e = ecs_new_w(world, Tag);
+    ecs_table_t *table = ecs_get_table(world, e);
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_WHILE_READONLY);
+    ecs_new_w_table(world, table);
+}
+
+void World_delete_empty_tables_while_readonly(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_readonly_begin(world, false);
+
+    test_expect_abort_code(ECS_INVALID_WHILE_READONLY);
+    ecs_delete_empty_tables(world, &(ecs_delete_empty_tables_desc_t){
+        .delete_generation = 1
+    });
+}
+
 void World_range_make_alive_recycled_id_of_inactive_range(void) {
     test_quarantine("8 Dec 2026");
 

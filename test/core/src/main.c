@@ -3383,6 +3383,8 @@ void World_delete_empty_tables_max_edges_saturate_generation(void);
 void World_set_stage_count_0(void);
 void World_add_to_world_while_readonly(void);
 void World_bulk_init_while_readonly(void);
+void World_new_w_table_while_readonly(void);
+void World_delete_empty_tables_while_readonly(void);
 void World_range_make_alive_recycled_id_of_inactive_range(void);
 void World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range(void);
 void World_set_invalid_frame_settings(void);
@@ -17279,6 +17281,14 @@ bake_test_case World_testcases[] = {
         World_bulk_init_while_readonly
     },
     {
+        "new_w_table_while_readonly",
+        World_new_w_table_while_readonly
+    },
+    {
+        "delete_empty_tables_while_readonly",
+        World_delete_empty_tables_while_readonly
+    },
+    {
         "range_make_alive_recycled_id_of_inactive_range",
         World_range_make_alive_recycled_id_of_inactive_range
     },
@@ -19953,7 +19963,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        203,
+        205,
         World_testcases
     },
     {
