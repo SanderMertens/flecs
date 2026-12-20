@@ -188,6 +188,8 @@ void Validator_validate_or_from_component(void);
 void Validator_validate_not_from_component(void);
 void Validator_validate_auto_override_pair(void);
 void Validator_validate_value_pair_oneof(void);
+void Validator_validate_eq_wo_second(void);
+void Validator_validate_neq_wo_second(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -3867,6 +3869,14 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_value_pair_oneof",
         Validator_validate_value_pair_oneof
+    },
+    {
+        "validate_eq_wo_second",
+        Validator_validate_eq_wo_second
+    },
+    {
+        "validate_neq_wo_second",
+        Validator_validate_neq_wo_second
     }
 };
 
@@ -15616,7 +15626,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        179,
+        181,
         Validator_testcases
     },
     {

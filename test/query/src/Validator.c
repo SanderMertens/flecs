@@ -4579,3 +4579,27 @@ void Validator_validate_value_pair_oneof(void) {
 
     ecs_fini(world);
 }
+
+void Validator_validate_eq_wo_second(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    test_assert(NULL == ecs_query(world, {
+        .terms = {{ .first.id = EcsPredEq }}
+    }));
+
+    ecs_fini(world);
+}
+
+void Validator_validate_neq_wo_second(void) {
+    ecs_log_set_level(-4);
+
+    ecs_world_t *world = ecs_mini();
+
+    test_assert(NULL == ecs_query(world, {
+        .terms = {{ .first.id = EcsPredEq, .oper = EcsNot }}
+    }));
+
+    ecs_fini(world);
+}
