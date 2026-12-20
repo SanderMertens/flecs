@@ -31,6 +31,11 @@ static void flecs_component_mark_for_delete(
     bool delete_id,
     bool force_delete);
 
+static void flecs_on_delete_clear_entities(
+    ecs_world_t *world,
+    bool force_delete,
+    int32_t first);
+
 static void flecs_id_mark_for_delete(
     ecs_world_t *world,
     ecs_entity_t e,
@@ -233,16 +238,12 @@ static void flecs_component_delete_non_fragmenting_childof(
     int32_t count;
     while ((count = ecs_vec_count(children))) {
         ecs_entity_t e = ecs_vec_get_t(children, ecs_entity_t, count - 1)[0];
-        ecs_vec_remove_last(children);
-        if (cr->flags & EcsIdPrefabChildren) {
-            ecs_map_remove(&world->prefab_child_indices, e);
-        }
-
         ecs_assert(ecs_is_alive(world, e), ECS_INTERNAL_ERROR, NULL);
 
         ecs_record_t *r = flecs_entities_get_any(world, e);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
+        int32_t marked = ecs_vec_count(&world->store.marked_ids);
         bool is_target = (r->row & EcsEntityIsTarget) != 0;
         if (r->row & EcsEntityIsId) {
             flecs_id_mark_for_delete(world, e, force_delete);
@@ -266,6 +267,21 @@ static void flecs_component_delete_non_fragmenting_childof(
                  * target. Go through regular cleanup path. */
                 flecs_target_mark_for_delete(world, e, force_delete);
             }
+        }
+
+        /* Clean up entities that reference the child before deleting it, so
+         * that OnRemove runs for (grand)children before their parents. */
+        flecs_on_delete_clear_entities(world, force_delete, marked);
+        if (ecs_vec_count(children) != count ||
+            ecs_vec_get_t(children, ecs_entity_t, count - 1)[0] != e)
+        {
+            /* Child got deleted (cycle) or reparented during cleanup */
+            continue;
+        }
+
+        ecs_vec_remove_last(children);
+        if (cr->flags & EcsIdPrefabChildren) {
+            ecs_map_remove(&world->prefab_child_indices, e);
         }
 
         if (r->table->flags & EcsTableHasParent) {
@@ -564,10 +580,11 @@ static void flecs_on_delete_clear_sparse(
 
 static void flecs_on_delete_clear_entities(
     ecs_world_t *world,
-    bool force_delete)
+    bool force_delete,
+    int32_t first)
 {
     /* Iterate in reverse order so that DAGs get deleted bottom to top */
-    int32_t i, last = ecs_vec_count(&world->store.marked_ids), first = 0;
+    int32_t i, last = ecs_vec_count(&world->store.marked_ids);
     ecs_marked_id_t *ids = ecs_vec_first(&world->store.marked_ids);
     
     do {
@@ -784,7 +801,7 @@ void flecs_on_delete(
         ecs_log_push_2();
 
         /* Delete all entities from the to-be-deleted tables/components */
-        flecs_on_delete_clear_entities(world, force_delete);
+        flecs_on_delete_clear_entities(world, force_delete, 0);
 
         /* Release remaining references to the ids */
         flecs_on_delete_clear_ids(world, force_delete);

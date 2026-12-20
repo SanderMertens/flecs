@@ -9674,3 +9674,59 @@ void NonFragmentingChildOf_instantiate_childof_tree_w_recycled_dont_inherit_id(v
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_delete_parent_w_childof_grandchild_cleanup_order(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_insert(world, ecs_value(EcsParent, {p}));
+    ecs_entity_t g = ecs_new_w_pair(world, EcsChildOf, c);
+
+    ecs_add(world, c, Foo);
+    ecs_add(world, g, Foo);
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = {EcsOnRemove},
+        .callback = CheckDeleteOrder
+    });
+
+    ecs_delete(world, p);
+
+    test_int(delete_count, 2);
+    test_assert(!ecs_is_alive(world, c));
+    test_assert(!ecs_is_alive(world, g));
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_delete_parent_w_mixed_children_w_childof_grandchild_cleanup_order(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t c = ecs_new_w_pair(world, EcsChildOf, p);
+    ecs_entity_t pc = ecs_insert(world, ecs_value(EcsParent, {p}));
+    ecs_entity_t g = ecs_new_w_pair(world, EcsChildOf, c);
+
+    ecs_add(world, c, Foo);
+    ecs_add(world, g, Foo);
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = {EcsOnRemove},
+        .callback = CheckDeleteOrder
+    });
+
+    ecs_delete(world, p);
+
+    test_int(delete_count, 2);
+    test_assert(!ecs_is_alive(world, c));
+    test_assert(!ecs_is_alive(world, pc));
+    test_assert(!ecs_is_alive(world, g));
+
+    ecs_fini(world);
+}
