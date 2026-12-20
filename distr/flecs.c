@@ -21450,7 +21450,12 @@ void flecs_type_info_claim(
 {
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(ti->refcount > 0, ECS_INTERNAL_ERROR, NULL);
-    ECS_CONST_CAST(ecs_type_info_t*, ti)->refcount ++;
+    ecs_type_info_t *ti_mut = ECS_CONST_CAST(ecs_type_info_t*, ti);
+    if (ecs_os_has_threading()) {
+        ecs_os_ainc(&ti_mut->refcount);
+    } else {
+        ti_mut->refcount ++;
+    }
 }
 
 void flecs_type_info_release(
@@ -21459,7 +21464,9 @@ void flecs_type_info_release(
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(ti->refcount > 0, ECS_INTERNAL_ERROR, NULL);
     ecs_type_info_t *ti_mut = ECS_CONST_CAST(ecs_type_info_t*, ti);
-    if (!(-- ti_mut->refcount)) {
+    int32_t refcount = ecs_os_has_threading() ?
+        ecs_os_adec(&ti_mut->refcount) : -- ti_mut->refcount;
+    if (!refcount) {
         flecs_type_info_fini(ti_mut);
         ecs_os_free(ti_mut);
     }

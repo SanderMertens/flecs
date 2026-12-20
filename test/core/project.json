@@ -3822,7 +3822,8 @@
                 "set_sparse_in_on_remove_during_clear",
                 "set_dont_fragment_in_on_remove_during_remove",
                 "ensure_in_on_remove_during_clear",
-                "set_dont_fragment_in_on_remove_during_clear"
+                "set_dont_fragment_in_on_remove_during_clear",
+                "set_from_multiple_stages_in_threads"
             ]
         }, {
             "id": "SingleThreadStaging",
