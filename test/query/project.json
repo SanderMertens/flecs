@@ -2186,6 +2186,7 @@
                 "detect_changes_w_order_by",
                 "mark_dirty_w_optional_up_src_changed_during_iteration",
                 "tag_field_not_written",
+                "query_changed_no_matches_wo_detect_changes",
                 "write_to_tag_w_component_does_not_change_other_query",
                 "write_to_wildcard_w_tag_does_not_change_other_query"
             ]

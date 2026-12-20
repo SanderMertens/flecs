@@ -311,6 +311,12 @@ static void flecs_query_init_query_monitors(
                 }
             }
         }
+
+        /* Also set if the cache has no matches yet, so iteration keeps
+         * tracking the match count. */
+        if (!flecs_query_cache_is_trivial(cache)) {
+            impl->pub.flags |= EcsQueryHasChangeDetection;
+        }
     }
 }
 
