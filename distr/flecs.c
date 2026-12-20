@@ -4042,7 +4042,7 @@ struct ecs_world_t {
     ecs_observable_t observable;
 
     /* Unique id per generated event used to prevent duplicate notifications */
-    int32_t event_id;
+    uint32_t event_id;
 
     int32_t flush_depth;
 
@@ -14857,7 +14857,7 @@ static void flecs_emit_propagate_id_for_range(
     }
 
     if (notify) {
-        it->event_cur = ++world->event_id;
+        it->event_cur = (int32_t)++world->event_id;
     }
 
     int32_t ider_i;
@@ -15918,7 +15918,7 @@ void flecs_emit(
      * into multiple observers for a single component, and this counter is used
      * to make sure a multi observer only triggers once, even if multiple of its
      * single-component observers trigger. */
-    flecs_emit_w_evtx(world, stage, desc, ++world->event_id);
+    flecs_emit_w_evtx(world, stage, desc, (int32_t)++world->event_id);
 }
 
 void ecs_emit(
@@ -16921,7 +16921,7 @@ static void flecs_observer_yield_existing(
             }
 
             it.event_id = it.ids[0];
-            it.event_cur = ++ world->event_id;
+            it.event_cur = (int32_t)++world->event_id;
 
             ecs_iter_next_action_t next = it.next;
             it.next = flecs_default_next_callback;

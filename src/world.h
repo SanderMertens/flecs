@@ -106,7 +106,7 @@ struct ecs_world_t {
     ecs_observable_t observable;
 
     /* Unique id per generated event used to prevent duplicate notifications */
-    int32_t event_id;
+    uint32_t event_id;
 
     int32_t flush_depth;
 

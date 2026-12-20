@@ -2883,7 +2883,8 @@
                 "on_add_up_isa_removes_from_base_propagate",
                 "on_add_up_isa_adds_to_base_propagate",
                 "yield_existing_deletes_other_observer",
-                "on_remove_up_delete_grandparent_nonfragmenting"
+                "on_remove_up_delete_grandparent_nonfragmenting",
+                "multi_observer_event_id_past_int32_max"
             ]
         }, {
             "id": "ObserverOnSet",

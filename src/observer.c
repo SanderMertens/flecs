@@ -947,7 +947,7 @@ static void flecs_observer_yield_existing(
             }
 
             it.event_id = it.ids[0];
-            it.event_cur = ++ world->event_id;
+            it.event_cur = (int32_t)++world->event_id;
 
             ecs_iter_next_action_t next = it.next;
             it.next = flecs_default_next_callback;

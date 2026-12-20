@@ -2817,6 +2817,7 @@ void Observer_on_add_up_isa_removes_from_base_propagate(void);
 void Observer_on_add_up_isa_adds_to_base_propagate(void);
 void Observer_yield_existing_deletes_other_observer(void);
 void Observer_on_remove_up_delete_grandparent_nonfragmenting(void);
+void Observer_multi_observer_event_id_past_int32_max(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15081,6 +15082,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_remove_up_delete_grandparent_nonfragmenting",
         Observer_on_remove_up_delete_grandparent_nonfragmenting
+    },
+    {
+        "multi_observer_event_id_past_int32_max",
+        Observer_multi_observer_event_id_past_int32_max
     }
 };
 
@@ -20009,7 +20014,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        450,
+        451,
         Observer_testcases
     },
     {
