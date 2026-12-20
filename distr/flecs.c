@@ -8291,7 +8291,7 @@ error:
     return false;
 }
 
-ecs_iter_t ecs_each_id(
+static ecs_iter_t flecs_each_id(
     const ecs_world_t *stage,
     ecs_id_t id)
 {
@@ -8299,8 +8299,6 @@ ecs_iter_t ecs_each_id(
     ecs_check(id != 0, ECS_INVALID_PARAMETER, NULL);
 
     const ecs_world_t *world = ecs_get_world(stage);
-
-    flecs_check_exclusive_world_access_write(world);
 
     ecs_iter_t it = {
         .world = ECS_CONST_CAST(ecs_world_t*, world),
@@ -8324,6 +8322,17 @@ ecs_iter_t ecs_each_id(
     }
 
     return it;
+error:
+    return (ecs_iter_t){0};
+}
+
+ecs_iter_t ecs_each_id(
+    const ecs_world_t *stage,
+    ecs_id_t id)
+{
+    ecs_check(stage != NULL, ECS_INVALID_PARAMETER, NULL);
+    flecs_check_exclusive_world_access_write(ecs_get_world(stage));
+    return flecs_each_id(stage, id);
 error:
     return (ecs_iter_t){0};
 }
@@ -8457,7 +8466,7 @@ ecs_iter_t ecs_children_w_rel(
         return it;
     }
 
-    return ecs_each_id(stage, ecs_pair(relationship, parent));
+    return flecs_each_id(stage, ecs_pair(relationship, parent));
 error:
     return (ecs_iter_t){0};
 }
@@ -8499,8 +8508,10 @@ int32_t ecs_count_id(
         return 0;
     }
 
+    flecs_check_exclusive_world_access_read(ecs_get_world(world));
+
     int32_t count = 0;
-    ecs_iter_t it = ecs_each_id(world, id);
+    ecs_iter_t it = flecs_each_id(world, id);
     while (ecs_each_next(&it)) {
         if (it.table) {
             count += it.count * it.priv_.iter.each.it.cur->count;

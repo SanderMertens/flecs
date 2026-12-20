@@ -3535,6 +3535,8 @@
                 "locked_iter_cached_query",
                 "locked_iter_mut_cached_query",
                 "locked_iter_children",
+                "locked_iter_children_w_children",
+                "locked_count_id",
                 "locked_world_fini",
                 "locked_world_bulk_init",
                 "locked_world_get",
