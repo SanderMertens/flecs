@@ -1252,6 +1252,9 @@ void Hierarchies_new_from_path_depth_2(void);
 void Hierarchies_new_from_path_existing_depth_0(void);
 void Hierarchies_new_from_path_existing_depth_1(void);
 void Hierarchies_new_from_path_existing_depth_2(void);
+void Hierarchies_new_from_path_w_wildcard_id_parent(void);
+void Hierarchies_new_from_path_w_any_id_parent(void);
+void Hierarchies_add_path_w_any_id_parent(void);
 void Hierarchies_add_path_depth_0(void);
 void Hierarchies_add_path_depth_1(void);
 void Hierarchies_add_path_depth_2(void);
@@ -8907,6 +8910,18 @@ bake_test_case Hierarchies_testcases[] = {
     {
         "new_from_path_existing_depth_2",
         Hierarchies_new_from_path_existing_depth_2
+    },
+    {
+        "new_from_path_w_wildcard_id_parent",
+        Hierarchies_new_from_path_w_wildcard_id_parent
+    },
+    {
+        "new_from_path_w_any_id_parent",
+        Hierarchies_new_from_path_w_any_id_parent
+    },
+    {
+        "add_path_w_any_id_parent",
+        Hierarchies_add_path_w_any_id_parent
     },
     {
         "add_path_depth_0",
@@ -19859,7 +19874,7 @@ static bake_test_suite suites[] = {
         "Hierarchies",
         Hierarchies_setup,
         NULL,
-        121,
+        124,
         Hierarchies_testcases
     },
     {

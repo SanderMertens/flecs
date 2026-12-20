@@ -953,7 +953,7 @@ ecs_entity_t ecs_add_path_w_sep(
     bool error = false;
     parent = flecs_get_parent_from_path(
         world, parent, &path, sep, prefix, !entity, &error);
-    if (error) {
+    if (error || ecs_id_is_wildcard(parent)) {
         /* Invalid id */
         ecs_err("invalid identifier: '%s'", path);
         return 0;
