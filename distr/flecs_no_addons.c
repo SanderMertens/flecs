@@ -14590,6 +14590,7 @@ static void flecs_multi_observer_invoke_user_it(
             ? -1 : it->columns[0];
     user_it->term_index = pivot_term;
 
+    ecs_world_t *query_stage = user_it->stage;
     user_it->stage = it->stage;
     user_it->ctx = o->ctx;
     user_it->callback_ctx = o->callback_ctx;
@@ -14617,6 +14618,9 @@ static void flecs_multi_observer_invoke_user_it(
 
     ECS_TABLE_UNLOCK(it->world, lock_table);
     flecs_stage_set_system(world->stages[0], old_system);
+
+    /* Iterator resources are freed with the allocator of the query stage */
+    user_it->stage = query_stage;
 }
 
 static void flecs_multi_observer_invoke_fixed_src(
