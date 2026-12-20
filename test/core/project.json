@@ -310,7 +310,9 @@
                 "get_var_deleted_entity",
                 "field_column_dont_fragment",
                 "set_var_to_wildcard_dont_fragment",
-                "set_var_to_wildcard_matches_all_values"
+                "set_var_to_wildcard_matches_all_values",
+                "page_iter_w_limit_no_this",
+                "page_iter_w_offset_no_this"
             ]
         }, {
             "id": "ComponentInheritance",

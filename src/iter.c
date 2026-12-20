@@ -962,12 +962,23 @@ bool ecs_page_next(
         /* Copy everything up to the private iterator data */
         ecs_os_memcpy(it, chain_it, offsetof(ecs_iter_t, priv_));
 
-        if (!chain_it->table && !chain_it->count) {
-            goto yield; /* Task query */
-        }
-
         int32_t offset = iter->offset;
         int32_t limit = iter->limit;
+
+        if (!chain_it->table && !chain_it->count) {
+            /* Task query or query without $this: result counts as one */
+            if (offset) {
+                iter->offset --;
+                continue;
+            }
+            if (limit) {
+                if (!iter->remaining) {
+                    goto done;
+                }
+                iter->remaining --;
+            }
+            goto yield;
+        }
         if (!(offset || limit)) {
             if (it->count) {
                 goto yield;

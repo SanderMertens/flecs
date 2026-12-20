@@ -300,6 +300,8 @@ void Iter_get_var_deleted_entity(void);
 void Iter_field_column_dont_fragment(void);
 void Iter_set_var_to_wildcard_dont_fragment(void);
 void Iter_set_var_to_wildcard_matches_all_values(void);
+void Iter_page_iter_w_limit_no_this(void);
+void Iter_page_iter_w_offset_no_this(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_has_2_lvl(void);
@@ -5158,6 +5160,14 @@ bake_test_case Iter_testcases[] = {
     {
         "set_var_to_wildcard_matches_all_values",
         Iter_set_var_to_wildcard_matches_all_values
+    },
+    {
+        "page_iter_w_limit_no_this",
+        Iter_page_iter_w_limit_no_this
+    },
+    {
+        "page_iter_w_offset_no_this",
+        Iter_page_iter_w_offset_no_this
     }
 };
 
@@ -19740,7 +19750,7 @@ static bake_test_suite suites[] = {
         "Iter",
         NULL,
         NULL,
-        64,
+        66,
         Iter_testcases
     },
     {
