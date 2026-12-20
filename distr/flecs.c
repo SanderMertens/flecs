@@ -19661,19 +19661,10 @@ void ecs_ref_update(
         return;
     }
 
-    ecs_record_t *r = flecs_entities_get_any(world, ref->entity);
-    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_table_t *table = r->table;
-    if (!table) { /* Table can be NULL, entity could have been deleted */
-        ref->table_id = 0;
-        ref->table_version_fast = 0;
-        ref->table_version = 0;
-        ref->ptr = NULL;
-        return;
-    }
-
-    if (!ecs_is_alive(world, ref->entity)) {
+    /* Entity could have been deleted */
+    ecs_record_t *r = flecs_entities_try(world, ref->entity);
+    ecs_table_t *table = r ? r->table : NULL;
+    if (!table) {
         ref->table_id = 0;
         ref->table_version_fast = 0;
         ref->table_version = 0;

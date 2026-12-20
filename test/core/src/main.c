@@ -1477,6 +1477,7 @@ void Reference_ref_get_const_after_add(void);
 void Reference_ref_get_const_does_not_update(void);
 void Reference_ref_get_const_after_remove_component(void);
 void Reference_ref_get_after_many_table_changes(void);
+void Reference_get_ref_after_delete_in_other_range(void);
 
 // Testsuite 'Delete'
 void Delete_setup(void);
@@ -9771,6 +9772,10 @@ bake_test_case Reference_testcases[] = {
     {
         "ref_get_after_many_table_changes",
         Reference_ref_get_after_many_table_changes
+    },
+    {
+        "get_ref_after_delete_in_other_range",
+        Reference_get_ref_after_delete_in_other_range
     }
 };
 
@@ -19879,7 +19884,7 @@ static bake_test_suite suites[] = {
         "Reference",
         Reference_setup,
         NULL,
-        46,
+        47,
         Reference_testcases
     },
     {
