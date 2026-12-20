@@ -848,7 +848,8 @@
                 "dont_fragment_emplace_exclusive_pair",
                 "dont_fragment_exclusive_remove_stale_tgt",
                 "field_at_no_data_field",
-                "instantiate_parent_child_w_inherited"
+                "instantiate_parent_child_w_inherited",
+                "add_remove_in_stage_w_hooks"
             ]
         }, {
             "id": "NonFragmentingChildOf",
