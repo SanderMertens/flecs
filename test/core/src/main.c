@@ -3452,6 +3452,8 @@ void ExclusiveAccess_locked_iter_mut_query(void);
 void ExclusiveAccess_locked_iter_cached_query(void);
 void ExclusiveAccess_locked_iter_mut_cached_query(void);
 void ExclusiveAccess_locked_iter_children(void);
+void ExclusiveAccess_locked_iter_children_w_children(void);
+void ExclusiveAccess_locked_count_id(void);
 void ExclusiveAccess_locked_world_fini(void);
 void ExclusiveAccess_locked_world_bulk_init(void);
 void ExclusiveAccess_locked_world_get(void);
@@ -17501,6 +17503,14 @@ bake_test_case ExclusiveAccess_testcases[] = {
         ExclusiveAccess_locked_iter_children
     },
     {
+        "locked_iter_children_w_children",
+        ExclusiveAccess_locked_iter_children_w_children
+    },
+    {
+        "locked_count_id",
+        ExclusiveAccess_locked_count_id
+    },
+    {
         "locked_world_fini",
         ExclusiveAccess_locked_world_fini
     },
@@ -19715,7 +19725,7 @@ static bake_test_suite suites[] = {
         "ExclusiveAccess",
         NULL,
         NULL,
-        116,
+        118,
         ExclusiveAccess_testcases
     },
     {

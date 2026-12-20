@@ -2782,3 +2782,41 @@ void ExclusiveAccess_other_w_name_write(void) {
 
     test_assert(false); // should not get here
 }
+
+void ExclusiveAccess_locked_iter_children_w_children(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_exclusive_access_begin(world, NULL);
+    ecs_exclusive_access_end(world, true); // lock world
+
+    ecs_iter_t it = ecs_children(world, parent);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_uint(child, it.entities[0]);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_exclusive_access_end(world, false); // unlock world
+
+    ecs_fini(world);
+}
+
+void ExclusiveAccess_locked_count_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_insert(world, ecs_value(Position, {30, 40}));
+
+    ecs_exclusive_access_begin(world, NULL);
+    ecs_exclusive_access_end(world, true); // lock world
+
+    test_int(2, ecs_count_id(world, ecs_id(Position)));
+
+    ecs_exclusive_access_end(world, false); // unlock world
+
+    ecs_fini(world);
+}
