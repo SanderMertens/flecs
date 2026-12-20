@@ -324,7 +324,7 @@ There are three cleanup actions:
 
 - `Remove`: as if doing `remove_all(entity)` (default)
 - `Delete`: as if doing `delete_with(entity)`
-- `Panic`: throw a fatal error (default for components)
+- `Panic`: throw a fatal error
 
 There are two cleanup conditions:
 
