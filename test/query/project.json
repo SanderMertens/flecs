@@ -1859,7 +1859,8 @@
                 "this_written_up_cycle",
                 "this_written_up_cycle_w_match",
                 "up_trav_and_isa_same_table",
-                "up_pair_tgt_var_skip_value_pair"
+                "up_pair_tgt_var_skip_value_pair",
+                "up_childof_from_multiple_stages"
             ]
         }, {
             "id": "Cascade",
