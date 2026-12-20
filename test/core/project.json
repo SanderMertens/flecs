@@ -2304,7 +2304,8 @@
                 "add_traversable_pair_cycle",
                 "id_creates_cycle_isa",
                 "id_creates_cycle_traversable",
-                "id_creates_cycle_isa_ancestor"
+                "id_creates_cycle_isa_ancestor",
+                "detect_changes_query_w_any_target"
             ]
         }, {
            "id": "Trigger",
