@@ -28604,3 +28604,25 @@ void Eval_template_in_for_w_unknown_range_skip_unknown(void) {
 
     ecs_fini(world);
 }
+
+void Eval_template_instantiates_itself_in_anonymous_child_eval_twice(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Bar {"
+    LINE "  { { } }"
+    LINE "  { Bar }"
+    LINE "}"
+    LINE "{ Bar }";
+
+    ecs_script_t *script = ecs_script_parse(world, NULL, expr, NULL, NULL);
+    test_assert(script != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, NULL, NULL) != 0);
+    test_assert(ecs_script_eval(script, NULL, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}

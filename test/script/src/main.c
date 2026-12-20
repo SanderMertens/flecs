@@ -936,6 +936,7 @@ void Eval_redeclare_struct_in_tree_scope(void);
 void Eval_query_loop_creates_children_of_iterated_parent(void);
 void Eval_struct_member_type_element_w_untyped_index(void);
 void Eval_template_in_for_w_unknown_range_skip_unknown(void);
+void Eval_template_instantiates_itself_in_anonymous_child_eval_twice(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9199,6 +9200,10 @@ bake_test_case Eval_testcases[] = {
     {
         "template_in_for_w_unknown_range_skip_unknown",
         Eval_template_in_for_w_unknown_range_skip_unknown
+    },
+    {
+        "template_instantiates_itself_in_anonymous_child_eval_twice",
+        Eval_template_instantiates_itself_in_anonymous_child_eval_twice
     }
 };
 
@@ -27268,7 +27273,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        926,
+        927,
         Eval_testcases,
         1,
         Eval_params

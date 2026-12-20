@@ -100,6 +100,7 @@ typedef struct EcsScriptTemplateRoot {
     ecs_vec_t async_blocks;
     uint64_t changed;
     int32_t generation;
+    int32_t depth; /* Nesting depth of the instance in template instances */
     uint64_t evaluating;
 } EcsScriptTemplateRoot;
 
