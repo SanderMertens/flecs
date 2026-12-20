@@ -3847,7 +3847,12 @@
                 "defer_add_dont_fragment_clear",
                 "defer_add_new_dont_fragment_tag_clear",
                 "defer_clear_existing_dont_fragment",
-                "defer_emplace_clear"
+                "defer_emplace_clear",
+                "defer_add_after_remove_all",
+                "defer_add_after_delete_with",
+                "defer_reparent_after_delete_parent",
+                "defer_add_after_remove_all_private_stage",
+                "defer_set_after_remove_all"
             ]
         }, {
             "id": "SingleThreadStaging",
