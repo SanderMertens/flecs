@@ -2092,7 +2092,9 @@
                 "many_up_traversals",
                 "up_w_this_entity_src",
                 "auto_override_term_table_delete",
-                "toggle_term_table_delete"
+                "toggle_term_table_delete",
+                "not_only_cached_match_new_table",
+                "not_only_cached_unmatch_deleted_table"
             ]
         }, {
             "id": "ChangeDetection",

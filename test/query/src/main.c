@@ -2031,6 +2031,8 @@ void Cached_many_up_traversals(void);
 void Cached_up_w_this_entity_src(void);
 void Cached_auto_override_term_table_delete(void);
 void Cached_toggle_term_table_delete(void);
+void Cached_not_only_cached_match_new_table(void);
+void Cached_not_only_cached_unmatch_deleted_table(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -11129,6 +11131,14 @@ bake_test_case Cached_testcases[] = {
     {
         "toggle_term_table_delete",
         Cached_toggle_term_table_delete
+    },
+    {
+        "not_only_cached_match_new_table",
+        Cached_not_only_cached_match_new_table
+    },
+    {
+        "not_only_cached_unmatch_deleted_table",
+        Cached_not_only_cached_unmatch_deleted_table
     }
 };
 
@@ -15712,7 +15722,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        184,
+        186,
         Cached_testcases
     },
     {
