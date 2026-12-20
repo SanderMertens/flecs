@@ -868,6 +868,7 @@ void NonFragmentingChildOf_remove_ordered_children_trait_w_children(void);
 void NonFragmentingChildOf_remove_ordered_children_trait_w_deleted_child(void);
 void NonFragmentingChildOf_remove_ordered_children_trait_w_deleted_children(void);
 void NonFragmentingChildOf_remove_ordered_children_trait_w_deleted_children_reverse(void);
+void NonFragmentingChildOf_clear_parent_w_ordered_children_trait(void);
 void NonFragmentingChildOf_get_parent(void);
 void NonFragmentingChildOf_get_parent_2(void);
 void NonFragmentingChildOf_get_parent_3(void);
@@ -7338,6 +7339,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "remove_ordered_children_trait_w_deleted_children_reverse",
         NonFragmentingChildOf_remove_ordered_children_trait_w_deleted_children_reverse
+    },
+    {
+        "clear_parent_w_ordered_children_trait",
+        NonFragmentingChildOf_clear_parent_w_ordered_children_trait
     },
     {
         "get_parent",
@@ -19642,7 +19647,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        349,
+        350,
         NonFragmentingChildOf_testcases
     },
     {
