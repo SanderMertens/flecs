@@ -1093,7 +1093,7 @@ done:
     } else {
         result = rt->error ? -1 : result;
         rt->error = prev_error;
-        char *error = flecs_log_capture_pop();
+        char *error = flecs_log_capture_pop(NULL, NULL);
         if (body_ran || result) {
             flecs_script_report_error(world, template_entity,
                 template->script->pub.name, result != 0, error);

@@ -38,6 +38,7 @@ void ecs_os_set_api(
     if (!ecs_os_api_initialized) {
         ecs_os_api = *os_api;
         ecs_os_api_initialized = true;
+        flecs_log_init_tls();
     }
 }
 
@@ -284,9 +285,7 @@ void ecs_os_dbg(
     int32_t line, 
     const char *msg)
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(1, file, line, msg);
-    }
+    flecs_log_dispatch(1, file, line, msg);
 }
 
 void ecs_os_trace(
@@ -294,9 +293,7 @@ void ecs_os_trace(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(0, file, line, msg);
-    }
+    flecs_log_dispatch(0, file, line, msg);
 }
 
 void ecs_os_warn(
@@ -304,9 +301,7 @@ void ecs_os_warn(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-2, file, line, msg);
-    }
+    flecs_log_dispatch(-2, file, line, msg);
 }
 
 void ecs_os_err(
@@ -314,9 +309,7 @@ void ecs_os_err(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-3, file, line, msg);
-    }
+    flecs_log_dispatch(-3, file, line, msg);
 }
 
 void ecs_os_fatal(
@@ -324,9 +317,7 @@ void ecs_os_fatal(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-4, file, line, msg);
-    }
+    flecs_log_dispatch(-4, file, line, msg);
 }
 
 static void ecs_os_gettime(ecs_time_t *time) {

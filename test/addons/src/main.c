@@ -847,6 +847,10 @@ void Prefab_instantiate_max_depth_tree(void);
 
 // Testsuite 'Log'
 void Log_parser_error_column_0_at_newline(void);
+void Log_capture_ignores_error_from_other_thread(void);
+void Log_capture_on_other_thread(void);
+void Log_collect_errors_ignores_error_from_other_thread(void);
+void Log_capture_keeps_log_level_of_other_thread(void);
 
 bake_test_case Doc_testcases[] = {
     {
@@ -4047,6 +4051,22 @@ bake_test_case Log_testcases[] = {
     {
         "parser_error_column_0_at_newline",
         Log_parser_error_column_0_at_newline
+    },
+    {
+        "capture_ignores_error_from_other_thread",
+        Log_capture_ignores_error_from_other_thread
+    },
+    {
+        "capture_on_other_thread",
+        Log_capture_on_other_thread
+    },
+    {
+        "collect_errors_ignores_error_from_other_thread",
+        Log_collect_errors_ignores_error_from_other_thread
+    },
+    {
+        "capture_keeps_log_level_of_other_thread",
+        Log_capture_keeps_log_level_of_other_thread
     }
 };
 
@@ -4244,7 +4264,7 @@ static bake_test_suite suites[] = {
         "Log",
         NULL,
         NULL,
-        1,
+        5,
         Log_testcases
     }
 };

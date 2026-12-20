@@ -654,6 +654,9 @@ FLECS_API
 int ecs_log_last_error(void);
 
 /** Start capturing log output.
+ * Only messages logged by the calling thread are captured. While capturing,
+ * the calling thread has its own log level, initialized to -1. Other threads
+ * are not affected if the OS API provides thread-local storage.
  *
  * @param capture_try If true, also capture messages from ecs_log_try blocks.
  */
@@ -672,7 +675,8 @@ char* ecs_log_stop_capture(void);
  * as separate strings, instead of being written to the log. Warnings and other
  * messages are forwarded to the log. Errors that are captured by a nested call
  * to ecs_log_start_capture() are not collected, as the code that started the
- * nested capture handles them.
+ * nested capture handles them. Only errors logged by the calling thread are
+ * collected.
  *
  * Calls to ecs_log_start_collect_errors() can be nested, where errors are
  * collected by the innermost call. Each call must be matched with a call to

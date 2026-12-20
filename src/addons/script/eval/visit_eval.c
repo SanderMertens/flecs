@@ -3951,8 +3951,8 @@ int flecs_script_eval(
     }
 
     if (result) {
-        result->error = flecs_log_capture_pop();
-        flecs_log_get_captured_error_pos(&result->line, &result->column);
+        result->error = flecs_log_capture_pop(
+            &result->line, &result->column);
         if (!r && result->error) {
             ecs_err("%s", result->error);
             ecs_os_free(result->error);

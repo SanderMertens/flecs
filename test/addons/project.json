@@ -906,7 +906,11 @@
         }, {
             "id": "Log",
             "testcases": [
-                "parser_error_column_0_at_newline"
+                "parser_error_column_0_at_newline",
+                "capture_ignores_error_from_other_thread",
+                "capture_on_other_thread",
+                "collect_errors_ignores_error_from_other_thread",
+                "capture_keeps_log_level_of_other_thread"
             ]
         }]
     }

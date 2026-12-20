@@ -710,7 +710,7 @@ static bool flecs_rest_call(
             const char *ptr = ecs_expr_run(
                 world, value, &args[i], &desc);
 
-            ecs_os_free(flecs_log_capture_pop());
+            ecs_os_free(flecs_log_capture_pop(NULL, NULL));
             if (!ptr || ptr[0] != '\0') {
                 flecs_reply_error(reply, "invalid value for argument '%s'",
                     params[i].name);
@@ -1183,7 +1183,7 @@ static void flecs_rest_reply_capture(
     ecs_http_reply_t *reply,
     bool ok)
 {
-    char *err = flecs_log_capture_pop();
+    char *err = flecs_log_capture_pop(NULL, NULL);
     if (!ok) {
         if (err) {
             flecs_reply_error(reply, "%s", err);

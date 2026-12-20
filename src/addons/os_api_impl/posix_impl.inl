@@ -51,6 +51,29 @@ static ecs_os_thread_id_t posix_thread_self(void)
     return (ecs_os_thread_id_t)pthread_self();
 }
 
+static ecs_os_tls_key_t posix_tls_new(void) {
+    pthread_key_t key;
+    if (pthread_key_create(&key, NULL)) {
+        abort();
+    }
+    return (ecs_os_tls_key_t)key;
+}
+
+static void* posix_tls_get(
+    ecs_os_tls_key_t key)
+{
+    return pthread_getspecific((pthread_key_t)key);
+}
+
+static void posix_tls_set(
+    ecs_os_tls_key_t key,
+    void *value)
+{
+    if (pthread_setspecific((pthread_key_t)key, value)) {
+        abort();
+    }
+}
+
 static int32_t posix_ainc(
     int32_t *count)
 {
@@ -348,6 +371,9 @@ void ecs_set_os_api_impl(void) {
     api.thread_new_ = posix_thread_new;
     api.thread_join_ = posix_thread_join;
     api.thread_self_ = posix_thread_self;
+    api.tls_new_ = posix_tls_new;
+    api.tls_get_ = posix_tls_get;
+    api.tls_set_ = posix_tls_set;
     api.task_new_ = posix_thread_new;
     api.task_join_ = posix_thread_join;
     api.ainc_ = posix_ainc;

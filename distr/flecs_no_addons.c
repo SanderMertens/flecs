@@ -3165,10 +3165,15 @@ void flecs_colorize_buf(
     bool enable_colors,
     ecs_strbuf_t *buf);
 
-/* Get line/column of first error logged during last log capture. */
-void flecs_log_get_captured_error_pos(
-    int32_t *line,
-    int32_t *column);
+/* Create thread-local storage for log capture state. */
+void flecs_log_init_tls(void);
+
+/* Send message to the log hook that is active for the current thread. */
+void flecs_log_dispatch(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg);
 
 bool flecs_log_capture_set_append(
     bool append);
@@ -3176,7 +3181,10 @@ bool flecs_log_capture_set_append(
 void flecs_log_capture_push(
     bool try);
 
-char* flecs_log_capture_pop(void);
+/* Stop capture, return captured errors and line/column of first error. */
+char* flecs_log_capture_pop(
+    int32_t *line,
+    int32_t *column);
 
 void flecs_log_uncaptured(
     int32_t level,
@@ -16613,6 +16621,7 @@ void ecs_os_set_api(
     if (!ecs_os_api_initialized) {
         ecs_os_api = *os_api;
         ecs_os_api_initialized = true;
+        flecs_log_init_tls();
     }
 }
 
@@ -16859,9 +16868,7 @@ void ecs_os_dbg(
     int32_t line, 
     const char *msg)
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(1, file, line, msg);
-    }
+    flecs_log_dispatch(1, file, line, msg);
 }
 
 void ecs_os_trace(
@@ -16869,9 +16876,7 @@ void ecs_os_trace(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(0, file, line, msg);
-    }
+    flecs_log_dispatch(0, file, line, msg);
 }
 
 void ecs_os_warn(
@@ -16879,9 +16884,7 @@ void ecs_os_warn(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-2, file, line, msg);
-    }
+    flecs_log_dispatch(-2, file, line, msg);
 }
 
 void ecs_os_err(
@@ -16889,9 +16892,7 @@ void ecs_os_err(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-3, file, line, msg);
-    }
+    flecs_log_dispatch(-3, file, line, msg);
 }
 
 void ecs_os_fatal(
@@ -16899,9 +16900,7 @@ void ecs_os_fatal(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-4, file, line, msg);
-    }
+    flecs_log_dispatch(-4, file, line, msg);
 }
 
 static void ecs_os_gettime(ecs_time_t *time) {
@@ -21458,7 +21457,18 @@ void flecs_log_capture_push(bool try) {
     (void)try;
 }
 
-char* flecs_log_capture_pop(void) {
+char* flecs_log_capture_pop(
+    int32_t *line,
+    int32_t *column)
+{
+    if (line) {
+        *line = 0;
+    }
+
+    if (column) {
+        *column = 0;
+    }
+
     return NULL;
 }
 
@@ -21471,28 +21481,33 @@ void flecs_log_uncaptured(
     (void)fmt;
 }
 
-void flecs_log_get_captured_error_pos(
-    int32_t *line,
-    int32_t *column)
-{
-    if (line) {
-        *line = 0;
-    }
+void flecs_log_init_tls(void) { }
 
-    if (column) {
-        *column = 0;
+void flecs_log_dispatch(
+    int32_t level, 
+    const char *file,
+    int32_t line, 
+    const char *msg)
+{
+    if (ecs_os_api.log_) {
+        ecs_os_api.log_(level, file, line, msg);
     }
 }
 
+static int32_t* flecs_log_level_ptr(void) {
+    return &ecs_os_api.log_level_;
+}
+
 int ecs_log_get_level(void) {
-    return ecs_os_api.log_level_;
+    return *flecs_log_level_ptr();
 }
 
 int ecs_log_set_level(
     int level)
 {
-    int prev = ecs_os_api.log_level_;
-    ecs_os_api.log_level_ = level;
+    int32_t *ptr = flecs_log_level_ptr();
+    int prev = *ptr;
+    *ptr = level;
     return prev;
 }
 
@@ -34294,6 +34309,29 @@ static ecs_os_thread_id_t win_thread_self(void)
     return (ecs_os_thread_id_t)GetCurrentThreadId();
 }
 
+static ecs_os_tls_key_t win_tls_new(void) {
+    DWORD key = TlsAlloc();
+    if (key == TLS_OUT_OF_INDEXES) {
+        ecs_os_abort();
+    }
+    return (ecs_os_tls_key_t)key;
+}
+
+static void* win_tls_get(
+    ecs_os_tls_key_t key)
+{
+    return TlsGetValue((DWORD)key);
+}
+
+static void win_tls_set(
+    ecs_os_tls_key_t key,
+    void *value)
+{
+    if (!TlsSetValue((DWORD)key, value)) {
+        ecs_os_abort();
+    }
+}
+
 static int32_t win_ainc(
     int32_t *count) 
 {
@@ -34526,6 +34564,9 @@ void ecs_set_os_api_impl(void) {
     api.thread_new_ = win_thread_new;
     api.thread_join_ = win_thread_join;
     api.thread_self_ = win_thread_self;
+    api.tls_new_ = win_tls_new;
+    api.tls_get_ = win_tls_get;
+    api.tls_set_ = win_tls_set;
     api.task_new_ = win_thread_new;
     api.task_join_ = win_thread_join;
     api.ainc_ = win_ainc;
@@ -34606,6 +34647,29 @@ static void* posix_thread_join(
 static ecs_os_thread_id_t posix_thread_self(void)
 {
     return (ecs_os_thread_id_t)pthread_self();
+}
+
+static ecs_os_tls_key_t posix_tls_new(void) {
+    pthread_key_t key;
+    if (pthread_key_create(&key, NULL)) {
+        abort();
+    }
+    return (ecs_os_tls_key_t)key;
+}
+
+static void* posix_tls_get(
+    ecs_os_tls_key_t key)
+{
+    return pthread_getspecific((pthread_key_t)key);
+}
+
+static void posix_tls_set(
+    ecs_os_tls_key_t key,
+    void *value)
+{
+    if (pthread_setspecific((pthread_key_t)key, value)) {
+        abort();
+    }
 }
 
 static int32_t posix_ainc(
@@ -34905,6 +34969,9 @@ void ecs_set_os_api_impl(void) {
     api.thread_new_ = posix_thread_new;
     api.thread_join_ = posix_thread_join;
     api.thread_self_ = posix_thread_self;
+    api.tls_new_ = posix_tls_new;
+    api.tls_get_ = posix_tls_get;
+    api.tls_set_ = posix_tls_set;
     api.task_new_ = posix_thread_new;
     api.task_join_ = posix_thread_join;
     api.ainc_ = posix_ainc;

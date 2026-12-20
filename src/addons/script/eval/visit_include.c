@@ -319,7 +319,7 @@ int flecs_script_visit_include(
 
         ecs_vec_set_count_t(NULL, &pending, ecs_script_include_t*, remaining);
 
-        error = flecs_log_capture_pop();
+        error = flecs_log_capture_pop(NULL, NULL);
     }
 
     int result = 0;
