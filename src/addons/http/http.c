@@ -578,8 +578,8 @@ static void* http_server_send_queue(void* arg) {
 
     /* Run for as long as the server is running or there are messages. When the
      * server is stopping, no new messages will be enqueued */
+    ecs_os_mutex_lock(srv->lock);
     while (srv->should_run || (sq->head != sq->tail)) {
-        ecs_os_mutex_lock(srv->lock);
         int32_t i, head = sq->head;
         ecs_os_mutex_unlock(srv->lock);
 
@@ -639,7 +639,10 @@ static void* http_server_send_queue(void* arg) {
         if (idle) {
             ecs_os_sleep(wait_ms / 1000, (wait_ms % 1000) * 1000 * 1000);
         }
+
+        ecs_os_mutex_lock(srv->lock);
     }
+    ecs_os_mutex_unlock(srv->lock);
     return NULL;
 }
 
@@ -943,8 +946,8 @@ static int http_accept_connections(
     ecs_vec_init_t(NULL, &fds, struct pollfd, 0);
     ecs_vec_init_t(NULL, &ids, uint64_t, 0);
 
+    ecs_os_mutex_lock(srv->lock);
     while (srv->should_run) {
-        ecs_os_mutex_lock(srv->lock);
         int32_t i, fd_count = 1, count = flecs_sparse_count(&srv->connections);
         ecs_vec_set_count_t(NULL, &fds, struct pollfd, count);
         ecs_vec_set_count_t(NULL, &ids, uint64_t, count);
@@ -978,19 +981,21 @@ static int http_accept_connections(
                 http_recv_connection(conn, recv_buf);
             }
         }
-        ecs_os_mutex_unlock(srv->lock);
 
         if (ready <= 0 || !fd[0].revents) {
             continue;
         }
 
+        ecs_os_mutex_unlock(srv->lock);
         remote_addr_len = ECS_SIZEOF(remote_addr);
         ecs_http_socket_t sock_conn = http_accept(srv->sock, 
             (struct sockaddr*) &remote_addr, &remote_addr_len);
         if (http_socket_is_valid(sock_conn)) {
             http_init_connection(srv, sock_conn, &remote_addr, remote_addr_len);
         }
+        ecs_os_mutex_lock(srv->lock);
     }
+    ecs_os_mutex_unlock(srv->lock);
 
     ecs_os_free(recv_buf);
     ecs_vec_fini_t(NULL, &fds, struct pollfd);
