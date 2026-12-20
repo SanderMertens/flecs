@@ -334,7 +334,8 @@
                 "remove_struct_used_in_vector",
                 "remove_vector_type_to_script",
                 "redefine_same_in_use",
-                "vector_wo_element_type"
+                "vector_wo_element_type",
+                "type_kind_vector_wo_element_type"
             ]
         }, {
             "id": "MapTypes",
@@ -1051,6 +1052,7 @@
                 "entity_vector_type_kind_w_rejected_kind_component",
                 "world_from_json_ondelete_invalid_target_in_use",
                 "entity_struct_type_kind_w_rejected_kind_component",
+                "entity_vector_type_kind_w_unparsable_kind_component",
                 "entity_struct_type_kind_w_nested_struct_w_member_of_own_type"
             ]
         }, {

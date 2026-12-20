@@ -593,7 +593,7 @@ static void flecs_rtt_collection_hooks(
     bool map,
     ecs_type_hooks_t *hooks)
 {
-    const ecs_type_info_t *ti = ecs_is_alive(world, element)
+    const ecs_type_info_t *ti = ecs_is_valid(world, element)
         ? ecs_get_type_info(world, element) : NULL;
     if (!ti) {
         ecs_err("collection '%s' has invalid element type",

@@ -31,6 +31,24 @@ void Json_entity_from_json_pair_target_trav_flag(void) {
     ecs_fini(world);
 }
 
+typedef struct {
+    int32_t x;
+} JsonNoReflection;
+
+void Json_entity_from_json_member_wo_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, JsonNoReflection);
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"JsonNoReflection\":{\"x\":}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 void Json_entity_from_json_component_change_size_in_use_partially_parsed(void) {
     ecs_world_t *world = ecs_init();
 
