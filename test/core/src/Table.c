@@ -1389,3 +1389,16 @@ void Table_delete_table_w_sparse_edges(void) {
 
     ecs_fini(world);
 }
+
+void Table_column_size_overflow(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t C = ecs_component(world, {
+        .type = { .size = 5 << 20, .alignment = 8 }
+    });
+
+    test_expect_abort();
+    ecs_bulk_new_w_id(world, C, 1000);
+}

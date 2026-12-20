@@ -4023,7 +4023,8 @@
                 "remove_id_readonly",
                 "find_readonly",
                 "swap_rows_out_of_range",
-                "delete_table_w_sparse_edges"
+                "delete_table_w_sparse_edges",
+                "column_size_overflow"
             ]
         }, {
             "id": "Poly",
