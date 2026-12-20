@@ -3008,7 +3008,9 @@
                 "childof_component_not_nonfragmenting",
                 "monitor_adds_to_entity_from_entity_init",
                 "childof_wildcard_delete_nonfragmenting",
-                "up_delete_grandparent_nonfragmenting"
+                "up_delete_grandparent_nonfragmenting",
+                "or_chain_first_delete",
+                "or_chain_first_clear"
             ]
         }, {
             "id": "Prefab",

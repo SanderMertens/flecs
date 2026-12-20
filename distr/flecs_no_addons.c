@@ -15049,7 +15049,7 @@ static int flecs_multi_observer_init(
         }
 
         ecs_term_t *term = &child_desc.query.terms[0];
-        child_desc.term_index_ = query->terms[i].field_index;
+        child_desc.term_index_ = flecs_ito(int8_t, i);
         *term = query->terms[i];
 
         /* Don't create observers for non-$this terms */
@@ -15150,7 +15150,7 @@ static int flecs_multi_observer_init(
         }
 
         ecs_term_t *term = &child_desc.query.terms[0];
-        child_desc.term_index_ = query->terms[pivot].field_index;
+        child_desc.term_index_ = flecs_ito(int8_t, pivot);
         child_desc.callback = flecs_multi_observer_any_run;
         ecs_os_zeromem(term);
         term->id = EcsAny;

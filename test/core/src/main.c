@@ -2932,6 +2932,8 @@ void Monitor_childof_component_not_nonfragmenting(void);
 void Monitor_monitor_adds_to_entity_from_entity_init(void);
 void Monitor_childof_wildcard_delete_nonfragmenting(void);
 void Monitor_up_delete_grandparent_nonfragmenting(void);
+void Monitor_or_chain_first_delete(void);
+void Monitor_or_chain_first_clear(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -15465,6 +15467,14 @@ bake_test_case Monitor_testcases[] = {
     {
         "up_delete_grandparent_nonfragmenting",
         Monitor_up_delete_grandparent_nonfragmenting
+    },
+    {
+        "or_chain_first_delete",
+        Monitor_or_chain_first_delete
+    },
+    {
+        "or_chain_first_clear",
+        Monitor_or_chain_first_clear
     }
 };
 
@@ -19809,7 +19819,7 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        47,
+        49,
         Monitor_testcases
     },
     {

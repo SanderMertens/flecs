@@ -1818,3 +1818,69 @@ void Monitor_up_delete_grandparent_nonfragmenting(void) {
 
     ecs_fini(world);
 }
+
+void Monitor_or_chain_first_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = TagA, .oper = EcsOr },
+            { .id = TagB },
+            { .id = TagC }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w(world, TagB);
+    ecs_add(world, e, TagC);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_delete(world, e);
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_fini(world);
+}
+
+void Monitor_or_chain_first_clear(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+
+    MonitorEvents ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = TagA, .oper = EcsOr },
+            { .id = TagB },
+            { .id = TagC }
+        },
+        .events = { EcsMonitor },
+        .callback = Monitor_record_events,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w(world, TagB);
+    ecs_add(world, e, TagC);
+    test_int(ctx.count, 1);
+    test_uint(ctx.events[0], EcsOnAdd);
+    test_uint(ctx.entities[0], e);
+
+    ecs_clear(world, e);
+    test_int(ctx.count, 2);
+    test_uint(ctx.events[1], EcsOnRemove);
+    test_uint(ctx.entities[1], e);
+
+    ecs_fini(world);
+}
