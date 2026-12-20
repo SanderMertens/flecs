@@ -521,6 +521,7 @@ void Fuzzing_or_chain_multiple_match_predicates(void);
 void Fuzzing_or_inherited_component_dont_fragment_pair(void);
 void Fuzzing_or_chain_this_as_id_then_this_term(void);
 void Fuzzing_cache_wildcard_up_then_wildcard_pair(void);
+void Fuzzing_or_chain_var_then_not_up_field(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -5211,6 +5212,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "cache_wildcard_up_then_wildcard_pair",
         Fuzzing_cache_wildcard_up_then_wildcard_pair
+    },
+    {
+        "or_chain_var_then_not_up_field",
+        Fuzzing_or_chain_var_then_not_up_field
     }
 };
 
@@ -15760,7 +15765,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        16,
+        17,
         Fuzzing_testcases,
         1,
         Fuzzing_params

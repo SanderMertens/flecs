@@ -281,3 +281,34 @@ void Fuzzing_cache_wildcard_up_then_wildcard_pair(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Fuzzing_or_chain_var_then_not_up_field(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t y = ecs_entity(world, { .name = "y" });
+    ecs_new_w_pair(world, Foo, y);
+    ecs_new_w(world, Foo);
+    ecs_insert(world, ecs_value(Position, {1, 2}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "($t, y) || Foo, !Position(up)"
+    });
+    test_assert(q != NULL);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        if (ecs_field_is_set(&it, 1)) {
+            ecs_field(&it, Position, 1);
+        }
+        test_bool(false, ecs_field_is_set(&it, 1));
+        count += it.count;
+    }
+    test_assert(count > 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
