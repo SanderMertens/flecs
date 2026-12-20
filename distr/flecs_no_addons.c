@@ -4856,8 +4856,9 @@ static FLECS_ALWAYS_INLINE void* flecs_defer_set_impl(
     cmd->entity = entity;
     cmd->id = id;
 
-    if (copy && world->stage_count != 1) {
-
+    /* Setting Parent reparents the entity, which must happen in command order
+     * during the merge instead of in place. */
+    if ((copy && world->stage_count != 1) || id == ecs_id(EcsParent)) {
         ptr.ptr = NULL;
     }
 
@@ -4944,6 +4945,10 @@ void* flecs_defer_cpp_assign(
     flecs_component_ptr_t ptr = flecs_get_mut(world, id, r, size);
     ecs_assert(ptr.ptr != NULL, ECS_INVALID_PARAMETER,
         "entity does not have component, use set() instead");
+
+    if (id == ecs_id(EcsParent)) {
+        return flecs_defer_set_impl(world, stage, entity, id, size, value, false);
+    }
 
     if (id < FLECS_HI_COMPONENT_ID) {
         if (!world->non_trivial_set[id]) {
