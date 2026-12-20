@@ -11075,3 +11075,27 @@ void Template_template_instantiates_itself_exceeds_hierarchy_depth(void) {
 
     ecs_fini(world);
 }
+
+void Template_redefine_base_template_in_use_by_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .entity = s1, .code =
+        "template A {\n"
+        "  prop a: i32 = 1\n"
+        "}\n"
+        "template T : A {}\n"
+        "e { T: {} }\n" }) == s1);
+
+    ecs_entity_t s2 = ecs_entity(world, { .name = "s2" });
+    ecs_log_set_level(-4);
+    ecs_script(world, { .entity = s2, .code =
+        "template A {\n"
+        "  prop a: i64 = 1\n"
+        "}\n" });
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "e") != 0);
+
+    ecs_fini(world);
+}
