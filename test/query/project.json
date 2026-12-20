@@ -596,6 +596,7 @@
                 "1_wildcard_src_w_pair_rel_var",
                 "1_wildcard_src_w_pair_tgt_this",
                 "1_wildcard_src_w_pair_rel_this",
+                "1_wildcard_src_component",
                 "1_any_src",
                 "1_any_src_component",
                 "1_any_src_component_w_this_component",

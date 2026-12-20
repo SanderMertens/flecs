@@ -3396,6 +3396,36 @@ void Basic_1_wildcard_src_w_pair_rel_this(void) {
     ecs_fini(world);
 }
 
+void Basic_1_wildcard_src_component(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_query_t *r = ecs_query(world, {
+        .expr = "Position(*)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(r != NULL);
+
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, r);
+        test_bool(true, ecs_query_next(&it));
+        test_uint(0, it.count);
+        test_bool(true, ecs_field_is_set(&it, 0));
+        test_uint(EcsWildcard, ecs_field_src(&it, 0));
+        test_uint(ecs_id(Position), ecs_field_id(&it, 0));
+        test_assert(NULL == ecs_field(&it, Position, 0));
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    ecs_query_fini(r);
+
+    ecs_fini(world);
+}
+
 void Basic_1_any_src(void) {
     ecs_world_t *world = ecs_mini();
 
