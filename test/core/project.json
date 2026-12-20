@@ -2884,7 +2884,10 @@
                 "on_add_up_isa_adds_to_base_propagate",
                 "yield_existing_deletes_other_observer",
                 "on_remove_up_delete_grandparent_nonfragmenting",
-                "multi_observer_event_id_past_int32_max"
+                "multi_observer_event_id_past_int32_max",
+                "on_remove_other_table_on_delete",
+                "on_remove_other_table_on_delete_with",
+                "on_remove_other_table_on_delete_w_parent"
             ]
         }, {
             "id": "ObserverOnSet",

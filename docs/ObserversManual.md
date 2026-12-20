@@ -582,6 +582,8 @@ e.remove(Position.class);
 </ul>
 </div>
 
+When an `OnRemove` event is emitted because the entity is deleted (for example by `delete` or `delete_with`, or because its parent is deleted), the `other_table` member of the iterator is `NULL`. When a component is removed from an entity that is not deleted (for example by `remove` or `clear`), `other_table` is the table the entity is moved to. Observers can use this to tell a delete from a remove.
+
 ## Multi-event Observers
 A single observer can subscribe for multiple events:
 

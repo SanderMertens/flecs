@@ -676,7 +676,7 @@ void Monitor_monitor_other_table(void) {
     test_int(ctx.invoked, 3);
 
     ctx.table = ecs_get_table(world, x);
-    ctx.other_table = root;
+    ctx.other_table = NULL;
     ctx.event = EcsOnRemove;
 
     ecs_fini(world);

@@ -17221,3 +17221,87 @@ void Observer_multi_observer_event_id_past_int32_max(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_w_null_other_table(ecs_iter_t *it) {
+    probe_system_w_ctx(it, it->ctx);
+    test_assert(it->other_table == NULL);
+}
+
+void Observer_on_remove_other_table_on_delete(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = {EcsOnRemove},
+        .callback = Observer_w_null_other_table,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_int(ctx.invoked, 0);
+
+    ecs_delete(world, e);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_other_table_on_delete_with(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Tag);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = {EcsOnRemove},
+        .callback = Observer_w_null_other_table,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_add(world, e, Tag);
+    test_int(ctx.invoked, 0);
+
+    ecs_delete_with(world, Tag);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_other_table_on_delete_w_parent(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = {EcsOnRemove},
+        .callback = Observer_w_null_other_table,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t e = ecs_insert(world, ecs_value(EcsParent, {p}));
+    ecs_set_name(world, e, "child");
+    ecs_set(world, e, Position, {10, 20});
+    test_int(ctx.invoked, 0);
+
+    ecs_delete(world, e);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+
+    test_assert(ecs_lookup_child(world, p, "child") == 0);
+
+    ecs_fini(world);
+}

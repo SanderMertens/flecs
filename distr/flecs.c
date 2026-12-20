@@ -7940,12 +7940,13 @@ void flecs_actions_move_remove(
     ecs_flags32_t evt_flags)
 {
     ecs_assert(diff != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(other_table != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(count != 0, ECS_INTERNAL_ERROR, NULL);
 
+    /* other_table is NULL if entities are deleted */
+    ecs_flags32_t other_flags = other_table ? other_table->flags : 0;
     ecs_flags32_t diff_flags = diff->removed_flags;
     ecs_flags32_t table_flags = table->flags;
-    if ((table_flags & ~other_table->flags) & EcsTableIsDisabled) {
+    if ((table_flags & ~other_flags) & EcsTableIsDisabled) {
         flecs_observer_table_disable(world, table, row, count, false);
     }
 
@@ -7979,7 +7980,7 @@ void flecs_actions_move_remove(
     }
 
     if (unparent && table != other_table &&
-        !(other_table->flags & EcsTableHasChildOf))
+        !(other_flags & EcsTableHasChildOf))
     {
         if (unparent & EcsTableEdgeReparent) {
             flecs_unparent_name_index(world, table, other_table, row, count);
@@ -9973,7 +9974,7 @@ void ecs_delete(
                     ECS_RECORD_TO_ROW(r->row));
             }
 
-            flecs_actions_move_remove(world, table, &world->store.root,
+            flecs_actions_move_remove(world, table, NULL,
                 ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
             flecs_entity_remove_non_fragmenting(world, entity, r);
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
@@ -41604,22 +41605,22 @@ void flecs_non_fragmenting_childof_move(
     int32_t row,
     int32_t count)
 {
-    ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    bool keep_parent = dst->flags & EcsTableHasParent;
+    /* dst is NULL if entities are deleted */
+    ecs_flags32_t dst_flags = dst ? dst->flags : 0;
+    bool keep_parent = dst_flags & EcsTableHasParent;
     if (keep_parent &&
-        !((src->flags ^ dst->flags) & (EcsTableIsDisabled|EcsTableIsPrefab)))
+        !((src->flags ^ dst_flags) & (EcsTableIsDisabled|EcsTableIsPrefab)))
     {
         return;
     }
 
-    bool dst_childof = dst->flags & EcsTableHasChildOf;
+    bool dst_childof = dst_flags & EcsTableHasChildOf;
 
     EcsIdentifier *names = NULL;
     ecs_component_record_t *cr_name_dst = NULL;
     if (!keep_parent && (src->flags & EcsTableHasName)) {
         names = ecs_table_get_pair(world, src, EcsIdentifier, EcsName, 0);
-        if ((dst->flags & EcsTableHasName) && !dst_childof) {
+        if ((dst_flags & EcsTableHasName) && !dst_childof) {
             cr_name_dst = world->cr_childof_0;
         }
     }
@@ -43399,7 +43400,7 @@ static void flecs_table_notify_on_remove(
         ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
         diff.removed = table->type;
         diff.removed_flags = table->flags & EcsTableRemoveEdgeFlags;
-        flecs_actions_move_remove(world, table, &world->store.root, 0, count, &diff,
+        flecs_actions_move_remove(world, table, NULL, 0, count, &diff,
             EcsEventLifecycle);
     }
 }

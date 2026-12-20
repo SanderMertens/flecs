@@ -211,22 +211,22 @@ void flecs_non_fragmenting_childof_move(
     int32_t row,
     int32_t count)
 {
-    ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    bool keep_parent = dst->flags & EcsTableHasParent;
+    /* dst is NULL if entities are deleted */
+    ecs_flags32_t dst_flags = dst ? dst->flags : 0;
+    bool keep_parent = dst_flags & EcsTableHasParent;
     if (keep_parent &&
-        !((src->flags ^ dst->flags) & (EcsTableIsDisabled|EcsTableIsPrefab)))
+        !((src->flags ^ dst_flags) & (EcsTableIsDisabled|EcsTableIsPrefab)))
     {
         return;
     }
 
-    bool dst_childof = dst->flags & EcsTableHasChildOf;
+    bool dst_childof = dst_flags & EcsTableHasChildOf;
 
     EcsIdentifier *names = NULL;
     ecs_component_record_t *cr_name_dst = NULL;
     if (!keep_parent && (src->flags & EcsTableHasName)) {
         names = ecs_table_get_pair(world, src, EcsIdentifier, EcsName, 0);
-        if ((dst->flags & EcsTableHasName) && !dst_childof) {
+        if ((dst_flags & EcsTableHasName) && !dst_childof) {
             cr_name_dst = world->cr_childof_0;
         }
     }
