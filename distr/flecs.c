@@ -53548,10 +53548,11 @@ const char* flecs_json_skip_value(
     const char *json,
     char *token)
 {
-    ecs_json_token_t kind = JsonInvalid;
+    ecs_json_token_t kind = JsonInvalid, prev;
     uint64_t objects = 0;
     int32_t depth = 0;
     do {
+        prev = kind;
         json = flecs_json_parse(json, &kind, token);
         uint64_t object = kind == JsonObjectOpen || kind == JsonObjectClose;
         if (kind == JsonLargeString) {
@@ -53563,12 +53564,14 @@ const char* flecs_json_skip_value(
             objects = (objects << 1) | object;
             depth ++;
         } else if (kind == JsonObjectClose || kind == JsonArrayClose) {
-            if (!depth || (objects & 1) != object) {
+            if (!depth || prev == JsonColon || (objects & 1) != object) {
                 return NULL;
             }
             objects >>= 1;
             depth --;
-        } else if (!depth && (kind == JsonColon || kind == JsonComma)) {
+        } else if ((!depth || prev == JsonColon) &&
+            (kind == JsonColon || kind == JsonComma))
+        {
             return NULL;
         }
     } while (json && depth);
@@ -61689,7 +61692,7 @@ static void flecs_rtt_collection_hooks(
     bool map,
     ecs_type_hooks_t *hooks)
 {
-    const ecs_type_info_t *ti = ecs_is_alive(world, element)
+    const ecs_type_info_t *ti = ecs_is_valid(world, element)
         ? ecs_get_type_info(world, element) : NULL;
     if (!ti) {
         ecs_err("collection '%s' has invalid element type",

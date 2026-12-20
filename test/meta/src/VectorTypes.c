@@ -174,3 +174,18 @@ void VectorTypes_vector_wo_element_type(void) {
 
     ecs_fini(world);
 }
+
+void VectorTypes_type_kind_vector_wo_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_new(world);
+    ecs_set(world, t, EcsComponent, { .size = 16, .alignment = 8 });
+    ecs_add(world, t, EcsVector);
+
+    ecs_log_set_level(-4);
+    ecs_set(world, t, EcsType, { .kind = EcsVectorType });
+
+    test_assert(ecs_get(world, t, EcsVector)->type == 0);
+
+    ecs_fini(world);
+}
