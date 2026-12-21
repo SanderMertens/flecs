@@ -5498,6 +5498,7 @@ void Reconcile_eval_error_keeps_prefab_instance(void);
 void Reconcile_eval_error_keeps_template_instance(void);
 void Reconcile_reload_eval_error_keeps_entities(void);
 void Reconcile_reload_unresolved_value_keeps_prefab_child(void);
+void Reconcile_update_deletes_component_observed_by_ref_observer(void);
 
 // Testsuite 'Ast'
 void Ast_setup(void);
@@ -27117,6 +27118,10 @@ bake_test_case Reconcile_testcases[] = {
     {
         "reload_unresolved_value_keeps_prefab_child",
         Reconcile_reload_unresolved_value_keeps_prefab_child
+    },
+    {
+        "update_deletes_component_observed_by_ref_observer",
+        Reconcile_update_deletes_component_observed_by_ref_observer
     }
 };
 
@@ -27652,7 +27657,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        50,
+        51,
         Reconcile_testcases,
         1,
         Reconcile_params

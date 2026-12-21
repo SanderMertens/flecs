@@ -5680,7 +5680,8 @@
                 "eval_error_keeps_prefab_instance",
                 "eval_error_keeps_template_instance",
                 "reload_eval_error_keeps_entities",
-                "reload_unresolved_value_keeps_prefab_child"
+                "reload_unresolved_value_keeps_prefab_child",
+                "update_deletes_component_observed_by_ref_observer"
             ]
         }, {
             "id": "Ast",
