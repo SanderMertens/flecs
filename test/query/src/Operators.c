@@ -10706,3 +10706,66 @@ void Operators_or_this_as_first_then_this_src(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Operators_or_same_pair_w_different_vars(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, TgtB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Rel, $x) || (Rel, $y)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            e1_count += it.entities[i] == e1;
+            e2_count += it.entities[i] == e2;
+        }
+    }
+
+    test_int(e1_count, 1);
+    test_int(e2_count, 1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Operators_or_2_wildcards(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_entity_t e2 = ecs_new_w(world, Bar);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "* || *",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            e1_count += it.entities[i] == e1;
+            e2_count += it.entities[i] == e2;
+        }
+    }
+
+    test_int(e1_count, 1);
+    test_int(e2_count, 1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
