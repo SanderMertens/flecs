@@ -28751,6 +28751,27 @@ void Eval_struct_member_of_own_type(void) {
     ecs_fini(world);
 }
 
+void Eval_export_const_named_as_builtin_any_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code = "export const _: u16 = 20\n"
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(s != 0);
+    ecs_script_clear(world, s, 0);
+    test_assert(ecs_is_alive(world, EcsAny));
+
+    const EcsScript *sc = ecs_get(world, s, EcsScript);
+    test_assert(sc != NULL);
+    test_assert(sc->error != NULL);
+
+    ecs_fini(world);
+}
+
 void Eval_struct_member_of_type_that_contains_struct(void) {
     ecs_world_t *world = ecs_init();
 
