@@ -444,6 +444,13 @@ static void flecs_set_member_from_component(
         return;
     }
 
+    if (ecs_is_valid(world, member->type) &&
+        flecs_meta_detect_cycles(world, member->type, struct_type))
+    {
+        ecs_remove(ecs_get_stage(world, 0), e, EcsMember);
+        return;
+    }
+
     ecs_member_t m = {
         .name = ecs_get_name(world, e),
         .type = member->type,

@@ -4,6 +4,7 @@
  */
 
 #include "private_api.h"
+#include "addons/meta/type_support/type_support.h"
 
 char* flecs_invalid(
     const ecs_world_t *world,
@@ -552,7 +553,12 @@ char* flecs_validate_set(
 
 #ifdef FLECS_META
     if (value && id == ecs_id(EcsMember) && ((const EcsMember*)value)->type) {
-        return flecs_validate_entity(world, ((const EcsMember*)value)->type);
+        ecs_entity_t type = ((const EcsMember*)value)->type;
+        return (err = flecs_validate_entity(world, type)) ||
+            !flecs_meta_detect_cycles(ECS_CONST_CAST(ecs_world_t*, world),
+                type, ecs_get_parent(world, entity))
+            ? err : flecs_invalid(world, "cannot set '%I' of '%I': struct "
+                "cannot contain itself", id, entity);
     }
 
     if (value && id == ecs_id(EcsEnum) && ((const EcsEnum*)value)->underlying_type) {

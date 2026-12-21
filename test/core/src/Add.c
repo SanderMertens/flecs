@@ -476,6 +476,43 @@ void Add_validate_set_member_w_type_not_alive(void) {
     ecs_fini(world);
 }
 
+void Add_validate_set_member_w_type_of_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_component(world, {
+        .entity = ecs_new(world),
+        .type = { .size = 4, .alignment = 4 }
+    });
+    ecs_entity_t m = ecs_new_w_pair(world, EcsChildOf, s);
+
+    char *err = flecs_validate_set(world, m, ecs_id(EcsMember),
+        &(EcsMember){ .type = s });
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
+void Add_validate_set_member_w_type_that_contains_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_component(world, {
+        .entity = ecs_new(world),
+        .type = { .size = 4, .alignment = 4 }
+    });
+    ecs_entity_t t = ecs_struct(world, {
+        .members = {{ "s", s }}
+    });
+    ecs_entity_t m = ecs_new_w_pair(world, EcsChildOf, s);
+
+    char *err = flecs_validate_set(world, m, ecs_id(EcsMember),
+        &(EcsMember){ .type = t });
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
 void Add_validate_set_type_kind_wo_kind_component(void) {
     ecs_world_t *world = ecs_init();
 

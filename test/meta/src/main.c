@@ -248,6 +248,10 @@ void StructTypes_struct_member_type_not_alive(void);
 void StructTypes_set_struct_w_member_of_own_type(void);
 void StructTypes_set_struct_w_nested_struct_w_member_of_own_type(void);
 void StructTypes_set_struct_w_member_of_own_type_deferred(void);
+void StructTypes_set_member_w_type_of_parent(void);
+void StructTypes_set_member_w_type_that_contains_parent(void);
+void StructTypes_set_member_w_type_of_parent_deferred(void);
+void StructTypes_set_member_ranges_w_type_of_parent_deferred(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -2781,6 +2785,22 @@ bake_test_case StructTypes_testcases[] = {
     {
         "set_struct_w_member_of_own_type_deferred",
         StructTypes_set_struct_w_member_of_own_type_deferred
+    },
+    {
+        "set_member_w_type_of_parent",
+        StructTypes_set_member_w_type_of_parent
+    },
+    {
+        "set_member_w_type_that_contains_parent",
+        StructTypes_set_member_w_type_that_contains_parent
+    },
+    {
+        "set_member_w_type_of_parent_deferred",
+        StructTypes_set_member_w_type_of_parent_deferred
+    },
+    {
+        "set_member_ranges_w_type_of_parent_deferred",
+        StructTypes_set_member_ranges_w_type_of_parent_deferred
     }
 };
 
@@ -9091,7 +9111,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        60,
+        64,
         StructTypes_testcases
     },
     {

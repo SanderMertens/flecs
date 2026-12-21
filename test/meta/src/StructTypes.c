@@ -1771,3 +1771,82 @@ void StructTypes_set_struct_w_member_of_own_type_deferred(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_set_member_w_type_of_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", ecs_id(ecs_i32_t) }}
+    });
+    ecs_entity_t m = ecs_entity(world, { .name = "x", .parent = s });
+
+    ecs_log_set_level(-4);
+    ecs_set(world, m, EcsMember, { .type = s });
+    test_assert(!ecs_has(world, m, EcsMember));
+    test_int(ecs_vec_count(&ecs_get(world, s, EcsStruct)->members), 1);
+
+    ecs_fini(world);
+}
+
+void StructTypes_set_member_w_type_that_contains_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", ecs_id(ecs_i32_t) }}
+    });
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ "s", s }}
+    });
+    ecs_entity_t m = ecs_entity(world, { .name = "x", .parent = s });
+
+    ecs_log_set_level(-4);
+    ecs_set(world, m, EcsMember, { .type = t });
+    test_assert(!ecs_has(world, m, EcsMember));
+    test_int(ecs_vec_count(&ecs_get(world, s, EcsStruct)->members), 1);
+
+    ecs_fini(world);
+}
+
+void StructTypes_set_member_w_type_of_parent_deferred(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", ecs_id(ecs_i32_t) }}
+    });
+    ecs_entity_t m = ecs_entity(world, { .name = "x", .parent = s });
+
+    ecs_log_set_level(-4);
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_set(stage, m, EcsMember, { .type = s });
+    ecs_readonly_end(world);
+    test_assert(!ecs_has(world, m, EcsMember));
+    test_int(ecs_vec_count(&ecs_get(world, s, EcsStruct)->members), 1);
+
+    ecs_fini(world);
+}
+
+void StructTypes_set_member_ranges_w_type_of_parent_deferred(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", ecs_id(ecs_i32_t) }}
+    });
+    ecs_entity_t m = ecs_entity(world, { .name = "x", .parent = s });
+
+    ecs_log_set_level(-4);
+    ecs_readonly_begin(world, false);
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_set(stage, m, EcsMember, { .type = s });
+    ecs_set(stage, m, EcsMemberRanges, { .value = { 0, 1 } });
+    ecs_readonly_end(world);
+    test_assert(!ecs_has(world, m, EcsMember));
+    test_int(ecs_vec_count(&ecs_get(world, s, EcsStruct)->members), 1);
+
+    ecs_fini(world);
+}

@@ -19618,6 +19618,16 @@ error:
     return NULL;
 }
 
+#ifndef FLECS_META_TYPE_SUPPORT_H
+#define FLECS_META_TYPE_SUPPORT_H
+
+#ifndef FLECS_META_PRIVATE_H
+#define FLECS_META_PRIVATE_H
+
+#endif
+
+#endif
+
 char* flecs_invalid(
     const ecs_world_t *world,
     const char *fmt,
@@ -34363,17 +34373,7 @@ ecs_table_t* ecs_table_find(
 
 #endif // FLECS_SCRIPT_PRIVATE_H
 
-#ifndef FLECS_META_PRIVATE_H
-#define FLECS_META_PRIVATE_H
-
-#endif
-
 #include <ctype.h>
-
-#ifndef FLECS_META_TYPE_SUPPORT_H
-#define FLECS_META_TYPE_SUPPORT_H
-
-#endif
 
 #ifdef FLECS_OS_API_IMPL
 #ifdef ECS_TARGET_WINDOWS

@@ -21665,6 +21665,240 @@ error:
     return NULL;
 }
 
+#ifndef FLECS_META_TYPE_SUPPORT_H
+#define FLECS_META_TYPE_SUPPORT_H
+
+#ifndef FLECS_META_PRIVATE_H
+#define FLECS_META_PRIVATE_H
+
+#ifdef FLECS_META
+
+#define flecs_meta_set_t(T, ptr, value)\
+    ((T*)ptr)[0] = ((T)value)
+
+bool flecs_meta_valid_digit(
+    const char *str);
+
+bool flecs_meta_type_is_integer(
+    const ecs_world_t *world,
+    ecs_entity_t type);
+
+void flecs_meta_type_serializer_init(
+    ecs_iter_t *it);
+
+void flecs_type_serializer_dtor(
+    EcsTypeSerializer *ptr);
+
+ecs_meta_op_kind_t flecs_meta_primitive_to_op_kind(
+    ecs_primitive_kind_t kind);
+
+ecs_entity_t flecs_meta_primitive_type(
+    ecs_primitive_kind_t kind);
+
+ecs_entity_t flecs_meta_op_kind_to_type(
+    ecs_meta_op_kind_t kind);
+
+const char* flecs_meta_op_kind_str(
+    ecs_meta_op_kind_t kind);
+
+int flecs_value_blit_u64(
+    const ecs_world_t *world,
+    const ecs_value_t *key_value,
+    uint64_t *key_out);
+
+typedef enum flecs_meta_format_t {
+    EcsMetaStr,
+    EcsMetaExpr,
+    EcsMetaExprPrecise,
+    EcsMetaJson,
+    EcsMetaExprPositional,
+    EcsMetaExprPrecisePositional
+} flecs_meta_format_t;
+
+int flecs_meta_serialize(
+    const ecs_world_t *world,
+    const ecs_vec_t *ops,
+    const void *ptr,
+    ecs_strbuf_t *str,
+    flecs_meta_format_t format);
+
+int flecs_meta_ser_primitive(
+    const ecs_world_t *world,
+    ecs_primitive_kind_t kind,
+    const void *base,
+    ecs_strbuf_t *str,
+    bool is_expr);
+
+int flecs_meta_ser_enum(
+    const ecs_world_t *world,
+    ecs_entity_t enum_type,
+    ecs_meta_op_kind_t op_kind,
+    ecs_map_t *constants,
+    const void *ptr,
+    ecs_strbuf_t *str);
+
+int flecs_meta_ser_bitmask(
+    const ecs_world_t *world,
+    ecs_entity_t bitmask_type,
+    ecs_map_t *constants,
+    const void *ptr,
+    const char *delim,
+    ecs_strbuf_t *str);
+
+int flecs_meta_parse_bitmask(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_map_t *constants,
+    void *out,
+    const char *value);
+
+int flecs_meta_parse_enum(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_map_t *constants,
+    void *out,
+    const char *value);
+
+int flecs_meta_find_constant(
+    const ecs_world_t *world,
+    const ecs_map_t *constants,
+    const char *name,
+    uint64_t *value_out);
+
+int flecs_meta_ser_map_key(
+    const ecs_world_t *world,
+    const ecs_meta_op_t *op,
+    ecs_map_key_t key,
+    ecs_strbuf_t *str);
+
+void flecs_meta_map_clear(
+    ecs_map_t *map,
+    const ecs_type_info_t *value_ti);
+
+void* flecs_meta_map_elem_ptr(
+    ecs_size_t size,
+    ecs_map_val_t *val);
+
+void* flecs_meta_map_ensure(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti);
+
+void flecs_meta_map_remove(
+    ecs_map_t *map,
+    ecs_map_key_t key,
+    const ecs_type_info_t *value_ti);
+
+void flecs_rtt_init_default_hooks(
+    ecs_iter_t *it);
+
+void flecs_meta_lifecycle_ctx_free_nop(
+    void *ctx);
+
+int flecs_value_ensure_type(
+    const ecs_world_t *world,
+    ecs_value_t *v,
+    ecs_entity_t type);
+
+void flecs_meta_value_init(
+    ecs_world_t *world);
+
+void flecs_value_hooks(
+    ecs_world_t *world,
+    ecs_type_hooks_t *hooks);
+
+bool flecs_type_is_value(
+    const ecs_world_t *world,
+    ecs_entity_t type);
+
+ecs_entity_t flecs_value_type_constraint(
+    const ecs_world_t *world,
+    ecs_entity_t value_type);
+
+char* flecs_validate_value_type(
+    const ecs_world_t *world,
+    ecs_entity_t value_type,
+    ecs_entity_t type);
+
+int flecs_meta_value_type_str(
+    const ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_strbuf_t *str);
+
+void flecs_meta_import_definitions(
+    ecs_world_t *world);
+
+int32_t flecs_struct_inherited_count(
+    ecs_world_t *world,
+    ecs_entity_t struct_type,
+    const EcsStruct *s);
+
+bool flecs_struct_has_derived(
+    ecs_world_t *world,
+    ecs_entity_t struct_type);
+
+bool flecs_struct_is_derived_from(
+    const ecs_world_t *world,
+    ecs_entity_t derived,
+    ecs_entity_t base);
+
+#endif
+
+#endif
+
+#ifdef FLECS_META
+
+int flecs_init_type(
+    ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_type_kind_t kind,
+    ecs_size_t size,
+    ecs_size_t alignment);
+
+/* Returns true (and logs an error) if type depends on target. */
+bool flecs_meta_detect_cycles(
+    ecs_world_t *world,
+    ecs_entity_t type,
+    ecs_entity_t target);
+
+#define flecs_init_type_t(world, type, kind, T) \
+    flecs_init_type(world, type, kind, ECS_SIZEOF(T), ECS_ALIGNOF(T))
+
+int flecs_compare_string(
+    const void *str_a,
+    const void *str_b,
+    const ecs_type_info_t *ti);
+
+bool flecs_equals_string(
+    const void *str_a,
+    const void *str_b,
+    const ecs_type_info_t *ti);
+
+void flecs_meta_primitives_init(
+    ecs_world_t *world);
+
+void flecs_meta_enum_init(
+    ecs_world_t *world);
+
+void flecs_meta_struct_init(
+    ecs_world_t *world);
+
+void flecs_meta_array_init(
+    ecs_world_t *world);
+
+void flecs_meta_map_init(
+    ecs_world_t *world);
+
+void flecs_meta_opaque_init(
+    ecs_world_t *world);
+
+void flecs_meta_units_init(
+    ecs_world_t *world);
+
+#endif
+
+#endif
+
 char* flecs_invalid(
     const ecs_world_t *world,
     const char *fmt,
@@ -22212,7 +22446,12 @@ char* flecs_validate_set(
 
 #ifdef FLECS_META
     if (value && id == ecs_id(EcsMember) && ((const EcsMember*)value)->type) {
-        return flecs_validate_entity(world, ((const EcsMember*)value)->type);
+        ecs_entity_t type = ((const EcsMember*)value)->type;
+        return (err = flecs_validate_entity(world, type)) ||
+            !flecs_meta_detect_cycles(ECS_CONST_CAST(ecs_world_t*, world),
+                type, ecs_get_parent(world, entity))
+            ? err : flecs_invalid(world, "cannot set '%I' of '%I': struct "
+                "cannot contain itself", id, entity);
     }
 
     if (value && id == ecs_id(EcsEnum) && ((const EcsEnum*)value)->underlying_type) {
@@ -56424,184 +56663,6 @@ char* ecs_type_info_to_json(
 
 #endif
 
-#ifndef FLECS_META_PRIVATE_H
-#define FLECS_META_PRIVATE_H
-
-#ifdef FLECS_META
-
-#define flecs_meta_set_t(T, ptr, value)\
-    ((T*)ptr)[0] = ((T)value)
-
-bool flecs_meta_valid_digit(
-    const char *str);
-
-bool flecs_meta_type_is_integer(
-    const ecs_world_t *world,
-    ecs_entity_t type);
-
-void flecs_meta_type_serializer_init(
-    ecs_iter_t *it);
-
-void flecs_type_serializer_dtor(
-    EcsTypeSerializer *ptr);
-
-ecs_meta_op_kind_t flecs_meta_primitive_to_op_kind(
-    ecs_primitive_kind_t kind);
-
-ecs_entity_t flecs_meta_primitive_type(
-    ecs_primitive_kind_t kind);
-
-ecs_entity_t flecs_meta_op_kind_to_type(
-    ecs_meta_op_kind_t kind);
-
-const char* flecs_meta_op_kind_str(
-    ecs_meta_op_kind_t kind);
-
-int flecs_value_blit_u64(
-    const ecs_world_t *world,
-    const ecs_value_t *key_value,
-    uint64_t *key_out);
-
-typedef enum flecs_meta_format_t {
-    EcsMetaStr,
-    EcsMetaExpr,
-    EcsMetaExprPrecise,
-    EcsMetaJson,
-    EcsMetaExprPositional,
-    EcsMetaExprPrecisePositional
-} flecs_meta_format_t;
-
-int flecs_meta_serialize(
-    const ecs_world_t *world,
-    const ecs_vec_t *ops,
-    const void *ptr,
-    ecs_strbuf_t *str,
-    flecs_meta_format_t format);
-
-int flecs_meta_ser_primitive(
-    const ecs_world_t *world,
-    ecs_primitive_kind_t kind,
-    const void *base,
-    ecs_strbuf_t *str,
-    bool is_expr);
-
-int flecs_meta_ser_enum(
-    const ecs_world_t *world,
-    ecs_entity_t enum_type,
-    ecs_meta_op_kind_t op_kind,
-    ecs_map_t *constants,
-    const void *ptr,
-    ecs_strbuf_t *str);
-
-int flecs_meta_ser_bitmask(
-    const ecs_world_t *world,
-    ecs_entity_t bitmask_type,
-    ecs_map_t *constants,
-    const void *ptr,
-    const char *delim,
-    ecs_strbuf_t *str);
-
-int flecs_meta_parse_bitmask(
-    const ecs_world_t *world,
-    ecs_entity_t type,
-    ecs_map_t *constants,
-    void *out,
-    const char *value);
-
-int flecs_meta_parse_enum(
-    const ecs_world_t *world,
-    ecs_entity_t type,
-    ecs_map_t *constants,
-    void *out,
-    const char *value);
-
-int flecs_meta_find_constant(
-    const ecs_world_t *world,
-    const ecs_map_t *constants,
-    const char *name,
-    uint64_t *value_out);
-
-int flecs_meta_ser_map_key(
-    const ecs_world_t *world,
-    const ecs_meta_op_t *op,
-    ecs_map_key_t key,
-    ecs_strbuf_t *str);
-
-void flecs_meta_map_clear(
-    ecs_map_t *map,
-    const ecs_type_info_t *value_ti);
-
-void* flecs_meta_map_elem_ptr(
-    ecs_size_t size,
-    ecs_map_val_t *val);
-
-void* flecs_meta_map_ensure(
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const ecs_type_info_t *value_ti);
-
-void flecs_meta_map_remove(
-    ecs_map_t *map,
-    ecs_map_key_t key,
-    const ecs_type_info_t *value_ti);
-
-void flecs_rtt_init_default_hooks(
-    ecs_iter_t *it);
-
-void flecs_meta_lifecycle_ctx_free_nop(
-    void *ctx);
-
-int flecs_value_ensure_type(
-    const ecs_world_t *world,
-    ecs_value_t *v,
-    ecs_entity_t type);
-
-void flecs_meta_value_init(
-    ecs_world_t *world);
-
-void flecs_value_hooks(
-    ecs_world_t *world,
-    ecs_type_hooks_t *hooks);
-
-bool flecs_type_is_value(
-    const ecs_world_t *world,
-    ecs_entity_t type);
-
-ecs_entity_t flecs_value_type_constraint(
-    const ecs_world_t *world,
-    ecs_entity_t value_type);
-
-char* flecs_validate_value_type(
-    const ecs_world_t *world,
-    ecs_entity_t value_type,
-    ecs_entity_t type);
-
-int flecs_meta_value_type_str(
-    const ecs_world_t *world,
-    ecs_entity_t type,
-    ecs_strbuf_t *str);
-
-void flecs_meta_import_definitions(
-    ecs_world_t *world);
-
-int32_t flecs_struct_inherited_count(
-    ecs_world_t *world,
-    ecs_entity_t struct_type,
-    const EcsStruct *s);
-
-bool flecs_struct_has_derived(
-    ecs_world_t *world,
-    ecs_entity_t struct_type);
-
-bool flecs_struct_is_derived_from(
-    const ecs_world_t *world,
-    ecs_entity_t derived,
-    ecs_entity_t base);
-
-#endif
-
-#endif
-
 #ifdef FLECS_JSON
 
 int flecs_json_ser_type(
@@ -59581,62 +59642,6 @@ double ecs_meta_ptr_to_float(
     ecs_meta_op_kind_t kind = flecs_meta_primitive_to_op_kind(type_kind);
     return flecs_meta_to_number(kind, ptr, EcsF64).f;
 }
-
-#endif
-
-#ifndef FLECS_META_TYPE_SUPPORT_H
-#define FLECS_META_TYPE_SUPPORT_H
-
-#ifdef FLECS_META
-
-int flecs_init_type(
-    ecs_world_t *world,
-    ecs_entity_t type,
-    ecs_type_kind_t kind,
-    ecs_size_t size,
-    ecs_size_t alignment);
-
-/* Returns true (and logs an error) if type depends on target. */
-bool flecs_meta_detect_cycles(
-    ecs_world_t *world,
-    ecs_entity_t type,
-    ecs_entity_t target);
-
-#define flecs_init_type_t(world, type, kind, T) \
-    flecs_init_type(world, type, kind, ECS_SIZEOF(T), ECS_ALIGNOF(T))
-
-int flecs_compare_string(
-    const void *str_a,
-    const void *str_b,
-    const ecs_type_info_t *ti);
-
-bool flecs_equals_string(
-    const void *str_a,
-    const void *str_b,
-    const ecs_type_info_t *ti);
-
-void flecs_meta_primitives_init(
-    ecs_world_t *world);
-
-void flecs_meta_enum_init(
-    ecs_world_t *world);
-
-void flecs_meta_struct_init(
-    ecs_world_t *world);
-
-void flecs_meta_array_init(
-    ecs_world_t *world);
-
-void flecs_meta_map_init(
-    ecs_world_t *world);
-
-void flecs_meta_opaque_init(
-    ecs_world_t *world);
-
-void flecs_meta_units_init(
-    ecs_world_t *world);
-
-#endif
 
 #endif
 
@@ -97093,6 +97098,13 @@ static void flecs_set_member_from_component(
     ecs_entity_t struct_type = ecs_get_parent(world, e);
     if (!struct_type) {
         ecs_err("missing parent for member '%s'", ecs_get_name(world, e));
+        return;
+    }
+
+    if (ecs_is_valid(world, member->type) &&
+        flecs_meta_detect_cycles(world, member->type, struct_type))
+    {
+        ecs_remove(ecs_get_stage(world, 0), e, EcsMember);
         return;
     }
 
