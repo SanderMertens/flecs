@@ -9836,6 +9836,42 @@ void DeserializeFromJson_entity_enum_underlying_type_not_alive(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+    test_assert(ecs_id(Position) != 0);
+
+    ecs_entity_t v = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "PositionVec" }),
+        .type = ecs_id(Position)
+    });
+    test_assert(v != 0);
+
+    ecs_log_set_level(-4);
+    ecs_world_from_json(world,
+        "{\"results\":[{\"name\":\"Position\", \"components\":{"
+            "\"flecs.meta.struct\":{\"members\":["
+                "{\"name\":\"x\", \"type\":\"flecs.meta.f32\"}, "
+                "{\"name\":\"y\", \"type\":\"flecs.meta.f32\"}]}, "
+            "\"flecs.meta.TypeSerializer\":null}}]}", NULL);
+
+    char *json = ecs_world_to_json(world, NULL);
+    test_assert(json != NULL);
+    test_assert(ecs_world_from_json(world, json, NULL) != NULL);
+    ecs_os_free(json);
+
+    test_assert(ecs_has(world, ecs_id(Position), EcsComponent));
+
+    ecs_fini(world);
+}
+
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void) {
     ecs_world_t *world = ecs_init();
 

@@ -2938,6 +2938,7 @@ char* flecs_validate_add(
     ecs_entity_t entity,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_remove(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -3232,10 +3233,6 @@ void flecs_fini_type_info(
 const ecs_type_info_t* flecs_determine_type_info_for_component(
     const ecs_world_t *world,
     ecs_id_t component);
-
-ecs_size_t flecs_type_size(
-    ecs_world_t *world, 
-    ecs_entity_t type);
 
 /* Utility for using allocated strings in assert/error messages */
 const char* flecs_errstr(
@@ -19542,15 +19539,6 @@ void flecs_type_info_release(
         flecs_type_info_fini(ti_mut);
         ecs_os_free(ti_mut);
     }
-}
-
-ecs_size_t flecs_type_size(
-    ecs_world_t *world, 
-    ecs_entity_t type) 
-{
-    const EcsComponent *comp = ecs_get(world, type, EcsComponent);
-    ecs_assert(comp != NULL, ECS_INTERNAL_ERROR, NULL);
-    return comp->size;
 }
 
 const ecs_type_hooks_t* ecs_get_hooks_id(

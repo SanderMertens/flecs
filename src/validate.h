@@ -103,6 +103,7 @@ char* flecs_validate_add(
     ecs_entity_t entity,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_remove(
     const ecs_world_t *world,
     ecs_entity_t entity,

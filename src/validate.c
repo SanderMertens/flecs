@@ -490,6 +490,15 @@ char* flecs_validate_remove(
             "'%I'", id, entity);
     }
 
+#ifdef FLECS_META
+    if (ecs_id_match(ecs_id(EcsComponent), id) &&
+        ecs_has(world, entity, EcsType))
+    {
+        return flecs_invalid(world, "cannot remove '%I' from '%I': component "
+            "has reflection data", id, entity);
+    }
+#endif
+
     ecs_component_record_t *cr = flecs_components_get(
         world, ecs_childof(entity));
     if (ecs_id_match(EcsOrderedChildren, id) && cr &&

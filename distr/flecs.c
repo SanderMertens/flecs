@@ -4437,6 +4437,7 @@ char* flecs_validate_add(
     ecs_entity_t entity,
     ecs_id_t component);
 
+FLECS_DBG_API
 char* flecs_validate_remove(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -4834,10 +4835,6 @@ void flecs_fini_type_info(
 const ecs_type_info_t* flecs_determine_type_info_for_component(
     const ecs_world_t *world,
     ecs_id_t component);
-
-ecs_size_t flecs_type_size(
-    ecs_world_t *world, 
-    ecs_entity_t type);
 
 /* Utility for using allocated strings in assert/error messages */
 const char* flecs_errstr(
@@ -21591,15 +21588,6 @@ void flecs_type_info_release(
     }
 }
 
-ecs_size_t flecs_type_size(
-    ecs_world_t *world, 
-    ecs_entity_t type) 
-{
-    const EcsComponent *comp = ecs_get(world, type, EcsComponent);
-    ecs_assert(comp != NULL, ECS_INTERNAL_ERROR, NULL);
-    return comp->size;
-}
-
 const ecs_type_hooks_t* ecs_get_hooks_id(
     const ecs_world_t *world,
     ecs_entity_t id)
@@ -22382,6 +22370,15 @@ char* flecs_validate_remove(
         return flecs_invalid(world, "cannot remove '%I' from builtin entity "
             "'%I'", id, entity);
     }
+
+#ifdef FLECS_META
+    if (ecs_id_match(ecs_id(EcsComponent), id) &&
+        ecs_has(world, entity, EcsType))
+    {
+        return flecs_invalid(world, "cannot remove '%I' from '%I': component "
+            "has reflection data", id, entity);
+    }
+#endif
 
     ecs_component_record_t *cr = flecs_components_get(
         world, ecs_childof(entity));
@@ -60296,9 +60293,10 @@ void FlecsMetaImport(
 
     ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsEnum),
         ecs_id(EcsBitmask), ecs_id(EcsStruct), ecs_id(EcsArray),
-        ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), ecs_id(EcsValue) };
+        ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), ecs_id(EcsValue),
+        ecs_id(EcsComponent) };
     int32_t i;
-    for (i = 0; i < 9; i ++) {
+    for (i = 0; i < 10; i ++) {
         ecs_observer(world, {
             .query.terms[0] = { .id = kinds[i] },
             .events = {EcsOnRemove},
@@ -62599,10 +62597,13 @@ static int flecs_meta_serialize_scope(
             flecs_name_index_ensure(index, flecs_ito(uint64_t, cur - first - 1),
                 member_op->name, 0, 0);
         }
-    } else if (element && flecs_meta_serialize_type(
-        world, element, 0, ops, false))
-    {
-        return -1;
+    } else if (element) {
+        if (flecs_meta_serialize_type(world, element, 0, ops, false)) {
+            return -1;
+        }
+
+        ecs_meta_op_t *push = ecs_vec_get_t(ops, ecs_meta_op_t, first);
+        push->elem_size = push[1].type_info->size;
     }
 
     ecs_meta_op_t *pop = ecs_vec_append_t(NULL, ops, ecs_meta_op_t);
@@ -62757,10 +62758,6 @@ static int flecs_meta_serialize_type(
         op.kind == EcsOpPushVector || op.kind == EcsOpPushMap ||
         op.kind == EcsOpPushValue)
     {
-        if (element) {
-            op.elem_size = flecs_type_size(world, element);
-        }
-
         return flecs_meta_serialize_scope(world, op, element, array_count, ops);
     }
 
