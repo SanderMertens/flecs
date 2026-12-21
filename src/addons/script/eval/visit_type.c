@@ -613,14 +613,6 @@ static int flecs_script_type_check_var_expr(
     return 0;
 }
 
-static void flecs_script_skip_unknown_drop_expr(
-    ecs_script_type_visitor_t *t,
-    ecs_expr_node_t **expr)
-{
-    flecs_expr_visit_free(&t->v->base.script->pub, *expr);
-    *expr = NULL;
-}
-
 static bool flecs_script_skip_unknown_drop_var(
     ecs_script_type_visitor_t *t,
     ecs_script_var_node_t *node)
@@ -633,10 +625,6 @@ static bool flecs_script_skip_unknown_drop_var(
         "skipped variable with unresolved type");
 
     flecs_script_type_skip_var(t, node->name);
-
-    if (node->expr) {
-        flecs_script_skip_unknown_drop_expr(t, &node->expr);
-    }
 
     node->eval_type = 0;
     node->node.skip = true;
@@ -1447,7 +1435,7 @@ static int flecs_script_type_component(
         if (t->v->base.script->skip_unknown) {
             flecs_script_skip_unknown_warn(&t->v->base.script->pub, node->id.first,
                 "skipped value for component without reflection data");
-            flecs_script_skip_unknown_drop_expr(t, &node->expr);
+            node->node.skip = true;
             return 0;
         }
 
@@ -3543,7 +3531,7 @@ int flecs_script_type_scope(
             break;
         }
 
-        if (t->template_scope) {
+        if (t->template_scope && !node->skip) {
             ecs_script_id_t *id = NULL;
             bool w_expr = false;
             if (node->kind == EcsAstComponent) {

@@ -1867,3 +1867,144 @@ void SkipUnknown_warn_unresolved_entity_in_value(void) {
     ecs_os_set_api_defaults();
     ecs_log_set_level(-1);
 }
+
+static void skip_unknown_noop_fn(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    (void)argv;
+    (void)result;
+}
+
+void SkipUnknown_call_function_registered_after_failed_eval(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity(world, { .name = "NsUnknownFn" });
+
+    const char *expr =
+    HEAD "e {"
+    LINE "  NsUnknownFn()"
+    LINE "}"
+    LINE "f : NsUnknownBase {}";
+
+    ecs_script_t *script = ecs_script_parse(
+        world, NULL, expr, &skip_unknown_desc, NULL);
+    test_assert(script != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &skip_unknown_desc, NULL) != 0);
+    ecs_log_set_level(-3);
+
+    test_assert(ecs_entity(world, { .name = "NsUnknownBase" }) != 0);
+    test_assert(ecs_function(world, {
+        .name = "NsUnknownFn",
+        .callback = skip_unknown_noop_fn
+    }) != 0);
+
+    test_assert(ecs_script_eval(script, &skip_unknown_desc, NULL) == 0);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void SkipUnknown_const_w_type_registered_after_eval(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "const v: NsUnknownType = 10"
+    LINE "e { NsValue: {$v} }"
+    LINE "f : NsUnknownBase {}";
+
+    ecs_entity_t c = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "NsValue" }),
+        .members = {{ "value", ecs_id(ecs_i32_t) }}
+    });
+    test_assert(c != 0);
+
+    ecs_script_t *script = ecs_script_parse(
+        world, NULL, expr, &skip_unknown_desc, NULL);
+    test_assert(script != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &skip_unknown_desc, NULL) != 0);
+    ecs_log_set_level(-3);
+
+    test_assert(ecs_entity(world, { .name = "NsUnknownBase" }) != 0);
+    test_assert(ecs_primitive(world, {
+        .entity = ecs_entity(world, { .name = "NsUnknownType" }),
+        .kind = EcsI32
+    }) != 0);
+
+    test_int(ecs_script_eval(script, &skip_unknown_desc, NULL), 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const int32_t *ptr = ecs_get_id(world, e, c);
+    test_assert(ptr != NULL);
+    test_int(*ptr, 10);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void SkipUnknown_component_registered_after_eval(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_entity(world, { .name = "NsValue" });
+
+    const char *expr =
+    HEAD "e { NsValue: {10} }"
+    LINE "f : NsUnknownBase {}";
+
+    ecs_script_t *script = ecs_script_parse(
+        world, NULL, expr, &skip_unknown_desc, NULL);
+    test_assert(script != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &skip_unknown_desc, NULL) != 0);
+    ecs_log_set_level(-3);
+
+    test_assert(ecs_entity(world, { .name = "NsUnknownBase" }) != 0);
+    test_assert(ecs_struct(world, {
+        .entity = c,
+        .members = {{ "value", ecs_id(ecs_i32_t) }}
+    }) != 0);
+
+    test_int(ecs_script_eval(script, &skip_unknown_desc, NULL), 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const int32_t *ptr = ecs_get_id(world, e, c);
+    test_assert(ptr != NULL);
+    test_int(*ptr, 10);
+
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void SkipUnknown_template_w_value_for_non_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_entity(world, { .name = "NsValue" });
+
+    const char *expr =
+    HEAD "template Foo {"
+    LINE "  NsValue: {10}"
+    LINE "}"
+    LINE "Foo e";
+
+    ecs_log_set_level(-4);
+    test_int(ecs_script_run_w_desc(
+        world, NULL, expr, &skip_unknown_desc, NULL), 0);
+    ecs_log_set_level(-3);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(!ecs_has_id(world, e, c));
+
+    ecs_fini(world);
+}
