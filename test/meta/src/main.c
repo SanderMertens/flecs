@@ -186,6 +186,10 @@ void RuntimeTypes_map_cmp_illegal(void);
 void RuntimeTypes_existing_struct_w_vector_member_no_hooks(void);
 void RuntimeTypes_existing_struct_w_vector_member_shallow_copy(void);
 void RuntimeTypes_existing_struct_w_vector_member_not_freed(void);
+void RuntimeTypes_redefine_vector_element_type(void);
+void RuntimeTypes_redefine_vector_element_type_to_cmp_illegal(void);
+void RuntimeTypes_redefine_map_element_type(void);
+void RuntimeTypes_redefine_struct_member_type_to_cmp_illegal(void);
 
 // Testsuite 'StructTypes'
 void StructTypes_i32(void);
@@ -2544,6 +2548,22 @@ bake_test_case RuntimeTypes_testcases[] = {
     {
         "existing_struct_w_vector_member_not_freed",
         RuntimeTypes_existing_struct_w_vector_member_not_freed
+    },
+    {
+        "redefine_vector_element_type",
+        RuntimeTypes_redefine_vector_element_type
+    },
+    {
+        "redefine_vector_element_type_to_cmp_illegal",
+        RuntimeTypes_redefine_vector_element_type_to_cmp_illegal
+    },
+    {
+        "redefine_map_element_type",
+        RuntimeTypes_redefine_map_element_type
+    },
+    {
+        "redefine_struct_member_type_to_cmp_illegal",
+        RuntimeTypes_redefine_struct_member_type_to_cmp_illegal
     }
 };
 
@@ -9114,7 +9134,7 @@ static bake_test_suite suites[] = {
         "RuntimeTypes",
         NULL,
         NULL,
-        58,
+        62,
         RuntimeTypes_testcases
     },
     {

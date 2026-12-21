@@ -61333,9 +61333,7 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
 
         if (mt->hooks.copy) available.copy = flecs_rtt_struct_copy;
         if (mt->hooks.move) available.move = flecs_rtt_struct_move;
-        if (!mt->hooks.cmp) available.cmp = NULL;
-        if (!mt->hooks.equals) available.equals = NULL;
-        available.flags |= mt->hooks.flags & ECS_TYPE_HOOKS_ILLEGAL;
+        available.flags |= flecs_hooks_illegal(mt, ECS_TYPE_HOOKS_ILLEGAL);
     }
 
     if (hooks) {
@@ -61734,9 +61732,8 @@ static void flecs_rtt_collection_hooks(
         ? (map ? flecs_rtt_map_cmp : flecs_rtt_vector_cmp) : NULL;
     hooks->equals = !flecs_hooks_illegal(ti, ECS_TYPE_HOOK_EQUALS_ILLEGAL)
         ? (map ? flecs_rtt_map_equals : flecs_rtt_vector_equals) : NULL;
-    hooks->flags |= ti->hooks.flags &
-        (ECS_TYPE_HOOK_CMP_ILLEGAL | ECS_TYPE_HOOK_EQUALS_ILLEGAL);
-    hooks->flags &= ECS_TYPE_HOOKS_ILLEGAL;
+    hooks->flags = flecs_hooks_illegal(ti,
+        ECS_TYPE_HOOK_CMP_ILLEGAL | ECS_TYPE_HOOK_EQUALS_ILLEGAL);
 }
 
 static int flecs_rtt_ensure_hook(

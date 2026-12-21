@@ -3785,3 +3785,140 @@ void RuntimeTypes_existing_struct_w_vector_member_not_freed(void) {
 
     ecs_vec_fini_t(NULL, &owned, ecs_i32_t);
 }
+
+void RuntimeTypes_redefine_vector_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    test_assert(ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    }) != 0);
+
+    ecs_entity_t v = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Vec" }),
+        .type = ecs_id(Position)
+    });
+    test_assert(v != 0);
+
+    test_assert(ecs_vector(world, {
+        .entity = v,
+        .type = ecs_id(ecs_i32_t)
+    }) == v);
+
+    const EcsVector *ptr = ecs_get(world, v, EcsVector);
+    test_assert(ptr != NULL);
+    test_uint(ptr->type, ecs_id(ecs_i32_t));
+
+    ecs_fini(world);
+}
+
+void RuntimeTypes_redefine_vector_element_type_to_cmp_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    /* Component without hooks, so no compare hooks are marked as illegal */
+    ecs_entity_t elem = ecs_entity(world, { .name = "Elem" });
+    ecs_set(world, elem, EcsComponent, {
+        ECS_SIZEOF(Position), ECS_ALIGNOF(Position)
+    });
+
+    test_assert(ecs_struct(world, {
+        .entity = elem,
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    }) != 0);
+
+    ecs_entity_t t = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .type = ecs_id(ecs_i32_t)
+    });
+    test_assert(t != 0);
+
+    test_assert(ecs_vector(world, {
+        .entity = t,
+        .type = elem
+    }) == t);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, t);
+    test_assert(ti != NULL);
+    test_assert(ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL);
+    test_assert(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL);
+
+    ecs_fini(world);
+}
+
+void RuntimeTypes_redefine_map_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    test_assert(ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    }) != 0);
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .key_type = ecs_id(ecs_i64_t),
+        .type = ecs_id(Position)
+    });
+    test_assert(t != 0);
+
+    test_assert(ecs_map_type(world, {
+        .entity = t,
+        .key_type = ecs_id(ecs_i64_t),
+        .type = ecs_id(ecs_i32_t)
+    }) == t);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, t);
+    test_assert(ti != NULL);
+    test_assert(!(ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL));
+    test_assert(!(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL));
+
+    ecs_fini(world);
+}
+
+void RuntimeTypes_redefine_struct_member_type_to_cmp_illegal(void) {
+    ecs_world_t *world = ecs_init();
+
+    /* Component without hooks, so no compare hooks are marked as illegal */
+    ecs_entity_t elem = ecs_entity(world, { .name = "Elem" });
+    ecs_set(world, elem, EcsComponent, {
+        ECS_SIZEOF(Position), ECS_ALIGNOF(Position)
+    });
+
+    test_assert(ecs_struct(world, {
+        .entity = elem,
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    }) != 0);
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{"value", ecs_id(ecs_i32_t)}}
+    });
+    test_assert(t != 0);
+
+    test_assert(ecs_struct(world, {
+        .entity = t,
+        .members = {{"value", elem}}
+    }) == t);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, t);
+    test_assert(ti != NULL);
+    test_assert(ti->hooks.flags & ECS_TYPE_HOOK_CMP_ILLEGAL);
+    test_assert(ti->hooks.flags & ECS_TYPE_HOOK_EQUALS_ILLEGAL);
+
+    ecs_fini(world);
+}
