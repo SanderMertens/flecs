@@ -1202,6 +1202,16 @@ int flecs_script_eval_entity_enter_w_name(
             goto error;
         }
 
+        /* Like functions, types cannot be created in flecs.core */
+        if (node->is_type &&
+            ecs_get_parent(v->world, state->eval) == EcsFlecsCore)
+        {
+            flecs_script_eval_error(v, node,
+                "cannot declare builtin entity '%s' as type",
+                    flecs_errstr(ecs_get_path(v->world, state->eval)));
+            goto error;
+        }
+
         if (flecs_script_invalid(v, node, flecs_validate_add(
             v->world, state->eval, state->eval_kind)))
         {

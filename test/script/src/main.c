@@ -947,6 +947,7 @@ void Eval_query_loop_childof_var_exceeds_hierarchy_depth(void);
 void Eval_struct_member_of_own_type(void);
 void Eval_struct_member_of_type_that_contains_struct(void);
 void Eval_export_const_named_as_builtin_any_entity(void);
+void Eval_vector_named_as_builtin_variable_entity(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9265,6 +9266,10 @@ bake_test_case Eval_testcases[] = {
     {
         "export_const_named_as_builtin_any_entity",
         Eval_export_const_named_as_builtin_any_entity
+    },
+    {
+        "vector_named_as_builtin_variable_entity",
+        Eval_vector_named_as_builtin_variable_entity
     }
 };
 
@@ -27378,7 +27383,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        937,
+        938,
         Eval_testcases,
         1,
         Eval_params
