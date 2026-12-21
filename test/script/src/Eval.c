@@ -28772,6 +28772,16 @@ void Eval_export_const_named_as_builtin_any_entity(void) {
     ecs_fini(world);
 }
 
+void Eval_vector_named_as_builtin_variable_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "vector $", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
 void Eval_struct_member_of_type_that_contains_struct(void) {
     ecs_world_t *world = ecs_init();
 

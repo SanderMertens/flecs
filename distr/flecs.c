@@ -99634,10 +99634,8 @@ int flecs_script_event_register(
     ecs_world_t *world,
     ecs_entity_t event)
 {
-    /* Like functions, events cannot be created in flecs.core */
     const char *name = ecs_get_name(world, event);
-    ecs_entity_t parent = ecs_get_parent(world, event);
-    if (!name || parent == EcsFlecsCore) {
+    if (!name) {
         return -1;
     }
 
@@ -99661,7 +99659,7 @@ int flecs_script_event_register(
     ecs_entity_t prev_scope = ecs_set_scope(world, 0);
     ecs_entity_t function = ecs_async_function(world, {
         .name = name,
-        .parent = parent,
+        .parent = ecs_get_parent(world, event),
         .return_type = return_type,
         .callback = flecs_script_event_wait,
         .cancel = flecs_script_event_cancel
@@ -101949,6 +101947,16 @@ int flecs_script_eval_entity_enter_w_name(
         if (state->eval_kind == state->eval && flecs_script_self_template_check(
             v, node, state->eval_kind, node->kind))
         {
+            goto error;
+        }
+
+        /* Like functions, types cannot be created in flecs.core */
+        if (node->is_type &&
+            ecs_get_parent(v->world, state->eval) == EcsFlecsCore)
+        {
+            flecs_script_eval_error(v, node,
+                "cannot declare builtin entity '%s' as type",
+                    flecs_errstr(ecs_get_path(v->world, state->eval)));
             goto error;
         }
 
