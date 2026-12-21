@@ -944,6 +944,8 @@ void Eval_function_in_builtin_scope_fails_type_check(void);
 void Eval_function_in_builtin_parent_scope_fails_type_check(void);
 void Eval_event_named_as_builtin_variable_entity(void);
 void Eval_query_loop_childof_var_exceeds_hierarchy_depth(void);
+void Eval_struct_member_of_own_type(void);
+void Eval_struct_member_of_type_that_contains_struct(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9242,6 +9244,14 @@ bake_test_case Eval_testcases[] = {
     {
         "query_loop_childof_var_exceeds_hierarchy_depth",
         Eval_query_loop_childof_var_exceeds_hierarchy_depth
+    },
+    {
+        "struct_member_of_own_type",
+        Eval_struct_member_of_own_type
+    },
+    {
+        "struct_member_of_type_that_contains_struct",
+        Eval_struct_member_of_type_that_contains_struct
     }
 };
 
@@ -27323,7 +27333,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        934,
+        936,
         Eval_testcases,
         1,
         Eval_params

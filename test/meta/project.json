@@ -260,7 +260,11 @@
                 "struct_member_type_not_alive",
                 "set_struct_w_member_of_own_type",
                 "set_struct_w_nested_struct_w_member_of_own_type",
-                "set_struct_w_member_of_own_type_deferred"
+                "set_struct_w_member_of_own_type_deferred",
+                "set_member_w_type_of_parent",
+                "set_member_w_type_that_contains_parent",
+                "set_member_w_type_of_parent_deferred",
+                "set_member_ranges_w_type_of_parent_deferred"
             ]
         }, {
             "id": "NestedStructTypes",

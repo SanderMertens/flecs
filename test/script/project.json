@@ -950,7 +950,9 @@
                 "function_in_builtin_scope_fails_type_check",
                 "function_in_builtin_parent_scope_fails_type_check",
                 "event_named_as_builtin_variable_entity",
-                "query_loop_childof_var_exceeds_hierarchy_depth"
+                "query_loop_childof_var_exceeds_hierarchy_depth",
+                "struct_member_of_own_type",
+                "struct_member_of_type_that_contains_struct"
             ]
         }, {
             "id": "Collection",

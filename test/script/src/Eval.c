@@ -28732,3 +28732,43 @@ void Eval_query_loop_childof_var_exceeds_hierarchy_depth(void) {
 
     ecs_fini(world);
 }
+
+void Eval_struct_member_of_own_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", ecs_id(ecs_i32_t) }}
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "S {\n"
+        "  x { member: {S} }\n"
+        "}\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
+
+void Eval_struct_member_of_type_that_contains_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "S" }),
+        .members = {{ "v", ecs_id(ecs_i32_t) }}
+    });
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ "s", s }}
+    });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL,
+        "S {\n"
+        "  x { member: {T} }\n"
+        "}\n", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

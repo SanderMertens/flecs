@@ -540,6 +540,8 @@ void Add_validate_add_type_to_non_component(void);
 void Add_validate_add_enum_to_tag_in_use(void);
 void Add_validate_add_childof_exceeds_max_depth(void);
 void Add_validate_set_member_w_type_not_alive(void);
+void Add_validate_set_member_w_type_of_parent(void);
+void Add_validate_set_member_w_type_that_contains_parent(void);
 void Add_validate_set_type_kind_wo_kind_component(void);
 void Add_validate_set_struct_w_member_of_own_type(void);
 void Add_validate_set_struct_w_member_wo_type(void);
@@ -6136,6 +6138,14 @@ bake_test_case Add_testcases[] = {
     {
         "validate_set_member_w_type_not_alive",
         Add_validate_set_member_w_type_not_alive
+    },
+    {
+        "validate_set_member_w_type_of_parent",
+        Add_validate_set_member_w_type_of_parent
+    },
+    {
+        "validate_set_member_w_type_that_contains_parent",
+        Add_validate_set_member_w_type_that_contains_parent
     },
     {
         "validate_set_type_kind_wo_kind_component",
@@ -20042,7 +20052,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        39,
+        41,
         Add_testcases
     },
     {
