@@ -510,7 +510,7 @@ bool flecs_validate_set_value_checked(
     return id == ecs_id(EcsParent) || id == ecs_id(EcsComponent)
 #ifdef FLECS_META
         || id == ecs_id(EcsMember) || id == ecs_id(EcsStruct)
-        || id == ecs_id(EcsType)
+        || id == ecs_id(EcsType) || id == ecs_id(EcsEnum)
 #endif
         ;
 }
@@ -553,6 +553,10 @@ char* flecs_validate_set(
 #ifdef FLECS_META
     if (value && id == ecs_id(EcsMember) && ((const EcsMember*)value)->type) {
         return flecs_validate_entity(world, ((const EcsMember*)value)->type);
+    }
+
+    if (value && id == ecs_id(EcsEnum) && ((const EcsEnum*)value)->underlying_type) {
+        return flecs_validate_entity(world, ((const EcsEnum*)value)->underlying_type);
     }
 
     if (value && id == ecs_id(EcsStruct)) {

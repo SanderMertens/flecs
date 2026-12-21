@@ -588,3 +588,18 @@ void Add_validate_set_struct_w_member_wo_name(void) {
 
     ecs_fini(world);
 }
+
+void Add_validate_set_enum_w_underlying_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t dead = ecs_new(world);
+    ecs_delete(world, dead);
+
+    char *err = flecs_validate_set(world, e, ecs_id(EcsEnum),
+        &(EcsEnum){ .underlying_type = dead });
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
