@@ -2115,3 +2115,20 @@ void Mut_export_mut_script_struct_update(void) {
 
     ecs_fini(world);
 }
+
+void Mut_named_as_builtin_any_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_i32_t v = 10;
+    ecs_log_set_level(-4);
+    test_assert(0 == ecs_mut_var(world, {
+        .name = "_",
+        .type = ecs_id(ecs_i32_t),
+        .value = &v
+    }));
+    ecs_log_set_level(-1);
+
+    test_assert(!ecs_has(world, EcsAny, EcsScriptMutVar));
+
+    ecs_fini(world);
+}

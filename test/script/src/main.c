@@ -946,6 +946,7 @@ void Eval_event_named_as_builtin_variable_entity(void);
 void Eval_query_loop_childof_var_exceeds_hierarchy_depth(void);
 void Eval_struct_member_of_own_type(void);
 void Eval_struct_member_of_type_that_contains_struct(void);
+void Eval_export_const_named_as_builtin_any_entity(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -2031,6 +2032,7 @@ void Mut_typed_mut_single_line(void);
 void Mut_typed_mut_w_semicolon(void);
 void Mut_export_mut_script_struct_update(void);
 void Mut_delete_global_var_read_by_async(void);
+void Mut_named_as_builtin_any_entity(void);
 
 // Testsuite 'Error'
 void Error_setup(void);
@@ -4144,6 +4146,8 @@ void ConstVar_nested_const_shadows_export_const(void);
 void ConstVar_get_from_stage(void);
 void ConstVar_get_struct_from_stage(void);
 void ConstVar_copy_string_and_set_from_json(void);
+void ConstVar_named_as_builtin_any_entity(void);
+void ConstVar_redeclare_in_scope(void);
 
 // Testsuite 'SkipUnknown'
 void SkipUnknown_setup(void);
@@ -9253,6 +9257,10 @@ bake_test_case Eval_testcases[] = {
     {
         "struct_member_of_type_that_contains_struct",
         Eval_struct_member_of_type_that_contains_struct
+    },
+    {
+        "export_const_named_as_builtin_any_entity",
+        Eval_export_const_named_as_builtin_any_entity
     }
 };
 
@@ -13521,6 +13529,10 @@ bake_test_case Mut_testcases[] = {
     {
         "delete_global_var_read_by_async",
         Mut_delete_global_var_read_by_async
+    },
+    {
+        "named_as_builtin_any_entity",
+        Mut_named_as_builtin_any_entity
     }
 };
 
@@ -21864,6 +21876,14 @@ bake_test_case ConstVar_testcases[] = {
     {
         "copy_string_and_set_from_json",
         ConstVar_copy_string_and_set_from_json
+    },
+    {
+        "named_as_builtin_any_entity",
+        ConstVar_named_as_builtin_any_entity
+    },
+    {
+        "redeclare_in_scope",
+        ConstVar_redeclare_in_scope
     }
 };
 
@@ -27338,7 +27358,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        936,
+        937,
         Eval_testcases,
         1,
         Eval_params
@@ -27410,7 +27430,7 @@ static bake_test_suite suites[] = {
         "Mut",
         Mut_setup,
         NULL,
-        76,
+        77,
         Mut_testcases,
         1,
         Mut_params
@@ -27523,7 +27543,7 @@ static bake_test_suite suites[] = {
         "ConstVar",
         ConstVar_setup,
         NULL,
-        43,
+        45,
         ConstVar_testcases,
         1,
         ConstVar_params

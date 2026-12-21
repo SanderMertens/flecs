@@ -87,7 +87,7 @@ static ecs_entity_t flecs_script_var_init(
     ecs_check(type != 0, ECS_INVALID_PARAMETER, NULL);
     ecs_check(value != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    if (ecs_lookup_child(world, parent, name) != 0) {
+    if (ecs_lookup_path_w_sep(world, parent, name, ".", NULL, false) != 0) {
         ecs_err("cannot redeclare %s variable entity '%s' in parent '%s'",
             kind, name, flecs_errstr(ecs_get_path(world, parent)));
         return 0;

@@ -833,3 +833,50 @@ void ConstVar_copy_string_and_set_from_json(void) {
 
     ecs_fini(world);
 }
+
+void ConstVar_named_as_builtin_any_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_i32_t v = 10;
+    ecs_log_set_level(-4);
+    test_assert(0 == ecs_const_var(world, {
+        .name = "_",
+        .type = ecs_id(ecs_i32_t),
+        .value = &v
+    }));
+    ecs_log_set_level(-1);
+
+    test_assert(!ecs_has(world, EcsAny, EcsScriptConstVar));
+
+    ecs_fini(world);
+}
+
+void ConstVar_redeclare_in_scope(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_set_scope(world, parent);
+
+    ecs_i32_t v = 10;
+    ecs_entity_t var = ecs_const_var(world, {
+        .name = "v",
+        .type = ecs_id(ecs_i32_t),
+        .value = &v
+    });
+    test_assert(var != 0);
+    test_assert(ecs_has_pair(world, var, EcsChildOf, parent));
+
+    ecs_i32_t w = 20;
+    ecs_log_set_level(-4);
+    test_assert(0 == ecs_const_var(world, {
+        .name = "v",
+        .type = ecs_id(ecs_i32_t),
+        .value = &w
+    }));
+    ecs_log_set_level(-1);
+
+    ecs_set_scope(world, 0);
+    test_int(*(ecs_i32_t*)ecs_const_var_get(world, var).ptr, 10);
+
+    ecs_fini(world);
+}

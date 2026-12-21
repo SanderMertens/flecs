@@ -952,7 +952,8 @@
                 "event_named_as_builtin_variable_entity",
                 "query_loop_childof_var_exceeds_hierarchy_depth",
                 "struct_member_of_own_type",
-                "struct_member_of_type_that_contains_struct"
+                "struct_member_of_type_that_contains_struct",
+                "export_const_named_as_builtin_any_entity"
             ]
         }, {
             "id": "Collection",
@@ -2077,7 +2078,8 @@
                 "typed_mut_single_line",
                 "typed_mut_w_semicolon",
                 "export_mut_script_struct_update",
-                "delete_global_var_read_by_async"
+                "delete_global_var_read_by_async",
+                "named_as_builtin_any_entity"
             ]
         }, {
             "id": "Error",
@@ -4250,7 +4252,9 @@
                 "nested_const_shadows_export_const",
                 "get_from_stage",
                 "get_struct_from_stage",
-                "copy_string_and_set_from_json"
+                "copy_string_and_set_from_json",
+                "named_as_builtin_any_entity",
+                "redeclare_in_scope"
             ]
         }, {
             "id": "SkipUnknown",
