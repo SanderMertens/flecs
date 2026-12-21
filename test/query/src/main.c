@@ -522,6 +522,7 @@ void Fuzzing_or_inherited_component_dont_fragment_pair(void);
 void Fuzzing_or_chain_this_as_id_then_this_term(void);
 void Fuzzing_cache_wildcard_up_then_wildcard_pair(void);
 void Fuzzing_or_chain_var_then_not_up_field(void);
+void Fuzzing_cache_or_chain_id_flag_vars(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -1343,6 +1344,8 @@ void Operators_not_var_first_before_name_match(void);
 void Operators_or_3_up_w_vars(void);
 void Operators_or_inherited_and_self_column(void);
 void Operators_or_this_as_first_then_this_src(void);
+void Operators_or_same_pair_w_different_vars(void);
+void Operators_or_2_wildcards(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -5218,6 +5221,10 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "or_chain_var_then_not_up_field",
         Fuzzing_or_chain_var_then_not_up_field
+    },
+    {
+        "cache_or_chain_id_flag_vars",
+        Fuzzing_cache_or_chain_id_flag_vars
     }
 };
 
@@ -8461,6 +8468,14 @@ bake_test_case Operators_testcases[] = {
     {
         "or_this_as_first_then_this_src",
         Operators_or_this_as_first_then_this_src
+    },
+    {
+        "or_same_pair_w_different_vars",
+        Operators_or_same_pair_w_different_vars
+    },
+    {
+        "or_2_wildcards",
+        Operators_or_2_wildcards
     }
 };
 
@@ -15775,7 +15790,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        17,
+        18,
         Fuzzing_testcases,
         1,
         Fuzzing_params
@@ -15818,7 +15833,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        176,
+        178,
         Operators_testcases,
         1,
         Operators_params

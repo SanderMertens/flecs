@@ -312,3 +312,20 @@ void Fuzzing_or_chain_var_then_not_up_field(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Fuzzing_cache_or_chain_id_flag_vars(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "auto_override|$x || auto_override|$y",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) { }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

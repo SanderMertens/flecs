@@ -89143,7 +89143,8 @@ static bool flecs_query_select_or(
     do {
         ecs_query_lbl_t cur = op_ctx->op_index;
         ctx->op_index = cur;
-        ctx->written[cur] = ctx->written[first - 1] | op->written;
+        ctx->written[cur] = ctx->written[last] =
+            ctx->written[first - 1] | op->written;
         if (!redo) {
             flecs_reset_source_set_flag(it, op->field_index);
             flecs_query_it_set_tr(it, op->field_index, NULL);
