@@ -93945,7 +93945,7 @@ ecs_table_range_t flecs_query_var_get_range(
     }
 
     ecs_entity_t entity = var->entity;
-    if (entity && entity != EcsWildcard) {
+    if (entity) {
         var->range = flecs_range_from_entity(ctx->world, entity);
         return var->range;
     }
@@ -93964,7 +93964,7 @@ ecs_table_t* flecs_query_var_get_table(
     }
 
     ecs_entity_t entity = var->entity;
-    if (entity && entity != EcsWildcard) {
+    if (entity) {
         var->range = flecs_range_from_entity(ctx->world, entity);
         return var->range.table;
     }

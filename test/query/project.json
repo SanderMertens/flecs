@@ -1194,7 +1194,8 @@
                 "not_scope_written_var_as_src_after_scope",
                 "pair_tgt_var_skip_value_pair",
                 "pair_tgt_var_skip_value_pair_written_this",
-                "this_first_in_0_src_term_before_this_src"
+                "this_first_in_0_src_term_before_this_src",
+                "wildcard_entity_src"
             ]
         }, {
             "id": "Operators",
@@ -2738,7 +2739,8 @@
                 "this_self_up_pair_tgt_var_inherit",
                 "this_sparse_iter_fini_before_next",
                 "1_wildcard_src_sparse_not",
-                "this_pair_tgt_var_w_dont_fragment_rel_var_on_var"
+                "this_pair_tgt_var_w_dont_fragment_rel_var_on_var",
+                "wildcard_entity_src_after_dont_fragment_pair"
             ]
         }, {
             "id": "NonFragmentingChildOf",

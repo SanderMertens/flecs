@@ -1165,6 +1165,7 @@ void Variables_not_scope_written_var_as_src_after_scope(void);
 void Variables_pair_tgt_var_skip_value_pair(void);
 void Variables_pair_tgt_var_skip_value_pair_written_this(void);
 void Variables_this_first_in_0_src_term_before_this_src(void);
+void Variables_wildcard_entity_src(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -2653,6 +2654,7 @@ void DontFragment_this_self_up_pair_tgt_var_inherit(void);
 void DontFragment_this_sparse_iter_fini_before_next(void);
 void DontFragment_1_wildcard_src_sparse_not(void);
 void DontFragment_this_pair_tgt_var_w_dont_fragment_rel_var_on_var(void);
+void DontFragment_wildcard_entity_src_after_dont_fragment_pair(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -7761,6 +7763,10 @@ bake_test_case Variables_testcases[] = {
     {
         "this_first_in_0_src_term_before_this_src",
         Variables_this_first_in_0_src_term_before_this_src
+    },
+    {
+        "wildcard_entity_src",
+        Variables_wildcard_entity_src
     }
 };
 
@@ -13607,6 +13613,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_pair_tgt_var_w_dont_fragment_rel_var_on_var",
         DontFragment_this_pair_tgt_var_w_dont_fragment_rel_var_on_var
+    },
+    {
+        "wildcard_entity_src_after_dont_fragment_pair",
+        DontFragment_wildcard_entity_src_after_dont_fragment_pair
     }
 };
 
@@ -15824,7 +15834,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        248,
+        249,
         Variables_testcases,
         1,
         Variables_params
@@ -15940,7 +15950,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        168,
+        169,
         DontFragment_testcases,
         1,
         DontFragment_params
