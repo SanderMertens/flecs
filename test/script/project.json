@@ -1996,7 +1996,12 @@
                 "template_adds_singleton_pair_to_instance",
                 "template_instantiates_itself_exceeds_hierarchy_depth",
                 "redefine_base_template_in_use_by_other_script",
-                "template_named_as_builtin_variable_entity"
+                "template_named_as_builtin_variable_entity",
+                "redefine_template_in_use_by_other_script_add_mut",
+                "redefine_template_in_use_by_unmanaged_script_add_mut",
+                "template_on_entity_of_other_script",
+                "redefine_template_of_other_script",
+                "redefine_template_of_managed_script_from_unmanaged_script"
             ]
         }, {
             "id": "Mut",

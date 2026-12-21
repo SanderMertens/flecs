@@ -2231,6 +2231,14 @@ int flecs_script_eval_template(
         return -1;
     }
 
+    ecs_entity_t owner = ecs_get_target(
+        v->world, template_entity, ecs_id(EcsScript), 0);
+    if (owner && owner != v->script_entity) {
+        flecs_script_eval_error(v, node, "cannot create template '%s': "
+            "entity is owned by another script", node->name);
+        return -1;
+    }
+
     const EcsScript *existing = ecs_get(v->world, template_entity, EcsScript);
     if (template_entity == v->base.script->entity ||
         (existing && existing->template_ &&
@@ -2348,6 +2356,12 @@ int flecs_script_eval_template(
     /* If template has mut properties, add those when the template is added */
     if (template->muts.type) {
         ecs_add_id(v->world, template->muts.type, EcsSparse);
+        if (flecs_script_invalid(v, node, flecs_validate_add(v->world,
+            template_entity, ecs_pair(EcsWith, template->muts.type))))
+        {
+            goto error;
+        }
+
         ecs_add_pair(v->world, template_entity, EcsWith, template->muts.type);
     }
 
