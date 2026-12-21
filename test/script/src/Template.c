@@ -11117,3 +11117,110 @@ void Template_template_named_as_builtin_variable_entity(void) {
 
     ecs_fini(world);
 }
+
+void Template_redefine_template_in_use_by_other_script_add_mut(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .ir = ir_enabled, .entity = s1, .code =
+        "template A {}\n"
+        "e { A }\n" }) == s1);
+
+    ecs_entity_t s2 = ecs_entity(world, { .name = "s2" });
+    ecs_log_set_level(-4);
+    ecs_script(world, { .ir = ir_enabled, .entity = s2, .code =
+        "template A {\n"
+        "  mut y = 2\n"
+        "}\n" });
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t a = ecs_lookup(world, "A");
+    test_assert(a != 0);
+    test_assert(ecs_has_id(world, e, a));
+
+    ecs_fini(world);
+}
+
+void Template_redefine_template_in_use_by_unmanaged_script_add_mut(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "template A {}\n"
+        "e { A }\n", &ir_desc, NULL) == 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "template A {\n"
+        "  mut y = 2\n"
+        "}\n", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t a = ecs_lookup(world, "A");
+    test_assert(a != 0);
+    test_assert(ecs_has_id(world, e, a));
+
+    ecs_fini(world);
+}
+
+void Template_template_on_entity_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .ir = ir_enabled, .entity = s1, .code =
+        "A {}\n" }) == s1);
+
+    ecs_entity_t s2 = ecs_entity(world, { .name = "s2" });
+    ecs_log_set_level(-4);
+    ecs_script(world, { .ir = ir_enabled, .entity = s2, .code =
+        "template A {}\n" });
+    ecs_log_set_level(-1);
+
+    const EcsScript *s = ecs_get(world, s2, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error != NULL);
+
+    ecs_entity_t a = ecs_lookup(world, "A");
+    test_assert(a != 0);
+    test_assert(!ecs_has(world, a, EcsScript));
+
+    ecs_fini(world);
+}
+
+void Template_redefine_template_of_other_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .ir = ir_enabled, .entity = s1, .code =
+        "template A {}\n" }) == s1);
+
+    ecs_entity_t s2 = ecs_entity(world, { .name = "s2" });
+    ecs_log_set_level(-4);
+    ecs_script(world, { .ir = ir_enabled, .entity = s2, .code =
+        "template A {}\n" });
+    ecs_log_set_level(-1);
+
+    const EcsScript *s = ecs_get(world, s2, EcsScript);
+    test_assert(s != NULL);
+    test_assert(s->error != NULL);
+
+    ecs_fini(world);
+}
+
+void Template_redefine_template_of_managed_script_from_unmanaged_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s1 = ecs_entity(world, { .name = "s1" });
+    test_assert(ecs_script(world, { .ir = ir_enabled, .entity = s1, .code =
+        "template A {}\n" }) == s1);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(
+        world, NULL, "template A {}\n", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

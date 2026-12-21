@@ -1955,6 +1955,11 @@ void Template_template_adds_singleton_pair_to_instance(void);
 void Template_template_instantiates_itself_exceeds_hierarchy_depth(void);
 void Template_redefine_base_template_in_use_by_other_script(void);
 void Template_template_named_as_builtin_variable_entity(void);
+void Template_redefine_template_in_use_by_other_script_add_mut(void);
+void Template_redefine_template_in_use_by_unmanaged_script_add_mut(void);
+void Template_template_on_entity_of_other_script(void);
+void Template_redefine_template_of_other_script(void);
+void Template_redefine_template_of_managed_script_from_unmanaged_script(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13236,6 +13241,26 @@ bake_test_case Template_testcases[] = {
     {
         "template_named_as_builtin_variable_entity",
         Template_template_named_as_builtin_variable_entity
+    },
+    {
+        "redefine_template_in_use_by_other_script_add_mut",
+        Template_redefine_template_in_use_by_other_script_add_mut
+    },
+    {
+        "redefine_template_in_use_by_unmanaged_script_add_mut",
+        Template_redefine_template_in_use_by_unmanaged_script_add_mut
+    },
+    {
+        "template_on_entity_of_other_script",
+        Template_template_on_entity_of_other_script
+    },
+    {
+        "redefine_template_of_other_script",
+        Template_redefine_template_of_other_script
+    },
+    {
+        "redefine_template_of_managed_script_from_unmanaged_script",
+        Template_redefine_template_of_managed_script_from_unmanaged_script
     }
 };
 
@@ -27451,7 +27476,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        240,
+        245,
         Template_testcases,
         1,
         Template_params
