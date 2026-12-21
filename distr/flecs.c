@@ -22309,8 +22309,8 @@ char* flecs_validate_add(
         return err;
     }
 
-    if (ECS_HAS_RELATION(id, EcsChildOf) && (ECS_PAIR_SECOND(id) !=
-        (uint32_t)ecs_get_parent(world, entity)) &&
+    if ((id == ecs_id(EcsParent) || (ECS_HAS_RELATION(id, EcsChildOf) &&
+        ECS_PAIR_SECOND(id) != (uint32_t)ecs_get_parent(world, entity))) &&
         (err = flecs_validate_rename(world, entity)))
     {
         return err;

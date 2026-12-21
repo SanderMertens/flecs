@@ -813,7 +813,8 @@
                 "shell_session_mini_world",
                 "put_entity_path_exceeds_max_depth",
                 "put_script_clear_child_of_instantiated_prefab",
-                "get_world_component_build_info_null_lists"
+                "get_world_component_build_info_null_lists",
+                "put_component_parent_on_builtin_entity"
             ]
         }, {
             "id": "Metrics",
