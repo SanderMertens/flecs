@@ -268,20 +268,13 @@ void flecs_meta_type_serializer_init(
     ecs_iter_t *it)
 {
     ecs_world_t *world = it->world;
+    EcsType *type_ptr = ecs_field(it, EcsType, 0);
 
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t type = it->entities[i];
         ecs_vec_t ops;
         ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
-
-        const EcsType *type_ptr = ecs_get(world, type, EcsType);
-        if (!type_ptr) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("missing reflection data for type '%s'", path);
-            ecs_os_free(path);
-            continue;
-        }
 
         int ret = flecs_meta_serialize_type(world, type, 0, &ops, true);
 
@@ -291,7 +284,11 @@ void flecs_meta_type_serializer_init(
         }
 
         const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
-        if (!prev || !flecs_meta_ops_equal(&prev->ops, &ops)) {
+        if (!prev || !ecs_vec_count(&prev->ops)) {
+            /* A type that is in use before it has reflection data exists */
+            type_ptr[i].existing |= flecs_component_in_use(
+                world, type, ecs_get_type_info(world, type));
+        } else if (!flecs_meta_ops_equal(&prev->ops, &ops)) {
             flecs_assert_valid(flecs_validate_redefine(world, type));
         }
 
@@ -300,7 +297,7 @@ void flecs_meta_type_serializer_init(
             flecs_type_serializer_dtor(ptr);
         }
 
-        ptr->kind = type_ptr->kind;
+        ptr->kind = type_ptr[i].kind;
         ptr->ops = ops;
 
         ecs_modified(it->stage, type, EcsTypeSerializer);

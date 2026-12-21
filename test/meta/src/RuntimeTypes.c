@@ -3922,3 +3922,55 @@ void RuntimeTypes_redefine_struct_member_type_to_cmp_illegal(void) {
 
     ecs_fini(world);
 }
+
+static void set_struct_type(ecs_world_t *world, ecs_entity_t c) {
+    EcsStruct *st = ecs_ensure(world, c, EcsStruct);
+    ecs_vec_init_t(NULL, &st->members, ecs_member_t, 1);
+    ecs_vec_append_t(NULL, &st->members, ecs_member_t)[0] = (ecs_member_t){
+        .name = ecs_os_strdup("value"), .type = ecs_id(ecs_i32_t), .size = 4
+    };
+    ecs_modified(world, c, EcsStruct);
+    ecs_set(world, c, EcsType, { .kind = EcsStructType });
+}
+
+void RuntimeTypes_set_type_on_component_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    int32_t v = 10;
+    ecs_set_id(world, e, c, sizeof(int32_t), &v);
+
+    set_struct_type(world, c);
+
+    const EcsType *type = ecs_get(world, c, EcsType);
+    test_assert(type != NULL);
+    test_assert(type->existing);
+
+    char *expr = ecs_ptr_to_expr(world, c, ecs_get_id(world, e, c));
+    test_str(expr, "{value: 10}");
+    ecs_os_free(expr);
+
+    ecs_fini(world);
+}
+
+void RuntimeTypes_set_type_on_component_in_use_has_ctor(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    ecs_add_id(world, ecs_new(world), c);
+
+    set_struct_type(world, c);
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, c);
+    test_assert(ti != NULL);
+    test_assert(ti->hooks.ctor != NULL);
+
+    ecs_fini(world);
+}

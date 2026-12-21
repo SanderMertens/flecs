@@ -827,8 +827,18 @@ void flecs_rtt_init_default_hooks(
     int i;
     for (i = 0; i < it->count; i++) {
         EcsType *type = &type_field[i];
-        if (type->existing) {
-            continue; /* non-rtt type. Ignore. */
+        ecs_entity_t component = it->entities[i];
+        ecs_type_info_t *ti = flecs_type_info_ensure(world, component);
+
+        /* For existing types and types in use, only ensure that there is a 
+         * constructor, to prevent crashing serializers on uninitialized 
+         * values. */
+        if (type->existing || flecs_component_in_use(world, component, ti)) {
+            if (!ti->hooks.ctor) {
+                ti->hooks.ctor = flecs_default_ctor;
+                ti->hooks.flags |= ECS_TYPE_HOOK_CTOR;
+            }
+            continue;
         }
 
         /* If a component is defined from reflection data, configure appropriate
@@ -843,17 +853,6 @@ void flecs_rtt_init_default_hooks(
          *   itself, move the vector and deep-copy vector elements.
          */
 
-        ecs_entity_t component = it->entities[i];
-
-        /* Skip configuring hooks for ids already in use */
-        const ecs_world_t* w = ecs_get_world(world);
-        if(ecs_id_in_use(w, component) || 
-            ecs_id_in_use(w, ecs_pair(component, EcsWildcard))) {
-            continue;
-        } 
-
-        const ecs_type_info_t *ti = ecs_get_type_info(world, component);
-        ecs_assert(ti,ECS_INTERNAL_ERROR,NULL);
         ecs_type_hooks_t hooks = ti->hooks;
 
         if (type->kind == EcsStructType) {
