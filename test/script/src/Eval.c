@@ -28698,3 +28698,13 @@ void Eval_function_in_builtin_parent_scope_fails_type_check(void) {
 
     ecs_fini(world);
 }
+
+void Eval_event_named_as_builtin_variable_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run(world, NULL, "event $", NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}
