@@ -333,9 +333,10 @@ void FlecsMetaImport(
 
     ecs_entity_t kinds[] = { ecs_id(EcsPrimitive), ecs_id(EcsEnum),
         ecs_id(EcsBitmask), ecs_id(EcsStruct), ecs_id(EcsArray),
-        ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), ecs_id(EcsValue) };
+        ecs_id(EcsVector), ecs_id(EcsOpaque), ecs_id(EcsMap), ecs_id(EcsValue),
+        ecs_id(EcsComponent) };
     int32_t i;
-    for (i = 0; i < 9; i ++) {
+    for (i = 0; i < 10; i ++) {
         ecs_observer(world, {
             .query.terms[0] = { .id = kinds[i] },
             .events = {EcsOnRemove},

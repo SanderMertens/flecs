@@ -321,6 +321,7 @@ void VectorTypes_remove_vector_type_to_script(void);
 void VectorTypes_redefine_same_in_use(void);
 void VectorTypes_vector_wo_element_type(void);
 void VectorTypes_type_kind_vector_wo_element_type(void);
+void VectorTypes_remove_component_of_element_type(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -1032,6 +1033,7 @@ void DeserializeFromJson_entity_vector_type_kind_w_partially_parsed_kind_compone
 void DeserializeFromJson_world_from_json_enum_on_tag_in_use(void);
 void DeserializeFromJson_entity_struct_type_kind_w_member_wo_type(void);
 void DeserializeFromJson_entity_enum_underlying_type_not_alive(void);
+void DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_element_type(void);
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
 
 // Testsuite 'SerializeToJson'
@@ -3062,6 +3064,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "type_kind_vector_wo_element_type",
         VectorTypes_type_kind_vector_wo_element_type
+    },
+    {
+        "remove_component_of_element_type",
+        VectorTypes_remove_component_of_element_type
     }
 };
 
@@ -5881,6 +5887,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_enum_underlying_type_not_alive",
         DeserializeFromJson_entity_enum_underlying_type_not_alive
+    },
+    {
+        "world_from_json_restore_keeps_component_of_vector_element_type",
+        DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_element_type
     },
     {
         "entity_struct_type_kind_w_nested_struct_w_member_of_own_type",
@@ -9132,7 +9142,7 @@ static bake_test_suite suites[] = {
         "VectorTypes",
         NULL,
         NULL,
-        10,
+        11,
         VectorTypes_testcases
     },
     {
@@ -9167,7 +9177,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        266,
+        267,
         DeserializeFromJson_testcases
     },
     {

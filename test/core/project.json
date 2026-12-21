@@ -595,7 +595,8 @@
                 "remove_all_dont_fragment_tag",
                 "remove_all_dont_fragment_pair",
                 "remove_all_dont_fragment_component_tgt",
-                "remove_rel_wildcard_w_dont_fragment_component_tgt"
+                "remove_rel_wildcard_w_dont_fragment_component_tgt",
+                "validate_remove_component_of_reflected_type"
             ]
         }, {
             "id": "GlobalComponentIds",

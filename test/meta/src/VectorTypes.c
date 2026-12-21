@@ -189,3 +189,25 @@ void VectorTypes_type_kind_vector_wo_element_type(void) {
 
     ecs_fini(world);
 }
+
+void VectorTypes_remove_component_of_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{ "x", ecs_id(ecs_f32_t) }}
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t v = ecs_vector(world, { .type = s });
+    test_assert(v != 0);
+
+    ecs_remove(world, s, EcsComponent);
+    test_assert(!ecs_has(world, s, EcsType));
+    test_assert(!ecs_has(world, s, EcsTypeSerializer));
+
+    ecs_log_set_level(-4);
+    ecs_modified(world, v, EcsType);
+    test_assert(ecs_has(world, v, EcsVector));
+
+    ecs_fini(world);
+}

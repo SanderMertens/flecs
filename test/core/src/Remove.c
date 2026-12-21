@@ -1,4 +1,5 @@
 #include <core.h>
+#include "../../../src/private_api.h"
 
 void Remove_zero(void) {
     install_test_abort();
@@ -412,6 +413,21 @@ void Remove_remove_rel_wildcard_w_dont_fragment_component_tgt(void) {
     test_assert(!ecs_has_pair(world, e, Rel, TgtA));
     test_assert(!ecs_has_pair(world, e, Rel, ecs_id(Position)));
     test_assert(!ecs_has_pair(world, e, Rel, EcsWildcard));
+
+    ecs_fini(world);
+}
+
+void Remove_validate_remove_component_of_reflected_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_struct(world, {
+        .members = {{ "x", ecs_id(ecs_f32_t) }}
+    });
+    test_assert(s != 0);
+
+    char *err = flecs_validate_remove(world, s, ecs_id(EcsComponent));
+    test_assert(err != NULL);
+    ecs_os_free(err);
 
     ecs_fini(world);
 }

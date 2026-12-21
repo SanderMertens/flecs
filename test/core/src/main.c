@@ -571,6 +571,7 @@ void Remove_remove_all_dont_fragment_tag(void);
 void Remove_remove_all_dont_fragment_pair(void);
 void Remove_remove_all_dont_fragment_component_tgt(void);
 void Remove_remove_rel_wildcard_w_dont_fragment_component_tgt(void);
+void Remove_validate_remove_component_of_reflected_type(void);
 
 // Testsuite 'GlobalComponentIds'
 void GlobalComponentIds_declare(void);
@@ -6258,6 +6259,10 @@ bake_test_case Remove_testcases[] = {
     {
         "remove_rel_wildcard_w_dont_fragment_component_tgt",
         Remove_remove_rel_wildcard_w_dont_fragment_component_tgt
+    },
+    {
+        "validate_remove_component_of_reflected_type",
+        Remove_validate_remove_component_of_reflected_type
     }
 };
 
@@ -20064,7 +20069,7 @@ static bake_test_suite suites[] = {
         "Remove",
         NULL,
         NULL,
-        21,
+        22,
         Remove_testcases
     },
     {

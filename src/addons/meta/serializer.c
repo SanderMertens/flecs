@@ -71,10 +71,13 @@ static int flecs_meta_serialize_scope(
             flecs_name_index_ensure(index, flecs_ito(uint64_t, cur - first - 1),
                 member_op->name, 0, 0);
         }
-    } else if (element && flecs_meta_serialize_type(
-        world, element, 0, ops, false))
-    {
-        return -1;
+    } else if (element) {
+        if (flecs_meta_serialize_type(world, element, 0, ops, false)) {
+            return -1;
+        }
+
+        ecs_meta_op_t *push = ecs_vec_get_t(ops, ecs_meta_op_t, first);
+        push->elem_size = push[1].type_info->size;
     }
 
     ecs_meta_op_t *pop = ecs_vec_append_t(NULL, ops, ecs_meta_op_t);
@@ -229,10 +232,6 @@ static int flecs_meta_serialize_type(
         op.kind == EcsOpPushVector || op.kind == EcsOpPushMap ||
         op.kind == EcsOpPushValue)
     {
-        if (element) {
-            op.elem_size = flecs_type_size(world, element);
-        }
-
         return flecs_meta_serialize_scope(world, op, element, array_count, ops);
     }
 
