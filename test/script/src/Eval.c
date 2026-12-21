@@ -28708,3 +28708,27 @@ void Eval_event_named_as_builtin_variable_entity(void) {
 
     ecs_fini(world);
 }
+
+void Eval_query_loop_childof_var_exceeds_hierarchy_depth(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t leaf = ecs_new(world);
+    for (int i = 0; i < FLECS_DAG_DEPTH_MAX; i ++) {
+        leaf = ecs_new_w_pair(world, EcsChildOf, leaf);
+    }
+    ecs_add(world, leaf, Tag);
+
+    const char *expr =
+    HEAD "query parents { Tag }"
+    LINE "for p in parents {"
+    LINE "  k { (ChildOf, $p) }"
+    LINE "}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

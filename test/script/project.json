@@ -949,7 +949,8 @@
                 "template_on_existing_entity_to_str_after_failed_script",
                 "function_in_builtin_scope_fails_type_check",
                 "function_in_builtin_parent_scope_fails_type_check",
-                "event_named_as_builtin_variable_entity"
+                "event_named_as_builtin_variable_entity",
+                "query_loop_childof_var_exceeds_hierarchy_depth"
             ]
         }, {
             "id": "Collection",

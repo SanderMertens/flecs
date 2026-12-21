@@ -943,6 +943,7 @@ void Eval_template_on_existing_entity_to_str_after_failed_script(void);
 void Eval_function_in_builtin_scope_fails_type_check(void);
 void Eval_function_in_builtin_parent_scope_fails_type_check(void);
 void Eval_event_named_as_builtin_variable_entity(void);
+void Eval_query_loop_childof_var_exceeds_hierarchy_depth(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9237,6 +9238,10 @@ bake_test_case Eval_testcases[] = {
     {
         "event_named_as_builtin_variable_entity",
         Eval_event_named_as_builtin_variable_entity
+    },
+    {
+        "query_loop_childof_var_exceeds_hierarchy_depth",
+        Eval_query_loop_childof_var_exceeds_hierarchy_depth
     }
 };
 
@@ -27318,7 +27323,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        933,
+        934,
         Eval_testcases,
         1,
         Eval_params
