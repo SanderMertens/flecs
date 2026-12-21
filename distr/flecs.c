@@ -75416,6 +75416,9 @@ void flecs_script_diff_end(
         }
         ecs_vec_fini_t(NULL, &current, flecs_script_output_t);
     }
+    /* Delete removed outputs together, so they don't block each other's
+     * cleanup, like deleting the base of a component that is still in use */
+    ecs_entity_t removed = ecs_new(world);
     flecs_script_output_t *outputs = ecs_vec_first(&diff->entities);
     for (int32_t i = ecs_vec_count(&diff->entities) - 1; i >= 0; i --) {
         flecs_script_output_t *out = &outputs[i];
@@ -75423,7 +75426,7 @@ void flecs_script_diff_end(
         if (ecs_is_alive(world, e)) {
             if (success) {
                 if (!out->keep) {
-                    ecs_delete(world, e);
+                    ecs_add_id(world, e, removed);
                 }
             } else if (out->name || out->parent) {
                 if (out->parent_component) {
@@ -75439,6 +75442,8 @@ void flecs_script_diff_end(
         ecs_os_free(out->name);
         ecs_os_free(out->type.array);
     }
+    ecs_delete_with(world, removed);
+    ecs_delete(world, removed);
     ecs_vec_fini_t(NULL, &diff->entities, flecs_script_output_t);
     ecs_vec_fini_t(NULL, &diff->writes, flecs_script_write_t);
     ecs_map_fini(&diff->index);

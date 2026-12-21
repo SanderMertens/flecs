@@ -2174,3 +2174,27 @@ void Reconcile_update_deletes_component_observed_by_ref_observer(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "struct Iface(on: bool)\n"
+            "template Light : Iface {}\n"
+            "e { Light }\n"
+    });
+    test_assert(s != 0);
+
+    ecs_shrink(world);
+
+    test_int(ecs_script_update(world, s, 0, "ent {}\n"), 0);
+    test_assert(ecs_lookup(world, "Light") == 0);
+    test_assert(ecs_lookup(world, "Iface") == 0);
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
