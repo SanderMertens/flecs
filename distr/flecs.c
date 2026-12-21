@@ -91048,19 +91048,24 @@ static bool flecs_query_sparse_init_sparse(
     return true;
 }
 
-static void flecs_query_sparse_init_range(
+static bool flecs_query_sparse_init_range(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
     ecs_query_sparse_ctx_t *op_ctx)
 {
     ecs_table_range_t range = flecs_get_ref_range(&op->src,
         flecs_query_ref_flags(op->flags, EcsQuerySrc), ctx);
+    if (!range.table) {
+        return false;
+    }
+
     if (!range.count) {
         range.count = ecs_table_count(range.table);
     }
 
     op_ctx->range = range;
     op_ctx->cur = range.offset - 1; 
+    return true;
 }
 
 static bool flecs_query_sparse_next_entity(
@@ -91208,11 +91213,11 @@ static bool flecs_query_sparse_with_id(
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
 
     if (!redo) {
-        if (!flecs_query_sparse_init_sparse(op_ctx, cr)) {
+        if (!flecs_query_sparse_init_sparse(op_ctx, cr) ||
+            !flecs_query_sparse_init_range(op, ctx, op_ctx))
+        {
             goto no_sparse;
         }
-
-        flecs_query_sparse_init_range(op, ctx, op_ctx);
     } else {
         if (!op_ctx->range.table) {
             return false;
