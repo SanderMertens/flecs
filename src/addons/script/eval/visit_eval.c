@@ -397,7 +397,7 @@ static bool flecs_script_owns_entity(
     ecs_id_t tag = v->body_template
         ? ecs_pair(EcsScriptTemplate, v->body_template) : v->script_tag;
     return tag ? ecs_has_id(v->world, e, tag)
-        : !ecs_has_pair(v->world, e, EcsChildOf, EcsFlecsCore);
+        : !flecs_entity_is_builtin(v->world, e);
 }
 
 static bool flecs_script_owns_type(
@@ -1203,9 +1203,7 @@ int flecs_script_eval_entity_enter_w_name(
         }
 
         /* Like functions, types cannot be created in flecs.core */
-        if (node->is_type &&
-            ecs_get_parent(v->world, state->eval) == EcsFlecsCore)
-        {
+        if (node->is_type && flecs_entity_is_builtin(v->world, state->eval)) {
             flecs_script_eval_error(v, node,
                 "cannot declare builtin entity '%s' as type",
                     flecs_errstr(ecs_get_path(v->world, state->eval)));

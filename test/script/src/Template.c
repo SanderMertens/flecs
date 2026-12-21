@@ -11099,3 +11099,21 @@ void Template_redefine_base_template_in_use_by_other_script(void) {
 
     ecs_fini(world);
 }
+
+void Template_template_named_as_builtin_variable_entity(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+    ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "template $ {}\n"
+            "unresolved\n"
+    });
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_is_alive(world, EcsVariable));
+    test_assert(!ecs_has(world, EcsVariable, EcsScript));
+
+    ecs_fini(world);
+}

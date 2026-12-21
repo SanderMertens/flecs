@@ -2238,7 +2238,7 @@ static int flecs_script_type_function(
     }
 
     /* Entities in flecs.core are builtin and cannot be deleted */
-    if (parent == EcsFlecsCore) {
+    if (parent && flecs_entity_is_builtin(t->v->world, parent)) {
         flecs_script_eval_error(t->v, node,
             "cannot create function '%s' in builtin scope", node->name);
         goto done;

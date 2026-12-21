@@ -912,3 +912,13 @@ void Delete_validate_delete_builtin(void) {
 
     ecs_fini(world);
 }
+
+void Delete_validate_delete_flecs_core(void) {
+    ecs_world_t *world = ecs_mini();
+
+    char *err = flecs_validate_delete(world, EcsFlecsCore);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}

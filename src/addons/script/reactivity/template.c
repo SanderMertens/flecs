@@ -2246,10 +2246,11 @@ int flecs_script_eval_template(
     if ((!existing || !existing->template_) &&
         (ecs_id_in_use(v->world, template_entity) ||
             ecs_id_in_use(v->world, ecs_pair(template_entity, EcsWildcard)) ||
-            flecs_component_in_use(v->world, template_entity, NULL)))
+            flecs_component_in_use(v->world, template_entity, NULL) ||
+            flecs_entity_is_builtin(v->world, template_entity)))
     {
-        flecs_script_eval_error(v, node,
-            "cannot redefine '%s' as template while in use", node->name);
+        flecs_script_eval_error(v, node, "cannot redefine '%s' as "
+            "template: entity is builtin or in use", node->name);
         return -1;
     }
 

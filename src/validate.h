@@ -19,6 +19,12 @@ const char* flecs_id_invalid_reason(
     const ecs_world_t *world,
     ecs_id_t id);
 
+/* Returns whether an entity is the flecs or flecs.core module, or a child of
+ * flecs.core. */
+bool flecs_entity_is_builtin(
+    const ecs_world_t *world,
+    ecs_entity_t entity);
+
 char* flecs_validate_entity(
     const ecs_world_t *world,
     ecs_entity_t entity);

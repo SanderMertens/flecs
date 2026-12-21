@@ -2854,6 +2854,12 @@ const char* flecs_id_invalid_reason(
     const ecs_world_t *world,
     ecs_id_t id);
 
+/* Returns whether an entity is the flecs or flecs.core module, or a child of
+ * flecs.core. */
+bool flecs_entity_is_builtin(
+    const ecs_world_t *world,
+    ecs_entity_t entity);
+
 char* flecs_validate_entity(
     const ecs_world_t *world,
     ecs_entity_t entity);
@@ -8300,7 +8306,7 @@ void ecs_delete(
     ecs_record_t *r = flecs_entities_try(world, entity);
     if (r) {
         ecs_check(!ecs_has_pair(world, entity, EcsOnDelete, EcsPanic) &&
-            !(r->table->flags & EcsTableHasBuiltins),
+            !flecs_entity_is_builtin(world, entity),
             ECS_CONSTRAINT_VIOLATED,
                 "cannot delete builtin entity or entity with (OnDelete, Panic) trait '%s'",
                     flecs_errstr(ecs_get_path(world, entity)));
@@ -10325,7 +10331,7 @@ void ecs_on_set(EcsIdentifier)(
 
         if (kind == EcsName) {
             check_rename = cur->index ||
-                !(it->table->flags & EcsTableHasBuiltins);
+                !flecs_entity_is_builtin(world, it->entities[i]);
 
             if (has_parent && (evt == EcsOnSet || cur->index)) {
                 ecs_component_record_t *cr = flecs_components_get(
@@ -19671,6 +19677,14 @@ const char* flecs_id_invalid_reason(
     return NULL;
 }
 
+bool flecs_entity_is_builtin(
+    const ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    return entity == EcsFlecs || entity == EcsFlecsCore ||
+        (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins);
+}
+
 char* flecs_validate_entity(
     const ecs_world_t *world,
     ecs_entity_t entity)
@@ -19854,8 +19868,7 @@ char* flecs_validate_rename(
     world = ecs_get_world(world);
     char *err = flecs_validate_entity(world, entity);
     if (!err && !(world->flags & (EcsWorldInit|EcsWorldFini)) &&
-        (entity == EcsFlecs || entity == EcsFlecsCore ||
-            (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins)))
+        flecs_entity_is_builtin(world, entity))
     {
         err = flecs_invalid(world, "cannot rename or move builtin entity "
             "'%I'", entity);
@@ -20032,7 +20045,7 @@ char* flecs_validate_remove(
         return err;
     }
 
-    if ((ecs_get_table(world, entity)->flags & EcsTableHasBuiltins) &&
+    if (flecs_entity_is_builtin(world, entity) &&
         !(world->flags & EcsWorldQuit))
     {
         return flecs_invalid(world, "cannot remove '%I' from builtin entity "
@@ -20139,7 +20152,7 @@ char* flecs_validate_delete(
     const char *reason = NULL;
     if (ecs_has_pair(world, entity, EcsOnDelete, EcsPanic)) {
         reason = "entity has the (OnDelete, Panic) trait";
-    } else if (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins) {
+    } else if (flecs_entity_is_builtin(world, entity)) {
         reason = "entity is builtin";
     }
 
