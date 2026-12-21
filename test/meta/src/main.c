@@ -1026,6 +1026,7 @@ void DeserializeFromJson_entity_struct_type_kind_w_rejected_kind_component(void)
 void DeserializeFromJson_entity_vector_type_kind_w_unparsable_kind_component(void);
 void DeserializeFromJson_entity_vector_type_kind_w_partially_parsed_kind_component(void);
 void DeserializeFromJson_world_from_json_enum_on_tag_in_use(void);
+void DeserializeFromJson_entity_struct_type_kind_w_member_wo_type(void);
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
 
 // Testsuite 'SerializeToJson'
@@ -5851,6 +5852,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
         DeserializeFromJson_world_from_json_enum_on_tag_in_use
     },
     {
+        "entity_struct_type_kind_w_member_wo_type",
+        DeserializeFromJson_entity_struct_type_kind_w_member_wo_type
+    },
+    {
         "entity_struct_type_kind_w_nested_struct_w_member_of_own_type",
         DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type
     }
@@ -9127,7 +9132,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        264,
+        265,
         DeserializeFromJson_testcases
     },
     {

@@ -22218,9 +22218,14 @@ char* flecs_validate_set(
     if (value && id == ecs_id(EcsStruct)) {
         const ecs_vec_t *members = &((const EcsStruct*)value)->members;
         for (int32_t i = 0; i < ecs_vec_count(members); i ++) {
-            if (ecs_vec_get_t(members, ecs_member_t, i)->type == entity) {
-                return flecs_invalid(world, "cannot set '%I' of '%I': struct "
-                    "cannot contain itself", id, entity);
+            const ecs_member_t *m = ecs_vec_get_t(members, ecs_member_t, i);
+            const char *reason = !m->name ? "does not have a name"
+                : !m->type ? "does not have a type"
+                : m->type == entity ? "has the struct itself as type"
+                : NULL;
+            if (reason) {
+                return flecs_invalid(world, "cannot set '%I' of '%I': member "
+                    "'%s' (index %d) %s", id, entity, m->name, i, reason);
             }
         }
     }
