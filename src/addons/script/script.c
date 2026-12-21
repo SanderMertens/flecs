@@ -712,6 +712,10 @@ static int flecs_script_update_impl(
             flecs_script_async_tasks_free(&flecs_script_impl(old)->async_tasks);
         }
 #endif
+        if (!result && !instance && ecs_is_alive(world, e)) {
+            /* Release old observers before the diff deletes what they watch */
+            flecs_script_update_observers(world, e, parsed);
+        }
         if (impl->diff) {
             flecs_script_diff_end(impl, !result && ecs_is_alive(world, e));
         } else if (result && ecs_is_alive(world, e)) {
@@ -737,7 +741,6 @@ static int flecs_script_update_impl(
                 ecs_script_free(parsed);
             } else if (!instance) {
                 flecs_script_pending_resolve_remove(world, e);
-                flecs_script_update_observers(world, e, parsed);
             }
         } else {
             ecs_os_free(eval_result.error);

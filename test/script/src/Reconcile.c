@@ -2155,3 +2155,22 @@ void Reconcile_prefab_remove_component_updates_instance(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_update_deletes_component_observed_by_ref_observer(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "Pos {}\n"
+            "e {}\n"
+            "const x = e.has(Pos)\n"
+    });
+    test_assert(s != 0);
+
+    test_int(ecs_script_update(world, s, 0, "e {}\n"), 0);
+    test_assert(ecs_lookup(world, "Pos") == 0);
+    test_assert(ecs_lookup(world, "e") != 0);
+
+    ecs_fini(world);
+}
