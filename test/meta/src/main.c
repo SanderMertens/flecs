@@ -190,6 +190,8 @@ void RuntimeTypes_redefine_vector_element_type(void);
 void RuntimeTypes_redefine_vector_element_type_to_cmp_illegal(void);
 void RuntimeTypes_redefine_map_element_type(void);
 void RuntimeTypes_redefine_struct_member_type_to_cmp_illegal(void);
+void RuntimeTypes_set_type_on_component_in_use(void);
+void RuntimeTypes_set_type_on_component_in_use_has_ctor(void);
 
 // Testsuite 'StructTypes'
 void StructTypes_i32(void);
@@ -1038,6 +1040,7 @@ void DeserializeFromJson_world_from_json_enum_on_tag_in_use(void);
 void DeserializeFromJson_entity_struct_type_kind_w_member_wo_type(void);
 void DeserializeFromJson_entity_enum_underlying_type_not_alive(void);
 void DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_element_type(void);
+void DeserializeFromJson_world_from_json_struct_on_component_in_use(void);
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
 
 // Testsuite 'SerializeToJson'
@@ -2564,6 +2567,14 @@ bake_test_case RuntimeTypes_testcases[] = {
     {
         "redefine_struct_member_type_to_cmp_illegal",
         RuntimeTypes_redefine_struct_member_type_to_cmp_illegal
+    },
+    {
+        "set_type_on_component_in_use",
+        RuntimeTypes_set_type_on_component_in_use
+    },
+    {
+        "set_type_on_component_in_use_has_ctor",
+        RuntimeTypes_set_type_on_component_in_use_has_ctor
     }
 };
 
@@ -5913,6 +5924,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
         DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_element_type
     },
     {
+        "world_from_json_struct_on_component_in_use",
+        DeserializeFromJson_world_from_json_struct_on_component_in_use
+    },
+    {
         "entity_struct_type_kind_w_nested_struct_w_member_of_own_type",
         DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type
     }
@@ -9134,7 +9149,7 @@ static bake_test_suite suites[] = {
         "RuntimeTypes",
         NULL,
         NULL,
-        62,
+        64,
         RuntimeTypes_testcases
     },
     {
@@ -9197,7 +9212,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        267,
+        268,
         DeserializeFromJson_testcases
     },
     {

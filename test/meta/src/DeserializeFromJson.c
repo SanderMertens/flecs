@@ -9872,6 +9872,33 @@ void DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_eleme
     ecs_fini(world);
 }
 
+void DeserializeFromJson_world_from_json_struct_on_component_in_use(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t c = ecs_component(world, {
+        .entity = ecs_entity(world, { .name = "NoMeta" }),
+        .type = { .size = 4, .alignment = 4 }
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    int32_t v = 10;
+    ecs_set_id(world, e, c, sizeof(int32_t), &v);
+
+    test_assert(ecs_world_from_json(world,
+        "{\"results\":[{\"name\":\"NoMeta\", \"components\":{"
+            "\"flecs.core.Component\":{\"size\":4, \"alignment\":4}, "
+            "\"flecs.meta.struct\":{\"members\":["
+                "{\"name\":\"value\", \"type\":\"flecs.meta.i32\"}]}, "
+            "\"flecs.meta.TypeSerializer\":null, "
+            "\"flecs.meta.type\":{\"kind\":\"StructType\"}}}]}", NULL) != NULL);
+
+    char *json = ecs_ptr_to_json(world, c, ecs_get_id(world, e, c));
+    test_str(json, "{\"value\":10}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void) {
     ecs_world_t *world = ecs_init();
 

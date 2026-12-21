@@ -60147,17 +60147,9 @@ int flecs_init_type(
          * (runtime type) */
         meta_type->existing = (cptr != NULL) && (cptr->size != 0);
 
-        /* For existing types, ensure that component has a default constructor, 
-         * to prevent crashing serializers on uninitialized values. For runtime 
-         * types (rtt), the default hooks are set by 
-         * flecs_meta_rtt_init_default_hooks */
+        /* Other default hooks are set by flecs_rtt_init_default_hooks */
         ecs_type_info_t *ti = flecs_type_info_ensure(world, type);
         if (meta_type->existing) {
-            if(!ti->hooks.ctor) {
-                ti->hooks.ctor = flecs_default_ctor;
-                ti->hooks.flags |= ECS_TYPE_HOOK_CTOR;
-            }
-
             if(kind == EcsEnumType) {
                 /* Generate compare/equals hooks for enums, copying
                    the underlying type's hooks, which should be
@@ -61946,8 +61938,18 @@ void flecs_rtt_init_default_hooks(
     int i;
     for (i = 0; i < it->count; i++) {
         EcsType *type = &type_field[i];
-        if (type->existing) {
-            continue; /* non-rtt type. Ignore. */
+        ecs_entity_t component = it->entities[i];
+        ecs_type_info_t *ti = flecs_type_info_ensure(world, component);
+
+        /* For existing types and types in use, only ensure that there is a 
+         * constructor, to prevent crashing serializers on uninitialized 
+         * values. */
+        if (type->existing || flecs_component_in_use(world, component, ti)) {
+            if (!ti->hooks.ctor) {
+                ti->hooks.ctor = flecs_default_ctor;
+                ti->hooks.flags |= ECS_TYPE_HOOK_CTOR;
+            }
+            continue;
         }
 
         /* If a component is defined from reflection data, configure appropriate
@@ -61962,17 +61964,6 @@ void flecs_rtt_init_default_hooks(
          *   itself, move the vector and deep-copy vector elements.
          */
 
-        ecs_entity_t component = it->entities[i];
-
-        /* Skip configuring hooks for ids already in use */
-        const ecs_world_t* w = ecs_get_world(world);
-        if(ecs_id_in_use(w, component) || 
-            ecs_id_in_use(w, ecs_pair(component, EcsWildcard))) {
-            continue;
-        } 
-
-        const ecs_type_info_t *ti = ecs_get_type_info(world, component);
-        ecs_assert(ti,ECS_INTERNAL_ERROR,NULL);
         ecs_type_hooks_t hooks = ti->hooks;
 
         if (type->kind == EcsStructType) {
@@ -62791,20 +62782,13 @@ void flecs_meta_type_serializer_init(
     ecs_iter_t *it)
 {
     ecs_world_t *world = it->world;
+    EcsType *type_ptr = ecs_field(it, EcsType, 0);
 
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t type = it->entities[i];
         ecs_vec_t ops;
         ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
-
-        const EcsType *type_ptr = ecs_get(world, type, EcsType);
-        if (!type_ptr) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("missing reflection data for type '%s'", path);
-            ecs_os_free(path);
-            continue;
-        }
 
         int ret = flecs_meta_serialize_type(world, type, 0, &ops, true);
 
@@ -62814,7 +62798,11 @@ void flecs_meta_type_serializer_init(
         }
 
         const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
-        if (!prev || !flecs_meta_ops_equal(&prev->ops, &ops)) {
+        if (!prev || !ecs_vec_count(&prev->ops)) {
+            /* A type that is in use before it has reflection data exists */
+            type_ptr[i].existing |= flecs_component_in_use(
+                world, type, ecs_get_type_info(world, type));
+        } else if (!flecs_meta_ops_equal(&prev->ops, &ops)) {
             flecs_assert_valid(flecs_validate_redefine(world, type));
         }
 
@@ -62823,7 +62811,7 @@ void flecs_meta_type_serializer_init(
             flecs_type_serializer_dtor(ptr);
         }
 
-        ptr->kind = type_ptr->kind;
+        ptr->kind = type_ptr[i].kind;
         ptr->ops = ops;
 
         ecs_modified(it->stage, type, EcsTypeSerializer);

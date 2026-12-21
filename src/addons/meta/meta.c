@@ -187,17 +187,9 @@ int flecs_init_type(
          * (runtime type) */
         meta_type->existing = (cptr != NULL) && (cptr->size != 0);
 
-        /* For existing types, ensure that component has a default constructor, 
-         * to prevent crashing serializers on uninitialized values. For runtime 
-         * types (rtt), the default hooks are set by 
-         * flecs_meta_rtt_init_default_hooks */
+        /* Other default hooks are set by flecs_rtt_init_default_hooks */
         ecs_type_info_t *ti = flecs_type_info_ensure(world, type);
         if (meta_type->existing) {
-            if(!ti->hooks.ctor) {
-                ti->hooks.ctor = flecs_default_ctor;
-                ti->hooks.flags |= ECS_TYPE_HOOK_CTOR;
-            }
-
             if(kind == EcsEnumType) {
                 /* Generate compare/equals hooks for enums, copying
                    the underlying type's hooks, which should be
