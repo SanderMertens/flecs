@@ -656,3 +656,13 @@ void Add_validate_set_enum_w_underlying_type_not_alive(void) {
 
     ecs_fini(world);
 }
+
+void Add_validate_add_parent_to_builtin_entity(void) {
+    ecs_world_t *world = ecs_mini();
+
+    char *err = flecs_validate_add(world, EcsPrefab, ecs_id(EcsParent));
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
