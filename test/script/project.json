@@ -4323,7 +4323,11 @@
                 "unknown_emit_value_in_async",
                 "unknown_assign_expr_in_async",
                 "unknown_assign_entity_in_async",
-                "unknown_assign_index_in_async"
+                "unknown_assign_index_in_async",
+                "call_function_registered_after_failed_eval",
+                "const_w_type_registered_after_eval",
+                "component_registered_after_eval",
+                "template_w_value_for_non_component"
             ]
         }, {
             "id": "StructInheritance",

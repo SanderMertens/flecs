@@ -17839,8 +17839,8 @@ typedef struct ecs_script_eval_desc_t {
      * When skip_unknown is enabled:
      * - An unresolved identifier that is used as a component or tag creates a
      *   placeholder tag entity with that (scoped) name.
-     * - A value assigned to a placeholder, to a component without reflection
-     *   data, or to an unknown member is parsed and discarded.
+     * - A value assigned to a placeholder or to an unknown member is parsed and
+     *   discarded. A value assigned to a non-component entity is skipped.
      * - An expression that uses an unresolved function or identifier is
      *   discarded. This includes expressions that read an unknown component
      *   (`e[Unknown]`) or an unknown member (`e[Position].unknown`), and

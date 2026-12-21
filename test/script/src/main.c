@@ -4212,6 +4212,10 @@ void SkipUnknown_unknown_emit_value_in_async(void);
 void SkipUnknown_unknown_assign_expr_in_async(void);
 void SkipUnknown_unknown_assign_entity_in_async(void);
 void SkipUnknown_unknown_assign_index_in_async(void);
+void SkipUnknown_call_function_registered_after_failed_eval(void);
+void SkipUnknown_const_w_type_registered_after_eval(void);
+void SkipUnknown_component_registered_after_eval(void);
+void SkipUnknown_template_w_value_for_non_component(void);
 
 // Testsuite 'StructInheritance'
 void StructInheritance_setup(void);
@@ -22131,6 +22135,22 @@ bake_test_case SkipUnknown_testcases[] = {
     {
         "unknown_assign_index_in_async",
         SkipUnknown_unknown_assign_index_in_async
+    },
+    {
+        "call_function_registered_after_failed_eval",
+        SkipUnknown_call_function_registered_after_failed_eval
+    },
+    {
+        "const_w_type_registered_after_eval",
+        SkipUnknown_const_w_type_registered_after_eval
+    },
+    {
+        "component_registered_after_eval",
+        SkipUnknown_component_registered_after_eval
+    },
+    {
+        "template_w_value_for_non_component",
+        SkipUnknown_template_w_value_for_non_component
     }
 };
 
@@ -27552,7 +27572,7 @@ static bake_test_suite suites[] = {
         "SkipUnknown",
         SkipUnknown_setup,
         NULL,
-        61,
+        65,
         SkipUnknown_testcases,
         1,
         SkipUnknown_params
