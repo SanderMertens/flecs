@@ -1139,6 +1139,8 @@ void SerializeToJson_pretty_string_w_special_chars(void);
 void SerializeToJson_pretty_already_pretty(void);
 void SerializeToJson_pretty_scalar(void);
 void SerializeToJson_pretty_null(void);
+void SerializeToJson_value_build_info_null_lists(void);
+void SerializeToJson_value_build_info_empty_lists(void);
 
 // Testsuite 'SerializeEntityToJson'
 void SerializeEntityToJson_serialize_more_than_256_components(void);
@@ -6298,6 +6300,14 @@ bake_test_case SerializeToJson_testcases[] = {
     {
         "pretty_null",
         SerializeToJson_pretty_null
+    },
+    {
+        "value_build_info_null_lists",
+        SerializeToJson_value_build_info_null_lists
+    },
+    {
+        "value_build_info_empty_lists",
+        SerializeToJson_value_build_info_empty_lists
     }
 };
 
@@ -9144,7 +9154,7 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        108,
+        110,
         SerializeToJson_testcases
     },
     {

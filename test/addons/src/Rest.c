@@ -6804,3 +6804,30 @@ void Rest_put_script_clear_child_of_instantiated_prefab(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_get_world_component_build_info_null_lists(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity(world, { .name = "e" });
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "PUT",
+            "/component/e?component=BuildInfo", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    {
+        ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+        test_int(0, ecs_http_server_request(srv, "GET", "/world", NULL, &reply));
+        test_int(reply.code, 200);
+        ecs_strbuf_reset(&reply.body);
+    }
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

@@ -1169,7 +1169,9 @@
                 "pretty_string_w_special_chars",
                 "pretty_already_pretty",
                 "pretty_scalar",
-                "pretty_null"
+                "pretty_null",
+                "value_build_info_null_lists",
+                "value_build_info_empty_lists"
             ]
         }, {
             "id": "SerializeEntityToJson",

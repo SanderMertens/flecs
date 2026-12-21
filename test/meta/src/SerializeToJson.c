@@ -3185,3 +3185,28 @@ void SerializeToJson_struct_double_roundtrip(void) {
 
     ecs_fini(world);
 }
+
+void SerializeToJson_value_build_info_null_lists(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_build_info_t value = {0};
+    char *json = ecs_ptr_to_json(world, ecs_lookup(world, "flecs.core.BuildInfo"), &value);
+    test_assert(json != NULL);
+    test_str(json, "{\"compiler\":null, \"addons\":[], \"flags\":[], \"version\":null, \"version_major\":0, \"version_minor\":0, \"version_patch\":0, \"debug\":false, \"sanitize\":false, \"perf_trace\":false}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void SerializeToJson_value_build_info_empty_lists(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *empty[] = { NULL };
+    ecs_build_info_t value = { .addons = empty, .flags = empty };
+    char *json = ecs_ptr_to_json(world, ecs_lookup(world, "flecs.core.BuildInfo"), &value);
+    test_assert(json != NULL);
+    test_str(json, "{\"compiler\":null, \"addons\":[], \"flags\":[], \"version\":null, \"version_major\":0, \"version_minor\":0, \"version_patch\":0, \"debug\":false, \"sanitize\":false, \"perf_trace\":false}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
