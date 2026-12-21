@@ -9810,6 +9810,20 @@ void DeserializeFromJson_world_from_json_enum_on_tag_in_use(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_entity_struct_type_kind_w_member_wo_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.core.Component\":{\"size\":8, \"alignment\":8}, "
+        "\"flecs.meta.struct\":{\"members\":[{\"name\":\"x\"}]}, "
+        "\"flecs.meta.type\":{\"kind\":\"StructType\"}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}
+
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void) {
     ecs_world_t *world = ecs_init();
 

@@ -541,6 +541,8 @@ void Add_validate_add_enum_to_tag_in_use(void);
 void Add_validate_set_member_w_type_not_alive(void);
 void Add_validate_set_type_kind_wo_kind_component(void);
 void Add_validate_set_struct_w_member_of_own_type(void);
+void Add_validate_set_struct_w_member_wo_type(void);
+void Add_validate_set_struct_w_member_wo_name(void);
 
 // Testsuite 'Remove'
 void Remove_zero(void);
@@ -6136,6 +6138,14 @@ bake_test_case Add_testcases[] = {
     {
         "validate_set_struct_w_member_of_own_type",
         Add_validate_set_struct_w_member_of_own_type
+    },
+    {
+        "validate_set_struct_w_member_wo_type",
+        Add_validate_set_struct_w_member_wo_type
+    },
+    {
+        "validate_set_struct_w_member_wo_name",
+        Add_validate_set_struct_w_member_wo_name
     }
 };
 
@@ -20022,7 +20032,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        35,
+        37,
         Add_testcases
     },
     {
