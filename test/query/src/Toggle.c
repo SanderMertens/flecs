@@ -6676,3 +6676,52 @@ void Toggle_not_toggle_cascade_table_create(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Toggle_not_toggle_pair_var_used_as_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Tgl);
+
+    ecs_add_id(world, Tgl, EcsCanToggle);
+
+    ecs_entity_t rel = ecs_entity(world, { .name = "Rel" });
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!Tgl(Rel, $y), Foo($y)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t y_var = ecs_query_find_var(q, "y");
+    test_assert(y_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(0, it.count);
+    test_uint(ecs_pair(Tgl, EcsWildcard), ecs_field_id(&it, 0));
+    test_uint(Foo, ecs_field_id(&it, 1));
+    test_uint(rel, ecs_field_src(&it, 0));
+    test_uint(e1, ecs_field_src(&it, 1));
+    test_uint(e1, ecs_iter_get_var(&it, y_var));
+    test_bool(false, ecs_field_is_set(&it, 0));
+    test_bool(true, ecs_field_is_set(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(0, it.count);
+    test_uint(ecs_pair(Tgl, EcsWildcard), ecs_field_id(&it, 0));
+    test_uint(Foo, ecs_field_id(&it, 1));
+    test_uint(rel, ecs_field_src(&it, 0));
+    test_uint(e2, ecs_field_src(&it, 1));
+    test_uint(e2, ecs_iter_get_var(&it, y_var));
+    test_bool(false, ecs_field_is_set(&it, 0));
+    test_bool(true, ecs_field_is_set(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

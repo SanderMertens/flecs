@@ -87680,11 +87680,11 @@ int flecs_query_compile_term(
     }
 
     /* Handle closing of Not, Optional and Or operators */
-    if (is_not) {
+    if (is_not || is_optional) {
         flecs_query_end_block(ctx, true);
-        ctx->written = write_state;
-    } else if (is_optional) {
-        flecs_query_end_block(ctx, true);
+        if (term->oper == EcsNot) {
+            ctx->written = write_state; /* Not terms don't write variables */
+        }
     }
 
     /* Now that the term is resolved, evaluate member of component */
