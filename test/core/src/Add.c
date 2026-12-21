@@ -589,6 +589,22 @@ void Add_validate_set_struct_w_member_wo_name(void) {
     ecs_fini(world);
 }
 
+void Add_validate_add_childof_exceeds_max_depth(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    for (int32_t i = 0; i < FLECS_DAG_DEPTH_MAX; i ++) {
+        parent = ecs_new_w_pair(world, EcsChildOf, parent);
+    }
+
+    ecs_entity_t e = ecs_new(world);
+    char *err = flecs_validate_add(world, e, ecs_childof(parent));
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}
+
 void Add_validate_set_enum_w_underlying_type_not_alive(void) {
     ecs_world_t *world = ecs_init();
 

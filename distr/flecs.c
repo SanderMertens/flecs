@@ -22054,8 +22054,8 @@ bool flecs_id_creates_cycle(
             (rel == EcsIsA && flecs_id_creates_cycle(world, tgt, ecs_childof(e))));
     }
 
-    for (; tgt; tgt = ecs_get_parent(world, tgt)) {
-        if (tgt == e) {
+    for (int32_t depth = 0; tgt; tgt = ecs_get_parent(world, tgt)) {
+        if (tgt == e || ++depth > FLECS_DAG_DEPTH_MAX) {
             return true;
         }
     }
