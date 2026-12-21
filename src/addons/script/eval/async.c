@@ -1686,8 +1686,10 @@ int flecs_script_event_register(
     ecs_world_t *world,
     ecs_entity_t event)
 {
+    /* Like functions, events cannot be created in flecs.core */
     const char *name = ecs_get_name(world, event);
-    if (!name) {
+    ecs_entity_t parent = ecs_get_parent(world, event);
+    if (!name || parent == EcsFlecsCore) {
         return -1;
     }
 
@@ -1711,7 +1713,7 @@ int flecs_script_event_register(
     ecs_entity_t prev_scope = ecs_set_scope(world, 0);
     ecs_entity_t function = ecs_async_function(world, {
         .name = name,
-        .parent = ecs_get_parent(world, event),
+        .parent = parent,
         .return_type = return_type,
         .callback = flecs_script_event_wait,
         .cancel = flecs_script_event_cancel
