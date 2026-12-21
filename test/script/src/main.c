@@ -1954,6 +1954,7 @@ void Template_redefine_template_in_use_by_other_script_same_size(void);
 void Template_template_adds_singleton_pair_to_instance(void);
 void Template_template_instantiates_itself_exceeds_hierarchy_depth(void);
 void Template_redefine_base_template_in_use_by_other_script(void);
+void Template_template_named_as_builtin_variable_entity(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13231,6 +13232,10 @@ bake_test_case Template_testcases[] = {
     {
         "redefine_base_template_in_use_by_other_script",
         Template_redefine_base_template_in_use_by_other_script
+    },
+    {
+        "template_named_as_builtin_variable_entity",
+        Template_template_named_as_builtin_variable_entity
     }
 };
 
@@ -27446,7 +27451,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        239,
+        240,
         Template_testcases,
         1,
         Template_params

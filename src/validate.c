@@ -61,6 +61,14 @@ const char* flecs_id_invalid_reason(
     return NULL;
 }
 
+bool flecs_entity_is_builtin(
+    const ecs_world_t *world,
+    ecs_entity_t entity)
+{
+    return entity == EcsFlecs || entity == EcsFlecsCore ||
+        (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins);
+}
+
 char* flecs_validate_entity(
     const ecs_world_t *world,
     ecs_entity_t entity)
@@ -284,8 +292,7 @@ char* flecs_validate_rename(
     world = ecs_get_world(world);
     char *err = flecs_validate_entity(world, entity);
     if (!err && !(world->flags & (EcsWorldInit|EcsWorldFini)) &&
-        (entity == EcsFlecs || entity == EcsFlecsCore ||
-            (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins)))
+        flecs_entity_is_builtin(world, entity))
     {
         err = flecs_invalid(world, "cannot rename or move builtin entity "
             "'%I'", entity);
@@ -483,7 +490,7 @@ char* flecs_validate_remove(
         return err;
     }
 
-    if ((ecs_get_table(world, entity)->flags & EcsTableHasBuiltins) &&
+    if (flecs_entity_is_builtin(world, entity) &&
         !(world->flags & EcsWorldQuit))
     {
         return flecs_invalid(world, "cannot remove '%I' from builtin entity "
@@ -649,7 +656,7 @@ char* flecs_validate_delete(
     const char *reason = NULL;
     if (ecs_has_pair(world, entity, EcsOnDelete, EcsPanic)) {
         reason = "entity has the (OnDelete, Panic) trait";
-    } else if (ecs_get_table(world, entity)->flags & EcsTableHasBuiltins) {
+    } else if (flecs_entity_is_builtin(world, entity)) {
         reason = "entity is builtin";
     }
 

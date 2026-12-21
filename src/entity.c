@@ -1346,7 +1346,7 @@ void ecs_delete(
     ecs_record_t *r = flecs_entities_try(world, entity);
     if (r) {
         ecs_check(!ecs_has_pair(world, entity, EcsOnDelete, EcsPanic) &&
-            !(r->table->flags & EcsTableHasBuiltins),
+            !flecs_entity_is_builtin(world, entity),
             ECS_CONSTRAINT_VIOLATED,
                 "cannot delete builtin entity or entity with (OnDelete, Panic) trait '%s'",
                     flecs_errstr(ecs_get_path(world, entity)));

@@ -410,7 +410,7 @@ void ecs_on_set(EcsIdentifier)(
 
         if (kind == EcsName) {
             check_rename = cur->index ||
-                !(it->table->flags & EcsTableHasBuiltins);
+                !flecs_entity_is_builtin(world, it->entities[i]);
 
             if (has_parent && (evt == EcsOnSet || cur->index)) {
                 ecs_component_record_t *cr = flecs_components_get(
