@@ -196,7 +196,11 @@
                 "map_cmp_illegal",
                 "existing_struct_w_vector_member_no_hooks",
                 "existing_struct_w_vector_member_shallow_copy",
-                "existing_struct_w_vector_member_not_freed"
+                "existing_struct_w_vector_member_not_freed",
+                "redefine_vector_element_type",
+                "redefine_vector_element_type_to_cmp_illegal",
+                "redefine_map_element_type",
+                "redefine_struct_member_type_to_cmp_illegal"
             ]
         }, {
             "id": "StructTypes",
