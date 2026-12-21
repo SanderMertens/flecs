@@ -8354,3 +8354,122 @@ void DontFragment_this_pair_tgt_var_w_dont_fragment_rel_var_on_var(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_wildcard_entity_src_after_dont_fragment_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, RelX);
+    ECS_TAG(world, RelY);
+    ECS_TAG(world, Tgt);
+
+    ecs_add_id(world, RelX, EcsDontFragment);
+
+    ecs_entity_t z = ecs_new(world);
+    ecs_add_pair(world, z, RelX, Tgt);
+    ecs_add_pair(world, z, RelY, Tgt);
+    ecs_add_pair(world, EcsWildcard, RelY, Tgt);
+    ecs_entity_t e = ecs_new_w_pair(world, Rel, z);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "RelY($z, $q), $h($a, $q), (Rel, $z), $h($z, $q)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int z_var = ecs_query_find_var(q, "z");
+    int q_var = ecs_query_find_var(q, "q");
+    int h_var = ecs_query_find_var(q, "h");
+    int a_var = ecs_query_find_var(q, "a");
+    test_assert(z_var != -1);
+    test_assert(q_var != -1);
+    test_assert(h_var != -1);
+    test_assert(a_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 1));
+    test_uint(ecs_pair(Rel, z), ecs_field_id(&it, 2));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 3));
+    test_uint(z, ecs_field_src(&it, 0));
+    test_uint(z, ecs_field_src(&it, 1));
+    test_uint(0, ecs_field_src(&it, 2));
+    test_uint(z, ecs_field_src(&it, 3));
+    test_uint(z, ecs_iter_get_var(&it, z_var));
+    test_uint(Tgt, ecs_iter_get_var(&it, q_var));
+    test_uint(RelY, ecs_iter_get_var(&it, h_var));
+    test_uint(z, ecs_iter_get_var(&it, a_var));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 1));
+    test_uint(ecs_pair(Rel, z), ecs_field_id(&it, 2));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 3));
+    test_uint(z, ecs_field_src(&it, 0));
+    test_uint(EcsWildcard, ecs_field_src(&it, 1));
+    test_uint(0, ecs_field_src(&it, 2));
+    test_uint(z, ecs_field_src(&it, 3));
+    test_uint(z, ecs_iter_get_var(&it, z_var));
+    test_uint(Tgt, ecs_iter_get_var(&it, q_var));
+    test_uint(RelY, ecs_iter_get_var(&it, h_var));
+    test_uint(EcsWildcard, ecs_iter_get_var(&it, a_var));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_pair(RelX, Tgt), ecs_field_id(&it, 1));
+    test_uint(ecs_pair(Rel, z), ecs_field_id(&it, 2));
+    test_uint(ecs_pair(RelX, Tgt), ecs_field_id(&it, 3));
+    test_uint(z, ecs_field_src(&it, 0));
+    test_uint(z, ecs_field_src(&it, 1));
+    test_uint(0, ecs_field_src(&it, 2));
+    test_uint(z, ecs_field_src(&it, 3));
+    test_uint(z, ecs_iter_get_var(&it, z_var));
+    test_uint(Tgt, ecs_iter_get_var(&it, q_var));
+    test_uint(RelX, ecs_iter_get_var(&it, h_var));
+    test_uint(z, ecs_iter_get_var(&it, a_var));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 1));
+    test_uint(ecs_pair(Rel, z), ecs_field_id(&it, 2));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 3));
+    test_uint(EcsWildcard, ecs_field_src(&it, 0));
+    test_uint(z, ecs_field_src(&it, 1));
+    test_uint(0, ecs_field_src(&it, 2));
+    test_uint(EcsWildcard, ecs_field_src(&it, 3));
+    test_uint(EcsWildcard, ecs_iter_get_var(&it, z_var));
+    test_uint(Tgt, ecs_iter_get_var(&it, q_var));
+    test_uint(RelY, ecs_iter_get_var(&it, h_var));
+    test_uint(z, ecs_iter_get_var(&it, a_var));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 0));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 1));
+    test_uint(ecs_pair(Rel, z), ecs_field_id(&it, 2));
+    test_uint(ecs_pair(RelY, Tgt), ecs_field_id(&it, 3));
+    test_uint(EcsWildcard, ecs_field_src(&it, 0));
+    test_uint(EcsWildcard, ecs_field_src(&it, 1));
+    test_uint(0, ecs_field_src(&it, 2));
+    test_uint(EcsWildcard, ecs_field_src(&it, 3));
+    test_uint(EcsWildcard, ecs_iter_get_var(&it, z_var));
+    test_uint(Tgt, ecs_iter_get_var(&it, q_var));
+    test_uint(RelY, ecs_iter_get_var(&it, h_var));
+    test_uint(EcsWildcard, ecs_iter_get_var(&it, a_var));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
