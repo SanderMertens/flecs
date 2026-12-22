@@ -60,6 +60,7 @@ static void flecs_register_symmetric(ecs_iter_t *it) {
         ecs_observer(world, {
             .entity = ecs_entity(world, { .parent = r }),
             .query.terms[0] = { .id = ecs_pair(r, EcsWildcard) },
+            .query.flags = EcsQueryDontKeepAlive,
             .callback = flecs_on_symmetric_add_remove,
             .events = {EcsOnAdd, EcsOnRemove}
         });

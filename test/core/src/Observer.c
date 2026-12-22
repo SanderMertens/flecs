@@ -17335,3 +17335,29 @@ void Observer_on_remove_other_table_on_delete_w_parent(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_dont_keep_alive(ecs_iter_t *it) {
+    (void)it;
+}
+
+void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ ecs_pair(Rel, EcsWildcard) }},
+        .query.flags = EcsQueryDontKeepAlive,
+        .events = { EcsOnAdd },
+        .callback = Observer_dont_keep_alive
+    });
+    test_assert(o != 0);
+
+    ecs_delete(world, Rel);
+    test_assert(!ecs_is_alive(world, Rel));
+
+    ecs_delete(world, o);
+    test_assert(!ecs_is_alive(world, o));
+
+    ecs_fini(world);
+}
