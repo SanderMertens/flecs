@@ -218,6 +218,7 @@ void Entity_toggle_component_before_add(void);
 void Entity_entity_init_w_name_of_deleted_id(void);
 void Entity_entity_init_w_invalid_id_name(void);
 void Entity_new_from_path_exceeds_max_depth(void);
+void Entity_new_from_path_w_parent_exceeds_max_depth(void);
 
 // Testsuite 'Each'
 void Each_each_tag(void);
@@ -4908,6 +4909,10 @@ bake_test_case Entity_testcases[] = {
     {
         "new_from_path_exceeds_max_depth",
         Entity_new_from_path_exceeds_max_depth
+    },
+    {
+        "new_from_path_w_parent_exceeds_max_depth",
+        Entity_new_from_path_w_parent_exceeds_max_depth
     }
 };
 
@@ -20066,7 +20071,7 @@ static bake_test_suite suites[] = {
         "Entity",
         NULL,
         NULL,
-        123,
+        124,
         Entity_testcases
     },
     {
