@@ -5934,6 +5934,36 @@ void Command_script_text(void) {
     ecs_fini(world);
 }
 
+static ecs_script_future_t *command_async_future = NULL;
+static int32_t command_async_cancelled = 0;
+
+static void Command_async_callback(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_script_future_t *future)
+{
+    command_session_invoked = ecs_shell_get_session(ctx->world);
+    if (argc) {
+        ecs_script_future_resolve(future, &argv[0]);
+        ecs_script_future_release(future);
+        return;
+    }
+
+    test_assert(command_async_future == NULL);
+    command_async_future = future;
+}
+
+static void Command_async_cancel(
+    const ecs_function_ctx_t *ctx,
+    ecs_script_future_t *future)
+{
+    test_assert(future == command_async_future);
+    command_async_future = NULL;
+    command_async_cancelled ++;
+    ecs_script_future_release(future);
+}
+
 void Command_async_command_immediate(void) {
     command_async_future = NULL;
     command_async_cancelled = 0;
