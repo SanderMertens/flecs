@@ -654,6 +654,11 @@ FLECS_API
 int ecs_log_last_error(void);
 
 /** Start capturing log output.
+ * Only output that is logged by the thread that called this function is
+ * captured, which must also be the thread that stops the capture. The same
+ * applies to ecs_log_start_collect_errors(). While a thread captures,
+ * ecs_log_set_level() and ecs_log_enable_colors() only apply to that thread, and
+ * are restored when the capture stops.
  *
  * @param capture_try If true, also capture messages from ecs_log_try blocks.
  */

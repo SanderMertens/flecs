@@ -2168,6 +2168,8 @@ void Error_pair_scope_unresolved_first(void);
 void Error_pair_scope_unresolved_second(void);
 void Error_compare_vector_types(void);
 void Error_divide_strings(void);
+void Error_capture_per_thread(void);
+void Error_log_hook_during_capture(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -13814,6 +13816,14 @@ bake_test_case Error_testcases[] = {
     {
         "divide_strings",
         Error_divide_strings
+    },
+    {
+        "capture_per_thread",
+        Error_capture_per_thread
+    },
+    {
+        "log_hook_during_capture",
+        Error_log_hook_during_capture
     }
 };
 
@@ -26183,7 +26193,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        257,
+        259,
         Error_testcases,
         1,
         Error_params

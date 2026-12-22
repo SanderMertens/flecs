@@ -6142,3 +6142,68 @@ void Error_divide_strings(void) {
 
     ecs_fini(world);
 }
+
+static void* capture_other_thread(void *arg) {
+    char **captured = arg;
+
+    ecs_log_start_capture(true);
+    ecs_err("other thread");
+    captured[0] = ecs_log_stop_capture();
+
+    /* This thread doesn't capture anymore, the main thread does */
+    ecs_err("not captured");
+
+    return NULL;
+}
+
+void Error_capture_per_thread(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.log_ = log_error_count_callback;
+    ecs_os_set_api(&os_api);
+
+    log_error_count = 0;
+
+    ecs_world_t *world = ecs_init();
+    int prev_level = ecs_log_set_level(0);
+
+    ecs_log_start_capture(true);
+    ecs_err("main thread");
+
+    char *captured = NULL;
+    ecs_os_thread_t thread = ecs_os_thread_new(capture_other_thread, &captured);
+    ecs_os_thread_join(thread);
+    test_int(log_error_count, 1);
+
+    char *result = ecs_log_stop_capture();
+    test_str(result, "main thread");
+    test_str(captured, "other thread");
+    test_int(ecs_log_set_level(prev_level), 0);
+    test_assert(ecs_os_api.log_ == log_error_count_callback);
+
+    ecs_os_free(result);
+    ecs_os_free(captured);
+    ecs_fini(world);
+}
+
+/* A log function that is set during a capture receives the messages */
+void Error_log_hook_during_capture(void) {
+    ecs_os_set_api_defaults();
+    ecs_world_t *world = ecs_init();
+
+    log_error_count = 0;
+
+    ecs_log_start_capture(true);
+    ecs_os_api_log_t prev = ecs_os_api.log_;
+    ecs_os_api.log_ = log_error_count_callback;
+    ecs_err("to the log function");
+    ecs_os_api.log_ = prev;
+    ecs_err("captured");
+    char *result = ecs_log_stop_capture();
+
+    test_int(log_error_count, 1);
+    test_str(result, "captured");
+
+    ecs_os_free(result);
+    ecs_fini(world);
+}
