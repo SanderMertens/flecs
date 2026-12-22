@@ -366,7 +366,19 @@ static const char* flecs_json_deser_components(
                 ECS_PAIR_FIRST(id) == ecs_id(EcsIdentifier) &&
                 ECS_PAIR_SECOND(id) != EcsAlias;
             const char *next = NULL;
-            if (ti && !skip) {
+            if (ti && !skip && ti->hooks.on_replace) {
+                /* Component can't be modified in place */
+                const void *ptr = ecs_get_id(world, e, id);
+                ecs_value_t v = ptr
+                    ? ecs_value_init(world, ti->component, ptr)
+                    : ecs_value_new(world, ti->component);
+                next = ecs_ptr_from_json(world, v.type, v.ptr, json, desc);
+                if (next) {
+                    ecs_set_id(world, e, id, flecs_ito(size_t, ti->size),
+                        v.ptr);
+                }
+                ecs_value_fini(world, &v);
+            } else if (ti && !skip) {
                 void *ptr = ecs_ensure_id(world, e, id, flecs_ito(size_t, ti->size));
                 if (flecs_validate_set_value_checked(id)) {
                     ecs_value_t v = ecs_value_init(world, ti->component, ptr);
