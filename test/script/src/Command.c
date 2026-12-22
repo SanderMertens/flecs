@@ -6231,3 +6231,80 @@ void Command_task_interleaved_history(void) {
 
     ecs_fini(world);
 }
+
+void Command_script_rename(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t s = ecs_script(world, {
+        .entity = ecs_entity(world, { .name = "s" }),
+        .code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "a {}"
+        LINE "b {"
+        LINE "  // The b"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "c {}"
+    });
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+
+    ecs_shell_result_t r = ecs_shell_run(world, session, "script_rename b d");
+    test_int(ecs_vec_count(&r.errors), 0);
+    ecs_shell_result_fini(world, &r);
+
+    test_assert(ecs_lookup(world, "b") == 0);
+    test_assert(ecs_lookup(world, "d") != 0);
+    test_str(ecs_get(world, s, EcsScript)->code,
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "a {}"
+        LINE "d {"
+        LINE "  // The b"
+        LINE "  Position: {1, 2}"
+        LINE "}"
+        LINE "c {}");
+
+    ecs_fini(world);
+}
+
+void Command_script_reindent(void) {
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptShell);
+
+    ecs_entity_t session = ecs_shell_session_init(world, NULL);
+    ecs_shell_result_t r = ecs_shell_run(world, session,
+        "script_reindent ```"
+        HEAD "// {"
+        LINE "a {"
+        LINE "  b {"
+        LINE "// the c"
+        LINE "      c {}"
+        LINE ""
+        LINE "}"
+        LINE "    d {} }"
+        LINE "e {"
+        LINE "/* kept"
+        LINE "     here */"
+        LINE "f {}"
+        LINE "}```");
+    test_int(ecs_vec_count(&r.errors), 0);
+    test_int(ecs_vec_count(&r.results), 1);
+    test_str(*(char**)ecs_vec_first_t(&r.results, ecs_value_t)->ptr,
+        HEAD "// {"
+        LINE "a {"
+        LINE "  b {"
+        LINE "    // the c"
+        LINE "    c {}"
+        LINE ""
+        LINE "  }"
+        LINE "  d {} }"
+        LINE "e {"
+        LINE "  /* kept"
+        LINE "     here */"
+        LINE "  f {}"
+        LINE "}");
+    ecs_shell_result_fini(world, &r);
+
+    ecs_fini(world);
+}

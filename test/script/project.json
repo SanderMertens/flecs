@@ -4689,7 +4689,10 @@
                 "set_f32_member_shortest",
                 "source_entity_while_evaluating_many",
                 "lookup_in_scope",
-                "id_str_in_scope"
+                "id_str_in_scope",
+                "rename_entity",
+                "rename_entity_w_kind",
+                "rename_instance"
             ]
         }, {
             "id": "EditTemplate",
@@ -4998,7 +5001,9 @@
                 "task_reject",
                 "task_cancel",
                 "task_free_pending",
-                "task_interleaved_history"
+                "task_interleaved_history",
+                "script_rename",
+                "script_reindent"
             ]
         }, {
             "id": "CommandResource",

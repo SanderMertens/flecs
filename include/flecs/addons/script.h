@@ -881,6 +881,20 @@ int ecs_script_edits_delete(
     ecs_script_edits_t *edits,
     ecs_entity_t entity);
 
+/** Rename the entity in the statement that declares it.
+ * References to the entity in the script are not renamed.
+ *
+ * @param edits The edit set.
+ * @param entity The entity to rename.
+ * @param name The new name.
+ * @return Zero if success, non-zero if failed.
+ */
+FLECS_API
+int ecs_script_edits_rename(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *name);
+
 /** Remove a recorded edit from an edit set.
  * Edits are keyed by entity and component. This operation removes the edit
  * that was recorded for the provided key, which undoes the effect that the

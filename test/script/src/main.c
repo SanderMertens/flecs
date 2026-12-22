@@ -4545,6 +4545,9 @@ void Edit_set_f32_member_shortest(void);
 void Edit_source_entity_while_evaluating_many(void);
 void Edit_lookup_in_scope(void);
 void Edit_id_str_in_scope(void);
+void Edit_rename_entity(void);
+void Edit_rename_entity_w_kind(void);
+void Edit_rename_instance(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -4843,6 +4846,8 @@ void Command_task_reject(void);
 void Command_task_cancel(void);
 void Command_task_free_pending(void);
 void Command_task_interleaved_history(void);
+void Command_script_rename(void);
+void Command_script_reindent(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -23145,6 +23150,18 @@ bake_test_case Edit_testcases[] = {
     {
         "id_str_in_scope",
         Edit_id_str_in_scope
+    },
+    {
+        "rename_entity",
+        Edit_rename_entity
+    },
+    {
+        "rename_entity_w_kind",
+        Edit_rename_entity_w_kind
+    },
+    {
+        "rename_instance",
+        Edit_rename_instance
     }
 };
 
@@ -24305,6 +24322,14 @@ bake_test_case Command_testcases[] = {
     {
         "task_interleaved_history",
         Command_task_interleaved_history
+    },
+    {
+        "script_rename",
+        Command_script_rename
+    },
+    {
+        "script_reindent",
+        Command_script_reindent
     }
 };
 
@@ -26334,7 +26359,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        141,
+        144,
         Edit_testcases,
         1,
         Edit_params
@@ -26366,7 +26391,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        192,
+        194,
         Command_testcases
     },
     {

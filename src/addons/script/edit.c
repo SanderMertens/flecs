@@ -2450,6 +2450,116 @@ error:
     return -1;
 }
 
+int ecs_script_edits_rename(
+    ecs_script_edits_t *edits,
+    ecs_entity_t entity,
+    const char *name)
+{
+    ecs_script_entity_t *node = flecs_script_edit_entity(
+        edits, entity, 0);
+    if (!node || !node->name || node->name_expr || !name || !name[0]) {
+        return -1;
+    }
+
+    const char *pos = node->node.pos;
+    if (node->kind) {
+        int32_t kind_len = ecs_os_strlen(node->kind);
+        if (node->node.end - pos < kind_len) {
+            return -1;
+        }
+        pos = flecs_script_edit_skip_ws(pos + kind_len, node->node.end);
+    }
+    int32_t len = ecs_os_strlen(node->name);
+    if (node->node.end - pos < len || ecs_os_strncmp(pos, node->name, len)) {
+        return -1;
+    }
+
+    flecs_script_edit_add(edits, entity, 0, FlecsScriptEditValue,
+        flecs_ito(int32_t, pos - edits->script->code), len, ecs_os_strdup(name));
+    return 0;
+}
+
+/* Replace the spaces and tabs in front of a line with one step per scope. */
+static void flecs_script_edit_reindent_line(
+    ecs_strbuf_t *buf,
+    int32_t depth,
+    int32_t step)
+{
+    int32_t i, count = step < 0 ? depth : depth * step;
+    for (i = 0; i < count; i ++) {
+        ecs_strbuf_appendch(buf, step < 0 ? '\t' : ' ');
+    }
+}
+
+char* flecs_script_reindent(
+    const char *code)
+{
+    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_vec_t tokens;
+    ecs_vec_init_t(NULL, &tokens, ecs_script_token_t, 0);
+    int32_t t = 0, count = ecs_script_tokenize(code, &tokens);
+
+    /* Depth of the line of each open bracket: those of one line indent once */
+    ecs_vec_t open;
+    ecs_vec_init_t(NULL, &open, int32_t, 0);
+    const ecs_script_token_t *token = ecs_vec_first(&tokens);
+    int32_t step = flecs_script_edit_indent_step(code);
+    if (!step) {
+        step = strstr(code, "\n\t") ? -1 : 2;
+    }
+
+    const char *line = code;
+    while (line[0]) {
+        const char *eol = strchr(line, '\n');
+        const char *end = eol ? eol + 1 : line + ecs_os_strlen(line);
+        int32_t start = flecs_ito(int32_t, line - code);
+        int32_t stop = flecs_ito(int32_t, end - code);
+
+        /* A line that starts inside a string or a comment keeps its spaces */
+        bool inside = t < count && token[t].start < start;
+        const char *text = line;
+        while (!inside && (text[0] == ' ' || text[0] == '\t')) {
+            text ++;
+        }
+
+        bool opened = false;
+        int32_t lead = ecs_vec_count(&open)
+            ? *ecs_vec_last_t(&open, int32_t) + 1 : 0;
+        for (; t < count && token[t].start < stop; t ++) {
+            char c = code[token[t].start];
+            if (token[t].kind == EcsScriptTokenPunctuation) {
+                if (c == '{' || c == '[' || c == '(') {
+                    *ecs_vec_append_t(NULL, &open, int32_t) = lead;
+                    opened = true;
+                } else if ((c == '}' || c == ']' || c == ')') &&
+                    ecs_vec_count(&open))
+                {
+                    lead = opened ? lead : *ecs_vec_last_t(&open, int32_t);
+                    ecs_vec_remove_last(&open);
+                }
+            } else {
+                opened = true;
+            }
+
+            if (token[t].end > stop) {
+                break;
+            }
+        }
+
+        if (!inside && text[0] != '\n' && text[0] != '\r' && text < end) {
+            flecs_script_edit_reindent_line(&buf, lead, step);
+        }
+
+        ecs_strbuf_appendstrn(&buf, text, flecs_ito(int32_t, end - text));
+        line = end;
+    }
+
+    ecs_vec_fini_t(NULL, &open, int32_t);
+    ecs_vec_fini_t(NULL, &tokens, ecs_script_token_t);
+    char *result = ecs_strbuf_get(&buf);
+    return result ? result : ecs_os_strdup("");
+}
+
 int ecs_script_edits_delete(
     ecs_script_edits_t *edits,
     ecs_entity_t entity)
