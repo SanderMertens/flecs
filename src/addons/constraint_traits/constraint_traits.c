@@ -150,6 +150,26 @@ ecs_entity_t flecs_get_oneof(
     }
 }
 
+const char* flecs_target_kind_invalid_reason(
+    const ecs_world_t *world,
+    ecs_entity_t rel,
+    ecs_id_t id)
+{
+    if (!ECS_IS_PAIR(id) || ecs_id_is_wildcard(id)) {
+        return NULL;
+    }
+
+    if (ECS_IS_VALUE_PAIR(id)) {
+        return ecs_has_pair(world, rel, EcsTargetKind, EcsEntityTarget)
+            ? "has the (TargetKind, EntityTarget) trait and cannot have a "
+                "value as target" : NULL;
+    }
+
+    return ecs_has_pair(world, rel, EcsTargetKind, EcsValueTarget)
+        ? "has the (TargetKind, ValueTarget) trait and cannot have an "
+            "entity as target" : NULL;
+}
+
 void flecs_bootstrap_constraint_traits(
     ecs_world_t *world)
 {
@@ -167,6 +187,10 @@ void flecs_bootstrap_constraint_traits(
     flecs_bootstrap_trait(world, EcsTrait);
     flecs_bootstrap_trait(world, EcsRelationship);
     flecs_bootstrap_trait(world, EcsTarget);
+    flecs_bootstrap_trait(world, EcsTargetKind);
+    flecs_bootstrap_tag(world, EcsEntityTarget);
+    flecs_bootstrap_tag(world, EcsValueTarget);
+    flecs_bootstrap_tag(world, EcsEntityValueTarget);
 
     /* Observers */
     ecs_observer(world, {
@@ -208,9 +232,13 @@ void flecs_bootstrap_constraint_traits(
     ecs_add_id(world, ecs_id(EcsIdentifier), EcsRelationship);
     ecs_add_id(world, EcsParentDepth, EcsRelationship);
     ecs_add_id(world, ecs_id(EcsPoly), EcsRelationship);
+    ecs_add_id(world, EcsTargetKind, EcsRelationship);
 
     /* Targets */
     ecs_add_id(world, EcsDontInherit, EcsTarget);
+    ecs_add_id(world, EcsEntityTarget, EcsTarget);
+    ecs_add_id(world, EcsValueTarget, EcsTarget);
+    ecs_add_id(world, EcsEntityValueTarget, EcsTarget);
 
     /* Traversable relationships are always acyclic */
     ecs_add_pair(world, EcsTraversable, EcsWith, EcsAcyclic);
@@ -223,6 +251,11 @@ void flecs_bootstrap_constraint_traits(
 
     /* Exclusive properties */
     ecs_add_id(world, EcsOneOf, EcsExclusive);
+    ecs_add_id(world, EcsTargetKind, EcsExclusive);
+
+    /* Relationships that only accept entities as target */
+    ecs_add_pair(world, EcsChildOf, EcsTargetKind, EcsEntityTarget);
+    ecs_add_pair(world, EcsIsA, EcsTargetKind, EcsEntityTarget);
 }
 
 #endif

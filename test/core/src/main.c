@@ -2283,6 +2283,14 @@ void Pairs_id_creates_cycle_isa(void);
 void Pairs_id_creates_cycle_traversable(void);
 void Pairs_id_creates_cycle_isa_ancestor(void);
 void Pairs_detect_changes_query_w_any_target(void);
+void Pairs_target_kind_entity_add_entity(void);
+void Pairs_target_kind_entity_add_value(void);
+void Pairs_target_kind_value_add_value(void);
+void Pairs_target_kind_value_add_entity(void);
+void Pairs_target_kind_entity_value(void);
+void Pairs_target_kind_exclusive(void);
+void Pairs_add_isa_value_pair(void);
+void Pairs_add_childof_value_pair(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -12996,6 +13004,38 @@ bake_test_case Pairs_testcases[] = {
     {
         "detect_changes_query_w_any_target",
         Pairs_detect_changes_query_w_any_target
+    },
+    {
+        "target_kind_entity_add_entity",
+        Pairs_target_kind_entity_add_entity
+    },
+    {
+        "target_kind_entity_add_value",
+        Pairs_target_kind_entity_add_value
+    },
+    {
+        "target_kind_value_add_value",
+        Pairs_target_kind_value_add_value
+    },
+    {
+        "target_kind_value_add_entity",
+        Pairs_target_kind_value_add_entity
+    },
+    {
+        "target_kind_entity_value",
+        Pairs_target_kind_entity_value
+    },
+    {
+        "target_kind_exclusive",
+        Pairs_target_kind_exclusive
+    },
+    {
+        "add_isa_value_pair",
+        Pairs_add_isa_value_pair
+    },
+    {
+        "add_childof_value_pair",
+        Pairs_add_childof_value_pair
     }
 };
 
@@ -20200,7 +20240,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        174,
+        182,
         Pairs_testcases
     },
     {

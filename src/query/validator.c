@@ -534,6 +534,15 @@ static int flecs_term_verify(
 #endif
         }
 
+        const char *reason = flecs_target_kind_invalid_reason(
+            world, first_id, id);
+        if (reason) {
+            flecs_query_validator_error(ctx, "invalid target for %s: '%s' %s",
+                flecs_errstr(ecs_id_str(world, id)),
+                flecs_errstr_1(ecs_get_path(world, first_id)), reason);
+            return -1;
+        }
+
         ecs_entity_t oneof = second_id && !ecs_id_is_wildcard(second_id)
             ? flecs_get_oneof(world, first_id) : 0;
         if (oneof && (ECS_IS_VALUE_PAIR(term->id) ||
@@ -1572,7 +1581,8 @@ bool flecs_query_finalize_simple(
         ecs_entity_t component = ECS_IS_PAIR(id) ? flecs_entities_get_alive(
             world, ECS_PAIR_FIRST(id)) : id & ECS_COMPONENT_MASK;
         if (component && ecs_is_alive(world, component) && (ECS_IS_PAIR(id) ?
-            flecs_get_oneof(world, component) != 0 :
+            (flecs_get_oneof(world, component) != 0 ||
+                flecs_target_kind_invalid_reason(world, component, id)) :
             (ecs_has_id(world, component, EcsRelationship) ||
                 ecs_has_id(world, component, EcsTarget))))
         {

@@ -571,3 +571,17 @@ void ComponentTraits_on_instantiate_children_dont_inherit(void) {
     auto inst = world.entity().is_a(base);
     test_assert(inst.lookup("child") == 0);
 }
+
+void ComponentTraits_target_kind(void) {
+    flecs::world world;
+
+    test_assert(world.entity(flecs::ChildOf)
+        .has(flecs::TargetKind, flecs::EntityTarget));
+
+    flecs::entity rel = world.entity()
+        .add(flecs::TargetKind, flecs::ValueTarget);
+    test_assert(rel.has(flecs::TargetKind, flecs::ValueTarget));
+
+    rel.add(flecs::TargetKind, flecs::EntityValueTarget);
+    test_assert(rel.has(flecs::TargetKind, flecs::EntityValueTarget));
+}

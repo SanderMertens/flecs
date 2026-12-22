@@ -4308,12 +4308,14 @@ void Rest_call_map_param_non_numeric_key_cast(void) {
 void Rest_query_info_value_pair_target(void) {
     ecs_world_t *world = ecs_init();
 
+    ECS_TAG(world, Rel);
+
     ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
     test_assert(srv != NULL);
 
     ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
     test_int(0, ecs_http_server_request(srv, "GET",
-        "/query?expr=(flecs.core.ChildOf,@100000)&query_info=true",
+        "/query?expr=(Rel,@100000)&query_info=true",
         NULL, &reply));
     test_int(reply.code, 200);
 

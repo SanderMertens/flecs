@@ -1900,7 +1900,8 @@
                 "static_inherit_dont_fragment_owned",
                 "static_inherit_dont_fragment_inherited",
                 "on_instantiate_children_inherit",
-                "on_instantiate_children_dont_inherit"
+                "on_instantiate_children_dont_inherit",
+                "target_kind"
             ]
         }]
     }

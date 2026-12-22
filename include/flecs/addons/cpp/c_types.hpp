@@ -144,6 +144,14 @@ static const flecs::entity_t Trait = EcsTrait;
 static const flecs::entity_t Singleton = EcsSingleton;
 /** Symmetric trait. */
 static const flecs::entity_t Symmetric = EcsSymmetric;
+/** TargetKind trait. */
+static const flecs::entity_t TargetKind = EcsTargetKind;
+/** EntityTarget, used with the TargetKind trait. */
+static const flecs::entity_t EntityTarget = EcsEntityTarget;
+/** ValueTarget, used with the TargetKind trait. */
+static const flecs::entity_t ValueTarget = EcsValueTarget;
+/** EntityValueTarget, used with the TargetKind trait. */
+static const flecs::entity_t EntityValueTarget = EcsEntityValueTarget;
 #endif
 
 /** Self term flag. */

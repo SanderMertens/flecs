@@ -82,6 +82,28 @@ FLECS_API extern const ecs_entity_t EcsRelationship;
  */
 FLECS_API extern const ecs_entity_t EcsTarget;
 
+/** Specify which kind of target a relationship accepts. Must be used in a pair
+ * with #EcsEntityTarget, #EcsValueTarget or #EcsEntityValueTarget. Relationships
+ * without this trait accept both entities and values.
+ *
+ * Behavior:
+ *
+ * @code
+ *   If TargetKind(R, EntityTarget), adding ecs_value_pair(R, 10) panics
+ *   If TargetKind(R, ValueTarget), adding ecs_pair(R, X) panics
+ * @endcode
+ */
+FLECS_API extern const ecs_entity_t EcsTargetKind;
+
+/** Relationship only accepts entities as target. */
+FLECS_API extern const ecs_entity_t EcsEntityTarget;
+
+/** Relationship only accepts values as target (see ecs_value_pair()). */
+FLECS_API extern const ecs_entity_t EcsValueTarget;
+
+/** Relationship accepts both entities and values as target. */
+FLECS_API extern const ecs_entity_t EcsEntityValueTarget;
+
 /** Mark component as singleton. Singleton components may only be added to
  * themselves. */
 FLECS_API extern const ecs_entity_t EcsSingleton;

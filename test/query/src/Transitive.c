@@ -5519,23 +5519,6 @@ void Transitive_this_src_value_pair_w_id(void) {
     ecs_fini(world);
 }
 
-void Transitive_isa_this_src_value_pair(void) {
-    ecs_world_t *world = ecs_mini();
-
-    ecs_new(world);
-
-    ecs_query_t *q = ecs_query(world, {
-        .expr = "IsA($this, @0)"
-    });
-    test_assert(q != NULL);
-
-    ecs_iter_t it = ecs_query_iter(world, q);
-    test_bool(false, ecs_query_next(&it));
-
-    ecs_query_fini(q);
-    ecs_fini(world);
-}
-
 void Transitive_this_src_tgt_var_skip_value_pair(void) {
     ecs_world_t *world = ecs_mini();
 

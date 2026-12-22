@@ -1841,6 +1841,7 @@ void ComponentTraits_static_inherit_dont_fragment_owned(void);
 void ComponentTraits_static_inherit_dont_fragment_inherited(void);
 void ComponentTraits_on_instantiate_children_inherit(void);
 void ComponentTraits_on_instantiate_children_dont_inherit(void);
+void ComponentTraits_target_kind(void);
 
 bake_test_case Script_testcases[] = {
     {
@@ -9046,6 +9047,10 @@ bake_test_case ComponentTraits_testcases[] = {
     {
         "on_instantiate_children_dont_inherit",
         ComponentTraits_on_instantiate_children_dont_inherit
+    },
+    {
+        "target_kind",
+        ComponentTraits_target_kind
     }
 };
 
@@ -9229,7 +9234,7 @@ static bake_test_suite suites[] = {
         "ComponentTraits",
         NULL,
         NULL,
-        39,
+        40,
         ComponentTraits_testcases
     }
 };
