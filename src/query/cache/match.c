@@ -170,24 +170,31 @@ bool flecs_query_cache_match_next(
     ecs_table_t *table = it->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_query_cache_match_t *first = flecs_query_cache_add_table(cache, table);
-    ecs_query_cache_match_t *qm = first;
+    ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
+    ecs_query_cache_match_t *first = qt
+        ? flecs_query_cache_match_from_table(cache, qt)
+        : flecs_query_cache_add_table(cache, table);
+    ecs_assert(first != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_query_cache_match_t *qm = qt ? NULL : first;
 
     ecs_size_t elem_size = flecs_query_cache_elem_size(cache);
     ecs_allocator_t *a = &cache->query->world->allocator;
 
     do {
-        flecs_query_cache_match_set(cache, qm, it);
+        if (qm) {
+            flecs_query_cache_match_set(cache, qm, it);
 
-        if (!ecs_query_next(it)) {
-            return false;
+            if (!ecs_query_next(it)) {
+                return false;
+            }
+
+            if (it->table != table) {
+                return true;
+            }
         }
 
-        if (it->table != table) {
-            return true;
-        }
-
-        /* Another match for the same table (for wildcard queries) */
+        /* Another match for the same table (for wildcard queries). Queries that
+         * traverse can return results for other tables in between. */
 
         if (!first->wildcard_matches) {
             first->wildcard_matches = flecs_alloc_t(a, ecs_vec_t);
