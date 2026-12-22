@@ -214,6 +214,8 @@ Then to link with flecs, add the following to `CMakeLists.txt`:
 target_link_libraries(${PROJECT_NAME} flecs::flecs_static)
 ```
 
+See [Addons](#addons) for how to configure which addons Flecs is built with.
+
 ### Meson
 To build Flecs with meson, run the following commands in the repository root:
 
@@ -441,6 +443,8 @@ Addon         | Description                                      | Define       
 Parser                                                     | Parser utilities used by meta, script & query DSL | FLECS_PARSER       |
 [Query DSL](https://www.flecs.dev/flecs/FlecsQueryLanguage.html) | Query DSL parser                  | FLECS_QUERY_DSL     |
 [Script](/flecs/group__c__addons__script.html)             | DSL for scenes, assets and configuration         | FLECS_SCRIPT        |
+[Script Async](/flecs/group__c__addons__script__async.html) | Async/await support for scripts                  | FLECS_SCRIPT_ASYNC  |
+[Script Math](/flecs/group__c__addons__script__math.html)  | Math functions for scripts                       | FLECS_SCRIPT_MATH   |
 [Script Platform](/flecs/group__c__addons__script__platform.html) | Expose platform constants to scripts      | FLECS_SCRIPT_PLATFORM |
 Script Edit                                                | Look up and edit script source                  | FLECS_SCRIPT_EDIT   |
 [Script Input](/flecs/group__c__addons__script__input.html) | Mouse and keyboard events for scripts          | FLECS_SCRIPT_INPUT  |
@@ -454,6 +458,35 @@ Script Edit                                                | Look up and edit sc
 [OS API Impl](/flecs/group__c__addons__os__api__impl.html) | Default OS API implementation for Posix/Win32    | FLECS_OS_API_IMPL   |
 
 Addons automatically enable their dependencies. A blacklist define causes a build error when another enabled addon requires the blacklisted addon.
+
+With cmake, addons are configured with variables that have the same names as the defines:
+
+Variable                 | Effect                                                    |
+-------------------------|-----------------------------------------------------------|
+`FLECS_CUSTOM_BUILD=ON`  | Don't build all addons (default is `OFF`)                 |
+`FLECS_<ADDON>=ON`       | Build the addon                                           |
+`FLECS_<ADDON>=OFF`      | Exclude the addon (same as defining `FLECS_NO_<ADDON>`)   |
+`FLECS_<ADDON>` not set  | Use the default from `flecs.h`                            |
+
+For example:
+
+```bash
+# Only build the system addon and its dependencies
+cmake -S . -B cmake_build -DFLECS_CUSTOM_BUILD=ON -DFLECS_SYSTEM=ON
+
+# Build the default addons without REST, and with journaling
+cmake -S . -B cmake_build_journal -DFLECS_REST=OFF -DFLECS_JOURNAL=ON
+```
+
+A project that adds Flecs as a dependency can set the variables before `add_subdirectory` or `FetchContent_MakeAvailable`:
+
+```cmake
+set(FLECS_CUSTOM_BUILD ON)
+set(FLECS_SYSTEM ON)
+add_subdirectory(external/flecs)
+```
+
+Targets that link with Flecs automatically get the same addon defines.
 
 The following example shows how to build Flecs without any addons using bake. Run the command from the repository root:
 

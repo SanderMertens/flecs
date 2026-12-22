@@ -8,6 +8,35 @@ option(FLECS_SHARED "Build shared flecs lib" ON)
 option(FLECS_PIC "Compile static flecs lib with position independent code (PIC)" ON)
 option(FLECS_TESTS "Build flecs tests" OFF)
 
+# Variables are only added to the cache when not defined, so that values set by a
+# parent project aren't discarded.
+if(NOT DEFINED FLECS_CUSTOM_BUILD)
+    option(FLECS_CUSTOM_BUILD "Only build addons that are explicitly enabled" OFF)
+endif()
+
+set(FLECS_ADDON_DEFINES "")
+if(FLECS_CUSTOM_BUILD)
+    list(APPEND FLECS_ADDON_DEFINES FLECS_CUSTOM_BUILD)
+endif()
+
+# Defaults and dependencies of addons are handled by the flecs headers
+foreach(ADDON
+        ALERTS APP CACHED_QUERIES CONSTRAINT_TRAITS CPP DOC ENTITY_RANGES FRAME
+        HTTP JOURNAL JSON LOG META METRICS MODULE MULTI_WORLD OS_API_IMPL PARSER
+        PIPELINE PREFAB QUERY_DSL QUERY_PLANS REST SCRIPT SCRIPT_ASYNC
+        SCRIPT_EDIT SCRIPT_INPUT SCRIPT_MATH SCRIPT_PLATFORM SCRIPT_SHELL STATS
+        SYSTEM TIMER UNITS)
+    if(NOT DEFINED FLECS_${ADDON})
+        set(FLECS_${ADDON} "" CACHE STRING "Build ${ADDON} addon (ON, OFF or empty for default)")
+    endif()
+    if(FLECS_${ADDON})
+        # Empty value, to match the defines in flecs.h
+        list(APPEND FLECS_ADDON_DEFINES FLECS_${ADDON}=)
+    elseif(NOT "${FLECS_${ADDON}}" STREQUAL "")
+        list(APPEND FLECS_ADDON_DEFINES FLECS_NO_${ADDON})
+    endif()
+endforeach()
+
 include(cmake/target_default_compile_warnings.cmake)
 include(cmake/target_default_compile_options.cmake)
 
@@ -42,6 +71,7 @@ macro(add_flecs_target TARGET CONFIG)
 
     target_default_compile_options_c(${TARGET})
     target_default_compile_warnings_c(${TARGET})
+    target_compile_definitions(${TARGET} PUBLIC ${FLECS_ADDON_DEFINES})
     if(WIN32)
         target_link_libraries(${TARGET} wsock32 ws2_32 dbghelp)
     endif()
