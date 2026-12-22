@@ -3029,7 +3029,7 @@ void Include_include_waits_for_component_on_entity(void) {
     ecs_fini(world);
 }
 
-static ecs_strbuf_t include_log_errors = ECS_STRBUF_INIT;
+static ecs_strbuf_t include_log_errors = {0};
 
 static void include_log_errors_callback(
     int32_t level,
