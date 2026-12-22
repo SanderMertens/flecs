@@ -3322,7 +3322,8 @@
                 "instantiate_children_dont_inherit_prefab_variant",
                 "instantiate_children_change_policy",
                 "add_override_after_base_remove",
-                "instantiate_child_id_w_deleted_slot"
+                "instantiate_child_id_w_deleted_slot",
+                "add_prefab_to_parent_w_children_in_multiple_tables"
             ]
         }, {
             "id": "World",

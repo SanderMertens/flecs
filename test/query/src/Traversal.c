@@ -14449,3 +14449,36 @@ void Traversal_up_childof_from_multiple_stages(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Traversal_cached_wildcard_self_up_multiple_targets_w_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, TgtA);
+    ecs_add_pair(world, e, Rel, TgtB);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, e);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Rel(self|up,*)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    int32_t e_count = 0, child_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e) e_count ++;
+            if (it.entities[i] == child) child_count ++;
+        }
+    }
+    test_int(e_count, 2);
+    test_int(child_count, 1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

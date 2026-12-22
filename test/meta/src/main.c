@@ -1044,6 +1044,8 @@ void DeserializeFromJson_world_from_json_struct_on_component_in_use(void);
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
 void DeserializeFromJson_entity_struct_member_type_not_alive(void);
 void DeserializeFromJson_entity_opaque_as_type_not_alive(void);
+void DeserializeFromJson_entity_component_w_on_replace_hook(void);
+void DeserializeFromJson_entity_vector_type_kind_w_invalid_element_type(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5941,6 +5943,14 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_opaque_as_type_not_alive",
         DeserializeFromJson_entity_opaque_as_type_not_alive
+    },
+    {
+        "entity_component_w_on_replace_hook",
+        DeserializeFromJson_entity_component_w_on_replace_hook
+    },
+    {
+        "entity_vector_type_kind_w_invalid_element_type",
+        DeserializeFromJson_entity_vector_type_kind_w_invalid_element_type
     }
 };
 
@@ -9227,7 +9237,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        270,
+        272,
         DeserializeFromJson_testcases
     },
     {

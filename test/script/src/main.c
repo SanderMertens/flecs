@@ -949,6 +949,7 @@ void Eval_struct_member_of_type_that_contains_struct(void);
 void Eval_export_const_named_as_builtin_any_entity(void);
 void Eval_vector_named_as_builtin_variable_entity(void);
 void Eval_target_kind_trait(void);
+void Eval_instantiate_prefab_w_symmetric_child(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9284,6 +9285,10 @@ bake_test_case Eval_testcases[] = {
     {
         "target_kind_trait",
         Eval_target_kind_trait
+    },
+    {
+        "instantiate_prefab_w_symmetric_child",
+        Eval_instantiate_prefab_w_symmetric_child
     }
 };
 
@@ -27433,7 +27438,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        939,
+        940,
         Eval_testcases,
         1,
         Eval_params

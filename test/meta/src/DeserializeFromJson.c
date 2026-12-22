@@ -9952,3 +9952,51 @@ void DeserializeFromJson_entity_opaque_as_type_not_alive(void) {
 
     ecs_fini(world);
 }
+
+static void DeserializeFromJson_Position_on_replace(ecs_iter_t *it) {
+    (void)it;
+}
+
+void DeserializeFromJson_entity_component_w_on_replace_hook(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_i32_t) },
+            { "y", ecs_id(ecs_i32_t) }
+        }
+    });
+
+    ecs_set_hooks(world, Position, {
+        .on_replace = DeserializeFromJson_Position_on_replace
+    });
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"Position\":{\"x\":10, \"y\":20}}}", NULL) != NULL);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_vector_type_kind_w_invalid_element_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.core.Component\":{\"size\":16, \"alignment\":8}, "
+        "\"flecs.meta.vector\":{\"type\":\"flecs.nope\"}, "
+        "\"flecs.meta.type\":{\"kind\":\"VectorType\"}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}

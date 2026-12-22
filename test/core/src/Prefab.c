@@ -7504,3 +7504,68 @@ void Prefab_instantiate_child_id_w_deleted_slot(void) {
 
     ecs_fini(world);
 }
+
+static
+void* poison_malloc(ecs_size_t size) {
+    int64_t *ptr = malloc(16 + (size_t)size);
+    ptr[0] = size;
+    return &ptr[2];
+}
+
+static
+void* poison_calloc(ecs_size_t size) {
+    void *ptr = poison_malloc(size);
+    memset(ptr, 0, (size_t)size);
+    return ptr;
+}
+
+static
+void poison_free(void *ptr) {
+    if (!ptr) {
+        return;
+    }
+    int64_t *hdr = &((int64_t*)ptr)[-2];
+    /* Poison before releasing, so use after free is detected */
+    memset(ptr, 0xFF, (size_t)hdr[0]);
+    free(hdr);
+}
+
+static
+void* poison_realloc(void *ptr, ecs_size_t size) {
+    void *result = poison_malloc(size);
+    if (ptr) {
+        int64_t old_size = ((int64_t*)ptr)[-2];
+        memcpy(result, ptr, (size_t)(old_size < size ? old_size : size));
+        poison_free(ptr);
+    }
+    return result;
+}
+
+void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void) {
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.malloc_ = poison_malloc;
+    os_api.calloc_ = poison_calloc;
+    os_api.realloc_ = poison_realloc;
+    os_api.free_ = poison_free;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p = ecs_new(world);
+    ecs_entity_t children[4096];
+    for (int i = 0; i < 4096; i ++) {
+        children[i] = ecs_new_w_id(world, ecs_new(world));
+        ecs_add_pair(world, children[i], EcsChildOf, p);
+    }
+
+    ecs_add_id(world, p, EcsPrefab);
+
+    for (int i = 0; i < 4096; i ++) {
+        test_assert(ecs_has_id(world, children[i], EcsPrefab));
+    }
+
+    ecs_fini(world);
+
+    ecs_os_set_api_defaults();
+}

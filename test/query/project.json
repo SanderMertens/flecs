@@ -1198,7 +1198,8 @@
                 "pair_tgt_var_skip_value_pair_written_this",
                 "this_first_in_0_src_term_before_this_src",
                 "wildcard_entity_src",
-                "self_ref_src_wildcard_pair"
+                "self_ref_src_wildcard_pair",
+                "not_childof_dollar_var_target"
             ]
         }, {
             "id": "Operators",
@@ -1893,7 +1894,8 @@
                 "this_written_up_cycle_w_match",
                 "up_trav_and_isa_same_table",
                 "up_pair_tgt_var_skip_value_pair",
-                "up_childof_from_multiple_stages"
+                "up_childof_from_multiple_stages",
+                "cached_wildcard_self_up_multiple_targets_w_child"
             ]
         }, {
             "id": "Cascade",
@@ -2219,7 +2221,8 @@
                 "tag_field_not_written",
                 "query_changed_no_matches_wo_detect_changes",
                 "write_to_tag_w_component_does_not_change_other_query",
-                "write_to_wildcard_w_tag_does_not_change_other_query"
+                "write_to_wildcard_w_tag_does_not_change_other_query",
+                "cached_detect_changes_any_pair"
             ]
         }, {
             "id": "GroupBy",
