@@ -652,7 +652,13 @@
                 "put_component_copy_ctor_illegal",
                 "put_component_script",
                 "put_component_ctor_illegal",
-                "set_twice_releases_server"
+                "set_twice_releases_server",
+                "command_async_sync_request",
+                "command_async_resolve",
+                "command_async_timeout",
+                "command_async_cancel_on_disconnect",
+                "command_async_concurrent_sessions",
+                "command_async_server_fini"
             ]
         }, {
             "id": "Metrics",

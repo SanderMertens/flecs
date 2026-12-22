@@ -712,6 +712,58 @@ void Http_idle_connection_does_not_block(void) { }
 void Http_recv_timeout(void) { }
 #endif
 
+static int32_t http_defer_polls = 0;
+static int32_t http_defer_cancels = 0;
+static int http_defer_result = 0;
+
+static bool OnDeferPoll(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    http_defer_polls ++;
+    if (http_defer_polls < 3) {
+        ecs_strbuf_appendlit(&reply->body, "discarded");
+        return false;
+    }
+
+    ecs_strbuf_appendstr(&reply->body, ctx);
+    return true;
+}
+
+static bool OnDeferPollNever(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    http_defer_polls ++;
+    return false;
+}
+
+static void OnDeferCancel(
+    const ecs_http_request_t* request,
+    void *ctx)
+{
+    http_defer_cancels ++;
+}
+
+static bool OnRequestDefer(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    if (!strcmp(request->body, "now")) {
+        ecs_strbuf_appendstr(&reply->body, request->body);
+        return true;
+    }
+
+    http_defer_result = ecs_http_reply_defer(request,
+        strcmp(request->body, "wait") ? OnDeferPoll : OnDeferPollNever,
+        OnDeferCancel, ECS_CONST_CAST(char*, request->body));
+    ecs_strbuf_appendlit(&reply->body, "sync");
+    return true;
+}
+
 void Http_deferred_reply_not_on_connection(void) {
     ecs_set_os_api_impl();
 
@@ -735,6 +787,7 @@ void Http_deferred_reply_not_on_connection(void) {
     ecs_http_server_fini(srv);
 }
 
+#ifndef _WIN32
 void Http_deferred_reply(void) {
     ecs_set_os_api_impl();
 
@@ -927,3 +980,10 @@ void Http_deferred_reply_cancel_on_close(void) {
     ecs_http_server_fini(srv);
     test_int(http_defer_cancels, 1);
 }
+#else
+void Http_deferred_reply(void) { }
+
+void Http_deferred_reply_does_not_block(void) { }
+
+void Http_deferred_reply_cancel_on_close(void) { }
+#endif

@@ -603,6 +603,12 @@ void Rest_put_component_copy_ctor_illegal(void);
 void Rest_put_component_script(void);
 void Rest_put_component_ctor_illegal(void);
 void Rest_set_twice_releases_server(void);
+void Rest_command_async_sync_request(void);
+void Rest_command_async_resolve(void);
+void Rest_command_async_timeout(void);
+void Rest_command_async_cancel_on_disconnect(void);
+void Rest_command_async_concurrent_sessions(void);
+void Rest_command_async_server_fini(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2929,6 +2935,30 @@ bake_test_case Rest_testcases[] = {
     {
         "set_twice_releases_server",
         Rest_set_twice_releases_server
+    },
+    {
+        "command_async_sync_request",
+        Rest_command_async_sync_request
+    },
+    {
+        "command_async_resolve",
+        Rest_command_async_resolve
+    },
+    {
+        "command_async_timeout",
+        Rest_command_async_timeout
+    },
+    {
+        "command_async_cancel_on_disconnect",
+        Rest_command_async_cancel_on_disconnect
+    },
+    {
+        "command_async_concurrent_sessions",
+        Rest_command_async_concurrent_sessions
+    },
+    {
+        "command_async_server_fini",
+        Rest_command_async_server_fini
     }
 };
 
@@ -3389,7 +3419,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        79,
+        85,
         Rest_testcases
     },
     {
