@@ -9370,3 +9370,71 @@ void Cached_wildcard_up_w_wildcard_pair(void) {
 
     ecs_fini(world);
 }
+
+void Cached_or_flag_cache_init_error(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, or|Position",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q == NULL);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    ecs_add(world, e, Position);
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
+
+void Cached_cache_query_init_error_fini(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "auto_override|$s.F",
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryMatchPrefab | EcsQueryMatchDisabled |
+            EcsQueryMatchEmptyTables
+    });
+    test_assert(q == NULL);
+
+    ecs_fini(world);
+}
+
+void Cached_cache_wildcard_up_then_wildcard_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "*(up), (Foo, *)",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Cached_cache_or_chain_id_flag_vars(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "auto_override|$x || auto_override|$y",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) { }
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

@@ -207,7 +207,8 @@
                 "target_kind_value_w_variable",
                 "target_kind_entity_value_w_entity",
                 "target_kind_entity_value_w_value",
-                "target_kind_lookup_target"
+                "target_kind_lookup_target",
+                "target_trait_as_component_cached"
             ]
         }, {
             "id": "Parser",
@@ -534,19 +535,7 @@
                 "3",
                 "4",
                 "5",
-                "6",
-                "order_by_up_non_fragmenting_parent",
-                "or_flag_cache_init_error",
-                "query_entity_as_own_term",
-                "target_trait_as_component_cached",
-                "cache_query_init_error_fini",
-                "self_ref_src_wildcard_pair",
-                "or_chain_multiple_match_predicates",
-                "or_inherited_component_dont_fragment_pair",
-                "or_chain_this_as_id_then_this_term",
-                "cache_wildcard_up_then_wildcard_pair",
-                "or_chain_var_then_not_up_field",
-                "cache_or_chain_id_flag_vars"
+                "6"
             ]
         }, {
             "id": "Basic",
@@ -813,7 +802,8 @@
                 "recycled_component_id",
                 "update_query_replaces_existing",
                 "this_value_pair_w_0_value",
-                "dont_keep_alive_eq_deleted_entity"
+                "dont_keep_alive_eq_deleted_entity",
+                "query_entity_as_own_term"
             ]
         }, {
             "id": "Combinations",
@@ -1207,7 +1197,8 @@
                 "pair_tgt_var_skip_value_pair",
                 "pair_tgt_var_skip_value_pair_written_this",
                 "this_first_in_0_src_term_before_this_src",
-                "wildcard_entity_src"
+                "wildcard_entity_src",
+                "self_ref_src_wildcard_pair"
             ]
         }, {
             "id": "Operators",
@@ -1393,7 +1384,11 @@
                 "or_inherited_and_self_column",
                 "or_this_as_first_then_this_src",
                 "or_same_pair_w_different_vars",
-                "or_2_wildcards"
+                "or_2_wildcards",
+                "or_chain_multiple_match_predicates",
+                "or_inherited_component_dont_fragment_pair",
+                "or_chain_this_as_id_then_this_term",
+                "or_chain_var_then_not_up_field"
             ]
         }, {
             "id": "Transitive",
@@ -2133,7 +2128,11 @@
                 "toggle_term_table_delete",
                 "not_only_cached_match_new_table",
                 "not_only_cached_unmatch_deleted_table",
-                "wildcard_up_w_wildcard_pair"
+                "wildcard_up_w_wildcard_pair",
+                "or_flag_cache_init_error",
+                "cache_query_init_error_fini",
+                "cache_wildcard_up_then_wildcard_pair",
+                "cache_or_chain_id_flag_vars"
             ]
         }, {
             "id": "ChangeDetection",
@@ -3189,7 +3188,8 @@
                 "sort_w_or_term_before_order_by_term",
                 "sort_after_set_shared_component",
                 "sort_w_scope_term",
-                "order_by_or_term"
+                "order_by_or_term",
+                "order_by_up_non_fragmenting_parent"
             ]
         }, {
             "id": "OrderByEntireTable",

@@ -203,6 +203,7 @@ void Validator_target_kind_value_w_variable(void);
 void Validator_target_kind_entity_value_w_entity(void);
 void Validator_target_kind_entity_value_w_value(void);
 void Validator_target_kind_lookup_target(void);
+void Validator_target_trait_as_component_cached(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -523,18 +524,6 @@ void Fuzzing_3(void);
 void Fuzzing_4(void);
 void Fuzzing_5(void);
 void Fuzzing_6(void);
-void Fuzzing_order_by_up_non_fragmenting_parent(void);
-void Fuzzing_or_flag_cache_init_error(void);
-void Fuzzing_query_entity_as_own_term(void);
-void Fuzzing_target_trait_as_component_cached(void);
-void Fuzzing_cache_query_init_error_fini(void);
-void Fuzzing_self_ref_src_wildcard_pair(void);
-void Fuzzing_or_chain_multiple_match_predicates(void);
-void Fuzzing_or_inherited_component_dont_fragment_pair(void);
-void Fuzzing_or_chain_this_as_id_then_this_term(void);
-void Fuzzing_cache_wildcard_up_then_wildcard_pair(void);
-void Fuzzing_or_chain_var_then_not_up_field(void);
-void Fuzzing_cache_or_chain_id_flag_vars(void);
 
 // Testsuite 'Basic'
 void Basic_setup(void);
@@ -797,6 +786,7 @@ void Basic_recycled_component_id(void);
 void Basic_update_query_replaces_existing(void);
 void Basic_this_value_pair_w_0_value(void);
 void Basic_dont_keep_alive_eq_deleted_entity(void);
+void Basic_query_entity_as_own_term(void);
 
 // Testsuite 'Combinations'
 void Combinations_setup(void);
@@ -1178,6 +1168,7 @@ void Variables_pair_tgt_var_skip_value_pair(void);
 void Variables_pair_tgt_var_skip_value_pair_written_this(void);
 void Variables_this_first_in_0_src_term_before_this_src(void);
 void Variables_wildcard_entity_src(void);
+void Variables_self_ref_src_wildcard_pair(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -1359,6 +1350,10 @@ void Operators_or_inherited_and_self_column(void);
 void Operators_or_this_as_first_then_this_src(void);
 void Operators_or_same_pair_w_different_vars(void);
 void Operators_or_2_wildcards(void);
+void Operators_or_chain_multiple_match_predicates(void);
+void Operators_or_inherited_component_dont_fragment_pair(void);
+void Operators_or_chain_this_as_id_then_this_term(void);
+void Operators_or_chain_var_then_not_up_field(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -2072,6 +2067,10 @@ void Cached_toggle_term_table_delete(void);
 void Cached_not_only_cached_match_new_table(void);
 void Cached_not_only_cached_unmatch_deleted_table(void);
 void Cached_wildcard_up_w_wildcard_pair(void);
+void Cached_or_flag_cache_init_error(void);
+void Cached_cache_query_init_error_fini(void);
+void Cached_cache_wildcard_up_then_wildcard_pair(void);
+void Cached_cache_or_chain_id_flag_vars(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -3097,6 +3096,7 @@ void OrderBy_sort_w_or_term_before_order_by_term(void);
 void OrderBy_sort_after_set_shared_component(void);
 void OrderBy_sort_w_scope_term(void);
 void OrderBy_order_by_or_term(void);
+void OrderBy_order_by_up_non_fragmenting_parent(void);
 
 // Testsuite 'OrderByEntireTable'
 void OrderByEntireTable_sort_by_component(void);
@@ -3972,6 +3972,10 @@ bake_test_case Validator_testcases[] = {
     {
         "target_kind_lookup_target",
         Validator_target_kind_lookup_target
+    },
+    {
+        "target_trait_as_component_cached",
+        Validator_target_trait_as_component_cached
     }
 };
 
@@ -5238,54 +5242,6 @@ bake_test_case Fuzzing_testcases[] = {
     {
         "6",
         Fuzzing_6
-    },
-    {
-        "order_by_up_non_fragmenting_parent",
-        Fuzzing_order_by_up_non_fragmenting_parent
-    },
-    {
-        "or_flag_cache_init_error",
-        Fuzzing_or_flag_cache_init_error
-    },
-    {
-        "query_entity_as_own_term",
-        Fuzzing_query_entity_as_own_term
-    },
-    {
-        "target_trait_as_component_cached",
-        Fuzzing_target_trait_as_component_cached
-    },
-    {
-        "cache_query_init_error_fini",
-        Fuzzing_cache_query_init_error_fini
-    },
-    {
-        "self_ref_src_wildcard_pair",
-        Fuzzing_self_ref_src_wildcard_pair
-    },
-    {
-        "or_chain_multiple_match_predicates",
-        Fuzzing_or_chain_multiple_match_predicates
-    },
-    {
-        "or_inherited_component_dont_fragment_pair",
-        Fuzzing_or_inherited_component_dont_fragment_pair
-    },
-    {
-        "or_chain_this_as_id_then_this_term",
-        Fuzzing_or_chain_this_as_id_then_this_term
-    },
-    {
-        "cache_wildcard_up_then_wildcard_pair",
-        Fuzzing_cache_wildcard_up_then_wildcard_pair
-    },
-    {
-        "or_chain_var_then_not_up_field",
-        Fuzzing_or_chain_var_then_not_up_field
-    },
-    {
-        "cache_or_chain_id_flag_vars",
-        Fuzzing_cache_or_chain_id_flag_vars
     }
 };
 
@@ -6325,6 +6281,10 @@ bake_test_case Basic_testcases[] = {
     {
         "dont_keep_alive_eq_deleted_entity",
         Basic_dont_keep_alive_eq_deleted_entity
+    },
+    {
+        "query_entity_as_own_term",
+        Basic_query_entity_as_own_term
     }
 };
 
@@ -7826,6 +7786,10 @@ bake_test_case Variables_testcases[] = {
     {
         "wildcard_entity_src",
         Variables_wildcard_entity_src
+    },
+    {
+        "self_ref_src_wildcard_pair",
+        Variables_self_ref_src_wildcard_pair
     }
 };
 
@@ -8541,6 +8505,22 @@ bake_test_case Operators_testcases[] = {
     {
         "or_2_wildcards",
         Operators_or_2_wildcards
+    },
+    {
+        "or_chain_multiple_match_predicates",
+        Operators_or_chain_multiple_match_predicates
+    },
+    {
+        "or_inherited_component_dont_fragment_pair",
+        Operators_or_inherited_component_dont_fragment_pair
+    },
+    {
+        "or_chain_this_as_id_then_this_term",
+        Operators_or_chain_this_as_id_then_this_term
+    },
+    {
+        "or_chain_var_then_not_up_field",
+        Operators_or_chain_var_then_not_up_field
     }
 };
 
@@ -11342,6 +11322,22 @@ bake_test_case Cached_testcases[] = {
     {
         "wildcard_up_w_wildcard_pair",
         Cached_wildcard_up_w_wildcard_pair
+    },
+    {
+        "or_flag_cache_init_error",
+        Cached_or_flag_cache_init_error
+    },
+    {
+        "cache_query_init_error_fini",
+        Cached_cache_query_init_error_fini
+    },
+    {
+        "cache_wildcard_up_then_wildcard_pair",
+        Cached_cache_wildcard_up_then_wildcard_pair
+    },
+    {
+        "cache_or_chain_id_flag_vars",
+        Cached_cache_or_chain_id_flag_vars
     }
 };
 
@@ -15382,6 +15378,10 @@ bake_test_case OrderBy_testcases[] = {
     {
         "order_by_or_term",
         OrderBy_order_by_or_term
+    },
+    {
+        "order_by_up_non_fragmenting_parent",
+        OrderBy_order_by_up_non_fragmenting_parent
     }
 };
 
@@ -15841,7 +15841,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        194,
+        195,
         Validator_testcases
     },
     {
@@ -15855,7 +15855,7 @@ static bake_test_suite suites[] = {
         "Fuzzing",
         Fuzzing_setup,
         NULL,
-        18,
+        6,
         Fuzzing_testcases,
         1,
         Fuzzing_params
@@ -15864,7 +15864,7 @@ static bake_test_suite suites[] = {
         "Basic",
         Basic_setup,
         NULL,
-        259,
+        260,
         Basic_testcases,
         1,
         Basic_params
@@ -15889,7 +15889,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        249,
+        250,
         Variables_testcases,
         1,
         Variables_params
@@ -15898,7 +15898,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        178,
+        182,
         Operators_testcases,
         1,
         Operators_params
@@ -15957,7 +15957,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        187,
+        191,
         Cached_testcases
     },
     {
@@ -16023,7 +16023,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        50,
+        51,
         OrderBy_testcases
     },
     {
