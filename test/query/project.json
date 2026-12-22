@@ -3170,6 +3170,7 @@
                 "sort_shared_component",
                 "sort_shared_component_childof",
                 "sort_shared_component_non_fragmenting_parent",
+                "sort_shared_component_non_fragmenting_parents_same_table",
                 "sort_w_tags_only",
                 "sort_childof_marked",
                 "sort_isa_marked",

@@ -3077,6 +3077,7 @@ void OrderBy_sort_1000_entities_add_type_after_sort(void);
 void OrderBy_sort_shared_component(void);
 void OrderBy_sort_shared_component_childof(void);
 void OrderBy_sort_shared_component_non_fragmenting_parent(void);
+void OrderBy_sort_shared_component_non_fragmenting_parents_same_table(void);
 void OrderBy_sort_w_tags_only(void);
 void OrderBy_sort_childof_marked(void);
 void OrderBy_sort_isa_marked(void);
@@ -15307,6 +15308,10 @@ bake_test_case OrderBy_testcases[] = {
         OrderBy_sort_shared_component_non_fragmenting_parent
     },
     {
+        "sort_shared_component_non_fragmenting_parents_same_table",
+        OrderBy_sort_shared_component_non_fragmenting_parents_same_table
+    },
+    {
         "sort_w_tags_only",
         OrderBy_sort_w_tags_only
     },
@@ -16038,7 +16043,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        51,
+        52,
         OrderBy_testcases
     },
     {
