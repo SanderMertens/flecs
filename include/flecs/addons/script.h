@@ -641,6 +641,32 @@ ecs_entity_t ecs_script_entity_owner(
     const ecs_world_t *world,
     ecs_entity_t entity);
 
+/** Resolve an identifier the way a script resolves it.
+ *
+ * @param script The script.
+ * @param scope The entity in whose scope the identifier is written, or 0.
+ * @param name The identifier.
+ * @return The entity, or 0 if the identifier does not resolve.
+ */
+FLECS_API
+ecs_entity_t ecs_script_lookup(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
+    const char *name);
+
+/** Get the shortest identifier that resolves to an id in a script.
+ *
+ * @param script The script.
+ * @param scope The entity in whose scope the identifier is written, or 0.
+ * @param id The id.
+ * @return The identifier, or NULL. Must be freed with ecs_os_free().
+ */
+FLECS_API
+char* ecs_script_id_str(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
+    ecs_id_t id);
+
 /** Set of pending edits for a script.
  * See ecs_script_edits_new().
  */

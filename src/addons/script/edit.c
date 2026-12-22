@@ -749,6 +749,58 @@ static void flecs_script_edit_using_scopes(
     }
 }
 
+ecs_entity_t ecs_script_lookup(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
+    const char *name)
+{
+    ecs_vec_t scopes;
+    ecs_vec_init_t(NULL, &scopes, ecs_entity_t, 0);
+    flecs_script_edit_using_scopes(flecs_script_impl(ECS_CONST_CAST(ecs_script_t*, script)), &scopes);
+    ecs_entity_t result = flecs_script_lookup_path(
+        script->world, scope, &scopes, name);
+    ecs_vec_fini_t(NULL, &scopes, ecs_entity_t);
+    return result;
+}
+
+char* ecs_script_id_str(
+    const ecs_script_t *script,
+    ecs_entity_t scope,
+    ecs_id_t id)
+{
+    ecs_world_t *world = script->world;
+    if (ECS_IS_PAIR(id)) {
+        char *a = ecs_script_id_str(script, scope, ecs_pair_first(world, id));
+        char *b = ecs_script_id_str(script, scope, ecs_pair_second(world, id));
+        char *result = a && b ? flecs_asprintf("(%s, %s)", a, b) : NULL;
+        ecs_os_free(a);
+        ecs_os_free(b);
+        return result;
+    }
+
+    if (id & ECS_ID_FLAGS_MASK) {
+        return NULL;
+    }
+
+    char *path = ecs_get_path(world, id);
+    if (!path) {
+        return NULL;
+    }
+
+    const char *best = path;
+    for (const char *ptr = path; *ptr; ptr ++) {
+        if (*ptr == '.' && ecs_script_lookup(script, scope, ptr + 1) == id) {
+            best = ptr + 1;
+        }
+    }
+    if (best != path) {
+        char *result = ecs_os_strdup(best);
+        ecs_os_free(path);
+        return result;
+    }
+    return path;
+}
+
 static ecs_entity_t flecs_script_edit_lookup(
     ecs_world_t *world,
     const ecs_vec_t *scopes,
