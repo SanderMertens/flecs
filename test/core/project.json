@@ -2930,7 +2930,8 @@
                 "multi_observer_event_id_past_int32_max",
                 "on_remove_other_table_on_delete",
                 "on_remove_other_table_on_delete_with",
-                "on_remove_other_table_on_delete_w_parent"
+                "on_remove_other_table_on_delete_w_parent",
+                "wildcard_observer_w_dont_keep_alive_delete_relationship"
             ]
         }, {
             "id": "ObserverOnSet",

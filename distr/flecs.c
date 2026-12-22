@@ -17328,7 +17328,6 @@ static bool flecs_observer_init_trivial(
     ecs_flags32_t *flags)
 {
     if (desc->expr || desc->order_by_callback || desc->group_by_callback ||
-        (desc->flags & EcsQueryDontKeepAlive) ||
         !ecs_term_is_initialized(&desc->terms[0]) ||
         ecs_term_is_initialized(&desc->terms[1]))
     {
@@ -17388,7 +17387,9 @@ static bool flecs_observer_init_trivial(
     if (prefab) {
         *flags |= EcsQueryMatchPrefab;
     }
-    flecs_component_lock(world, term->id);
+    if (!(desc->flags & EcsQueryDontKeepAlive)) {
+        flecs_component_lock(world, term->id);
+    }
     return true;
 }
 
@@ -17478,7 +17479,8 @@ ecs_observer_t* flecs_observer_init(
     o->entity = entity;
     impl->term_index = desc->term_index_;
     impl->flags |= desc->flags_ | 
-        (query_flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled));
+        (query_flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled|
+            EcsQueryDontKeepAlive));
 
     ecs_check(!(desc->yield_existing && 
         (desc->flags_ & (EcsObserverYieldOnCreate|EcsObserverYieldOnDelete))), 
@@ -17720,7 +17722,7 @@ void flecs_observer_fini(
     /* Cleanup queries */
     if (o->query) {
         ecs_query_fini(o->query);
-    } else if (impl->register_id) {
+    } else if (impl->register_id && !(impl->flags & EcsQueryDontKeepAlive)) {
         flecs_component_unlock(world, impl->register_id);
     }
 
@@ -47415,6 +47417,7 @@ static void flecs_register_symmetric(ecs_iter_t *it) {
         ecs_observer(world, {
             .entity = ecs_entity(world, { .parent = r }),
             .query.terms[0] = { .id = ecs_pair(r, EcsWildcard) },
+            .query.flags = EcsQueryDontKeepAlive,
             .callback = flecs_on_symmetric_add_remove,
             .events = {EcsOnAdd, EcsOnRemove}
         });
