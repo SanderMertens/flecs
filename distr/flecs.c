@@ -138748,6 +138748,14 @@ int flecs_script_eval_template(
             goto error;
         }
 
+        if (!ecs_has_pair(v->world, template_entity, EcsWith, EcsWildcard) &&
+            ecs_id_in_use(v->world, template_entity))
+        {
+            flecs_script_eval_error(v, node, "cannot add mut to template '%s': "
+                "template is in use", node->name);
+            goto error;
+        }
+
         ecs_add_pair(v->world, template_entity, EcsWith, template->muts.type);
     }
 
