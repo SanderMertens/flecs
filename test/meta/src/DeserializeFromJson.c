@@ -9936,3 +9936,19 @@ void DeserializeFromJson_entity_struct_member_type_not_alive(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_opaque_as_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    test_assert(!ecs_is_alive(world, 8400));
+
+    ecs_log_set_level(-4);
+    ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.meta.opaque\":{\"as_type\":8400}}}", NULL);
+    ecs_log_set_level(-1);
+
+    test_assert(!ecs_has(world, e, EcsType));
+
+    ecs_fini(world);
+}

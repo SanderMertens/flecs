@@ -1043,6 +1043,7 @@ void DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_eleme
 void DeserializeFromJson_world_from_json_struct_on_component_in_use(void);
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
 void DeserializeFromJson_entity_struct_member_type_not_alive(void);
+void DeserializeFromJson_entity_opaque_as_type_not_alive(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -1576,6 +1577,7 @@ void OpaqueTypes_remove_struct_used_as_opaque_type(void);
 void OpaqueTypes_delete_struct_used_as_opaque_type(void);
 void OpaqueTypes_push_struct_elem_without_ensure_element(void);
 void OpaqueTypes_reset_opaque_as_type_to_invalid(void);
+void OpaqueTypes_opaque_as_type_not_alive(void);
 
 // Testsuite 'StructInheritance'
 void StructInheritance_base_1_derived_1(void);
@@ -5935,6 +5937,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_struct_member_type_not_alive",
         DeserializeFromJson_entity_struct_member_type_not_alive
+    },
+    {
+        "entity_opaque_as_type_not_alive",
+        DeserializeFromJson_entity_opaque_as_type_not_alive
     }
 };
 
@@ -8027,6 +8033,10 @@ bake_test_case OpaqueTypes_testcases[] = {
     {
         "reset_opaque_as_type_to_invalid",
         OpaqueTypes_reset_opaque_as_type_to_invalid
+    },
+    {
+        "opaque_as_type_not_alive",
+        OpaqueTypes_opaque_as_type_not_alive
     }
 };
 
@@ -9217,7 +9227,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        269,
+        270,
         DeserializeFromJson_testcases
     },
     {
@@ -9273,7 +9283,7 @@ static bake_test_suite suites[] = {
         "OpaqueTypes",
         NULL,
         NULL,
-        37,
+        38,
         OpaqueTypes_testcases
     },
     {
