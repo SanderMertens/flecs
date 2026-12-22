@@ -933,6 +933,7 @@
                 "entity_from_json_pair_target_trav_flag",
                 "entity_from_json_member_wo_value",
                 "entity_from_json_partially_parsed_component",
+                "entity_from_json_partially_parsed_component_on_set",
                 "entity_from_json_component_change_size_in_use_partially_parsed"
             ]
         }]
