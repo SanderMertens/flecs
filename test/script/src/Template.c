@@ -11224,3 +11224,14 @@ void Template_redefine_template_of_managed_script_from_unmanaged_script(void) {
 
     ecs_fini(world);
 }
+
+void Template_template_inherits_queried_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr = "template v: enum {}";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

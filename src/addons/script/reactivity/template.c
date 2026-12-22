@@ -1744,6 +1744,15 @@ static int flecs_script_template_inherit_members(
     ecs_world_t *world = v->world;
     ecs_allocator_t *a = &v->base.script->allocator;
     ecs_script_template_vars_t *vars = mut ? &template->muts : &template->props;
+    ecs_id_t isa = ecs_isa(mut ? base_template->muts.type : node->eval_base);
+
+    if (flecs_script_invalid(v, node,
+        flecs_validate_add(world, vars->type, isa)))
+    {
+        return -1;
+    }
+
+    ecs_add_id(world, vars->type, isa);
 
     if (!ecs_has(world, vars->type, EcsStruct) &&
         !ecs_struct_init(world, &(ecs_struct_desc_t){
@@ -1837,27 +1846,18 @@ static int flecs_script_template_inherit(
 
     ecs_script_template_t *base_template = flecs_script_template_get(
         world, base);
-    bool has_members = ecs_has(world, base, EcsStruct);
-    if (!has_members && !base_template) {
+    if (!base_template && !ecs_has(world, base, EcsStruct)) {
         flecs_script_eval_error(v, node,
             "base '%s' of template '%s' is not a struct type",
             node->base, node->name);
         return -1;
     }
 
-    if (base == template_entity) {
-        flecs_script_eval_error(v, node,
-            "template '%s' cannot inherit from itself", node->name);
-        return -1;
-    }
-
-    ecs_add_pair(world, template_entity, EcsIsA, base);
-
     if (base_template) {
         template->base = base;
     }
 
-    if (has_members && flecs_script_template_inherit_members(
+    if (flecs_script_template_inherit_members(
         v, template, node, base_template, false))
     {
         return -1;
@@ -1879,8 +1879,6 @@ static int flecs_script_template_inherit(
     template->muts.type = ecs_entity(world, {
         .name = "mut", .parent = template_entity
     });
-
-    ecs_add_pair(world, template->muts.type, EcsIsA, base_template->muts.type);
 
     return flecs_script_template_inherit_members(
         v, template, node, base_template, true);
