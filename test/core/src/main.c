@@ -546,6 +546,7 @@ void Add_validate_set_type_kind_wo_kind_component(void);
 void Add_validate_set_struct_w_member_of_own_type(void);
 void Add_validate_set_struct_w_member_wo_type(void);
 void Add_validate_set_struct_w_member_wo_name(void);
+void Add_validate_set_struct_w_member_type_not_alive(void);
 void Add_validate_set_enum_w_underlying_type_not_alive(void);
 void Add_validate_add_parent_to_builtin_entity(void);
 
@@ -6165,6 +6166,10 @@ bake_test_case Add_testcases[] = {
     {
         "validate_set_struct_w_member_wo_name",
         Add_validate_set_struct_w_member_wo_name
+    },
+    {
+        "validate_set_struct_w_member_type_not_alive",
+        Add_validate_set_struct_w_member_type_not_alive
     },
     {
         "validate_set_enum_w_underlying_type_not_alive",
@@ -20067,7 +20072,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        42,
+        43,
         Add_testcases
     },
     {

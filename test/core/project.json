@@ -569,6 +569,7 @@
                 "validate_set_struct_w_member_of_own_type",
                 "validate_set_struct_w_member_wo_type",
                 "validate_set_struct_w_member_wo_name",
+                "validate_set_struct_w_member_type_not_alive",
                 "validate_set_enum_w_underlying_type_not_alive",
                 "validate_add_parent_to_builtin_entity"
             ]
