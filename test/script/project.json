@@ -2001,7 +2001,8 @@
                 "redefine_template_in_use_by_unmanaged_script_add_mut",
                 "template_on_entity_of_other_script",
                 "redefine_template_of_other_script",
-                "redefine_template_of_managed_script_from_unmanaged_script"
+                "redefine_template_of_managed_script_from_unmanaged_script",
+                "template_inherits_queried_component"
             ]
         }, {
             "id": "Mut",
@@ -4535,7 +4536,9 @@
                 "derived_refers_to_base_child",
                 "template_switch_base_async_assigns_mut_of_new_template",
                 "template_for_derived_struct_w_base_prop",
-                "redefine_template"
+                "redefine_template",
+                "inherit_from_queried_struct",
+                "inherit_from_template_w_queried_mut"
             ]
         }, {
             "id": "TemplateProp",

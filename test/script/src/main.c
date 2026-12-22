@@ -1960,6 +1960,7 @@ void Template_redefine_template_in_use_by_unmanaged_script_add_mut(void);
 void Template_template_on_entity_of_other_script(void);
 void Template_redefine_template_of_other_script(void);
 void Template_redefine_template_of_managed_script_from_unmanaged_script(void);
+void Template_template_inherits_queried_component(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -4411,6 +4412,8 @@ void TemplateInheritance_derived_refers_to_base_child(void);
 void TemplateInheritance_template_switch_base_async_assigns_mut_of_new_template(void);
 void TemplateInheritance_template_for_derived_struct_w_base_prop(void);
 void TemplateInheritance_redefine_template(void);
+void TemplateInheritance_inherit_from_queried_struct(void);
+void TemplateInheritance_inherit_from_template_w_queried_mut(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -13261,6 +13264,10 @@ bake_test_case Template_testcases[] = {
     {
         "redefine_template_of_managed_script_from_unmanaged_script",
         Template_redefine_template_of_managed_script_from_unmanaged_script
+    },
+    {
+        "template_inherits_queried_component",
+        Template_template_inherits_queried_component
     }
 };
 
@@ -22911,6 +22918,14 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "redefine_template",
         TemplateInheritance_redefine_template
+    },
+    {
+        "inherit_from_queried_struct",
+        TemplateInheritance_inherit_from_queried_struct
+    },
+    {
+        "inherit_from_template_w_queried_mut",
+        TemplateInheritance_inherit_from_template_w_queried_mut
     }
 };
 
@@ -27476,7 +27491,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        245,
+        246,
         Template_testcases,
         1,
         Template_params
@@ -27634,7 +27649,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        92,
+        94,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params

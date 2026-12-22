@@ -3851,3 +3851,45 @@ void TemplateInheritance_template_switch_base_async_assigns_mut_of_new_template(
 
     ecs_fini(world);
 }
+
+void TemplateInheritance_inherit_from_queried_struct(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t base = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Base" }),
+        .members = {{ .name = "x", .type = ecs_id(ecs_f32_t) }}
+    });
+
+    ecs_query_t *q = ecs_query(world, { .terms = {{ .id = base }} });
+    test_assert(q != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(
+        world, NULL, "template Derived : Base {}", &ir_desc, NULL) != 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void TemplateInheritance_inherit_from_template_w_queried_mut(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Base {"
+    LINE "  mut x: f32 = 5"
+    LINE "}";
+    test_assert(ecs_script_run_w_desc(
+        world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t mut = ecs_lookup(world, "Base.mut");
+    test_assert(mut != 0);
+    ecs_query_t *q = ecs_query(world, { .terms = {{ .id = mut }} });
+    test_assert(q != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(
+        world, NULL, "template Derived : Base {}", &ir_desc, NULL) != 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
