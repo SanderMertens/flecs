@@ -10000,3 +10000,35 @@ void DeserializeFromJson_entity_vector_type_kind_w_invalid_element_type(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_parent_component_self(void) {
+    test_quarantine("22 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.core.Parent\":{\"value\":\"e\"}}}", NULL) == NULL);
+    test_assert(!ecs_has(world, e, EcsParent));
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_entity_parent_component_child(void) {
+    test_quarantine("22 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_entity_t child = ecs_insert(world, ecs_value(EcsParent, {e}));
+    ecs_set_name(world, child, "child");
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.core.Parent\":{\"value\":\"e.child\"}}}", NULL) == NULL);
+    test_assert(!ecs_has(world, e, EcsParent));
+
+    ecs_fini(world);
+}
