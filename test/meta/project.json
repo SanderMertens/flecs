@@ -1072,7 +1072,9 @@
                 "world_from_json_struct_on_component_in_use",
                 "entity_struct_type_kind_w_nested_struct_w_member_of_own_type",
                 "entity_struct_member_type_not_alive",
-                "entity_opaque_as_type_not_alive"
+                "entity_opaque_as_type_not_alive",
+                "entity_component_w_on_replace_hook",
+                "entity_vector_type_kind_w_invalid_element_type"
             ]
         }, {
             "id": "SerializeToJson",

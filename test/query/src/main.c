@@ -1169,6 +1169,7 @@ void Variables_pair_tgt_var_skip_value_pair_written_this(void);
 void Variables_this_first_in_0_src_term_before_this_src(void);
 void Variables_wildcard_entity_src(void);
 void Variables_self_ref_src_wildcard_pair(void);
+void Variables_not_childof_dollar_var_target(void);
 
 // Testsuite 'Operators'
 void Operators_setup(void);
@@ -1836,6 +1837,7 @@ void Traversal_this_written_up_cycle_w_match(void);
 void Traversal_up_trav_and_isa_same_table(void);
 void Traversal_up_pair_tgt_var_skip_value_pair(void);
 void Traversal_up_childof_from_multiple_stages(void);
+void Traversal_cached_wildcard_self_up_multiple_targets_w_child(void);
 
 // Testsuite 'Cascade'
 void Cascade_parent_cascade(void);
@@ -2156,6 +2158,7 @@ void ChangeDetection_tag_field_not_written(void);
 void ChangeDetection_query_changed_no_matches_wo_detect_changes(void);
 void ChangeDetection_write_to_tag_w_component_does_not_change_other_query(void);
 void ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query(void);
+void ChangeDetection_cached_detect_changes_any_pair(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -7790,6 +7793,10 @@ bake_test_case Variables_testcases[] = {
     {
         "self_ref_src_wildcard_pair",
         Variables_self_ref_src_wildcard_pair
+    },
+    {
+        "not_childof_dollar_var_target",
+        Variables_not_childof_dollar_var_target
     }
 };
 
@@ -10408,6 +10415,10 @@ bake_test_case Traversal_testcases[] = {
     {
         "up_childof_from_multiple_stages",
         Traversal_up_childof_from_multiple_stages
+    },
+    {
+        "cached_wildcard_self_up_multiple_targets_w_child",
+        Traversal_cached_wildcard_self_up_multiple_targets_w_child
     }
 };
 
@@ -11673,6 +11684,10 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "write_to_wildcard_w_tag_does_not_change_other_query",
         ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query
+    },
+    {
+        "cached_detect_changes_any_pair",
+        ChangeDetection_cached_detect_changes_any_pair
     }
 };
 
@@ -15889,7 +15904,7 @@ static bake_test_suite suites[] = {
         "Variables",
         Variables_setup,
         NULL,
-        250,
+        251,
         Variables_testcases,
         1,
         Variables_params
@@ -15941,7 +15956,7 @@ static bake_test_suite suites[] = {
         "Traversal",
         Traversal_setup,
         NULL,
-        192,
+        193,
         Traversal_testcases,
         1,
         Traversal_params
@@ -15964,7 +15979,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        83,
+        84,
         ChangeDetection_testcases
     },
     {

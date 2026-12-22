@@ -4232,3 +4232,19 @@ void ChangeDetection_query_changed_no_matches_wo_detect_changes(void) {
 
     ecs_fini(world);
 }
+
+void ChangeDetection_cached_detect_changes_any_pair(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_COMPONENT(world, Position);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Position, _)",
+        .cache_kind = EcsQueryCacheAll,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

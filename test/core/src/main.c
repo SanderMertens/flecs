@@ -3244,6 +3244,7 @@ void Prefab_instantiate_children_dont_inherit_prefab_variant(void);
 void Prefab_instantiate_children_change_policy(void);
 void Prefab_add_override_after_base_remove(void);
 void Prefab_instantiate_child_id_w_deleted_slot(void);
+void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -16801,6 +16802,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "instantiate_child_id_w_deleted_slot",
         Prefab_instantiate_child_id_w_deleted_slot
+    },
+    {
+        "add_prefab_to_parent_w_children_in_multiple_tables",
+        Prefab_add_prefab_to_parent_w_children_in_multiple_tables
     }
 };
 
@@ -20301,7 +20306,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        233,
+        234,
         Prefab_testcases
     },
     {

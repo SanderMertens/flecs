@@ -28816,3 +28816,24 @@ void Eval_target_kind_trait(void) {
 
     ecs_fini(world);
 }
+
+void Eval_instantiate_prefab_w_symmetric_child(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "prefab q { child { Symmetric } }"
+    LINE "e : q {}";
+
+    test_assert(ecs_script_run(world, NULL, expr, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_iter_t it = ecs_children(world, e);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_assert(ecs_has_id(world, it.entities[0], EcsSymmetric));
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}

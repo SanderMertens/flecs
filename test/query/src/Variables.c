@@ -14447,3 +14447,31 @@ void Variables_self_ref_src_wildcard_pair(void) {
 
     ecs_fini(world);
 }
+
+void Variables_not_childof_dollar_var_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "!ChildOf($this, $$f)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t parent_count = 0, child_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == parent) parent_count ++;
+            if (it.entities[i] == child) child_count ++;
+        }
+    }
+    test_int(parent_count, 1);
+    test_int(child_count, 0);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

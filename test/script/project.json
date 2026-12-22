@@ -955,7 +955,8 @@
                 "struct_member_of_type_that_contains_struct",
                 "export_const_named_as_builtin_any_entity",
                 "vector_named_as_builtin_variable_entity",
-                "target_kind_trait"
+                "target_kind_trait",
+                "instantiate_prefab_w_symmetric_child"
             ]
         }, {
             "id": "Collection",
