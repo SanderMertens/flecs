@@ -9922,3 +9922,17 @@ void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_entity_struct_member_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t e = ecs_new(world);
+    test_assert(!ecs_is_alive(world, 8400));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_entity_from_json(world, e,
+        "{\"components\":{\"flecs.meta.struct\":{\"members\":["
+            "{\"name\":\"x\", \"type\":8400}]}}}", NULL) == NULL);
+
+    ecs_fini(world);
+}

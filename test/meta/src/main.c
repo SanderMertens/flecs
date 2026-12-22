@@ -1042,6 +1042,7 @@ void DeserializeFromJson_entity_enum_underlying_type_not_alive(void);
 void DeserializeFromJson_world_from_json_restore_keeps_component_of_vector_element_type(void);
 void DeserializeFromJson_world_from_json_struct_on_component_in_use(void);
 void DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type(void);
+void DeserializeFromJson_entity_struct_member_type_not_alive(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -5930,6 +5931,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_struct_type_kind_w_nested_struct_w_member_of_own_type",
         DeserializeFromJson_entity_struct_type_kind_w_nested_struct_w_member_of_own_type
+    },
+    {
+        "entity_struct_member_type_not_alive",
+        DeserializeFromJson_entity_struct_member_type_not_alive
     }
 };
 
@@ -9212,7 +9217,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        268,
+        269,
         DeserializeFromJson_testcases
     },
     {

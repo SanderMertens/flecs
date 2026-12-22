@@ -22475,6 +22475,7 @@ char* flecs_validate_set(
             const char *reason = !m->name ? "does not have a name"
                 : !m->type ? "does not have a type"
                 : m->type == entity ? "has the struct itself as type"
+                : !ecs_is_valid(world, m->type) ? "has a type that is not alive"
                 : NULL;
             if (reason) {
                 return flecs_invalid(world, "cannot set '%I' of '%I': member "

@@ -626,6 +626,25 @@ void Add_validate_set_struct_w_member_wo_name(void) {
     ecs_fini(world);
 }
 
+void Add_validate_set_struct_w_member_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_new(world);
+
+    EcsStruct value = {0};
+    ecs_vec_init_t(NULL, &value.members, ecs_member_t, 1);
+    ecs_vec_append_t(NULL, &value.members, ecs_member_t)[0] =
+        (ecs_member_t){ .name = "x", .type = 8400 };
+
+    char *err = flecs_validate_set(world, s, ecs_id(EcsStruct), &value);
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_vec_fini_t(NULL, &value.members, ecs_member_t);
+
+    ecs_fini(world);
+}
+
 void Add_validate_add_childof_exceeds_max_depth(void) {
     ecs_world_t *world = ecs_mini();
 
