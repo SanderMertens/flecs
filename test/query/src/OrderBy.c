@@ -2477,3 +2477,29 @@ void OrderBy_order_by_or_term(void) {
 
     ecs_fini(world);
 }
+
+void OrderBy_order_by_up_non_fragmenting_parent(void) {
+    ecs_world_t *world = ecs_mini();
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_set(world, parent, Position, {1, 2});
+    ecs_entity_t child = ecs_insert(world, ecs_value(EcsParent, {parent}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position(up)",
+        .order_by = ecs_id(Position),
+        .order_by_callback = compare_entity,
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(it.count, 1);
+    test_uint(it.entities[0], child);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

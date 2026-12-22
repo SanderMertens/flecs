@@ -4775,3 +4775,19 @@ void Validator_target_kind_lookup_target(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Validator_target_trait_as_component_cached(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tgt);
+    ecs_add_id(world, Tgt, EcsTarget);
+
+    ecs_log_set_level(-4);
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tgt",
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q == NULL);
+
+    ecs_fini(world);
+}

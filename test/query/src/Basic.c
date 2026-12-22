@@ -12032,3 +12032,20 @@ void Basic_dont_keep_alive_eq_deleted_entity(void) {
 
     ecs_fini(world);
 }
+
+void Basic_query_entity_as_own_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "q" });
+
+    ecs_query_t *q = ecs_query(world, {
+        .entity = e,
+        .expr = "q"
+    });
+    test_assert(q != NULL);
+
+    ecs_query_fini(q);
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}

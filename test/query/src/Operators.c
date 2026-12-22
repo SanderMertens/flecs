@@ -10769,3 +10769,123 @@ void Operators_or_2_wildcards(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Operators_or_chain_multiple_match_predicates(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ecs_entity_t e1 = ecs_entity(world, { .name = "ent_1" });
+    ecs_add(world, e1, Foo);
+    ecs_entity(world, { .name = "ent_3" });
+    ecs_entity(world, { .name = "ent_6" });
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo || $this ~= \"_3\" || $this ~= \"nt_6\"",
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    bool found_e1 = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) found_e1 = true;
+        }
+    }
+    test_assert(found_e1);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Operators_or_inherited_component_dont_fragment_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, RelX);
+    ECS_TAG(world, Tgt);
+    ecs_add_id(world, RelX, EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_add_id(world, p, EcsPrefab);
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_add_pair(world, e2, RelX, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position || (RelX, _)",
+        .cache_kind = EcsQueryCacheNone
+    });
+    test_assert(q != NULL);
+
+    bool f1 = false, f2 = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) f1 = true;
+            if (it.entities[i] == e2) f2 = true;
+        }
+    }
+    test_assert(f1);
+    test_assert(f2);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Operators_or_chain_this_as_id_then_this_term(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "$h || $this, Position"
+    });
+    test_assert(q != NULL);
+
+    bool found = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            found |= it.entities[i] == e;
+        }
+    }
+    test_assert(found);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Operators_or_chain_var_then_not_up_field(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t y = ecs_entity(world, { .name = "y" });
+    ecs_new_w_pair(world, Foo, y);
+    ecs_new_w(world, Foo);
+    ecs_insert(world, ecs_value(Position, {1, 2}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "($t, y) || Foo, !Position(up)"
+    });
+    test_assert(q != NULL);
+
+    int32_t count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        if (ecs_field_is_set(&it, 1)) {
+            ecs_field(&it, Position, 1);
+        }
+        test_bool(false, ecs_field_is_set(&it, 1));
+        count += it.count;
+    }
+    test_assert(count > 0);
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
