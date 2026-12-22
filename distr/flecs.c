@@ -102120,6 +102120,13 @@ int flecs_script_eval_entity_leave(
         if (node->is_type && !ecs_has(v->world, state->eval, EcsType)) {
             result = flecs_script_invalid(v, node,
                 flecs_validate_redefine(v->world, state->eval));
+            if (!result && (ecs_id_in_use(v->world, state->eval) ||
+                ecs_id_in_use(v->world, ecs_pair(state->eval, EcsWildcard))))
+            {
+                flecs_script_eval_error(v, node, "cannot declare '%s' as type: "
+                    "entity is already in use", node->name);
+                result = -1;
+            }
         }
         if (!result && ecs_get_type_info(v->world, state->eval_kind) != NULL) {
             ecs_modified_id(v->world, state->eval, state->eval_kind);
