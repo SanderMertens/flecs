@@ -1850,3 +1850,30 @@ void StructTypes_set_member_ranges_w_type_of_parent_deferred(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_remove_member_updates_layout(void) {
+    test_quarantine("22 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_entity(world, { .name = "T" });
+    ecs_entity_t x = ecs_entity(world, { .name = "x", .parent = t });
+    ecs_entity_t y = ecs_entity(world, { .name = "y", .parent = t });
+    ecs_entity_t z = ecs_entity(world, { .name = "z", .parent = t });
+    ecs_set(world, x, EcsMember, { .type = ecs_id(ecs_i32_t) });
+    ecs_set(world, y, EcsMember, { .type = ecs_id(ecs_i32_t) });
+    ecs_set(world, z, EcsMember, { .type = ecs_id(ecs_i32_t) });
+
+    ecs_remove(world, y, EcsMember);
+
+    const EcsComponent *c = ecs_get(world, t, EcsComponent);
+    test_assert(c != NULL);
+    test_int(c->size, 8);
+
+    int32_t value[] = {1, 2};
+    char *json = ecs_ptr_to_json(world, t, value);
+    test_str(json, "{\"x\":1, \"z\":2}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

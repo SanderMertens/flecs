@@ -258,6 +258,7 @@ void StructTypes_set_member_w_type_of_parent(void);
 void StructTypes_set_member_w_type_that_contains_parent(void);
 void StructTypes_set_member_w_type_of_parent_deferred(void);
 void StructTypes_set_member_ranges_w_type_of_parent_deferred(void);
+void StructTypes_remove_member_updates_layout(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -2841,6 +2842,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "set_member_ranges_w_type_of_parent_deferred",
         StructTypes_set_member_ranges_w_type_of_parent_deferred
+    },
+    {
+        "remove_member_updates_layout",
+        StructTypes_remove_member_updates_layout
     }
 };
 
@@ -9191,7 +9196,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        64,
+        65,
         StructTypes_testcases
     },
     {
