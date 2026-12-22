@@ -1370,3 +1370,21 @@ void OpaqueTypes_reset_opaque_as_type_to_invalid(void) {
 
     ecs_fini(world);
 }
+
+void OpaqueTypes_opaque_as_type_not_alive(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueStruct);
+
+    ecs_entity_t as_type = ecs_new(world);
+    ecs_delete(world, as_type);
+
+    ecs_log_set_level(-4);
+    ecs_set(world, ecs_id(OpaqueStruct), EcsOpaque, { .as_type = as_type });
+    ecs_log_set_level(-1);
+
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsOpaque));
+    test_assert(!ecs_has(world, ecs_id(OpaqueStruct), EcsType));
+
+    ecs_fini(world);
+}
