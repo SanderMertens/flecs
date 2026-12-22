@@ -517,6 +517,10 @@ void Http_request_after_delay(void);
 void Http_request_after_dequeues(void);
 void Http_idle_connection_does_not_block(void);
 void Http_recv_timeout(void);
+void Http_deferred_reply_not_on_connection(void);
+void Http_deferred_reply(void);
+void Http_deferred_reply_does_not_block(void);
+void Http_deferred_reply_cancel_on_close(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -2590,6 +2594,22 @@ bake_test_case Http_testcases[] = {
     {
         "recv_timeout",
         Http_recv_timeout
+    },
+    {
+        "deferred_reply_not_on_connection",
+        Http_deferred_reply_not_on_connection
+    },
+    {
+        "deferred_reply",
+        Http_deferred_reply
+    },
+    {
+        "deferred_reply_does_not_block",
+        Http_deferred_reply_does_not_block
+    },
+    {
+        "deferred_reply_cancel_on_close",
+        Http_deferred_reply_cancel_on_close
     }
 };
 
@@ -3362,7 +3382,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        19,
+        23,
         Http_testcases
     },
     {
