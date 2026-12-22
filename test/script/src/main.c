@@ -4836,6 +4836,13 @@ void Command_script_set_singleton_not_declared(void);
 void Command_script_set_member_singleton(void);
 void Command_script_remove_singleton(void);
 void Command_script_remove_last_singleton(void);
+void Command_async_command_immediate(void);
+void Command_async_command_run_cannot_wait(void);
+void Command_task_resolve(void);
+void Command_task_reject(void);
+void Command_task_cancel(void);
+void Command_task_free_pending(void);
+void Command_task_interleaved_history(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -24270,6 +24277,34 @@ bake_test_case Command_testcases[] = {
     {
         "script_remove_last_singleton",
         Command_script_remove_last_singleton
+    },
+    {
+        "async_command_immediate",
+        Command_async_command_immediate
+    },
+    {
+        "async_command_run_cannot_wait",
+        Command_async_command_run_cannot_wait
+    },
+    {
+        "task_resolve",
+        Command_task_resolve
+    },
+    {
+        "task_reject",
+        Command_task_reject
+    },
+    {
+        "task_cancel",
+        Command_task_cancel
+    },
+    {
+        "task_free_pending",
+        Command_task_free_pending
+    },
+    {
+        "task_interleaved_history",
+        Command_task_interleaved_history
     }
 };
 
@@ -26331,7 +26366,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        185,
+        192,
         Command_testcases
     },
     {

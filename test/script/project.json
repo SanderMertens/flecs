@@ -4991,7 +4991,14 @@
                 "script_set_singleton_not_declared",
                 "script_set_member_singleton",
                 "script_remove_singleton",
-                "script_remove_last_singleton"
+                "script_remove_last_singleton",
+                "async_command_immediate",
+                "async_command_run_cannot_wait",
+                "task_resolve",
+                "task_reject",
+                "task_cancel",
+                "task_free_pending",
+                "task_interleaved_history"
             ]
         }, {
             "id": "CommandResource",
