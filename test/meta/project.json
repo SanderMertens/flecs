@@ -1074,7 +1074,9 @@
                 "entity_struct_member_type_not_alive",
                 "entity_opaque_as_type_not_alive",
                 "entity_component_w_on_replace_hook",
-                "entity_vector_type_kind_w_invalid_element_type"
+                "entity_vector_type_kind_w_invalid_element_type",
+                "entity_parent_component_self",
+                "entity_parent_component_child"
             ]
         }, {
             "id": "SerializeToJson",
