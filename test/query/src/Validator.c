@@ -4617,3 +4617,161 @@ void Validator_validate_neq_wo_second(void) {
 
     ecs_fini(world);
 }
+
+void Validator_isa_value_pair_w_queried_component_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    /* Entity id of Component is 1, same as the value in the pair */
+    test_uint(ecs_id(EcsComponent), 1);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Component" });
+    test_assert(q != NULL);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, {
+        .expr = "IsA($this, @1)",
+        .cache_kind = EcsQueryCacheAll,
+        .flags = EcsQueryDetectChanges
+    }));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}
+
+void Validator_childof_value_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "ChildOf($this, @1)" }));
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_entity_w_entity(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityTarget);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Rel($this, Tgt)" });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_entity_w_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityTarget);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "Rel($this, @10)" }));
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_entity_w_value_id(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityTarget);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .terms = {{ ecs_value_pair(Rel, 10) }} }));
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_value_w_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Rel($this, @10)" });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_value_w_entity(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    ecs_log_set_level(-4);
+    test_assert(NULL == ecs_query(world, { .expr = "Rel($this, Tgt)" }));
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_value_w_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Rel($this, *)" });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_value_w_variable(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Rel($this, $x)" });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_entity_value_w_entity(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityValueTarget);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Rel($this, Tgt)" });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_entity_value_w_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityValueTarget);
+
+    ecs_query_t *q = ecs_query(world, { .expr = "Rel($this, @10)" });
+    test_assert(q != NULL);
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Validator_target_kind_lookup_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_query_t *q = ecs_query(world, { .expr = "(TargetKind, EntityTarget)" });
+    test_assert(q != NULL);
+    test_uint(q->terms[0].id, ecs_pair(EcsTargetKind, EcsEntityTarget));
+
+    ecs_query_fini(q);
+    ecs_fini(world);
+}

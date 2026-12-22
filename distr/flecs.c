@@ -4654,12 +4654,20 @@ ecs_entity_t flecs_get_oneof(
     const ecs_world_t *world,
     ecs_entity_t e);
 
+/* Return why the kind of pair target (entity or value) violates the TargetKind
+ * trait of the relationship, or NULL if the target is valid. */
+const char* flecs_target_kind_invalid_reason(
+    const ecs_world_t *world,
+    ecs_entity_t rel,
+    ecs_id_t id);
+
 void flecs_bootstrap_constraint_traits(
     ecs_world_t *world);
 
 #else
 
 #define flecs_get_oneof(world, e) ((void)(world), (void)(e), (ecs_entity_t)0)
+#define flecs_target_kind_invalid_reason(world, rel, id) NULL
 #define flecs_bootstrap_constraint_traits(world) (void)world
 
 #endif
@@ -22027,6 +22035,8 @@ char* flecs_validate_constraints(
     } else if (tgt && rel == EcsIsA && ecs_has_id(world, tgt, EcsFinal)) {
         rel = tgt;
         reason = "has the Final trait and cannot be inherited from";
+    } else {
+        reason = flecs_target_kind_invalid_reason(world, rel, id);
     }
 
     if (reason) {
@@ -22679,6 +22689,10 @@ const ecs_entity_t EcsTarget =                      FLECS_HI_COMPONENT_ID + 47;
 const ecs_entity_t EcsTrait =                       FLECS_HI_COMPONENT_ID + 48;
 const ecs_entity_t EcsSingleton =                   FLECS_HI_COMPONENT_ID + 49;
 const ecs_entity_t EcsSymmetric =                   FLECS_HI_COMPONENT_ID + 50;
+const ecs_entity_t EcsTargetKind =                  FLECS_HI_COMPONENT_ID + 6;
+const ecs_entity_t EcsEntityTarget =                FLECS_HI_COMPONENT_ID + 8;
+const ecs_entity_t EcsValueTarget =                 FLECS_HI_COMPONENT_ID + 12;
+const ecs_entity_t EcsEntityValueTarget =           FLECS_HI_COMPONENT_ID + 63;
 #endif
 
 /* Timers */
@@ -38824,6 +38838,15 @@ static int flecs_term_verify(
 #endif
         }
 
+        const char *reason = flecs_target_kind_invalid_reason(
+            world, first_id, id);
+        if (reason) {
+            flecs_query_validator_error(ctx, "invalid target for %s: '%s' %s",
+                flecs_errstr(ecs_id_str(world, id)),
+                flecs_errstr_1(ecs_get_path(world, first_id)), reason);
+            return -1;
+        }
+
         ecs_entity_t oneof = second_id && !ecs_id_is_wildcard(second_id)
             ? flecs_get_oneof(world, first_id) : 0;
         if (oneof && (ECS_IS_VALUE_PAIR(term->id) ||
@@ -39862,7 +39885,8 @@ bool flecs_query_finalize_simple(
         ecs_entity_t component = ECS_IS_PAIR(id) ? flecs_entities_get_alive(
             world, ECS_PAIR_FIRST(id)) : id & ECS_COMPONENT_MASK;
         if (component && ecs_is_alive(world, component) && (ECS_IS_PAIR(id) ?
-            flecs_get_oneof(world, component) != 0 :
+            (flecs_get_oneof(world, component) != 0 ||
+                flecs_target_kind_invalid_reason(world, component, id)) :
             (ecs_has_id(world, component, EcsRelationship) ||
                 ecs_has_id(world, component, EcsTarget))))
         {
@@ -47478,6 +47502,26 @@ ecs_entity_t flecs_get_oneof(
     }
 }
 
+const char* flecs_target_kind_invalid_reason(
+    const ecs_world_t *world,
+    ecs_entity_t rel,
+    ecs_id_t id)
+{
+    if (!ECS_IS_PAIR(id) || ecs_id_is_wildcard(id)) {
+        return NULL;
+    }
+
+    if (ECS_IS_VALUE_PAIR(id)) {
+        return ecs_has_pair(world, rel, EcsTargetKind, EcsEntityTarget)
+            ? "has the (TargetKind, EntityTarget) trait and cannot have a "
+                "value as target" : NULL;
+    }
+
+    return ecs_has_pair(world, rel, EcsTargetKind, EcsValueTarget)
+        ? "has the (TargetKind, ValueTarget) trait and cannot have an "
+            "entity as target" : NULL;
+}
+
 void flecs_bootstrap_constraint_traits(
     ecs_world_t *world)
 {
@@ -47495,6 +47539,10 @@ void flecs_bootstrap_constraint_traits(
     flecs_bootstrap_trait(world, EcsTrait);
     flecs_bootstrap_trait(world, EcsRelationship);
     flecs_bootstrap_trait(world, EcsTarget);
+    flecs_bootstrap_trait(world, EcsTargetKind);
+    flecs_bootstrap_tag(world, EcsEntityTarget);
+    flecs_bootstrap_tag(world, EcsValueTarget);
+    flecs_bootstrap_tag(world, EcsEntityValueTarget);
 
     /* Observers */
     ecs_observer(world, {
@@ -47536,9 +47584,13 @@ void flecs_bootstrap_constraint_traits(
     ecs_add_id(world, ecs_id(EcsIdentifier), EcsRelationship);
     ecs_add_id(world, EcsParentDepth, EcsRelationship);
     ecs_add_id(world, ecs_id(EcsPoly), EcsRelationship);
+    ecs_add_id(world, EcsTargetKind, EcsRelationship);
 
     /* Targets */
     ecs_add_id(world, EcsDontInherit, EcsTarget);
+    ecs_add_id(world, EcsEntityTarget, EcsTarget);
+    ecs_add_id(world, EcsValueTarget, EcsTarget);
+    ecs_add_id(world, EcsEntityValueTarget, EcsTarget);
 
     /* Traversable relationships are always acyclic */
     ecs_add_pair(world, EcsTraversable, EcsWith, EcsAcyclic);
@@ -47551,6 +47603,11 @@ void flecs_bootstrap_constraint_traits(
 
     /* Exclusive properties */
     ecs_add_id(world, EcsOneOf, EcsExclusive);
+    ecs_add_id(world, EcsTargetKind, EcsExclusive);
+
+    /* Relationships that only accept entities as target */
+    ecs_add_pair(world, EcsChildOf, EcsTargetKind, EcsEntityTarget);
+    ecs_add_pair(world, EcsIsA, EcsTargetKind, EcsEntityTarget);
 }
 
 #endif

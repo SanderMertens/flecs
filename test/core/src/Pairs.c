@@ -3748,7 +3748,6 @@ void Pairs_inherit_relationship_trait(void) {
     ecs_fini(world);
 }
 
-
 void Pairs_disable_toggle_component_and_toggle_pair(void) {
     ecs_world_t *world = ecs_init();
 
@@ -4522,4 +4521,111 @@ void Pairs_detect_changes_query_w_any_target(void) {
     ecs_query_fini(q);
 
     ecs_fini(world);
+}
+
+void Pairs_target_kind_entity_add_entity(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityTarget);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, ecs_pair(Rel, Tgt));
+    test_assert(ecs_has_id(world, e, ecs_pair(Rel, Tgt)));
+
+    ecs_fini(world);
+}
+
+void Pairs_target_kind_entity_add_value(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityTarget);
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_expect_abort();
+    ecs_add_id(world, e, ecs_value_pair(Rel, 10));
+}
+
+void Pairs_target_kind_value_add_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, ecs_value_pair(Rel, 10));
+    test_assert(ecs_has_id(world, e, ecs_value_pair(Rel, 10)));
+
+    ecs_fini(world);
+}
+
+void Pairs_target_kind_value_add_entity(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_expect_abort();
+    ecs_add_id(world, e, ecs_pair(Rel, Tgt));
+}
+
+void Pairs_target_kind_entity_value(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityValueTarget);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_id(world, e, ecs_pair(Rel, Tgt));
+    ecs_add_id(world, e, ecs_value_pair(Rel, 10));
+    test_assert(ecs_has_id(world, e, ecs_pair(Rel, Tgt)));
+    test_assert(ecs_has_id(world, e, ecs_value_pair(Rel, 10)));
+
+    ecs_fini(world);
+}
+
+void Pairs_target_kind_exclusive(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsEntityTarget);
+    ecs_add_pair(world, Rel, EcsTargetKind, EcsValueTarget);
+
+    test_assert(!ecs_has_pair(world, Rel, EcsTargetKind, EcsEntityTarget));
+    test_assert(ecs_has_pair(world, Rel, EcsTargetKind, EcsValueTarget));
+
+    ecs_fini(world);
+}
+
+void Pairs_add_isa_value_pair(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_expect_abort();
+    ecs_add_id(world, e, ecs_value_pair(EcsIsA, 1));
+}
+
+void Pairs_add_childof_value_pair(void) {
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_new(world);
+
+    test_expect_abort();
+    ecs_add_id(world, e, ecs_value_pair(EcsChildOf, 1));
 }

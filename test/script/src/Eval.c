@@ -28803,3 +28803,16 @@ void Eval_struct_member_of_type_that_contains_struct(void) {
 
     ecs_fini(world);
 }
+
+void Eval_target_kind_trait(void) {
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run(world, NULL,
+        "Rel { (TargetKind, EntityTarget) }", NULL) == 0);
+
+    ecs_entity_t rel = ecs_lookup(world, "Rel");
+    test_assert(rel != 0);
+    test_assert(ecs_has_pair(world, rel, EcsTargetKind, EcsEntityTarget));
+
+    ecs_fini(world);
+}

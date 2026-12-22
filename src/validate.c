@@ -140,6 +140,8 @@ char* flecs_validate_constraints(
     } else if (tgt && rel == EcsIsA && ecs_has_id(world, tgt, EcsFinal)) {
         rel = tgt;
         reason = "has the Final trait and cannot be inherited from";
+    } else {
+        reason = flecs_target_kind_invalid_reason(world, rel, id);
     }
 
     if (reason) {

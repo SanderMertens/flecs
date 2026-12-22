@@ -3066,6 +3066,7 @@ void flecs_register_flag_for_trait(
     ecs_flags32_t entity_flag);
 
 #define flecs_get_oneof(world, e) ((void)(world), (void)(e), (ecs_entity_t)0)
+#define flecs_target_kind_invalid_reason(world, rel, id) NULL
 #define flecs_bootstrap_constraint_traits(world) (void)world
 
 #define flecs_bootstrap_trait(world, name)\
@@ -26209,6 +26210,15 @@ static int flecs_term_verify(
 
     if (first_id) {
         if (ecs_term_ref_is_set(second)) {
+        }
+
+        const char *reason = flecs_target_kind_invalid_reason(
+            world, first_id, id);
+        if (reason) {
+            flecs_query_validator_error(ctx, "invalid target for %s: '%s' %s",
+                flecs_errstr(ecs_id_str(world, id)),
+                flecs_errstr_1(ecs_get_path(world, first_id)), reason);
+            return -1;
         }
 
         ecs_entity_t oneof = second_id && !ecs_id_is_wildcard(second_id)

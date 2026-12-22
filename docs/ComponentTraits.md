@@ -2367,6 +2367,60 @@ Entity e = world.obtainEntity(world.entity())
 </ul>
 </div>
 
+## TargetKind trait
+This trait requires the `FLECS_CONSTRAINT_TRAITS` addon.
+
+The `TargetKind` trait specifies which kind of target a relationship accepts. A pair target is usually an entity, but can also be a number when the pair is created with `ecs_value_pair`. The trait is used in a pair with one of the following targets:
+
+| Target            | C                      | C++                        | Description |
+|-------------------|------------------------|----------------------------|-------------|
+| EntityTarget      | `EcsEntityTarget`      | `flecs::EntityTarget`      | Target must be an entity |
+| ValueTarget       | `EcsValueTarget`       | `flecs::ValueTarget`       | Target must be a value |
+| EntityValueTarget | `EcsEntityValueTarget` | `flecs::EntityValueTarget` | Target can be an entity or a value |
+
+Relationships without the `TargetKind` trait accept both entities and values. The builtin `ChildOf` and `IsA` relationships have the `(TargetKind, EntityTarget)` trait. Queries for a pair that violates the constraint fail to create. Wildcards and variables can be used as query target regardless of the trait.
+
+The following example shows how to use the `TargetKind` trait:
+
+<div class="flecs-snippet-tabs">
+<ul>
+<li><b class="tab-title">C</b>
+
+```c
+ecs_entity_t Likes = ecs_new(world);
+ecs_entity_t Apples = ecs_new(world);
+
+// Enforce that target of relationship is an entity
+ecs_add_pair(world, Likes, EcsTargetKind, EcsEntityTarget);
+
+ecs_entity_t e = ecs_new(world);
+
+// This is ok, Apples is an entity
+ecs_add_pair(world, e, Likes, Apples);
+
+// This is not ok, 10 is a value
+ecs_add_id(world, e, ecs_value_pair(Likes, 10));
+```
+
+</li>
+<li><b class="tab-title">C++</b>
+
+```cpp
+// Enforce that target of relationship is an entity
+auto Likes = world.entity().add(flecs::TargetKind, flecs::EntityTarget);
+auto Apples = world.entity();
+
+// This is ok, Apples is an entity
+auto e = world.entity().add(Likes, Apples);
+
+// This is not ok, 10 is a value
+e.add(ecs_value_pair(Likes, 10));
+```
+
+</li>
+</ul>
+</div>
+
 ## Trait trait
 This trait requires the `FLECS_CONSTRAINT_TRAITS` addon.
 

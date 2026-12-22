@@ -2345,7 +2345,15 @@
                 "id_creates_cycle_isa",
                 "id_creates_cycle_traversable",
                 "id_creates_cycle_isa_ancestor",
-                "detect_changes_query_w_any_target"
+                "detect_changes_query_w_any_target",
+                "target_kind_entity_add_entity",
+                "target_kind_entity_add_value",
+                "target_kind_value_add_value",
+                "target_kind_value_add_entity",
+                "target_kind_entity_value",
+                "target_kind_exclusive",
+                "add_isa_value_pair",
+                "add_childof_value_pair"
             ]
         }, {
            "id": "Trigger",

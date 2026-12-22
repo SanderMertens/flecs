@@ -191,6 +191,18 @@ void Validator_validate_auto_override_pair(void);
 void Validator_validate_value_pair_oneof(void);
 void Validator_validate_eq_wo_second(void);
 void Validator_validate_neq_wo_second(void);
+void Validator_isa_value_pair_w_queried_component_id(void);
+void Validator_childof_value_pair(void);
+void Validator_target_kind_entity_w_entity(void);
+void Validator_target_kind_entity_w_value(void);
+void Validator_target_kind_entity_w_value_id(void);
+void Validator_target_kind_value_w_value(void);
+void Validator_target_kind_value_w_entity(void);
+void Validator_target_kind_value_w_wildcard(void);
+void Validator_target_kind_value_w_variable(void);
+void Validator_target_kind_entity_value_w_entity(void);
+void Validator_target_kind_entity_value_w_value(void);
+void Validator_target_kind_lookup_target(void);
 
 // Testsuite 'Parser'
 void Parser_resolve_this(void);
@@ -1426,7 +1438,6 @@ void Transitive_reflexive_component_field(void);
 void Transitive_transitive_cycle(void);
 void Transitive_this_src_value_pair(void);
 void Transitive_this_src_value_pair_w_id(void);
-void Transitive_isa_this_src_value_pair(void);
 void Transitive_this_src_tgt_var_skip_value_pair(void);
 void Transitive_written_src_tgt_var_reflexive_no_rel(void);
 void Transitive_unknown_src_tgt_wildcard_first_or(void);
@@ -3913,6 +3924,54 @@ bake_test_case Validator_testcases[] = {
     {
         "validate_neq_wo_second",
         Validator_validate_neq_wo_second
+    },
+    {
+        "isa_value_pair_w_queried_component_id",
+        Validator_isa_value_pair_w_queried_component_id
+    },
+    {
+        "childof_value_pair",
+        Validator_childof_value_pair
+    },
+    {
+        "target_kind_entity_w_entity",
+        Validator_target_kind_entity_w_entity
+    },
+    {
+        "target_kind_entity_w_value",
+        Validator_target_kind_entity_w_value
+    },
+    {
+        "target_kind_entity_w_value_id",
+        Validator_target_kind_entity_w_value_id
+    },
+    {
+        "target_kind_value_w_value",
+        Validator_target_kind_value_w_value
+    },
+    {
+        "target_kind_value_w_entity",
+        Validator_target_kind_value_w_entity
+    },
+    {
+        "target_kind_value_w_wildcard",
+        Validator_target_kind_value_w_wildcard
+    },
+    {
+        "target_kind_value_w_variable",
+        Validator_target_kind_value_w_variable
+    },
+    {
+        "target_kind_entity_value_w_entity",
+        Validator_target_kind_entity_value_w_entity
+    },
+    {
+        "target_kind_entity_value_w_value",
+        Validator_target_kind_entity_value_w_value
+    },
+    {
+        "target_kind_lookup_target",
+        Validator_target_kind_lookup_target
     }
 };
 
@@ -8793,10 +8852,6 @@ bake_test_case Transitive_testcases[] = {
     {
         "this_src_value_pair_w_id",
         Transitive_this_src_value_pair_w_id
-    },
-    {
-        "isa_this_src_value_pair",
-        Transitive_isa_this_src_value_pair
     },
     {
         "this_src_tgt_var_skip_value_pair",
@@ -15786,7 +15841,7 @@ static bake_test_suite suites[] = {
         "Validator",
         NULL,
         NULL,
-        182,
+        194,
         Validator_testcases
     },
     {
@@ -15852,7 +15907,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        81,
+        80,
         Transitive_testcases
     },
     {

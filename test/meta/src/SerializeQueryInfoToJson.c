@@ -771,8 +771,10 @@ void SerializeQueryInfoToJson_serialize_plan_nontrivial_query(void) {
 void SerializeQueryInfoToJson_1_value_pair(void) {
     ecs_world_t *world = ecs_init();
 
+    ECS_TAG(world, Rel);
+
     ecs_query_t *q = ecs_query(world, {
-        .expr = "(ChildOf, @100000), (ChildOf, @1)"
+        .expr = "(Rel, @100000), (Rel, @1)"
     });
 
     test_assert(q != NULL);
@@ -784,7 +786,7 @@ void SerializeQueryInfoToJson_1_value_pair(void) {
     };
 
     char *json = ecs_iter_to_json(&it, &desc);
-    test_str(json, "{\"query_info\":{\"vars\":[\"this\"], \"terms\":[{\"inout\":\"default\", \"has_value\":false, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"flecs.core.ChildOf\"}, \"second\":{\"value\":100000}, \"flags\":[\"self\"]}, {\"inout\":\"default\", \"has_value\":false, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"flecs.core.ChildOf\"}, \"second\":{\"value\":1}, \"flags\":[\"self\"]}]}}");
+    test_str(json, "{\"query_info\":{\"vars\":[\"this\"], \"terms\":[{\"inout\":\"default\", \"has_value\":false, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"Rel\"}, \"second\":{\"value\":100000}, \"flags\":[\"self\"]}, {\"inout\":\"default\", \"has_value\":false, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"Rel\"}, \"second\":{\"value\":1}, \"flags\":[\"self\"]}]}}");
     ecs_os_free(json);
 
     ecs_query_fini(q);

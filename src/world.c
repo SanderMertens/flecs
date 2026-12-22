@@ -91,6 +91,10 @@ const ecs_entity_t EcsTarget =                      FLECS_HI_COMPONENT_ID + 47;
 const ecs_entity_t EcsTrait =                       FLECS_HI_COMPONENT_ID + 48;
 const ecs_entity_t EcsSingleton =                   FLECS_HI_COMPONENT_ID + 49;
 const ecs_entity_t EcsSymmetric =                   FLECS_HI_COMPONENT_ID + 50;
+const ecs_entity_t EcsTargetKind =                  FLECS_HI_COMPONENT_ID + 6;
+const ecs_entity_t EcsEntityTarget =                FLECS_HI_COMPONENT_ID + 8;
+const ecs_entity_t EcsValueTarget =                 FLECS_HI_COMPONENT_ID + 12;
+const ecs_entity_t EcsEntityValueTarget =           FLECS_HI_COMPONENT_ID + 63;
 #endif
 
 /* Timers */
