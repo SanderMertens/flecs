@@ -1016,6 +1016,7 @@ void NonFragmentingChildOf_instantiate_tree_after_add_to_nested_prefab_child(voi
 void NonFragmentingChildOf_instantiate_tree_w_recycled_component_id(void);
 void NonFragmentingChildOf_instantiate_childof_tree_w_recycled_dont_inherit_id(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_1_w_parent(void);
+void NonFragmentingChildOf_bulk_init_w_parent(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_2_w_parent(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_n_w_parent(void);
 void NonFragmentingChildOf_instantiate_tree_at_depth_1_w_childof(void);
@@ -8033,6 +8034,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_tree_at_depth_1_w_parent",
         NonFragmentingChildOf_instantiate_tree_at_depth_1_w_parent
+    },
+    {
+        "bulk_init_w_parent",
+        NonFragmentingChildOf_bulk_init_w_parent
     },
     {
         "instantiate_tree_at_depth_2_w_parent",
