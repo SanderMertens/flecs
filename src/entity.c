@@ -1170,17 +1170,12 @@ const ecs_entity_t* ecs_bulk_new_w_id(
     }
 
     ecs_table_t *table = &world->store.root;
-    ecs_table_diff_builder_t diff = ECS_TABLE_DIFF_INIT;
-    flecs_table_diff_builder_init(world, &diff);
-    
+    ecs_table_diff_t td = ECS_TABLE_DIFF_INIT;
     if (component) {
-        table = flecs_find_table_add(world, table, component, &diff);
+        table = flecs_table_traverse_add(world, table, &component, &td);
     }
 
-    ecs_table_diff_t td;
-    flecs_table_diff_build_noalloc(&diff, &td);
     ids = flecs_bulk_new(world, table, NULL, NULL, count, NULL, false, NULL, &td);
-    flecs_table_diff_builder_fini(world, &diff);
     flecs_commands_end(world, stage);
 
     return ids;
