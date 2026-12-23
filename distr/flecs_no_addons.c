@@ -25450,9 +25450,7 @@ static void flecs_query_str_add_id(
     }
 
     if (ref_id) {
-        char *path = ecs_get_path(world, ref_id);
-        ecs_strbuf_appendstr(buf, path);
-        ecs_os_free(path);
+        ecs_get_path_w_sep_buf(world, 0, ref_id, ".", NULL, buf, false);
     } else if (ref->name) {
         ecs_strbuf_appendstr(buf, ref->name);
     } else {
@@ -25491,10 +25489,9 @@ static void flecs_query_str_add_id(
             }
 
             if (term->trav) {
-                char *rel_path = ecs_get_path(world, term->trav);
                 ecs_strbuf_appendlit(buf, " ");
-                ecs_strbuf_appendstr(buf, rel_path);
-                ecs_os_free(rel_path);
+                ecs_get_path_w_sep_buf(
+                    world, 0, term->trav, ".", NULL, buf, false);
             }
         }
 
