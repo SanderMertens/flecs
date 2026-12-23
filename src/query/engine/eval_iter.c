@@ -277,12 +277,15 @@ void flecs_query_op_ctx_fini(
     const ecs_query_op_t *op,
     ecs_query_op_ctx_t *ctx)
 {
+    ecs_allocator_t *a = flecs_query_get_allocator(it);
     switch(op->kind) {
-    case EcsQueryTrav: {
-        ecs_allocator_t *a = flecs_query_get_allocator(it);
+    case EcsQueryOr:
+        flecs_free_n(
+            a, ecs_query_op_ctx_t, op->next, ctx->is.ctrl.test_ctx);
+        break;
+    case EcsQueryTrav:
         flecs_query_trav_cache_fini(a, &ctx->is.trav.cache);
         break;
-    }
     case EcsQueryUp:
     case EcsQuerySelfUp:
     case EcsQueryTreeUpPre:
@@ -293,7 +296,6 @@ void flecs_query_op_ctx_fini(
     case EcsQueryTreeSelfUpNot:
     case EcsQuerySparseUp:
     case EcsQuerySparseSelfUp: {
-        ecs_allocator_t *a = flecs_query_get_allocator(it);
         ecs_query_up_ctx_t *op_ctx = &ctx->is.up;
         ecs_query_up_impl_t *impl = op_ctx->impl;
         if (impl) {
