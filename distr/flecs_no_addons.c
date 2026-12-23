@@ -1618,8 +1618,7 @@ void flecs_actions_new(
 void flecs_actions_delete_tree(
     ecs_world_t *world,
     ecs_table_t *table,
-    int32_t row,
-    int32_t count,
+    const ecs_record_t *record,
     const ecs_table_diff_t *diff);
 
 /* Run actions for added components in table move. */
@@ -6306,21 +6305,21 @@ void flecs_actions_new(
 void flecs_actions_delete_tree(
     ecs_world_t *world,
     ecs_table_t *table,
-    int32_t row,
-    int32_t count,
+    const ecs_record_t *record,
     const ecs_table_diff_t *diff)
 {
+    int32_t row = ECS_RECORD_TO_ROW(record->row);
     if (!diff->removed.count) {
         return;
     }
 
-    if (table->flags & EcsTableHasTraversable) {
-        flecs_emit_propagate_invalidate(world, table, row, count);
+    if (record->row & EcsEntityIsTraversable) {
+        flecs_emit_propagate_invalidate(world, table, row, 1);
     }
 
     if (diff->removed_flags) {
         flecs_actions_on_remove_intern(
-            world, table, NULL, row, count, diff, EcsEventLifecycle);
+            world, table, NULL, row, 1, diff, EcsEventLifecycle);
     }
 }
 
@@ -13102,20 +13101,20 @@ void flecs_emit_propagate_invalidate_tables(
     }
 }
 
-void flecs_emit_propagate_invalidate(
+FLECS_NOINLINE void flecs_emit_propagate_invalidate(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t offset,
     int32_t count)
 {
-    const ecs_entity_t *entities = &ecs_table_entities(table)[offset];
-    int32_t i;
-    for (i = 0; i < count; i ++) {
-        ecs_component_record_t *cr_t = flecs_traversable_target_cr(
-            world, entities[i]);
+    const ecs_entity_t *e = &ecs_table_entities(table)[offset], *end = &e[count];
+    int32_t found = 0;
+    for (; e < end; e ++) {
+        ecs_component_record_t *cr_t = flecs_traversable_target_cr(world, *e);
         if (cr_t) {
             /* Entity is used as target in traversable relationship, propagate */
             flecs_emit_propagate_invalidate_tables(world, cr_t);
+            end = ++ found == table->_->traversable_count ? e : end;
         }
     }
 }
@@ -15906,7 +15905,7 @@ static void flecs_simple_delete(
         .removed_flags = table->flags & EcsTableRemoveEdgeFlags
     };
 
-    flecs_actions_delete_tree(world, table, ECS_RECORD_TO_ROW(r->row), 1, &diff);
+    flecs_actions_delete_tree(world, table, r, &diff);
     if (r->row & EcsEntityHasDontFragment) {
         flecs_entity_remove_non_fragmenting(world, entity, r);
     }

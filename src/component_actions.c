@@ -366,21 +366,21 @@ void flecs_actions_new(
 void flecs_actions_delete_tree(
     ecs_world_t *world,
     ecs_table_t *table,
-    int32_t row,
-    int32_t count,
+    const ecs_record_t *record,
     const ecs_table_diff_t *diff)
 {
+    int32_t row = ECS_RECORD_TO_ROW(record->row);
     if (!diff->removed.count) {
         return;
     }
 
-    if (table->flags & EcsTableHasTraversable) {
-        flecs_emit_propagate_invalidate(world, table, row, count);
+    if (record->row & EcsEntityIsTraversable) {
+        flecs_emit_propagate_invalidate(world, table, row, 1);
     }
 
     if (diff->removed_flags) {
         flecs_actions_on_remove_intern(
-            world, table, NULL, row, count, diff, EcsEventLifecycle);
+            world, table, NULL, row, 1, diff, EcsEventLifecycle);
     }
 }
 

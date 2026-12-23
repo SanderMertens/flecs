@@ -180,7 +180,7 @@ static void flecs_simple_delete(
         .removed_flags = table->flags & EcsTableRemoveEdgeFlags
     };
 
-    flecs_actions_delete_tree(world, table, ECS_RECORD_TO_ROW(r->row), 1, &diff);
+    flecs_actions_delete_tree(world, table, r, &diff);
     if (r->row & EcsEntityHasDontFragment) {
         flecs_entity_remove_non_fragmenting(world, entity, r);
     }

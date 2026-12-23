@@ -526,20 +526,20 @@ void flecs_emit_propagate_invalidate_tables(
     }
 }
 
-void flecs_emit_propagate_invalidate(
+FLECS_NOINLINE void flecs_emit_propagate_invalidate(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t offset,
     int32_t count)
 {
-    const ecs_entity_t *entities = &ecs_table_entities(table)[offset];
-    int32_t i;
-    for (i = 0; i < count; i ++) {
-        ecs_component_record_t *cr_t = flecs_traversable_target_cr(
-            world, entities[i]);
+    const ecs_entity_t *e = &ecs_table_entities(table)[offset], *end = &e[count];
+    int32_t found = 0;
+    for (; e < end; e ++) {
+        ecs_component_record_t *cr_t = flecs_traversable_target_cr(world, *e);
         if (cr_t) {
             /* Entity is used as target in traversable relationship, propagate */
             flecs_emit_propagate_invalidate_tables(world, cr_t);
+            end = ++ found == table->_->traversable_count ? e : end;
         }
     }
 }
