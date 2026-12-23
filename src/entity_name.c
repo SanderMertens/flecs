@@ -233,17 +233,17 @@ static const char* flecs_path_elem(
         pos ++;
     }
 
+    if (!pos && !ptr[0]) {
+        return NULL;
+    }
+
     if (buffer) {
         buffer[pos] = '\0';
         *buffer_out = buffer;
         *size_out = size;
     }
 
-    if (pos || ptr[0]) {
-        return ptr;
-    } else {
-        return NULL;
-    }
+    return ptr;
 }
 
 static const char* flecs_path_elem_n(
@@ -972,13 +972,12 @@ ecs_entity_t ecs_add_path_w_sep(
         
     ecs_entity_t cur = parent;
     ecs_entity_t cur_parent = parent;
-    char *name = NULL;
     int32_t depth = 0;
 
     if (sep[0]) {
         while ((ptr = flecs_path_elem(ptr, sep, &elem, &size))) {
             if (!elem[0]) {
-                if (!name) {
+                if (!depth) {
                     continue; /* Ignore leading separators */
                 }
 
@@ -994,13 +993,6 @@ ecs_entity_t ecs_add_path_w_sep(
             }
 
             ecs_entity_t e = ecs_lookup_child(world, cur, elem);
-
-            if (name) {
-                ecs_os_free(name);
-            }
-
-            name = ecs_os_strdup(elem);
-
             if (!e) {
                 /* If this is the last entity in the path, use the provided id */
                 bool last_elem = false;
@@ -1023,7 +1015,7 @@ ecs_entity_t ecs_add_path_w_sep(
                     ecs_remove_pair(world, e, EcsChildOf, EcsWildcard);
                 }
 
-                flecs_add_path(world, suspend_defer, cur, e, name);
+                flecs_add_path(world, suspend_defer, cur, e, elem);
             }
 
             cur_parent = cur;
@@ -1031,12 +1023,9 @@ ecs_entity_t ecs_add_path_w_sep(
         }
 
         if (entity && (cur != entity)) {
-            flecs_add_path(world, suspend_defer, cur_parent, entity, name);
+            flecs_add_path(world, suspend_defer, cur_parent, entity,
+                depth ? elem : NULL);
             cur = entity;
-        }
-
-        if (name) {
-            ecs_os_free(name);
         }
 
         if (elem != buff) {
