@@ -84567,13 +84567,41 @@ static const void* ptr_from_helper(
     }
 }
 
-static ecs_entity_t e_from_helper(
-    sort_helper_t *helper)
+static bool flecs_query_cache_sort_helper_less(
+    const ecs_query_cache_t *cache,
+    sort_helper_t *a,
+    sort_helper_t *b)
 {
-    if (helper->row < helper->count) {
-        return helper->entities[helper->row];
-    } else {
-        return 0;
+    const ecs_world_t *world = cache->query->stage;
+    ecs_id_t id = cache->order_by;
+    int result = cache->order_by_callback(
+        a->entities[a->row], ptr_from_helper(world, id, a),
+        b->entities[b->row], ptr_from_helper(world, id, b));
+    return result < 0 || (!result && a->match < b->match);
+}
+
+static void flecs_query_cache_sort_helper_sift(
+    const ecs_query_cache_t *cache,
+    sort_helper_t *heap,
+    int32_t count,
+    int32_t i)
+{
+    int32_t j;
+    while ((j = 2 * i + 1) < count) {
+        if (j + 1 < count && flecs_query_cache_sort_helper_less(
+            cache, &heap[j + 1], &heap[j]))
+        {
+            j ++;
+        }
+
+        if (!flecs_query_cache_sort_helper_less(cache, &heap[j], &heap[i])) {
+            return;
+        }
+
+        sort_helper_t tmp = heap[i];
+        heap[i] = heap[j];
+        heap[j] = tmp;
+        i = j;
     }
 }
 
@@ -84587,7 +84615,6 @@ static void flecs_query_cache_build_sorted_table_range(
         "cannot sort query in multithreaded mode");
 
     ecs_entity_t id = cache->order_by;
-    ecs_order_by_action_t compare = cache->order_by_callback;
     int32_t i, table_count = ecs_vec_count(&group->tables);
     if (!table_count) {
         return;
@@ -84655,60 +84682,29 @@ static void flecs_query_cache_build_sorted_table_range(
         to_sort ++;      
     }
 
-    if (!to_sort) {
-        goto done;
+    for (i = to_sort / 2 - 1; i >= 0; i --) {
+        flecs_query_cache_sort_helper_sift(cache, helper, to_sort, i);
     }
 
     ecs_query_cache_match_t *cur = NULL;
-
-    bool proceed;
-    do {
-        int32_t j, min = 0;
-        proceed = true;
-
-        ecs_entity_t e1;
-        while (!(e1 = e_from_helper(&helper[min]))) {
-            min ++;
-            if (min == to_sort) {
-                proceed = false;
-                break;
-            }
-        }
-
-        if (!proceed) {
-            break;
-        }
-
-        for (j = min + 1; j < to_sort; j++) {
-            ecs_entity_t e2 = e_from_helper(&helper[j]);
-            if (!e2) {
-                continue;
-            }
-
-            const void *ptr1 = ptr_from_helper(world, id, &helper[min]);
-            const void *ptr2 = ptr_from_helper(world, id, &helper[j]);
-
-            if (compare(e1, ptr1, e2, ptr2) > 0) {
-                min = j;
-                e1 = e_from_helper(&helper[min]);
-            }
-        }
-
-        sort_helper_t *cur_helper = &helper[min];
-        if (!cur || cur->base.columns != cur_helper->match->base.columns) {
+    while (to_sort) {
+        if (!cur || cur->base.columns != helper->match->base.columns) {
             cur = ecs_vec_append_t(NULL, &cache->table_slices, 
                 ecs_query_cache_match_t);
-            *cur = *(cur_helper->match);
-            cur->_offset = cur_helper->row;
+            *cur = *(helper->match);
+            cur->_offset = helper->row;
             cur->_count = 1;
         } else {
             cur->_count ++;
         }
 
-        cur_helper->row ++;
-    } while (proceed);
+        if (++ helper->row == helper->count) {
+            *helper = helper[-- to_sort];
+        }
 
-done:
+        flecs_query_cache_sort_helper_sift(cache, helper, to_sort, 0);
+    }
+
     flecs_free_n(&world->allocator, sort_helper_t, table_count, helper);
 }
 
