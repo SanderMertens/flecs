@@ -31,18 +31,8 @@ static int flecs_type_compare(const void *ptr_1, const void *ptr_2) {
         return (count_1 > count_2) - (count_1 < count_2);
     }
 
-    const ecs_id_t *ids_1 = type_1->array;
-    const ecs_id_t *ids_2 = type_2->array;
-    int result = 0;
-    
-    int32_t i;
-    for (i = 0; !result && (i < count_1); i ++) {
-        ecs_id_t id_1 = ids_1[i];
-        ecs_id_t id_2 = ids_2[i];
-        result = (id_1 > id_2) - (id_1 < id_2);
-    }
-
-    return result;
+    return ecs_os_memcmp(
+        type_1->array, type_2->array, count_1 * ECS_SIZEOF(ecs_id_t));
 }
 
 void flecs_table_hashmap_init(
