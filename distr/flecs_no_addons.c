@@ -7666,6 +7666,21 @@ error:
     return 0;
 }
 
+/* Flags for a diff that adds all components of a table to new entities */
+static
+ecs_flags32_t flecs_new_w_table_added_flags(
+    const ecs_table_t *table)
+{
+    ecs_flags32_t flags = table->flags & EcsTableAddEdgeFlags;
+    if (table->flags & EcsTableHasIsA) {
+        flags |= EcsTableHasOnAdd;
+    }
+    if (table->flags & EcsTableHasChildOf) {
+        flags |= EcsTableEdgeReparent;
+    }
+    return flags;
+}
+
 ecs_entity_t ecs_new_w_table(
     ecs_world_t *world,
     ecs_table_t *table)
@@ -7677,14 +7692,10 @@ ecs_entity_t ecs_new_w_table(
     flecs_check_writable(world, "call new_w_table()");
     ecs_entity_t entity = flecs_new_id(world);
     ecs_record_t *r = flecs_entities_get(world, entity);
-    ecs_flags32_t flags = table->flags & EcsTableAddEdgeFlags;
-    if (table->flags & EcsTableHasIsA) {
-        flags |= EcsTableHasOnAdd;
-    }
 
     ecs_table_diff_t table_diff = {
         .added = table->type,
-        .added_flags = flags
+        .added_flags = flecs_new_w_table_added_flags(table)
     };
 
     flecs_commands_begin(world, stage);
