@@ -15184,44 +15184,47 @@ static void flecs_emit_forward_id(
     ecs_world_t *world,
     const ecs_event_record_t *er,
     const ecs_event_record_t *er_onset,
-    const ecs_type_t *emit_ids,
     ecs_iter_t *it,
     ecs_table_t *table,
-    ecs_component_record_t *cr,
-    ecs_entity_t tgt,
-    ecs_table_t *tgt_table,
-    int32_t column,
+    const ecs_reachable_elem_t *elem,
     ecs_entity_t trav)
 {
-    ecs_id_t id = cr->id;
-    ecs_entity_t event = er ? er->event : 0;
-    bool inherit = trav == EcsIsA;
-    bool may_override = inherit && (event == EcsOnAdd) && (emit_ids->count > 1);
+    ecs_id_t id = elem->id;
+    ecs_entity_t event = it->event;
     ecs_event_id_record_t *iders[5];
     ecs_event_id_record_t *iders_onset[5];
 
     /* Skip id if there are no observers for it */
     int32_t ider_i, ider_count = flecs_event_observers_get(er, id, iders);
-    int32_t ider_onset_i, ider_onset_count = 0;
-    if (er_onset) {
-        ider_onset_count = flecs_event_observers_get(
-            er_onset, id, iders_onset);
+    int32_t ider_onset_i, ider_onset_count = flecs_event_observers_get(
+        er_onset, id, iders_onset);
+    if (!ider_count && !ider_onset_count) {
+        return;
     }
 
-    if (!may_override && (!ider_count && !ider_onset_count)) {
+    ecs_component_record_t *cr = elem->tr->hdr.cr;
+    ecs_table_t *tgt_table = elem->record->table;
+    ecs_assert(cr->id == id, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(flecs_entities_get(world, elem->src) == elem->record,
+        ECS_INTERNAL_ERROR, NULL);
+
+    /* Observers may have changed the table of the source */
+    const ecs_table_record_t *tgt_tr = flecs_component_get_table(cr, tgt_table);
+    if (!tgt_tr) {
         return;
     }
 
     ecs_entity_t old_src = it->sources[0];
 
     it->ids[0] = id;
-    it->sources[0] = tgt;
+    it->sources[0] = elem->src;
     it->event_id = id;
     ECS_CONST_CAST(int32_t*, it->sizes)[0] = 0; /* safe, owned by observer */
     it->up_fields = 1;
 
-    int32_t storage_i = ecs_table_type_to_column_index(tgt_table, column);
-    it->trs[0] = &tgt_table->_->records[column];
+    int32_t storage_i = ecs_table_type_to_column_index(
+        tgt_table, tgt_tr->index);
+    it->trs[0] = &tgt_table->_->records[tgt_tr->index];
     ECS_CONST_CAST(int16_t*, it->columns)[0] = -1;
     if (storage_i != -1) {
         ecs_column_t *c = &tgt_table->data.columns[storage_i];
@@ -15245,7 +15248,7 @@ static void flecs_emit_forward_id(
     /* Emit OnSet events for newly inherited components */
     if (storage_i != -1) {
         if (ider_onset_count) {
-            it->event = er_onset->event;
+            it->event = EcsOnSet;
 
             for (ider_onset_i = 0; ider_onset_i < ider_onset_count; ider_onset_i ++) {
                 ecs_event_id_record_t *ider = iders_onset[ider_onset_i];
@@ -15358,7 +15361,6 @@ static void flecs_emit_forward(
     ecs_world_t *world,
     const ecs_event_record_t *er,
     const ecs_event_record_t *er_onset,
-    const ecs_type_t *emit_ids,
     ecs_iter_t *it,
     ecs_table_t *table,
     ecs_component_record_t *cr)
@@ -15374,23 +15376,8 @@ static void flecs_emit_forward(
         ecs_reachable_elem_t);
     int32_t i, count = ecs_vec_count(&rc->ids);
     for (i = 0; i < count; i ++) {
-        ecs_reachable_elem_t *elem = &elems[i];
-        ecs_component_record_t *rc_cr = elem->tr->hdr.cr;
-        ecs_record_t *r = elem->record;
-
-        ecs_assert(rc_cr->id == elem->id, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(flecs_entities_get(world, elem->src) == r,
-            ECS_INTERNAL_ERROR, NULL);
-        /* Observers may have changed the table of the source */
-        const ecs_table_record_t *tr = flecs_component_get_table(
-            rc_cr, r->table);
-        if (!tr) {
-            continue;
-        }
-
-        flecs_emit_forward_id(world, er, er_onset, emit_ids, it, table,
-            rc_cr, elem->src, r->table, tr->index, trav);
+        flecs_emit_forward_id(
+            world, er, er_onset, it, table, &elems[i], trav);
     }
 
     /* Propagate events for new reachable ids downwards */
@@ -15828,7 +15815,7 @@ repeat_event:
             }
 
             /* Forward events for components from pair target */
-            flecs_emit_forward(world, er, er_fwd, ids, &it, table, cr);
+            flecs_emit_forward(world, er, er_fwd, &it, table, cr);
 
             ecs_assert(it.event_cur == evtx, ECS_INTERNAL_ERROR, NULL);
         }
