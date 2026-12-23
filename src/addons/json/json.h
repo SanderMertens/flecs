@@ -148,13 +148,7 @@ void flecs_json_member(
     ecs_strbuf_t *buf,
     const char *name);
 
-void flecs_json_membern(
-    ecs_strbuf_t *buf,
-    const char *name,
-    int32_t name_len);
-
-#define flecs_json_memberl(buf, name)\
-    flecs_json_membern(buf, name, sizeof(name) - 1)
+#define flecs_json_memberl(buf, name) flecs_json_member(buf, name)
 
 void flecs_json_path(
     ecs_strbuf_t *buf,
