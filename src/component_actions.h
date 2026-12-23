@@ -67,8 +67,7 @@ void flecs_actions_new(
 void flecs_actions_delete_tree(
     ecs_world_t *world,
     ecs_table_t *table,
-    int32_t row,
-    int32_t count,
+    const ecs_record_t *record,
     const ecs_table_diff_t *diff);
 
 /* Run actions for added components in table move. */
