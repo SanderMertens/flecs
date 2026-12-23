@@ -60366,11 +60366,7 @@ static int flecs_meta_ser_scalar(
 {
     switch(op_kind) {
     case EcsOpBool:
-        if (*(const bool*)ptr) {
-            ecs_strbuf_appendlit(str, "true");
-        } else {
-            ecs_strbuf_appendlit(str, "false");
-        }
+        ecs_strbuf_appendbool(str, *(const bool*)ptr);
 
         break;
     case EcsOpChar: {
@@ -60388,8 +60384,6 @@ static int flecs_meta_ser_scalar(
         break;
     }
     case EcsOpByte:
-        ecs_strbuf_appendint(str, flecs_uto(int64_t, *(const uint8_t*)ptr));
-        break;
     case EcsOpU8:
         ecs_strbuf_appendint(str, flecs_uto(int64_t, *(const uint8_t*)ptr));
         break;
@@ -60400,8 +60394,15 @@ static int flecs_meta_ser_scalar(
         ecs_strbuf_appendint(str, flecs_uto(int64_t, *(const uint32_t*)ptr));
         break;
     case EcsOpU64:
-        ecs_strbuf_append(str, "%llu", *(const uint64_t*)ptr);
+    case EcsOpUPtr: {
+        uint64_t value = op_kind == EcsOpU64
+            ? *(const uint64_t*)ptr : *(const uintptr_t*)ptr;
+        if (value > 9) {
+            ecs_strbuf_appendint(str, flecs_uto(int64_t, value / 10));
+        }
+        ecs_strbuf_appendch(str, (char)('0' + value % 10));
         break;
+    }
     case EcsOpI8:
         ecs_strbuf_appendint(str, flecs_ito(int64_t, *(const int8_t*)ptr));
         break;
@@ -60422,10 +60423,6 @@ static int flecs_meta_ser_scalar(
         break;
     case EcsOpIPtr:
         ecs_strbuf_appendint(str, flecs_ito(int64_t, *(const intptr_t*)ptr));
-        break;
-    case EcsOpUPtr:
-        ecs_strbuf_append(str, "%llu",
-            (unsigned long long)*(const uintptr_t*)ptr);
         break;
     case EcsOpString: {
         const char *value = *ECS_CONST_CAST(const char**, ptr);
