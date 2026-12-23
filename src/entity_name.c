@@ -1051,50 +1051,43 @@ ecs_entity_t ecs_new_from_path_w_sep(
     return ecs_add_path_w_sep(world, 0, parent, path, sep, prefix);
 }
 
-static const char* flecs_get_identifier(
-    const ecs_world_t *world,
-    ecs_entity_t entity,
-    ecs_entity_t tag)
-{
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
-
-    const EcsIdentifier *ptr;
-    if (tag == EcsName) {
-        world = ecs_get_world(world);
-        flecs_check_exclusive_world_access_read(world);
-        ptr = flecs_record_get_name(world, flecs_entities_get(world, entity));
-    } else {
-        ptr = ecs_get_pair(world, entity, EcsIdentifier, tag);
-    }
-
-    if (ptr) {
-        return ptr->value;
-    } else {
-        return NULL;
-    }
-
-error:
-    return NULL;
-}
-
 const char* ecs_get_name(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    return flecs_get_identifier(world, entity, EcsName);
+    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
+
+    world = ecs_get_world(world);
+    flecs_check_exclusive_world_access_read(world);
+
+    const EcsIdentifier *ptr = flecs_record_get_name(
+        world, flecs_entities_get(world, entity));
+    return ptr ? ptr->value : NULL;
+error:
+    return NULL;
 }
 
 const char* ecs_get_symbol(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
+    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_check(ecs_is_alive(world, entity), ECS_INVALID_PARAMETER, NULL);
+
     world = ecs_get_world(world);
-    if (ecs_owns_pair(world, entity, ecs_id(EcsIdentifier), EcsSymbol)) {
-        return flecs_get_identifier(world, entity, EcsSymbol);
-    } else {
-        return NULL;
-    }
+    flecs_check_exclusive_world_access_read(world);
+
+    const ecs_record_t *r = flecs_entities_get(world, entity);
+    const ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_pair_t(EcsIdentifier, EcsSymbol));
+    const ecs_table_record_t *tr = cr
+        ? flecs_component_get_table(cr, r->table) : NULL;
+    const EcsIdentifier *ptr = tr ? ecs_table_get_column(
+        r->table, tr->column, ECS_RECORD_TO_ROW(r->row)) : NULL;
+    return ptr ? ptr->value : NULL;
+error:
+    return NULL;
 }
 
 ecs_entity_t flecs_set_identifier(
