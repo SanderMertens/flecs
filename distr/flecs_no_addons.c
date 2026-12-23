@@ -12319,27 +12319,23 @@ char* flecs_vasprintf(
     const char *fmt,
     va_list args)
 {
-    ecs_size_t size = 0;
-    char *result  = NULL;
+    char buf[512];
     va_list tmpa;
 
     va_copy(tmpa, args);
-
-    size = vsnprintf(result, 0, fmt, tmpa);
-
+    ecs_size_t size = vsnprintf(buf, sizeof(buf), fmt, tmpa);
     va_end(tmpa);
 
-    if ((int32_t)size < 0) { 
-        return NULL; 
-    }
-
-    result = (char *) ecs_os_malloc(size + 1);
-
+    char *result = size < 0 ? NULL : ecs_os_malloc(size + 1);
     if (!result) { 
         return NULL; 
     }
 
-    ecs_os_vsnprintf(result, size + 1, fmt, args);
+    if (size < ECS_SIZEOF(buf)) {
+        ecs_os_memcpy(result, buf, size + 1);
+    } else {
+        ecs_os_vsnprintf(result, size + 1, fmt, args);
+    }
 
     return result;
 }
