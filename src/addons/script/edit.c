@@ -134,21 +134,31 @@ static int flecs_script_edit_walk(
     return 0;
 }
 
+static ecs_script_entity_t* flecs_script_edit_prev_block(
+    ecs_script_impl_t *impl,
+    ecs_script_entity_t *node)
+{
+    return ecs_map_get_ptr(&impl->entity_index, ~(ecs_map_key_t)(uintptr_t)node);
+}
+
 static int flecs_script_edit_index_entity(
-    ecs_script_entity_t *entity,
+    ecs_script_entity_t *node,
     void *ctx)
 {
     ecs_script_impl_t *impl = ctx;
-    if (entity->symbol >= 0 &&
-        entity->symbol < ecs_vec_count(&impl->state.symbol_slots))
-    {
-        ecs_script_symbol_slot_t *slot = ecs_vec_get_t(
-            &impl->state.symbol_slots, ecs_script_symbol_slot_t, entity->symbol);
-        if (slot->entity && !ecs_map_get(&impl->entity_index, slot->entity)) {
-            ecs_map_insert_ptr(&impl->entity_index, slot->entity, entity);
-        }
+    const ecs_vec_t *slots = &impl->state.symbol_slots;
+    ecs_entity_t e = node->eval;
+    if (node->symbol >= 0 && node->symbol < ecs_vec_count(slots)) {
+        e = ecs_vec_get_t(slots, ecs_script_symbol_slot_t, node->symbol)->entity;
     }
 
+    ecs_script_entity_t *prev = ecs_map_get_ptr(&impl->entity_index, e);
+    if (prev) {
+        ecs_map_insert_ptr(&impl->entity_index,
+            ~(ecs_map_key_t)(uintptr_t)node, prev);
+    }
+
+    ecs_map_ensure(&impl->entity_index, e)[0] = (ecs_map_val_t)(uintptr_t)node;
     return 0;
 }
 
@@ -167,24 +177,29 @@ static ecs_script_entity_t* flecs_script_edit_find(
     ecs_script_impl_t *impl,
     ecs_entity_t entity)
 {
-    if (!entity) {
-        return NULL;
-    }
-
-    if (flecs_script_edit_is_template_entity(impl->pub.world, entity)) {
-        return NULL;
-    }
-
     if (!impl->entity_index_valid || impl->entity_index_visit != impl->state.visit) {
         ecs_map_fini(&impl->entity_index);
         ecs_map_init(&impl->entity_index, NULL);
         flecs_script_edit_walk_t walk = {flecs_script_edit_index_entity, impl};
         flecs_script_edit_walk(impl->root, &walk);
         impl->entity_index_valid = true;
-        impl->entity_index_visit = impl->state.visit;
+        impl->entity_index_visit = impl->compiled && !flecs_script_runtime_get(
+            impl->pub.world)->eval_depth ? impl->state.visit : -1;
     }
 
-    return ecs_map_get_ptr(&impl->entity_index, entity);
+    if (!entity || flecs_script_edit_is_template_entity(impl->pub.world, entity)) {
+        return NULL;
+    }
+
+    ecs_script_entity_t *result = NULL;
+    ecs_script_entity_t *node = ecs_map_get_ptr(&impl->entity_index, entity);
+    for (; node; node = flecs_script_edit_prev_block(impl, node)) {
+        if (node->symbol >= 0) {
+            result = node;
+        }
+    }
+
+    return result;
 }
 
 void flecs_script_edit_cache_fini(
@@ -646,33 +661,6 @@ static ecs_script_node_t* flecs_script_edit_find_stmt(
     return result;
 }
 
-typedef struct flecs_script_edit_block_t {
-    ecs_script_impl_t *script;
-    ecs_entity_t entity;
-    ecs_id_t component;
-    ecs_script_entity_t *block;
-} flecs_script_edit_block_t;
-
-static int flecs_script_edit_match_block(
-    ecs_script_entity_t *node,
-    void *ctx)
-{
-    flecs_script_edit_block_t *find = ctx;
-    const ecs_vec_t *slots = &find->script->state.symbol_slots;
-    ecs_entity_t e = node->eval;
-    if (node->symbol >= 0 && node->symbol < ecs_vec_count(slots)) {
-        e = ecs_vec_get_t(slots, ecs_script_symbol_slot_t, node->symbol)->entity;
-    }
-    if ((e == find->entity || (e == EcsVariable &&
-        flecs_script_get_src(find->script->pub.world, e, find->component)
-            == find->entity)) &&
-        flecs_script_edit_find_stmt(node, find->component))
-    {
-        find->block = node;
-    }
-    return 0;
-}
-
 static ecs_script_entity_t* flecs_script_edit_block(
     const ecs_script_t *script,
     ecs_entity_t entity,
@@ -686,10 +674,22 @@ static ecs_script_entity_t* flecs_script_edit_block(
         return node;
     }
 
-    flecs_script_edit_block_t find = {impl, entity, component, node};
-    flecs_script_edit_walk_t walk = {flecs_script_edit_match_block, &find};
-    flecs_script_edit_walk(impl->root, &walk);
-    return find.block;
+    ecs_script_entity_t *result = node;
+    ecs_entity_t srcs[2] = { EcsVariable, entity };
+    for (int32_t i = entity != flecs_script_get_src(
+        impl->pub.world, EcsVariable, component); i < 2; i ++)
+    {
+        ecs_script_entity_t *cur = ecs_map_get_ptr(&impl->entity_index, srcs[i]);
+        while (cur && !flecs_script_edit_find_stmt(cur, component)) {
+            cur = flecs_script_edit_prev_block(impl, cur);
+        }
+
+        if (cur && (result == node || cur->node.pos > result->node.pos)) {
+            result = cur;
+        }
+    }
+
+    return result;
 }
 
 static const char* flecs_script_edit_line_start(
