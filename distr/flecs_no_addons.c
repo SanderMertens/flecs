@@ -8920,19 +8920,18 @@ void ecs_enable_id(
             "the CanToggle trait", flecs_errstr(ecs_id_str(world, component)));
 
     ecs_entity_t bs_id = component | ECS_TOGGLE;
-    ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity, bs_id);
+    if (deferred || !ecs_owns_id(world, entity, bs_id)) {
+        ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity, bs_id);
+    }
 
     if (flecs_defer_enable(stage, deferred, entity, component, enable)) {
         return;
     }
 
     ecs_record_t *r = flecs_entities_get(world, entity);
-    ecs_table_t *table = r->table;
-
-    ecs_assert(table->_ != NULL, ECS_INTERNAL_ERROR, NULL);
 
     /* Data cannot be NULL, since entity is stored in the table */
-    ecs_bitset_t *bs = flecs_table_get_toggle(table, component);
+    ecs_bitset_t *bs = flecs_table_get_toggle(r->table, component);
     ecs_assert(bs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_bitset_set(bs, ECS_RECORD_TO_ROW(r->row), enable);
