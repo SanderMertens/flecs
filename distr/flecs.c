@@ -7832,26 +7832,18 @@ FLECS_NOINLINE void flecs_entity_remove_non_fragmenting(
     r->row &= ~EcsEntityHasDontFragment;
 }
 
-static bool flecs_on_set_emit_up_notify(
+static bool flecs_emit_up_notify(
+    const ecs_world_t *world,
     const ecs_table_t *table,
-    ecs_id_t id)
+    int32_t row,
+    int32_t count,
+    ecs_flags32_t flags)
 {
-    return (id == ecs_id(EcsParent)) &&
-        (table->flags & EcsTableHasUpNotify) &&
-        (table->flags & EcsTableHasTraversable);
-}
-
-static bool flecs_actions_emit_for_diff(
-    const ecs_table_t *table,
-    ecs_flags32_t diff_flags,
-    ecs_flags32_t event_flag)
-{
-    if (diff_flags & event_flag) {
-        return true;
-    }
-
-    return (diff_flags & EcsTableHasUpNotify) &&
-        (table->flags & EcsTableHasTraversable);
+    return (flags & EcsTableHasUpNotify) &&
+        (table->flags & EcsTableHasTraversable) &&
+        ((count != 1) || (table->flags & EcsTableHasParent) ||
+        (flecs_entities_get(world, ecs_table_entities(table)[row])->row &
+            EcsEntityIsTraversable));
 }
 
 static void flecs_actions_on_add_intern(
@@ -7887,7 +7879,9 @@ static void flecs_actions_on_add_intern(
         }
     }
 
-    if (flecs_actions_emit_for_diff(table, diff_flags, EcsTableHasOnAdd)) {
+    if ((diff_flags & EcsTableHasOnAdd) ||
+        flecs_emit_up_notify(world, table, row, count, diff_flags))
+    {
         flecs_emit(world, world, &(ecs_event_desc_t){
             .event = EcsOnAdd,
             .ids = added,
@@ -7921,7 +7915,9 @@ static void flecs_actions_on_remove_intern(
         }
     }
 
-    if (flecs_actions_emit_for_diff(table, diff_flags, EcsTableHasOnRemove)) {
+    if ((diff_flags & EcsTableHasOnRemove) ||
+        flecs_emit_up_notify(world, table, row, count, diff_flags))
+    {
         flecs_emit(world, world, &(ecs_event_desc_t) {
             .event = EcsOnRemove,
             .ids = removed,
@@ -8097,7 +8093,8 @@ void flecs_notify_on_set_ids(
         ecs_id_t id = ids->array[i];
         ecs_component_record_t *cr = flecs_components_get(world, id);
         emit_on_set |= (cr->flags & EcsIdDontFragment) != 0;
-        emit_on_set |= flecs_on_set_emit_up_notify(table, id);
+        emit_on_set |= id == ecs_id(EcsParent) &&
+            flecs_emit_up_notify(world, table, row, count, table->flags);
         ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
         const ecs_type_info_t *ti = cr->type_info;
@@ -8231,7 +8228,8 @@ void flecs_notify_on_set_w_cr(
     ecs_assert(cr->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
     bool emit_on_set = (cr->flags & EcsIdDontFragment) &&
         flecs_dont_fragment_should_emit(world, table, cr, EcsOnSet);
-    emit_on_set |= flecs_on_set_emit_up_notify(table, id);
+    emit_on_set |= id == ecs_id(EcsParent) &&
+        flecs_emit_up_notify(world, table, row, 1, table->flags);
     const ecs_type_info_t *ti = cr->type_info;
 
     ecs_on_validate_t on_validate = ti->hooks.on_validate;
