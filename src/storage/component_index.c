@@ -862,6 +862,43 @@ ecs_component_record_t* flecs_dont_fragment_match_next(
     return cr;
 }
 
+ecs_component_record_t* flecs_dont_fragment_match_first(
+    const ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_id_t id)
+{
+    if (!ecs_id_is_wildcard(id)) {
+        if (cr->flags & EcsIdDontFragment) {
+            return cr;
+        }
+
+        return NULL;
+    }
+
+    if (!ECS_IS_PAIR(id)) {
+        return NULL;
+    }
+
+    if (id == ecs_pair(EcsWildcard, EcsWildcard)) {
+        cr = world->cr_non_fragmenting_head;
+        if (cr && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id))) {
+            cr = flecs_dont_fragment_match_next(cr, id);
+        }
+
+        return cr;
+    }
+
+    if (ECS_PAIR_FIRST(id) == EcsWildcard) {
+        if (!(cr->flags & EcsIdMatchDontFragment)) {
+            return NULL;
+        }
+    } else if (!(cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment))) {
+        return NULL;
+    }
+
+    return flecs_dont_fragment_match_next(cr, id);
+}
+
 ecs_component_record_t* flecs_dont_fragment_next(
     const ecs_world_t *world,
     ecs_entity_t entity,
