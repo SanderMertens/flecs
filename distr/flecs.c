@@ -62071,7 +62071,8 @@ static void flecs_meta_write_member(
     if (format != EcsMetaExprPositional &&
         format != EcsMetaExprPrecisePositional)
     {
-        ecs_strbuf_append(str, "%s: ", name);
+        ecs_strbuf_appendstr(str, name);
+        ecs_strbuf_appendlit(str, ": ");
     }
 }
 
@@ -62112,13 +62113,8 @@ static int flecs_meta_write_scope(
     ecs_strbuf_t *str,
     flecs_meta_format_t format)
 {
-    if (flecs_meta_write_type_ops(
-        world, ops + 1, ops->op_count - 2, base, str, format))
-    {
-        return -1;
-    }
-
-    return 0;
+    return flecs_meta_write_type_ops(
+        world, ops + 1, ops->op_count - 2, base, str, format);
 }
 
 static int flecs_meta_write_array(
