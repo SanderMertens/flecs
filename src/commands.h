@@ -13,12 +13,9 @@ typedef enum ecs_cmd_kind_t {
     EcsCmdAdd,
     EcsCmdRemove,   
     EcsCmdSet,
-    EcsCmdSetDontFragment,
     EcsCmdEmplace,
     EcsCmdEnsure,
-    EcsCmdEnsureDontFragment,
     EcsCmdModified,
-    EcsCmdAddModified,
     EcsCmdPath,
     EcsCmdDelete,
     EcsCmdClear,
@@ -31,8 +28,8 @@ typedef enum ecs_cmd_kind_t {
 
 typedef struct ecs_cmd_1_t {
     void *value;                     /* Component value (used by set / ensure) */
+    const ecs_type_info_t *ti;       /* Type of value, if value has destructor */
     ecs_size_t size;                 /* Size of value */
-    const ecs_type_info_t *ti;       /* Type of value, claimed while alive */
     bool clone_value;                /* Clone entity with value (used for clone) */ 
     bool force_delete;               /* Delete prefab tables (used for delete_with) */
 } ecs_cmd_1_t;
@@ -44,9 +41,8 @@ typedef struct ecs_cmd_n_t {
 
 typedef struct ecs_cmd_t {
     ecs_cmd_kind_t kind;             /* Command kind */
-    int32_t next_for_entity;         /* Next operation for entity */    
+    int32_t prev_for_entity;
     ecs_id_t id;                     /* (Component) id */
-    ecs_cmd_entry_t *entry;
     ecs_entity_t entity;             /* Entity id */
 
     union {
@@ -70,10 +66,6 @@ void flecs_commands_init(
 
 /* Free command queue data structure for stage. */
 void flecs_commands_fini(
-    ecs_stage_t *stage,
-    ecs_commands_t *cmd);
-
-void flecs_commands_reset_entries(
     ecs_stage_t *stage,
     ecs_commands_t *cmd);
 
@@ -189,23 +181,14 @@ void* flecs_defer_set(
     ecs_entity_t entity,
     ecs_id_t id,
     ecs_size_t size,
-    void *value);
+    const void *value);
 
 void* flecs_defer_cpp_set(
     ecs_world_t *world,
     ecs_stage_t *stage,
     ecs_entity_t entity,
     ecs_id_t id,
-    ecs_size_t size,
-    const void *value);
-
-void* flecs_defer_cpp_assign(
-    ecs_world_t *world,
-    ecs_stage_t *stage,
-    ecs_entity_t entity,
-    ecs_id_t id,
-    ecs_size_t size,
-    const void *value);
+    ecs_size_t size);
 
 /* Insert event command. */
 void flecs_enqueue(

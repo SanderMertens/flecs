@@ -5663,11 +5663,14 @@ void Observer_on_add_after_batch_w_exclusive_adds(void) {
     test_assert(!ecs_has_pair(world, e, Rel, TgtA));
     test_assert(ecs_has_pair(world, e, Rel, TgtB));
 
-    test_int(ctx.invoked, 1);
-    test_int(ctx.count, 1);
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
     test_int(ctx.e[0], e);
+    test_int(ctx.e[1], e);
     test_int(ctx.s[0][0], 0);
-    test_int(ctx.c[0][0], ecs_pair(Rel, TgtB));
+    test_int(ctx.s[1][0], 0);
+    test_int(ctx.c[0][0], ecs_pair(Rel, TgtA));
+    test_int(ctx.c[1][0], ecs_pair(Rel, TgtB));
     test_int(ctx.event, EcsOnAdd);
     
     ecs_fini(world);

@@ -8380,8 +8380,6 @@ void Sparse_instantiate_parent_child_w_inherited(void) {
 }
 
 void Sparse_add_remove_in_stage_w_hooks(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

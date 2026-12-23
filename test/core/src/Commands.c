@@ -268,22 +268,20 @@ void Commands_defer_set(void) {
 
     ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
 
-    
-    /* set will not be deferred if the component exists */
     ecs_set(stage_1, e, Position, {3, 4});
 
     test_assert(ecs_has(stage_1, e, Position));
     p = ecs_get(stage_1, e, Position);
     test_assert(p != NULL);
-    test_int(p->x, 3);
-    test_int(p->y, 4);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
 
 
     test_assert(ecs_has(stage_1, e, Position));
     p = ecs_get(stage_1, e, Position);
     test_assert(p != NULL);
-    test_int(p->x, 3);
-    test_int(p->y, 4);  
+    test_int(p->x, 1);
+    test_int(p->y, 2);  
 
     ecs_merge(stage_1);
 
@@ -2809,7 +2807,7 @@ void Commands_defer_remove_after_set_w_observer(void) {
     test_assert(!ecs_has(stage_1, e, Position));
     ecs_merge(stage_1);
 
-    test_int(position_observer_invoked, 0);
+    test_int(position_observer_invoked, 1);
     test_assert(!ecs_has(world, e, Position));
 
     ecs_fini(world);
@@ -5176,7 +5174,7 @@ void Commands_on_replace_w_set_existing(void) {
 
     ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
     ecs_set(stage_1, e, Position, {11, 21});
-    test_int(replace_Position_invoked, 2);
+    test_int(replace_Position_invoked, 1);
     ecs_merge(stage_1);
     test_int(replace_Position_invoked, 2);
 
@@ -5208,7 +5206,7 @@ void Commands_on_replace_w_set_existing_twice(void) {
     ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
     ecs_set(stage_1, e, Position, {11, 21});
     ecs_set(stage_1, e, Position, {12, 22});
-    test_int(replace_Position_invoked, 3);
+    test_int(replace_Position_invoked, 1);
     ecs_merge(stage_1);
     test_int(replace_Position_invoked, 3);
 
@@ -5312,7 +5310,7 @@ void Commands_on_replace_w_set_batched_existing(void) {
     ecs_world_t *stage_1 = ecs_is_stage(world) ? world : ecs_get_stage(world, 0);
     ecs_set(stage_1, e, Position, {11, 21});
     ecs_set(stage_1, e, Velocity, {1, 2});
-    test_int(replace_Position_invoked, 2);
+    test_int(replace_Position_invoked, 1);
     ecs_merge(stage_1);
     test_int(replace_Position_invoked, 2);
 
@@ -5351,7 +5349,7 @@ void Commands_on_replace_w_set_batched_existing_twice(void) {
     ecs_set(stage_1, e, Position, {11, 21});
     ecs_set(stage_1, e, Position, {12, 22});
     ecs_set(stage_1, e, Velocity, {1, 2});
-    test_int(replace_Position_invoked, 3);
+    test_int(replace_Position_invoked, 1);
     ecs_merge(stage_1);
     test_int(replace_Position_invoked, 3);
 
@@ -5838,7 +5836,7 @@ void Commands_defer_remove_add_remove_on_remove_count(void) {
     ecs_remove(stage, e, Position);
     ecs_merge(stage);
 
-    test_int(on_remove, 1);
+    test_int(on_remove, 2);
     test_assert(!ecs_has(world, e, Position));
 
     ecs_fini(world);
@@ -6151,8 +6149,8 @@ void Commands_defer_remove_two_set_other_get_before_merge(void) {
 
     const Position *p = ecs_get(stage, e, Position);
     test_assert(p != NULL);
-    test_int(p->x, 5);
-    test_int(p->y, 6);
+    test_int(p->x, 1);
+    test_int(p->y, 2);
 
     ecs_merge(stage);
 
@@ -6320,8 +6318,6 @@ static void Commands_ensure_position_on_remove(ecs_iter_t *it) {
 }
 
 void Commands_set_in_on_remove_during_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6350,8 +6346,6 @@ void Commands_set_in_on_remove_during_clear(void) {
 }
 
 void Commands_set_in_on_remove_during_deferred_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6382,8 +6376,6 @@ void Commands_set_in_on_remove_during_deferred_clear(void) {
 }
 
 void Commands_set_in_on_remove_during_clear_w_override(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6415,8 +6407,6 @@ void Commands_set_in_on_remove_during_clear_w_override(void) {
 }
 
 void Commands_set_sparse_in_on_remove_during_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6447,8 +6437,6 @@ void Commands_set_sparse_in_on_remove_during_clear(void) {
 }
 
 void Commands_set_dont_fragment_in_on_remove_during_remove(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6506,8 +6494,6 @@ void Commands_ensure_in_on_remove_during_clear(void) {
 }
 
 void Commands_set_dont_fragment_in_on_remove_during_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6677,8 +6663,6 @@ void Commands_defer_set_pair_w_deleted_target_delete_policy(void) {
 }
 
 void Commands_defer_set_dont_fragment_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6703,8 +6687,6 @@ void Commands_defer_set_dont_fragment_clear(void) {
 }
 
 void Commands_defer_ensure_dont_fragment_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6733,8 +6715,6 @@ void Commands_defer_ensure_dont_fragment_clear(void) {
 }
 
 void Commands_defer_add_dont_fragment_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6759,8 +6739,6 @@ void Commands_defer_add_dont_fragment_clear(void) {
 }
 
 void Commands_defer_add_new_dont_fragment_tag_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -6785,8 +6763,6 @@ void Commands_defer_add_new_dont_fragment_tag_clear(void) {
 }
 
 void Commands_defer_clear_existing_dont_fragment(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6812,8 +6788,6 @@ void Commands_defer_clear_existing_dont_fragment(void) {
 }
 
 void Commands_defer_emplace_clear(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6840,8 +6814,6 @@ void Commands_defer_emplace_clear(void) {
 }
 
 void Commands_defer_add_after_remove_all(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -6865,8 +6837,6 @@ void Commands_defer_add_after_remove_all(void) {
 }
 
 void Commands_defer_add_after_delete_with(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -6891,8 +6861,6 @@ void Commands_defer_add_after_delete_with(void) {
 }
 
 void Commands_defer_reparent_after_delete_parent(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -6918,8 +6886,6 @@ void Commands_defer_reparent_after_delete_parent(void) {
 }
 
 void Commands_defer_add_after_remove_all_private_stage(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -6943,8 +6909,6 @@ void Commands_defer_add_after_remove_all_private_stage(void) {
 }
 
 void Commands_defer_set_after_remove_all(void) {
-    test_quarantine("19 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

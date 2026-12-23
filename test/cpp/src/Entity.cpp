@@ -6659,7 +6659,7 @@ void Entity_defer_on_replace_w_set_existing(void) {
 
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).set(Position{10, 20});
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     stage_1.merge();
     test_int(invoked, 1);
 
@@ -6696,9 +6696,9 @@ void Entity_defer_on_replace_w_set_existing_twice(void) {
 
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).set(Position{10, 20});
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     e.stage(stage_1).set(Position{11, 21});
-    test_int(invoked, 2);
+    test_int(invoked, 0);
     stage_1.merge();
     test_int(invoked, 2);
 
@@ -6817,7 +6817,7 @@ void Entity_defer_on_replace_w_set_batched_existing(void) {
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).set(Position{10, 20});
     e.stage(stage_1).add<Velocity>();
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     stage_1.merge();
     test_int(invoked, 1);
 
@@ -6856,9 +6856,9 @@ void Entity_defer_on_replace_w_set_batched_existing_twice(void) {
 
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).set(Position{10, 20});
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     e.stage(stage_1).set(Position{11, 21});
-    test_int(invoked, 2);
+    test_int(invoked, 0);
     e.stage(stage_1).add<Velocity>();
     stage_1.merge();
     test_int(invoked, 2);
@@ -6932,7 +6932,7 @@ void Entity_defer_on_replace_w_assign_existing(void) {
 
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).assign(Position{10, 20});
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     stage_1.merge();
     test_int(invoked, 1);
 
@@ -6969,9 +6969,9 @@ void Entity_defer_on_replace_w_assign_existing_twice(void) {
 
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).assign(Position{10, 20});
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     e.stage(stage_1).assign(Position{11, 21});
-    test_int(invoked, 2);
+    test_int(invoked, 0);
     stage_1.merge();
     test_int(invoked, 2);
 
@@ -7009,7 +7009,7 @@ void Entity_defer_on_replace_w_assign_batched_existing(void) {
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).assign(Position{10, 20});
     e.stage(stage_1).add<Velocity>();
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     stage_1.merge();
     test_int(invoked, 1);
 
@@ -7048,9 +7048,9 @@ void Entity_defer_on_replace_w_assign_batched_existing_twice(void) {
 
     flecs::world stage_1 = world.get_stage(0);
     e.stage(stage_1).assign(Position{10, 20});
-    test_int(invoked, 1);
+    test_int(invoked, 0);
     e.stage(stage_1).assign(Position{11, 21});
-    test_int(invoked, 2);
+    test_int(invoked, 0);
     e.stage(stage_1).add<Velocity>();
     stage_1.merge();
     test_int(invoked, 2);

@@ -2205,13 +2205,10 @@ static const char* flecs_rest_cmd_kind_to_str(
     case EcsCmdBulkNew: return "BulkNew";
     case EcsCmdAdd: return "Add";
     case EcsCmdRemove: return "Remove";
-    case EcsCmdSetDontFragment:
     case EcsCmdSet: return "Set";
     case EcsCmdEmplace: return "Emplace";
-    case EcsCmdEnsureDontFragment:
     case EcsCmdEnsure: return "Ensure";
     case EcsCmdModified: return "Modified";
-    case EcsCmdAddModified: return "AddModified";
     case EcsCmdPath: return "Path";
     case EcsCmdDelete: return "Delete";
     case EcsCmdClear: return "Clear";
@@ -2304,7 +2301,8 @@ static void flecs_rest_server_garbage_collect(
 static void flecs_rest_cmd_to_json(
     ecs_world_t *world,
     ecs_strbuf_t *buf,
-    ecs_cmd_t *cmd)
+    ecs_cmd_t *cmd,
+    int32_t next_for_entity)
 {
     ecs_strbuf_list_push(buf, "{", ",");
 
@@ -2347,7 +2345,7 @@ static void flecs_rest_cmd_to_json(
                 ecs_strbuf_appendlit(buf, "\"");
 
             ecs_strbuf_list_appendlit(buf, "\"next_for_entity\":");
-                ecs_strbuf_appendint(buf, cmd->next_for_entity);
+                ecs_strbuf_appendint(buf, next_for_entity);
         }
     }
 
@@ -2376,7 +2374,10 @@ static void flecs_rest_on_commands(
             ecs_strbuf_list_push(sync->buf, "[", ",");
             for (i = 0; i < count; i ++) {
                 ecs_strbuf_list_next(sync->buf);
-                flecs_rest_cmd_to_json(world, sync->buf, &cmds[i]);
+                bool has_next = (i + 1) < count &&
+                    cmds[i + 1].entity == cmds[i].entity;
+                flecs_rest_cmd_to_json(
+                    world, sync->buf, &cmds[i], has_next ? i + 1 : 0);
             }
 
             ecs_strbuf_list_pop(sync->buf, "]");
