@@ -28790,22 +28790,22 @@ void FlecsMetricsImport(ecs_world_t *world) {
 char* flecs_module_path_from_c(
     const char *c_name)
 {
-    ecs_strbuf_t str = ECS_STRBUF_INIT;
-    const char *ptr;
-    char ch;
+    int32_t len = ecs_os_strlen(c_name);
+    char *path = *c_name ? ecs_os_calloc(len * 2 + 1) : NULL;
+    char ch, *out = path;
 
-    for (ptr = c_name; (ch = *ptr); ptr++) {
+    for (; (ch = *c_name); c_name ++) {
         if (isupper(ch)) {
             ch = flecs_ito(char, tolower(ch));
-            if (ptr != c_name) {
-                ecs_strbuf_appendstrn(&str, ".", 1);
+            if (out != path) {
+                *(out ++) = '.';
             }
         }
 
-        ecs_strbuf_appendstrn(&str, &ch, 1);
+        *(out ++) = ch;
     }
 
-    return ecs_strbuf_get(&str);
+    return path;
 }
 
 ecs_entity_t ecs_import(
