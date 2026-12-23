@@ -1526,22 +1526,22 @@ ecs_entity_t ecs_clone(
         for (i = 0; i < count; i ++) {
             int32_t index = ecs_table_column_to_type_index(dst_table, i);
             ecs_id_t component = dst_table->type.array[index];
+            ecs_component_record_t *cr = dst_table->_->records[index].hdr.cr;
 
-            void *dst_ptr = ecs_get_mut_id(world, dst, component);
-            if (!dst_ptr) {
-                continue;
-            }
-
-            const void *src_ptr = ecs_get_id(world, src, component);
-            const ecs_type_info_t *ti = dst_table->data.columns[i].ti;
-            flecs_check_valid_w_code(flecs_validate_clone_value(world, ti),
+            int32_t src_i = src_table == dst_table ? i :
+                flecs_component_get_table(cr, src_table)->column;
+            const void *src_ptr = flecs_table_get_component(
+                src_table, src_i, ECS_RECORD_TO_ROW(src_r->row)).ptr;
+            flecs_component_ptr_t p = flecs_table_get_component(
+                dst_table, i, row);
+            flecs_check_valid_w_code(flecs_validate_clone_value(world, p.ti),
                 ECS_INVALID_OPERATION);
             ECS_TABLE_LOCK(world, dst_table);
-            flecs_type_info_copy(dst_ptr, src_ptr, 1, ti);
+            flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
             ECS_TABLE_UNLOCK(world, dst_table);
 
-            flecs_notify_on_set(world, dst_table, row, component, true,
-                dst_ptr);
+            flecs_notify_on_set_w_cr(world, dst_table, row, component, cr,
+                true, p.ptr);
         }
 
         if (dst_table->flags & EcsTableHasSparse) {
