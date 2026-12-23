@@ -197,12 +197,11 @@ static void flecs_query_cache_build_sorted_table_range(
                 ecs_query_cache_match_t);
             *cur = *(helper->match);
             cur->_offset = helper->row;
-            cur->_count = 1;
-        } else {
-            cur->_count ++;
         }
 
-        if (++ helper->row == helper->count) {
+        helper->row = to_sort == 1 ? helper->count : helper->row + 1;
+        cur->_count = helper->row - cur->_offset;
+        if (helper->row == helper->count) {
             *helper = helper[-- to_sort];
         }
 
