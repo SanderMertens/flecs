@@ -7821,11 +7821,8 @@ ecs_entity_t ecs_entity_init(
     ecs_entity_t result = desc->id;
 
     const char *name = desc->name;
-    const char *sep = desc->sep;
+    const char *sep = desc->sep ? desc->sep : ".";
     ecs_entity_t id;
-    if (!sep) {
-        sep = ".";
-    }
 
     if (name) {
         if (!name[0]) {
@@ -7888,14 +7885,15 @@ ecs_entity_t ecs_entity_init(
             /* Look up entity by name in scope */
             result = ecs_lookup_path_w_sep(
                 world, scope, name, sep, root_sep, false);
-            if (result) {
-                name_assigned = true;
-            }
+            name_assigned = result != 0;
         }
 
         if (!result) {
             if (desc->use_low_id) {
                 result = ecs_new_low_id(world);
+            } else if (scope && !name && !desc->symbol) {
+                return ecs_new_w_pair(deferred ? (ecs_world_t*)stage : world,
+                    EcsChildOf, scope);
             } else {
                 result = ecs_new(world);
             }
