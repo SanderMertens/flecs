@@ -822,28 +822,14 @@ static void flecs_multi_observer_invoke_no_query(
     flecs_poly_assert(o, ecs_observer_t);
 
     ecs_world_t *world = it->world;
-    ecs_iter_t user_it = *it;
-
-    user_it.ctx = o->ctx;
-    user_it.callback_ctx = o->callback_ctx;
-    user_it.run_ctx = o->run_ctx;
-    user_it.param = it->param;
-    user_it.callback = o->callback;
-    user_it.system = o->entity;
-    user_it.event = it->event;
-
     ecs_entity_t old_system = flecs_stage_set_system(
         world->stages[0], o->entity);
     ecs_table_t *lock_table = flecs_observer_lock_table(it, it->table);
     (void)lock_table;
     ECS_TABLE_LOCK(it->world, lock_table);
 
-    if (o->run) {
-        user_it.next = flecs_default_next_callback;
-        o->run(&user_it);
-    } else {
-        user_it.callback(&user_it);
-    }
+    flecs_default_uni_observer_run_callback(it);
+    it->ctx = o;
 
     ECS_TABLE_UNLOCK(it->world, lock_table);
     flecs_stage_set_system(world->stages[0], old_system);
