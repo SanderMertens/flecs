@@ -52,6 +52,13 @@ bool flecs_sparse_on_add_cr(
     bool construct,
     void **ptr_out);
 
+void flecs_dont_fragment_emit_remove(
+    ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_table_t *table,
+    ecs_table_t *other_table,
+    int32_t row);
+
 /* Run actions for creating new entity in table. */
 void flecs_actions_new(
     ecs_world_t *world,
