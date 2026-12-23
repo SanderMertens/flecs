@@ -404,6 +404,24 @@ void flecs_json_object_pop(
     ecs_strbuf_list_pop(buf, "}");
 }
 
+static void flecs_json_append_escaped(
+    ecs_strbuf_t *buf,
+    const char *str)
+{
+    for (const char *ptr = str; ; str = ++ ptr) {
+        while (*ptr != '"' && *ptr != '\\' && (unsigned char)*ptr >= 0x20) {
+            ptr ++;
+        }
+
+        ecs_strbuf_appendstrn(buf, str, flecs_ito(int32_t, ptr - str));
+        if (!*ptr) {
+            return;
+        }
+
+        flecs_json_append_escaped_ch(buf, *ptr);
+    }
+}
+
 void flecs_json_string_escape_ctrl(
     ecs_strbuf_t *buf,
     const char *value)
@@ -414,12 +432,7 @@ void flecs_json_string_escape_ctrl(
     }
 
     ecs_strbuf_appendch(buf, '"');
-
-    const char *ptr;
-    for (ptr = value; ptr[0]; ptr ++) {
-        flecs_json_append_escaped_ch(buf, ptr[0]);
-    }
-
+    flecs_json_append_escaped(buf, value);
     ecs_strbuf_appendch(buf, '"');
 }
 
@@ -427,7 +440,9 @@ void flecs_json_member(
     ecs_strbuf_t *buf,
     const char *name)
 {
-    flecs_json_membern(buf, name, ecs_os_strlen(name));
+    ecs_strbuf_list_appendch(buf, '"');
+    flecs_json_append_escaped(buf, name);
+    ecs_strbuf_appendlit(buf, "\":");
 }
 
 static void flecs_json_escape_from(
@@ -453,18 +468,6 @@ static void flecs_json_escape_from(
     }
 
     ecs_os_free(raw);
-}
-
-void flecs_json_membern(
-    ecs_strbuf_t *buf,
-    const char *name,
-    int32_t name_len)
-{
-    ecs_strbuf_list_appendch(buf, '"');
-    int32_t start = ecs_strbuf_written(buf);
-    ecs_strbuf_appendstrn(buf, name, name_len);
-    flecs_json_escape_from(buf, start);
-    ecs_strbuf_appendlit(buf, "\":");
 }
 
 static void flecs_json_entity_str(
