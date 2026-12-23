@@ -92020,27 +92020,23 @@ static bool flecs_query_trav_fixed_src_reflexive(
 {
     ecs_table_t *table = range->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
-    const ecs_entity_t *entities = ecs_table_entities(table);
     int32_t count = range->count;
     if (!count) {
         count = ecs_table_count(table);
     }
 
-    int32_t i = range->offset, end = i + count;
-    for (; i < end; i ++) {
-        if (entities[i] == second) {
-            /* Even though table doesn't have the specific relationship 
-             * pair, the relationship is reflexive and the target entity
-             * is stored in the table. */
-            break;
-        }
-    }
-
-    if (i == end) {
+    const ecs_record_t *r = flecs_entities_try(ctx->world, second);
+    int32_t i = r ? ECS_RECORD_TO_ROW(r->row) : 0;
+    if (!r || r->table != table || i < range->offset ||
+        i >= (range->offset + count))
+    {
         /* Table didn't contain target entity */
         return false;
     }
 
+    /* Even though table doesn't have the specific relationship pair, the
+     * relationship is reflexive and the target entity is stored in the
+     * table. */
     if (count > 1) {
         /* If the range contains more than one entity, set the range to
          * return only the entity matched by the reflexive property. */
@@ -92050,7 +92046,7 @@ static bool flecs_query_trav_fixed_src_reflexive(
         ecs_table_range_t *var_range = &var->range;
         var_range->offset = i;
         var_range->count = 1;
-        var->entity = entities[i];
+        var->entity = second;
     }
 
     flecs_query_set_trav_match(op, NULL, trav, second, ctx);
