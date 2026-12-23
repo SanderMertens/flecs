@@ -40,7 +40,8 @@ const char* ecs_ptr_from_json(
         cur.lookup_ctx = desc->lookup_ctx;
     }
 
-    while ((json = flecs_json_parse(json, &token_kind, token))) {
+    double number = 0;
+    while ((json = flecs_json_next_token(json, &token_kind, token, &number))) {
         if (token_kind == JsonLargeString) {
             ecs_strbuf_t large_token = ECS_STRBUF_INIT;
             json = flecs_json_parse_large_string(json, &large_token);
@@ -137,26 +138,21 @@ const char* ecs_ptr_from_json(
                 }
             }
         } else if (token_kind == JsonNumber) {
-            double number = atof(token);
             if (ecs_meta_set_float(&cur, number) != 0) {
                 goto error;
             }
         } else if (token_kind == JsonLargeInt) {
             errno = 0;
             bool neg = token[0] == '-';
-            uint64_t number = neg ? (uint64_t)strtoll(token, NULL, 10) :
+            uint64_t value = neg ? (uint64_t)strtoll(token, NULL, 10) :
                 strtoull(token, NULL, 10);
-            if (errno == ERANGE || (neg ? ecs_meta_set_int(&cur, (int64_t)number)
-                : ecs_meta_set_uint(&cur, number)))
+            if (errno == ERANGE || (neg ? ecs_meta_set_int(&cur, (int64_t)value)
+                : ecs_meta_set_uint(&cur, value)))
             {
                 goto error;
             }
-        } else if (token_kind == JsonTrue) {
-            if (ecs_meta_set_bool(&cur, true) != 0) {
-                goto error;
-            }
-        } else if (token_kind == JsonFalse) {
-            if (ecs_meta_set_bool(&cur, false) != 0) {
+        } else if (token_kind == JsonTrue || token_kind == JsonFalse) {
+            if (ecs_meta_set_bool(&cur, token_kind == JsonTrue) != 0) {
                 goto error;
             }
         } else {

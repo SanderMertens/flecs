@@ -57,10 +57,14 @@ typedef struct ecs_json_this_data_t {
     bool has_alerts;
 } ecs_json_this_data_t;
 
-const char* flecs_json_parse(
+const char* flecs_json_next_token(
     const char *json,
     ecs_json_token_t *token_kind,
-    char *token);
+    char *token,
+    double *number);
+
+#define flecs_json_parse(json, token_kind, token)\
+    flecs_json_next_token(json, token_kind, token, &(double){0})
 
 const char* flecs_json_parse_large_string(
     const char *json,
