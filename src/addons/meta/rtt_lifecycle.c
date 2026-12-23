@@ -191,6 +191,7 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         .cmp = flecs_rtt_struct_cmp,
         .equals = flecs_rtt_struct_equals
     };
+    ecs_rtt_call_data_t *data = NULL;
     for (int32_t i = 0; i < member_count; i ++) {
         const ecs_member_t *member = &members[i];
         const ecs_type_info_t *mt = ecs_get_type_info(world, member->type);
@@ -198,11 +199,16 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
             continue;
         }
 
-        ecs_rtt_call_data_t *data =
-            ecs_vec_append_t(NULL, &result->members, ecs_rtt_call_data_t);
-        *data = (ecs_rtt_call_data_t){
-            mt, member->offset, member->count ? member->count : 1
-        };
+        int32_t count = member->count ? member->count : 1;
+        if (data && data->type_info == mt && !mt->hooks.dtor &&
+            member->offset == data->offset + data->count * mt->size)
+        {
+            data->count += count;
+            continue;
+        }
+
+        data = ecs_vec_append_t(NULL, &result->members, ecs_rtt_call_data_t);
+        *data = (ecs_rtt_call_data_t){ mt, member->offset, count };
         if (mt->hooks.dtor) {
             *ecs_vec_append_t(NULL, &result->dtors, ecs_rtt_call_data_t) = *data;
             available.dtor = flecs_rtt_struct_dtor;
@@ -357,11 +363,8 @@ static int flecs_rtt_vector_cmp(
 
     ecs_size_t count_a = ecs_vec_count(vec_a);
     ecs_size_t count_b = ecs_vec_count(vec_b);
-    {
-        int c = count_a - count_b;
-        if(c != 0) {
-            return c;
-        }
+    if (count_a != count_b) {
+        return count_a - count_b;
     }
 
     const ecs_type_info_t *element_ti = type_info->hooks.lifecycle_ctx;
@@ -876,10 +879,7 @@ void flecs_rtt_init_default_hooks(
         }
 
         hooks.flags &= ECS_TYPE_HOOKS_ILLEGAL;
-        ecs_set_hooks_id(
-            world,
-            component,
-            &hooks);
+        ecs_set_hooks_id(world, component, &hooks);
     }
 }
 
