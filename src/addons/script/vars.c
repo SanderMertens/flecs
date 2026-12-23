@@ -185,27 +185,18 @@ ecs_script_var_t* ecs_script_vars_lookup(
     const ecs_script_vars_t *vars,
     const char *name)
 {
-    if (!vars) {
-        return NULL;
-    }
-
-    uint64_t var_id = 0;
-    if (ecs_vec_count(&vars->vars)) {
-        if (flecs_name_index_is_init(&vars->var_index)) {
-            var_id = flecs_name_index_find(&vars->var_index, name, 0, 0);
+    ecs_size_t length = vars ? ecs_os_strlen(name) : 0;
+    uint64_t hash = vars ? flecs_hash(name, length) : 0;
+    for (; vars; vars = vars->parent) {
+        uint64_t var_id = !ecs_vec_count(&vars->vars) ? 0 :
+            flecs_name_index_find(&vars->var_index, name, length, hash);
+        if (var_id) {
+            return ecs_vec_get_t(&vars->vars, ecs_script_var_t,
+                flecs_uto(int32_t, var_id - 1));
         }
     }
 
-    if (!var_id) {
-        if (vars->parent) {
-            return ecs_script_vars_lookup(vars->parent, name);
-        }
-
-        return NULL;
-    }
-
-    return ecs_vec_get_t(&vars->vars, ecs_script_var_t, 
-        flecs_uto(int32_t, var_id - 1));
+    return NULL;
 }
 
 ecs_script_var_t* ecs_script_vars_from_sp(
