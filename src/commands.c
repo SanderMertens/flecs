@@ -760,16 +760,27 @@ static bool flecs_cmd_parent_is_alive(
     return flecs_entities_is_alive(world, p->value);
 }
 
-static bool flecs_cmd_ids_overlap(
-    const ecs_vec_t *ids,
-    const ecs_id_t *array,
-    int32_t count)
+typedef struct ecs_cmd_run_t {
+    ecs_table_t *src;
+    ecs_table_diff_builder_t diff;
+    ecs_vec_t assigned;
+    uint64_t assigned_mask[4];
+} ecs_cmd_run_t;
+
+static bool flecs_cmd_run_has_assigned(
+    const ecs_cmd_run_t *run,
+    const ecs_type_t *type)
 {
-    const ecs_id_t *v = ecs_vec_first_t(ids, ecs_id_t);
-    int32_t i, j, v_count = ecs_vec_count(ids);
-    for (i = 0; i < count; i ++) {
-        for (j = 0; j < v_count; j ++) {
-            if (array[i] == v[j]) {
+    const ecs_id_t *assigned = ecs_vec_first_t(&run->assigned, ecs_id_t);
+    int32_t i, j, count = ecs_vec_count(&run->assigned);
+    for (i = 0; i < type->count; i ++) {
+        ecs_id_t id = type->array[i];
+        if (!(run->assigned_mask[(id >> 6) & 3] & (1llu << (id & 63)))) {
+            continue;
+        }
+
+        for (j = 0; j < count; j ++) {
+            if (id == assigned[j]) {
                 return true;
             }
         }
@@ -778,10 +789,30 @@ static bool flecs_cmd_ids_overlap(
     return false;
 }
 
-typedef struct ecs_cmd_run_t {
-    ecs_table_diff_builder_t diff;
-    ecs_vec_t assigned;
-} ecs_cmd_run_t;
+static bool flecs_cmd_run_is_reverted(
+    const ecs_world_t *world,
+    const ecs_cmd_run_t *run,
+    const ecs_table_diff_t *diff)
+{
+    int32_t i;
+    if (ecs_vec_count(&run->diff.removed)) {
+        for (i = 0; i < diff->added.count; i ++) {
+            if (ecs_table_has_id(world, run->src, diff->added.array[i])) {
+                return true;
+            }
+        }
+    }
+
+    if (ecs_vec_count(&run->diff.added)) {
+        for (i = 0; i < diff->removed.count; i ++) {
+            if (!ecs_table_has_id(world, run->src, diff->removed.array[i])) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
 
 static ecs_table_t* flecs_cmd_run_add(
     ecs_world_t *world,
@@ -825,12 +856,8 @@ static ecs_table_t* flecs_cmd_run_add(
         return NULL;
     }
 
-    if (flecs_cmd_ids_overlap(
-            &run->diff.removed, diff.added.array, diff.added.count) ||
-        flecs_cmd_ids_overlap(
-            &run->diff.added, diff.removed.array, diff.removed.count) ||
-        flecs_cmd_ids_overlap(
-            &run->assigned, diff.removed.array, diff.removed.count))
+    if (flecs_cmd_run_is_reverted(world, run, &diff) ||
+        flecs_cmd_run_has_assigned(run, &diff.removed))
     {
         return NULL;
     }
@@ -839,7 +866,7 @@ static ecs_table_t* flecs_cmd_run_add(
     return result;
 }
 
-static void flecs_cmd_assign(
+static bool flecs_cmd_assign(
     ecs_world_t *world,
     ecs_entity_t entity,
     ecs_record_t *r,
@@ -862,9 +889,10 @@ static void flecs_cmd_assign(
     bool notify = cmd->kind == EcsCmdSet && (cmd->id >= FLECS_HI_COMPONENT_ID ||
         world->non_trivial_set[cmd->id]);
     cmd->kind = notify ? EcsCmdModified : EcsCmdSkip;
+    return notify;
 }
 
-static void flecs_cmd_run_assign(
+static bool flecs_cmd_run_assign(
     ecs_world_t *world,
     ecs_entity_t entity,
     ecs_record_t *r,
@@ -872,125 +900,59 @@ static void flecs_cmd_run_assign(
     int32_t first,
     int32_t last)
 {
+    bool notify = false;
     int32_t i;
     for (i = first; i < last; i ++) {
         if (cmds[i].is._1.value) {
-            flecs_cmd_assign(world, entity, r, &cmds[i], flecs_get_mut(
-                world, cmds[i].id, r, cmds[i].is._1.size));
+            notify |= flecs_cmd_assign(world, entity, r, &cmds[i],
+                flecs_get_mut(world, cmds[i].id, r, cmds[i].is._1.size));
         }
     }
+
+    return notify;
 }
 
-static bool flecs_cmd_set_owned(
+static bool flecs_cmd_exec_owned(
     ecs_world_t *world,
     ecs_entity_t entity,
     ecs_record_t *r,
     ecs_cmd_t *cmd)
 {
-    if (cmd->kind != EcsCmdSet || cmd->id == ecs_id(EcsParent)) {
+    ecs_id_t id = cmd->id;
+    if (cmd->kind == EcsCmdAdd) {
+        return id < FLECS_HI_COMPONENT_ID && r->table->component_map[id];
+    }
+
+    if (cmd->kind != EcsCmdSet || id == ecs_id(EcsParent)) {
         return false;
     }
 
-    flecs_component_ptr_t dst = flecs_get_mut(
-        world, cmd->id, r, cmd->is._1.size);
+    flecs_component_ptr_t dst = flecs_get_mut(world, id, r, cmd->is._1.size);
     if (!dst.ptr) {
         return false;
     }
 
-    flecs_cmd_assign(world, entity, r, cmd, dst);
-
-    if (cmd->kind == EcsCmdModified) {
-        cmd->kind = EcsCmdSkip;
+    if (flecs_cmd_assign(world, entity, r, cmd, dst)) {
         flecs_notify_on_set(world, r->table, ECS_RECORD_TO_ROW(r->row),
-            cmd->id, true, dst.ptr);
+            id, true, dst.ptr);
     }
 
     return true;
 }
 
-static int32_t flecs_cmd_run_merge(
+static bool flecs_cmd_run_commit(
     ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_record_t *r,
+    ecs_table_t *dst,
     ecs_cmd_run_t *run,
     ecs_cmd_t *cmds,
     int32_t first,
-    int32_t count)
+    int32_t last)
 {
-    ecs_entity_t entity = cmds[first].entity;
-    ecs_cmd_kind_t kind = cmds[first].kind;
-    if ((kind != EcsCmdAdd && kind != EcsCmdRemove && kind != EcsCmdSet &&
-         kind != EcsCmdEnsure) || !flecs_entities_is_alive(world, entity))
-    {
-        return first + 1;
-    }
-
-    ecs_record_t *r = flecs_entities_get(world, entity);
-    if (flecs_cmd_set_owned(world, entity, r, &cmds[first])) {
-        return first + 1;
-    }
-
-    ecs_table_t *src = r->table, *dst = src;
-    int32_t cur, value_count = 0;
-
-    flecs_table_diff_builder_clear(&run->diff);
-    run->diff.added_flags = 0;
-    run->diff.removed_flags = 0;
-    ecs_vec_clear(&run->assigned);
-
-    for (cur = first; cur < count; cur ++) {
-        ecs_cmd_t *cmd = &cmds[cur];
-        kind = cmd->kind;
-        if (cmd->entity != entity) {
-            break;
-        }
-
-        bool has_value = kind == EcsCmdSet || kind == EcsCmdEnsure;
-        if (has_value) {
-            if (flecs_cmd_ids_overlap(&run->assigned, &cmd->id, 1)) {
-                break;
-            }
-        } else if (kind != EcsCmdAdd && kind != EcsCmdRemove &&
-            kind != EcsCmdModified)
-        {
-            break;
-        }
-
-        if (kind != EcsCmdModified) {
-            ecs_table_t *next = flecs_cmd_run_add(world, run, dst, cmd);
-            if (!next) {
-                break;
-            }
-
-            dst = next;
-        }
-
-        if (has_value || kind == EcsCmdModified) {
-            ecs_vec_append_t(
-                &world->allocator, &run->assigned, ecs_id_t)[0] = cmd->id;
-            value_count += has_value;
-        } else {
-            cmd->kind = EcsCmdSkip;
-        }
-    }
-
-    if (cur == first) {
-        return first + 1;
-    }
-
-    world->info.cmd.batched_entity_count ++;
-    world->info.cmd.batched_command_count += cur - first;
-
+    ecs_table_t *src = r->table;
     ecs_table_diff_t diff;
     flecs_table_diff_build_noalloc(&run->diff, &diff);
-
-    if (!value_count) {
-        flecs_commit(world, entity, r, dst, &diff, 0, 0);
-        return cur;
-    }
-
-    if (dst == src) {
-        flecs_cmd_run_assign(world, entity, r, cmds, first, cur);
-        return cur;
-    }
 
     ecs_stage_t *stage = world->stages[0];
     const ecs_stage_ensure_t *prev_ensure_add = stage->ensure_add;
@@ -1009,11 +971,122 @@ static int32_t flecs_cmd_run_merge(
         flecs_sparse_on_add(world, dst, row, 1, &added, 0);
     }
 
-    flecs_cmd_run_assign(world, entity, r, cmds, first, cur);
+    bool notify = flecs_cmd_run_assign(world, entity, r, cmds, first, last);
     flecs_actions_move_add(world, dst, src, row, 1, &diff, 0, false, 0);
     stage->ensure_add = prev_ensure_add;
+    return notify;
+}
 
-    return cur;
+static bool flecs_cmd_run_merge(
+    ecs_world_t *world,
+    ecs_cmd_run_t *run,
+    ecs_commands_t *commands)
+{
+    ecs_cmd_t *cmds = ecs_vec_first_t(&commands->queue, ecs_cmd_t);
+    int32_t count = ecs_vec_count(&commands->queue);
+    int32_t first = commands->cursor, cur = first + 1;
+    ecs_entity_t entity = cmds[first].entity;
+    ecs_cmd_kind_t kind = cmds[first].kind;
+
+    commands->merged = cur;
+
+    if (kind != EcsCmdAdd && kind != EcsCmdRemove && kind != EcsCmdSet &&
+        kind != EcsCmdEnsure)
+    {
+        return false;
+    }
+
+    ecs_record_t *r = flecs_entities_try(world, entity);
+    if (!r) {
+        return false;
+    }
+
+    if (flecs_cmd_exec_owned(world, entity, r, &cmds[first])) {
+        world->info.cmd.discard_count ++;
+        commands->cursor = cur;
+        return true;
+    }
+
+    if ((kind == EcsCmdAdd || kind == EcsCmdRemove) &&
+        (cur == count || cmds[cur].entity != entity))
+    {
+        return false;
+    }
+
+    ecs_table_t *src = r->table, *dst = src;
+    bool has_value = false, notify = false;
+
+    flecs_table_diff_builder_clear(&run->diff);
+    run->diff.added_flags = 0;
+    run->diff.removed_flags = 0;
+    ecs_vec_clear(&run->assigned);
+    ecs_os_memset_n(run->assigned_mask, 0, uint64_t, 4);
+    run->src = src;
+
+    for (cur = first; cur < count; cur ++) {
+        ecs_cmd_t *cmd = &cmds[cur];
+        if (cmd->entity != entity) {
+            break;
+        }
+
+        kind = cmd->kind;
+
+        bool is_value = kind == EcsCmdSet || kind == EcsCmdEnsure;
+        if (is_value) {
+            if (flecs_cmd_run_has_assigned(run, &(ecs_type_t){ &cmd->id, 1 })) {
+                break;
+            }
+        } else if (kind != EcsCmdAdd && kind != EcsCmdRemove &&
+            kind != EcsCmdModified)
+        {
+            break;
+        }
+
+        if (kind != EcsCmdModified) {
+            ecs_table_t *next = flecs_cmd_run_add(world, run, dst, cmd);
+            if (!next) {
+                break;
+            }
+
+            dst = next;
+        }
+
+        if (is_value || kind == EcsCmdModified) {
+            ecs_vec_append_t(
+                &world->allocator, &run->assigned, ecs_id_t)[0] = cmd->id;
+            run->assigned_mask[(cmd->id >> 6) & 3] |= 1llu << (cmd->id & 63);
+            has_value |= is_value;
+            notify |= !is_value;
+        } else {
+            cmd->kind = EcsCmdSkip;
+        }
+    }
+
+    if (cur == first) {
+        return false;
+    }
+
+    commands->merged = cur;
+    world->info.cmd.batched_entity_count ++;
+    world->info.cmd.batched_command_count += cur - first;
+
+    if (has_value && dst == src) {
+        notify |= flecs_cmd_run_assign(world, entity, r, cmds, first, cur);
+    } else if (has_value) {
+        notify |= flecs_cmd_run_commit(
+            world, entity, r, dst, run, cmds, first, cur);
+    } else {
+        ecs_table_diff_t diff;
+        flecs_table_diff_build_noalloc(&run->diff, &diff);
+        flecs_commit(world, entity, r, dst, &diff, 0, 0);
+    }
+
+    if (!notify) {
+        world->info.cmd.discard_count += cur - first;
+        commands->cursor = cur;
+    }
+
+    return true;
 }
 
 static void flecs_cmd_exec(
@@ -1189,10 +1262,9 @@ resume:;
     int32_t count = ecs_vec_count(&commands->queue);
 
     while (commands->cursor < count) {
-        if (commands->cursor == commands->merged) {
-            commands->merged = flecs_cmd_run_merge(
-                world, &run, cmds, commands->cursor, count);
-        } else {
+        if (commands->cursor != commands->merged ||
+            !flecs_cmd_run_merge(world, &run, commands))
+        {
             flecs_cmd_exec(world, stage, &cmds[commands->cursor ++]);
         }
 
