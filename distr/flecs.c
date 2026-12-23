@@ -877,6 +877,11 @@ ecs_component_record_t* flecs_dont_fragment_match_next(
     ecs_component_record_t *cr,
     ecs_id_t id);
 
+ecs_component_record_t* flecs_dont_fragment_match_first(
+    const ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_id_t id);
+
 ecs_component_record_t* flecs_dont_fragment_next(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -8242,43 +8247,6 @@ void flecs_notify_on_set_w_cr(
     }
 }
 
-static ecs_component_record_t* flecs_each_dont_fragment_first(
-    const ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    if (!ecs_id_is_wildcard(id)) {
-        if (cr->flags & EcsIdDontFragment) {
-            return cr;
-        }
-
-        return NULL;
-    }
-
-    if (!ECS_IS_PAIR(id)) {
-        return NULL;
-    }
-
-    if (id == ecs_pair(EcsWildcard, EcsWildcard)) {
-        cr = world->cr_non_fragmenting_head;
-        if (cr && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id))) {
-            cr = flecs_dont_fragment_match_next(cr, id);
-        }
-
-        return cr;
-    }
-
-    if (ECS_PAIR_FIRST(id) == EcsWildcard) {
-        if (!(cr->flags & EcsIdMatchDontFragment)) {
-            return NULL;
-        }
-    } else if (!(cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment))) {
-        return NULL;
-    }
-
-    return flecs_dont_fragment_match_next(cr, id);
-}
-
 static bool flecs_each_component_record(
     const ecs_world_t *world,
     ecs_iter_t *it,
@@ -8297,7 +8265,7 @@ static bool flecs_each_component_record(
 
     each_iter->sources = 0;
     each_iter->trs = NULL;
-    each_iter->cr = flecs_each_dont_fragment_first(world, cr, id);
+    each_iter->cr = flecs_dont_fragment_match_first(world, cr, id);
     flecs_table_cache_iter((ecs_table_cache_t*)cr, &each_iter->it, EcsTableNotEmpty);
 
     if (cr->flags & EcsIdSparse) {
@@ -8540,7 +8508,8 @@ int32_t ecs_count_id(
     }
 
     bool wc = ecs_id_is_wildcard(cr->id);
-    ecs_component_record_t *cur = flecs_each_dont_fragment_first(world, cr, cr->id);
+    ecs_component_record_t *cur = flecs_dont_fragment_match_first(
+        world, cr, cr->id);
     for (; cur; cur = wc ? flecs_dont_fragment_match_next(cur, cr->id) : NULL) {
         count += cur->sparse ? flecs_sparse_count(cur->sparse) : 0;
     }
@@ -41110,6 +41079,43 @@ ecs_component_record_t* flecs_dont_fragment_match_next(
     } while (cr && (!(cr->flags & EcsIdDontFragment) ||
         (all && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)))));
     return cr;
+}
+
+ecs_component_record_t* flecs_dont_fragment_match_first(
+    const ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_id_t id)
+{
+    if (!ecs_id_is_wildcard(id)) {
+        if (cr->flags & EcsIdDontFragment) {
+            return cr;
+        }
+
+        return NULL;
+    }
+
+    if (!ECS_IS_PAIR(id)) {
+        return NULL;
+    }
+
+    if (id == ecs_pair(EcsWildcard, EcsWildcard)) {
+        cr = world->cr_non_fragmenting_head;
+        if (cr && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id))) {
+            cr = flecs_dont_fragment_match_next(cr, id);
+        }
+
+        return cr;
+    }
+
+    if (ECS_PAIR_FIRST(id) == EcsWildcard) {
+        if (!(cr->flags & EcsIdMatchDontFragment)) {
+            return NULL;
+        }
+    } else if (!(cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment))) {
+        return NULL;
+    }
+
+    return flecs_dont_fragment_match_next(cr, id);
 }
 
 ecs_component_record_t* flecs_dont_fragment_next(
@@ -91343,18 +91349,12 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
     bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
     if (!redo) {
-        ecs_component_record_t *cr = all
-            ? ctx->world->cr_non_fragmenting_head
-            : flecs_components_get(ctx->world, id);
-        if (cr && all) {
-            if (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)) {
-                cr = flecs_dont_fragment_match_next(cr, id);
-            }
-        } else if (cr && (select || (!not &&
+        ecs_component_record_t *cr = flecs_components_get(ctx->world, id);
+        if (cr && (all || select || (!not &&
             ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
                 (EcsIdExclusive|EcsIdDontFragment)))))
         {
-            cr = flecs_dont_fragment_match_next(cr, id);
+            cr = flecs_dont_fragment_match_first(ctx->world, cr, id);
         }
 
         op_ctx->cr = cr;

@@ -195,6 +195,11 @@ ecs_component_record_t* flecs_dont_fragment_match_next(
     ecs_component_record_t *cr,
     ecs_id_t id);
 
+ecs_component_record_t* flecs_dont_fragment_match_first(
+    const ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_id_t id);
+
 ecs_component_record_t* flecs_dont_fragment_next(
     const ecs_world_t *world,
     ecs_entity_t entity,

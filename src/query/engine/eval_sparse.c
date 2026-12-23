@@ -264,18 +264,12 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
     bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
     if (!redo) {
-        ecs_component_record_t *cr = all
-            ? ctx->world->cr_non_fragmenting_head
-            : flecs_components_get(ctx->world, id);
-        if (cr && all) {
-            if (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)) {
-                cr = flecs_dont_fragment_match_next(cr, id);
-            }
-        } else if (cr && (select || (!not &&
+        ecs_component_record_t *cr = flecs_components_get(ctx->world, id);
+        if (cr && (all || select || (!not &&
             ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
                 (EcsIdExclusive|EcsIdDontFragment)))))
         {
-            cr = flecs_dont_fragment_match_next(cr, id);
+            cr = flecs_dont_fragment_match_first(ctx->world, cr, id);
         }
 
         op_ctx->cr = cr;
