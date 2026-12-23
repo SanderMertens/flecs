@@ -16,6 +16,19 @@ static const char* flecs_query_name_arg(
     return term->second.name;
 }
 
+static ecs_entity_t flecs_query_lookup_name_arg(
+    const ecs_query_op_t *op,
+    ecs_query_run_ctx_t *ctx)
+{
+    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, eq);
+    if (!op_ctx->entity || !ecs_is_alive(ctx->world, op_ctx->entity)) {
+        op_ctx->entity = ecs_lookup(
+            ctx->world, flecs_query_name_arg(op, ctx));
+    }
+
+    return op_ctx->entity;
+}
+
 static bool flecs_query_compare_range(
     const ecs_table_range_t *l,
     const ecs_table_range_t *r)
@@ -24,21 +37,8 @@ static bool flecs_query_compare_range(
         return false;
     }
 
-    if (l->count) {
-        int32_t l_end = l->offset + l->count;
-        int32_t r_end = r->offset + r->count;
-        if (r->offset < l->offset) {
-            return false;
-        }
-
-        if (r_end > l_end) {
-            return false;
-        }
-    } else {
-        /* Entire table is matched */
-    }
-
-    return true;
+    return !l->count || (r->offset >= l->offset &&
+        (r->offset + r->count) <= (l->offset + l->count));
 }
 
 static bool flecs_query_pred_eq_w_range(
@@ -102,8 +102,7 @@ bool flecs_query_pred_eq_name(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    const char *name = flecs_query_name_arg(op, ctx);
-    ecs_entity_t e = ecs_lookup(ctx->world, name);
+    ecs_entity_t e = flecs_query_lookup_name_arg(op, ctx);
     if (!e) {
         /* Entity doesn't exist */
         return false;
@@ -317,8 +316,7 @@ bool flecs_query_pred_neq_name(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    const char *name = flecs_query_name_arg(op, ctx);
-    ecs_entity_t e = ecs_lookup(ctx->world, name);
+    ecs_entity_t e = flecs_query_lookup_name_arg(op, ctx);
     if (!e) {
         /* Entity doesn't exist */
         return true && !redo;

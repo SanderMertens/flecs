@@ -348,6 +348,7 @@ typedef struct {
     int32_t index;
     int16_t name_col;
     bool redo;
+    ecs_entity_t entity;
 } ecs_query_eq_ctx_t;
 
  /* Each context */
