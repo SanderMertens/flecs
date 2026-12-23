@@ -12941,7 +12941,6 @@ static void flecs_emit_propagate_id_for_range(
 
     bool owned = flecs_component_get_table(cr, table) != NULL;
 
-    int32_t e;
     it->table = table;
     it->other_table = NULL;
     it->offset = offset;
@@ -12973,15 +12972,16 @@ static void flecs_emit_propagate_id_for_range(
         }
     }
 
-    if (!table->_->traversable_count || owned) {
+    int32_t traversable = table->_->traversable_count;
+    if (!traversable || owned) {
         return;
     }
 
-    const ecs_entity_t *entities = it->entities;
-    for (e = 0; e < count; e ++) {
-        ecs_component_record_t *cr_t = flecs_traversable_target_cr(
-            world, entities[e]);
+    const ecs_entity_t *e = it->entities, *end = &e[count];
+    for (; e != end && traversable; e ++) {
+        ecs_component_record_t *cr_t = flecs_traversable_target_cr(world, *e);
         if (cr_t) {
+            traversable --;
             /* Only notify for entities that are used in pairs with
              * traversable relationships */
             flecs_emit_propagate(world, it, cr, cr_t, trav,
