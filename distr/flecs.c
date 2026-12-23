@@ -35816,22 +35816,16 @@ static void flecs_strbuf_vappend(
         return;
     }
 
-    /* Compute the memory required to add the string to the buffer. If the
-     * buffer has already been allocated, use space left in buffer, otherwise
-     * use zero. */
+    if (!b->content) {
+        flecs_strbuf_grow(b);
+    }
+
     int32_t mem_left = b->size - b->length;
-    int32_t mem_required;
 
     va_copy(arg_cpy, args);
 
-    if (b->content) {
-        mem_required = ecs_os_vsnprintf(
-            flecs_strbuf_ptr(b), 
-                flecs_itosize(mem_left), str, args);
-    } else {
-        mem_required = ecs_os_vsnprintf(NULL, 0, str, args);
-        mem_left = 0;
-    }
+    int32_t mem_required = ecs_os_vsnprintf(
+        flecs_strbuf_ptr(b), flecs_itosize(mem_left), str, args);
 
     ecs_assert(mem_required != -1, ECS_INTERNAL_ERROR, NULL);
 
