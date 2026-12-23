@@ -298,16 +298,9 @@ static void flecs_query_cache_on_revalidate_event(
     ecs_world_t *world = it->world;
 
     ecs_query_t *q = flecs_poly_get(world, ev->query, ecs_query_t);
-    if (!q) {
-        return;
+    if (q && flecs_query_impl(q)->cache) {
+        flecs_query_revalidate_table(world, flecs_query_impl(q), ev->table_id);
     }
-
-    ecs_query_impl_t *impl = flecs_query_impl(q);
-    if (!impl->cache) {
-        return;
-    }
-
-    flecs_query_revalidate_table(world, impl, ev->table_id);
 }
 
 void flecs_query_cache_bootstrap(

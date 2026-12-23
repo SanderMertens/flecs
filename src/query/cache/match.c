@@ -295,7 +295,9 @@ static void flecs_query_rematch_table(
     /* Queries with trivial caches can't trigger rematching */
     ecs_assert(!flecs_query_cache_is_trivial(cache), ECS_INTERNAL_ERROR, NULL);
 
-    if (table->flags & EcsTableNotQueryable) {
+    if ((table->flags & EcsTableNotQueryable) ||
+        !flecs_table_bloom_filter_test(table, cache->query->bloom_filter))
+    {
         return;
     }
 
@@ -336,11 +338,7 @@ void flecs_query_revalidate_table(
 
     ecs_table_t *table = flecs_sparse_get_t(
         &world->store.tables, ecs_table_t, table_id);
-    if (!table) {
-        return;
-    }
-
-    if (table->flags & EcsTableMarkedForDelete) {
+    if (!table || (table->flags & EcsTableMarkedForDelete)) {
         return;
     }
 
