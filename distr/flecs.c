@@ -10638,15 +10638,11 @@ ecs_entity_t ecs_get_parent(
         return p->value;
     }
 
-    ecs_component_record_t *cr = world->cr_childof_wildcard;
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-    if (!tr) {
+    if (!(table->flags & EcsTableHasChildOf)) {
         return 0;
     }
 
-    ecs_entity_t id = table->type.array[tr->index];
+    ecs_entity_t id = table->type.array[table->childof_index];
     return flecs_entities_get_alive(world, ECS_PAIR_SECOND(id));
 error:
     return 0;
