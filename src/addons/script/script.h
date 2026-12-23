@@ -106,7 +106,8 @@ typedef struct ecs_script_region_t {
 struct ecs_script_impl_t {
     ecs_script_t pub;
     ecs_entity_t entity; /* Set if script is managed (has EcsScript) */
-    ecs_allocator_t allocator;
+    ecs_allocator_t *allocator;
+    ecs_allocator_t own_allocator;
     ecs_script_scope_t *root;
     ecs_expr_node_t *expr; /* Only set if script is just an expression */
     char *token_buffer;
@@ -178,7 +179,8 @@ typedef struct ecs_function_calldata_t {
 #include "ir/ir.h"
 
 ecs_script_t* flecs_script_new(
-    ecs_world_t *world);
+    ecs_world_t *world,
+    ecs_allocator_t *allocator);
 
 void flecs_script_line_index_init(
     ecs_script_impl_t *impl);
@@ -356,6 +358,7 @@ const char* flecs_script_stmt_w_separator(
 
 ecs_script_t* flecs_script_parse_init(
     ecs_world_t *world,
+    ecs_allocator_t *allocator,
     const char *name,
     const char *code,
     ecs_parser_t *parser);

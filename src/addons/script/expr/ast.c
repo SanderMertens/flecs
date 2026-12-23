@@ -18,7 +18,7 @@ static void* flecs_expr_ast_new_(
     ecs_expr_node_kind_t kind)
 {
     ecs_assert(parser->script != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_allocator_t *a = &parser->script->allocator;
+    ecs_allocator_t *a = parser->script->allocator;
     ecs_expr_node_t *result = flecs_calloc_w_dbg_info(a, size,
         "ecs_expr_node_t");
     result->kind = kind;
@@ -33,7 +33,7 @@ ecs_expr_value_node_t* flecs_expr_value_from(
     ecs_entity_t type)
 {
     ecs_expr_value_node_t *result = flecs_calloc_t(
-        &((ecs_script_impl_t*)script)->allocator, ecs_expr_value_node_t);
+        ((ecs_script_impl_t*)script)->allocator, ecs_expr_value_node_t);
     result->ptr = &result->storage.u64;
     result->node.kind = EcsExprValue;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_value_node_t);
@@ -50,7 +50,7 @@ ecs_expr_variable_t* flecs_expr_variable_from(
     const char *name)
 {
     ecs_expr_variable_t *result = flecs_calloc_t(
-        &((ecs_script_impl_t*)script)->allocator, ecs_expr_variable_t);
+        ((ecs_script_impl_t*)script)->allocator, ecs_expr_variable_t);
     result->name = name;
     result->sp = -1;
     result->node.kind = EcsExprVariable;
@@ -66,7 +66,7 @@ ecs_expr_member_t* flecs_expr_member_from(
     const char *name)
 {
     ecs_expr_member_t *result = flecs_calloc_t(
-        &flecs_script_impl(script)->allocator, ecs_expr_member_t);
+        flecs_script_impl(script)->allocator, ecs_expr_member_t);
     result->node.kind = EcsExprMember;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_member_t);
     result->node.pos = node->pos;
@@ -83,7 +83,7 @@ ecs_expr_swizzle_t* flecs_expr_swizzle_from(
     const char *name)
 {
     ecs_expr_swizzle_t *result = flecs_calloc_t(
-        &flecs_script_impl(script)->allocator, ecs_expr_swizzle_t);
+        flecs_script_impl(script)->allocator, ecs_expr_swizzle_t);
     result->node.kind = EcsExprSwizzle;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_swizzle_t);
     result->node.pos = node->pos;
@@ -115,7 +115,7 @@ ecs_expr_value_node_t* flecs_expr_char(
     int32_t len;
     const char *ptr = flecs_chrparse(value, ch, &len);
     if (!ptr || len != 1) {
-        flecs_free_t(&parser->script->allocator, ecs_expr_value_node_t, result);
+        flecs_free_t(parser->script->allocator, ecs_expr_value_node_t, result);
         return NULL;
     }
 
@@ -179,7 +179,7 @@ ecs_expr_value_node_t* flecs_expr_string(
     result->node.type = ecs_id(ecs_string_t);
 
     if (!flecs_string_escape(str)) {
-        flecs_free_t(&parser->script->allocator, ecs_expr_value_node_t, result);
+        flecs_free_t(parser->script->allocator, ecs_expr_value_node_t, result);
         return NULL;
     }
 
@@ -192,11 +192,11 @@ ecs_expr_interpolated_string_t* flecs_expr_interpolated_string(
 {
     ecs_expr_interpolated_string_t *result = flecs_expr_ast_new(
         parser, ecs_expr_interpolated_string_t, EcsExprInterpolatedString);
-    result->value = flecs_strdup(&parser->script->allocator, value);
-    result->buffer = flecs_strdup(&parser->script->allocator, value);
+    result->value = flecs_strdup(parser->script->allocator, value);
+    result->buffer = flecs_strdup(parser->script->allocator, value);
     result->buffer_size = ecs_os_strlen(result->buffer) + 1;
     result->node.type = ecs_id(ecs_string_t);
-    ecs_vec_init_t(&parser->script->allocator, &result->fragments,
+    ecs_vec_init_t(parser->script->allocator, &result->fragments,
         ecs_expr_fragment_t, 0);
 
     return result;
@@ -207,7 +207,7 @@ ecs_expr_initializer_t* flecs_expr_initializer(
 {
     ecs_expr_initializer_t *result = flecs_expr_ast_new(
         parser, ecs_expr_initializer_t, EcsExprInitializer);
-    ecs_vec_init_t(&parser->script->allocator, &result->elements, 
+    ecs_vec_init_t(parser->script->allocator, &result->elements, 
         ecs_expr_initializer_element_t, 0);
     return result;
 }
@@ -303,7 +303,7 @@ ecs_expr_mutate_t* flecs_expr_mutate_from(
     ecs_expr_node_t *node,
     ecs_expr_mutate_kind_t kind)
 {
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
     ecs_expr_mutate_t *result = flecs_calloc_t(a, ecs_expr_mutate_t);
     result->node.kind = EcsExprMutate;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_mutate_t);
@@ -360,7 +360,7 @@ ecs_expr_iterate_t* flecs_expr_iterate_from(
     ecs_expr_iterate_kind_t kind)
 {
     ecs_expr_iterate_t *result = flecs_calloc_t(
-        &flecs_script_impl(script)->allocator, ecs_expr_iterate_t);
+        flecs_script_impl(script)->allocator, ecs_expr_iterate_t);
     result->node.kind = EcsExprIterate;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_iterate_t);
     result->node.pos = node->pos;
@@ -602,7 +602,7 @@ ecs_expr_cast_t* flecs_expr_cast(
         return NULL;
     }
 
-    ecs_allocator_t *a = &((ecs_script_impl_t*)script)->allocator;
+    ecs_allocator_t *a = ((ecs_script_impl_t*)script)->allocator;
     ecs_expr_cast_t *result = flecs_calloc_t(a, ecs_expr_cast_t);
     result->node.kind = EcsExprCast;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_cast_t);
@@ -628,7 +628,7 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_entity_t type,
     flecs_expr_cast_t fn)
 {
-    ecs_allocator_t *a = &((ecs_script_impl_t*)script)->allocator;
+    ecs_allocator_t *a = ((ecs_script_impl_t*)script)->allocator;
     ecs_expr_cast_t *result = flecs_calloc_t(a, ecs_expr_cast_t);
     result->node.kind = EcsExprCastNumber;
     result->node.alloc_size = ECS_SIZEOF(ecs_expr_cast_t);

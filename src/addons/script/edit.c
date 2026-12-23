@@ -1005,7 +1005,8 @@ static ecs_script_t* flecs_edit_parse(
     const char *text)
 {
     ecs_parser_t parser;
-    ecs_script_t *script = flecs_script_parse_init(world, NULL, text, &parser);
+    ecs_script_t *script = flecs_script_parse_init(
+        world, flecs_stage_get_allocator(world), NULL, text, &parser);
     parser.significant_newline = false;
     ecs_expr_node_t **out = &parser.script->expr;
     const char *end;

@@ -78,7 +78,7 @@ static const char* flecs_script_parse_match_elems(
     const char *pos,
     ecs_expr_match_t *node)
 {
-    ecs_allocator_t *a = &parser->script->allocator;
+    ecs_allocator_t *a = parser->script->allocator;
     bool old_significant_newline = parser->significant_newline;
     parser->significant_newline = true;
 
@@ -154,7 +154,7 @@ const char* flecs_script_parse_initializer(
 {
     ecs_expr_initializer_t *node = flecs_expr_initializer(parser);
     *node_out = (ecs_expr_node_t*)node;
-    ecs_allocator_t *a = &parser->script->allocator;
+    ecs_allocator_t *a = parser->script->allocator;
 
     do {
         ParserBegin;
@@ -336,7 +336,7 @@ static const char* flecs_script_parse_function(
 
     return pos;
 error:
-    flecs_free_t(&parser->script->allocator, ecs_expr_function_t, result);
+    flecs_free_t(parser->script->allocator, ecs_expr_function_t, result);
     return NULL;
 }
 
@@ -667,7 +667,7 @@ static const char* flecs_script_parse_rhs(
 
             case EcsTokOptional: {
                 ecs_expr_match_t *result = flecs_expr_match(parser);
-                ecs_allocator_t *a = &parser->script->allocator;
+                ecs_allocator_t *a = parser->script->allocator;
                 result->expr = *out;
                 result->is_conditional = true;
                 *out = (ecs_expr_node_t*)result;
@@ -1011,22 +1011,21 @@ const char* flecs_script_parse_expr(
     return pos;
 }
 
-ecs_script_t* ecs_expr_parse(
+static ecs_script_t* flecs_expr_parse(
     ecs_world_t *world,
+    ecs_allocator_t *allocator,
     const char *expr,
     const ecs_expr_eval_desc_t *desc)
 {
-    ecs_expr_eval_desc_t priv_desc = {0};
-    if (desc) {
-        priv_desc = *desc;
-    }
+    ecs_expr_eval_desc_t priv_desc = desc ? *desc : (ecs_expr_eval_desc_t){0};
 
     if (!priv_desc.lookup_action) {
         priv_desc.lookup_action = flecs_script_default_lookup;
     }
 
     ecs_parser_t parser;
-    ecs_script_t *script = flecs_script_parse_init(world, NULL, expr, &parser);
+    ecs_script_t *script = flecs_script_parse_init(
+        world, allocator, NULL, expr, &parser);
     ecs_script_impl_t *impl = flecs_script_impl(script);
     parser.significant_newline = false;
 
@@ -1045,20 +1044,25 @@ ecs_script_t* ecs_expr_parse(
         ((ecs_expr_initializer_t*)impl->expr)->is_partial = true;
     }
 
-    if (flecs_expr_visit_type(script, &impl->expr, &priv_desc)) {
+    if (flecs_expr_visit_type(script, &impl->expr, &priv_desc) ||
+        (!priv_desc.disable_folding &&
+            flecs_expr_visit_fold(script, &impl->expr, &priv_desc)))
+    {
         goto error;
-    }
-
-    if (!desc || !desc->disable_folding) {
-        if (flecs_expr_visit_fold(script, &impl->expr, &priv_desc)) {
-            goto error;
-        }
     }
 
     return script;
 error:
     ecs_script_free(script);
     return NULL;
+}
+
+ecs_script_t* ecs_expr_parse(
+    ecs_world_t *world,
+    const char *expr,
+    const ecs_expr_eval_desc_t *desc)
+{
+    return flecs_expr_parse(world, NULL, expr, desc);
 }
 
 int ecs_expr_eval(
@@ -1072,10 +1076,7 @@ int ecs_expr_eval(
         ECS_CONST_CAST(ecs_script_t*, script));
     ecs_assert(impl->expr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_expr_eval_desc_t priv_desc = {0};
-    if (desc) {
-        priv_desc = *desc;
-    }
+    ecs_expr_eval_desc_t priv_desc = desc ? *desc : (ecs_expr_eval_desc_t){0};
 
     if (!priv_desc.lookup_action) {
         priv_desc.lookup_action = flecs_script_default_lookup;
@@ -1084,13 +1085,7 @@ int ecs_expr_eval(
     flecs_script_runtime_error_reset(
         flecs_script_runtime_get(script->world));
 
-    if (flecs_expr_visit_eval(script, impl->expr, &priv_desc, value)) {
-        goto error;
-    }
-
-    return 0;
-error:
-    return -1;
+    return flecs_expr_visit_eval(script, impl->expr, &priv_desc, value) ? -1 : 0;
 }
 
 const char* ecs_expr_run(
@@ -1099,10 +1094,7 @@ const char* ecs_expr_run(
     ecs_value_t *value,
     const ecs_expr_eval_desc_t *desc)
 {
-    ecs_expr_eval_desc_t priv_desc = {0};
-    if (desc) {
-        priv_desc = *desc;
-    }
+    ecs_expr_eval_desc_t priv_desc = desc ? *desc : (ecs_expr_eval_desc_t){0};
     
     if (!priv_desc.type) {
         priv_desc.type = value->type;
@@ -1111,20 +1103,15 @@ const char* ecs_expr_run(
             "type of value parameter does not match desc->type");
     }
 
-    ecs_script_t *s = ecs_expr_parse(world, expr, &priv_desc);
+    ecs_script_t *s = flecs_expr_parse(
+        world, flecs_stage_get_allocator(world), expr, &priv_desc);
     if (!s) {
         goto error;
     }
 
-    if (ecs_expr_eval(s, value, &priv_desc)) {
-        ecs_script_free(s);
-        goto error;
-    }
-
-    const char *result = flecs_script_impl(s)->next_token;
-
+    const char *result = ecs_expr_eval(s, value, &priv_desc)
+        ? NULL : flecs_script_impl(s)->next_token;
     ecs_script_free(s);
-
     return result;
 error:
     return NULL;
@@ -1149,14 +1136,11 @@ char* ecs_script_string_interpolate(
 
     ecs_expr_eval_desc_t desc = { .vars = vars };
     char *r = NULL;
-    if (!ecs_expr_run(world, expr, &ecs_value_ptr(ecs_string_t, &r), &desc)) {
-        ecs_os_free(expr);
-        return NULL;
-    }
-
+    const char *end = ecs_expr_run(
+        world, expr, &ecs_value_ptr(ecs_string_t, &r), &desc);
     ecs_os_free(expr);
 
-    return r;
+    return end ? r : NULL;
 }
 
 #endif

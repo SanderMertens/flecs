@@ -1651,10 +1651,10 @@ int flecs_script_template_eval_var(
         }
     }
 
-    ecs_script_var_t *value = ecs_vec_append_t(&v->base.script->allocator,
+    ecs_script_var_t *value = ecs_vec_append_t(v->base.script->allocator,
         &vars->defaults, ecs_script_var_t);
     value->value.ptr = flecs_calloc_w_dbg_info(
-        &v->base.script->allocator, ti->size, ti->name);
+        v->base.script->allocator, ti->size, ti->name);
     value->value.type = type;
     value->type_info = ti;
     value->owned = false; /* Not stack storage, freed with the template */
@@ -1688,7 +1688,7 @@ int flecs_script_template_eval_var(
     }
 
     ecs_script_template_member_t *member = ecs_vec_append_t(
-        &v->base.script->allocator, &template->members,
+        v->base.script->allocator, &template->members,
         ecs_script_template_member_t);
     member->index = ecs_vec_count(&vars->defaults) - 1;
     member->sp = var->sp;
@@ -1742,7 +1742,7 @@ static int flecs_script_template_inherit_members(
     bool mut)
 {
     ecs_world_t *world = v->world;
-    ecs_allocator_t *a = &v->base.script->allocator;
+    ecs_allocator_t *a = v->base.script->allocator;
     ecs_script_template_vars_t *vars = mut ? &template->muts : &template->props;
     ecs_id_t isa = ecs_isa(mut ? base_template->muts.type : node->eval_base);
 
@@ -2099,7 +2099,7 @@ static void flecs_script_template_hoist_using(
     ecs_script_eval_visitor_t *v,
     ecs_script_template_t *template)
 {
-    ecs_allocator_t *a = &v->base.script->allocator;
+    ecs_allocator_t *a = v->base.script->allocator;
     if (v->module) {
         ecs_vec_append_t(a, &template->using_, ecs_entity_t)[0] = v->module;
     }
@@ -2149,7 +2149,7 @@ static void flecs_script_template_hoist_vars(
 static ecs_script_template_t* flecs_script_template_init(
     ecs_script_impl_t *script)
 {
-    ecs_allocator_t *a = &script->allocator;
+    ecs_allocator_t *a = script->allocator;
     ecs_script_template_t *result = flecs_calloc_t(a, ecs_script_template_t);
     result->script = script;
     ecs_vec_init_t(NULL, &result->props.defaults, ecs_script_var_t, 0);
@@ -2175,7 +2175,7 @@ void flecs_script_template_fini(
     ecs_script_template_t *template)
 {
     ecs_assert(script != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_allocator_t *a = &script->allocator;
+    ecs_allocator_t *a = script->allocator;
 
     ecs_vec_t *defaults[2] = {
         &template->props.defaults, &template->muts.defaults
@@ -2381,7 +2381,7 @@ int flecs_script_eval_template(
                 continue;
             }
 
-            ecs_vec_append_t(&v->base.script->allocator, 
+            ecs_vec_append_t(v->base.script->allocator, 
                 &template->annot, ecs_script_annot_t*)[0] = annot;
         }
 

@@ -11,7 +11,7 @@
 #define flecs_ast_new(parser, T, kind)\
     (T*)flecs_ast_new_(parser, ECS_SIZEOF(T), kind)
 #define flecs_ast_vec(parser, vec, T) \
-    ecs_vec_init_t(&parser->script->allocator, &vec, T*, 0)
+    ecs_vec_init_t(parser->script->allocator, &vec, T*, 0)
 #define flecs_ast_insert(parser, T, kind)\
     (T*)flecs_ast_insert_(parser, ECS_SIZEOF(T), kind)
 
@@ -21,7 +21,7 @@ static void* flecs_ast_new_(
     ecs_script_node_kind_t kind)
 {
     ecs_assert(parser->script != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_allocator_t *a = &parser->script->allocator;
+    ecs_allocator_t *a = parser->script->allocator;
     ecs_script_node_t *result = flecs_calloc_w_dbg_info(
         a, size, "ecs_script_node_t");
     result->kind = kind;
@@ -38,7 +38,7 @@ static void* flecs_ast_insert_(
     ecs_script_scope_t *scope = parser->scope;
     ecs_assert(scope != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_script_node_t *result = flecs_ast_new_(parser, size, kind);
-    ecs_vec_append_t(&parser->script->allocator, &scope->stmts,
+    ecs_vec_append_t(parser->script->allocator, &scope->stmts,
         ecs_script_node_t*)[0] = result;
     return result;
 }
@@ -299,7 +299,7 @@ ecs_script_async_t* flecs_script_insert_async(
     ecs_script_async_t *result = flecs_ast_insert(
         parser, ecs_script_async_t, EcsAstAsync);
     result->scope = flecs_script_scope_new(parser);
-    ecs_vec_init_t(&parser->script->allocator, &result->events, ecs_entity_t, 0);
+    ecs_vec_init_t(parser->script->allocator, &result->events, ecs_entity_t, 0);
     return result;
 }
 
@@ -318,7 +318,7 @@ ecs_script_assign_t* flecs_script_insert_assign(
 {
     ecs_script_assign_t *result = flecs_ast_insert(
         parser, ecs_script_assign_t, EcsAstAssign);
-    ecs_vec_init_t(&parser->script->allocator, &result->steps,
+    ecs_vec_init_t(parser->script->allocator, &result->steps,
         ecs_script_assign_step_t, 0);
     result->name = name;
     result->sp = -1;
@@ -365,7 +365,7 @@ ecs_script_try_t* flecs_script_insert_try(
     ecs_script_try_t *result = flecs_ast_insert(
         parser, ecs_script_try_t, EcsAstTry);
     result->try_scope = flecs_script_scope_new(parser);
-    ecs_vec_init_t(&parser->script->allocator, &result->catches,
+    ecs_vec_init_t(parser->script->allocator, &result->catches,
         ecs_script_catch_t, 0);
     return result;
 }
@@ -375,7 +375,7 @@ ecs_script_catch_t* flecs_script_try_add_catch(
     ecs_script_try_t *stmt)
 {
     ecs_script_catch_t *result = ecs_vec_append_t(
-        &parser->script->allocator, &stmt->catches, ecs_script_catch_t);
+        parser->script->allocator, &stmt->catches, ecs_script_catch_t);
     ecs_os_zeromem(result);
     result->error_symbol = -1;
     result->scope = flecs_script_scope_new(parser);
@@ -437,7 +437,7 @@ ecs_script_function_node_t* flecs_script_insert_function(
     result->symbol = -1;
     result->name = name;
     result->body = flecs_script_scope_new(parser);
-    ecs_vec_init_t(&parser->script->allocator, &result->params,
+    ecs_vec_init_t(parser->script->allocator, &result->params,
         ecs_script_fn_param_t, 0);
     return result;
 }

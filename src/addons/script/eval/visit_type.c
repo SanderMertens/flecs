@@ -2776,7 +2776,7 @@ static void flecs_script_type_await_event(
         }
     }
 
-    ecs_vec_append_t(&t->v->base.script->allocator, events, ecs_entity_t)[0] =
+    ecs_vec_append_t(t->v->base.script->allocator, events, ecs_entity_t)[0] =
         event;
 }
 
@@ -3476,7 +3476,7 @@ static ecs_script_node_t* flecs_script_resolve_paren_statement(
     expr->is_stmt = true;
     component->expr = NULL;
 
-    ecs_script_call_t *call = flecs_calloc_t(&impl->allocator, ecs_script_call_t);
+    ecs_script_call_t *call = flecs_calloc_t(impl->allocator, ecs_script_call_t);
     call->node = entity->node;
     call->node.kind = EcsAstCall;
     call->node.alloc_size = ECS_SIZEOF(ecs_script_call_t);
@@ -3549,10 +3549,10 @@ int flecs_script_type_scope(
             if (batch && !err && !(flecs_component_get_flags(
                 v->world, id->eval) & EcsIdSingleton))
             {
-                ecs_vec_append_t(&v->base.script->allocator,
+                ecs_vec_append_t(v->base.script->allocator,
                     &scope->components, ecs_id_t)[0] = id->eval;
                 if (w_expr) {
-                    ecs_vec_append_t(&v->base.script->allocator,
+                    ecs_vec_append_t(v->base.script->allocator,
                         &scope->set_components, ecs_id_t)[0] = id->eval;
                 }
             }
