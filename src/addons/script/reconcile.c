@@ -24,6 +24,7 @@ typedef struct flecs_script_write_t {
 typedef struct flecs_script_diff_t {
     ecs_script_impl_t *prev;
     ecs_map_t index;
+    ecs_map_t declared;
     ecs_vec_t entities;
     ecs_vec_t writes;
     bool reset;
@@ -141,10 +142,8 @@ static flecs_script_output_t* flecs_script_output(
     ecs_entity_t entity)
 {
     ecs_map_val_t *index = ecs_map_get(&diff->index, entity);
-    if (!index) {
-        return NULL;
-    }
-    return ecs_vec_get_t(&diff->entities, flecs_script_output_t, (int32_t)*index);
+    return index ? ecs_vec_get_t(
+        &diff->entities, flecs_script_output_t, (int32_t)*index) : NULL;
 }
 
 static void flecs_script_static_outputs(
@@ -306,8 +305,7 @@ void flecs_script_diff_begin(
 {
     ecs_world_t *world = next->pub.world;
     flecs_script_diff_t *diff = next->diff = ecs_os_calloc_t(flecs_script_diff_t);
-    diff->prev = prev;
-    diff->reset = reset;
+    *diff = (flecs_script_diff_t){ .prev = prev, .reset = reset };
     ecs_map_init(&diff->index, NULL);
     ecs_vec_init_t(NULL, &diff->entities, flecs_script_output_t, 0);
     ecs_vec_init_t(NULL, &diff->writes, flecs_script_write_t, 0);
@@ -315,16 +313,14 @@ void flecs_script_diff_begin(
     flecs_script_output_t *outputs = ecs_vec_first(&diff->entities);
     int32_t i, count = ecs_vec_count(&diff->entities);
     for (i = 0; i < count; i ++) {
-        ecs_map_insert(&diff->index, outputs[i].entity, (ecs_map_val_t)i);
-    }
-    flecs_script_static_outputs(diff, prev->root);
-    flecs_script_match_outputs(diff, next->root, 0);
-    for (i = 0; i < count; i ++) {
         ecs_entity_t e = outputs[i].entity;
+        ecs_map_insert(&diff->index, e, (ecs_map_val_t)i);
         if (flecs_script_is_prefab(world, e)) {
             flecs_tree_spawner_fini(world, e);
         }
     }
+    flecs_script_static_outputs(diff, prev->root);
+    flecs_script_match_outputs(diff, next->root, 0);
     for (i = 0; i < count; i ++) {
         flecs_script_output_t *out = &outputs[i];
         ecs_entity_t e = out->entity;
@@ -375,16 +371,14 @@ ecs_entity_t flecs_script_diff_mut(
         if (!n || n->kind != EcsAstExportMut || !out->name ||
             ecs_os_strcmp(node->name, out->name) ||
             ecs_get_parent(v->world, out->entity) != v->parent ||
-            node->eval_type != ((const ecs_script_var_node_t*)n)->eval_type)
+            node->eval_type != ((const ecs_script_var_node_t*)n)->eval_type ||
+            n->end - n->pos != node->node.end - node->node.pos ||
+            ecs_os_strncmp(n->pos, node->node.pos, n->end - n->pos))
         {
             continue;
         }
-        if (n->end - n->pos == node->node.end - node->node.pos &&
-            !ecs_os_strncmp(n->pos, node->node.pos, n->end - n->pos))
-        {
-            ecs_set_name(v->world, out->entity, out->name);
-            return out->entity;
-        }
+        ecs_set_name(v->world, out->entity, out->name);
+        return out->entity;
     }
     return 0;
 }
@@ -453,16 +447,22 @@ bool flecs_script_diff_write(
 
 static bool flecs_script_has_declaration(
     ecs_script_impl_t *impl,
+    ecs_map_t *declared,
     ecs_entity_t e,
-    ecs_id_t id,
-    int32_t i)
+    ecs_id_t id)
 {
-    ecs_vec_t *list = &impl->state.component_slots;
-    ecs_script_component_slot_t *slots = ecs_vec_first(list);
-    for (; i < ecs_vec_count(list); i ++) {
+    ecs_world_t *world = impl->pub.world;
+    ecs_script_state_t *state = &impl->state;
+    if (declared && !ecs_map_is_init(declared)) {
+        flecs_script_index_components(world, state, 0, declared);
+    }
+    ecs_script_component_slot_t *slots = ecs_vec_first(&state->component_slots);
+    ecs_map_val_t start = 0, *slot = declared ? ecs_map_get(
+        declared, flecs_script_component_key(e, id)) : &start;
+    int32_t i = slot ? (int32_t)*slot : INT32_MAX;
+    for (; i < ecs_vec_count(&state->component_slots); i ++) {
         if (slots[i].component == id &&
-            flecs_script_state_component_src(
-                impl->pub.world, &impl->state, &slots[i]) == e)
+            flecs_script_state_component_src(world, state, &slots[i]) == e)
         {
             return true;
         }
@@ -512,7 +512,7 @@ static void flecs_script_update_instances(
         ecs_entity_t owner = ecs_get_target(world, target, ecs_id(EcsScript), 0);
         const EcsScript *s = owner ? ecs_get(world, owner, EcsScript) : NULL;
         ecs_script_impl_t *script = s ? flecs_script_impl(s->script) : impl;
-        if (script && flecs_script_has_declaration(script, target, id, 0)) {
+        if (script && flecs_script_has_declaration(script, NULL, target, id)) {
             continue;
         }
         if (event == EcsOnRemove) {
@@ -556,8 +556,7 @@ static void flecs_script_diff_commit(
         }
     }
 
-    ecs_map_t declared;
-    flecs_script_index_components(world, &next->state, 0, &declared);
+    ecs_map_t declared = {0};
     ecs_script_impl_t *prev = diff->prev;
     ecs_vec_t *list = &prev->state.component_slots;
     ecs_script_component_slot_t *components = ecs_vec_first(list);
@@ -566,10 +565,8 @@ static void flecs_script_diff_commit(
         ecs_entity_t e = flecs_script_state_component_src(
             world, &prev->state, &components[i]);
         flecs_script_output_t *out = flecs_script_output(diff, e);
-        ecs_map_val_t *slot = ecs_map_get(
-            &declared, flecs_script_component_key(e, id));
         if (id && e && (!out || out->keep) && ecs_is_alive(world, e) && ecs_owns_id(world, e, id) &&
-            (!slot || !flecs_script_has_declaration(next, e, id, (int32_t)*slot)))
+            !flecs_script_has_declaration(next, &declared, e, id))
         {
             if (flecs_script_prefab_copies(world, e, id)) {
                 flecs_script_update_instances(next, e, id, EcsOnRemove, NULL, 0);
@@ -588,7 +585,8 @@ static void flecs_script_diff_commit(
         flecs_script_output_t *out = flecs_script_output(diff, e);
         if (!id || !out || !out->keep || !ecs_is_alive(world, e) ||
             !flecs_script_prefab_copies(world, e, id) ||
-            flecs_script_has_declaration(prev, e, id, 0) || !ecs_owns_id(world, e, id))
+            flecs_script_has_declaration(prev, &diff->declared, e, id) ||
+            !ecs_owns_id(world, e, id))
         {
             continue;
         }
@@ -642,7 +640,8 @@ void flecs_script_diff_end(
         }
         if (success && ti && ecs_is_alive(world, w->entity) &&
             flecs_script_is_prefab(world, w->entity) &&
-            flecs_script_has_declaration(diff->prev, w->entity, w->id, 0))
+            flecs_script_has_declaration(
+                diff->prev, &diff->declared, w->entity, w->id))
         {
             const void *value = ecs_get_id(world, w->entity, w->id);
             if (value) {
@@ -710,6 +709,7 @@ void flecs_script_diff_end(
     ecs_vec_fini_t(NULL, &diff->entities, flecs_script_output_t);
     ecs_vec_fini_t(NULL, &diff->writes, flecs_script_write_t);
     ecs_map_fini(&diff->index);
+    ecs_map_fini(&diff->declared);
     ecs_os_free(diff);
 }
 
