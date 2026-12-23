@@ -25114,7 +25114,6 @@ static ecs_query_t* flecs_query_init(
     ecs_query_impl_t *result = flecs_bcalloc(&stage->allocators.query_impl);
     flecs_poly_init(result, ecs_query_t);
 
-    ecs_query_desc_t desc = *const_desc;
     ecs_entity_t entity = const_desc->entity;
 
     /* Initialize the query */
@@ -25129,7 +25128,7 @@ static ecs_query_t* flecs_query_init(
         ECS_INTERNAL_ERROR, NULL);
 
     /* Validate input, translate input to canonical query representation */
-    if (flecs_query_finalize_query(world, &result->pub, &desc)) {
+    if (flecs_query_finalize_query(world, &result->pub, const_desc)) {
         goto error;
     }
 
@@ -25145,7 +25144,7 @@ static ecs_query_t* flecs_query_init(
     result->binding_ctx_free = const_desc->binding_ctx_free;
     result->dtor = flecs_query_poly_fini;
 
-    if (flecs_query_set_caching_policy(result, &desc)) {
+    if (flecs_query_set_caching_policy(result, const_desc)) {
         goto error;
     }
 
@@ -27318,7 +27317,7 @@ int flecs_query_finalize_query(
 
     q->flags |= desc->flags;
 
-    ecs_term_t terms[FLECS_TERM_COUNT_MAX] = {0};
+    ecs_term_t terms[FLECS_TERM_COUNT_MAX];
     ecs_size_t sizes[FLECS_TERM_COUNT_MAX] = {0};
     ecs_id_t ids[FLECS_TERM_COUNT_MAX] = {0};
 
@@ -27335,6 +27334,8 @@ int flecs_query_finalize_query(
             goto done;
         }
     }
+
+    ecs_os_zeromem(&terms);
 
     /* Populate term array from desc terms & DSL expression */
     if (flecs_query_query_populate_terms(world, stage, q, desc)) {

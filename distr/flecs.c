@@ -36788,13 +36788,12 @@ static int flecs_query_set_caching_policy(
 
 static int flecs_query_create_cache(
     ecs_query_impl_t *impl,
-    ecs_query_desc_t *desc)
+    const ecs_query_desc_t *desc)
 {
     ecs_query_t *q = &impl->pub;
     if ((q->cache_kind != EcsQueryCacheNone) && !q->entity) {
         /* Cached queries need an entity handle for observer components */
         q->entity = ecs_new(q->stage);
-        desc->entity = q->entity;
     }
 
     if (q->cache_kind == EcsQueryCacheAll) {
@@ -36973,7 +36972,6 @@ static ecs_query_t* flecs_query_init(
     ecs_query_impl_t *result = flecs_bcalloc(&stage->allocators.query_impl);
     flecs_poly_init(result, ecs_query_t);
 
-    ecs_query_desc_t desc = *const_desc;
     ecs_entity_t entity = const_desc->entity;
 
     /* Initialize the query */
@@ -36988,7 +36986,7 @@ static ecs_query_t* flecs_query_init(
         ECS_INTERNAL_ERROR, NULL);
 
     /* Validate input, translate input to canonical query representation */
-    if (flecs_query_finalize_query(world, &result->pub, &desc)) {
+    if (flecs_query_finalize_query(world, &result->pub, const_desc)) {
         goto error;
     }
 
@@ -37004,7 +37002,7 @@ static ecs_query_t* flecs_query_init(
     result->binding_ctx_free = const_desc->binding_ctx_free;
     result->dtor = flecs_query_poly_fini;
 
-    if (flecs_query_set_caching_policy(result, &desc)) {
+    if (flecs_query_set_caching_policy(result, const_desc)) {
         goto error;
     }
 
@@ -37023,7 +37021,7 @@ static ecs_query_t* flecs_query_init(
     result->cache = NULL;
 
     /* Initialize query cache if necessary */
-    if (flecs_query_create_cache(result, &desc)) {
+    if (flecs_query_create_cache(result, const_desc)) {
         goto error;
     }
 #endif
@@ -40124,7 +40122,7 @@ int flecs_query_finalize_query(
 
     q->flags |= desc->flags;
 
-    ecs_term_t terms[FLECS_TERM_COUNT_MAX] = {0};
+    ecs_term_t terms[FLECS_TERM_COUNT_MAX];
     ecs_size_t sizes[FLECS_TERM_COUNT_MAX] = {0};
     ecs_id_t ids[FLECS_TERM_COUNT_MAX] = {0};
 
@@ -40143,6 +40141,8 @@ int flecs_query_finalize_query(
         }
     }
     #endif
+
+    ecs_os_zeromem(&terms);
 
     /* Populate term array from desc terms & DSL expression */
     if (flecs_query_query_populate_terms(world, stage, q, desc)) {
@@ -82382,7 +82382,7 @@ ecs_query_cache_t* flecs_query_cache_init(
     /* Create private version of desc to create the uncached query that will
      * populate the query cache. */
     ecs_query_desc_t desc = *const_desc;
-    ecs_entity_t entity = desc.entity;
+    ecs_entity_t entity = impl->pub.entity;
     desc.cache_kind = EcsQueryCacheNone; /* Don't create caches recursively */
     desc.group_by_callback = NULL;
     desc.group_by = 0;
