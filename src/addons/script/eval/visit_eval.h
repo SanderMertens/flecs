@@ -604,6 +604,15 @@ void flecs_script_track_component(
     int32_t component_slot,
     ecs_id_t component);
 
+#define flecs_script_component_key(src, component)\
+    ((component) * 11400714819323198485ull + (src))
+
+void flecs_script_index_components(
+    ecs_world_t *world,
+    const ecs_script_state_t *state,
+    int32_t visit,
+    ecs_map_t *index);
+
 bool flecs_script_scope_visited(
     ecs_script_eval_visitor_t *v,
     int32_t slot);
