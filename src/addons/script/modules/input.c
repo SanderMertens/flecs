@@ -308,15 +308,11 @@ static bool flecs_script_input_is_ancestor_or_self(
     ecs_entity_t e,
     ecs_entity_t target)
 {
-    for (; target && ecs_is_alive(world, target);
-        target = ecs_get_target(world, target, EcsChildOf, 0))
-    {
-        if (target == e) {
-            return true;
-        }
+    while (target && target != e && ecs_is_alive(world, target)) {
+        target = ecs_get_target(world, target, EcsChildOf, 0);
     }
 
-    return false;
+    return target == e;
 }
 
 static void flecs_script_input_to_local(
@@ -426,13 +422,12 @@ ecs_script_event_result_t ecs_script_mouse_event(
     EcsScriptMouseEvent leave = e;
     leave.id = 0;
     ecs_entity_t prev = state->prev_hover;
-    for (; prev && ecs_is_alive(world, prev);
+    for (; prev && ecs_is_alive(world, prev) &&
+        !flecs_script_input_is_ancestor_or_self(world, prev, e.target);
         prev = ecs_get_target(world, prev, EcsChildOf, 0))
     {
-        if (!flecs_script_input_is_ancestor_or_self(world, prev, e.target)) {
-            flecs_script_input_deliver_one(
-                state, FlecsScriptInputLeave, prev, type, &leave);
-        }
+        flecs_script_input_deliver_one(
+            state, FlecsScriptInputLeave, prev, type, &leave);
     }
 
     if (state->pressed_mask) {
@@ -450,10 +445,12 @@ ecs_script_event_result_t ecs_script_mouse_event(
     state->current = e.id;
     state->stopped = false;
 
+    bool entered = true;
+    int32_t resolved = 0;
     ecs_entity_t cur = e.target;
     while (cur && ecs_is_alive(world, cur)) {
-        bool entered = !flecs_script_input_is_ancestor_or_self(
-            world, cur, prev_hover);
+        entered = (entered || resolved) &&
+            !flecs_script_input_is_ancestor_or_self(world, cur, prev_hover);
         if (state->stopped && !entered) {
             break;
         }
@@ -500,6 +497,7 @@ ecs_script_event_result_t ecs_script_mouse_event(
                 cur, ecs_id(EcsScriptActivateEvent), &activate);
         }
 
+        resolved = state->resolved;
         state = flecs_script_input_progress(world);
         cur = parent;
     }
