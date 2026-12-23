@@ -32401,6 +32401,7 @@ static void ProgressTimers(ecs_iter_t *it) {
 
     ecs_assert(timer != NULL, ECS_INTERNAL_ERROR, NULL);
 
+    const ecs_world_info_t *info = ecs_get_world_info(it->stage);
     int i;
     for (i = 0; i < it->count; i ++) {
         tick_source[i].tick = false;
@@ -32409,7 +32410,6 @@ static void ProgressTimers(ecs_iter_t *it) {
             continue;
         }
 
-        const ecs_world_info_t *info = ecs_get_world_info(it->stage);
         ecs_ftime_t time_elapsed = timer[i].time + info->delta_time_raw;
         ecs_ftime_t timeout = timer[i].timeout;
         
