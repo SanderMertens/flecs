@@ -51,15 +51,13 @@ static ecs_trav_down_t* flecs_trav_table_down(
 
     const ecs_entity_t *entities = ecs_table_entities(table);
     int32_t i = range->offset, end = i + range->count;
+    int32_t traversable = table->_->traversable_count;
     for (; i < end; i ++) {
         ecs_entity_t entity = entities[i];
         ecs_record_t *record = flecs_entities_get(world, entity);
-        if (!record) {
-            continue;
-        }
-
         uint32_t flags = ECS_RECORD_TO_ROW_FLAGS(record->row);
         if (flags & EcsEntityIsTraversable) {
+            end = -- traversable ? end : i;
             ecs_component_record_t *cr_trav = flecs_components_get(world, 
                 ecs_pair(trav, entity));
             if (!cr_trav) {
@@ -119,15 +117,13 @@ static void flecs_trav_entity_down_isa(
 
             const ecs_entity_t *entities = ecs_table_entities(table);
             int32_t i, count = ecs_table_count(table);
+            int32_t traversable = table->_->traversable_count;
             for (i = 0; i < count; i ++) {
                 ecs_entity_t e = entities[i];
                 ecs_record_t *record = flecs_entities_get(world, e);
-                if (!record) {
-                    continue;
-                }
-
                 uint32_t flags = ECS_RECORD_TO_ROW_FLAGS(record->row);
                 if (flags & EcsEntityIsTraversable) {
+                    count = -- traversable ? count : i;
                     ecs_component_record_t *cr_trav = flecs_components_get(world, 
                         ecs_pair(trav, e));
                     if (cr_trav && !trav_reachable) {
