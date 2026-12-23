@@ -39,10 +39,12 @@ static void flecs_query_build_down_cache(
             }
 
             int32_t i, count = ecs_table_count(table);
+            int32_t traversable = table->_->traversable_count;
             const ecs_entity_t *entities = ecs_table_entities(table);
             for (i = 0; i < count; i ++) {
                 ecs_record_t *r = flecs_entities_get(world, entities[i]);
                 if (r->row & EcsEntityIsTraversable) {
+                    count = -- traversable ? count : i;
                     flecs_query_build_down_cache(
                         world, a, ctx, cache, trav, entities[i]);
                 }
