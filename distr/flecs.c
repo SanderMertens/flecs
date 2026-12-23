@@ -91587,8 +91587,8 @@ bool flecs_query_trivial_sparse_search(
     int8_t i, field_count = q->field_count;
 
     if (!redo) {
-        op_ctx->entities = flecs_iter_calloc_n(it, ecs_entity_t, 
-            FLECS_QUERY_SPARSE_BATCH_SIZE);
+        op_ctx->entities = flecs_iter_alloc(it, ECS_SIZEOF(ecs_entity_t) *
+            FLECS_QUERY_SPARSE_BATCH_SIZE, ECS_ALIGNOF(ecs_entity_t));
 
         if (field_count == 1) {
             ecs_component_record_t *cr = flecs_components_get(
