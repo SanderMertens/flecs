@@ -78534,6 +78534,25 @@ static ecs_size_t flecs_stack_memory_get(
     return result;
 }
 
+static ecs_size_t flecs_identifier_memory_get(
+    const ecs_world_t *world,
+    ecs_entity_t tag)
+{
+    ecs_size_t result = 0;
+    ecs_iter_t it = ecs_each_pair_t(world, EcsIdentifier, tag);
+    while (ecs_each_next(&it)) {
+        EcsIdentifier *ptr = ecs_field(&it, EcsIdentifier, 0);
+        int32_t i, count = it.count;
+        for (i = 0; i < count; i ++) {
+            if (ptr[i].value) {
+                result += ptr[i].length + 1;
+            }
+        }
+    }
+    return result;
+}
+
+#ifdef FLECS_DOC
 static ecs_size_t flecs_string_memory_get(
     const ecs_world_t *world,
     ecs_id_t id,
@@ -78554,29 +78573,8 @@ static ecs_size_t flecs_string_memory_get(
     return result;
 }
 
-#define flecs_identifier_memory_get(world, tag)\
-    flecs_string_memory_get(world, ecs_pair_t(EcsIdentifier, tag), ECS_SIZEOF(EcsIdentifier))
-
-#ifdef FLECS_DOC
 #define flecs_doc_string_memory_get(world, tag)\
     flecs_string_memory_get(world, ecs_pair_t(EcsDocDescription, tag), ECS_SIZEOF(EcsDocDescription))
-
-static ecs_size_t flecs_doc_source_location_memory_get(
-    const ecs_world_t *world)
-{
-    ecs_size_t result = 0;
-    ecs_iter_t it = ecs_each(world, EcsDocSourceLocation);
-    while (ecs_each_next(&it)) {
-        EcsDocSourceLocation *ptr = ecs_field(&it, EcsDocSourceLocation, 0);
-        int32_t i, count = it.count;
-        for (i = 0; i < count; i ++) {
-            if (ptr[i].file) {
-                result += ecs_os_strlen(ptr[i].file) + 1;
-            }
-        }
-    }
-    return result;
-}
 #endif
 
 ecs_entities_memory_t ecs_entity_memory_get(
@@ -78634,7 +78632,8 @@ ecs_entities_memory_t ecs_entity_memory_get(
     result.bytes_doc_strings += flecs_doc_string_memory_get(world, EcsDocUuid);
     result.bytes_doc_strings += flecs_doc_string_memory_get(world, EcsDocLink);
     result.bytes_doc_strings += flecs_doc_string_memory_get(world, EcsDocColor);
-    result.bytes_doc_strings += flecs_doc_source_location_memory_get(world);
+    result.bytes_doc_strings += flecs_string_memory_get(world, 
+        ecs_id(EcsDocSourceLocation), ECS_SIZEOF(EcsDocSourceLocation));
 #endif
 
 error:
