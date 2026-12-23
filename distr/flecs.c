@@ -71459,6 +71459,21 @@ error:
     return (ecs_value_t){0};
 }
 
+static int flecs_script_var_assign(
+    const ecs_world_t *world,
+    const ecs_value_t *dst,
+    const ecs_value_t *src)
+{
+    const EcsType *type = dst->type == src->type
+        ? ecs_get(world, dst->type, EcsType) : NULL;
+    if (type && type->kind != EcsValueType && type->kind != EcsArrayType) {
+        return ecs_ptr_copy(world, dst->type, dst->ptr, src->ptr);
+    }
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
+    return ecs_meta_set_value(&cur, src);
+}
+
 static void* flecs_script_var_get_w_type(
     const ecs_world_t *world,
     const char *name,
@@ -71476,10 +71491,8 @@ static void* flecs_script_var_get_w_type(
     world = ecs_get_world(world);
 
     ecs_entity_t var = ecs_lookup(world, name);
-    const EcsScriptConstVar *v = NULL;
-    if (var) {
-        v = ecs_get_id(world, var, component);
-    }
+    const EcsScriptConstVar *v = var
+        ? ecs_get_id(world, var, component) : NULL;
 
     if (!v) {
         ecs_err("%s variable '%s' not found", kind, name);
@@ -71499,11 +71512,9 @@ static void* flecs_script_var_get_w_type(
         goto error;
     }
 
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    if (ecs_meta_set_value(&cur, &v->value)) {
+    if (flecs_script_var_assign(world, &(ecs_value_t){type, out}, &v->value)) {
         ecs_err("value of %s variable '%s' cannot be converted to "
             "requested type", kind, name);
-        goto error;
     }
 
 error:
@@ -71614,10 +71625,7 @@ int ecs_mut_var_set_w_type(
     ecs_check(value != NULL, ECS_INVALID_PARAMETER, NULL);
 
     ecs_entity_t var = ecs_lookup(world, name);
-    EcsScriptMutVar *v = NULL;
-    if (var) {
-        v = ecs_get_mut(world, var, EcsScriptMutVar);
-    }
+    EcsScriptMutVar *v = var ? ecs_get_mut(world, var, EcsScriptMutVar) : NULL;
 
     if (!v) {
         ecs_err("mut variable '%s' not found", name);
@@ -71637,10 +71645,8 @@ int ecs_mut_var_set_w_type(
         goto error;
     }
 
-    ecs_meta_cursor_t cur = ecs_meta_cursor(
-        ecs_get_world(world), v->value.type, v->value.ptr);
     ecs_value_t from = { .type = type, .ptr = ECS_CONST_CAST(void*, value) };
-    if (ecs_meta_set_value(&cur, &from)) {
+    if (flecs_script_var_assign(ecs_get_world(world), &v->value, &from)) {
         ecs_err("provided value cannot be converted to type of mut "
             "variable '%s'", name);
         goto error;
@@ -71759,7 +71765,6 @@ static ecs_entity_t flecs_script_function_init(
     ecs_dbg_assert(!flecs_script_function_validate_desc(desc, async),
         ECS_INVALID_PARAMETER, NULL);
 
-    (void)async;
     ecs_check(component != ecs_id(EcsScriptMethod) || desc->parent != 0,
         ECS_INVALID_PARAMETER, NULL);
 
@@ -71789,6 +71794,9 @@ static ecs_entity_t flecs_script_function_init(
     f->reactive = desc->reactive;
 
     flecs_script_function_parse_args(desc, &f->params);
+    if (!async) {
+        ecs_modified_id(world, result, component);
+    }
 
     return result;
 error:
@@ -71799,13 +71807,8 @@ ecs_entity_t ecs_function_init(
     ecs_world_t *world,
     const ecs_function_desc_t *desc)
 {
-    ecs_entity_t result = flecs_script_function_init(
+    return flecs_script_function_init(
         world, desc, ecs_id(EcsScriptFunction), false);
-    if (result) {
-        ecs_modified(world, result, EcsScriptFunction);
-    }
-
-    return result;
 }
 
 #ifdef FLECS_SCRIPT_ASYNC
@@ -71863,13 +71866,8 @@ ecs_entity_t ecs_method_init(
     ecs_world_t *world,
     const ecs_function_desc_t *desc)
 {
-    ecs_entity_t result = flecs_script_function_init(
+    return flecs_script_function_init(
         world, desc, ecs_id(EcsScriptMethod), false);
-    if (result) {
-        ecs_modified(world, result, EcsScriptMethod);
-    }
-
-    return result;
 }
 
 int32_t flecs_script_function_required_params(
