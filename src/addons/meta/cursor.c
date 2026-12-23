@@ -1185,25 +1185,27 @@ int ecs_meta_try_dotmember(
 
 void flecs_meta_map_clear(
     ecs_map_t *map,
-    const ecs_type_info_t *value_ti)
+    const ecs_type_info_t *value_ti,
+    bool fini)
 {
     if (!ecs_map_is_init(map) || !ecs_map_count(map)) {
         return;
     }
 
+    bool fini_values = value_ti->hooks.dtor ||
+        value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     ecs_map_iter_t it = ecs_map_iter(map);
-    while (ecs_map_next(&it)) {
+    while (fini_values && ecs_map_next(&it)) {
         void *ptr = flecs_meta_map_elem_ptr(value_ti->size, &it.res[1]);
-        if (value_ti->hooks.dtor) {
-            value_ti->hooks.dtor(ptr, 1, value_ti);
-        }
-
+        flecs_type_info_dtor(ptr, 1, value_ti);
         if (ptr != &it.res[1]) {
             ecs_os_free(ptr);
         }
     }
 
-    ecs_map_clear(map);
+    if (!fini) {
+        ecs_map_clear(map);
+    }
 }
 
 void* flecs_meta_map_elem_ptr(
@@ -1360,7 +1362,7 @@ int ecs_meta_push(
             ecs_map_t *map = cursor->scope[0].ptr ? ptr : NULL;
             if (map) {
                 ecs_map_init_if(map, NULL);
-                flecs_meta_map_clear(map, next_scope->ops[0].type_info);
+                flecs_meta_map_clear(map, next_scope->ops[0].type_info, false);
             }
 
             next_scope->ptr = NULL;

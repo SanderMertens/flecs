@@ -1485,7 +1485,7 @@ static int flecs_expr_mutate_action(
     if (node->is_map) {
         ecs_map_t *map = dst;
         if (node->kind == EcsExprMutateClear) {
-            flecs_meta_map_clear(map, elem_ti);
+            flecs_meta_map_clear(map, elem_ti, false);
             return 0;
         }
 
