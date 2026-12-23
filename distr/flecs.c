@@ -27178,10 +27178,10 @@ void flecs_colorize_buf(
     bool isVar = false;
     bool overrideColor = false;
     bool autoColor = true;
-    bool dontAppend = false;
+    int32_t len;
 
-    for (ptr = msg; (ch = *ptr); ptr++) {
-        dontAppend = false;
+    for (ptr = msg; (ch = *ptr); ptr += len) {
+        len = 1;
 
         if (!overrideColor) {
             if (isNum && !isdigit(ch) && !isalpha(ch) && (ch != '.') && (ch != '%')) {
@@ -27219,7 +27219,7 @@ void flecs_colorize_buf(
         }
 
         if (!isVar && !isStr && !isNum && ch == '#' && ptr[1] == '[') {
-            bool isColor = true;
+            len = 0;
             overrideColor = true;
 
             /* Custom colors */
@@ -27249,14 +27249,13 @@ void flecs_colorize_buf(
                 overrideColor = false;
                 if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
             } else {
-                isColor = false;
+                len = 1;
                 overrideColor = false;
             }
 
-            if (isColor) {
+            if (!len) {
                 ptr += 2;
-                while ((ch = *ptr) != ']') ptr ++;
-                dontAppend = true;
+                while ((ch = *ptr ++) != ']') { }
             }
 
             if (!autoColor) {
@@ -27264,27 +27263,28 @@ void flecs_colorize_buf(
             }
         }
 
-        if (ch == '\n') {
-            if (isNum || isStr || isVar || overrideColor) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
-                overrideColor = false;
-                isNum = false;
-                isStr = false;
-                isVar = false;
+        if (ch == '\n' && (isNum || isStr || isVar || overrideColor)) {
+            if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
+            overrideColor = false;
+            isNum = false;
+            isStr = false;
+            isVar = false;
+        }
+
+        if (len) {
+            while (isalpha(ch) && (isalpha(ptr[len]) ||
+                (ptr[len] == ' ' && !isNum && !isVar)))
+            {
+                len ++;
             }
+            ecs_strbuf_appendstrn(buf, ptr, len);
         }
 
-        if (!dontAppend) {
-            ecs_strbuf_appendstrn(buf, ptr, 1);
+        if (!overrideColor && ((ch == '\'') || (ch == '"')) && !isStr) {
+            if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
         }
 
-        if (!overrideColor) {
-            if (((ch == '\'') || (ch == '"')) && !isStr) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
-            }
-        }
-
-        prev = ch;
+        prev = ptr[len - 1];
     }
 
     if (isNum || isStr || isVar || overrideColor) {
