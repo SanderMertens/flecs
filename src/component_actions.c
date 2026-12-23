@@ -221,37 +221,22 @@ void flecs_entity_remove_non_fragmenting(
     ecs_entity_t e,
     ecs_record_t *r)
 {
-    if (!r) {
-        r = flecs_entities_get(world, e);
-    }
+    ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
+    ecs_component_record_t *cur;
+    while ((cur = flecs_dont_fragment_next(world, e, &it))) {
+        ecs_type_t type = { .count = 1, .array = &cur->id };
+        flecs_emit(world, world, &(ecs_event_desc_t) {
+            .event = EcsOnRemove,
+            .ids = &type,
+            .table = r->table,
+            .other_table = r->table,
+            .offset = ECS_RECORD_TO_ROW(r->row),
+            .count = 1,
+            .observable = world
+        });
 
-    if (!r || !(r->row & EcsEntityHasDontFragment)) {
-        return;
-    }
-
-    ecs_component_record_t *cur = world->cr_non_fragmenting_head;
-    while (cur) {
-        ecs_assert(cur->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
-        if (cur->sparse && !(ecs_id_is_wildcard(cur->id))) {
-            if (flecs_sparse_has(cur->sparse, e)) {
-                ecs_type_t type = { .count = 1, .array = &cur->id };
-
-                flecs_emit(world, world, &(ecs_event_desc_t) {
-                    .event = EcsOnRemove,
-                    .ids = &type,
-                    .table = r->table,
-                    .other_table = r->table,
-                    .offset = ECS_RECORD_TO_ROW(r->row),
-                    .count = 1,
-                    .observable = world
-                });
-
-                flecs_component_sparse_remove(
-                    world, cur, r->table, ECS_RECORD_TO_ROW(r->row));
-            }
-        }
-
-        cur = cur->non_fragmenting.next;
+        flecs_component_sparse_remove(
+            world, cur, r->table, ECS_RECORD_TO_ROW(r->row));
     }
 
     r->row &= ~EcsEntityHasDontFragment;

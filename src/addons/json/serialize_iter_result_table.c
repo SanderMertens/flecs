@@ -15,7 +15,7 @@ typedef struct flecs_json_type_iter_t {
     bool inherited;
     int32_t index;
     int32_t column;
-    ecs_component_record_t *cr;
+    ecs_dont_fragment_iter_t dont_fragment;
 } flecs_json_type_iter_t;
 
 static ecs_component_record_t* flecs_json_type_next(
@@ -34,26 +34,20 @@ static ecs_component_record_t* flecs_json_type_next(
                 it->index ++;
                 ecs_record_t *r = it->entity ?
                     flecs_entities_get(it->world, it->entity) : NULL;
-                cr = r && (r->row & EcsEntityHasDontFragment) ?
-                    it->world->cr_non_fragmenting_head : NULL;
-            } else {
-                cr = it->cr ? it->cr->non_fragmenting.next : NULL;
+                if (r && (r->row & EcsEntityHasDontFragment)) {
+                    it->dont_fragment = (ecs_dont_fragment_iter_t)
+                        ECS_DONT_FRAGMENT_ITER(it->world);
+                }
             }
 
             it->column = -1;
+            cr = flecs_dont_fragment_next(
+                it->world, it->entity, &it->dont_fragment);
             if (!cr) {
                 return NULL;
             }
-
-            it->cr = cr;
-            if (!cr->sparse || ecs_id_is_wildcard(cr->id) ||
-                !flecs_sparse_has(cr->sparse, it->entity))
-            {
-                continue;
-            }
         }
 
-        it->cr = cr;
         ecs_id_t id = cr->id;
         bool data = it->column != -1 ||
             ((cr->flags & EcsIdSparse) && cr->type_info);

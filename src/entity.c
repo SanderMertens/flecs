@@ -1321,7 +1321,9 @@ void ecs_clear(
         flecs_commit(world, entity, r, &world->store.root, &diff, 0, 0);
     }
 
-    flecs_entity_remove_non_fragmenting(world, entity, NULL);
+    if (r->row & EcsEntityHasDontFragment) {
+        flecs_entity_remove_non_fragmenting(world, entity, r);
+    }
 
     flecs_commands_end(world, stage);
 error:
@@ -1392,7 +1394,9 @@ void ecs_delete(
 
             flecs_actions_move_remove(world, table, NULL,
                 ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
-            flecs_entity_remove_non_fragmenting(world, entity, r);
+            if (r->row & EcsEntityHasDontFragment) {
+                flecs_entity_remove_non_fragmenting(world, entity, r);
+            }
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
 
             if (row_flags & EcsEntityIsTraversable) {
@@ -1560,29 +1564,18 @@ ecs_entity_t ecs_clone(
     }
 
     if (src_r->row & EcsEntityHasDontFragment) {
-        ecs_component_record_t *cur = world->cr_non_fragmenting_head;
-        while (cur) {
-            if (!ecs_id_is_wildcard(cur->id)) {
-                ecs_assert(cur->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
-                if (cur->sparse) {
-                    if (copy_value && cur->type_info) {
-                        void *src_ptr = flecs_sparse_get(
-                            cur->sparse, cur->type_info->size, src);
-                        if (src_ptr) {
-                            flecs_check_valid_w_code(flecs_validate_clone_value(
-                                world, cur->type_info), ECS_INVALID_OPERATION);
-                            ecs_set_id(world, dst, cur->id, 
-                                flecs_ito(size_t, cur->type_info->size), src_ptr);
-                        }
-                    } else {
-                        if (flecs_sparse_has(cur->sparse, src)) {
-                            ecs_add_id(world, dst, cur->id);
-                        }
-                    }
-                }
+        ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
+        ecs_component_record_t *cur;
+        while ((cur = flecs_dont_fragment_next(world, src, &it))) {
+            if (copy_value && cur->type_info) {
+                flecs_check_valid_w_code(flecs_validate_clone_value(
+                    world, cur->type_info), ECS_INVALID_OPERATION);
+                ecs_set_id(world, dst, cur->id, 
+                    flecs_ito(size_t, cur->type_info->size), flecs_sparse_get(
+                        cur->sparse, cur->type_info->size, src));
+            } else {
+                ecs_add_id(world, dst, cur->id);
             }
-    
-            cur = cur->non_fragmenting.next;
         }
     }
 

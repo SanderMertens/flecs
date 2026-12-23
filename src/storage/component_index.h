@@ -93,6 +93,15 @@ typedef struct ecs_components_iter_t {
     ecs_map_iter_t map_it;
 } ecs_components_iter_t;
 
+/* Iterator over all non-fragmenting component records of an entity */
+typedef struct ecs_dont_fragment_iter_t {
+    ecs_component_record_t *cr;
+    int32_t remaining;
+} ecs_dont_fragment_iter_t;
+
+#define ECS_DONT_FRAGMENT_ITER(world)\
+    { (world)->cr_non_fragmenting_head, INT32_MAX }
+
 /* Bootstrap cached id records */
 void flecs_components_init(
     ecs_world_t *world);
@@ -181,6 +190,15 @@ void flecs_component_record_init_dont_fragment(
 
 void flecs_component_dont_fragment_with_invalidate(
     ecs_world_t *world);
+
+ecs_component_record_t* flecs_dont_fragment_match_next(
+    ecs_component_record_t *cr,
+    ecs_id_t id);
+
+ecs_component_record_t* flecs_dont_fragment_next(
+    const ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_dont_fragment_iter_t *it);
 
 void flecs_component_record_init_exclusive(
     ecs_world_t *world,
