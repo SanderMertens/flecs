@@ -21690,7 +21690,8 @@ int flecs_meta_ser_map_key(
 
 void flecs_meta_map_clear(
     ecs_map_t *map,
-    const ecs_type_info_t *value_ti);
+    const ecs_type_info_t *value_ti,
+    bool fini);
 
 void* flecs_meta_map_elem_ptr(
     ecs_size_t size,
@@ -58466,25 +58467,27 @@ int ecs_meta_try_dotmember(
 
 void flecs_meta_map_clear(
     ecs_map_t *map,
-    const ecs_type_info_t *value_ti)
+    const ecs_type_info_t *value_ti,
+    bool fini)
 {
     if (!ecs_map_is_init(map) || !ecs_map_count(map)) {
         return;
     }
 
+    bool fini_values = value_ti->hooks.dtor ||
+        value_ti->size > ECS_SIZEOF(ecs_map_val_t);
     ecs_map_iter_t it = ecs_map_iter(map);
-    while (ecs_map_next(&it)) {
+    while (fini_values && ecs_map_next(&it)) {
         void *ptr = flecs_meta_map_elem_ptr(value_ti->size, &it.res[1]);
-        if (value_ti->hooks.dtor) {
-            value_ti->hooks.dtor(ptr, 1, value_ti);
-        }
-
+        flecs_type_info_dtor(ptr, 1, value_ti);
         if (ptr != &it.res[1]) {
             ecs_os_free(ptr);
         }
     }
 
-    ecs_map_clear(map);
+    if (!fini) {
+        ecs_map_clear(map);
+    }
 }
 
 void* flecs_meta_map_elem_ptr(
@@ -58641,7 +58644,7 @@ int ecs_meta_push(
             ecs_map_t *map = cursor->scope[0].ptr ? ptr : NULL;
             if (map) {
                 ecs_map_init_if(map, NULL);
-                flecs_meta_map_clear(map, next_scope->ops[0].type_info);
+                flecs_meta_map_clear(map, next_scope->ops[0].type_info, false);
             }
 
             next_scope->ptr = NULL;
@@ -61565,10 +61568,9 @@ static void flecs_rtt_map_dtor(
     const ecs_type_info_t *type_info)
 {
     const ecs_type_info_t *element_ti = type_info->hooks.lifecycle_ctx;
-    int i;
-    for (i = 0; i < count; i++) {
+    for (int i = 0; i < count; i++) {
         ecs_map_t *map = ECS_ELEM(ptr, type_info->size, i);
-        flecs_meta_map_clear(map, element_ti);
+        flecs_meta_map_clear(map, element_ti, true);
         ecs_map_fini(map);
     }
 }
@@ -61596,16 +61598,11 @@ static void flecs_rtt_map_copy(
     const ecs_type_info_t *type_info)
 {
     const ecs_type_info_t *value_ti = type_info->hooks.lifecycle_ctx;
-    int i;
-    for (i = 0; i < count; i++) {
+    for (int i = 0; i < count; i++) {
         const ecs_map_t *src_map = ECS_ELEM(src_ptr, type_info->size, i);
         ecs_map_t *dst_map = ECS_ELEM(dst_ptr, type_info->size, i);
-        flecs_meta_map_clear(dst_map, value_ti);
+        flecs_meta_map_clear(dst_map, value_ti, false);
         ecs_map_init_if(dst_map, NULL);
-
-        if (!ecs_map_is_init(src_map)) {
-            continue;
-        }
 
         ecs_map_iter_t it = ecs_map_iter(src_map);
         while (ecs_map_next(&it)) {
@@ -114453,7 +114450,7 @@ static int flecs_expr_mutate_action(
     if (node->is_map) {
         ecs_map_t *map = dst;
         if (node->kind == EcsExprMutateClear) {
-            flecs_meta_map_clear(map, elem_ti);
+            flecs_meta_map_clear(map, elem_ti, false);
             return 0;
         }
 

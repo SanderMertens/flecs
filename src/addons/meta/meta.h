@@ -110,7 +110,8 @@ int flecs_meta_ser_map_key(
 
 void flecs_meta_map_clear(
     ecs_map_t *map,
-    const ecs_type_info_t *value_ti);
+    const ecs_type_info_t *value_ti,
+    bool fini);
 
 void* flecs_meta_map_elem_ptr(
     ecs_size_t size,
