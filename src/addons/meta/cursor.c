@@ -207,9 +207,8 @@ static int flecs_meta_cursor_push_type(
     const EcsTypeSerializer *ser = ecs_get(
         world, type, EcsTypeSerializer);
     if (ser == NULL) {
-        char *str = ecs_id_str(world, type);
-        ecs_err("cannot open scope for '%s' (missing reflection data)", str);
-        ecs_os_free(str);
+        ecs_err("cannot open scope for '%s' (missing reflection data)",
+            flecs_errstr(ecs_id_str(world, type)));
         return -1;
     }
 
@@ -230,15 +229,14 @@ ecs_meta_cursor_t ecs_meta_cursor(
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(type != 0, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_meta_cursor_t result = {
-        .world = world,
-        .valid = true
-    };
-
-    if (flecs_meta_cursor_push_type(world, result.scope, type, ptr) < 0) {
-        result.valid = false;
-    }
-
+    ecs_meta_cursor_t result;
+    result.world = world;
+    result.scope[0] = (ecs_meta_scope_t){0};
+    result.depth = 0;
+    result.is_primitive_scope = false;
+    result.lookup_action = NULL;
+    result.lookup_ctx = NULL;
+    result.valid = !flecs_meta_cursor_push_type(world, result.scope, type, ptr);
     return result;
 error:
     return (ecs_meta_cursor_t){ 0 };
