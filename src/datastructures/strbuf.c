@@ -13,6 +13,7 @@
 
 #include "../private_api.h"
 
+#include <float.h>
 #include <math.h> // isnan, isinf
 
 /**
@@ -82,21 +83,20 @@ void flecs_strbuf_ftoa(
     }
 
     char buf[32];
-    double magnitude = fabs(value);
-    int digits = 1, max = single ? 9 : 17;
-    while (digits < max) {
-        int mid = (digits + max) / 2;
-        ecs_os_snprintf(buf, sizeof(buf), "%.*e", mid - 1, magnitude);
-        double parsed = single ? (double)strtof(buf, NULL) : strtod(buf, NULL);
-        if (!memcmp(&parsed, &magnitude, sizeof(double))) {
-            max = mid;
-        } else {
-            digits = mid + 1;
-        }
-    }
-    ecs_os_snprintf(buf, sizeof(buf), "%.*e", digits - 1, magnitude);
+    double parsed, magnitude = fabs(value);
+    double min = single ? (double)FLT_MIN : DBL_MIN;
+    int max = single ? 9 : 17;
+    int digits = magnitude < min ? 0 : single ? FLT_DIG - 1 : DBL_DIG - 1;
+    do {
+        ecs_os_snprintf(buf, sizeof(buf), "%.*e", digits ++, magnitude);
+        parsed = single ? (double)strtof(buf, NULL) : strtod(buf, NULL);
+    } while (digits < max && memcmp(&parsed, &magnitude, sizeof(double)));
     char *e = strchr(buf, 'e');
     int exp = atoi(e + 1);
+    while (digits > 1 && e[-1] == '0') {
+        digits --;
+        e --;
+    }
     if (digits > 1) {
         memmove(buf + 1, e - digits + 1, (size_t)digits - 1);
     }
