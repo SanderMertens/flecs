@@ -1911,7 +1911,7 @@ int flecs_query_finalize_query(
 
     q->flags |= desc->flags;
 
-    ecs_term_t terms[FLECS_TERM_COUNT_MAX] = {0};
+    ecs_term_t terms[FLECS_TERM_COUNT_MAX];
     ecs_size_t sizes[FLECS_TERM_COUNT_MAX] = {0};
     ecs_id_t ids[FLECS_TERM_COUNT_MAX] = {0};
 
@@ -1930,6 +1930,8 @@ int flecs_query_finalize_query(
         }
     }
     #endif
+
+    ecs_os_zeromem(&terms);
 
     /* Populate term array from desc terms & DSL expression */
     if (flecs_query_query_populate_terms(world, stage, q, desc)) {

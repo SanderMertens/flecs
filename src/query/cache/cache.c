@@ -709,7 +709,7 @@ ecs_query_cache_t* flecs_query_cache_init(
     /* Create private version of desc to create the uncached query that will
      * populate the query cache. */
     ecs_query_desc_t desc = *const_desc;
-    ecs_entity_t entity = desc.entity;
+    ecs_entity_t entity = impl->pub.entity;
     desc.cache_kind = EcsQueryCacheNone; /* Don't create caches recursively */
     desc.group_by_callback = NULL;
     desc.group_by = 0;
