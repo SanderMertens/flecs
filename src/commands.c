@@ -43,6 +43,7 @@ static void* flecs_cmd_value_new(
 {
     flecs_type_info_claim(cmd->is._1.ti = ti);
     cmd->is._1.size = ti->size;
+    stage->cmd->last_entry->value_ids |= 1llu << (cmd->id & 63);
     return cmd->is._1.value = flecs_stack_alloc(
         &stage->cmd->stack, ti->size, ti->alignment);
 }
@@ -87,39 +88,27 @@ static ecs_cmd_t* flecs_cmd_new_batched(
     }
 
     ecs_cmd_t *cmd = flecs_cmd_new(stage);
-    bool is_new = false;
-    if (entry) {
-        if (entry->first == -1) {
-            /* Existing but invalidated entry */
-            entry->first = cur;
-            entry->removed = 0;
-            cmd->entry = entry;
-        } else {
-            int32_t last = entry->last;
-            ecs_cmd_t *arr = ecs_vec_first_t(cmds, ecs_cmd_t);
-            if (arr[last].entity == e) {
-                ecs_cmd_t *last_op = &arr[last];
-                last_op->next_for_entity = cur;
-                if (last == entry->first) {
-                    /* Flip sign bit so flush logic can tell which command
-                    * is the first for an entity */
-                    last_op->next_for_entity *= -1;
-                }
-            } else {
-                /* Entity with different version was in the same queue. Discard
-                 * the old entry and create a new one. */
-                is_new = true;
-            }
+    ecs_cmd_t *arr = ecs_vec_first_t(cmds, ecs_cmd_t);
+    if (entry && entry->first != -1 && arr[entry->last].entity == e) {
+        ecs_cmd_t *last_op = &arr[entry->last];
+        last_op->next_for_entity = cur;
+        if (entry->last == entry->first) {
+            /* Flip sign bit so flush logic can tell which command
+             * is the first for an entity */
+            last_op->next_for_entity *= -1;
         }
     } else {
-        is_new = true;
-    }
+        if (!entry || entry->first != -1) {
+            /* Entity with different version was in the same queue. Discard
+             * the old entry and create a new one. */
+            entry = flecs_sparse_ensure_fast_t(
+                &commands->entries, ecs_cmd_entry_t, e);
+        }
 
-    if (is_new) {
-        cmd->entry = entry = flecs_sparse_ensure_fast_t(
-            &stage->cmd->entries, ecs_cmd_entry_t, e);
+        cmd->entry = entry;
         entry->first = cur;
         entry->removed = 0;
+        entry->value_ids = 0;
     }
 
     entry->last = cur;
@@ -513,7 +502,7 @@ void* flecs_defer_find_cmd_value(
 {
     ecs_commands_t *commands = stage->cmd;
     ecs_cmd_entry_t *entry = flecs_cmd_entry_get(commands, entity);
-    if (!entry) {
+    if (!entry || !(entry->value_ids & (1llu << (id & 63)))) {
         return NULL;
     }
 
