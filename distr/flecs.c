@@ -81886,16 +81886,9 @@ static void flecs_query_cache_on_revalidate_event(
     ecs_world_t *world = it->world;
 
     ecs_query_t *q = flecs_poly_get(world, ev->query, ecs_query_t);
-    if (!q) {
-        return;
+    if (q && flecs_query_impl(q)->cache) {
+        flecs_query_revalidate_table(world, flecs_query_impl(q), ev->table_id);
     }
-
-    ecs_query_impl_t *impl = flecs_query_impl(q);
-    if (!impl->cache) {
-        return;
-    }
-
-    flecs_query_revalidate_table(world, impl, ev->table_id);
 }
 
 void flecs_query_cache_bootstrap(
@@ -84328,7 +84321,9 @@ static void flecs_query_rematch_table(
     /* Queries with trivial caches can't trigger rematching */
     ecs_assert(!flecs_query_cache_is_trivial(cache), ECS_INTERNAL_ERROR, NULL);
 
-    if (table->flags & EcsTableNotQueryable) {
+    if ((table->flags & EcsTableNotQueryable) ||
+        !flecs_table_bloom_filter_test(table, cache->query->bloom_filter))
+    {
         return;
     }
 
@@ -84369,11 +84364,7 @@ void flecs_query_revalidate_table(
 
     ecs_table_t *table = flecs_sparse_get_t(
         &world->store.tables, ecs_table_t, table_id);
-    if (!table) {
-        return;
-    }
-
-    if (table->flags & EcsTableMarkedForDelete) {
+    if (!table || (table->flags & EcsTableMarkedForDelete)) {
         return;
     }
 
