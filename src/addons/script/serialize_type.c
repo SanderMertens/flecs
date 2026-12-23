@@ -365,13 +365,8 @@ static int flecs_type_to_script_dep(
             mt ? mt->type : 0
         };
 
-        if (flecs_type_to_script_dep(world, deps[0], visited, buf) ||
-            flecs_type_to_script_dep(world, deps[1], visited, buf))
-        {
-            return -1;
-        }
-
-        return 0;
+        return flecs_type_to_script_dep(world, deps[0], visited, buf) ||
+            flecs_type_to_script_dep(world, deps[1], visited, buf) ? -1 : 0;
     }
 
     if (flecs_type_to_script_is_builtin(world, type)) {
