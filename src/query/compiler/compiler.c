@@ -1063,7 +1063,6 @@ static bool flecs_query_op_has_ctx(
     case EcsQueryPairEq:
     case EcsQueryEnd:
     case EcsQueryPredEq:
-    case EcsQueryPredEqName:
     case EcsQueryYield:
     case EcsQueryNothing:
         return false;
