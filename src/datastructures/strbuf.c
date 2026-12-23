@@ -24,43 +24,19 @@
  */
 
 static char* flecs_strbuf_itoa(
-    char *buf,
+    char *ptr,
     int64_t v)
 {
-    char *ptr = buf;
-    char * p1;
-	char c;
-    uint64_t uv;
+    uint64_t uv = v < 0 ? (uint64_t)0 - (uint64_t)v : (uint64_t)v;
+
+    do {
+        *-- ptr = (char)('0' + uv % 10);
+        uv /= 10;
+    } while (uv);
 
     if (v < 0) {
-        ptr[0] = '-';
-        ptr ++;
-        uv = (uint64_t)0 - (uint64_t)v;
-    } else {
-        uv = (uint64_t)v;
+        *-- ptr = '-';
     }
-
-	if (!uv) {
-		*ptr++ = '0';
-    } else {
-		char *p = ptr;
-		while (uv) {
-            uint64_t vdiv = uv / 10;
-            uint64_t vmod = uv - (vdiv * 10);
-			p[0] = (char)('0' + (char)vmod);
-            p ++;
-			uv = vdiv;
-		}
-
-		p1 = p;
-
-		while (p > ptr) {
-			c = *--p;
-			*p = *ptr;
-			*ptr++ = c;
-		}
-		ptr = p1;
-	}
 
     return ptr;
 }
@@ -82,23 +58,44 @@ void flecs_strbuf_ftoa(
         return;
     }
 
-    char buf[32];
-    double parsed, magnitude = fabs(value);
+    char buf[32], *str, *end = &buf[32];
+    double parsed, magnitude = fabs(value), scaled = magnitude, scale = 1;
     double min = single ? (double)FLT_MIN : DBL_MIN;
-    int max = single ? 9 : 17;
+    double max_scale = single ? 1e10 : 1e22;
+    double limit = magnitude * max_scale < 1 ? 0 : single ? 1e6 : 1e15;
+    int exp = 0, max = single ? 9 : 17;
     int digits = magnitude < min ? 0 : single ? FLT_DIG - 1 : DBL_DIG - 1;
-    do {
-        ecs_os_snprintf(buf, sizeof(buf), "%.*e", digits ++, magnitude);
-        parsed = single ? (double)strtof(buf, NULL) : strtod(buf, NULL);
-    } while (digits < max && memcmp(&parsed, &magnitude, sizeof(double)));
-    char *e = strchr(buf, 'e');
-    int exp = atoi(e + 1);
-    while (digits > 1 && e[-1] == '0') {
-        digits --;
-        e --;
+    int64_t decimal = 0;
+    while (scaled < limit && scale <= max_scale) {
+        decimal = (int64_t)(scaled + 0.5);
+        parsed = (double)decimal / scale;
+        parsed = single ? (double)(float)parsed : parsed;
+        if (ECS_EQ(parsed, magnitude)) {
+            break;
+        }
+        scale *= 10;
+        scaled = magnitude * scale;
+        exp --;
     }
-    if (digits > 1) {
-        memmove(buf + 1, e - digits + 1, (size_t)digits - 1);
+
+    if (scaled < limit && scale <= max_scale) {
+        str = flecs_strbuf_itoa(end, decimal);
+        digits = flecs_ito(int, end - str);
+        exp += digits - 1;
+    } else {
+        digits += exp && scaled >= limit;
+        do {
+            ecs_os_snprintf(buf, sizeof(buf), "%.*e", digits ++, magnitude);
+            parsed = single ? (double)strtof(buf, NULL) : strtod(buf, NULL);
+        } while (digits < max && ECS_NEQ(parsed, magnitude));
+        end = strchr(buf, 'e');
+        exp = atoi(end + 1);
+        str = end - digits;
+        str[0] = buf[0];
+    }
+
+    while (digits > 1 && str[digits - 1] == '0') {
+        digits --;
     }
 
     bool scientific = exp < -10 || exp >= 18 || exp >= digits + 3;
@@ -108,7 +105,7 @@ void flecs_strbuf_ftoa(
     if (point <= 0) ecs_strbuf_appendch(out, '0');
     for (int i = point < 0 ? point : 0; i < digits || i < point; i ++) {
         if (i == point) ecs_strbuf_appendch(out, '.');
-        ecs_strbuf_appendch(out, i >= 0 && i < digits ? buf[i] : '0');
+        ecs_strbuf_appendch(out, i >= 0 && i < end - str ? str[i] : '0');
     }
     if (scientific) {
         ecs_strbuf_appendch(out, 'e');
@@ -286,9 +283,9 @@ void ecs_strbuf_appendint(
     int64_t v)
 {
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL); 
-    char numbuf[32];
-    char *ptr = flecs_strbuf_itoa(numbuf, v);
-    ecs_strbuf_appendstrn(b, numbuf, flecs_ito(int32_t, ptr - numbuf));
+    char numbuf[32], *end = &numbuf[32];
+    char *ptr = flecs_strbuf_itoa(end, v);
+    ecs_strbuf_appendstrn(b, ptr, flecs_ito(int32_t, end - ptr));
 }
 
 void ecs_strbuf_appendflt(
