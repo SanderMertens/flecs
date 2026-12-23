@@ -31853,13 +31853,13 @@ static void flecs_table_fast_move(
     ecs_table_t *src_table,
     int32_t src_index)
 {
-    int32_t i_new = 0, dst_column_count = dst_table->column_count;
-    int32_t i_old = 0, src_column_count = src_table->column_count;
+    int32_t i_new = 0, dst_count = dst_table->column_count;
+    int32_t i_old = 0, src_count = src_table->column_count;
 
     ecs_column_t *src_columns = src_table->data.columns;
     ecs_column_t *dst_columns = dst_table->data.columns;
 
-    for (; (i_new < dst_column_count) && (i_old < src_column_count);) {
+    for (; i_new < dst_count && i_old < src_count; i_new ++, i_old ++) {
         ecs_column_t *dst_column = &dst_columns[i_new];
         ecs_column_t *src_column = &src_columns[i_old];
         ecs_id_t dst_id = flecs_column_id(dst_table, i_new);
@@ -31870,10 +31870,10 @@ static void flecs_table_fast_move(
             void *dst = ECS_ELEM(dst_column->data, size, dst_index);
             void *src = ECS_ELEM(src_column->data, size, src_index);
             flecs_table_copy_elem(dst, src, size);
+        } else {
+            i_new -= dst_id > src_id;
+            i_old -= dst_id < src_id;
         }
-
-        i_new += dst_id <= src_id;
-        i_old += dst_id >= src_id;
     }
 }
 
