@@ -262,11 +262,10 @@ static int32_t flecs_query_op_ref_str(
 
         color_chars = ecs_os_strlen("#[green]#[reset]#[green]#[reset]");
     } else if (flags & EcsQueryIsEntity) {
-        char *path = ecs_get_path(query->pub.stage, ref->entity);
         ecs_strbuf_appendlit(buf, "#[blue]");
-        ecs_strbuf_appendstr(buf, path);
+        ecs_get_path_w_sep_buf(
+            query->pub.stage, 0, ref->entity, ".", NULL, buf, false);
         ecs_strbuf_appendlit(buf, "#[reset]");
-        ecs_os_free(path);
         color_chars = ecs_os_strlen("#[blue]#[reset]");
     }
 
@@ -536,9 +535,7 @@ static void flecs_query_str_add_id(
     }
 
     if (ref_id) {
-        char *path = ecs_get_path(world, ref_id);
-        ecs_strbuf_appendstr(buf, path);
-        ecs_os_free(path);
+        ecs_get_path_w_sep_buf(world, 0, ref_id, ".", NULL, buf, false);
     } else if (ref->name) {
         ecs_strbuf_appendstr(buf, ref->name);
     } else {
@@ -577,10 +574,9 @@ static void flecs_query_str_add_id(
             }
 
             if (term->trav) {
-                char *rel_path = ecs_get_path(world, term->trav);
                 ecs_strbuf_appendlit(buf, " ");
-                ecs_strbuf_appendstr(buf, rel_path);
-                ecs_os_free(rel_path);
+                ecs_get_path_w_sep_buf(
+                    world, 0, term->trav, ".", NULL, buf, false);
             }
         }
 
