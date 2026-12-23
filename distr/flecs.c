@@ -77009,13 +77009,8 @@ static int flecs_type_to_script_dep(
             mt ? mt->type : 0
         };
 
-        if (flecs_type_to_script_dep(world, deps[0], visited, buf) ||
-            flecs_type_to_script_dep(world, deps[1], visited, buf))
-        {
-            return -1;
-        }
-
-        return 0;
+        return flecs_type_to_script_dep(world, deps[0], visited, buf) ||
+            flecs_type_to_script_dep(world, deps[1], visited, buf) ? -1 : 0;
     }
 
     if (flecs_type_to_script_is_builtin(world, type)) {
@@ -132490,8 +132485,10 @@ bool flecs_script_is_anonymous_type(
     const ecs_world_t *world,
     ecs_entity_t type)
 {
-    ecs_entity_t typecache = ecs_lookup(world, "flecs.script.typecache");
-    return typecache && ecs_get_parent(world, type) == typecache;
+    ecs_entity_t parent = ecs_get_parent(world, type);
+    const char *name = parent ? ecs_get_name(world, parent) : NULL;
+    return name && !ecs_os_strcmp(name, "typecache") &&
+        parent == ecs_lookup(world, "flecs.script.typecache");
 }
 
 ecs_entity_t flecs_script_array_type(
