@@ -1446,6 +1446,13 @@ static void flecs_table_move_bitset_columns(
             dst_table->type.array[dst_type] == id)
         {
             ecs_bitset_t *dst_bs = &dst->bs_columns[dst_column];
+            if (clear && !dst_index) {
+                flecs_bitset_fini(dst_bs);
+                *dst_bs = *src_bs;
+                flecs_bitset_init(src_bs);
+                continue;
+            }
+
             flecs_bitset_ensure(dst_bs, dst_index + count);
             for (int32_t j = 0; j < count; j ++) {
                 flecs_bitset_set(dst_bs, dst_index + j,
@@ -1969,16 +1976,8 @@ static void flecs_table_swap_bitset_columns(
     int32_t row_1,
     int32_t row_2)
 {
-    int32_t i = 0, column_count = table->_->bs_count;
-    if (!column_count) {
-        return;
-    }
-
-    ecs_bitset_t *columns = table->_->bs_columns;
-
-    for (i = 0; i < column_count; i ++) {
-        ecs_bitset_t *bs = &columns[i];
-        flecs_bitset_swap(bs, row_1, row_2);
+    for (int32_t i = 0; i < table->_->bs_count; i ++) {
+        flecs_bitset_swap(&table->_->bs_columns[i], row_1, row_2);
     }
 }
 
