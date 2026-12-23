@@ -10078,9 +10078,7 @@ ecs_entity_t ecs_clone(
         int32_t i, count = dst_table->column_count;
         for (i = 0; i < count; i ++) {
             int32_t index = ecs_table_column_to_type_index(dst_table, i);
-            ecs_id_t component = dst_table->type.array[index];
             ecs_component_record_t *cr = dst_table->_->records[index].hdr.cr;
-
             int32_t src_i = src_table == dst_table ? i :
                 flecs_component_get_table(cr, src_table)->column;
             const void *src_ptr = flecs_table_get_component(
@@ -10093,8 +10091,8 @@ ecs_entity_t ecs_clone(
             flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
             ECS_TABLE_UNLOCK(world, dst_table);
 
-            flecs_notify_on_set_w_cr(world, dst_table, row, component, cr,
-                true, p.ptr);
+            flecs_notify_on_set_w_cr(world, dst_table, row, cr->id, cr, true,
+                p.ptr);
         }
 
         if (dst_table->flags & EcsTableHasSparse) {
