@@ -265,6 +265,7 @@ typedef struct {
     ecs_table_t *table;
     int32_t row;
     int32_t end;
+    int32_t traversable_count;
     ecs_id_t matched;
 
     ecs_trav_down_t *down;

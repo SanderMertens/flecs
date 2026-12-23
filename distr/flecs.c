@@ -1681,6 +1681,7 @@ typedef struct {
     ecs_table_t *table;
     int32_t row;
     int32_t end;
+    int32_t traversable_count;
     ecs_id_t matched;
 
     ecs_trav_down_t *down;
@@ -93358,6 +93359,7 @@ static bool flecs_query_up_select_table(
     impl->table = range.table;
     impl->row = range.offset;
     impl->end = range.offset + range.count;
+    impl->traversable_count = range.table->_->traversable_count;
     impl->matched = it->ids[op->field_index];
     impl->start_down_walk = true;
 
@@ -93379,40 +93381,32 @@ static ecs_trav_down_t* flecs_query_up_find_next_traversable(
     ecs_table_t *table = impl->table;
     bool self = trav_kind == FlecsQueryUpSelectSelfUp;
 
-    if (table->_->traversable_count == 0) {
-        /* No traversable entities in table */
-        impl->table = NULL;
-        return NULL;
-    } else {
-        int32_t row;
-        ecs_entity_t entity = 0;
-        const ecs_entity_t *entities = ecs_table_entities(table);
+    ecs_entity_t entity = 0;
+    const ecs_entity_t *entities = ecs_table_entities(table);
 
-        for (row = impl->row; row < impl->end; row ++) {
-            entity = entities[row];
-            ecs_record_t *record = flecs_entities_get(world, entity);
-            if (record->row & EcsEntityIsTraversable) {
-                /* Found traversable entity */
-                it->sources[op->field_index] = entity;
-                ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-                break;
-            }
-        }
-
-        if (row == impl->end) {
+    for (;; impl->row ++) {
+        if (impl->row == impl->end || !impl->traversable_count) {
             /* No traversable entities remaining in table */
             impl->table = NULL;
             return NULL;
         }
 
-        impl->row = row;
-
-        /* Get down cache entry for traversable entity */
-        bool match_empty = (q->flags & EcsQueryMatchEmptyTables) != 0;
-        impl->down = flecs_query_get_down_cache(ctx, &impl->cache, 
-            op_ctx->trav, entity, op_ctx->cr_with, self, match_empty);
-        impl->cache_elem = -1;
+        entity = entities[impl->row];
+        ecs_record_t *record = flecs_entities_get(world, entity);
+        if (record->row & EcsEntityIsTraversable) {
+            /* Found traversable entity */
+            it->sources[op->field_index] = entity;
+            ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
+            impl->traversable_count --;
+            break;
+        }
     }
+
+    /* Get down cache entry for traversable entity */
+    bool match_empty = (q->flags & EcsQueryMatchEmptyTables) != 0;
+    impl->down = flecs_query_get_down_cache(ctx, &impl->cache, 
+        op_ctx->trav, entity, op_ctx->cr_with, self, match_empty);
+    impl->cache_elem = -1;
 
     return impl->down;
 }
