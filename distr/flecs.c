@@ -41177,16 +41177,16 @@ void flecs_components_init(
 void flecs_components_fini(
     ecs_world_t *world)
 {
-    /* Loop & delete first element until there are no elements left. Id records
-     * can recursively delete each other, so this ensures we always have a
-     * valid iterator. */
-    while (ecs_map_count(&world->id_index_hi) > 0) {
-        ecs_map_iter_t it = ecs_map_iter(&world->id_index_hi);
-        ecs_map_next(&it);
-        flecs_component_release(world, ecs_map_ptr(&it));
+    /* Id records can recursively delete each other, so always delete the first
+     * element of a bucket until the bucket is empty. */
+    ecs_bucket_t *b = world->id_index_hi.buckets;
+    int32_t i;
+    for (i = 0; i < world->id_index_hi.bucket_count; i ++) {
+        while (b[i].first) {
+            flecs_component_release(world, (void*)(uintptr_t)b[i].first->value);
+        }
     }
 
-    int32_t i;
     for (i = 0; i < FLECS_HI_ID_RECORD_ID; i ++) {
         ecs_component_record_t *cr = world->id_index_lo[i];
         if (cr) {
