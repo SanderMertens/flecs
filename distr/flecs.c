@@ -55072,10 +55072,8 @@ static int flecs_json_serialize_entity_alerts(
         flecs_json_next(buf);
         flecs_json_object_push(buf);
         ecs_entity_t ai = ecs_map_value(&it);
-        char *alert_name = ecs_get_path(world, ai);
         flecs_json_memberl(buf, "alert");
-        flecs_json_string_escape_ctrl(buf, alert_name);
-        ecs_os_free(alert_name);
+        flecs_json_path(buf, world, ai);
 
         ecs_entity_t severity_id = ecs_get_target(
             world, ai, ecs_id(EcsAlert), 0);
@@ -55093,10 +55091,8 @@ static int flecs_json_serialize_entity_alerts(
             flecs_json_string_escape_ctrl(buf, severity);
             
             if (!self) {
-                char *path = ecs_get_path(world, entity);
                 flecs_json_memberl(buf, "path");
-                flecs_json_string_escape_ctrl(buf, path);
-                ecs_os_free(path);
+                flecs_json_path(buf, world, entity);
             }
         }
 
@@ -55242,9 +55238,7 @@ bool flecs_json_serialize_iter_this(
         flecs_json_string_escape_ctrl(buf, parent_path);
     } else if (parent) {        
         flecs_json_memberl(buf, "parent");
-        char *path = ecs_get_path_w_sep(world, 0, parent, ".", "");
-        flecs_json_string_escape_ctrl(buf, path);
-        ecs_os_free(path);
+        flecs_json_path(buf, world, parent);
     }
 
     flecs_json_memberl(buf, "name");
