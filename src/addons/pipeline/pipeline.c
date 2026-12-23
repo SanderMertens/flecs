@@ -287,14 +287,16 @@ static bool flecs_pipeline_build(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq)
 {
-    ecs_iter_t it = ecs_query_iter(world, pq->query);
-
-    int32_t new_match_count = ecs_query_match_count(pq->query);
-    if (pq->match_count == new_match_count) {
-        /* No need to rebuild the pipeline */
-        ecs_iter_fini(&it);
-        return false;
+    if (pq->match_count == ecs_query_match_count(pq->query)) {
+        flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
+        if (pq->match_count == ecs_query_match_count(pq->query)) {
+            /* No need to rebuild the pipeline */
+            pq->query->eval_count ++;
+            return false;
+        }
     }
+
+    ecs_iter_t it = ecs_query_iter(world, pq->query);
 
     world->info.pipeline_build_count_total ++;
     pq->rebuild_count ++;
@@ -326,8 +328,7 @@ static bool flecs_pipeline_build(
             world, it.table, EcsEmpty) == -1;
         system_count += it.count;
 
-        int32_t i;
-        for (i = 0; i < it.count; i ++) {
+        for (int32_t i = 0; i < it.count; i ++) {
             ecs_system_t *sys = poly[i].poly;
             if (!sys) {
                 continue;
@@ -336,8 +337,7 @@ static bool flecs_pipeline_build(
             flecs_poly_assert(sys, ecs_system_t);
             ecs_query_t *q = sys->query;
 
-            bool needs_merge = false;
-            needs_merge = flecs_pipeline_check_terms(
+            bool needs_merge = flecs_pipeline_check_terms(
                 world, q, is_active, &ws);
 
             if (is_active) {
@@ -494,7 +494,7 @@ static bool flecs_pipeline_build(
         ecs_log_pop_1();
     }
 
-    pq->match_count = new_match_count;
+    pq->match_count = ecs_query_match_count(pq->query);
 
     if (ecs_vec_count(&pq->ops)) {
         ecs_assert((pq->cur_op <= ecs_vec_last_t(&pq->ops, ecs_pipeline_op_t)),
