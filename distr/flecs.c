@@ -9145,15 +9145,13 @@ flecs_component_ptr_t flecs_ensure(
             dst.ptr = ECS_ELEM(
                 column->data, dst.ti->size, ECS_RECORD_TO_ROW(r->row));
             goto done;
-        } else if (column_index < 0) {
-            column_index = flecs_ito(int16_t, -column_index - 1);
-            const ecs_table_record_t *tr = &table->_->records[column_index];
-            cr = tr->hdr.cr;
-            if (cr->flags & EcsIdSparse) {
-                dst.ptr = flecs_component_sparse_get(
-                    world, cr, r->table, entity);
+        } else if (world->non_trivial_lookup[component]) {
+            cr = flecs_components_get(world, component);
+            if (cr && (cr->flags & EcsIdSparse) &&
+                (column_index || !(cr->flags & EcsIdWith)))
+            {
+                dst.ptr = flecs_component_sparse_get(world, cr, table, entity);
                 dst.ti = cr->type_info;
-                goto done;
             }
         }
     } else {
@@ -9169,10 +9167,10 @@ flecs_component_ptr_t flecs_ensure(
                 dst.ptr = NULL;
             }
         }
+    }
 
-        if (dst.ptr) {
-            goto done;
-        }
+    if (dst.ptr) {
+        goto done;
     }
 
     /* If entity didn't have component yet, add it */
