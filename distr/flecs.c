@@ -77681,40 +77681,36 @@ static void flecs_script_color_to_str(
     if (v->colors) ecs_strbuf_appendstr(v->buf, color);
 }
 
+static void flecs_scriptbuf_indent(
+    ecs_script_str_visitor_t *v)
+{
+    for (int32_t i = 0; v->newline && i < v->depth; i ++) {
+        ecs_strbuf_appendlit(v->buf, "  ");
+    }
+
+    v->newline = false;
+}
+
 static void flecs_scriptbuf_append(
     ecs_script_str_visitor_t *v,
     const char *fmt,
     ...)
 {
-    if (v->newline) {
-        ecs_strbuf_append(v->buf, "%*s", v->depth * 2, "");
-        v->newline = false;
-    }
-
+    flecs_scriptbuf_indent(v);
     va_list args;
     va_start(args, fmt);
     ecs_strbuf_vappend(v->buf, fmt, args);
     va_end(args);
-
-    if (fmt[strlen(fmt) - 1] == '\n') {
-        v->newline = true;
-    }
 }
 
 static void flecs_scriptbuf_appendstr(
     ecs_script_str_visitor_t *v,
     const char *str)
 {
-    if (v->newline) {
-        ecs_strbuf_append(v->buf, "%*s", v->depth * 2, "");
-        v->newline = false;
-    }
-
+    flecs_scriptbuf_indent(v);
     ecs_strbuf_appendstr(v->buf, str);
 
-    if (str[0] && str[strlen(str) - 1] == '\n') {
-        v->newline = true;
-    }
+    v->newline = str[0] && str[strlen(str) - 1] == '\n';
 }
 
 static void flecs_script_id_to_str(
@@ -77885,7 +77881,8 @@ static void flecs_script_stmt_to_str(
 {
     if (node->kind != EcsAstScope) {
         flecs_script_color_to_str(v, ECS_BLUE);
-        flecs_scriptbuf_append(v, "%s: ", flecs_script_node_kind_str(node));
+        flecs_scriptbuf_appendstr(v, flecs_script_node_kind_str(node));
+        ecs_strbuf_appendlit(v->buf, ": ");
         flecs_script_color_to_str(v, ECS_NORMAL);
     }
 
@@ -77969,8 +77966,8 @@ static void flecs_script_stmt_to_str(
             flecs_script_type_dims_to_str(v, &stmt->type_dims);
             flecs_scriptbuf_appendstr(v, " = ");
         } else {
-            flecs_scriptbuf_append(v, "%s = ",
-                stmt->name);
+            ecs_strbuf_appendstr(v->buf, stmt->name);
+            ecs_strbuf_appendlit(v->buf, " = ");
         }
 
         if (stmt->is_await) {
@@ -77987,7 +77984,8 @@ static void flecs_script_stmt_to_str(
         }
 
         if (stmt->name) {
-            flecs_scriptbuf_append(v, "%s ", stmt->name);
+            ecs_strbuf_appendstr(v->buf, stmt->name);
+            ecs_strbuf_appendch(v->buf, ' ');
         } else {
             flecs_scriptbuf_appendstr(v, "<anon> ");
         }
