@@ -20,6 +20,7 @@ ecs_entity_t EcsPeriod1w = 0;
 typedef struct {
     ecs_stats_api_t api;
     ecs_query_t *query;
+    void *last;
     int32_t interval;
 } ecs_monitor_stats_ctx_t;
 
@@ -52,8 +53,7 @@ static void MonitorStats(ecs_iter_t *it) {
     int32_t t_last = (int32_t)(elapsed * 60);
     int32_t t_next = (int32_t)(hdr->elapsed * 60);
     int32_t i, dif = t_next - t_last;
-    void *stats_storage = ecs_os_alloca(ctx->api.stats_size);
-    void *last = NULL;
+    void *last = dif ? NULL : ctx->last;
 
     if (!dif) {
         hdr->reduce_count ++;
@@ -103,8 +103,6 @@ static void MonitorStats(ecs_iter_t *it) {
 
         if (!dif) {
             /* Copy last value so we can pass it to reduce_last */
-            last = stats_storage;
-            ecs_os_memset(last, 0, ctx->api.stats_size);
             ctx->api.copy_last(last, stats);
         }
 
@@ -230,6 +228,7 @@ static void flecs_monitor_ctx_free(
         ecs_query_fini(ctx->query);
     }
 
+    ecs_os_free(ctx->last);
     ecs_os_free(ctx);
 }
 
@@ -256,6 +255,7 @@ void flecs_stats_api_import(
         ecs_monitor_stats_ctx_t *ctx = ecs_os_calloc_t(ecs_monitor_stats_ctx_t);
         ctx->api = *api;
         ctx->interval = periods[i].interval;
+        ctx->last = i ? NULL : ecs_os_calloc(api->stats_size);
         if (!i && api->query_component_id) {
             ctx->query = ecs_query(world, {
                 .terms = {{ .id = api->query_component_id }},
