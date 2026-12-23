@@ -178,16 +178,50 @@ void flecs_component_init_sparse(
     }
 }
 
+static bool flecs_component_dont_fragment_is_child(
+    const ecs_component_record_t *cr)
+{
+    return cr->pair && cr->pair->parent &&
+        (cr->pair->parent->flags & EcsIdDontFragment);
+}
+
+static void flecs_component_record_fini_dont_fragment(
+    ecs_world_t *world,
+    ecs_component_record_t *cr)
+{
+    ecs_id_record_elem_t *elem = &cr->non_fragmenting;
+    if (world->cr_non_fragmenting_head == cr) {
+        world->cr_non_fragmenting_head = elem->next;
+    }
+
+    if (elem->prev) {
+        elem->prev->non_fragmenting.next = elem->next;
+    }
+
+    if (elem->next) {
+        elem->next->non_fragmenting.prev = elem->prev;
+    }
+
+    *elem = (ecs_id_record_elem_t){0};
+}
+
 void flecs_component_record_init_dont_fragment(
     ecs_world_t *world,
     ecs_component_record_t *cr)
 {
-    if (world->cr_non_fragmenting_head) {
-        world->cr_non_fragmenting_head->non_fragmenting.prev = cr;
+    if (!flecs_component_dont_fragment_is_child(cr)) {
+        if (world->cr_non_fragmenting_head) {
+            world->cr_non_fragmenting_head->non_fragmenting.prev = cr;
+        }
+
+        cr->non_fragmenting.next = world->cr_non_fragmenting_head;
+        world->cr_non_fragmenting_head = cr;
     }
 
-    cr->non_fragmenting.next = world->cr_non_fragmenting_head;
-    world->cr_non_fragmenting_head = cr;
+    ecs_component_record_t *cur = ecs_id_is_wildcard(cr->id) ? cr : NULL;
+    while (cur && (cur = flecs_component_first_next(cur))) {
+        flecs_component_record_fini_dont_fragment(world, cur);
+    }
 
     if (cr->id < FLECS_HI_COMPONENT_ID) {
         world->non_trivial_lookup[cr->id] |= EcsNonTrivialIdNonFragmenting;
@@ -197,25 +231,6 @@ void flecs_component_record_init_dont_fragment(
     flecs_component_init_sparse(world, cr);
 }
 
-static void flecs_component_record_fini_dont_fragment(
-    ecs_world_t *world,
-    ecs_component_record_t *cr)
-{
-    if (world->cr_non_fragmenting_head == cr) {
-        world->cr_non_fragmenting_head = cr->non_fragmenting.next;
-    }
-
-    if (cr->non_fragmenting.prev) {
-        cr->non_fragmenting.prev->non_fragmenting.next = 
-            cr->non_fragmenting.next;
-    }
-
-    if (cr->non_fragmenting.next) {
-        cr->non_fragmenting.next->non_fragmenting.prev = 
-            cr->non_fragmenting.prev;
-    }
-}
-
 void flecs_component_dont_fragment_with_invalidate(
     ecs_world_t *world)
 {
@@ -223,7 +238,7 @@ void flecs_component_dont_fragment_with_invalidate(
     while (cr) {
         flecs_type_free(world, &cr->dont_fragment_with);
         cr->dont_fragment_with = (ecs_type_t){0};
-        cr = cr->non_fragmenting.next;
+        cr = flecs_component_dont_fragment_next(cr);
     }
 }
 
@@ -816,7 +831,63 @@ ecs_component_record_t* flecs_component_dont_fragment_next(
     const ecs_component_record_t *cr)
 {
     ecs_assert(cr != NULL, ECS_INVALID_PARAMETER, NULL);
-    return cr->non_fragmenting.next;
+    ecs_component_record_t *next;
+    do {
+        bool is_child = flecs_component_dont_fragment_is_child(cr);
+        next = is_child || ecs_id_is_wildcard(cr->id)
+            ? cr->pair->first.next : NULL;
+        if (!next) {
+            next = (is_child ? cr->pair->parent : cr)->non_fragmenting.next;
+        }
+    } while ((cr = next) && !(cr->flags & EcsIdDontFragment));
+
+    return next;
+}
+
+ecs_component_record_t* flecs_dont_fragment_match_next(
+    ecs_component_record_t *cr,
+    ecs_id_t id)
+{
+    bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
+    do {
+        if (all) {
+            cr = flecs_component_dont_fragment_next(cr);
+        } else if (ECS_PAIR_FIRST(id) == EcsWildcard) {
+            cr = cr->pair->second.next;
+        } else {
+            cr = cr->pair->first.next;
+        }
+    } while (cr && (!(cr->flags & EcsIdDontFragment) ||
+        (all && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)))));
+    return cr;
+}
+
+ecs_component_record_t* flecs_dont_fragment_next(
+    const ecs_world_t *world,
+    ecs_entity_t entity,
+    ecs_dont_fragment_iter_t *it)
+{
+    ecs_component_record_t *cr;
+    while ((cr = it->cr)) {
+        bool wildcard = ecs_id_is_wildcard(cr->id);
+        ecs_type_t tgts = { .count = 0 };
+        if (wildcard) {
+            tgts = flecs_component_get_targets(cr, entity);
+        } else if (cr->sparse) {
+            tgts.count = flecs_sparse_has(cr->sparse, entity);
+        }
+
+        it->remaining = ECS_MIN(it->remaining, tgts.count);
+        if (it->remaining-- > 0) {
+            return !wildcard ? cr : flecs_components_get(world, ecs_pair(
+                ECS_PAIR_FIRST(cr->id), tgts.array[it->remaining]));
+        }
+
+        it->cr = cr->non_fragmenting.next;
+        it->remaining = INT32_MAX;
+    }
+
+    return NULL;
 }
 
 ecs_hashmap_t* flecs_component_name_index_ensure(

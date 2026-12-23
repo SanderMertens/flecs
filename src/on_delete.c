@@ -181,7 +181,9 @@ static void flecs_simple_delete(
     };
 
     flecs_actions_delete_tree(world, table, ECS_RECORD_TO_ROW(r->row), 1, &diff);
-    flecs_entity_remove_non_fragmenting(world, entity, r);
+    if (r->row & EcsEntityHasDontFragment) {
+        flecs_entity_remove_non_fragmenting(world, entity, r);
+    }
     flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
 
     /* Entity is still in use by a query */

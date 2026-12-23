@@ -5,42 +5,6 @@
 
 #include "private_api.h"
 
-static bool flecs_each_dont_fragment_match(
-    const ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    if (!(cr->flags & EcsIdDontFragment)) {
-        return false;
-    }
-
-    if (ecs_id_is_wildcard(cr->id)) {
-        return false;
-    }
-
-    if (id == ecs_pair(EcsWildcard, EcsWildcard)) {
-        return ECS_IS_PAIR(cr->id);
-    }
-
-    return true;
-}
-
-static ecs_component_record_t* flecs_each_dont_fragment_next(
-    ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    do {
-        if (id == ecs_pair(EcsWildcard, EcsWildcard)) {
-            cr = cr->non_fragmenting.next;
-        } else if (ECS_PAIR_FIRST(id) == EcsWildcard) {
-            cr = cr->pair->second.next;
-        } else {
-            cr = cr->pair->first.next;
-        }
-    } while (cr && !flecs_each_dont_fragment_match(cr, id));
-
-    return cr;
-}
-
 static ecs_component_record_t* flecs_each_dont_fragment_first(
     const ecs_world_t *world,
     ecs_component_record_t *cr,
@@ -60,8 +24,8 @@ static ecs_component_record_t* flecs_each_dont_fragment_first(
 
     if (id == ecs_pair(EcsWildcard, EcsWildcard)) {
         cr = world->cr_non_fragmenting_head;
-        if (cr && !flecs_each_dont_fragment_match(cr, id)) {
-            cr = flecs_each_dont_fragment_next(cr, id);
+        if (cr && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id))) {
+            cr = flecs_dont_fragment_match_next(cr, id);
         }
 
         return cr;
@@ -75,7 +39,7 @@ static ecs_component_record_t* flecs_each_dont_fragment_first(
         return NULL;
     }
 
-    return flecs_each_dont_fragment_next(cr, id);
+    return flecs_dont_fragment_match_next(cr, id);
 }
 
 static bool flecs_each_component_record(
@@ -164,7 +128,7 @@ static bool flecs_each_next_dont_fragment(
     while ((cr = each_iter->cr)) {
         each_iter->cr = NULL;
         if (ecs_id_is_wildcard(each_iter->ids)) {
-            each_iter->cr = flecs_each_dont_fragment_next(cr, each_iter->ids);
+            each_iter->cr = flecs_dont_fragment_match_next(cr, each_iter->ids);
         }
 
         ecs_sparse_t *sparse = cr->sparse;
@@ -340,7 +304,7 @@ int32_t ecs_count_id(
 
     bool wc = ecs_id_is_wildcard(cr->id);
     ecs_component_record_t *cur = flecs_each_dont_fragment_first(world, cr, cr->id);
-    for (; cur; cur = wc ? flecs_each_dont_fragment_next(cur, cr->id) : NULL) {
+    for (; cur; cur = wc ? flecs_dont_fragment_match_next(cur, cr->id) : NULL) {
         count += cur->sparse ? flecs_sparse_count(cur->sparse) : 0;
     }
 

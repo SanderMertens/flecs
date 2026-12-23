@@ -411,67 +411,57 @@ void flecs_instantiate_dont_fragment(
     ecs_entity_t base,
     ecs_entity_t instance)
 {
-    ecs_component_record_t *cur = world->cr_non_fragmenting_head;
+    ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
+    ecs_component_record_t *cur;
     ecs_record_t *instance_r = flecs_entities_get(world, instance);
     bool has_isa = ecs_table_get_type_index(
         world, instance_r->table, ecs_isa(base)) != -1;
 
-    while (cur) {
-        ecs_assert(cur->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
+    while ((cur = flecs_dont_fragment_next(world, base, &it))) {
         bool inherit = (cur->flags & EcsIdOnInstantiateInherit) != 0;
-        if (cur->sparse && (!has_isa || !inherit) && 
-            !(cur->flags & EcsIdOnInstantiateDontInherit) &&
-            !ecs_id_is_wildcard(cur->id)) 
+        if ((has_isa && inherit) || 
+            (cur->flags & EcsIdOnInstantiateDontInherit)) 
         {
-            if (flecs_component_sparse_has(cur, base)) {
-                if (cur->flags & EcsIdExclusive) {
-                    ecs_component_record_t *cr_wc = flecs_components_get(
-                        world, ecs_pair(ECS_PAIR_FIRST(cur->id), EcsWildcard));
-                    if (cr_wc && cr_wc->sparse &&
-                        flecs_sparse_has(cr_wc->sparse, instance))
-                    {
-                        cur = cur->non_fragmenting.next;
-                        continue;
-                    }
-                }
-
-                void *base_ptr = flecs_component_sparse_get(
-                    world, cur, NULL, base);
-                const ecs_type_info_t *ti = cur->type_info;
-
-                ecs_record_t *r = flecs_entities_get(world, instance);
-
-                void *ptr = NULL;
-                bool is_new = flecs_sparse_on_add_cr(world,
-                    r->table, ECS_RECORD_TO_ROW(r->row), cur, true, &ptr);
-
-                if (ti) {
-                    ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-                    flecs_type_info_copy(ptr, base_ptr, 1, ti);
-                }
-
-                if (is_new) {
-                    ecs_type_t added = { .array = &cur->id, .count = 1 };
-                    flecs_emit(world, world, &(ecs_event_desc_t){
-                        .event = EcsOnAdd,
-                        .ids = &added,
-                        .table = r->table,
-                        .offset = ECS_RECORD_TO_ROW(r->row),
-                        .count = 1,
-                        .observable = world,
-                        .flags = EcsEventNoOnSet
-                    });
-                }
-
-                if (ti) {
-                    flecs_notify_on_set(
-                        world, r->table, ECS_RECORD_TO_ROW(r->row),
-                        cur->id, true, ptr);
-                }
-            }
+            continue;
         }
 
-        cur = cur->non_fragmenting.next;
+        ecs_component_record_t *parent = cur->pair ? cur->pair->parent : NULL;
+        if (parent && (cur->flags & EcsIdExclusive) && parent->sparse &&
+            flecs_sparse_has(parent->sparse, instance))
+        {
+            continue;
+        }
+
+        void *base_ptr = flecs_component_sparse_get(world, cur, NULL, base);
+        const ecs_type_info_t *ti = cur->type_info;
+        ecs_record_t *r = flecs_entities_get(world, instance);
+
+        void *ptr = NULL;
+        bool is_new = flecs_sparse_on_add_cr(world,
+            r->table, ECS_RECORD_TO_ROW(r->row), cur, true, &ptr);
+
+        if (ti) {
+            ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+            flecs_type_info_copy(ptr, base_ptr, 1, ti);
+        }
+
+        if (is_new) {
+            ecs_type_t added = { .array = &cur->id, .count = 1 };
+            flecs_emit(world, world, &(ecs_event_desc_t){
+                .event = EcsOnAdd,
+                .ids = &added,
+                .table = r->table,
+                .offset = ECS_RECORD_TO_ROW(r->row),
+                .count = 1,
+                .observable = world,
+                .flags = EcsEventNoOnSet
+            });
+        }
+
+        if (ti) {
+            flecs_notify_on_set(world, r->table, ECS_RECORD_TO_ROW(r->row),
+                cur->id, true, ptr);
+        }
     }
 }
 

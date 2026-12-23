@@ -339,8 +339,9 @@ static bool flecs_query_select_dont_fragment(
         op_ctx->row = -1;
     }
 
-    for (; op_ctx->df_cr; op_ctx->df_cr = op_ctx->df_cr->non_fragmenting.next) {
-        ecs_component_record_t *cr = op_ctx->df_cr;
+    for (ecs_component_record_t *cr; (cr = op_ctx->df_cr);
+        op_ctx->df_cr = flecs_component_dont_fragment_next(cr))
+    {
         if (ecs_id_is_wildcard(cr->id) || !cr->sparse) {
             continue;
         }

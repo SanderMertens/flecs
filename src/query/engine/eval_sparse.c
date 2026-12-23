@@ -252,24 +252,6 @@ static bool flecs_query_sparse_with_exclusive(
     return false;
 }
 
-static ecs_component_record_t* flecs_query_sparse_next_component(
-    ecs_component_record_t *cr,
-    ecs_id_t id)
-{
-    bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
-    do {
-        if (all) {
-            cr = cr->non_fragmenting.next;
-        } else if (ECS_PAIR_FIRST(id) == EcsWildcard) {
-            cr = cr->pair->second.next;
-        } else {
-            cr = cr->pair->first.next;
-        }
-    } while (cr && (!(cr->flags & EcsIdDontFragment) ||
-        (all && (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)))));
-    return cr;
-}
-
 static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     const ecs_query_op_t *op,
     bool redo,
@@ -287,13 +269,13 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
             : flecs_components_get(ctx->world, id);
         if (cr && all) {
             if (!ECS_IS_PAIR(cr->id) || ecs_id_is_wildcard(cr->id)) {
-                cr = flecs_query_sparse_next_component(cr, id);
+                cr = flecs_dont_fragment_match_next(cr, id);
             }
         } else if (cr && (select || (!not &&
             ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
                 (EcsIdExclusive|EcsIdDontFragment)))))
         {
-            cr = flecs_query_sparse_next_component(cr, id);
+            cr = flecs_dont_fragment_match_next(cr, id);
         }
 
         op_ctx->cr = cr;
@@ -316,7 +298,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
                 return true;
             }
 
-            op_ctx->cr = flecs_query_sparse_next_component(op_ctx->cr, id);
+            op_ctx->cr = flecs_dont_fragment_match_next(op_ctx->cr, id);
             continue;
         }
 
@@ -337,7 +319,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
         }
 
         op_ctx->cr = !all && not ? NULL
-            : flecs_query_sparse_next_component(op_ctx->cr, id);
+            : flecs_dont_fragment_match_next(op_ctx->cr, id);
         redo = false;
     }
     return false;

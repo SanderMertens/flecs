@@ -616,12 +616,10 @@ end:
         }
 
         if (r && (r->row & EcsEntityHasDontFragment)) {
-            ecs_component_record_t *cr = world->cr_non_fragmenting_head;
-            for (; cr; cr = cr->non_fragmenting.next) {
-                if (cr->sparse && !ecs_id_is_wildcard(cr->id) &&
-                    flecs_sparse_has(cr->sparse, e) &&
-                    !flecs_json_has_id(ctx, cr->id))
-                {
+            ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
+            ecs_component_record_t *cr;
+            while ((cr = flecs_dont_fragment_next(world, e, &it))) {
+                if (!flecs_json_has_id(ctx, cr->id)) {
                     ecs_remove_id(stage, e, cr->id);
                 }
             }
