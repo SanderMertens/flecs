@@ -47881,10 +47881,7 @@ static ecs_http_request_entry_t* http_find_request_entry(
         return NULL;
     }
 
-    ecs_http_request_key_t key;
-    key.array = array;
-    key.count = count;
-
+    ecs_http_request_key_t key = { .array = array, .count = count };
     ecs_time_t t = {0, 0};
     ecs_http_request_entry_t *entry = flecs_hashmap_get(
         &srv->request_cache, &key, ecs_http_request_entry_t);
@@ -47909,13 +47906,13 @@ static void http_reply_from_entry(
     ecs_http_reply_t *reply,
     const ecs_http_request_entry_t *entry)
 {
-    reply->body = ECS_STRBUF_INIT;
+    reply->body.length = entry->content_length;
+    reply->body.size = entry->content_length + 1;
+    reply->body.content = ecs_os_memdup(entry->content, reply->body.size);
     reply->code = entry->code;
     reply->status = "OK";
     reply->content_type = "application/json";
     reply->headers = ECS_STRBUF_INIT;
-    ecs_strbuf_appendstrn(&reply->body,
-        entry->content, entry->content_length);
 }
 
 static void http_insert_request_entry(
