@@ -8568,33 +8568,33 @@ int32_t ecs_count_id(
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    if (!id) {
+    world = ecs_get_world(world);
+    flecs_check_exclusive_world_access_read(world);
+
+    ecs_component_record_t *cr = id ? flecs_components_get(world, id) : NULL;
+    if (!cr) {
         return 0;
     }
 
-    flecs_check_exclusive_world_access_read(ecs_get_world(world));
-
     int32_t count = 0;
-    ecs_iter_t it = flecs_each_id(world, id);
-    while (ecs_each_next(&it)) {
-        if (it.table) {
-            count += it.count * it.priv_.iter.each.it.cur->count;
-        } else {
-            count += it.count;
-        }
+    const ecs_table_cache_elem_t *elem;
+    ecs_table_cache_iter_t it;
+    flecs_table_cache_iter(&cr->cache, &it, EcsTableNotEmpty);
+    while ((elem = flecs_table_cache_next(&it))) {
+        count += ecs_table_count(elem->table) * elem->count;
+    }
+
+    bool wc = ecs_id_is_wildcard(cr->id);
+    ecs_component_record_t *cur = flecs_each_dont_fragment_first(world, cr, cr->id);
+    for (; cur; cur = wc ? flecs_each_dont_fragment_next(cur, cr->id) : NULL) {
+        count += cur->sparse ? flecs_sparse_count(cur->sparse) : 0;
     }
 
     /* Children stored with the Parent component aren't in (ChildOf, p) tables */
     if (ECS_IS_PAIR(id) && ECS_PAIR_FIRST(id) == EcsChildOf) {
-        const ecs_world_t *real_world = ecs_get_world(world);
-        if (ECS_PAIR_SECOND(id) == EcsWildcard) {
-            count += real_world->non_fragmenting_child_count;
-        } else {
-            ecs_component_record_t *cr = flecs_components_get(real_world, id);
-            if (cr) {
-                count += cr->pair->non_fragmenting_child_count;
-            }
-        }
+        count += ECS_PAIR_SECOND(id) == EcsWildcard
+            ? world->non_fragmenting_child_count
+            : cr->pair->non_fragmenting_child_count;
     }
 
     return count;
