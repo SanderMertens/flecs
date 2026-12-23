@@ -3379,8 +3379,6 @@
                 "phases_match_in_create",
                 "measure_time",
                 "control_fps",
-                "control_fps_busy_system",
-                "control_fps_busy_app",
                 "control_fps_random_system",
                 "control_fps_random_app",
                 "measure_fps_vs_actual",
