@@ -78,15 +78,17 @@ void flecs_observable_init(
 void flecs_observable_fini(
     ecs_observable_t *observable);
 
-/* Check if any observers exist for event/component. */
-bool flecs_observers_exist(
+/* Get flags for component if any observers exist for event/component. */
+ecs_flags32_t flecs_observers_get_flags(
     const ecs_observable_t *observable,
     ecs_id_t id,
-    ecs_entity_t event);
+    ecs_entity_t event,
+    ecs_flags32_t flags);
 
-bool flecs_up_notify_observers_exist(
-    const ecs_observable_t *observable,
-    ecs_id_t id,
+bool flecs_dont_fragment_should_emit(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    const ecs_component_record_t *cr,
     ecs_entity_t event);
 
 /* Initialize observer. */

@@ -270,22 +270,19 @@ static ecs_flags32_t flecs_component_event_flags(
 {
     const ecs_observable_t *o = &world->observable;
     ecs_flags32_t result = 0;
-    result |= flecs_observers_exist(o, id, EcsOnAdd) * EcsIdHasOnAdd;
-    result |= flecs_observers_exist(o, id, EcsOnRemove) * EcsIdHasOnRemove;
-    result |= flecs_observers_exist(o, id, EcsOnSet) * EcsIdHasOnSet;
-    result |= flecs_observers_exist(o, id, EcsOnTableCreate) * EcsIdHasOnTableCreate;
-    result |= flecs_observers_exist(o, id, EcsOnTableDelete) * EcsIdHasOnTableDelete;
-    result |= flecs_observers_exist(o, id, EcsWildcard) * (
+    result |= flecs_observers_get_flags(o, id, EcsOnAdd, EcsIdHasOnAdd);
+    result |= flecs_observers_get_flags(o, id, EcsOnRemove, EcsIdHasOnRemove);
+    result |= flecs_observers_get_flags(o, id, EcsOnSet, EcsIdHasOnSet);
+    result |= flecs_observers_get_flags(
+        o, id, EcsOnTableCreate, EcsIdHasOnTableCreate);
+    result |= flecs_observers_get_flags(
+        o, id, EcsOnTableDelete, EcsIdHasOnTableDelete);
+    result |= flecs_observers_get_flags(o, id, EcsWildcard,
          EcsIdHasOnAdd
         |EcsIdHasOnRemove
         |EcsIdHasOnSet
         |EcsIdHasOnTableCreate
         |EcsIdHasOnTableDelete);
-
-    bool up_notify = flecs_up_notify_observers_exist(o, id, EcsOnAdd);
-    up_notify |= flecs_up_notify_observers_exist(o, id, EcsOnRemove);
-    up_notify |= flecs_up_notify_observers_exist(o, id, EcsOnSet);
-    result |= up_notify * EcsIdHasUpNotify;
 
     return result;
 }

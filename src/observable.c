@@ -247,45 +247,40 @@ static int32_t flecs_event_observers_get(
     return count;
 }
 
-static ecs_event_id_record_t* flecs_event_id_record_get_for(
+ecs_flags32_t flecs_observers_get_flags(
     const ecs_observable_t *observable,
     ecs_id_t id,
-    ecs_entity_t event)
+    ecs_entity_t event,
+    ecs_flags32_t flags)
 {
     const ecs_event_record_t *er = flecs_event_record_get_if(observable, event);
-    if (!er) {
-        return NULL;
+    ecs_event_id_record_t *ider = flecs_event_id_record_get(er, id);
+    if (!ider) {
+        return 0;
     }
 
-    return flecs_event_id_record_get(er, id);
+    return (ider->observer_count > ider->up_notify_count) * flags |
+        (ider->up_notify_count > 0) * EcsIdHasUpNotify;
 }
 
-bool flecs_observers_exist(
-    const ecs_observable_t *observable,
-    ecs_id_t id,
+FLECS_NOINLINE bool flecs_dont_fragment_should_emit(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    const ecs_component_record_t *cr,
     ecs_entity_t event)
 {
-    ecs_event_id_record_t *ider = flecs_event_id_record_get_for(
-        observable, id, event);
-    if (!ider) {
-        return false;
+    if ((table->flags & EcsTableHasIsA) || (cr->flags & (EcsIdTraversable |
+        EcsIdHasOnAdd | EcsIdHasOnRemove | EcsIdHasOnSet)))
+    {
+        return true;
     }
 
-    return (ider->observer_count - ider->up_notify_count) > 0;
-}
-
-bool flecs_up_notify_observers_exist(
-    const ecs_observable_t *observable,
-    ecs_id_t id,
-    ecs_entity_t event)
-{
-    ecs_event_id_record_t *ider = flecs_event_id_record_get_for(
-        observable, id, event);
-    if (!ider) {
-        return false;
-    }
-
-    return ider->up_notify_count > 0;
+    const ecs_observable_t *o = &world->observable;
+    ecs_event_id_record_t *iders[5];
+    return flecs_event_observers_get(
+        flecs_event_record_get_if(o, event), cr->id, iders) ||
+            flecs_event_observers_get(
+                flecs_event_record_get_if(o, EcsWildcard), cr->id, iders);
 }
 
 static ecs_component_record_t* flecs_traversable_target_cr(

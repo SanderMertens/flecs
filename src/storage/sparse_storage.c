@@ -222,21 +222,7 @@ void flecs_component_sparse_remove(
                 ecs_pair(ECS_PAIR_FIRST(id), tgts.array[i]));
             ecs_assert(cur != NULL, ECS_INTERNAL_ERROR, NULL);
 
-            ecs_type_t type = {
-                .array = &cur->id,
-                .count = 1
-            };
-
-            flecs_emit(world, world, &(ecs_event_desc_t) {
-                .event = EcsOnRemove,
-                .ids = &type,
-                .table = table,
-                .other_table = NULL,
-                .offset = row,
-                .count = 1,
-                .observable = world
-            });
-
+            flecs_dont_fragment_emit_remove(world, cur, table, NULL, row);
             flecs_component_sparse_remove(world, cur, table, row);
         }
 
@@ -390,21 +376,7 @@ static void flecs_component_sparse_dont_fragment_exclusive_insert(
             ecs_pair(ECS_PAIR_FIRST(component_id), tgt));
         ecs_assert(other != NULL, ECS_INTERNAL_ERROR, NULL);
         if (other != cr) {
-            ecs_type_t type = {
-                .array = &other->id,
-                .count = 1
-            };
-
-            flecs_emit(world, world, &(ecs_event_desc_t) {
-                .event = EcsOnRemove,
-                .ids = &type,
-                .table = table,
-                .other_table = NULL,
-                .offset = row,
-                .count = 1,
-                .observable = world
-            });
-
+            flecs_dont_fragment_emit_remove(world, other, table, NULL, row);
             flecs_component_sparse_remove_intern(world, other, table, row);
         }
     }

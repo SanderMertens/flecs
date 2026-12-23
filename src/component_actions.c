@@ -156,11 +156,12 @@ bool flecs_sparse_on_add(
 {
     bool is_new = false;
     bool construct_any = (emplace_id != EcsWildcard);
+    ecs_component_record_t *cr = NULL;
 
     int32_t i, j;
     for (i = 0; i < added->count; i ++) {
         ecs_id_t id = added->array[i];
-        ecs_component_record_t *cr = flecs_components_get(world, id);
+        cr = flecs_components_get(world, id);
         bool id_construct = construct_any && (id != emplace_id);
 
         for (j = 0; j < count; j ++) {
@@ -169,7 +170,8 @@ bool flecs_sparse_on_add(
         }
     }
 
-    return is_new;
+    return is_new && (added->count > 1 ||
+        flecs_dont_fragment_should_emit(world, table, cr, EcsOnAdd));
 }
 
 static void flecs_sparse_on_remove(
@@ -202,7 +204,9 @@ static bool flecs_dont_fragment_on_remove(
     for (i = 0; i < removed->count; i ++) {
         ecs_id_t id = removed->array[i];
         ecs_component_record_t *cr = flecs_components_get(world, id);
-        if (cr && cr->flags & EcsIdDontFragment) {
+        if (cr && cr->flags & EcsIdDontFragment &&
+            flecs_dont_fragment_should_emit(world, table, cr, EcsOnRemove))
+        {
             const ecs_entity_t *entities = ecs_table_entities(table);
             for (j = 0; j < count; j ++) {
                 ecs_entity_t e = entities[row + j];
@@ -216,7 +220,30 @@ static bool flecs_dont_fragment_on_remove(
     return false;
 }
 
-void flecs_entity_remove_non_fragmenting(
+void flecs_dont_fragment_emit_remove(
+    ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_table_t *table,
+    ecs_table_t *other_table,
+    int32_t row)
+{
+    if (!flecs_dont_fragment_should_emit(world, table, cr, EcsOnRemove)) {
+        return;
+    }
+
+    ecs_type_t type = { .count = 1, .array = &cr->id };
+    flecs_emit(world, world, &(ecs_event_desc_t) {
+        .event = EcsOnRemove,
+        .ids = &type,
+        .table = table,
+        .other_table = other_table,
+        .offset = row,
+        .count = 1,
+        .observable = world
+    });
+}
+
+FLECS_NOINLINE void flecs_entity_remove_non_fragmenting(
     ecs_world_t *world,
     ecs_entity_t e,
     ecs_record_t *r)
@@ -224,16 +251,8 @@ void flecs_entity_remove_non_fragmenting(
     ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
     ecs_component_record_t *cur;
     while ((cur = flecs_dont_fragment_next(world, e, &it))) {
-        ecs_type_t type = { .count = 1, .array = &cur->id };
-        flecs_emit(world, world, &(ecs_event_desc_t) {
-            .event = EcsOnRemove,
-            .ids = &type,
-            .table = r->table,
-            .other_table = r->table,
-            .offset = ECS_RECORD_TO_ROW(r->row),
-            .count = 1,
-            .observable = world
-        });
+        flecs_dont_fragment_emit_remove(
+            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row));
 
         flecs_component_sparse_remove(
             world, cur, r->table, ECS_RECORD_TO_ROW(r->row));
@@ -639,7 +658,8 @@ void flecs_notify_on_set_w_cr(
 
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(cr->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-    bool emit_on_set = (cr->flags & EcsIdDontFragment) != 0;
+    bool emit_on_set = (cr->flags & EcsIdDontFragment) &&
+        flecs_dont_fragment_should_emit(world, table, cr, EcsOnSet);
     emit_on_set |= flecs_on_set_emit_up_notify(table, id);
     const ecs_type_info_t *ti = cr->type_info;
 
