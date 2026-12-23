@@ -53599,21 +53599,25 @@ static const char* flecs_json_scan_string(
     const char *start = json;
     char *ptr = token;
     for (json ++; json[0] != '"'; ) {
-        char ch_out[4];
-        int32_t len;
-        if (!json[0] || !(json = flecs_chrparse(json, ch_out, &len))) {
+        char esc[4];
+        const char *src = json;
+        for (; json[0] && json[0] != '"' && json[0] != '\\'; json ++) { }
+        int32_t len = flecs_ito(int32_t, json - src);
+        if (!len && (!json[0] || !(json = flecs_chrparse(json, esc, &len)))) {
             return NULL;
         }
+
+        src = src[0] == '\\' ? esc : src;
 
         if (token) {
             if (ptr - token + len >= ECS_MAX_TOKEN_SIZE) {
                 return start;
             }
 
-            ecs_os_memcpy(ptr, ch_out, len);
+            ecs_os_memcpy(ptr, src, len);
             ptr += len;
         } else if (buf) {
-            ecs_strbuf_appendstrn(buf, ch_out, len);
+            ecs_strbuf_appendstrn(buf, src, len);
         }
     }
 
@@ -53826,12 +53830,7 @@ const char* flecs_json_expect_member(
         return NULL;
     }
 
-    json = flecs_json_expect(json, JsonColon, token, desc);
-    if (!json) {
-        return NULL;
-    }
-
-    return json;
+    return flecs_json_expect(json, JsonColon, token, desc);
 }
 
 const char* flecs_json_expect_member_name(
