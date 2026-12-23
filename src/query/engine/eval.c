@@ -1438,7 +1438,6 @@ static bool flecs_query_select_or(
              * match against the result we already found, vs. starting a new
              * search (the difference between select & with). */
             ecs_query_lbl_t prev = first;
-            bool dup_found = false;
 
             /* While terms of an OR chain always operate on the same source, it
              * is possible that a table variable is resolved to an entity 
@@ -1466,36 +1465,32 @@ static bool flecs_query_select_or(
 
             ctx->written[prev] = ctx->written[last];
 
-            int32_t i, ctx_count = cur - first;
-            ecs_allocator_t *a = flecs_query_get_allocator(it);
-            ecs_query_op_ctx_t *op_ctx_ptr = &ctx->op_ctx[first];
-            ecs_query_op_ctx_t *tmp_op_ctx = flecs_alloc_n(
-                a, ecs_query_op_ctx_t, ctx_count);
-            ecs_os_memcpy_n(tmp_op_ctx, op_ctx_ptr, ecs_query_op_ctx_t, ctx_count);
-            ecs_os_memset_n(op_ctx_ptr, 0, ecs_query_op_ctx_t, ctx_count);
+            if (!op_ctx->test_ctx) {
+                op_ctx->test_ctx = flecs_calloc_n(flecs_query_get_allocator(it),
+                    ecs_query_op_ctx_t, last);
+                it->flags |= EcsIterOpCtxFini;
+            }
 
+            ecs_query_op_ctx_t *prev_op_ctx = ctx->op_ctx;
+            ctx->op_ctx = op_ctx->test_ctx;
             flecs_query_run_until(false, ctx, ops, flecs_itolbl(first - 1), 
                 prev, cur);
 
-            for (i = 0; i < ctx_count; i ++) {
-                flecs_query_op_ctx_fini(it, &ops[first + i], &op_ctx_ptr[i]);
+            for (int32_t i = first; i < cur; i ++) {
+                flecs_query_op_ctx_fini(it, &ops[i], &ctx->op_ctx[i]);
+                ecs_os_zeromem(&ctx->op_ctx[i]);
             }
 
-            ecs_os_memcpy_n(op_ctx_ptr, tmp_op_ctx, ecs_query_op_ctx_t, ctx_count);
-            flecs_free_n(a, ecs_query_op_ctx_t, ctx_count, tmp_op_ctx);
-
-            if (ctx->op_index == last) {
-                /* Duplicate match was found, find next result */
-                redo = true;
-                dup_found = true;
-            }
+            ctx->op_ctx = prev_op_ctx;
 
             /* Restore table variable to full range for next result */
             if (restore_table_var) {
                 ctx->vars[first_op->src.var] = old_table_var;
             }
 
-            if (dup_found) {
+            if (ctx->op_index == last) {
+                /* Duplicate match was found, find next result */
+                redo = true;
                 continue;
             }
 

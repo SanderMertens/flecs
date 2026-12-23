@@ -370,6 +370,7 @@ typedef struct {
 typedef struct {
     ecs_query_lbl_t op_index;
     bool is_set;
+    struct ecs_query_op_ctx_t *test_ctx;
 } ecs_query_ctrl_ctx_t;
 
 /* Trivial sparse iterator context */

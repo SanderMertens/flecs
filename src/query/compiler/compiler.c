@@ -1076,6 +1076,7 @@ static bool flecs_query_op_has_ctx_fini(
     ecs_query_op_kind_t kind)
 {
     switch(kind) {
+    case EcsQueryOr:
     case EcsQueryTrav:
     case EcsQueryUp:
     case EcsQuerySelfUp:
