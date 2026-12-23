@@ -331,8 +331,7 @@ static int flecs_json_serialize_table_inherited_type(
     ecs_table_t *table,
     ecs_strbuf_t *buf,
     ecs_json_ser_ctx_t *ser_ctx,
-    const ecs_iter_to_json_desc_t *desc,
-    bool *has_inherited)
+    const ecs_iter_to_json_desc_t *desc)
 {
     if (!(table->flags & EcsTableHasIsA)) {
         return 0;
@@ -352,7 +351,7 @@ static int flecs_json_serialize_table_inherited_type(
 
         ecs_table_t *base_table = base_record->table;
         if (flecs_json_serialize_table_inherited_type(
-            world, base_table, buf, ser_ctx, desc, has_inherited))
+            world, base_table, buf, ser_ctx, desc))
         {
             return -1;
         }
@@ -379,31 +378,6 @@ static int flecs_json_serialize_table_inherited_type(
         flecs_json_object_pop(buf);
     }
 
-    *has_inherited = true;
-    return 0;
-}
-
-static int flecs_json_serialize_table_inherited(
-    const ecs_world_t *world,
-    ecs_table_t *table,
-    ecs_strbuf_t *buf,
-    ecs_json_ser_ctx_t *ser_ctx,
-    const ecs_iter_to_json_desc_t *desc,
-    bool *has_inherited)
-{
-    if (!(table->flags & EcsTableHasIsA)) {
-        return 0;
-    }
-
-    flecs_json_memberl(buf, "inherited");
-    flecs_json_object_push(buf);
-    if (flecs_json_serialize_table_inherited_type(
-        world, table, buf, ser_ctx, desc, has_inherited))
-    {
-        return -1;
-    }
-
-    flecs_json_object_pop(buf);
     return 0;
 }
 
@@ -425,11 +399,10 @@ int flecs_json_serialize_iter_result_table(
 
     ecs_vec_t values_ctx;
     ecs_vec_init_t(NULL, &values_ctx, ecs_json_value_ser_ctx_t, 0);
-    int32_t component_count = 0;
-
     const ecs_entity_t *entities = ecs_table_entities(table);
+    char *shared = NULL;
 
-    int32_t i, end = it->offset + count;
+    int32_t i, shared_len = 0, end = it->offset + count;
     int result = 0;
     for (i = it->offset; i < end; i ++) {
         ecs_entity_t e = entities[i];
@@ -445,21 +418,36 @@ int flecs_json_serialize_iter_result_table(
             flecs_json_object_push(buf);
         }
 
-        flecs_json_serialize_table_tags(world, table, NULL, e, buf, desc);
-        flecs_json_serialize_table_pairs(world, table, NULL, e, buf, desc);
-        flecs_json_serialize_vars(world, it, buf, desc);
+        bool is_shared = !(flecs_entities_get(world, e)->row &
+            EcsEntityHasDontFragment);
+        if (shared && is_shared) {
+            ecs_strbuf_appendstrn(buf, shared, shared_len);
+            buf->list_stack[buf->list_sp].count += shared_len;
+        } else {
+            int32_t start = buf->length;
+            flecs_json_serialize_table_tags(world, table, NULL, e, buf, desc);
+            flecs_json_serialize_table_pairs(world, table, NULL, e, buf, desc);
+            flecs_json_serialize_vars(world, it, buf, desc);
+            if (desc->serialize_inherited && (table->flags & EcsTableHasIsA)) {
+                flecs_json_memberl(buf, "inherited");
+                flecs_json_object_push(buf);
+                if (flecs_json_serialize_table_inherited_type(
+                    world, table, buf, ser_ctx, desc))
+                {
+                    result = -1;
+                    break;
+                }
 
-        if (desc->serialize_inherited) {
-            bool has_inherited = false;
-            if (flecs_json_serialize_table_inherited(
-                world, table, buf, ser_ctx, desc, &has_inherited))
-            {
-                result = -1;
-                break;
+                flecs_json_object_pop(buf);
+            }
+
+            if (is_shared && end - i > 1 && buf->length > start) {
+                shared_len = buf->length - start;
+                shared = ecs_os_memdup(&buf->content[start], shared_len);
             }
         }
 
-        component_count = 0;
+        int32_t component_count = 0;
         if (flecs_json_serialize_table_components(
             world, table, NULL, e, buf, ser_ctx, &values_ctx, desc, i,
             &component_count))
@@ -491,6 +479,7 @@ int flecs_json_serialize_iter_result_table(
         ecs_os_free(contexts[i].id_label);
     }
 
+    ecs_os_free(shared);
     ecs_vec_fini_t(NULL, &values_ctx, ecs_json_value_ser_ctx_t);
     return result;
 }
