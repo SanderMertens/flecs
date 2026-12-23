@@ -25,7 +25,7 @@ void flecs_expr_visit_free(
     }
 
     flecs_expr_visit_children(node, flecs_expr_free_child, script);
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
 
     switch(node->kind) {
     case EcsExprValue: {

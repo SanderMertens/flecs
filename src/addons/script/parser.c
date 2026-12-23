@@ -615,7 +615,7 @@ static const char* flecs_script_parse_assign_target(
 {
     ParserBegin;
 
-    ecs_allocator_t *a = &parser->script->allocator;
+    ecs_allocator_t *a = parser->script->allocator;
     bool is_index = true;
     Loop(
         if (ecs_vec_count(&stmt->steps) >= (FLECS_SCRIPT_ASSIGN_INDEX_MAX * 2)) {
@@ -922,7 +922,7 @@ static const char* flecs_script_fn_params(
 
                 Parse_2(EcsTokColon, EcsTokIdentifier, {
                     ecs_script_fn_param_t *p = ecs_vec_append_t(
-                        &parser->script->allocator, &fn->params,
+                        parser->script->allocator, &fn->params,
                         ecs_script_fn_param_t);
                     ecs_os_zeromem(p);
                     p->node = (ecs_script_node_t){ .pos = parser->pos };
@@ -2041,6 +2041,7 @@ const char* flecs_script_stmt_w_separator(
 
 ecs_script_t* flecs_script_parse_init(
     ecs_world_t *world,
+    ecs_allocator_t *allocator,
     const char *name,
     const char *code,
     ecs_parser_t *parser)
@@ -2049,7 +2050,7 @@ ecs_script_t* flecs_script_parse_init(
         code = "";
     }
 
-    ecs_script_t *script = flecs_script_new(world);
+    ecs_script_t *script = flecs_script_new(world, allocator);
     script->name = ecs_os_strdup(name);
     script->code = ecs_os_strdup(code);
 
@@ -2072,8 +2073,7 @@ ecs_script_t* flecs_script_parse_init(
      * ensures that AST nodes don't need to do separate allocations for the data
      * they contain. */
     impl->token_buffer_size = ecs_os_strlen(code) * 2 + 1;
-    impl->token_buffer = flecs_alloc_w_dbg_info(
-        &impl->allocator, impl->token_buffer_size, "token buffer");
+    impl->token_buffer = ecs_os_malloc(impl->token_buffer_size);
     parser->token_cur = impl->token_buffer;
     parser->token_end = &impl->token_buffer[impl->token_buffer_size];
 
@@ -2145,7 +2145,7 @@ ecs_script_t* flecs_script_parse_nested(
 
     ecs_parser_t parser;
     ecs_script_t *script = flecs_script_parse_init(
-        outer->script->pub.world, outer->name, nested_code, &parser);
+        outer->script->pub.world, NULL, outer->name, nested_code, &parser);
     ecs_os_free(nested_code);
     parser.scope_depth = outer->scope_depth;
     parser.expr_depth = outer->expr_depth;
@@ -2192,7 +2192,7 @@ ecs_script_t* ecs_script_parse(
 
     ecs_parser_t parser;
     ecs_script_t *script = flecs_script_parse_init(
-        world, name, code, &parser);
+        world, NULL, name, code, &parser);
     ecs_script_impl_t *impl = flecs_script_impl(script);
 
     if (desc && desc->skip_unknown) {

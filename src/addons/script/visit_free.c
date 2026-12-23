@@ -43,7 +43,7 @@ int flecs_script_visit_free_node(
         return 0;
     }
 
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
     flecs_script_visit_scopes(node, flecs_script_scope_free, script);
     switch (node->kind) {
     case EcsAstScope: {

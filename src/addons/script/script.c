@@ -100,10 +100,16 @@ static ecs_id_t flecs_script_tag(
 }
 
 ecs_script_t* flecs_script_new(
-    ecs_world_t *world) 
+    ecs_world_t *world,
+    ecs_allocator_t *allocator)
 {
     ecs_script_impl_t *result = ecs_os_calloc_t(ecs_script_impl_t);
-    flecs_allocator_init(&result->allocator);
+    result->allocator = allocator;
+    if (!allocator) {
+        result->allocator = &result->own_allocator;
+        flecs_allocator_init(result->allocator);
+    }
+
     ecs_parser_t parser = { .script = result };
     result->root = flecs_script_scope_new(&parser);
     result->pub.world = world;
@@ -397,9 +403,11 @@ void ecs_script_free(
 
             ecs_vec_fini_t(NULL, &impl->skip_unknown_warned, char*);
         }
-        flecs_free(&impl->allocator,
-            impl->token_buffer_size, impl->token_buffer);
-        flecs_allocator_fini(&impl->allocator);
+        ecs_os_free(impl->token_buffer);
+        if (impl->allocator == &impl->own_allocator) {
+            flecs_allocator_fini(impl->allocator);
+        }
+
         ecs_os_free(ECS_CONST_CAST(char*, impl->pub.name)); /* safe, owned value */
         ecs_os_free(ECS_CONST_CAST(char*, impl->pub.code)); /* safe, owned value */
         ecs_os_free(impl);

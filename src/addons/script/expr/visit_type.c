@@ -747,7 +747,7 @@ static int flecs_expr_interpolated_string_visit_type(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_script_impl_t *impl = flecs_script_impl(script);
-    ecs_allocator_t *a = &impl->allocator;
+    ecs_allocator_t *a = impl->allocator;
     char *ptr, *frag = NULL, *token_remaining = impl->token_remaining;
     char ch;
 
@@ -1778,7 +1778,7 @@ static int flecs_expr_binary_visit_type(
     /* The left operand is visited with a copy of the cursor. Visiting an
      * operand can move the cursor, which must not be visible to the right
      * operand. */
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
     ecs_meta_cursor_t *left_cur = flecs_alloc_t(a, ecs_meta_cursor_t);
     *left_cur = *cur;
     int result = flecs_expr_visit_type_priv(
@@ -1956,7 +1956,7 @@ static int flecs_expr_identifier_variable_member_visit_type(
     }
 
     char *var_name = flecs_strdup(
-        &flecs_script_impl(script)->allocator, node->value);
+        flecs_script_impl(script)->allocator, node->value);
     member_sep[0] = '.';
 
     ecs_expr_variable_t *var_node = flecs_expr_variable_from(
@@ -2000,11 +2000,11 @@ static int flecs_expr_parent_member_visit_type(
     } else {
         const char *dot = strchr(name, '.');
         if (dot) {
-            char *root = flecs_strdup(&flecs_script_impl(script)->allocator, name);
+            char *root = flecs_strdup(flecs_script_impl(script)->allocator, name);
             root[dot - name] = '\0';
             bool masked = ecs_script_vars_lookup(desc->vars, root) != NULL;
             root[dot - name] = '.';
-            flecs_strfree(&flecs_script_impl(script)->allocator, root);
+            flecs_strfree(flecs_script_impl(script)->allocator, root);
             if (masked) {
                 return 1;
             }
@@ -2024,7 +2024,7 @@ static int flecs_expr_parent_member_visit_type(
     parent->node.type = ecs_id(ecs_entity_t);
     parent->node.type_info = ecs_get_type_info(script->world, parent->node.type);
     ecs_expr_element_t *ref = flecs_calloc_t(
-        &flecs_script_impl(script)->allocator, ecs_expr_element_t);
+        flecs_script_impl(script)->allocator, ecs_expr_element_t);
     ref->node.kind = EcsExprComponent;
     ref->component = component;
     ref->node.alloc_size = ECS_SIZEOF(ecs_expr_element_t);
@@ -3107,7 +3107,7 @@ static void flecs_expr_mutate_set_name(
     ecs_expr_mutate_t *node,
     const char *name)
 {
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
     node->name = flecs_strdup(a, name ? name : "");
     node->assign->name = node->name;
 }
@@ -3116,7 +3116,7 @@ static ecs_script_assign_step_t* flecs_expr_mutate_step(
     ecs_script_t *script,
     ecs_expr_mutate_t *node)
 {
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
     ecs_script_assign_step_t *step = ecs_vec_append_t(
         a, &node->assign->steps, ecs_script_assign_step_t);
     ecs_os_zeromem(step);
