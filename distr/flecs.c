@@ -16704,15 +16704,15 @@ static void flecs_multi_observer_invoke_intern(
                 impl->not_query, &prev_range, term, it->event_id, &user_it);
         }
     } else {
+        ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
         int trivial = -1;
-        if (!(impl->flags & EcsObserverIsMonitor)) {
+        if (!is_monitor || !(~o->query->flags & trivial_flags)) {
             trivial = flecs_query_trivial_has_range(o->query, &user_it,
                 it->stage, table, it->offset, it->count);
         }
 
-        if (trivial >= 0) {
-            match = trivial != 0;
-        } else {
+        match = trivial > 0;
+        if (trivial < 0) {
             ecs_table_range_t range = {
                 .table = table,
                 .offset = it->offset,
