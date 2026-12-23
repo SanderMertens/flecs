@@ -96914,6 +96914,7 @@ static int flecs_add_member_to_struct(
     ecs_entity_t struct_type,
     ecs_entity_t member_entity,
     const ecs_member_t *m_ptr,
+    bool update_layout,
     bool deferred)
 {
     ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -96992,7 +96993,6 @@ static int flecs_add_member_to_struct(
     int32_t i, count = ecs_vec_count(&s->members);
     int32_t inherited = flecs_struct_inherited_count(world, struct_type, s);
 
-    bool has_member = false;
     for (i = 0; i < count; i ++) {
         if (i < inherited) {
             if (!ecs_os_strcmp(name, members[i].name)) {
@@ -97006,27 +97006,17 @@ static int flecs_add_member_to_struct(
             continue;
         }
 
-        if (member_entity && members[i].member) {
-            if (members[i].member == member_entity) {
-                flecs_set_struct_member(
-                    &members[i], member_entity, &m, unit);
-
-                break;
-            }
-        } else {
-            if (!ecs_os_strcmp(name, members[i].name)) {
-                flecs_set_struct_member(
-                    &members[i], member_entity, &m, unit);
-
-                break;
-            }
+        if (member_entity && members[i].member ?
+            members[i].member == member_entity :
+            !ecs_os_strcmp(name, members[i].name))
+        {
+            flecs_set_struct_member(&members[i], member_entity, &m, unit);
+            break;
         }
     }
 
-    has_member = i != count;
-
     /* If member wasn't added yet, add a new element to vector */
-    if (!has_member) {
+    if (i == count) {
         ecs_assert(!flecs_struct_has_derived(world, struct_type),
             ECS_ALREADY_IN_USE, "cannot add member '%s' to struct that is "
             "the base of other structs", name);
@@ -97034,13 +97024,10 @@ static int flecs_add_member_to_struct(
         ecs_member_t *elem = ecs_vec_append_t(NULL, &s->members, ecs_member_t);
         ecs_os_zeromem(elem);
         flecs_set_struct_member(elem, member_entity, &m, unit);
-        count ++;
     }
 
-    bool explicit_offset = m.offset || m.use_offset;
-
-    return flecs_struct_layout(
-        world, struct_type, s, explicit_offset, deferred);
+    return !update_layout ? 0 : flecs_struct_layout(
+        world, struct_type, s, m.offset || m.use_offset, deferred);
 }
 
 static int flecs_struct_layout(
@@ -97189,7 +97176,7 @@ static void flecs_set_member_from_component(
         m.warning_range = ranges->warning;
     }
 
-    flecs_add_member_to_struct(world, struct_type, e, &m, true);
+    flecs_add_member_to_struct(world, struct_type, e, &m, true, true);
 }
 
 static void flecs_set_member(ecs_iter_t *it) {
@@ -97428,7 +97415,14 @@ ecs_entity_t ecs_struct_init(
         }
 
         if (!create_member_entity) {
-            if (flecs_add_member_to_struct(world, type, 0, &member, false)) {
+            const ecs_member_t *next = i + 1 < ECS_MEMBER_DESC_CACHE_SIZE
+                ? &m_desc[1] : NULL;
+            bool update_layout = !next || !next->name ||
+                next->offset || next->use_offset ||
+                member.offset || member.use_offset;
+            if (flecs_add_member_to_struct(
+                world, type, 0, &member, update_layout, false))
+            {
                 goto error;
             }
         } else {
@@ -97527,7 +97521,7 @@ int ecs_struct_add_member(
 #ifdef FLECS_CREATE_MEMBER_ENTITIES
     flecs_struct_create_member_entity(world, type, member, ranges_set);
 #else
-    if (flecs_add_member_to_struct(world, type, 0, member, false)) {
+    if (flecs_add_member_to_struct(world, type, 0, member, true, false)) {
         goto error;
     }
 #endif
