@@ -812,29 +812,26 @@
         void *pivot = ECS_ELEM(ptr, elem_size, p); \
         ecs_entity_t pivot_e = entities[p]; \
         int32_t i = lo - 1, j = hi + 1; \
-        void *el; \
-    repeat: \
-        { \
+        for (bool swapped = false;; swapped = true) { \
             do { \
                 i ++; \
-                el = ECS_ELEM(ptr, elem_size, i); \
-            } while ( compare_fn(entities[i], el, pivot_e, pivot) < 0); \
+            } while ( compare_fn(entities[i], ECS_ELEM(ptr, elem_size, i), pivot_e, pivot) < 0); \
             do { \
                 j --; \
-                el = ECS_ELEM(ptr, elem_size, j); \
-            } while ( compare_fn(entities[j], el, pivot_e, pivot) > 0); \
+            } while ( compare_fn(entities[j], ECS_ELEM(ptr, elem_size, j), pivot_e, pivot) > 0); \
             if (i >= j) { \
-                return j; \
+                i = lo; \
+                while (!swapped && i < hi && compare_fn(entities[i], ECS_ELEM(ptr, elem_size, i), \
+                    entities[i + 1], ECS_ELEM(ptr, elem_size, i + 1)) < 0) \
+                { \
+                    i ++; \
+                } \
+                return i == hi ? hi : j; \
             } \
             ecs_table_swap_rows(world, table, i, j); \
-            if (p == i) { \
-                pivot = ECS_ELEM(ptr, elem_size, j); \
-                pivot_e = entities[j]; \
-            } else if (p == j) { \
-                pivot = ECS_ELEM(ptr, elem_size, i); \
-                pivot_e = entities[i]; \
+            if (p == i || p == j) { \
+                pivot = ECS_ELEM(ptr, elem_size, p == i ? j : i); \
             } \
-            goto repeat; \
         } \
     } \
     __VA_ARGS__ void op_name( \
@@ -851,8 +848,10 @@
             return; \
         } \
         int32_t p = ECS_CONCAT(op_name, _partition)(world, table, entities, ptr, size, lo, hi, order_by); \
-        op_name(world, table, entities, ptr, size, lo, p, order_by); \
-        op_name(world, table, entities, ptr, size, p + 1, hi, order_by); \
+        if (p < hi) { \
+            op_name(world, table, entities, ptr, size, lo, p, order_by); \
+            op_name(world, table, entities, ptr, size, p + 1, hi, order_by); \
+        } \
     }
 
 /** Declare an efficient table sorting operation that uses the default component comparison operator.
