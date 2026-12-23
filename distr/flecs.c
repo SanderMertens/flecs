@@ -71146,11 +71146,9 @@ static int flecs_script_edit_stmt_changed(
     ecs_id_t id = stmt->id.eval;
     *current_out = NULL;
 
-    if (!id || !stmt->expr || stmt->id.interface) {
-        return 0;
-    }
-
-    if (!ecs_owns_id(world, entity, id)) {
+    if (!id || !stmt->expr || stmt->id.interface ||
+        !ecs_owns_id(world, entity, id))
+    {
         return 0;
     }
 
@@ -71159,11 +71157,9 @@ static int flecs_script_edit_stmt_changed(
     }
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, id);
-    if (!ti || !stmt->expr->type_info) {
-        return 0;
-    }
-
-    if (!flecs_script_component_is_const(stmt)) {
+    if (!ti || !stmt->expr->type_info ||
+        !flecs_script_component_is_const(stmt))
+    {
         return 0;
     }
 
@@ -71179,10 +71175,8 @@ static int flecs_script_edit_stmt_changed(
         .type = ti->component
     };
 
-    if (!ti->hooks.ctor) {
+    if (!flecs_type_info_ctor(value.ptr, 1, ti)) {
         ecs_os_memset(value.ptr, 0, ti->size);
-    } else {
-        flecs_type_info_ctor(value.ptr, 1, ti);
     }
 
     ecs_expr_eval_desc_t desc = {
@@ -71197,6 +71191,10 @@ static int flecs_script_edit_stmt_changed(
 
     current_str = flecs_script_ptr_to_expr_precise(
         world, ti->component, current, true);
+    if (current_str && !ecs_os_memcmp(current, value.ptr, ti->size)) {
+        goto done;
+    }
+
     script_str = flecs_script_ptr_to_expr_precise(
         world, ti->component, value.ptr, true);
     if (!current_str || !script_str) {
