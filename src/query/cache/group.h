@@ -16,6 +16,7 @@ ecs_query_cache_match_t* flecs_query_cache_add_table(
 
 ecs_query_cache_match_t* flecs_query_cache_ensure_table(
     ecs_query_cache_t *cache,
+    ecs_query_cache_table_t *qt,
     ecs_table_t *table);
 
 void flecs_query_cache_remove_table(

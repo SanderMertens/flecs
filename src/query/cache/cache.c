@@ -203,7 +203,7 @@ static void flecs_query_cache_match_tables(
         return;
     }
 
-    while (flecs_query_cache_match_next(cache, &it)) { }
+    while (flecs_query_cache_match_next(cache, &it, false)) { }
 }
 
 /* Match new table with cache. */
@@ -228,6 +228,10 @@ static bool flecs_query_cache_match_table(
         return false;
     }
 
+    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        return flecs_query_cache_match_trivial(cache, table);
+    }
+
     /* Iterate uncached query for table to check if it matches. If this is a
      * wildcard query, a table can match multiple times. */
     ecs_iter_t it = flecs_query_iter(world, q);
@@ -240,7 +244,7 @@ static bool flecs_query_cache_match_table(
         return false;
     }
 
-    if (flecs_query_cache_match_next(cache, &it)) {
+    if (flecs_query_cache_match_next(cache, &it, false)) {
         /* Should not return for more than one table. */
         ecs_abort(ECS_INTERNAL_ERROR, NULL);
     }

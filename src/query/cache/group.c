@@ -274,9 +274,9 @@ static void flecs_query_cache_move_table_to_group(
 /* Make sure a cache entry exists for table. */
 ecs_query_cache_match_t* flecs_query_cache_ensure_table(
     ecs_query_cache_t *cache,
+    ecs_query_cache_table_t *qt,
     ecs_table_t *table)
 {
-    ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
     if (qt) {
         /* Ensure existing table is in the right group */
         if (cache->group_by_callback) {
