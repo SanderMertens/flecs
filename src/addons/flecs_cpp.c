@@ -569,13 +569,12 @@ static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
     ecs_cpp_get_mut_t result;
 
     if (flecs_defer_cmd(stage, deferred)) {
-        if (assign) {
-            result.ptr = flecs_defer_cpp_assign(
-                world, stage, entity, id, flecs_uto(int32_t, size), new_ptr);
-        } else {
-            result.ptr = flecs_defer_cpp_set(world, stage, entity, id,
-                flecs_utosize(size), new_ptr);
-        }
+        ecs_assert(!assign || flecs_get_mut(world, id,
+            flecs_entities_get(world, entity), flecs_utosize(size)).ptr != NULL,
+                ECS_INVALID_PARAMETER,
+                "entity does not have component, use set() instead");
+        result.ptr = flecs_defer_cpp_set(world, stage, entity, id,
+            flecs_utosize(size));
         /* Modified command is already inserted */
         result.call_modified = false;
         result.stage = NULL;

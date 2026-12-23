@@ -1952,12 +1952,6 @@ void flecs_set_id_move(
     flecs_table_mark_dirty(world, r->table, component);
 
     if (cmd_kind == EcsCmdSet) {
-        ecs_table_t *table = r->table;
-        if (table->flags & EcsTableHasOnSet || ti->hooks.on_set) {
-            flecs_notify_on_set(world, table, ECS_RECORD_TO_ROW(r->row), 
-                component, true, dst.ptr);
-        }
-    } else if (cmd_kind == EcsCmdSetDontFragment) {
         flecs_notify_on_set(
             world, r->table, ECS_RECORD_TO_ROW(r->row), component, true,
             dst.ptr);
@@ -1988,8 +1982,8 @@ void ecs_set_id(
     ecs_stage_t *stage = flecs_stage_from_world(&world);
 
     if (flecs_defer_cmd(stage, deferred)) {
-        flecs_defer_set(world, stage, entity, component, flecs_utosize(size), 
-            ECS_CONST_CAST(void*, ptr));
+        flecs_defer_set(
+            world, stage, entity, component, flecs_utosize(size), ptr);
         return;
     }
 
