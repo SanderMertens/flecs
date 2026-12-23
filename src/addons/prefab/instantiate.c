@@ -84,24 +84,19 @@ void flecs_instantiate_sparse(
     ecs_table_record_t *trs = base_child_table->_->records;
     int32_t i, count = base_child_table->type.count;
     for (i = 0; i < count; i ++) {
-        ecs_table_record_t *tr = &trs[i];
-        ecs_component_record_t *cr = tr->hdr.cr;
-
+        ecs_id_t id = base_child_table->type.array[i];
+        ecs_component_record_t *cr = trs[i].hdr.cr;
         bool sparse = cr->flags & EcsIdSparse;
-        if (!sparse && !emit_non_sparse) {
+        if (!sparse && (!emit_non_sparse || 
+            (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id])))
+        {
             continue;
         }
 
         const ecs_type_info_t *ti = cr->type_info;
-        if (!ti) {
-            continue;
-        }
-
-        if (!flecs_component_get_table(cr, instance_table)) {
+        if (!ti || !flecs_component_get_table(cr, instance_table)) {
             continue; /* Inherited or DontInherit component */
         }
-
-        ecs_id_t id = base_child_table->type.array[i];
 
         for (int32_t j = 0; j < base_child_range->count; j ++) {
             ecs_entity_t instance_child = instance_children[j];
