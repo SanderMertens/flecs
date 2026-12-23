@@ -65815,14 +65815,10 @@ static bool flecs_pipeline_build(
                     multi_threaded = sys->multi_threaded;
                 }
 
-                if (sys->immediate != immediate) {
+                if (sys->immediate || immediate) {
                     needs_merge = true;
                     immediate = sys->immediate;
                 }
-            }
-
-            if (immediate) {
-                needs_merge = true;
             }
 
             if (needs_merge) {
