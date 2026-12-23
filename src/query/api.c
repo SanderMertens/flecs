@@ -517,6 +517,14 @@ bool ecs_query_has(
     flecs_poly_assert(q, ecs_query_t);
     ecs_check(q->flags & EcsQueryMatchThis, ECS_INVALID_PARAMETER, NULL);
 
+    ecs_table_t *table = flecs_entities_get(q->world, entity)->table;
+    if (table && !flecs_table_bloom_filter_test(table, q->bloom_filter) &&
+        !ecs_id_is_wildcard(entity))
+    {
+        ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
+        return false;
+    }
+
     *it = ecs_query_iter(q->stage, q);
     ecs_iter_set_var(it, 0, entity);
     return ecs_query_next(it);
@@ -572,16 +580,8 @@ bool ecs_query_has_table(
     flecs_poly_assert(q, ecs_query_t);
     ecs_check(q->flags & EcsQueryMatchThis, ECS_INVALID_PARAMETER, NULL);
 
-    if (!flecs_query_table_has_self_ids(q, table)) {
-        /* Safe, only used for statistics */
-        ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
-        return false;
-    }
-
-    *it = ecs_query_iter(q->stage, q);
     ecs_table_range_t range = { .table = table };
-    ecs_iter_set_var_as_range(it, 0, &range);
-    return ecs_query_next(it);
+    return ecs_query_has_range(q, &range, it);
 error:
     return false;
 }
@@ -595,12 +595,10 @@ bool ecs_query_has_range(
 
     ecs_table_t *table = range->table;
 
-    if (q->flags & EcsQueryMatchThis) {
-        if (table) {
-            if ((range->offset + range->count) > ecs_table_count(table)) {
-                return false;
-            }
-        }
+    if ((q->flags & EcsQueryMatchThis) && table &&
+        (range->offset + range->count) > ecs_table_count(table))
+    {
+        return false;
     }
 
     if (!flecs_query_table_has_self_ids(q, table)) {
