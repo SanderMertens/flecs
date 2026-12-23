@@ -8587,19 +8587,23 @@ void ecs_enable_id(
         ECS_INVALID_OPERATION, "cannot toggle '%s': component does not have "
             "the CanToggle trait", flecs_errstr(ecs_id_str(world, component)));
 
-    ecs_entity_t bs_id = component | ECS_TOGGLE;
-    if (deferred || !ecs_owns_id(world, entity, bs_id)) {
-        ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity, bs_id);
+    ecs_record_t *r = deferred ? NULL : flecs_entities_get(world, entity);
+    ecs_bitset_t *bs = r ? flecs_table_get_toggle(r->table, component) : NULL;
+    if (!bs) {
+        ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity,
+            component | ECS_TOGGLE);
     }
 
     if (flecs_defer_enable(stage, deferred, entity, component, enable)) {
         return;
     }
 
-    ecs_record_t *r = flecs_entities_get(world, entity);
+    if (!bs) {
+        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
+        bs = flecs_table_get_toggle(r->table, component);
+    }
 
     /* Data cannot be NULL, since entity is stored in the table */
-    ecs_bitset_t *bs = flecs_table_get_toggle(r->table, component);
     ecs_assert(bs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_bitset_set(bs, ECS_RECORD_TO_ROW(r->row), enable);
@@ -31836,7 +31840,7 @@ void flecs_table_merge(
     }
 }
 
-static int32_t flecs_table_get_toggle_column(
+ecs_bitset_t* flecs_table_get_toggle(
     ecs_table_t *table,
     ecs_id_t id)
 {
@@ -31846,32 +31850,15 @@ static int32_t flecs_table_get_toggle_column(
     int32_t column = 0;
 
     for (; i < end; i ++) {
-        ecs_id_t cur = ids[i];
-        if (!ECS_HAS_ID_FLAG(cur, TOGGLE)) {
-            continue;
+        if (ids[i] == bs_id) {
+            ecs_assert(column < table->_->bs_count, ECS_INTERNAL_ERROR, NULL);
+            return &table->_->bs_columns[column];
         }
 
-        if (cur == bs_id) {
-            return column;
-        }
-
-        column ++;
+        column += ECS_HAS_ID_FLAG(ids[i], TOGGLE) != 0;
     }
 
-    return -1;
-}
-
-ecs_bitset_t* flecs_table_get_toggle(
-    ecs_table_t *table,
-    ecs_id_t id)
-{
-    int32_t toggle_column = flecs_table_get_toggle_column(table, id);
-    if (toggle_column == -1) {
-        return NULL;
-    }
-
-    ecs_assert(toggle_column < table->_->bs_count, ECS_INTERNAL_ERROR, NULL);
-    return &table->_->bs_columns[toggle_column];
+    return NULL;
 }
 
 ecs_id_t flecs_column_id(
