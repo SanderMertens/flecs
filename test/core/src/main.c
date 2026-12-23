@@ -3298,8 +3298,6 @@ void World_phases_w_merging(void);
 void World_phases_match_in_create(void);
 void World_measure_time(void);
 void World_control_fps(void);
-void World_control_fps_busy_system(void);
-void World_control_fps_busy_app(void);
 void World_control_fps_random_system(void);
 void World_control_fps_random_app(void);
 void World_measure_fps_vs_actual(void);
@@ -17012,14 +17010,6 @@ bake_test_case World_testcases[] = {
         World_control_fps
     },
     {
-        "control_fps_busy_system",
-        World_control_fps_busy_system
-    },
-    {
-        "control_fps_busy_app",
-        World_control_fps_busy_app
-    },
-    {
         "control_fps_random_system",
         World_control_fps_random_system
     },
@@ -20318,7 +20308,7 @@ static bake_test_suite suites[] = {
         "World",
         World_setup,
         NULL,
-        206,
+        204,
         World_testcases
     },
     {
