@@ -46,6 +46,7 @@ struct ecs_query_cache_group_t {
     ecs_vec_t tables;                 /* vec<ecs_query_cache_match_t> */
     ecs_query_group_info_t info;      /* Group info available to application. */
     ecs_query_cache_group_t *next;    /* Next group to iterate (only set for queries with group_by). */
+    ecs_query_cache_group_t **link;
 };
 
 /** Table record type for query table cache. A query only has one per table. */

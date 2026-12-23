@@ -2055,6 +2055,7 @@ struct ecs_query_cache_group_t {
     ecs_vec_t tables;                 /* vec<ecs_query_cache_match_t> */
     ecs_query_group_info_t info;      /* Group info available to application. */
     ecs_query_cache_group_t *next;    /* Next group to iterate (only set for queries with group_by). */
+    ecs_query_cache_group_t **link;
 };
 
 /** Table record type for query table cache. A query only has one per table. */
@@ -83777,7 +83778,11 @@ static void flecs_query_cache_group_insert(
     }
 
     group->next = *link;
+    group->link = link;
     *link = group;
+    if (group->next) {
+        group->next->link = &group->next;
+    }
 }
 
 static ecs_query_cache_group_t* flecs_query_cache_ensure_group(
@@ -83834,10 +83839,8 @@ static void flecs_query_cache_group_fini(
 
     if (group != &cache->default_group) {
         ecs_map_remove_free(&cache->groups, group->info.id);
-    } else {
-        if (ecs_map_is_init(&cache->groups)) {
-            ecs_map_remove(&cache->groups, 0);
-        }
+    } else if (ecs_map_is_init(&cache->groups)) {
+        ecs_map_remove(&cache->groups, 0);
     }
 }
 
@@ -83846,12 +83849,10 @@ static void flecs_query_cache_remove_group(
     ecs_query_cache_t *cache,
     ecs_query_cache_group_t *group)
 {
-    ecs_query_cache_group_t **link = &cache->first_group;
-    while (*link != group) {
-        ecs_assert(*link != NULL, ECS_INTERNAL_ERROR, NULL);
-        link = &(*link)->next;
+    *group->link = group->next;
+    if (group->next) {
+        group->next->link = group->link;
     }
-    *link = group->next;
     group->next = NULL;
     flecs_query_cache_group_fini(cache, group);
 }
@@ -84033,11 +84034,8 @@ void flecs_query_cache_remove_table(
         return;
     }
 
-    ecs_query_cache_group_t *group = qt->group;
-    ecs_size_t elem_size = flecs_query_cache_elem_size(cache);
-
-    ecs_query_cache_match_t *match = ecs_vec_get(
-        &group->tables, elem_size, qt->index);
+    ecs_query_cache_match_t *match = flecs_query_cache_match_from_table(
+        cache, qt);
 
     ecs_assert(match != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(match->base.table != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -84045,7 +84043,7 @@ void flecs_query_cache_remove_table(
 
     flecs_query_cache_match_fini(cache, match);
 
-    flecs_query_cache_remove_table_from_group(cache, group, qt->index);
+    flecs_query_cache_remove_table_from_group(cache, qt->group, qt->index);
 
     ecs_allocator_t *a = &cache->query->world->allocator;
     flecs_free_t(a, ecs_query_cache_table_t, qt);
