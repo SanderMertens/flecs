@@ -7852,9 +7852,8 @@ static bool flecs_emit_up_notify(
 {
     return (flags & EcsTableHasUpNotify) &&
         (table->flags & EcsTableHasTraversable) &&
-        ((count != 1) || (table->flags & EcsTableHasParent) ||
-        (flecs_entities_get(world, ecs_table_entities(table)[row])->row &
-            EcsEntityIsTraversable));
+        ((count != 1) || (flecs_entities_get(world,
+            ecs_table_entities(table)[row])->row & EcsEntityIsTraversable));
 }
 
 static void flecs_actions_on_add_intern(
