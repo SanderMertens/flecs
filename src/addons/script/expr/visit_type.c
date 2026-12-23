@@ -1762,29 +1762,29 @@ static int flecs_expr_binary_visit_type(
 
     node->concat = EcsExprConcatNone;
 
-    /* Operands are visited with a copy of the cursor. Visiting an operand can
-     * move the cursor to the type of the operand, which must not be visible to
-     * the expression that this binary expression is a part of. */
-    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
-    ecs_meta_cursor_t *operand_cur = flecs_alloc_n(a, ecs_meta_cursor_t, 2);
-    *operand_cur = *cur;
-
-    if (operand_cur->valid) {
+    if (cur->valid) {
         /* Provides a hint to the type visitor. The lvalue type will be used to
          * reduce the number of casts where possible. */
-        node->node.type = ecs_meta_get_type(operand_cur);
+        node->node.type = ecs_meta_get_type(cur);
 
         /* If the result of the binary expression is a boolean, it's likely a
          * conditional expression. We don't want to hint that the operands
          * of conditional expressions should be cast to booleans. */
         if (node->node.type == ecs_id(ecs_bool_t)) {
-            ecs_os_zeromem(operand_cur);
+            ecs_os_zeromem(cur);
         }
     }
 
-    operand_cur[1] = operand_cur[0];
-
-    if (flecs_expr_visit_type_priv(script, &node->left, operand_cur, desc)) {
+    /* The left operand is visited with a copy of the cursor. Visiting an
+     * operand can move the cursor, which must not be visible to the right
+     * operand. */
+    ecs_allocator_t *a = &flecs_script_impl(script)->allocator;
+    ecs_meta_cursor_t *left_cur = flecs_alloc_t(a, ecs_meta_cursor_t);
+    *left_cur = *cur;
+    int result = flecs_expr_visit_type_priv(
+        script, &node->left, left_cur, desc);
+    flecs_free_t(a, ecs_meta_cursor_t, left_cur);
+    if (result) {
         goto error;
     }
 
@@ -1796,7 +1796,6 @@ static int flecs_expr_binary_visit_type(
     if (node->operator == EcsTokAdd &&
         flecs_expr_is_concat_type(script->world, node->left->type))
     {
-        flecs_free_n(a, ecs_meta_cursor_t, 2, operand_cur);
         return flecs_expr_concat_visit_type(script, node, desc);
     }
 
@@ -1805,13 +1804,10 @@ static int flecs_expr_binary_visit_type(
     {
         /* If the left hand side is an enum, interpret untyped identifiers
          * on the right hand side as enum constants of the same type. */
-        flecs_expr_visit_type_cursor(
-            script->world, &operand_cur[1], node->left->type);
+        flecs_expr_visit_type_cursor(script->world, cur, node->left->type);
     }
 
-    if (flecs_expr_visit_type_priv(
-        script, &node->right, &operand_cur[1], desc))
-    {
+    if (flecs_expr_visit_type_priv(script, &node->right, cur, desc)) {
         goto error;
     }
 
@@ -1862,10 +1858,8 @@ static int flecs_expr_binary_visit_type(
 
     node->node.type = result_type;
 
-    flecs_free_n(a, ecs_meta_cursor_t, 2, operand_cur);
     return 0;
 error:
-    flecs_free_n(a, ecs_meta_cursor_t, 2, operand_cur);
     return -1;
 }
 
@@ -3841,7 +3835,6 @@ static int flecs_expr_member_visit_type(
         }
 
         left_type = interface;
-        *cur = ecs_meta_cursor(world, interface, NULL);
     }
 
     const EcsType *type = ecs_get(world, left_type, EcsType);
@@ -3860,6 +3853,9 @@ static int flecs_expr_member_visit_type(
         goto error;
     }
 
+    /* Rebase the cursor on the type of the value, so that the offset of the
+     * member is relative to the value. */
+    flecs_expr_visit_type_cursor(world, cur, left_type);
     if (ecs_meta_push(cur)) {
         goto error;
     }
@@ -4654,10 +4650,9 @@ static int flecs_expr_visit_type_ex(
     node->type_info = ecs_get_type_info(script->world, node->type);
     ecs_assert(node->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    /* Every node produces a value of its own type. Rebase the cursor on that
-     * type so that members and elements resolved on the value get an offset
-     * that is relative to the value. */
-    flecs_expr_visit_type_cursor(script->world, cur, node->type);
+    if (!ecs_has(script->world, node->type, EcsTypeSerializer)) {
+        flecs_expr_visit_type_cursor(script->world, cur, node->type);
+    }
 
     return 0;
 }
