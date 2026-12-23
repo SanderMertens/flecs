@@ -77368,12 +77368,16 @@ static const char* flecs_script_iter_field_names[] = {
 
 static int flecs_script_vars_set_ref(
     ecs_script_vars_t *vars,
+    int32_t index,
     const char *name,
     ecs_entity_t type,
     void *ptr)
 {
-    ecs_script_var_t *var = ecs_script_vars_lookup(vars, name);
-    if (!var) {
+    ecs_script_var_t *var = index < ecs_vec_count(&vars->vars)
+        ? ecs_vec_get_t(&vars->vars, ecs_script_var_t, index) : NULL;
+    if ((!var || var->name != name) &&
+        !(var = ecs_script_vars_lookup(vars, name)))
+    {
         var = ecs_script_vars_declare(vars, name);
         var->value.type = type;
     } else {
@@ -77396,14 +77400,13 @@ void ecs_script_vars_from_iter(
     ecs_check(it != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!offset || offset < it->count, ECS_INVALID_PARAMETER, NULL);
 
-    /* Set variable for $this */
-    if (it->count) {
-        /* Safe, variable value will never be written */
-        if (flecs_script_vars_set_ref(vars, "this", ecs_id(ecs_entity_t),
-            ECS_CONST_CAST(ecs_entity_t*, &it->entities[offset])))
-        {
-            goto error;
-        }
+    /* Set variable for $this. Safe, variable value will never be written */
+    int32_t index = 0;
+    if (it->count && flecs_script_vars_set_ref(vars, index ++, "this",
+        ecs_id(ecs_entity_t),
+        ECS_CONST_CAST(ecs_entity_t*, &it->entities[offset])))
+    {
+        goto error;
     }
 
     /* Set variables for fields */
@@ -77415,26 +77418,21 @@ void ecs_script_vars_from_iter(
                 continue;
             }
 
-            void *ptr;
-            if (it->row_fields & (1llu << i)) {
-                /* Sparse fields are read per row */
-                ptr = ecs_field_at_w_size(it, flecs_itosize(size), i, offset);
-                if (!ptr) {
-                    continue;
-                }
-            } else {
-                ptr = ecs_base_field_w_size(it, flecs_itosize(size), i);
-                if (!ptr) {
-                    continue;
-                }
-
-                if (!it->sources[i]) {
-                    ptr = ECS_OFFSET(ptr, offset * 
-                        flecs_uto(ecs_size_t, ecs_field_stride(it, i)));
-                }
+            /* Sparse fields are read per row */
+            void *ptr = it->row_fields & (1llu << i)
+                ? ecs_field_at_w_size(it, flecs_itosize(size), i, offset)
+                : ecs_base_field_w_size(it, flecs_itosize(size), i);
+            if (!ptr) {
+                continue;
             }
 
-            if (flecs_script_vars_set_ref(vars, flecs_script_iter_field_names[i],
+            if (!it->sources[i] && !(it->row_fields & (1llu << i))) {
+                ptr = ECS_OFFSET(ptr, offset *
+                    flecs_uto(ecs_size_t, ecs_field_stride(it, i)));
+            }
+
+            if (flecs_script_vars_set_ref(vars, index ++,
+                flecs_script_iter_field_names[i],
                 ecs_get_typeid(it->world, it->ids[i]), ptr))
             {
                 goto error;
@@ -77467,8 +77465,9 @@ void ecs_script_vars_from_iter(
                 }
 
                 /* Safe, variable value will never be written */
-                if (flecs_script_vars_set_ref(vars, variable_names[i],
-                    ecs_id(ecs_entity_t), ECS_CONST_CAST(ecs_entity_t*, e_ptr)))
+                if (flecs_script_vars_set_ref(vars, INT32_MAX,
+                    variable_names[i], ecs_id(ecs_entity_t),
+                    ECS_CONST_CAST(ecs_entity_t*, e_ptr)))
                 {
                     goto error;
                 }
