@@ -481,14 +481,11 @@ static void flecs_remove_from_table(
 
     bool *remove = flecs_wcalloc_n(world, bool, type_count);
 
-    int32_t count = ecs_vec_count(&world->store.marked_ids);
-    ecs_marked_id_t *ids = ecs_vec_first(&world->store.marked_ids);
-    const ecs_table_record_t *tr;
     int32_t remove_count = 0;
-    for (i = 0; i < count; i ++) {
-        ecs_component_record_t *cr = ids[i].cr;
-
-        if (!(tr = flecs_component_get_table(cr, table))) {
+    for (i = 0; i < table->_->record_count; i ++) {
+        const ecs_table_record_t *tr = &table->_->records[i];
+        ecs_component_record_t *cr = tr->hdr.cr;
+        if (!(cr->flags & EcsIdMarkedForDelete)) {
             continue;
         }
 
