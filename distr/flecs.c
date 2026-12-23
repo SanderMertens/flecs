@@ -131317,12 +131317,11 @@ static const char *flecs_script_input_names[] = {
 typedef struct {
     ecs_script_future_t *future;
     ecs_entity_t target;
-    flecs_script_input_kind_t kind;
 } flecs_script_input_waiter_t;
 
 /* Singleton with the pending listeners and the state of the last event */
 typedef struct EcsScriptInputState {
-    ecs_vec_t waiters;
+    ecs_vec_t waiters[FlecsScriptInputKindCount];
     EcsScriptMouseEvent last;   /* Last event, with the deltas it was given */
     ecs_entity_t click_target;
     double click_time;
@@ -131368,16 +131367,20 @@ static ECS_MOVE(EcsScriptKeyboardEvent, dst, src, {
 
 static ECS_CTOR(EcsScriptInputState, state, {
     ecs_os_zeromem(state);
-    ecs_vec_init_t(NULL, &state->waiters, flecs_script_input_waiter_t, 0);
+    for (int32_t k = 0; k < FlecsScriptInputKindCount; k ++) {
+        ecs_vec_init_t(NULL, &state->waiters[k], flecs_script_input_waiter_t, 0);
+    }
 })
 
 static ECS_DTOR(EcsScriptInputState, state, {
-    flecs_script_input_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t w = 0; w < ecs_vec_count(&state->waiters); w ++) {
-        ecs_script_future_release(waiters[w].future);
-    }
+    for (int32_t k = 0; k < FlecsScriptInputKindCount; k ++) {
+        flecs_script_input_waiter_t *waiters = ecs_vec_first(&state->waiters[k]);
+        for (int32_t w = 0; w < ecs_vec_count(&state->waiters[k]); w ++) {
+            ecs_script_future_release(waiters[w].future);
+        }
 
-    ecs_vec_fini_t(NULL, &state->waiters, flecs_script_input_waiter_t);
+        ecs_vec_fini_t(NULL, &state->waiters[k], flecs_script_input_waiter_t);
+    }
 })
 
 static EcsScriptInputState* flecs_script_input_state(
@@ -131412,8 +131415,8 @@ static void flecs_script_input_wait(
         return;
     }
 
-    ecs_vec_append_t(NULL, &state->waiters, flecs_script_input_waiter_t)[0] =
-        (flecs_script_input_waiter_t){ future, target, kind };
+    ecs_vec_append_t(NULL, &state->waiters[kind], flecs_script_input_waiter_t)[0] =
+        (flecs_script_input_waiter_t){ future, target };
 }
 
 static void flecs_script_input_cancel(
@@ -131425,12 +131428,12 @@ static void flecs_script_input_cancel(
         return;
     }
 
-    flecs_script_input_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); i ++) {
+    ecs_vec_t *vec = &state->waiters[(uintptr_t)ctx->ctx];
+    flecs_script_input_waiter_t *waiters = ecs_vec_first(vec);
+    for (int32_t i = 0; i < ecs_vec_count(vec); i ++) {
         if (waiters[i].future == future) {
             ecs_script_future_release(future);
-            ecs_vec_remove_ordered_t(
-                &state->waiters, flecs_script_input_waiter_t, i);
+            ecs_vec_remove_ordered_t(vec, flecs_script_input_waiter_t, i);
             return;
         }
     }
@@ -131445,17 +131448,17 @@ static int32_t flecs_script_input_deliver_one(
     void *value)
 {
     int32_t resolved = 0;
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); ) {
+    ecs_vec_t *waiters = &state->waiters[kind];
+    for (int32_t i = 0; i < ecs_vec_count(waiters); ) {
         flecs_script_input_waiter_t *w = ecs_vec_get_t(
-            &state->waiters, flecs_script_input_waiter_t, i);
-        if (w->kind != kind || w->target != target) {
+            waiters, flecs_script_input_waiter_t, i);
+        if (w->target != target) {
             i ++;
             continue;
         }
 
         ecs_script_future_t *future = w->future;
-        ecs_vec_remove_ordered_t(
-            &state->waiters, flecs_script_input_waiter_t, i);
+        ecs_vec_remove_ordered_t(waiters, flecs_script_input_waiter_t, i);
         ecs_script_future_resolve(future,
             &(ecs_value_t){ .type = type, .ptr = value });
         ecs_script_future_release(future);
@@ -131932,22 +131935,18 @@ int32_t ecs_script_event_listeners(
     ecs_check(state != NULL, ECS_INVALID_OPERATION,
         "script input module is not imported");
 
-    bool found[FlecsScriptInputKindCount] = {0};
-    const flecs_script_input_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    int32_t i, waiter_count = ecs_vec_count(&state->waiters);
-    for (i = 0; i < waiter_count; i ++) {
-        if (waiters[i].target == entity) {
-            found[waiters[i].kind] = true;
-        }
-    }
-
-    int32_t result = 0;
+    int32_t i, w, result = 0;
     for (i = 0; i < FlecsScriptInputKindCount; i ++) {
-        if (found[i]) {
-            if (result < count) {
-                kinds_out[result] = flecs_script_input_names[i];
+        const flecs_script_input_waiter_t *waiters =
+            ecs_vec_first(&state->waiters[i]);
+        for (w = 0; w < ecs_vec_count(&state->waiters[i]); w ++) {
+            if (waiters[w].target == entity) {
+                if (result < count) {
+                    kinds_out[result] = flecs_script_input_names[i];
+                }
+                result ++;
+                break;
             }
-            result ++;
         }
     }
 
