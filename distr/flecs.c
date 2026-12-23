@@ -65364,13 +65364,13 @@ static const char* flecs_token_scan(
 
     } else if (flecs_script_is_identifier(pos[0])) {
         pos = flecs_tokenizer_identifier(parser, pos, out);
-        for (ecs_token_kind_t k = EcsTokKeywordWith;
-            pos && out->value && k < EcsTokLast; k ++)
-        {
-            if (!ecs_os_strcmp(out->value, flecs_tokens[k].spelling)) {
+        ecs_token_kind_t k = pos && out->value ? EcsTokKeywordWith : EcsTokLast;
+        for (; k < EcsTokLast; k ++) {
+            const char *keyword = flecs_tokens[k].spelling;
+            if (ch == keyword[0] && !ecs_os_strcmp(out->value, keyword)) {
                 parser->token_cur = ECS_CONST_CAST(char*, out->value);
                 out->kind = k;
-                out->value = flecs_tokens[k].spelling;
+                out->value = keyword;
                 break;
             }
         }
