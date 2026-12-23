@@ -745,7 +745,7 @@ static void flecs_query_iter_fini(
 
 #ifdef FLECS_QUERY_PLANS
 
-static void flecs_query_validate_final_fields(
+void flecs_query_validate_final_fields(
     const ecs_query_t *q)
 {
     (void)q;

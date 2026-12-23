@@ -2205,6 +2205,7 @@ ecs_query_cache_match_t* flecs_query_cache_add_table(
 
 ecs_query_cache_match_t* flecs_query_cache_ensure_table(
     ecs_query_cache_t *cache,
+    ecs_query_cache_table_t *qt,
     ecs_table_t *table);
 
 void flecs_query_cache_remove_table(
@@ -2231,9 +2232,14 @@ void flecs_query_cache_match_fini(
     ecs_query_cache_t *cache,
     ecs_query_cache_match_t *qm);
 
+bool flecs_query_cache_match_trivial(
+    ecs_query_cache_t *cache,
+    ecs_table_t *table);
+
 bool flecs_query_cache_match_next(
     ecs_query_cache_t *cache,
-    ecs_iter_t *it);
+    ecs_iter_t *it,
+    bool rematch);
 
 bool flecs_query_cache_borrows_columns(
     const ecs_query_cache_t *cache);
@@ -2919,6 +2925,9 @@ int flecs_query_trivial_has_range(
     ecs_table_t *table,
     int32_t offset,
     int32_t count);
+
+void flecs_query_validate_final_fields(
+    const ecs_query_t *q);
 
 /* Internal function for initializing an iterator after vars are constrained */
 void flecs_query_iter_constrain(
@@ -81791,7 +81800,7 @@ static void flecs_query_cache_match_tables(
         return;
     }
 
-    while (flecs_query_cache_match_next(cache, &it)) { }
+    while (flecs_query_cache_match_next(cache, &it, false)) { }
 }
 
 /* Match new table with cache. */
@@ -81816,6 +81825,10 @@ static bool flecs_query_cache_match_table(
         return false;
     }
 
+    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        return flecs_query_cache_match_trivial(cache, table);
+    }
+
     /* Iterate uncached query for table to check if it matches. If this is a
      * wildcard query, a table can match multiple times. */
     ecs_iter_t it = flecs_query_iter(world, q);
@@ -81828,7 +81841,7 @@ static bool flecs_query_cache_match_table(
         return false;
     }
 
-    if (flecs_query_cache_match_next(cache, &it)) {
+    if (flecs_query_cache_match_next(cache, &it, false)) {
         /* Should not return for more than one table. */
         ecs_abort(ECS_INTERNAL_ERROR, NULL);
     }
@@ -83958,9 +83971,9 @@ static void flecs_query_cache_move_table_to_group(
 /* Make sure a cache entry exists for table. */
 ecs_query_cache_match_t* flecs_query_cache_ensure_table(
     ecs_query_cache_t *cache,
+    ecs_query_cache_table_t *qt,
     ecs_table_t *table)
 {
-    ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
     if (qt) {
         /* Ensure existing table is in the right group */
         if (cache->group_by_callback) {
@@ -84092,6 +84105,30 @@ void flecs_query_cache_match_fini(
     }
 }
 
+/* Store result-specific array, or shared array if it has the same values. */
+static ecs_id_t* flecs_query_cache_match_set_ids(
+    ecs_query_cache_t *cache,
+    ecs_id_t *dst,
+    ecs_id_t *shared,
+    const ecs_id_t *src)
+{
+    ecs_size_t size = ECS_SIZEOF(ecs_id_t) * cache->query->field_count;
+    if (!ecs_os_memcmp(src, shared, size)) {
+        if (dst != shared) {
+            flecs_bfree(&cache->allocators.ids, dst);
+        }
+
+        return shared;
+    }
+
+    if (dst == shared || !dst) {
+        dst = flecs_balloc(&cache->allocators.ids);
+    }
+
+    ecs_os_memcpy(dst, src, size);
+    return dst;
+}
+
 /* Initialize cache entry element. */
 static void flecs_query_cache_match_set(
     ecs_query_cache_t *cache,
@@ -84124,47 +84161,10 @@ static void flecs_query_cache_match_set(
         return;
     }
 
-    /* Find out whether to store result-specific ids array or fixed array */
-    ecs_id_t *ids = cache->query->ids;
-    for (i = 0; i < field_count; i ++) {
-        if (it->ids[i] != ids[i]) {
-            break;
-        }
-    }
-
-    if (i != field_count) {
-        if (qm->_ids == ids || !qm->_ids) {
-            qm->_ids = flecs_balloc(&cache->allocators.ids);
-        }
-
-        ecs_os_memcpy_n(qm->_ids, it->ids, ecs_id_t, field_count);
-    } else {
-        if (qm->_ids != ids) {
-            flecs_bfree(&cache->allocators.ids, qm->_ids);
-            qm->_ids = ids;
-        }
-    }
-
-    /* Find out whether to store result-specific sources array or fixed array */
-    for (i = 0; i < field_count; i ++) {
-        if (it->sources[i]) {
-            break;
-        }
-    }
-
-    if (i != field_count) {
-        if (qm->_sources == cache->sources || !qm->_sources) {
-            qm->_sources = flecs_balloc(&cache->allocators.ids);
-        }
-
-        ecs_os_memcpy_n(qm->_sources, it->sources, ecs_entity_t, field_count);
-    } else {
-        if (qm->_sources != cache->sources) {
-            flecs_bfree(&cache->allocators.ids, qm->_sources);
-            qm->_sources = cache->sources;
-        }
-    }
-
+    qm->_ids = flecs_query_cache_match_set_ids(
+        cache, qm->_ids, query->ids, it->ids);
+    qm->_sources = flecs_query_cache_match_set_ids(
+        cache, qm->_sources, cache->sources, it->sources);
     qm->_up_fields = it->up_fields;
 
     if (!qm->_trs) {
@@ -84182,128 +84182,115 @@ static void flecs_query_cache_match_set(
     }
 }
 
+FLECS_NOINLINE bool flecs_query_cache_match_trivial(
+    ecs_query_cache_t *cache,
+    ecs_table_t *table)
+{
+    const ecs_query_t *q = cache->query;
+    const ecs_table_record_t *tr = NULL;
+    int16_t columns[FLECS_TERM_COUNT_MAX];
+    int32_t i, count = q->term_count;
+
+#ifdef FLECS_QUERY_PLANS
+    flecs_query_validate_final_fields(q);
+#endif
+
+    ecs_os_linc(&q->world->info.queries_ran_total);
+    for (i = 0; i < count; i ++) {
+        ecs_component_record_t *cr = flecs_components_get(
+            q->world, q->terms[i].id);
+        tr = cr ? flecs_component_get_table(cr, table) : NULL;
+        if (!tr) {
+            return false;
+        }
+
+        columns[i] = tr->column;
+    }
+
+    ecs_assert(flecs_table_bloom_filter_test(table, q->bloom_filter),
+        ECS_INTERNAL_ERROR, NULL);
+    ecs_query_cache_match_t *qm = flecs_query_cache_add_table(cache, table);
+    qm->base.set_fields = q->set_fields;
+    if (flecs_query_cache_borrows_columns(cache)) {
+        qm->base.columns = ECS_CONST_CAST(int16_t*, &tr->column);
+    } else {
+        qm->base.columns = flecs_balloc(&cache->allocators.columns);
+        ecs_os_memcpy_n(qm->base.columns, columns, int16_t, count);
+    }
+
+    return true;
+}
+
 /* Iterate the next match for table. This function accepts an iterator for the 
  * cache query and will keep on iterating until a result for a different table
  * is returned. Typically each table only returns one result, but wildcard 
  * queries can return multiple results for the same table. 
  * 
  * For each iterated result the function will initialize the cache entry for the
- * matched table. */
+ * matched table. When rematching, existing cache entries are overwritten with
+ * new match data. */
 bool flecs_query_cache_match_next(
     ecs_query_cache_t *cache,
-    ecs_iter_t *it)
+    ecs_iter_t *it,
+    bool rematch)
 {
     ecs_table_t *table = it->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
-    ecs_query_cache_match_t *first = qt
+    bool append = qt && !rematch;
+    ecs_query_cache_match_t *first = append
         ? flecs_query_cache_match_from_table(cache, qt)
-        : flecs_query_cache_add_table(cache, table);
+        : flecs_query_cache_ensure_table(cache, qt, table);
     ecs_assert(first != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_query_cache_match_t *qm = qt ? NULL : first;
+    ecs_query_cache_match_t *qm = append ? NULL : first;
 
     ecs_size_t elem_size = flecs_query_cache_elem_size(cache);
     ecs_allocator_t *a = &cache->query->world->allocator;
+    ecs_vec_t *wildcard_matches = flecs_query_cache_is_trivial(cache)
+        ? NULL : first->wildcard_matches;
+    int32_t i, count = wildcard_matches ? ecs_vec_count(wildcard_matches) : 0;
+    int32_t wildcard_elem = append ? count : 0;
 
     do {
         if (qm) {
             flecs_query_cache_match_set(cache, qm, it);
 
-            if (!ecs_query_next(it)) {
-                return false;
-            }
+            bool result = ecs_query_next(it);
+            if (!result || it->table != table) {
+                /* If existing match had more wildcard matches than new match
+                 * free the superfluous ones. */
+                for (i = wildcard_elem; i < count; i ++) {
+                    flecs_query_cache_match_fini(cache, 
+                        ecs_vec_get(wildcard_matches, elem_size, i));
+                }
 
-            if (it->table != table) {
-                return true;
+                if (wildcard_matches && !wildcard_elem) {
+                    ecs_vec_fini(a, wildcard_matches, elem_size);
+                    flecs_free_t(a, ecs_vec_t, wildcard_matches);
+                    first->wildcard_matches = NULL;
+                } else if (wildcard_elem < count) {
+                    ecs_vec_set_count(a, wildcard_matches, elem_size,
+                        wildcard_elem);
+                }
+
+                return result;
             }
         }
 
         /* Another match for the same table (for wildcard queries). Queries that
          * traverse can return results for other tables in between. */
-
-        if (!first->wildcard_matches) {
-            first->wildcard_matches = flecs_alloc_t(a, ecs_vec_t);
-            ecs_vec_init(a, first->wildcard_matches, elem_size, 1);
-        }
-
-        qm = ecs_vec_append(a, first->wildcard_matches, elem_size);
-        ecs_os_zeromem(qm);
-    } while (true);
-}
-
-/* Same as flecs_query_cache_match_next, but for rematching. This function will
- * overwrite existing cache entries with new match data. */
-static bool flecs_query_cache_rematch_next(
-    ecs_query_cache_t *cache,
-    ecs_iter_t *it)
-{
-    ecs_table_t *table = it->table;
-    ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_query_cache_match_t *first = 
-        flecs_query_cache_ensure_table(cache, table);
-    ecs_query_cache_match_t *qm = first;
-    
-    ecs_size_t elem_size = flecs_query_cache_elem_size(cache);
-    ecs_allocator_t *a = &cache->query->world->allocator;
-    ecs_vec_t *wildcard_matches = first->wildcard_matches;
-    int32_t wildcard_elem = 0;
-
-    bool result = true, has_more = true;
-
-    do {
-        flecs_query_cache_match_set(cache, qm, it);
-
-        if (!ecs_query_next(it)) {
-            has_more = false;
-            result = false;
-        }
-
-        if (it->table != table) {
-            has_more = false;
-        }
-
-        /* Are there more results for this table? */
-        if (!has_more) {
-            /* If existing match had more wildcard matches than new match free
-             * the superfluous ones. */
-
-            if (wildcard_matches) {
-                int32_t i, count = ecs_vec_count(wildcard_matches);
-                for (i = wildcard_elem; i < count; i ++) {
-                    ecs_query_cache_match_t *qm_elem = ecs_vec_get(
-                        wildcard_matches, elem_size, i);
-                    flecs_query_cache_match_fini(cache, qm_elem);
-                }
-
-                if (!wildcard_elem) {
-                    ecs_vec_fini(a, wildcard_matches, elem_size);
-                    flecs_free_t(a, ecs_vec_t, wildcard_matches);
-                    qm->wildcard_matches = NULL;
-                } else {
-                    ecs_vec_set_count(a, wildcard_matches, elem_size,
-                        wildcard_elem);
-                }
-            }
-
-            /* Are there more results for other tables? */
-            return result;
-        }
-
-        /* Another match for the same table (for wildcard queries) */
-
         if (!wildcard_matches) {
             first->wildcard_matches = wildcard_matches = 
                 flecs_alloc_t(a, ecs_vec_t);
             ecs_vec_init(a, wildcard_matches, elem_size, 1);
         }
 
-        if (ecs_vec_count(wildcard_matches) <= wildcard_elem) {
+        if (wildcard_elem < count) {
+            qm = ecs_vec_get(wildcard_matches, elem_size, wildcard_elem);
+        } else {
             qm = ecs_vec_append(a, wildcard_matches, elem_size);
             ecs_os_zeromem(qm);
-        } else {
-            qm = ecs_vec_get(wildcard_matches, elem_size, wildcard_elem);
         }
 
         wildcard_elem ++;
@@ -84347,7 +84334,7 @@ static void flecs_query_rematch_table(
         return;
     }
 
-    if (flecs_query_cache_rematch_next(cache, &it)) {
+    if (flecs_query_cache_match_next(cache, &it, true)) {
         ecs_abort(ECS_INTERNAL_ERROR, NULL);
     }
 }
@@ -90248,7 +90235,7 @@ static void flecs_query_iter_fini(
 
 #ifdef FLECS_QUERY_PLANS
 
-static void flecs_query_validate_final_fields(
+void flecs_query_validate_final_fields(
     const ecs_query_t *q)
 {
     (void)q;
