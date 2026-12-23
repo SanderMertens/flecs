@@ -66,14 +66,16 @@ static const char* flecs_json_scan_string(
     return json + 1;
 }
 
-const char* flecs_json_parse(
+const char* flecs_json_next_token(
     const char *json,
     ecs_json_token_t *token_kind,
-    char *token)
+    char *token,
+    double *number)
 {
     ecs_assert(json != NULL, ECS_INTERNAL_ERROR, NULL);
     json = flecs_parse_ws_eol(json);
 
+    const char *result;
     char ch = json[0];
 
     switch (ch) {
@@ -90,47 +92,44 @@ const char* flecs_json_parse(
         token_kind[0] = !end ? JsonInvalid :
             end == json ? JsonLargeString : JsonString;
         return end;
-    } else if (isdigit(ch) || (ch == '-')) {
-        token_kind[0] = JsonNumber;
-        const char *result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE);
-        char *end = NULL;
-        if (result) {
-            strtod(token, &end);
-        }
-        if (!result || end != &token[result - json]) {
-            token_kind[0] = JsonInvalid;
-            return NULL;
+    } else if ((isdigit(ch) || (ch == '-')) &&
+        (result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE)))
+    {
+        double sign = ch == '-' ? -1 : 1, value = 0 * sign;
+        char *end = &token[ch == '-'];
+        for (; isdigit(*end); end ++) {
+            value = value * 10 + sign * (*end - '0');
         }
 
-        if (result - json > 15 && !strpbrk(token, ".eE")) {
-            token_kind[0] = JsonLargeInt;
+        token_kind[0] = end - token > 15 ? JsonLargeInt : JsonNumber;
+        if (*end || end[-1] == '-') {
+            token_kind[0] = JsonNumber;
+            value = strtod(token, &end);
         }
 
-        return result;
+        if (end == &token[result - json]) {
+            *number = value;
+            return result;
+        }
     } else if (isalpha(ch)) {
         if (!ecs_os_strncmp(json, "null", 4)) {
             token_kind[0] = JsonNull;
             json += 4;
-        } else
-        if (!ecs_os_strncmp(json, "true", 4)) {
+        } else if (!ecs_os_strncmp(json, "true", 4)) {
             token_kind[0] = JsonTrue;
             json += 4;
-        } else
-        if (!ecs_os_strncmp(json, "false", 5)) {
+        } else if (!ecs_os_strncmp(json, "false", 5)) {
             token_kind[0] = JsonFalse;
             json += 5;
         }
 
-        if (isalpha(json[0]) || isdigit(json[0])) {
-            token_kind[0] = JsonInvalid;
-            return NULL;
+        if (!isalpha(json[0]) && !isdigit(json[0])) {
+            return json;
         }
-
-        return json;
-    } else {
-        token_kind[0] = JsonInvalid;
-        return NULL;
     }
+
+    token_kind[0] = JsonInvalid;
+    return NULL;
 }
 
 const char* flecs_json_parse_large_string(

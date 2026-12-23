@@ -29138,10 +29138,14 @@ typedef struct ecs_json_this_data_t {
     bool has_alerts;
 } ecs_json_this_data_t;
 
-const char* flecs_json_parse(
+const char* flecs_json_next_token(
     const char *json,
     ecs_json_token_t *token_kind,
-    char *token);
+    char *token,
+    double *number);
+
+#define flecs_json_parse(json, token_kind, token)\
+    flecs_json_next_token(json, token_kind, token, &(double){0})
 
 const char* flecs_json_parse_large_string(
     const char *json,
@@ -53422,7 +53426,8 @@ const char* ecs_ptr_from_json(
         cur.lookup_ctx = desc->lookup_ctx;
     }
 
-    while ((json = flecs_json_parse(json, &token_kind, token))) {
+    double number = 0;
+    while ((json = flecs_json_next_token(json, &token_kind, token, &number))) {
         if (token_kind == JsonLargeString) {
             ecs_strbuf_t large_token = ECS_STRBUF_INIT;
             json = flecs_json_parse_large_string(json, &large_token);
@@ -53519,26 +53524,21 @@ const char* ecs_ptr_from_json(
                 }
             }
         } else if (token_kind == JsonNumber) {
-            double number = atof(token);
             if (ecs_meta_set_float(&cur, number) != 0) {
                 goto error;
             }
         } else if (token_kind == JsonLargeInt) {
             errno = 0;
             bool neg = token[0] == '-';
-            uint64_t number = neg ? (uint64_t)strtoll(token, NULL, 10) :
+            uint64_t value = neg ? (uint64_t)strtoll(token, NULL, 10) :
                 strtoull(token, NULL, 10);
-            if (errno == ERANGE || (neg ? ecs_meta_set_int(&cur, (int64_t)number)
-                : ecs_meta_set_uint(&cur, number)))
+            if (errno == ERANGE || (neg ? ecs_meta_set_int(&cur, (int64_t)value)
+                : ecs_meta_set_uint(&cur, value)))
             {
                 goto error;
             }
-        } else if (token_kind == JsonTrue) {
-            if (ecs_meta_set_bool(&cur, true) != 0) {
-                goto error;
-            }
-        } else if (token_kind == JsonFalse) {
-            if (ecs_meta_set_bool(&cur, false) != 0) {
+        } else if (token_kind == JsonTrue || token_kind == JsonFalse) {
+            if (ecs_meta_set_bool(&cur, token_kind == JsonTrue) != 0) {
                 goto error;
             }
         } else {
@@ -53626,14 +53626,16 @@ static const char* flecs_json_scan_string(
     return json + 1;
 }
 
-const char* flecs_json_parse(
+const char* flecs_json_next_token(
     const char *json,
     ecs_json_token_t *token_kind,
-    char *token)
+    char *token,
+    double *number)
 {
     ecs_assert(json != NULL, ECS_INTERNAL_ERROR, NULL);
     json = flecs_parse_ws_eol(json);
 
+    const char *result;
     char ch = json[0];
 
     switch (ch) {
@@ -53650,47 +53652,44 @@ const char* flecs_json_parse(
         token_kind[0] = !end ? JsonInvalid :
             end == json ? JsonLargeString : JsonString;
         return end;
-    } else if (isdigit(ch) || (ch == '-')) {
-        token_kind[0] = JsonNumber;
-        const char *result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE);
-        char *end = NULL;
-        if (result) {
-            strtod(token, &end);
-        }
-        if (!result || end != &token[result - json]) {
-            token_kind[0] = JsonInvalid;
-            return NULL;
+    } else if ((isdigit(ch) || (ch == '-')) &&
+        (result = flecs_parse_digit(json, token, ECS_MAX_TOKEN_SIZE)))
+    {
+        double sign = ch == '-' ? -1 : 1, value = 0 * sign;
+        char *end = &token[ch == '-'];
+        for (; isdigit(*end); end ++) {
+            value = value * 10 + sign * (*end - '0');
         }
 
-        if (result - json > 15 && !strpbrk(token, ".eE")) {
-            token_kind[0] = JsonLargeInt;
+        token_kind[0] = end - token > 15 ? JsonLargeInt : JsonNumber;
+        if (*end || end[-1] == '-') {
+            token_kind[0] = JsonNumber;
+            value = strtod(token, &end);
         }
 
-        return result;
+        if (end == &token[result - json]) {
+            *number = value;
+            return result;
+        }
     } else if (isalpha(ch)) {
         if (!ecs_os_strncmp(json, "null", 4)) {
             token_kind[0] = JsonNull;
             json += 4;
-        } else
-        if (!ecs_os_strncmp(json, "true", 4)) {
+        } else if (!ecs_os_strncmp(json, "true", 4)) {
             token_kind[0] = JsonTrue;
             json += 4;
-        } else
-        if (!ecs_os_strncmp(json, "false", 5)) {
+        } else if (!ecs_os_strncmp(json, "false", 5)) {
             token_kind[0] = JsonFalse;
             json += 5;
         }
 
-        if (isalpha(json[0]) || isdigit(json[0])) {
-            token_kind[0] = JsonInvalid;
-            return NULL;
+        if (!isalpha(json[0]) && !isdigit(json[0])) {
+            return json;
         }
-
-        return json;
-    } else {
-        token_kind[0] = JsonInvalid;
-        return NULL;
     }
+
+    token_kind[0] = JsonInvalid;
+    return NULL;
 }
 
 const char* flecs_json_parse_large_string(
