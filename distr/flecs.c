@@ -60960,26 +60960,22 @@ int flecs_meta_parse_enum(
     const char *value)
 {
     ecs_assert(constants != NULL, ECS_INTERNAL_ERROR, NULL);
-    uint64_t constant = 0;
-    if (flecs_meta_find_constant(world, constants, value, &constant)) {
-        if (type) {
-            char *path = ecs_get_path(world, type);
-            ecs_err("unresolved enum constant '%s' for type '%s'", value, path);
-            ecs_os_free(path);
-        }
+    if (!type) {
+        return flecs_meta_find_constant(world, constants, value, out);
+    }
+
+    ecs_entity_t ut = ecs_get(world, type, EcsEnum)->underlying_type;
+    ecs_entity_t c = ecs_lookup_child(world, type, value);
+    const void *v = c ? ecs_get_id(world, c, ecs_pair(EcsConstant, ut)) : NULL;
+    if (!v) {
+        char *path = ecs_get_path(world, type);
+        ecs_err("unresolved enum constant '%s' for type '%s'", value, path);
+        ecs_os_free(path);
         return -1;
     }
 
-    if (!type) {
-        *(uint64_t*)out = constant;
-        return 0;
-    }
-
-    const ecs_enum_constant_t *c = ecs_map_get_deref(
-        constants, ecs_enum_constant_t, constant);
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    return c->value_unsigned ? ecs_meta_set_uint(&cur, c->value_unsigned) :
-        ecs_meta_set_int(&cur, c->value);
+    ecs_os_memcpy(out, v, ecs_get_type_info(world, ut)->size);
+    return 0;
 }
 
 #endif
