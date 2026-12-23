@@ -189,6 +189,7 @@ typedef struct ecs_cmd_entry_t {
     int32_t first;
     int32_t last;
     ecs_id_t removed;
+    uint64_t value_ids;
 } ecs_cmd_entry_t;
 
 /* Data structures that store the command queue. */
