@@ -300,26 +300,17 @@ ecs_entity_t flecs_script_for_slot_find(
     ecs_entity_t parent,
     int32_t visit)
 {
-    ecs_map_val_t *cur;
-    while ((cur = ecs_map_get(&slot->keys, *key))) {
-        ecs_entity_t entity = (ecs_entity_t)cur[0];
-        ecs_script_for_entry_t *entry = ecs_map_get_deref(
-            &slot->entries, ecs_script_for_entry_t, entity);
-        if (entry && entry->visit == visit) {
-            *key = flecs_script_for_key(*key, 0);
-            continue;
-        }
-
-        if (ecs_is_alive(world, entity) &&
-            ecs_get_target(world, entity, EcsChildOf, 0) == parent)
-        {
-            return entity;
-        }
-
-        return 0;
+    ecs_map_val_t *cur = ecs_map_get(&slot->keys, *key);
+    ecs_script_for_entry_t *entry = cur ? ecs_map_get_deref(
+        &slot->entries, ecs_script_for_entry_t, cur[0]) : NULL;
+    if (entry && entry->visit == visit) {
+        *key = flecs_script_for_key(*key, (uint64_t)++ entry->repeat_count);
+        cur = ecs_map_get(&slot->keys, *key);
     }
 
-    return 0;
+    ecs_entity_t entity = cur ? (ecs_entity_t)cur[0] : 0;
+    return entity && ecs_is_alive(world, entity) &&
+        ecs_get_target(world, entity, EcsChildOf, 0) == parent ? entity : 0;
 }
 
 bool flecs_script_for_slot_track(
@@ -337,6 +328,7 @@ bool flecs_script_for_slot_track(
         &slot->entries, ecs_script_for_entry_t, entity);
     ecs_vec_init_if_t(&entry->components, ecs_script_for_component_t);
     entry->visit = visit;
+    entry->repeat_count = 0;
     if (key && entry->key != key) {
         flecs_script_for_slot_remove_key(slot, entity, entry->key);
         entry->key = key;
