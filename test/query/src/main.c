@@ -2074,6 +2074,7 @@ void Cached_or_flag_cache_init_error(void);
 void Cached_cache_query_init_error_fini(void);
 void Cached_cache_wildcard_up_then_wildcard_pair(void);
 void Cached_cache_or_chain_id_flag_vars(void);
+void Cached_auto_override_term_match_new_table(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -11360,6 +11361,10 @@ bake_test_case Cached_testcases[] = {
     {
         "cache_or_chain_id_flag_vars",
         Cached_cache_or_chain_id_flag_vars
+    },
+    {
+        "auto_override_term_match_new_table",
+        Cached_auto_override_term_match_new_table
     }
 };
 
@@ -16007,7 +16012,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        191,
+        192,
         Cached_testcases
     },
     {
