@@ -1721,6 +1721,7 @@ void Function_fn_param_type_not_a_type(void);
 void Function_return_out_of_range_int_same_result_w_ir(void);
 void Function_assign_out_of_range_int_same_result_w_ir(void);
 void Function_call_result_component_assigned_in_function(void);
+void Function_for_range_out_of_i32_range_same_result_w_ir(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -12341,6 +12342,10 @@ bake_test_case Function_testcases[] = {
     {
         "call_result_component_assigned_in_function",
         Function_call_result_component_assigned_in_function
+    },
+    {
+        "for_range_out_of_i32_range_same_result_w_ir",
+        Function_for_range_out_of_i32_range_same_result_w_ir
     }
 };
 
@@ -27602,7 +27607,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        148,
+        149,
         Function_testcases,
         1,
         Function_params
