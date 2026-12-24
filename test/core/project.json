@@ -2955,7 +2955,8 @@
                 "on_add_observer_delete_entity_during_set",
                 "field_is_writeonly_1_component",
                 "or_w_childof_0_as_last_term",
-                "or_w_childof_0_as_first_term"
+                "or_w_childof_0_as_first_term",
+                "run_iter_fini_w_other_observers"
             ]
         }, {
             "id": "ObserverOnSet",
