@@ -131,7 +131,7 @@ static void flecs_stage_free(
         ecs_commands_t *next = cmd->next;
         if (!(world->flags & EcsWorldFini)) {
             stage->cmd = cmd;
-            flecs_defer_purge(world, stage);
+            flecs_defer_purge(stage);
         }
         flecs_commands_fini(stage, cmd);
         if (cmd != &stage->cmd_root) {

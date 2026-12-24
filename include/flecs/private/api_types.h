@@ -199,6 +199,7 @@ typedef struct ecs_commands_t {
     ecs_sparse_t entries;       /* <entity, ecs_cmd_entry_t> */
     int32_t indexed;
     int32_t last_on_delete;
+    int32_t first_path;
     int32_t cursor;
     int32_t merged;
 } ecs_commands_t;

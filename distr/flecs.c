@@ -3133,6 +3133,11 @@ typedef struct ecs_cmd_n_t {
     int32_t count;
 } ecs_cmd_n_t;
 
+typedef struct ecs_cmd_path_t {
+    char *name;
+    int32_t next[2];
+} ecs_cmd_path_t;
+
 typedef struct ecs_cmd_t {
     ecs_cmd_kind_t kind;             /* Command kind */
     int32_t prev_for_entity;
@@ -3142,6 +3147,7 @@ typedef struct ecs_cmd_t {
     union {
         ecs_cmd_1_t _1;              /* Data for single entity operation */
         ecs_cmd_n_t _n;              /* Data for multi entity operation */
+        ecs_cmd_path_t _path;
     } is;
 
     ecs_entity_t system;             /* System that enqueued the command */
@@ -3176,8 +3182,7 @@ bool flecs_commands_flush(
     ecs_stage_t *stage);
 
 /* Purge command queue without executing commands. */
-bool flecs_defer_purge(
-    ecs_world_t *world,
+void flecs_defer_purge(
     ecs_stage_t *stage);
 
 /* Insert modified command. */
@@ -6153,7 +6158,7 @@ void flecs_defer_path(
     const char *name)
 {
     ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdPath, entity, parent);
-    cmd->is._1.value = ecs_os_strdup(name);
+    cmd->is._path = (ecs_cmd_path_t){ ecs_os_strdup(name), {-1, -1} };
 }
 
 bool flecs_defer_delete(
@@ -7162,6 +7167,7 @@ resume:;
     ecs_vec_clear(&commands->queue);
     commands->indexed = 0;
     commands->last_on_delete = -1;
+    commands->first_path = -1;
 
     if (world->on_commands_active) {
         world->on_commands_active(stage, NULL, world->on_commands_ctx_active);
@@ -7199,31 +7205,23 @@ void flecs_commands_end(
     stage->cmd = cmd->prev;
 }
 
-bool flecs_defer_purge(
-    ecs_world_t *world,
+void flecs_defer_purge(
     ecs_stage_t *stage)
 {
-    (void)world;
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(stage != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(stage != NULL, ECS_INVALID_PARAMETER, NULL);
 
     ecs_commands_t *commands = stage->cmd;
+    ecs_cmd_t *cmds = ecs_vec_first(&commands->queue);
     int32_t i, count = ecs_vec_count(&commands->queue);
-    if (count) {
-        ecs_cmd_t *cmds = ecs_vec_first(&commands->queue);
-        for (i = 0; i < count; i ++) {
-            flecs_discard_cmd(&cmds[i]);
-        }
-
-        ecs_vec_fini_t(&stage->allocator, &commands->queue, ecs_cmd_t);
-        flecs_stack_reset(&commands->stack);
-        commands->indexed = 0;
-        commands->last_on_delete = -1;
+    for (i = 0; i < count; i ++) {
+        flecs_discard_cmd(&cmds[i]);
     }
 
-    return true;
-error:
-    return false;
+    ecs_vec_fini_t(&stage->allocator, &commands->queue, ecs_cmd_t);
+    flecs_stack_reset(&commands->stack);
+    commands->indexed = 0;
+    commands->last_on_delete = -1;
+    commands->first_path = -1;
 }
 
 void flecs_commands_init(
@@ -7232,6 +7230,7 @@ void flecs_commands_init(
 {
     cmd->indexed = 0;
     cmd->last_on_delete = -1;
+    cmd->first_path = -1;
     flecs_stack_init(&cmd->stack);
     ecs_vec_init_t(&stage->allocator, &cmd->queue, ecs_cmd_t, 0);
     flecs_sparse_init_t(&cmd->entries, &stage->allocator,
@@ -10678,30 +10677,27 @@ ecs_entity_t ecs_new_w_parent(
     ecs_assert(pr != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_entity_t entity = 0;
-    if (name) {
-        ecs_hashmap_t *name_index = pr->name_index;
-        if (name_index) {
-            entity = flecs_name_index_find(name_index, name, 0, 0);
-            if (entity) {
-                return entity;
-            }
+    if (name && pr->name_index) {
+        entity = flecs_name_index_find(pr->name_index, name, 0, 0);
+        if (entity) {
+            return entity;
         }
     }
 
     if (deferred) {
-        if (name) {
-            for (ecs_commands_t *cmd = stage->cmd; cmd; cmd = cmd->prev) {
-                ecs_cmd_t *commands = ecs_vec_first(&cmd->queue);
-                int32_t i, count = ecs_vec_count(&cmd->queue);
-                for (i = count - 1; i >= 0; i --) {
-                    ecs_cmd_t *c = &commands[i];
-                    if (c->kind == EcsCmdPath && c->id == parent &&
-                        c->is._1.value &&
-                        !ecs_os_strcmp(c->is._1.value, name))
-                    {
-                        return c->entity;
-                    }
+        uint64_t key = name ? flecs_hash(name, ecs_os_strlen(name)) ^ parent : 0;
+        for (ecs_commands_t *cmd = stage->cmd; name && cmd; cmd = cmd->prev) {
+            const ecs_cmd_t *cmds = ecs_vec_first(&cmd->queue);
+            int32_t cur = cmd->first_path;
+            for (uint64_t bits = key; cur != -1; bits >>= 1) {
+                const ecs_cmd_path_t *path = &cmds[cur].is._path;
+                if (cmds[cur].id == parent && path->name &&
+                    !ecs_os_strcmp(path->name, name))
+                {
+                    return cmds[cur].entity;
                 }
+
+                cur = path->next[bits & 1];
             }
         }
         ecs_world_t *stage_world = (ecs_world_t*)stage;
@@ -10709,6 +10705,13 @@ ecs_entity_t ecs_new_w_parent(
         ecs_set(stage_world, entity, EcsParent, { parent });
         if (name) {
             flecs_defer_path(stage, parent, entity, name);
+            ecs_cmd_t *cmds = ecs_vec_first(&stage->cmd->queue);
+            int32_t *cur = &stage->cmd->first_path;
+            for (; *cur != -1; key >>= 1) {
+                cur = &cmds[*cur].is._path.next[key & 1];
+            }
+
+            *cur = ecs_vec_count(&stage->cmd->queue) - 1;
         }
 
         return entity;
@@ -10717,20 +10720,14 @@ ecs_entity_t ecs_new_w_parent(
     ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
         "cannot create entity while world is readonly");
 
-    ecs_id_t type_ids[] = {
-        ecs_id(EcsParent), ecs_value_pair(EcsParentDepth, pr->depth)};
+    ecs_id_t depth = ecs_value_pair(EcsParentDepth, pr->depth);
+    ecs_id_t type_ids[] = { ecs_id(EcsParent),
+        name ? ecs_pair_t(EcsIdentifier, EcsName) : depth, depth };
 
-    ecs_type_t type = { .count = 2, .array = type_ids };
+    ecs_type_t type = { .count = name ? 3 : 2, .array = type_ids };
     ecs_table_t *table = flecs_table_find_or_create(world, &type);
 
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    if (name) {
-        ecs_table_diff_t name_diff = ECS_TABLE_DIFF_INIT;
-        ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
-        table = flecs_table_traverse_add(world, table, &name_id, &name_diff);
-        ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
-    }
 
     entity = flecs_new_id(world);
     ecs_record_t *r = flecs_entities_get(world, entity);
@@ -19974,7 +19971,7 @@ static void flecs_stage_free(
         ecs_commands_t *next = cmd->next;
         if (!(world->flags & EcsWorldFini)) {
             stage->cmd = cmd;
-            flecs_defer_purge(world, stage);
+            flecs_defer_purge(stage);
         }
         flecs_commands_fini(stage, cmd);
         if (cmd != &stage->cmd_root) {
@@ -23221,7 +23218,7 @@ int ecs_fini(
 
     /* Purge deferred operations from the queue. This discards operations but
      * makes sure that any resources in the queue are freed */
-    flecs_defer_purge(world, world->stages[0]);
+    flecs_defer_purge(world->stages[0]);
     ecs_log_pop_1();
 
     /* Cleanup world ctx and binding_ctx */
