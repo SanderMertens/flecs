@@ -719,6 +719,7 @@ static void flecs_add_overrides_for_base(
     ecs_entity_t base = ecs_pair_second(world, pair);
     ecs_assert(base != 0, ECS_INVALID_PARAMETER, 
         "target of IsA pair is not alive");
+    flecs_add_flag(world, base, EcsEntityIsBase);
     ecs_table_t *base_table = ecs_get_table(world, base);
     if (!base_table) {
         return;
@@ -1232,6 +1233,7 @@ void flecs_table_clear_edges_for_base(
 {
     ecs_id_t id = ecs_pair(EcsIsA, base);
     ecs_component_record_t *cr = flecs_components_get(world, id);
+    flecs_entities_get(world, base)->row &= ~EcsEntityIsBase;
     if (!cr) {
         return;
     }
