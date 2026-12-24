@@ -50195,6 +50195,15 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_entity_t type,
     flecs_expr_cast_t fn);
 
+#define flecs_expr_ast_from(script, node, T, kind)\
+    (T*)flecs_expr_ast_from_(script, node, ECS_SIZEOF(T), kind)
+
+void* flecs_expr_ast_from_(
+    ecs_script_t *script,
+    const ecs_expr_node_t *node,
+    ecs_size_t size,
+    ecs_expr_node_kind_t kind);
+
 ecs_expr_value_node_t* flecs_expr_value_from(
     ecs_script_t *script,
     ecs_expr_node_t *node,
@@ -108383,20 +108392,42 @@ static void* flecs_expr_ast_new_(
     return result;
 }
 
+void* flecs_expr_ast_from_(
+    ecs_script_t *script,
+    const ecs_expr_node_t *node,
+    ecs_size_t size,
+    ecs_expr_node_kind_t kind)
+{
+    ecs_expr_node_t *result = flecs_calloc_w_dbg_info(
+        flecs_script_impl(script)->allocator, size, "ecs_expr_node_t");
+    result->kind = kind;
+    result->alloc_size = size;
+    if (node) {
+        result->pos = node->pos;
+        result->end = node->end;
+    }
+
+    return result;
+}
+
 ecs_expr_value_node_t* flecs_expr_value_from(
     ecs_script_t *script,
     ecs_expr_node_t *node,
     ecs_entity_t type)
 {
-    ecs_expr_value_node_t *result = flecs_calloc_t(
-        ((ecs_script_impl_t*)script)->allocator, ecs_expr_value_node_t);
-    result->ptr = &result->storage.u64;
-    result->node.kind = EcsExprValue;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_value_node_t);
-    result->node.pos = node ? node->pos : NULL;
-    result->node.end = node ? node->end : NULL;
+    ecs_expr_value_node_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_value_node_t, EcsExprValue);
+    const ecs_type_info_t *ti = ecs_get_type_info(script->world, type);
     result->node.type = type;
-    result->node.type_info = ecs_get_type_info(script->world, type);
+    result->node.type_info = ti;
+    if (ti->size > ECS_SIZEOF(result->storage) || ti->hooks.dtor) {
+        result->ptr = ecs_ptr_new_w_type_info(script->world, ti);
+        flecs_type_info_claim(ti);
+    } else {
+        result->ptr = &result->storage;
+        flecs_type_info_ctor(result->ptr, 1, ti);
+    }
+
     return result;
 }
 
@@ -108405,14 +108436,10 @@ ecs_expr_variable_t* flecs_expr_variable_from(
     ecs_expr_node_t *node,
     const char *name)
 {
-    ecs_expr_variable_t *result = flecs_calloc_t(
-        ((ecs_script_impl_t*)script)->allocator, ecs_expr_variable_t);
+    ecs_expr_variable_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_variable_t, EcsExprVariable);
     result->name = name;
     result->sp = -1;
-    result->node.kind = EcsExprVariable;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_variable_t);
-    result->node.pos = node ? node->pos : NULL;
-    result->node.end = node ? node->end : NULL;
     return result;
 }
 
@@ -108421,12 +108448,8 @@ ecs_expr_member_t* flecs_expr_member_from(
     ecs_expr_node_t *node,
     const char *name)
 {
-    ecs_expr_member_t *result = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_member_t);
-    result->node.kind = EcsExprMember;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_member_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_member_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_member_t, EcsExprMember);
     result->left = node;
     result->member_name =name;
     return result;
@@ -108438,14 +108461,21 @@ ecs_expr_swizzle_t* flecs_expr_swizzle_from(
     ecs_expr_node_t *left,
     const char *name)
 {
-    ecs_expr_swizzle_t *result = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_swizzle_t);
-    result->node.kind = EcsExprSwizzle;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_swizzle_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_swizzle_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_swizzle_t, EcsExprSwizzle);
     result->left = left;
     result->name = name;
+    return result;
+}
+
+static ecs_expr_value_node_t* flecs_expr_value_new(
+    ecs_parser_t *parser,
+    ecs_entity_t type)
+{
+    ecs_expr_value_node_t *result = flecs_expr_ast_new(
+        parser, ecs_expr_value_node_t, EcsExprValue);
+    result->ptr = &result->storage;
+    result->node.type = type;
     return result;
 }
 
@@ -108453,11 +108483,9 @@ ecs_expr_value_node_t* flecs_expr_bool(
     ecs_parser_t *parser,
     bool value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_bool_t));
     result->storage.bool_ = value;
-    result->ptr = &result->storage.bool_;
-    result->node.type = ecs_id(ecs_bool_t);
     return result;
 }
 
@@ -108465,8 +108493,8 @@ ecs_expr_value_node_t* flecs_expr_char(
     ecs_parser_t *parser,
     const char *value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_char_t));
     char ch[4] = {0};
     int32_t len;
     const char *ptr = flecs_chrparse(value, ch, &len);
@@ -108476,9 +108504,6 @@ ecs_expr_value_node_t* flecs_expr_char(
     }
 
     result->storage.char_ = ch[0];
-
-    result->ptr = &result->storage.char_;
-    result->node.type = ecs_id(ecs_char_t);
     return result;
 }
 
@@ -108486,11 +108511,9 @@ ecs_expr_value_node_t* flecs_expr_int(
     ecs_parser_t *parser,
     int64_t value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_i64_t));
     result->storage.i64 = value;
-    result->ptr = &result->storage.i64;
-    result->node.type = ecs_id(ecs_i64_t);
     return result;
 }
 
@@ -108498,16 +108521,9 @@ ecs_expr_value_node_t* flecs_expr_uint(
     ecs_parser_t *parser,
     uint64_t value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, value > INT64_MAX ? ecs_id(ecs_u64_t) : ecs_id(ecs_i64_t));
     result->storage.u64 = value;
-    result->ptr = &result->storage.u64;
-    if (value > INT64_MAX) {
-        result->node.type = ecs_id(ecs_u64_t);
-    } else {
-        result->node.type = ecs_id(ecs_i64_t);
-    }
-
     return result;
 }
 
@@ -108515,11 +108531,9 @@ ecs_expr_value_node_t* flecs_expr_float(
     ecs_parser_t *parser,
     double value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_f64_t));
     result->storage.f64 = value;
-    result->ptr = &result->storage.f64;
-    result->node.type = ecs_id(ecs_f64_t);
     return result;
 }
 
@@ -108528,11 +108542,9 @@ ecs_expr_value_node_t* flecs_expr_string(
     const char *value)
 {
     char *str = ECS_CONST_CAST(char*, value);
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_string_t));
     result->storage.string = str;
-    result->ptr = &result->storage.string;
-    result->node.type = ecs_id(ecs_string_t);
 
     if (!flecs_string_escape(str)) {
         flecs_free_t(parser->script->allocator, ecs_expr_value_node_t, result);
@@ -108660,11 +108672,8 @@ ecs_expr_mutate_t* flecs_expr_mutate_from(
     ecs_expr_mutate_kind_t kind)
 {
     ecs_allocator_t *a = flecs_script_impl(script)->allocator;
-    ecs_expr_mutate_t *result = flecs_calloc_t(a, ecs_expr_mutate_t);
-    result->node.kind = EcsExprMutate;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_mutate_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_mutate_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_mutate_t, EcsExprMutate);
     result->kind = kind;
 
     ecs_script_assign_t *assign = flecs_calloc_t(a, ecs_script_assign_t);
@@ -108715,12 +108724,8 @@ ecs_expr_iterate_t* flecs_expr_iterate_from(
     ecs_expr_node_t *node,
     ecs_expr_iterate_kind_t kind)
 {
-    ecs_expr_iterate_t *result = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_iterate_t);
-    result->node.kind = EcsExprIterate;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_iterate_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_iterate_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_iterate_t, EcsExprIterate);
     result->kind = kind;
     result->sp = -1;
     result->acc_var = -1;
@@ -108941,6 +108946,13 @@ ecs_expr_cast_t* flecs_expr_cast(
     ecs_expr_node_t *expr,
     ecs_entity_t type)
 {
+    if (flecs_expr_is_type_number(expr->type) &&
+        flecs_expr_is_type_number(type))
+    {
+        return flecs_expr_cast_fn(script, expr, type,
+            flecs_expr_cast_handler(expr->type, type));
+    }
+
     if (!flecs_expr_explicit_cast_allowed(script->world, expr->type, type)) {
         ecs_entity_t constraint = flecs_value_type_constraint(
             script->world, type);
@@ -108958,23 +108970,8 @@ ecs_expr_cast_t* flecs_expr_cast(
         return NULL;
     }
 
-    ecs_allocator_t *a = ((ecs_script_impl_t*)script)->allocator;
-    ecs_expr_cast_t *result = flecs_calloc_t(a, ecs_expr_cast_t);
+    ecs_expr_cast_t *result = flecs_expr_cast_fn(script, expr, type, NULL);
     result->node.kind = EcsExprCast;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_cast_t);
-    if (flecs_expr_is_type_number(expr->type) && 
-        flecs_expr_is_type_number(type)) 
-    {
-        result->node.kind = EcsExprCastNumber;
-        result->cast = flecs_expr_cast_handler(expr->type, type);
-    }
-
-    result->node.pos = expr->pos;
-    result->node.end = expr->end;
-    result->node.type = type;
-    result->node.type_info = ecs_get_type_info(script->world, type);
-    ecs_assert(result->node.type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-    result->expr = expr;
     return result;
 }
 
@@ -108984,14 +108981,11 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_entity_t type,
     flecs_expr_cast_t fn)
 {
-    ecs_allocator_t *a = ((ecs_script_impl_t*)script)->allocator;
-    ecs_expr_cast_t *result = flecs_calloc_t(a, ecs_expr_cast_t);
-    result->node.kind = EcsExprCastNumber;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_cast_t);
-    result->node.pos = expr->pos;
-    result->node.end = expr->end;
+    ecs_expr_cast_t *result = flecs_expr_ast_from(
+        script, expr, ecs_expr_cast_t, EcsExprCastNumber);
     result->node.type = type;
     result->node.type_info = ecs_get_type_info(script->world, type);
+    ecs_assert(result->node.type_info != NULL, ECS_INTERNAL_ERROR, NULL);
     result->expr = expr;
     result->cast = fn;
     return result;
@@ -113991,9 +113985,7 @@ static void flecs_visit_fold_replace_copy(
     ecs_expr_node_t *node = *node_ptr;
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, node, node->type);
-    result->ptr = ecs_ptr_new(script->world, node->type);
     ecs_ptr_copy(script->world, node->type, result->ptr, ptr);
-    flecs_type_info_claim(result->node.type_info);
     flecs_visit_fold_replace(script, node_ptr, (ecs_expr_node_t*)result);
 }
 
@@ -114007,30 +113999,42 @@ static int flecs_expr_fold_eval(
         return 0;
     }
 
-    if (node->kind == EcsExprUnary) {
-        ecs_expr_unary_t *unary = (ecs_expr_unary_t*)node;
-        ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)unary->expr;
+    if (node->kind == EcsExprUnary || node->kind == EcsExprCastNumber) {
+        ecs_expr_node_t **expr = node->kind == EcsExprUnary
+            ? &((ecs_expr_unary_t*)node)->expr
+            : &((ecs_expr_cast_t*)node)->expr;
+        ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)*expr;
         ecs_value_t value = { .type = result->node.type, .ptr = result->ptr };
-        if (flecs_value_unary(script, &value, &value, unary->operator)) {
-            return -1;
+        if (node->kind == EcsExprUnary) {
+            if (flecs_value_unary(script, &value, &value,
+                ((ecs_expr_unary_t*)node)->operator))
+            {
+                return -1;
+            }
+        } else {
+            ecs_meta_cursor_t cur = ecs_meta_cursor(
+                script->world, node->type, value.ptr);
+            if (value.type == ecs_id(ecs_i64_t)
+                ? ecs_meta_set_int(&cur, *(int64_t*)value.ptr)
+                : value.type == ecs_id(ecs_f64_t)
+                    ? ecs_meta_set_float(&cur, *(double*)value.ptr)
+                    : ecs_meta_set_value(&cur, &value))
+            {
+                flecs_expr_visit_error(script, node, "failed to assign value");
+                return -1;
+            }
         }
 
-        unary->expr = NULL;
+        *expr = NULL;
         result->node.pos = node->pos;
         result->node.end = node->end;
+        result->node.type = node->type;
+        result->node.type_info = node->type_info;
         flecs_visit_fold_replace(script, node_ptr, (ecs_expr_node_t*)result);
         return 0;
     }
 
     ecs_expr_value_node_t *result = flecs_expr_value_from(script, node, node->type);
-    const ecs_type_info_t *ti = result->node.type_info;
-    if (ti->size > ECS_SIZEOF(result->storage) || ti->hooks.dtor) {
-        result->ptr = ecs_ptr_new_w_type_info(script->world, ti);
-        flecs_type_info_claim(ti);
-    } else {
-        flecs_type_info_ctor(result->ptr, 1, ti);
-    }
-
     ecs_value_t value = { .type = node->type, .ptr = result->ptr };
     int ret;
     if (node->kind == EcsExprBinary) {
@@ -114041,16 +114045,6 @@ static int flecs_expr_fold_eval(
             &(ecs_value_t){ .type = left->node.type, .ptr = left->ptr },
             &(ecs_value_t){ .type = right->node.type, .ptr = right->ptr },
             result->ptr, binary->operator);
-    } else if (node->kind == EcsExprCastNumber) {
-        ecs_expr_value_node_t *src = (ecs_expr_value_node_t*)
-            ((ecs_expr_cast_t*)node)->expr;
-        ecs_meta_cursor_t cur = ecs_meta_cursor(
-            script->world, node->type, value.ptr);
-        ret = ecs_meta_set_value(&cur,
-            &(ecs_value_t){ .type = src->node.type, .ptr = src->ptr });
-        if (ret) {
-            flecs_expr_visit_error(script, node, "failed to assign value");
-        }
     } else {
         ret = flecs_expr_visit_eval(script, node, desc, &value);
     }
@@ -115604,6 +115598,23 @@ static ecs_entity_t flecs_expr_narrow_type(
     return ecs_id(ecs_u64_t);
 }
 
+static void flecs_expr_convert_literal(
+    ecs_script_t *script,
+    ecs_expr_node_t *node,
+    ecs_entity_t type)
+{
+    if (node->kind == EcsExprValue && flecs_expr_is_type_number(type) &&
+        flecs_expr_is_type_number(node->type) &&
+        flecs_expr_implicit_cast_allowed(
+            flecs_expr_narrow_type(type, node), type))
+    {
+        void *ptr = ((ecs_expr_value_node_t*)node)->ptr;
+        flecs_expr_cast_handler(node->type, type)(ptr, ptr);
+        node->type = type;
+        node->type_info = ecs_get_type_info(script->world, type);
+    }
+}
+
 static bool flecs_expr_oper_is_arithmetic(
     ecs_token_kind_t op)
 {
@@ -116680,6 +116691,8 @@ static int flecs_expr_initializer_visit_type(
             goto error;
         }
 
+        flecs_expr_convert_literal(script, elem->value, elem_type);
+
         if (flecs_type_is_value(script->world, elem_type) &&
             flecs_type_is_value(script->world, elem->value->type) &&
             !flecs_expr_value_type_compatible(
@@ -117091,13 +117104,12 @@ static int flecs_expr_constant_identifier_visit_type(
         script, (ecs_expr_node_t*)node, node->node.type);
 
     ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
-        script->world, node->node.type, &result->storage.u64);
+        script->world, node->node.type, result->ptr);
     if (ecs_meta_set_string(&expr_cur, node->value)) {
         flecs_expr_visit_free(script, (ecs_expr_node_t*)result);
         goto error;
     }
 
-    result->ptr = &result->storage.u64;
     node->expr = (ecs_expr_node_t*)result;
 
     return 0;
@@ -117243,13 +117255,9 @@ static int flecs_expr_parent_member_visit_type(
     parent->sp = template->parent_sp;
     parent->node.type = ecs_id(ecs_entity_t);
     parent->node.type_info = ecs_get_type_info(script->world, parent->node.type);
-    ecs_expr_element_t *ref = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_element_t);
-    ref->node.kind = EcsExprComponent;
+    ecs_expr_element_t *ref = flecs_expr_ast_from(
+        script, &node->node, ecs_expr_element_t, EcsExprComponent);
     ref->component = component;
-    ref->node.alloc_size = ECS_SIZEOF(ecs_expr_element_t);
-    ref->node.pos = node->node.pos;
-    ref->node.end = node->node.end;
     ref->node.type = component;
     ref->left = &parent->node;
     ecs_expr_value_node_t *index = flecs_expr_value_from(
@@ -117385,12 +117393,7 @@ static int flecs_expr_identifier_visit_type(
 
         if (!is_opaque) {
             result->storage.entity = e;
-            result->ptr = &result->storage.entity;
         } else {
-            result->ptr = ecs_ptr_new_w_type_info(
-                world, result->node.type_info);
-            flecs_type_info_claim(result->node.type_info);
-
             ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
                 world, type, result->ptr);
             if (ecs_meta_set_entity(&expr_cur, e)) {
@@ -117844,7 +117847,6 @@ static int flecs_expr_kind_visit_type(
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
     result->storage.entity = type;
-    result->ptr = &result->storage.entity;
     *node_ptr = (ecs_expr_node_t*)result;
     flecs_expr_visit_free(script, (ecs_expr_node_t*)node);
     return 0;
@@ -119220,7 +119222,6 @@ static int flecs_expr_type_shorthand_visit_type(
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
     result->storage.entity = type;
-    result->ptr = &result->storage.entity;
     *node_ptr = (ecs_expr_node_t*)result;
     flecs_expr_visit_free(script, (ecs_expr_node_t*)node);
     return 0;
@@ -119463,7 +119464,6 @@ static int flecs_expr_has_visit_type(
         ecs_expr_value_node_t *left = flecs_expr_value_from(
             script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
         left->storage.entity = first;
-        left->ptr = &left->storage.entity;
         node->left = (ecs_expr_node_t*)left;
     } else {
         if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {

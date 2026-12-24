@@ -363,6 +363,23 @@ static ecs_entity_t flecs_expr_narrow_type(
     return ecs_id(ecs_u64_t);
 }
 
+static void flecs_expr_convert_literal(
+    ecs_script_t *script,
+    ecs_expr_node_t *node,
+    ecs_entity_t type)
+{
+    if (node->kind == EcsExprValue && flecs_expr_is_type_number(type) &&
+        flecs_expr_is_type_number(node->type) &&
+        flecs_expr_implicit_cast_allowed(
+            flecs_expr_narrow_type(type, node), type))
+    {
+        void *ptr = ((ecs_expr_value_node_t*)node)->ptr;
+        flecs_expr_cast_handler(node->type, type)(ptr, ptr);
+        node->type = type;
+        node->type_info = ecs_get_type_info(script->world, type);
+    }
+}
+
 static bool flecs_expr_oper_is_arithmetic(
     ecs_token_kind_t op)
 {
@@ -1439,6 +1456,8 @@ static int flecs_expr_initializer_visit_type(
             goto error;
         }
 
+        flecs_expr_convert_literal(script, elem->value, elem_type);
+
         if (flecs_type_is_value(script->world, elem_type) &&
             flecs_type_is_value(script->world, elem->value->type) &&
             !flecs_expr_value_type_compatible(
@@ -1850,13 +1869,12 @@ static int flecs_expr_constant_identifier_visit_type(
         script, (ecs_expr_node_t*)node, node->node.type);
 
     ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
-        script->world, node->node.type, &result->storage.u64);
+        script->world, node->node.type, result->ptr);
     if (ecs_meta_set_string(&expr_cur, node->value)) {
         flecs_expr_visit_free(script, (ecs_expr_node_t*)result);
         goto error;
     }
 
-    result->ptr = &result->storage.u64;
     node->expr = (ecs_expr_node_t*)result;
 
     return 0;
@@ -2002,13 +2020,9 @@ static int flecs_expr_parent_member_visit_type(
     parent->sp = template->parent_sp;
     parent->node.type = ecs_id(ecs_entity_t);
     parent->node.type_info = ecs_get_type_info(script->world, parent->node.type);
-    ecs_expr_element_t *ref = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_element_t);
-    ref->node.kind = EcsExprComponent;
+    ecs_expr_element_t *ref = flecs_expr_ast_from(
+        script, &node->node, ecs_expr_element_t, EcsExprComponent);
     ref->component = component;
-    ref->node.alloc_size = ECS_SIZEOF(ecs_expr_element_t);
-    ref->node.pos = node->node.pos;
-    ref->node.end = node->node.end;
     ref->node.type = component;
     ref->left = &parent->node;
     ecs_expr_value_node_t *index = flecs_expr_value_from(
@@ -2144,12 +2158,7 @@ static int flecs_expr_identifier_visit_type(
 
         if (!is_opaque) {
             result->storage.entity = e;
-            result->ptr = &result->storage.entity;
         } else {
-            result->ptr = ecs_ptr_new_w_type_info(
-                world, result->node.type_info);
-            flecs_type_info_claim(result->node.type_info);
-
             ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
                 world, type, result->ptr);
             if (ecs_meta_set_entity(&expr_cur, e)) {
@@ -2603,7 +2612,6 @@ static int flecs_expr_kind_visit_type(
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
     result->storage.entity = type;
-    result->ptr = &result->storage.entity;
     *node_ptr = (ecs_expr_node_t*)result;
     flecs_expr_visit_free(script, (ecs_expr_node_t*)node);
     return 0;
@@ -3979,7 +3987,6 @@ static int flecs_expr_type_shorthand_visit_type(
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
     result->storage.entity = type;
-    result->ptr = &result->storage.entity;
     *node_ptr = (ecs_expr_node_t*)result;
     flecs_expr_visit_free(script, (ecs_expr_node_t*)node);
     return 0;
@@ -4222,7 +4229,6 @@ static int flecs_expr_has_visit_type(
         ecs_expr_value_node_t *left = flecs_expr_value_from(
             script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
         left->storage.entity = first;
-        left->ptr = &left->storage.entity;
         node->left = (ecs_expr_node_t*)left;
     } else {
         if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {
