@@ -3,6 +3,9 @@
 #ifdef FLECS_SCRIPT
 #include "script.h"
 
+#define flecs_script_mut_key(parent, name)\
+    (ECS_PAIR | flecs_script_for_key(parent, flecs_hash(name, ecs_os_strlen(name))))
+
 typedef struct flecs_script_output_t {
     ecs_entity_t entity;
     const ecs_script_node_t *node;
@@ -142,9 +145,7 @@ static flecs_script_output_t* flecs_script_output(
     flecs_script_diff_t *diff,
     ecs_entity_t entity)
 {
-    ecs_map_val_t *index = ecs_map_get(&diff->index, entity);
-    return index ? ecs_vec_get_t(
-        &diff->entities, flecs_script_output_t, (int32_t)*index) : NULL;
+    return ecs_map_get_deref(&diff->index, flecs_script_output_t, entity);
 }
 
 static void flecs_script_static_outputs(
@@ -316,7 +317,7 @@ void flecs_script_diff_begin(
     int32_t i, count = ecs_vec_count(&diff->entities);
     for (i = 0; i < count; i ++) {
         ecs_entity_t e = outputs[i].entity;
-        ecs_map_insert(&diff->index, e, (ecs_map_val_t)i);
+        ecs_map_insert_ptr(&diff->index, e, &outputs[i]);
         if (flecs_script_is_prefab(world, e)) {
             flecs_tree_spawner_fini(world, e);
         }
@@ -349,6 +350,10 @@ void flecs_script_diff_begin(
                     ecs_remove_pair(world, e, EcsChildOf, out->parent);
                 }
             }
+            if (name && out->node && out->node->kind == EcsAstExportMut) {
+                ecs_map_ensure(&diff->index, flecs_script_mut_key(
+                    ecs_get_parent(world, e), out->name))[0] = (uintptr_t)out;
+            }
         } else {
             const ecs_type_t *type = ecs_get_type(world, e);
             out->type.count = type->count;
@@ -362,27 +367,21 @@ ecs_entity_t flecs_script_diff_mut(
     ecs_script_var_node_t *node)
 {
     flecs_script_diff_t *diff = v->base.script->diff;
-    if (!diff || node->node.kind != EcsAstExportMut || diff->reset) {
+    flecs_script_output_t *out = diff && node->node.kind == EcsAstExportMut
+        ? flecs_script_output(diff, flecs_script_mut_key(v->parent, node->name))
+        : NULL;
+    const ecs_script_node_t *n = out ? out->node : NULL;
+    if (!n || ecs_os_strcmp(node->name, out->name) ||
+        ecs_get_parent(v->world, out->entity) != v->parent ||
+        node->eval_type != ((const ecs_script_var_node_t*)n)->eval_type ||
+        n->end - n->pos != node->node.end - node->node.pos ||
+        ecs_os_strncmp(n->pos, node->node.pos, n->end - n->pos))
+    {
         return 0;
     }
 
-    flecs_script_output_t *outs = ecs_vec_first(&diff->entities);
-    for (int32_t i = 0; i < ecs_vec_count(&diff->entities); i ++) {
-        flecs_script_output_t *out = &outs[i];
-        const ecs_script_node_t *n = out->node;
-        if (!n || n->kind != EcsAstExportMut || !out->name ||
-            ecs_os_strcmp(node->name, out->name) ||
-            ecs_get_parent(v->world, out->entity) != v->parent ||
-            node->eval_type != ((const ecs_script_var_node_t*)n)->eval_type ||
-            n->end - n->pos != node->node.end - node->node.pos ||
-            ecs_os_strncmp(n->pos, node->node.pos, n->end - n->pos))
-        {
-            continue;
-        }
-        ecs_set_name(v->world, out->entity, out->name);
-        return out->entity;
-    }
-    return 0;
+    ecs_set_name(v->world, out->entity, out->name);
+    return out->entity;
 }
 
 void flecs_script_diff_pair(
