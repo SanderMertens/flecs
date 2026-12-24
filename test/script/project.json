@@ -4223,7 +4223,8 @@
                 "delete_tag_used_by_script",
                 "delete_pair_target_used_by_script",
                 "delete_relationship_of_entity_pair_used_by_script",
-                "delete_target_of_entity_pair_used_by_script"
+                "delete_target_of_entity_pair_used_by_script",
+                "new_expr_children_kept_when_branch_changes"
             ]
         }, {
             "id": "ConstVar",
