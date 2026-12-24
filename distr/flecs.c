@@ -900,6 +900,13 @@ void flecs_component_update_childof_depth(
     ecs_entity_t tgt,
     const ecs_record_t *tgt_record);
 
+/* Update cached depth for the children of entities at the provided depth. */
+void flecs_entities_update_childof_depth(
+    ecs_world_t *world,
+    const ecs_entity_t *entities,
+    int32_t count,
+    int32_t depth);
+
 void flecs_component_update_childof_w_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr,
@@ -40978,57 +40985,31 @@ int32_t flecs_component_get_childof_depth(
     return cr->pair->depth;
 }
 
-static void flecs_entities_update_childof_depth(
+void flecs_entities_update_childof_depth(
     ecs_world_t *world,
-    ecs_component_record_t *cr)
+    const ecs_entity_t *entities,
+    int32_t count,
+    int32_t depth)
 {
-    int32_t depth = cr->pair->depth;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t tgt = entities[i];
+        ecs_record_t *r = flecs_entities_get(world, tgt);
+        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (cr->flags & EcsIdOrderedChildren) {
-        ecs_entity_t *entities = ecs_vec_first(&cr->pair->ordered_children);
-        int32_t i, count = ecs_vec_count(&cr->pair->ordered_children);
-        for (i = 0; i < count; i ++) {
-            ecs_entity_t tgt = entities[i];
-            ecs_record_t *r = flecs_entities_get(world, tgt);
-            ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-
-            if (r->table->flags & EcsTableHasParent) {
-                ecs_add_id(ecs_get_stage(world, 0), tgt,
-                    ecs_value_pair(EcsParentDepth, depth));
-            }
-
-            if (!(r->row & EcsEntityIsTraversable)) {
-                continue;
-            }
-
-            ecs_component_record_t *tgt_cr = flecs_components_get(
-                world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
-            }
+        if (r->table->flags & EcsTableHasParent) {
+            ecs_add_id(ecs_get_stage(world, 0), tgt,
+                ecs_value_pair(EcsParentDepth, depth));
         }
 
-        return;
-    }
-
-    /* If the component record doesn't have a children vector, iterate tables. */
-    ecs_table_cache_iter_t it; flecs_component_iter(cr, &it);
-    const ecs_table_record_t *tr;
-    while ((tr = flecs_component_next(&it))) {
-        ecs_table_t *table = tr->hdr.table;
-        if (!(table->flags & EcsTableHasTraversable)) {
+        if (!(r->row & EcsEntityIsTraversable)) {
             continue;
         }
 
-        const ecs_entity_t *entities = ecs_table_entities(table);
-        int32_t i, count = ecs_table_count(table);
-        for (i = 0; i < count; i ++) {
-            ecs_entity_t tgt = entities[i];
-            ecs_component_record_t *tgt_cr = flecs_components_get(
-                world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
-            }
+        ecs_component_record_t *tgt_cr = flecs_components_get(
+            world, ecs_childof(tgt));
+        if (tgt_cr) {
+            flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
         }
     }
 }
@@ -41051,7 +41032,24 @@ void flecs_component_update_childof_w_depth(
     /* If depth changed, propagate downwards */
     if (depth != pair->depth) {
         pair->depth = depth;
-        flecs_entities_update_childof_depth(world, cr);
+
+        if (cr->flags & EcsIdOrderedChildren) {
+            flecs_entities_update_childof_depth(world,
+                ecs_vec_first(&pair->ordered_children),
+                ecs_vec_count(&pair->ordered_children), depth);
+            return;
+        }
+
+        /* If the component record doesn't have a children vector, iterate tables. */
+        ecs_table_cache_iter_t it; flecs_component_iter(cr, &it);
+        const ecs_table_record_t *tr;
+        while ((tr = flecs_component_next(&it))) {
+            ecs_table_t *table = tr->hdr.table;
+            if (table->flags & EcsTableHasTraversable) {
+                flecs_entities_update_childof_depth(world,
+                    ecs_table_entities(table), ecs_table_count(table), depth);
+            }
+        }
     }
 }
 
@@ -41789,28 +41787,6 @@ void flecs_non_fragmenting_childof_move(
     }
 }
 
-static void flecs_non_fragmenting_childof_update_depth(
-    ecs_world_t *world,
-    const ecs_table_t *table,
-    int32_t row,
-    int32_t count,
-    int32_t depth)
-{
-    if (!ecs_table_has_traversable(table)) {
-        return;
-    }
-
-    const ecs_entity_t *entities = ecs_table_entities(table);
-    int32_t i = row, end = row + count;
-    for (; i < end; i ++) {
-        ecs_component_record_t *cr = flecs_components_get(
-            world, ecs_childof(entities[i]));
-        if (cr) {
-            flecs_component_update_childof_w_depth(world, cr, depth);
-        }
-    }
-}
-
 void flecs_non_fragmenting_childof_reparent(
     ecs_world_t *world,
     const ecs_table_t *dst,
@@ -41824,9 +41800,9 @@ void flecs_non_fragmenting_childof_reparent(
 
     int32_t dst_depth = flecs_table_get_childof_pr(world, dst)->depth;
     int32_t src_depth = flecs_table_get_childof_pr(world, src)->depth;
-    if (dst_depth != src_depth) {
-        flecs_non_fragmenting_childof_update_depth(
-            world, dst, row, count, dst_depth + 1);
+    if (dst_depth != src_depth && ecs_table_has_traversable(dst)) {
+        flecs_entities_update_childof_depth(
+            world, &ecs_table_entities(dst)[row], count, dst_depth);
     }
 }
 
@@ -41836,7 +41812,10 @@ void flecs_non_fragmenting_childof_unparent(
     int32_t row,
     int32_t count)
 {
-    flecs_non_fragmenting_childof_update_depth(world, src, row, count, 1);
+    if (ecs_table_has_traversable(src)) {
+        flecs_entities_update_childof_depth(
+            world, &ecs_table_entities(src)[row], count, 0);
+    }
 }
 
 void flecs_bootstrap_parent_component(
