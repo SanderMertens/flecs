@@ -1239,7 +1239,8 @@
                 "validate_children_of_instantiated_prefab",
                 "validate_children_of_instantiated_prefab_child",
                 "validate_children_of_prefab_w_owner",
-                "prefab_get_target_after_delete_prefab_child_before_instantiate"
+                "prefab_get_target_after_delete_prefab_child_before_instantiate",
+                "delete_tree_w_on_delete_target_pairs_to_child"
             ]
         }, {
             "id": "Hierarchies",
