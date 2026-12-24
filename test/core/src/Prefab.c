@@ -7681,3 +7681,30 @@ void Prefab_add_inheritable_component_w_base_w_derived_tag(void) {
 
     ecs_fini(world);
 }
+
+void Prefab_auto_override_dont_fragment_prefab_variant(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_set(world, base, Position, {10, 20});
+    ecs_auto_override(world, base, Position);
+
+    ecs_entity_t variant = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_pair(world, variant, EcsIsA, base);
+
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, variant);
+    test_assert(ecs_owns(world, inst, Position));
+    const Position *p = ecs_get(world, inst, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
