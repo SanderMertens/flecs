@@ -4997,6 +4997,35 @@ void Template_injected_child_order_w_ordered_children(void) {
     ecs_fini(world);
 }
 
+void Template_remove_template_w_ordered_children(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  flecs.core.OrderedChildren"
+        LINE "  child {}"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, EcsOrderedChildren));
+    test_assert(ecs_lookup(world, "e.child") != 0);
+
+    ecs_remove_id(world, e, t);
+
+    test_assert(!ecs_has_id(world, e, t));
+    test_assert(!ecs_has_id(world, e, EcsOrderedChildren));
+    test_assert(ecs_lookup(world, "e.child") == 0);
+
+    ecs_fini(world);
+}
+
 void Template_template_prop_default_from_const(void) {
     typedef struct {
         ecs_u8_t r;

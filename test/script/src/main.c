@@ -1857,6 +1857,7 @@ void Template_annotation_in_if_in_template(void);
 void Template_multiple_templates_dont_leak_child_names(void);
 void Template_template_w_module_qualified_entity_ref(void);
 void Template_injected_child_order_w_ordered_children(void);
+void Template_remove_template_w_ordered_children(void);
 void Template_template_prop_default_from_const(void);
 void Template_template_root_component_w_string_mut(void);
 void Template_template_string_w_escape_and_interpolation(void);
@@ -12862,6 +12863,10 @@ bake_test_case Template_testcases[] = {
     {
         "injected_child_order_w_ordered_children",
         Template_injected_child_order_w_ordered_children
+    },
+    {
+        "remove_template_w_ordered_children",
+        Template_remove_template_w_ordered_children
     },
     {
         "template_prop_default_from_const",
@@ -27541,7 +27546,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        248,
+        249,
         Template_testcases,
         1,
         Template_params
