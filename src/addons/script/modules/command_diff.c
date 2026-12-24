@@ -57,6 +57,30 @@ static void flecs_command_split(
     }
 }
 
+void flecs_command_lines_append(
+    ecs_vec_t *out,
+    const char *code,
+    const int32_t *selected,
+    int32_t count)
+{
+    ecs_vec_t lines;
+    flecs_command_split(code, &lines);
+    const flecs_command_line_t *l = ecs_vec_first(&lines);
+    int32_t i, line_count = ecs_vec_count(&lines);
+    for (i = 0; i < (count < 0 ? line_count : count); i ++) {
+        int32_t line = selected ? selected[i] : i + 1;
+        if (line > 0 && line <= line_count) {
+            char *text = ecs_os_malloc(l[line - 1].len + 1);
+            ecs_os_memcpy(text, l[line - 1].ptr, l[line - 1].len);
+            text[l[line - 1].len] = '\0';
+            ecs_vec_append_t(NULL, out, ecs_shell_script_line_t)[0] =
+                (ecs_shell_script_line_t){ line, text };
+        }
+    }
+
+    ecs_vec_fini_t(NULL, &lines, flecs_command_line_t);
+}
+
 static bool flecs_command_line_eq(
     const flecs_command_line_t *a,
     const flecs_command_line_t *b)

@@ -124900,10 +124900,10 @@ void flecs_command_children(
     ecs_vec_t *children);
 
 void flecs_command_lines_append(
-    ecs_vec_t *lines,
+    ecs_vec_t *out,
     const char *code,
-    int32_t first,
-    int32_t last);
+    const int32_t *selected,
+    int32_t count);
 
 int32_t flecs_command_line_count(
     const char *code);
@@ -125332,41 +125332,6 @@ int32_t flecs_command_line_count(
     }
 
     return count + (len && code[len - 1] != '\n');
-}
-
-void flecs_command_lines_append(
-    ecs_vec_t *lines,
-    const char *code,
-    int32_t first,
-    int32_t last)
-{
-    if (!code) {
-        return;
-    }
-
-    const char *ptr = code;
-    int32_t line = 1;
-    while (ptr[0] && (last < 0 || line <= last)) {
-        const char *end = strchr(ptr, '\n');
-        if (!end) {
-            end = ptr + ecs_os_strlen(ptr);
-        }
-
-        if (line >= first) {
-            ecs_shell_script_line_t *l = ecs_vec_append_t(
-                NULL, lines, ecs_shell_script_line_t);
-            l->line = line;
-            l->text = flecs_asprintf("%.*s",
-                flecs_ito(int32_t, end - ptr), ptr);
-        }
-
-        if (!end[0]) {
-            break;
-        }
-
-        ptr = end + 1;
-        line ++;
-    }
 }
 
 static const char* flecs_command_skip_string(
@@ -127585,6 +127550,30 @@ static void flecs_command_split(
     }
 }
 
+void flecs_command_lines_append(
+    ecs_vec_t *out,
+    const char *code,
+    const int32_t *selected,
+    int32_t count)
+{
+    ecs_vec_t lines;
+    flecs_command_split(code, &lines);
+    const flecs_command_line_t *l = ecs_vec_first(&lines);
+    int32_t i, line_count = ecs_vec_count(&lines);
+    for (i = 0; i < (count < 0 ? line_count : count); i ++) {
+        int32_t line = selected ? selected[i] : i + 1;
+        if (line > 0 && line <= line_count) {
+            char *text = ecs_os_malloc(l[line - 1].len + 1);
+            ecs_os_memcpy(text, l[line - 1].ptr, l[line - 1].len);
+            text[l[line - 1].len] = '\0';
+            ecs_vec_append_t(NULL, out, ecs_shell_script_line_t)[0] =
+                (ecs_shell_script_line_t){ line, text };
+        }
+    }
+
+    ecs_vec_fini_t(NULL, &lines, flecs_command_line_t);
+}
+
 static bool flecs_command_line_eq(
     const flecs_command_line_t *a,
     const flecs_command_line_t *b)
@@ -128224,18 +128213,6 @@ static void flecs_command_line_append_unique(
     ecs_vec_append_t(NULL, lines, int32_t)[0] = line;
 }
 
-static void flecs_command_lines_select(
-    ecs_vec_t *out,
-    const char *code,
-    const ecs_vec_t *lines)
-{
-    const int32_t *l = ecs_vec_first(lines);
-    int32_t i, count = ecs_vec_count(lines);
-    for (i = 0; i < count; i ++) {
-        flecs_command_lines_append(out, code, l[i], l[i]);
-    }
-}
-
 static int32_t flecs_command_first_diff_line(
     const char *a,
     const char *b)
@@ -128351,7 +128328,8 @@ static void flecs_command_script_replace(
             "occurrences)", old, occurrences);
     } else {
         ecs_script_update(world, script, 0, new_code ? new_code : "");
-        flecs_command_lines_select(result->ptr, new_code, &lines);
+        flecs_command_lines_append(result->ptr, new_code,
+            ecs_vec_first(&lines), ecs_vec_count(&lines));
     }
 
     ecs_vec_fini_t(NULL, &lines, int32_t);
@@ -128421,7 +128399,8 @@ static void flecs_command_script_patch(
     }
 
     ecs_script_update(ctx->world, script, 0, new_code);
-    flecs_command_lines_select(result->ptr, new_code, &lines);
+    flecs_command_lines_append(result->ptr, new_code,
+        ecs_vec_first(&lines), ecs_vec_count(&lines));
     ecs_vec_fini_t(NULL, &lines, int32_t);
     ecs_os_free(new_code);
 }
@@ -128572,7 +128551,7 @@ static void flecs_command_script_set(
 
     ecs_vec_t lines;
     ecs_vec_init_t(NULL, &lines, ecs_shell_script_line_t, 0);
-    flecs_command_lines_append(&lines, new_code, line, line);
+    flecs_command_lines_append(&lines, new_code, &line, 1);
     if (ecs_vec_count(&lines)) {
         *(ecs_shell_script_line_t*)result->ptr =
             ecs_vec_first_t(&lines, ecs_shell_script_line_t)[0];
@@ -129407,7 +129386,7 @@ static void flecs_command_script_read(
     const EcsScript *s = flecs_command_get_script(
         ctx, flecs_command_arg(argv, 0, ecs_entity_t));
     if (s) {
-        flecs_command_lines_append(result->ptr, s->code, 1, -1);
+        flecs_command_lines_append(result->ptr, s->code, NULL, -1);
     }
 }
 
