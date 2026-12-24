@@ -2767,7 +2767,8 @@
                 "1_sparse_self_up_childof_all_children_own_component",
                 "this_written_rel_wildcard_exclusive_tag",
                 "wildcard_pair_optional_self_up_after_cached_table_match",
-                "self_up_wildcard_pair_not_matched_after_cached_table_match"
+                "self_up_wildcard_pair_not_matched_after_cached_table_match",
+                "this_written_not_wildcard_exclusive_after_remove_last_pair"
             ]
         }, {
             "id": "NonFragmentingChildOf",
