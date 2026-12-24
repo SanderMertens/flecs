@@ -32,6 +32,7 @@ struct ecs_script_runtime_t {
     ecs_map_t pending_index;
     int32_t pending_next;
     int32_t pending_start;
+    int32_t pending_instantiate;
     bool pending_active;
 
     /* Tasks created by async blocks. Only used by the world runtime, and

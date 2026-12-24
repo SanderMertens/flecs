@@ -50769,6 +50769,7 @@ struct ecs_script_runtime_t {
     ecs_map_t pending_index;
     int32_t pending_next;
     int32_t pending_start;
+    int32_t pending_instantiate;
     bool pending_active;
 
     /* Tasks created by async blocks. Only used by the world runtime, and
@@ -133971,11 +133972,13 @@ void flecs_script_ref_enqueue(
             cur->depth == entry.depth && (cur->input != 0) == (input != 0))
         {
             cur->input |= input;
+            rt->pending_instantiate += instantiate && !cur->instantiate;
             cur->instantiate |= instantiate;
             return;
         }
     }
 
+    rt->pending_instantiate += instantiate;
     ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
     index[0] = (ecs_map_val_t)ecs_vec_count(&rt->pending);
 
@@ -133989,15 +133992,27 @@ void flecs_script_ref_enqueue(
     flecs_enqueue_script_update(flecs_stage_from_world(&stage));
 }
 
-static void flecs_script_pending_run(
-    ecs_world_t *world,
-    ecs_script_runtime_t *rt,
-    int32_t from,
-    bool instantiate_only)
+void flecs_script_flush_pending(
+    ecs_world_t *world)
 {
-    int32_t i, prev_depth = rt->template_depth;
-    int32_t level = 0, next_level = INT32_MAX;
-    int32_t prev_next = rt->pending_next, prev_start = rt->pending_start;
+    ecs_script_runtime_t *rt = world->stages[0]->runtime;
+    if (!rt || !ecs_vec_count(&rt->pending) ||
+        (world->flags & EcsWorldReadonly))
+    {
+        return;
+    }
+
+    bool active = rt->pending_active;
+    bool instantiate_only = active || rt->update_depth;
+    if ((active && !rt->template_depth) ||
+        (instantiate_only && !rt->pending_instantiate))
+    {
+        return;
+    }
+
+    int32_t i, from = rt->pending_start, prev_depth = rt->template_depth;
+    int32_t level = 0, next_level = INT32_MAX, prev_next = rt->pending_next;
+    rt->pending_active = true;
 next:
     for (i = from; i < ecs_vec_count(&rt->pending); i ++) {
         ecs_script_pending_t *entry = ecs_vec_get_t(
@@ -134016,6 +134031,7 @@ next:
         }
 
         entry->script = 0;
+        rt->pending_instantiate -= p.instantiate;
         ecs_map_val_t *index = ecs_map_get(&rt->pending_index, p.key);
         if (index && index[0] == (ecs_map_val_t)i + 1) {
             ecs_map_remove(&rt->pending_index, p.key);
@@ -134040,29 +134056,9 @@ next:
     }
 
     rt->pending_next = prev_next;
-    rt->pending_start = prev_start;
-    rt->template_depth = prev_depth;
-}
-
-void flecs_script_flush_pending(
-    ecs_world_t *world)
-{
-    ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_vec_count(&rt->pending) ||
-        (world->flags & EcsWorldReadonly))
-    {
-        return;
-    }
-
-    bool active = rt->pending_active;
-    if (active && !rt->template_depth) {
-        return;
-    }
-
-    rt->pending_active = true;
-    flecs_script_pending_run(
-        world, rt, rt->pending_start, active || rt->update_depth);
+    rt->pending_start = from;
     rt->pending_active = active;
+    rt->template_depth = prev_depth;
 }
 
 static void flecs_script_ref_ctx_free(
