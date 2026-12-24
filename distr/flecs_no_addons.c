@@ -12254,35 +12254,29 @@ static const ecs_event_record_t* flecs_event_record_get_if(
     ecs_assert(o != NULL, ECS_INTERNAL_ERROR, NULL);
 
     const ecs_event_record_t *er = flecs_event_record_get(o, event);
-    if (er) {
-        if (ecs_map_is_init(&er->event_ids)) {
-            return er;
-        }
-
-        if (er->any) {
-            return er;
-        }
-
-        if (er->wildcard) {
-            return er;
-        }
-
-        if (er->wildcard_pair) {
-            return er;
-        }
+    if (er && (er->event_ids_filter || er->any || er->wildcard ||
+        er->wildcard_pair))
+    {
+        return er;
     }
 
     return NULL;
+}
+
+static uint64_t flecs_event_ids_filter(
+    const ecs_event_record_t *er)
+{
+    if (!er) {
+        return 0;
+    }
+
+    return er->any || er->wildcard ? UINT64_MAX : er->event_ids_filter;
 }
 
 ecs_event_id_record_t* flecs_event_id_record_get(
     const ecs_event_record_t *er,
     ecs_id_t id)
 {
-    if (!er) {
-        return NULL;
-    }
-
     if (id == EcsAny)                                  return er->any;
     else if (id == EcsWildcard)                        return er->wildcard;
     else if (id == ecs_pair(EcsWildcard, EcsWildcard)) return er->wildcard_pair;
@@ -12411,7 +12405,7 @@ ecs_flags32_t flecs_observers_get_flags(
     ecs_flags32_t flags)
 {
     const ecs_event_record_t *er = flecs_event_record_get_if(observable, event);
-    ecs_event_id_record_t *ider = flecs_event_id_record_get(er, id);
+    ecs_event_id_record_t *ider = er ? flecs_event_id_record_get(er, id) : NULL;
     if (!ider) {
         return 0;
     }
@@ -12780,7 +12774,8 @@ static void flecs_emit_forward_id(
         ECS_INTERNAL_ERROR, NULL);
 
     /* Observers may have changed the table of the source */
-    const ecs_table_record_t *tgt_tr = flecs_component_get_table(cr, tgt_table);
+    const ecs_table_record_t *tgt_tr = elem->tr->hdr.table == tgt_table
+        ? elem->tr : flecs_component_get_table(cr, tgt_table);
     if (!tgt_tr) {
         return;
     }
@@ -12817,23 +12812,21 @@ static void flecs_emit_forward_id(
     }
 
     /* Emit OnSet events for newly inherited components */
-    if (storage_i != -1) {
-        if (ider_onset_count) {
-            it->event = EcsOnSet;
+    if (storage_i != -1 && ider_onset_count) {
+        ecs_assert(er_onset != NULL, ECS_INTERNAL_ERROR, NULL);
+        it->event = er_onset->event;
 
-            for (ider_onset_i = 0; ider_onset_i < ider_onset_count; ider_onset_i ++) {
-                ecs_event_id_record_t *ider = iders_onset[ider_onset_i];
-                flecs_observers_invoke(world, &ider->up, it, table, trav);
+        for (ider_onset_i = 0; ider_onset_i < ider_onset_count; ider_onset_i ++) {
+            ecs_event_id_record_t *ider = iders_onset[ider_onset_i];
+            flecs_observers_invoke(world, &ider->up, it, table, trav);
 
-                /* Owned takes precedence */
-                if (!owned) {
-                    flecs_observers_invoke(
-                        world, &ider->self_up, it, table, trav);
-                }
+            /* Owned takes precedence */
+            if (!owned) {
+                flecs_observers_invoke(world, &ider->self_up, it, table, trav);
             }
-
-            it->event = event;
         }
+
+        it->event = event;
     }
 
     it->sources[0] = old_src;
@@ -12928,7 +12921,7 @@ const ecs_vec_t* flecs_reachable_cache_get(
     return &rc->ids;
 }
 
-static void flecs_emit_forward(
+static FLECS_NOINLINE void flecs_emit_forward(
     ecs_world_t *world,
     const ecs_event_record_t *er,
     const ecs_event_record_t *er_onset,
@@ -12946,9 +12939,17 @@ static void flecs_emit_forward(
     ecs_reachable_elem_t *elems = ecs_vec_first_t(&rc->ids,
         ecs_reachable_elem_t);
     int32_t i, count = ecs_vec_count(&rc->ids);
+    uint64_t last_observer_id = world->observable.last_observer_id;
+    uint64_t f = flecs_event_ids_filter(er) | flecs_event_ids_filter(er_onset);
     for (i = 0; i < count; i ++) {
-        flecs_emit_forward_id(
-            world, er, er_onset, it, table, &elems[i], trav);
+        ecs_id_t id = elems[i].id;
+        if (ECS_IS_PAIR(id) || (f & (1llu << (id % 64)))) {
+            flecs_emit_forward_id(
+                world, er, er_onset, it, table, &elems[i], trav);
+            if (last_observer_id != world->observable.last_observer_id) {
+                f = UINT64_MAX;
+            }
+        }
     }
 
     /* Propagate events for new reachable ids downwards */
