@@ -218,6 +218,13 @@ void flecs_component_update_childof_depth(
     ecs_entity_t tgt,
     const ecs_record_t *tgt_record);
 
+/* Update cached depth for the children of entities at the provided depth. */
+void flecs_entities_update_childof_depth(
+    ecs_world_t *world,
+    const ecs_entity_t *entities,
+    int32_t count,
+    int32_t depth);
+
 void flecs_component_update_childof_w_depth(
     ecs_world_t *world,
     ecs_component_record_t *cr,

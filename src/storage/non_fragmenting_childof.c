@@ -273,28 +273,6 @@ void flecs_non_fragmenting_childof_move(
     }
 }
 
-static void flecs_non_fragmenting_childof_update_depth(
-    ecs_world_t *world,
-    const ecs_table_t *table,
-    int32_t row,
-    int32_t count,
-    int32_t depth)
-{
-    if (!ecs_table_has_traversable(table)) {
-        return;
-    }
-
-    const ecs_entity_t *entities = ecs_table_entities(table);
-    int32_t i = row, end = row + count;
-    for (; i < end; i ++) {
-        ecs_component_record_t *cr = flecs_components_get(
-            world, ecs_childof(entities[i]));
-        if (cr) {
-            flecs_component_update_childof_w_depth(world, cr, depth);
-        }
-    }
-}
-
 void flecs_non_fragmenting_childof_reparent(
     ecs_world_t *world,
     const ecs_table_t *dst,
@@ -308,9 +286,9 @@ void flecs_non_fragmenting_childof_reparent(
 
     int32_t dst_depth = flecs_table_get_childof_pr(world, dst)->depth;
     int32_t src_depth = flecs_table_get_childof_pr(world, src)->depth;
-    if (dst_depth != src_depth) {
-        flecs_non_fragmenting_childof_update_depth(
-            world, dst, row, count, dst_depth + 1);
+    if (dst_depth != src_depth && ecs_table_has_traversable(dst)) {
+        flecs_entities_update_childof_depth(
+            world, &ecs_table_entities(dst)[row], count, dst_depth);
     }
 }
 
@@ -320,7 +298,10 @@ void flecs_non_fragmenting_childof_unparent(
     int32_t row,
     int32_t count)
 {
-    flecs_non_fragmenting_childof_update_depth(world, src, row, count, 1);
+    if (ecs_table_has_traversable(src)) {
+        flecs_entities_update_childof_depth(
+            world, &ecs_table_entities(src)[row], count, 0);
+    }
 }
 
 void flecs_bootstrap_parent_component(
