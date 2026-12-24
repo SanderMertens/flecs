@@ -47,7 +47,8 @@ ecs_script_future_t* flecs_script_future_launch(
     ecs_entity_t type,
     ecs_entity_t entity,
     int32_t argc,
-    const ecs_value_t *argv);
+    const ecs_value_t *argv,
+    bool is_local);
 
 void flecs_script_await_launch(
     ecs_world_t *world,
