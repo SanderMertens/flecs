@@ -1240,7 +1240,7 @@ static int flecs_script_dep_node_impl(
         if (node->kind == EcsAstComponent) {
             if (n->is_partial) {
                 flecs_script_dep_component_partial(ctx, node, &n->id);
-                n->component_slot = -1;
+                n->component_slot = ~ctx->slots.component_count;
                 break;
             }
 

@@ -1503,28 +1503,25 @@ static bool flecs_script_component_released(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t src,
     ecs_id_t component,
-    int32_t first)
+    int32_t end)
 {
-    const ecs_script_component_slot_t *slots = ecs_vec_first(
-        &v->state->component_slots);
-    int32_t i, count = ecs_vec_count(&v->state->component_slots);
-    bool released = first != 0;
-    for (i = first; i < count; i ++) {
-        const ecs_script_component_slot_t *slot = &slots[i];
-        if (slot->component != component ||
-            flecs_script_state_component_src(v->world, v->state, slot) != src)
-        {
-            continue;
+    const ecs_vec_t *slots = &v->state->component_slots;
+    int32_t i, r, range[] = {0, end, ecs_vec_count(slots)};
+    bool found = false, active = false;
+    for (r = 0; r < 2; r ++) {
+        for (i = range[r + 1] - 1; !active && i >= range[r]; i --) {
+            const ecs_script_component_slot_t *slot = ecs_vec_get_t(
+                slots, ecs_script_component_slot_t, i);
+            if (slot->component == component && src ==
+                flecs_script_state_component_src(v->world, v->state, slot))
+            {
+                active = flecs_script_scope_visited(v, slot->scope_slot);
+                found = true;
+            }
         }
-
-        if (flecs_script_scope_visited(v, slot->scope_slot)) {
-            return false;
-        }
-
-        released = true;
     }
 
-    return released;
+    return found && !active;
 }
 
 int flecs_script_eval_partial_check(
@@ -1535,7 +1532,8 @@ int flecs_script_eval_partial_check(
 {
     ecs_entity_t src = flecs_script_get_src(v->world, v->entity->eval, id);
     if (!ecs_has_id(v->world, src, id) ||
-        (check_released && flecs_script_component_released(v, src, id, 0)))
+        (check_released && flecs_script_component_released(
+            v, src, id, ~node->component_slot)))
     {
         flecs_script_eval_error(v, node,
             "cannot assign to '%s': entity does not have component",
@@ -1646,7 +1644,7 @@ static int flecs_script_eval_component(
     }
 
     if (node->is_partial &&
-        flecs_script_eval_partial_check(v, node, node->id.eval, true))
+        flecs_script_eval_partial_check(v, node, node->id.eval, v->visit > 1))
     {
         return -1;
     }
@@ -3742,7 +3740,7 @@ static void flecs_script_cleanup_slots(
             flecs_script_component_key(src, slot->component));
         if (src && ecs_is_alive(v->world, src) &&
             (!first || flecs_script_component_released(
-                v, src, slot->component, (int32_t)*first)))
+                v, src, slot->component, (int32_t)*first + 1)))
         {
             ecs_remove_id(v->world, src, slot->component);
         }
