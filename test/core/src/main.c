@@ -3269,6 +3269,7 @@ void Prefab_child_w_auto_override_dont_fragment(void);
 void Prefab_parent_child_w_auto_override_dont_fragment(void);
 void Prefab_delete_instance_in_on_add_observer_for_child(void);
 void Prefab_add_inheritable_component_w_base_w_derived_tag(void);
+void Prefab_auto_override_dont_fragment_prefab_variant(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -16928,6 +16929,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "add_inheritable_component_w_base_w_derived_tag",
         Prefab_add_inheritable_component_w_base_w_derived_tag
+    },
+    {
+        "auto_override_dont_fragment_prefab_variant",
+        Prefab_auto_override_dont_fragment_prefab_variant
     }
 };
 
@@ -20436,7 +20441,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        238,
+        239,
         Prefab_testcases
     },
     {
