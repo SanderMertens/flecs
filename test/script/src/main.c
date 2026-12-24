@@ -1809,6 +1809,7 @@ void Template_template_w_child_component_w_undefined_identifier(void);
 void Template_template_w_anonymous_child_component_w_undefined_identifier(void);
 void Template_clear_script_w_template_w_on_remove_observer(void);
 void Template_clear_script_w_template_w_on_remove_observer_added_after(void);
+void Template_delete_instance_in_observer_while_updating(void);
 void Template_prop_after_const(void);
 void Template_const_from_prop(void);
 void Template_redefine_nested_template_w_prefab(void);
@@ -12669,6 +12670,10 @@ bake_test_case Template_testcases[] = {
     {
         "clear_script_w_template_w_on_remove_observer_added_after",
         Template_clear_script_w_template_w_on_remove_observer_added_after
+    },
+    {
+        "delete_instance_in_observer_while_updating",
+        Template_delete_instance_in_observer_while_updating
     },
     {
         "prop_after_const",
@@ -27536,7 +27541,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        247,
+        248,
         Template_testcases,
         1,
         Template_params

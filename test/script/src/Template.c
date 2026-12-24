@@ -3355,6 +3355,58 @@ void Template_clear_script_w_template_w_on_remove_observer_added_after(void) {
     ecs_fini(world);
 }
 
+static void Template_delete_instance(ecs_iter_t *it) {
+    ecs_entity_t *instance = it->ctx;
+    if (*instance) {
+        ecs_delete(it->stage, *instance);
+        *instance = 0;
+    }
+}
+
+void Template_delete_instance_in_observer_while_updating(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  prop x: f32 = 0"
+        LINE "  for i in 0..10 { \"c{i}\" { Position: {x, i} } }"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_entity_t ctx = e;
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Template_delete_instance,
+        .ctx = &ctx
+    });
+
+    ecs_set_id(world, e, t, sizeof(float), &(float){ 10 });
+
+    test_assert(!ecs_is_alive(world, e));
+    test_int(ecs_count(world, Position), 0);
+
+    ecs_fini(world);
+}
+
 void Template_prop_after_const(void) {
     ecs_world_t *world = ecs_init();
 
