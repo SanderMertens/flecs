@@ -2355,7 +2355,8 @@
                 "target_kind_entity_value",
                 "target_kind_exclusive",
                 "add_isa_value_pair",
-                "add_childof_value_pair"
+                "add_childof_value_pair",
+                "get_target_for_id_from_2nd_base_of_target"
             ]
         }, {
            "id": "Trigger",
