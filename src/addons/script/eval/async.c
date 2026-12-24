@@ -1432,13 +1432,16 @@ static void flecs_script_async_block_stop(
 }
 
 void flecs_script_async_blocks_restart(
+    const ecs_world_t *world,
     EcsScriptTemplateRoot *root,
     uint64_t input)
 {
     for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); ) {
         ecs_script_async_block_t *block = ecs_vec_get_t(
             &root->async_blocks, ecs_script_async_block_t, i);
-        if (block->restart_input & input) {
+        if ((block->restart_input & input) ||
+            !ecs_is_alive(world, block->entity))
+        {
             flecs_script_async_block_stop(root, i);
         } else {
             i ++;
@@ -1455,9 +1458,7 @@ void flecs_script_async_cleanup(
     for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); ) {
         ecs_script_async_block_t block = ecs_vec_get_t(
             &root->async_blocks, ecs_script_async_block_t, i)[0];
-        if (ecs_is_alive(v->world, block.entity) &&
-            flecs_script_scope_visited(v, block.scope_slot))
-        {
+        if (flecs_script_scope_visited(v, block.scope_slot)) {
             i ++;
             continue;
         }

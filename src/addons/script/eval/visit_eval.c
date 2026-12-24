@@ -1641,7 +1641,8 @@ static int flecs_script_eval_component(
     }
 
     if (node->is_partial &&
-        flecs_script_eval_partial_check(v, node, node->id.eval, v->visit > 1))
+        flecs_script_eval_partial_check(v, node, node->id.eval,
+            v->dirty && v->visit > 1))
     {
         return -1;
     }
@@ -1832,8 +1833,6 @@ int flecs_script_eval_with_enter(
         ECS_INTERNAL_ERROR, NULL);
     v->base.nodes[v->base.depth ++] = (ecs_script_node_t*)node->expressions;
     for (i = 0; i < count; i ++) {
-        v->base.prev = i ? nodes[i - 1] : NULL;
-        v->base.next = i + 1 < count ? nodes[i + 1] : NULL;
         ecs_assert(v->base.depth < ECS_SCRIPT_VISIT_MAX_DEPTH,
             ECS_INTERNAL_ERROR, NULL);
         v->base.nodes[v->base.depth ++] = nodes[i];
@@ -3081,6 +3080,22 @@ static void flecs_script_mark_node(
     flecs_script_state_mark(v->state, region, v->visit);
 }
 
+void flecs_script_set_dirty(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node)
+{
+    if (!v->dirty && node->region) {
+        const ecs_script_region_t *region = ecs_vec_get_t(
+            &v->base.script->regions, ecs_script_region_t, node->region - 1);
+        flecs_script_state_mark(v->state, &(ecs_script_region_t){
+            .scope_count = region->scope_first,
+            .for_count = region->for_first
+        }, v->visit);
+    }
+
+    v->dirty = true;
+}
+
 bool flecs_script_revisit(
     const ecs_script_eval_visitor_t *v,
     const ecs_script_node_t *node)
@@ -3175,36 +3190,29 @@ static int flecs_script_step_scope(
         }
 #endif
         ecs_script_node_t *stmt = nodes[frame->pc];
-        v->base.prev = frame->pc ? nodes[frame->pc - 1] : NULL;
-        v->base.next = (frame->pc + 1) < count ? nodes[frame->pc + 1] : NULL;
-
         if (!flecs_script_stmt_run(v, stmt)) {
             ecs_script_computed_t *slot = stmt->kind == EcsAstConst
                 ? flecs_script_computed_get(v, (ecs_script_var_node_t*)stmt)
                 : NULL;
             if (!slot || slot->valid) {
-                if (slot) {
-                    if (flecs_script_eval_const_cached(
-                        v, (ecs_script_var_node_t*)stmt))
-                    {
-                        return -1;
-                    }
+                if (slot && flecs_script_eval_const_cached(
+                    v, (ecs_script_var_node_t*)stmt))
+                {
+                    return -1;
                 }
 
-                flecs_script_mark_node(v, stmt);
+                if (v->dirty) {
+                    flecs_script_mark_node(v, stmt);
+                }
+
                 frame->pc ++;
                 continue;
             }
         }
 
-        if (stmt->kind == EcsAstContinue) {
+        if (stmt->kind == EcsAstContinue || stmt->kind == EcsAstBreak) {
             v->base.nodes[v->base.depth] = stmt;
-            return 2;
-        }
-
-        if (stmt->kind == EcsAstBreak) {
-            v->base.nodes[v->base.depth] = stmt;
-            return 3;
+            return stmt->kind == EcsAstContinue ? 2 : 3;
         }
 
         if (stmt->kind == EcsAstScope) {
@@ -3313,6 +3321,7 @@ static int flecs_script_control_enter(
             flecs_script_for_cond(v, &node->node, &cond, true);
         }
 
+        flecs_script_set_dirty(v, &node->node);
         v->force = flecs_script_eval_force(
             v, &node->node, frame->state.if_.force);
         scope = cond ? node->if_true : node->if_false;
@@ -3482,31 +3491,20 @@ static flecs_script_run_status_t flecs_script_runner_exec(
             break;
         }
 
-        if (res == -1) {
-            if (!flecs_script_runner_unwind(r)) {
-                return FlecsScriptRunError;
-            }
+        if (res >= 2 && !flecs_script_runner_continue(r)) {
+            flecs_script_eval_error(&r->v, frame->node,
+                "%s is only allowed inside a loop",
+                res == 2 ? "continue" : "break");
+            res = -1;
+        } else if (res == 3) {
+            flecs_script_frame_leave(r,
+                flecs_script_frame_at(r, r->frame_count - 1));
+        }
+
+        if (res == -1 && !flecs_script_runner_unwind(r)) {
+            return FlecsScriptRunError;
         } else if (res == 1) {
             return FlecsScriptRunSuspended;
-        } else if (res == 2) {
-            if (!flecs_script_runner_continue(r)) {
-                flecs_script_eval_error(&r->v, frame->node,
-                    "continue is only allowed inside a loop");
-                if (!flecs_script_runner_unwind(r)) {
-                    return FlecsScriptRunError;
-                }
-            }
-        } else if (res == 3) {
-            if (flecs_script_runner_continue(r)) {
-                flecs_script_frame_leave(r,
-                    flecs_script_frame_at(r, r->frame_count - 1));
-            } else {
-                flecs_script_eval_error(&r->v, frame->node,
-                    "break is only allowed inside a loop");
-                if (!flecs_script_runner_unwind(r)) {
-                    return FlecsScriptRunError;
-                }
-            }
         }
     }
 
@@ -3583,6 +3581,7 @@ int flecs_script_eval_entity(
 
     ecs_assert(runner.frame_count == 0, ECS_INTERNAL_ERROR, NULL);
     if (v) {
+        v->dirty = runner.v.dirty;
         flecs_script_runner_frames_fini(&runner);
     } else {
         if (vars) {
@@ -3624,8 +3623,6 @@ void flecs_script_eval_visit_init(
     /* The node stack is not zeroed: it is large, and nodes are always written
      * before they are read. */
     v->base.script = ECS_CONST_CAST(ecs_script_impl_t*, script);
-    v->base.prev = NULL;
-    v->base.next = NULL;
     v->base.depth = 0;
     ecs_os_memset(&v->world, 0, ECS_SIZEOF(ecs_script_eval_visitor_t) - 
         (ecs_size_t)offsetof(ecs_script_eval_visitor_t, world));
@@ -3671,6 +3668,7 @@ void flecs_script_eval_begin(
     v->scope_slot = -1;
     v->for_slot = -1;
     v->force = input == UINT64_MAX;
+    v->dirty = v->force;
 }
 
 static bool flecs_script_slot_visited(
@@ -3782,26 +3780,26 @@ void flecs_script_eval_cleanup(
     ecs_script_eval_visitor_t *v,
     bool dirty)
 {
-    if (dirty || v->input == UINT64_MAX) {
-        flecs_script_cleanup_slots(v);
+    if (!dirty && v->input != UINT64_MAX) {
+        return;
     }
 
+    flecs_script_cleanup_slots(v);
+
 #ifdef FLECS_SCRIPT_ASYNC
-    if (dirty && v->template_instance) {
+    if (v->template_instance) {
         flecs_script_async_cleanup(v);
     }
 #endif
 
-    {
-        ecs_script_for_slot_t *slots = ecs_vec_first(&v->state->for_slots);
-        int32_t i, count = ecs_vec_count(&v->state->for_slots);
-        for (i = 0; i < count; i ++) {
-            ecs_script_for_slot_t *slot = &slots[i];
-            if (!flecs_script_scope_visited(v, slot->scope_slot)) {
-                flecs_script_for_slot_clear(v->world, slot);
-            } else {
-                flecs_script_for_slot_purge(v->world, slot, v->visit);
-            }
+    ecs_script_for_slot_t *slots = ecs_vec_first(&v->state->for_slots);
+    int32_t i, count = ecs_vec_count(&v->state->for_slots);
+    for (i = 0; i < count; i ++) {
+        ecs_script_for_slot_t *slot = &slots[i];
+        if (!flecs_script_scope_visited(v, slot->scope_slot)) {
+            flecs_script_for_slot_clear(v->world, slot);
+        } else {
+            flecs_script_for_slot_purge(v->world, slot, v->visit);
         }
     }
 }
@@ -3840,7 +3838,7 @@ static int flecs_script_eval_body(
         return -1;
     }
 
-    flecs_script_eval_cleanup(&runner->v, true);
+    flecs_script_eval_cleanup(&runner->v, runner->v.dirty);
     return 0;
 }
 

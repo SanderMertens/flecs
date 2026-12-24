@@ -108,6 +108,7 @@ typedef struct EcsScriptTemplateRoot {
 /* Stop async blocks that depend on the changed input. Their async statements
  * are evaluated again as part of the template update, which restarts them. */
 void flecs_script_async_blocks_restart(
+    const ecs_world_t *world,
     EcsScriptTemplateRoot *root,
     uint64_t input);
 #endif

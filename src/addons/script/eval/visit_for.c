@@ -509,6 +509,7 @@ int flecs_script_step_for(
     flecs_script_for_state_t *state = &frame->state.for_;
 
     if (frame->pc == 0) {
+        flecs_script_set_dirty(v, &node->node);
         if (flecs_script_for_enter(v, node, state)) {
             return -1;
         }

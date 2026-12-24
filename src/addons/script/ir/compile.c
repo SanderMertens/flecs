@@ -1273,17 +1273,10 @@ static void flecs_irc_compile_scope(
 
         if (block != -1) {
             const ecs_script_ir_op_t *stmt_op = flecs_irc_op(c, stmt);
-            bool always = stmt_op->flags & (EcsIrStmtAlways | EcsIrStmtCached);
-            if (stmt_op->c != -1) {
-                const ecs_script_region_t *region = ecs_vec_get_t(
-                    &c->script->regions, ecs_script_region_t, stmt_op->c);
-                always |= region->for_count != 0;
-            }
-
             ecs_script_ir_op_t *block_op = flecs_irc_op(c, block);
             block_op->imm.u64 |= stmts[i]->input;
             block_op->c ++;
-            if (always) {
+            if (stmt_op->flags & (EcsIrStmtAlways | EcsIrStmtCached)) {
                 block_op->flags |= EcsIrStmtAlways;
             }
         }
