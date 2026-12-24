@@ -2884,6 +2884,8 @@ void Observer_on_add_new_table_after_delete_wildcard_event_observer(void);
 void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void);
 void Observer_on_add_observer_delete_entity_during_set(void);
 void Observer_field_is_writeonly_1_component(void);
+void Observer_or_w_childof_0_as_last_term(void);
+void Observer_or_w_childof_0_as_first_term(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15428,6 +15430,14 @@ bake_test_case Observer_testcases[] = {
     {
         "field_is_writeonly_1_component",
         Observer_field_is_writeonly_1_component
+    },
+    {
+        "or_w_childof_0_as_last_term",
+        Observer_or_w_childof_0_as_last_term
+    },
+    {
+        "or_w_childof_0_as_first_term",
+        Observer_or_w_childof_0_as_first_term
     }
 };
 
@@ -20404,7 +20414,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        461,
+        463,
         Observer_testcases
     },
     {
