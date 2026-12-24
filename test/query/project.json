@@ -2776,7 +2776,8 @@
                 "this_written_not_wildcard_exclusive_after_remove_last_pair",
                 "this_written_or_w_dont_fragment_after_table_component",
                 "this_written_any_entity_w_2_targets",
-                "this_written_not_wildcard_rel_other_entity_has_pair"
+                "this_written_not_wildcard_rel_other_entity_has_pair",
+                "this_written_wildcard_inherited_entity_owns_other_pair"
             ]
         }, {
             "id": "NonFragmentingChildOf",
