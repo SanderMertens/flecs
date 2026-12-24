@@ -1971,6 +1971,7 @@
                 "typed_prop_w_trailing_comment",
                 "redefine_w_ref_observer",
                 "redefine_w_ref_observer_add_remove_instance",
+                "for_removed_component_is_reapplied",
                 "redefine_w_conditional_existing_instance",
                 "manual_derived_base_ref_change",
                 "manual_base_derived_base_ref_change",

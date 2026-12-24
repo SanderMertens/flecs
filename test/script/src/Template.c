@@ -10203,6 +10203,48 @@ void Template_redefine_w_ref_observer_add_remove_instance(void) {
     ecs_fini(world);
 }
 
+void Template_for_removed_component_is_reapplied(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {{ "value", ecs_id(ecs_string_t) }}
+    });
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  prop x: i32 = 0"
+        LINE "  for i in 0..1 {"
+        LINE "    \"c{i}\" {"
+        LINE "      Text: {\"hello\"}"
+        LINE "      \"child_{x}\" {}"
+        LINE "    }"
+        LINE "  }"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t c = ecs_lookup(world, "e.c0");
+    test_assert(c != 0);
+    test_assert(ecs_has_id(world, c, text));
+
+    ecs_remove_id(world, c, text);
+    ecs_set_id(world, e, t, sizeof(int32_t), &(int32_t){ 1 });
+    test_assert(ecs_lookup(world, "e.c0.child_1") != 0);
+
+    char *const *value = ecs_get_id(world, c, text);
+    test_assert(value != NULL);
+    test_str(*value, "hello");
+
+    ecs_fini(world);
+}
+
 void Template_redefine_w_conditional_existing_instance(void) {
     ecs_world_t *world = ecs_init();
 
