@@ -266,7 +266,8 @@ int flecs_script_for_declare_vars(
     int32_t i;
     for (i = 0; i < node->loop_var_count; i ++) {
         const char *name = node->loop_vars[i];
-        ecs_script_var_t *var = ecs_script_vars_declare(v->vars, name);
+        ecs_script_var_t *var = ecs_script_vars_declare(
+            v->vars, v->type_visitor ? name : NULL);
         if (!var) {
             flecs_script_eval_error(v, node,
                 "duplicate loop variable '%s'", name);

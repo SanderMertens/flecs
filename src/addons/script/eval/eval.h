@@ -86,8 +86,7 @@ void flecs_script_user_function_bind(
     ecs_script_eval_visitor_t *v,
     const ecs_script_user_function_t *uf,
     int32_t argc,
-    const ecs_value_t *argv,
-    bool named);
+    const ecs_value_t *argv);
 
 void flecs_script_user_function_callback(
     const ecs_function_ctx_t *ctx,

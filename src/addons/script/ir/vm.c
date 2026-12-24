@@ -2749,7 +2749,7 @@ void flecs_script_ir_call_function(
     ecs_script_ir_vm_t *vm = flecs_ir_vm_acquire(desc.runtime, ir);
     flecs_script_eval_visit_init(impl, &vm->v, &desc);
     ecs_script_eval_visitor_t *v = &vm->v;
-    flecs_script_user_function_bind(v, uf, argc, argv, false);
+    flecs_script_user_function_bind(v, uf, argc, argv);
 
     vm->result = result;
     if (flecs_script_ir_vm_run(vm, entry) != FlecsScriptRunDone) {
