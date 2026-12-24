@@ -55428,12 +55428,10 @@ static int flecs_json_serialize_component_value(
         flecs_json_object_push(buf);
     }
 
-    bool has_reflection;
     const EcsTypeSerializer *type_ser;
     ecs_strbuf_list_next(buf);
     if (value_ctx) {
-        has_reflection = flecs_json_serialize_get_value_ctx(
-            world, id, value_ctx);
+        flecs_json_serialize_get_value_ctx(world, id, value_ctx);
         if (!value_ctx->id_label) {
             ecs_strbuf_t label = ECS_STRBUF_INIT;
             flecs_json_id_member(&label, world, id,
@@ -55445,20 +55443,14 @@ static int flecs_json_serialize_component_value(
     } else {
         flecs_json_id_member(buf, world, id,
             desc ? desc->serialize_full_paths : true);
-        type_ser = NULL;
-        if (!desc || desc->serialize_values) {
-            ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-            type_ser = ecs_get(world, ti->component, EcsTypeSerializer);
-        }
-
-        has_reflection = type_ser != NULL;
+        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+        type_ser = ecs_get(world, ti->component, EcsTypeSerializer);
     }
 
     ecs_strbuf_appendch(buf, ':');
     component_count[0] ++;
 
-    if (has_reflection && (!desc || desc->serialize_values)) {
-        ecs_assert(type_ser != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (type_ser && (!desc || desc->serialize_values)) {
         if (flecs_json_ser_type(
             world, &type_ser->ops, ptr, buf) != 0)
         {
@@ -55655,8 +55647,8 @@ int flecs_json_serialize_iter_result_table(
 
         int32_t component_count = 0;
         if (flecs_json_serialize_table_components(
-            world, table, NULL, e, buf, ser_ctx, &values_ctx, desc, i,
-            &component_count))
+            world, table, NULL, e, buf, ser_ctx, count > 1 ? &values_ctx : NULL,
+            desc, i, &component_count))
         {
             result = -1;
             break;
