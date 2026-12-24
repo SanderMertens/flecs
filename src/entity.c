@@ -290,17 +290,9 @@ const ecs_entity_t* flecs_bulk_new(
 
     int32_t row = flecs_table_appendn(world, table, count, entities);
 
-    ecs_type_t type = table->type;
-    if (!type.count && !component_data) {
+    if (!table->type.count && !component_data) {
         flecs_commands_end(world, world->stages[0]);
         return entities;        
-    }
-
-    ecs_type_t component_array = { 0 };
-    if (!component_ids) {
-        component_ids = &component_array;
-        component_array.array = type.array;
-        component_array.count = type.count;
     }
 
     flecs_actions_move_add(world, table, NULL, row, count, diff,
@@ -1467,7 +1459,9 @@ ecs_entity_t ecs_clone(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (!dst) {
+    if (!dst && (deferred || (world->flags & EcsWorldReadonly) ||
+        flecs_lifecycle_observers_exist(world, EcsOnAdd)))
+    {
         dst = ecs_new(world);
     }
 
@@ -1488,31 +1482,35 @@ ecs_entity_t ecs_clone(
             ecs_pair_t(EcsIdentifier, EcsSymbol));
     }
 
-    ecs_type_t dst_type = dst_table->type;
-    ecs_flags32_t added_flags = dst_table->flags & EcsTableAddEdgeFlags;
-    if (dst_table->flags & EcsTableHasChildOf) {
-        added_flags |= EcsTableEdgeReparent;
+    ecs_flags32_t flags = dst_table->flags;
+    if (!dst) {
+        bool direct = dst_table->type.count && !(flags & (EcsTableHasOnAdd|
+            EcsTableHasSparse|EcsTableIsComplex|EcsTableHasIsA|
+            EcsTableHasChildOf|EcsTableIsDisabled));
+        dst = direct
+            ? ecs_new_w_table(world, dst_table) : ecs_new(world);
     }
 
-    ecs_table_diff_t diff = {
-        .added = dst_type,
-        .added_flags = added_flags
-    };
-
     ecs_record_t *dst_r = flecs_entities_get(world, dst);
-
     if (dst_table != dst_r->table) {
+        ecs_table_diff_t diff = {
+            .added = dst_table->type,
+            .added_flags = (flags & EcsTableAddEdgeFlags) |
+                ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
+        };
+
         flecs_move_entity(world, dst, dst_r, dst_table, &diff, 0, 0);
     }
 
     if (copy_value) {
         int32_t row = ECS_RECORD_TO_ROW(dst_r->row);
-        int32_t i, count = dst_table->column_count;
-        for (i = 0; i < count; i ++) {
-            int32_t index = ecs_table_column_to_type_index(dst_table, i);
-            ecs_component_record_t *cr = dst_table->_->records[index].hdr.cr;
-            int32_t src_i = src_table == dst_table ? i :
-                flecs_component_get_table(cr, src_table)->column;
+        int32_t i, src_i = 0, count = dst_table->column_count;
+        for (i = 0; i < count; i ++, src_i ++) {
+            ecs_id_t id = flecs_column_id(dst_table, i);
+            while (flecs_column_id(src_table, src_i) != id) {
+                src_i ++;
+            }
+
             const void *src_ptr = flecs_table_get_component(
                 src_table, src_i, ECS_RECORD_TO_ROW(src_r->row)).ptr;
             flecs_component_ptr_t p = flecs_table_get_component(
@@ -1523,15 +1521,17 @@ ecs_entity_t ecs_clone(
             flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
             ECS_TABLE_UNLOCK(world, dst_table);
 
-            flecs_notify_on_set_w_cr(world, dst_table, row, cr->id, cr, true,
-                p.ptr);
+            if (id >= FLECS_HI_COMPONENT_ID || world->non_trivial_set[id]) {
+                int32_t index = ecs_table_column_to_type_index(dst_table, i);
+                flecs_notify_on_set_w_cr(world, dst_table, row, id,
+                    dst_table->_->records[index].hdr.cr, true, p.ptr);
+            }
         }
 
         if (dst_table->flags & EcsTableHasSparse) {
             count = dst_table->type.count;
             for (i = 0; i < count; i ++) {
-                const ecs_table_record_t *tr = &dst_table->_->records[i];
-                ecs_component_record_t *cr = tr->hdr.cr;
+                ecs_component_record_t *cr = dst_table->_->records[i].hdr.cr;
                 if (cr->sparse) {
                     void *src_ptr = flecs_component_sparse_get(
                         world, cr, src_table, src);
