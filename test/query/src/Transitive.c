@@ -5627,3 +5627,42 @@ void Transitive_unknown_src_tgt_wildcard_first_or(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Transitive_isa_wildcard_2_bases(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t base_1 = ecs_new(world);
+    ecs_entity_t base_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, base_1);
+    ecs_add_pair(world, e, EcsIsA, base_2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(IsA, *)"
+    });
+    test_assert(q != NULL);
+
+    int32_t self_count = 0, base_1_count = 0, base_2_count = 0;
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        ecs_id_t id = ecs_field_id(&it, 0);
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e) {
+                self_count += id == ecs_pair(EcsIsA, e);
+                base_1_count += id == ecs_pair(EcsIsA, base_1);
+                base_2_count += id == ecs_pair(EcsIsA, base_2);
+            }
+        }
+    }
+
+    test_int(1, self_count);
+    test_int(1, base_1_count);
+    test_int(1, base_2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

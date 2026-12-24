@@ -1439,6 +1439,7 @@ void Transitive_this_src_value_pair_w_id(void);
 void Transitive_this_src_tgt_var_skip_value_pair(void);
 void Transitive_written_src_tgt_var_reflexive_no_rel(void);
 void Transitive_unknown_src_tgt_wildcard_first_or(void);
+void Transitive_isa_wildcard_2_bases(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_setup(void);
@@ -8871,6 +8872,10 @@ bake_test_case Transitive_testcases[] = {
     {
         "unknown_src_tgt_wildcard_first_or",
         Transitive_unknown_src_tgt_wildcard_first_or
+    },
+    {
+        "isa_wildcard_2_bases",
+        Transitive_isa_wildcard_2_bases
     }
 };
 
@@ -15982,7 +15987,7 @@ static bake_test_suite suites[] = {
         "Transitive",
         NULL,
         NULL,
-        80,
+        81,
         Transitive_testcases
     },
     {
