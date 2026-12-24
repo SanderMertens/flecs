@@ -29881,21 +29881,17 @@ static void flecs_rest_command_elems_to_json(
     bool *more)
 {
     const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
-    int32_t i, end = count;
+    int32_t end = count;
     if (limit >= 0 && ((int64_t)offset + limit) < count) {
         end = offset + limit;
     }
 
-    ecs_strbuf_appendch(buf, '[');
-    for (i = offset; i < end; i ++) {
-        if (i != offset) {
-            ecs_strbuf_appendlit(buf, ", ");
-        }
-
-        ecs_ptr_to_json_buf(world, elem_type,
-            ECS_ELEM(elems, ti->size, i), buf);
+    if (offset < end) {
+        ecs_array_to_json_buf(world, elem_type,
+            ECS_ELEM(elems, ti->size, offset), end - offset, buf);
+    } else {
+        ecs_strbuf_appendlit(buf, "[]");
     }
-    ecs_strbuf_appendch(buf, ']');
 
     *more = end < count;
 }
