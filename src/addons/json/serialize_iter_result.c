@@ -115,11 +115,9 @@ static int flecs_json_serialize_refs_cr(
     ecs_strbuf_t *buf,
     ecs_component_record_t *cr)
 {
-    char *id_str = ecs_id_str(world, ecs_pair_first(world, cr->id));
-
-    flecs_json_member(buf, id_str);
-    ecs_os_free(id_str);
-
+    flecs_json_next(buf);
+    flecs_json_id_str(buf, world, ecs_pair_first(world, cr->id));
+    ecs_strbuf_appendch(buf, ':');
     flecs_json_array_push(buf);
 
     ecs_table_cache_iter_t it;

@@ -161,6 +161,11 @@ void flecs_json_path_or_label(
     ecs_entity_t e,
     bool path);
 
+void flecs_json_id_str(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id);
+
 void flecs_json_id(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
