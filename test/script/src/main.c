@@ -1716,6 +1716,8 @@ void Function_export_const_from_call(void);
 void Function_call_component_wo_callback(void);
 void Function_fn_param_non_copyable_type(void);
 void Function_fn_param_type_not_a_type(void);
+void Function_return_out_of_range_int_same_result_w_ir(void);
+void Function_assign_out_of_range_int_same_result_w_ir(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -12302,6 +12304,14 @@ bake_test_case Function_testcases[] = {
     {
         "fn_param_type_not_a_type",
         Function_fn_param_type_not_a_type
+    },
+    {
+        "return_out_of_range_int_same_result_w_ir",
+        Function_return_out_of_range_int_same_result_w_ir
+    },
+    {
+        "assign_out_of_range_int_same_result_w_ir",
+        Function_assign_out_of_range_int_same_result_w_ir
     }
 };
 
@@ -27507,7 +27517,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        145,
+        147,
         Function_testcases,
         1,
         Function_params
