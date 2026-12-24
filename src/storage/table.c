@@ -413,23 +413,13 @@ static void flecs_table_init_overrides(
     ecs_table_t *table,
     const ecs_table_record_t *tr)
 {
-    if (!table->column_count) {
-        return;
-    }
-
-    ecs_size_t bases_size = ECS_SIZEOF(ecs_table_overrides_t) +
-        (tr->count - 1) * ECS_SIZEOF(ecs_table_override_base_t);
-    ecs_size_t size = bases_size + table->column_count * ECS_SIZEOF(ecs_ref_t);
+    ecs_size_t size = ECS_SIZEOF(ecs_table_overrides_t) +
+        (table->column_count - 1) * ECS_SIZEOF(ecs_ref_t);
     ecs_table_overrides_t *o = flecs_walloc(world, size);
+    o->bases = &table->_->records[tr->index];
     o->count = tr->count;
+    o->generation = -1;
     o->size = size;
-    o->refs = ECS_OFFSET(o, bases_size);
-    ecs_os_memset_n(o->refs, 0, ecs_ref_t, table->column_count);
-    for (int32_t i = 0; i < o->count; i ++) {
-        o->bases[i].cr = table->_->records[tr->index + i].hdr.cr;
-        o->bases[i].generation = -1;
-    }
-
     table->data.overrides = o;
 }
 
@@ -452,36 +442,47 @@ static void flecs_table_update_overrides(
         return;
     }
 
-    int32_t base_index = 0;
-    for (; base_index < o->count; base_index ++) {
-        ecs_table_override_base_t *base = &o->bases[base_index];
-        if (base->generation != base->cr->pair->reachable.generation) {
-            break;
-        }
+    int32_t b, generation = 0;
+    for (b = 0; b < o->count; b ++) {
+        generation += o->bases[b].hdr.cr->pair->reachable.generation;
     }
 
-    if (base_index == o->count) {
+    if (generation == o->generation) {
         return;
-    }
-
-    for (; base_index < o->count; base_index ++) {
-        ecs_table_override_base_t *base = &o->bases[base_index];
-        flecs_reachable_cache_get(world, base->cr);
-        base->generation = base->cr->pair->reachable.generation;
     }
 
     int16_t *map = &table->column_map[table->type.count];
     int32_t i, count = table->column_count;
-    for (i = 0; i < count; i ++) {
-        ecs_id_t id = table->type.array[map[i]];
-        ecs_entity_t base = 0;
+    o->generation = generation;
+    ecs_os_memset_n(o->refs, 0, ecs_ref_t, count);
 
-        if (ecs_search_relation(
-            world, table, 0, id, EcsIsA, EcsUp, &base, NULL, NULL) != -1) 
-        {
-            o->refs[i] = ecs_ref_init_id(world, base, id);
-        } else {
-            ecs_os_zeromem(&o->refs[i]);
+    for (b = 0; b < o->count; b ++) {
+        ecs_component_record_t *base_cr = o->bases[b].hdr.cr;
+        flecs_reachable_cache_get(world, base_cr);
+
+        ecs_entity_t src, base = flecs_entities_get_alive(
+            world, ECS_PAIR_SECOND(base_cr->id));
+        ecs_record_t *r = base ? flecs_entities_get(world, base) : NULL;
+        if (!r || !r->table) {
+            continue;
+        }
+
+        for (i = 0; i < count; i ++) {
+            ecs_component_record_t *cr = table->_->records[map[i]].hdr.cr;
+            if (o->refs[i].entity || (cr->flags & EcsIdOnInstantiateDontInherit)) {
+                continue;
+            }
+
+            const ecs_table_record_t *tr = flecs_component_get_table(cr, r->table);
+            if (tr && tr->column != -1) {
+                o->refs[i] = ecs_ref_from_ptr(world, base, cr->id,
+                    flecs_table_get_component(r->table, tr->column,
+                        ECS_RECORD_TO_ROW(r->row)).ptr);
+            } else if (ecs_search_relation_for_entity(world, base, cr->id,
+                ecs_isa(EcsWildcard), true, cr, &src, NULL, NULL) != -1)
+            {
+                o->refs[i] = ecs_ref_init_id(world, src, cr->id);
+            }
         }
     }
 }
@@ -868,8 +869,8 @@ void flecs_table_init(
         }
     }
 
-    /* If table has IsA pairs, create overrides cache */
-    if (isa_tr) {
+    /* If table has IsA pairs and components, create overrides cache */
+    if (isa_tr && column_count) {
         flecs_table_init_overrides(world, table, isa_tr);
     }
 
