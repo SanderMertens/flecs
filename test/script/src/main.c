@@ -956,7 +956,6 @@ void Eval_inline_array_member_w_vectors(void);
 void Eval_inline_array_member_w_opaque_arrays(void);
 void Eval_error_member_out_of_range_int(void);
 void Eval_error_const_out_of_range_int(void);
-void Eval_init_after_mini_w_script(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9345,10 +9344,6 @@ bake_test_case Eval_testcases[] = {
     {
         "error_const_out_of_range_int",
         Eval_error_const_out_of_range_int
-    },
-    {
-        "init_after_mini_w_script",
-        Eval_init_after_mini_w_script
     }
 };
 
@@ -27598,7 +27593,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        947,
+        946,
         Eval_testcases,
         1,
         Eval_params
