@@ -103575,9 +103575,6 @@ int flecs_script_eval_run(
     }
     int result = flecs_script_eval_body(runner, node);
     v->order = NULL;
-    if (!order.count) {
-        return result;
-    }
 
     ecs_map_iter_t it = ecs_map_iter(&order);
     while (ecs_map_next(&it)) {
@@ -103586,34 +103583,36 @@ int flecs_script_eval_run(
         if (!result && ecs_vec_count(children) > 1 && ecs_is_alive(v->world, parent)) {
             ecs_entities_t current = ecs_get_ordered_children(v->world, parent);
             ecs_entity_t *ids = ecs_vec_first(children);
-            int32_t count = ecs_vec_count(children);
-            ecs_map_t seen;
-            ecs_map_init(&seen, NULL);
-            int32_t n = 0;
-            for (int32_t i = 0; i < count; i ++) {
-                if (ecs_map_get(&seen, ids[i]) || !ecs_is_alive(v->world, ids[i]) ||
-                    ecs_get_parent(v->world, ids[i]) != parent)
-                {
-                    continue;
-                }
-                ecs_map_insert(&seen, ids[i], 1);
-                ids[n ++] = ids[i];
+            int32_t i, j = 0, n = 0, count = ecs_vec_count(children);
+            for (i = 0; i < current.count && n < count; i ++) {
+                n += current.ids[i] == ids[n];
             }
 
-            ecs_entity_t *next = ecs_os_memdup_n(current.ids, ecs_entity_t, current.count);
-            int32_t j = 0;
-            bool changed = false;
-            for (int32_t i = 0; i < current.count; i ++) {
-                if (ecs_map_get(&seen, next[i])) {
-                    changed |= next[i] != ids[j];
-                    next[i] = ids[j ++];
+            if (current.count && n != count) {
+                ecs_map_t seen;
+                ecs_map_init(&seen, NULL);
+                for (i = 0, n = 0; i < count; i ++) {
+                    if (ecs_map_get(&seen, ids[i]) || !ecs_is_alive(v->world, ids[i]) ||
+                        ecs_get_parent(v->world, ids[i]) != parent)
+                    {
+                        continue;
+                    }
+                    ecs_map_insert(&seen, ids[i], 1);
+                    ids[n ++] = ids[i];
                 }
+
+                ecs_entity_t *next = ecs_os_memdup_n(current.ids, ecs_entity_t, current.count);
+                for (i = 0; i < current.count; i ++) {
+                    if (ecs_map_get(&seen, next[i])) {
+                        next[i] = ids[j ++];
+                    }
+                }
+                if (j == n) {
+                    ecs_set_child_order(v->world, parent, next, current.count);
+                }
+                ecs_os_free(next);
+                ecs_map_fini(&seen);
             }
-            if (changed && j == n) {
-                ecs_set_child_order(v->world, parent, next, current.count);
-            }
-            ecs_os_free(next);
-            ecs_map_fini(&seen);
         }
         ecs_vec_fini_t(NULL, children, ecs_entity_t);
         ecs_os_free(children);
