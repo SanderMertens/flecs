@@ -16,45 +16,31 @@ static int flecs_json_typeinfo_ser_primitive(
     ecs_primitive_kind_t kind,
     ecs_strbuf_t *str) 
 {
-    switch(kind) {
-    case EcsBool:
-        flecs_json_string_escape_ctrl(str, "bool");
-        break;
-    case EcsChar:
-    case EcsString:
-        flecs_json_string_escape_ctrl(str, "text");
-        break;
-    case EcsByte:
-        flecs_json_string_escape_ctrl(str, "byte");
-        break;
-    case EcsU8:
-    case EcsU16:
-    case EcsU32:
-    case EcsU64:
-    case EcsI8:
-    case EcsI16:
-    case EcsI32:
-    case EcsI64:
-    case EcsIPtr:
-    case EcsUPtr:
-        flecs_json_string_escape_ctrl(str, "int");
-        break;
-    case EcsF32:
-    case EcsF64:
-        flecs_json_string_escape_ctrl(str, "float");
-        break;
-    case EcsEntity:
-        flecs_json_string_escape_ctrl(str, "entity");
-        break;
-    case EcsId:
-        flecs_json_string_escape_ctrl(str, "id");
-        break;
-    default:
+    static const char *names[] = {
+        [EcsBool] = "\"bool\"",
+        [EcsChar] = "\"text\"",
+        [EcsByte] = "\"byte\"",
+        [EcsU8] = "\"int\"",
+        [EcsU16] = "\"int\"",
+        [EcsU32] = "\"int\"",
+        [EcsU64] = "\"int\"",
+        [EcsI8] = "\"int\"",
+        [EcsI16] = "\"int\"",
+        [EcsI32] = "\"int\"",
+        [EcsI64] = "\"int\"",
+        [EcsF32] = "\"float\"",
+        [EcsF64] = "\"float\"",
+        [EcsUPtr] = "\"int\"",
+        [EcsIPtr] = "\"int\"",
+        [EcsString] = "\"text\"",
+        [EcsEntity] = "\"entity\"",
+        [EcsId] = "\"id\""
+    };
+    if (kind < EcsBool || kind > EcsPrimitiveKindLast) {
         return -1;
     }
 
-    ecs_strbuf_list_next(str);
-
+    ecs_strbuf_list_appendstr(str, names[kind]);
     return 0;
 }
 
@@ -212,7 +198,8 @@ static int flecs_json_typeinfo_ser_op(
         }
 
         if (op->kind == EcsOpPushArray) {
-            ecs_strbuf_list_append(str, "%u", ecs_meta_op_get_elem_count(op, NULL));
+            flecs_json_next(str);
+            ecs_strbuf_appendint(str, ecs_meta_op_get_elem_count(op, NULL));
         }
 
         break;
