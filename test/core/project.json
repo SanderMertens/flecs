@@ -528,7 +528,8 @@
                 "bulk_init_w_table_from_table_find_w_with",
                 "bulk_init_w_data_for_id_not_in_table",
                 "bulk_new_dont_fragment_tag",
-                "bulk_init_dont_fragment_component"
+                "bulk_init_dont_fragment_component",
+                "bulk_new_count_0"
             ]
         }, {
             "id": "Add",
