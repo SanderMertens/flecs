@@ -55045,19 +55045,23 @@ static bool flecs_json_serialize_common_for_table(
     ecs_strbuf_t *buf,
     const ecs_iter_to_json_desc_t *desc)
 {
-    ecs_strbuf_list_push(buf, "", ",");
-    flecs_json_serialize_vars(world, it, buf, desc);
-
+    bool has_vars = flecs_json_serialize_vars(world, it, buf, desc);
     bool result = false;
     if (!desc || desc->serialize_fields) {
-        ecs_strbuf_list_appendlit(buf, "\"fields\":");
+        if (has_vars) {
+            ecs_strbuf_appendch(buf, ',');
+        } else {
+            flecs_json_next(buf);
+        }
+
+        ecs_strbuf_appendlit(buf, "\"fields\":");
         flecs_json_object_push(buf);
         result |= flecs_json_serialize_iter_result_is_set(it, buf);
         result |= flecs_json_serialize_iter_result_ids(it, buf);
         result |= flecs_json_serialize_iter_result_sources(it, buf);
+        buf->list_sp --;
     }
 
-    ecs_strbuf_list_pop(buf, "");
     return result;
 }
 
@@ -55142,18 +55146,12 @@ int flecs_json_serialize_iter_result_query(
     const ecs_json_this_data_t *this_data)
 {
     /* Serialize tags, pairs, vars once, since they're the same for each row */
-    ecs_strbuf_t common_data_buf = ECS_STRBUF_INIT;
-    bool common_field_data = flecs_json_serialize_common_for_table(
-        world, it, &common_data_buf, desc);
-    int32_t common_data_len = ecs_strbuf_written(&common_data_buf);
     char *common_data = NULL;
-    if (!common_data_len) {
-        ecs_strbuf_reset(&common_data_buf);
-    } else {
-        common_data = ecs_strbuf_get(&common_data_buf);
-    }
-
-    int32_t i;
+    bool common_field_data = false;
+    int32_t i, common_data_len = 0;
+    const ecs_query_t *q = it->query;
+    bool has_values = (!desc || desc->serialize_values) && it->field_count &&
+        !(it->flags & EcsIterNoData) && (!q || q->data_fields);
     for (i = 0; i < count; i ++) {
         if (has_this) {
             if (!flecs_json_serialize_iter_this(
@@ -55167,21 +55165,19 @@ int flecs_json_serialize_iter_result_query(
         }
 
         if (common_data) {
-            ecs_strbuf_list_appendstrn(buf, 
-                common_data, common_data_len);
+            ecs_strbuf_appendstrn(buf, common_data, common_data_len);
+        } else {
+            int32_t start = buf->length;
+            common_field_data = flecs_json_serialize_common_for_table(
+                world, it, buf, desc);
+            common_data_len = buf->length - start;
+            if (count > 1 && common_data_len) {
+                common_data = ecs_os_memdup(
+                    &buf->content[start], common_data_len);
+            }
         }
 
         if (!desc || desc->serialize_fields) {
-            bool has_values = !desc || desc->serialize_values;
-            if (it->flags & EcsIterNoData || !it->field_count) {
-                has_values = false;
-            }
-
-            const ecs_query_t *q = it->query;
-            if (q && !q->data_fields) {
-                has_values = false;
-            }
-
             if (has_values) {
                 if (common_field_data) {
                     flecs_json_next(buf);
