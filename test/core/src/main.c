@@ -1206,6 +1206,7 @@ void NonFragmentingChildOf_validate_children_of_instantiated_prefab(void);
 void NonFragmentingChildOf_validate_children_of_instantiated_prefab_child(void);
 void NonFragmentingChildOf_validate_children_of_prefab_w_owner(void);
 void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_instantiate(void);
+void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -8799,6 +8800,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "prefab_get_target_after_delete_prefab_child_before_instantiate",
         NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_instantiate
+    },
+    {
+        "delete_tree_w_on_delete_target_pairs_to_child",
+        NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child
     }
 };
 
@@ -20187,7 +20192,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        356,
+        357,
         NonFragmentingChildOf_testcases
     },
     {

@@ -9798,3 +9798,26 @@ void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_in
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+
+    ecs_add_pair(world, Rel, EcsOnDeleteTarget, EcsDelete);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_insert(world, ecs_value(EcsParent, {parent}));
+    ecs_entity_t grandchild = ecs_insert(world, ecs_value(EcsParent, {child}));
+    ecs_add_pair(world, parent, Rel, child);
+    ecs_add_pair(world, child, Rel, grandchild);
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+    test_assert(!ecs_is_alive(world, grandchild));
+
+    ecs_fini(world);
+}
