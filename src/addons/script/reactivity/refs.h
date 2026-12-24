@@ -22,6 +22,7 @@ typedef struct ecs_script_ref_ctx_t {
     ecs_entity_t instance;
     char *name;
     ecs_map_t subscribers;
+    ecs_entity_t entity;
     uint64_t input;
 } ecs_script_ref_ctx_t;
 
