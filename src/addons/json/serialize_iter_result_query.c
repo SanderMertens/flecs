@@ -211,7 +211,6 @@ int flecs_json_serialize_iter_result_query(
     const ecs_iter_to_json_desc_t *desc,
     int32_t count,
     bool has_this,
-    const char *parent_path,
     const ecs_json_this_data_t *this_data)
 {
     /* Serialize tags, pairs, vars once, since they're the same for each row */
@@ -224,7 +223,7 @@ int flecs_json_serialize_iter_result_query(
     for (i = 0; i < count; i ++) {
         if (has_this) {
             if (!flecs_json_serialize_iter_this(
-                it, parent_path, this_data, i, buf, desc, ser_ctx))
+                it, this_data, i, buf, desc, ser_ctx))
             {
                 continue;
             }
