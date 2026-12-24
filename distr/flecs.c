@@ -28751,7 +28751,8 @@ void flecs_json_member(
     ecs_strbuf_t *buf,
     const char *name);
 
-#define flecs_json_memberl(buf, name) flecs_json_member(buf, name)
+#define flecs_json_memberl(buf, name)\
+    ecs_strbuf_list_appendlit(buf, "\"" name "\":")
 
 void flecs_json_path(
     ecs_strbuf_t *buf,
@@ -35568,10 +35569,9 @@ void ecs_strbuf_list_next(
     int32_t list_sp = ECS_MIN(b->list_sp, ECS_STRBUF_MAX_LIST_DEPTH - 1);
     if (b->list_stack[list_sp].count != 0) {
         const char *sep = b->list_stack[list_sp].separator;
-        if (sep && !sep[1]) {
-            ecs_strbuf_appendch(b, sep[0]);
-        } else {
-            ecs_strbuf_appendstr(b, sep);
+        ecs_assert(sep != NULL, ECS_INTERNAL_ERROR, NULL);
+        for (; sep[0]; sep ++) {
+            flecs_strbuf_appendch(b, sep[0]);
         }
     }
 
