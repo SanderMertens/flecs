@@ -2026,7 +2026,9 @@
                 "ast_to_str_after_template_updated",
                 "eval_parsed_script_after_template_updated",
                 "error_prop_default_value_out_of_range_int",
-                "error_prop_value_out_of_range_int"
+                "error_prop_value_out_of_range_int",
+                "delete_type_of_prop",
+                "change_prop_after_delete_type"
             ]
         }, {
             "id": "Mut",

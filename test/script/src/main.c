@@ -1985,6 +1985,8 @@ void Template_ast_to_str_after_template_updated(void);
 void Template_eval_parsed_script_after_template_updated(void);
 void Template_error_prop_default_value_out_of_range_int(void);
 void Template_error_prop_value_out_of_range_int(void);
+void Template_delete_type_of_prop(void);
+void Template_change_prop_after_delete_type(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13398,6 +13400,14 @@ bake_test_case Template_testcases[] = {
     {
         "error_prop_value_out_of_range_int",
         Template_error_prop_value_out_of_range_int
+    },
+    {
+        "delete_type_of_prop",
+        Template_delete_type_of_prop
+    },
+    {
+        "change_prop_after_delete_type",
+        Template_change_prop_after_delete_type
     }
 };
 
@@ -27661,7 +27671,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        254,
+        256,
         Template_testcases,
         1,
         Template_params
