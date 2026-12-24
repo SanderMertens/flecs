@@ -703,7 +703,6 @@ const ecs_member_t* flecs_script_template_parent_member(
 }
 
 static void flecs_script_template_instantiate_vars(
-    ecs_world_t *world,
     ecs_script_vars_t *vars,
     const ecs_script_template_t *template,
     const EcsStruct *props_st,
@@ -720,6 +719,8 @@ static void flecs_script_template_instantiate_vars(
         ecs_script_template_member_t *template_member = &template_members[m];
         const EcsStruct *st = template_member->is_mut ? muts_st : props_st;
         void *data = template_member->is_mut ? muts_data : props_data;
+        const ecs_script_template_vars_t *values = template_member->is_mut
+            ? &template->muts : &template->props;
         ecs_assert(st != NULL, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(data != NULL, ECS_INTERNAL_ERROR, NULL);
 
@@ -727,7 +728,8 @@ static void flecs_script_template_instantiate_vars(
             &st->members, ecs_member_t, template_member->index);
         ecs_script_var_t *var = ecs_script_vars_declare(vars, NULL);
         ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
-        var->value.type = flecs_script_template_member_type(world, member);
+        var->value.type = ecs_vec_get_t(&values->defaults, ecs_script_var_t,
+            template_member->index)->value.type;
         var->value.ptr = ECS_OFFSET(data, member->offset);
         var->owned = false;
     }
@@ -941,7 +943,7 @@ static int flecs_script_template_run(
         props_data = props_copy;
     }
 
-    flecs_script_template_instantiate_vars(world, vars, template,
+    flecs_script_template_instantiate_vars(vars, template,
         props_st, props_data, muts_st, muts_data);
 
     v->vars = vars;
@@ -1726,9 +1728,7 @@ static void flecs_script_template_declare_inherited_vars(
         ecs_script_var_t *var = ecs_script_vars_declare(
             v->vars, members[i].name);
         ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
-        var->value.type = flecs_script_template_member_type(
-            v->world, &members[i]);
-        var->value.ptr = defaults[i].value.ptr;
+        var->value = defaults[i].value;
         var->type_info = defaults[i].type_info;
         var->owned = false;
     }
