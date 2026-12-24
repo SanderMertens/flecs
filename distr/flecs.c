@@ -51938,9 +51938,10 @@ ecs_script_ref_t* flecs_script_ref_ensure(
 const char* flecs_script_name_leaf(
     const char *name);
 
-void flecs_script_observe_refs(
+void flecs_script_update_ref_observers(
     ecs_world_t *world,
     ecs_entity_t script,
+    ecs_entity_t instance,
     ecs_vec_t *refs,
     ecs_vec_t *observers);
 
@@ -75221,7 +75222,7 @@ static void flecs_script_update_observers(
 {
     EcsScript *s = ecs_ensure(world, e, EcsScript);
     ecs_vec_t *script_refs = &flecs_script_impl(s->script)->refs;
-    flecs_script_observe_refs(world, e, script_refs, &s->observers);
+    flecs_script_update_ref_observers(world, e, 0, script_refs, &s->observers);
     ecs_vec_clear(script_refs);
     s = ecs_ensure(world, e, EcsScript);
     flecs_script_update_dyn_observers(world, e, 0,
@@ -134230,7 +134231,7 @@ static void flecs_script_ref_unsubscribe(
     ecs_delete(world, ref->observer);
 }
 
-static void flecs_script_update_ref_observers(
+void flecs_script_update_ref_observers(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance,
@@ -134280,16 +134281,6 @@ static void flecs_script_update_ref_observers(
     }
 
     ecs_vec_set_count_t(NULL, observers, ecs_script_ref_t, new_count);
-}
-
-void flecs_script_observe_refs(
-    ecs_world_t *world,
-    ecs_entity_t script,
-    ecs_vec_t *refs,
-    ecs_vec_t *observers)
-{
-    flecs_script_ref_observers_clear(world, observers);
-    flecs_script_update_ref_observers(world, script, 0, refs, observers);
 }
 
 void flecs_script_record_dyn_ref(
@@ -136023,7 +136014,7 @@ observe:
     if (ecs_vec_count(&template->refs)) {
         EcsScript *s = ecs_get_mut(world, template_entity, EcsScript);
         if (!ecs_vec_count(&s->observers)) {
-            flecs_script_observe_refs(world, template_entity,
+            flecs_script_update_ref_observers(world, template_entity, 0,
                 &template->refs, &s->observers);
         }
     }

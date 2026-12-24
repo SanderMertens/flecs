@@ -41,9 +41,10 @@ ecs_script_ref_t* flecs_script_ref_ensure(
 const char* flecs_script_name_leaf(
     const char *name);
 
-void flecs_script_observe_refs(
+void flecs_script_update_ref_observers(
     ecs_world_t *world,
     ecs_entity_t script,
+    ecs_entity_t instance,
     ecs_vec_t *refs,
     ecs_vec_t *observers);
 
