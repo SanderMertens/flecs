@@ -8633,3 +8633,42 @@ void DontFragment_self_up_wildcard_pair_not_matched_after_cached_table_match(voi
 
     ecs_fini(world);
 }
+
+void DontFragment_this_written_not_wildcard_exclusive_after_remove_last_pair(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_id(world, Rel, EcsExclusive);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, !(Rel, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+    test_int(1, ecs_query_count(q).entities);
+
+    ecs_add_pair(world, e, Rel, Tgt);
+    test_int(0, ecs_query_count(q).entities);
+
+    ecs_remove_pair(world, e, Rel, Tgt);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_bool(true, ecs_field_is_set(&it, 0));
+    test_bool(false, ecs_field_is_set(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
