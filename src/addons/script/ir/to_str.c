@@ -68,16 +68,7 @@ static const struct {
     [EcsIrHas] = {"Has", {"dst", "entity"}},
     [EcsIrUnary] = {"Unary", {"dst", "src"}},
     [EcsIrBinary] = {"Binary", {"dst", "left", "right"}},
-    [EcsIrBinaryI8] = {"BinaryI8", {"dst", "left", "right"}},
-    [EcsIrBinaryI16] = {"BinaryI16", {"dst", "left", "right"}},
-    [EcsIrBinaryI32] = {"BinaryI32", {"dst", "left", "right"}},
-    [EcsIrBinaryI64] = {"BinaryI64", {"dst", "left", "right"}},
-    [EcsIrBinaryU8] = {"BinaryU8", {"dst", "left", "right"}},
-    [EcsIrBinaryU16] = {"BinaryU16", {"dst", "left", "right"}},
-    [EcsIrBinaryU32] = {"BinaryU32", {"dst", "left", "right"}},
-    [EcsIrBinaryU64] = {"BinaryU64", {"dst", "left", "right"}},
-    [EcsIrBinaryF32] = {"BinaryF32", {"dst", "left", "right"}},
-    [EcsIrBinaryF64] = {"BinaryF64", {"dst", "left", "right"}},
+    [EcsIrBinaryNumber] = {"BinaryNumber", {"dst", "left", "right"}},
     [EcsIrJumpIfFalse] = {"JumpIfFalse", {"condition", "target", "result"}},
     [EcsIrJumpIfTrue] = {"JumpIfTrue", {"condition", "target", "result"}},
     [EcsIrCast] = {"Cast", {"dst", "src"}},
@@ -218,13 +209,13 @@ static void flecs_irs_payload_to_buf(
         ecs_strbuf_append(buf, " operator=%s", flecs_token_str(
             ((const ecs_expr_unary_t*)op->node)->operator));
         break;
+    case EcsIrBinary:
+    case EcsIrBinaryNumber:
+        ecs_strbuf_append(buf, " operator=%s", flecs_token_str(
+            ((const ecs_expr_binary_t*)op->node)->operator));
+        break;
     default:
         break;
-    }
-
-    if (op->kind >= EcsIrBinary && op->kind <= EcsIrBinaryF64) {
-        ecs_strbuf_append(buf, " operator=%s", flecs_token_str(
-            (ecs_token_kind_t)(op->flags & ~EcsIrBinaryInPlace)));
     }
 
     if (!op->node) {
