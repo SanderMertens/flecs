@@ -55,9 +55,7 @@ static void flecs_type_to_script_anonymous(
         ecs_strbuf_appendlit(buf, "value(");
         flecs_type_to_script_ref(world, valt->type, buf);
     } else {
-        char *path = ecs_get_path(world, type);
-        ecs_strbuf_appendstr(buf, path);
-        ecs_os_free(path);
+        ecs_get_path_w_sep_buf(world, 0, type, ".", NULL, buf, false);
         return;
     }
 
@@ -69,19 +67,17 @@ static void flecs_type_to_script_ref(
     ecs_entity_t type,
     ecs_strbuf_t *buf)
 {
-    if (flecs_script_is_anonymous_type(world, type)) {
-        flecs_type_to_script_anonymous(world, type, buf);
-        return;
-    }
-
     if (ecs_get_parent(world, type) == FlecsMeta) {
         ecs_strbuf_appendstr(buf, ecs_get_name(world, type));
         return;
     }
 
-    char *path = ecs_get_path(world, type);
-    ecs_strbuf_appendstr(buf, path);
-    ecs_os_free(path);
+    if (flecs_script_is_anonymous_type(world, type)) {
+        flecs_type_to_script_anonymous(world, type, buf);
+        return;
+    }
+
+    ecs_get_path_w_sep_buf(world, 0, type, ".", NULL, buf, false);
 }
 
 static bool flecs_type_to_script_is_unsigned(
@@ -354,6 +350,11 @@ static int flecs_type_to_script_dep(
         return 0;
     }
 
+    const EcsType *t = ecs_get(world, type, EcsType);
+    if (!t || t->kind == EcsPrimitiveType || t->kind == EcsOpaqueType) {
+        return 0;
+    }
+
     if (flecs_script_is_anonymous_type(world, type)) {
         const EcsVector *vt = ecs_get(world, type, EcsVector);
         const EcsArray *at = ecs_get(world, type, EcsArray);
@@ -370,11 +371,6 @@ static int flecs_type_to_script_dep(
     }
 
     if (flecs_type_to_script_is_builtin(world, type)) {
-        return 0;
-    }
-
-    const EcsType *t = ecs_get(world, type, EcsType);
-    if (!t || t->kind == EcsPrimitiveType || t->kind == EcsOpaqueType) {
         return 0;
     }
 
