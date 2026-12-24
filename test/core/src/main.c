@@ -2895,6 +2895,8 @@ void Observer_or_w_childof_0_as_last_term(void);
 void Observer_or_w_childof_0_as_first_term(void);
 void Observer_run_iter_fini_w_other_observers(void);
 void Observer_on_remove_dont_fragment_pair_after_delete_target(void);
+void Observer_get_this_var_1_term(void);
+void Observer_get_this_var_2_terms(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15483,6 +15485,14 @@ bake_test_case Observer_testcases[] = {
     {
         "on_remove_dont_fragment_pair_after_delete_target",
         Observer_on_remove_dont_fragment_pair_after_delete_target
+    },
+    {
+        "get_this_var_1_term",
+        Observer_get_this_var_1_term
+    },
+    {
+        "get_this_var_2_terms",
+        Observer_get_this_var_2_terms
     }
 };
 
@@ -20459,7 +20469,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        468,
+        470,
         Observer_testcases
     },
     {

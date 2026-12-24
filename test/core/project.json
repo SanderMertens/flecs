@@ -2961,7 +2961,9 @@
                 "or_w_childof_0_as_last_term",
                 "or_w_childof_0_as_first_term",
                 "run_iter_fini_w_other_observers",
-                "on_remove_dont_fragment_pair_after_delete_target"
+                "on_remove_dont_fragment_pair_after_delete_target",
+                "get_this_var_1_term",
+                "get_this_var_2_terms"
             ]
         }, {
             "id": "ObserverOnSet",
