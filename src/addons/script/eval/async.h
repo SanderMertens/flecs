@@ -19,6 +19,8 @@ struct ecs_script_future_t {
     ecs_function_ctx_t function_ctx;
     ecs_os_mutex_t mutex;
     ecs_script_task_t *waiter;
+    ecs_script_future_t *next;
+    ecs_entity_t target;
     int32_t refs;
     ecs_script_future_status_t status;
 };
