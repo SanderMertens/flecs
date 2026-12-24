@@ -49,9 +49,7 @@ static void flecs_visit_fold_replace_copy(
     ecs_expr_node_t *node = *node_ptr;
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, node, node->type);
-    result->ptr = ecs_ptr_new(script->world, node->type);
     ecs_ptr_copy(script->world, node->type, result->ptr, ptr);
-    flecs_type_info_claim(result->node.type_info);
     flecs_visit_fold_replace(script, node_ptr, (ecs_expr_node_t*)result);
 }
 
@@ -65,30 +63,42 @@ static int flecs_expr_fold_eval(
         return 0;
     }
 
-    if (node->kind == EcsExprUnary) {
-        ecs_expr_unary_t *unary = (ecs_expr_unary_t*)node;
-        ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)unary->expr;
+    if (node->kind == EcsExprUnary || node->kind == EcsExprCastNumber) {
+        ecs_expr_node_t **expr = node->kind == EcsExprUnary
+            ? &((ecs_expr_unary_t*)node)->expr
+            : &((ecs_expr_cast_t*)node)->expr;
+        ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)*expr;
         ecs_value_t value = { .type = result->node.type, .ptr = result->ptr };
-        if (flecs_value_unary(script, &value, &value, unary->operator)) {
-            return -1;
+        if (node->kind == EcsExprUnary) {
+            if (flecs_value_unary(script, &value, &value,
+                ((ecs_expr_unary_t*)node)->operator))
+            {
+                return -1;
+            }
+        } else {
+            ecs_meta_cursor_t cur = ecs_meta_cursor(
+                script->world, node->type, value.ptr);
+            if (value.type == ecs_id(ecs_i64_t)
+                ? ecs_meta_set_int(&cur, *(int64_t*)value.ptr)
+                : value.type == ecs_id(ecs_f64_t)
+                    ? ecs_meta_set_float(&cur, *(double*)value.ptr)
+                    : ecs_meta_set_value(&cur, &value))
+            {
+                flecs_expr_visit_error(script, node, "failed to assign value");
+                return -1;
+            }
         }
 
-        unary->expr = NULL;
+        *expr = NULL;
         result->node.pos = node->pos;
         result->node.end = node->end;
+        result->node.type = node->type;
+        result->node.type_info = node->type_info;
         flecs_visit_fold_replace(script, node_ptr, (ecs_expr_node_t*)result);
         return 0;
     }
 
     ecs_expr_value_node_t *result = flecs_expr_value_from(script, node, node->type);
-    const ecs_type_info_t *ti = result->node.type_info;
-    if (ti->size > ECS_SIZEOF(result->storage) || ti->hooks.dtor) {
-        result->ptr = ecs_ptr_new_w_type_info(script->world, ti);
-        flecs_type_info_claim(ti);
-    } else {
-        flecs_type_info_ctor(result->ptr, 1, ti);
-    }
-
     ecs_value_t value = { .type = node->type, .ptr = result->ptr };
     int ret;
     if (node->kind == EcsExprBinary) {
@@ -99,16 +109,6 @@ static int flecs_expr_fold_eval(
             &(ecs_value_t){ .type = left->node.type, .ptr = left->ptr },
             &(ecs_value_t){ .type = right->node.type, .ptr = right->ptr },
             result->ptr, binary->operator);
-    } else if (node->kind == EcsExprCastNumber) {
-        ecs_expr_value_node_t *src = (ecs_expr_value_node_t*)
-            ((ecs_expr_cast_t*)node)->expr;
-        ecs_meta_cursor_t cur = ecs_meta_cursor(
-            script->world, node->type, value.ptr);
-        ret = ecs_meta_set_value(&cur,
-            &(ecs_value_t){ .type = src->node.type, .ptr = src->ptr });
-        if (ret) {
-            flecs_expr_visit_error(script, node, "failed to assign value");
-        }
     } else {
         ret = flecs_expr_visit_eval(script, node, desc, &value);
     }
