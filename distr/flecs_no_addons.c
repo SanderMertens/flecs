@@ -574,11 +574,6 @@ void flecs_entity_index_clear(
 void flecs_entity_index_shrink(
     ecs_entity_index_t *index);
 
-/* Ensure page for entity id exists */
-ecs_entity_index_page_t* flecs_entity_index_ensure_page(
-    ecs_entity_index_t *index,
-    uint32_t id);
-
 /* Return ids of alive entities in index */
 const uint64_t* flecs_entity_index_ids(
     const ecs_entity_index_t *index);
@@ -28308,7 +28303,7 @@ void flecs_component_update_childof_depth(
     flecs_component_update_childof_w_depth(world, cr, new_depth);
 }
 
-ecs_entity_index_page_t* flecs_entity_index_ensure_page(
+static ecs_entity_index_page_t* flecs_entity_index_ensure_page(
     ecs_entity_index_t *index,
     uint32_t id)
 {
@@ -28674,7 +28669,7 @@ void flecs_entity_index_shrink(
 
         for (e = 0; e < FLECS_ENTITY_PAGE_SIZE; e ++) {
             if (page->records[e].dense < index->alive_count &&
-                page->records[e].dense)
+                (page->records[e].dense || page->records[e].row))
             {
                 break;
             }
