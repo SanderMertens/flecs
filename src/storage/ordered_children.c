@@ -93,27 +93,6 @@ void flecs_ordered_entities_append(
     }
 }
 
-void flecs_ordered_entities_remove(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_entity_t e)
-{
-    ecs_vec_t *vec = &cr->pair->ordered_children;
-    int32_t last = ecs_vec_count(vec) - 1, i = last;
-    ecs_entity_t *entities = ecs_vec_first_t(vec, ecs_entity_t);
-
-    if (entities[last] != e) {
-        for (i = 0; entities[i] != e; i ++) {
-            ecs_assert(i < last, ECS_INTERNAL_ERROR, NULL);
-        }
-    }
-
-    ecs_vec_remove_ordered_t(vec, ecs_entity_t, i);
-    if (cr->flags & EcsIdPrefabChildren) {
-        ecs_map_remove(&world->prefab_child_indices, e);
-    }
-}
-
 void flecs_ordered_children_set_prefab(
     ecs_world_t *world,
     ecs_component_record_t *cr)
@@ -133,35 +112,38 @@ void flecs_ordered_children_set_prefab(
     }
 }
 
-static void flecs_ordered_entities_remove_range(
+void flecs_ordered_entities_remove(
     ecs_world_t *world,
-    const ecs_table_t *table,
+    const ecs_component_record_t *cr,
     const ecs_entity_t *entities,
     int32_t count)
 {
-    ecs_component_record_t *cr = flecs_table_get_childof_cr(world, table);
-    bool prefab_children = cr->flags & EcsIdPrefabChildren;
     ecs_vec_t *vec = &cr->pair->ordered_children;
     ecs_entity_t *children = ecs_vec_first_t(vec, ecs_entity_t);
     int32_t child_count = ecs_vec_count(vec), i = child_count - 1;
 
     if (children[i] != entities[0]) {
-        for (i = 0; children[i] != entities[0]; i ++) {
+        bool found = false;
+        int32_t end = 0;
+        while (!found && child_count - end >= 16) {
+            for (i = 0; i < 8; i ++) {
+                found |= children[end ++] == entities[0];
+            }
+        }
+
+        for (i = ECS_MAX(end - 8, 0); children[i] != entities[0]; i ++) {
             ecs_assert(i < child_count - 1, ECS_INTERNAL_ERROR, NULL);
         }
     }
 
-    if (((child_count - i) >= count) && !ecs_os_memcmp(
+    if (count == 1) {
+        ecs_vec_remove_ordered_t(vec, ecs_entity_t, i);
+    } else if (((child_count - i) >= count) && !ecs_os_memcmp(
         &children[i], entities, count * ECS_SIZEOF(ecs_entity_t)))
     {
         ecs_os_memmove_n(&children[i], &children[i + count],
             ecs_entity_t, child_count - i - count);
-
-        if (prefab_children) {
-            for (i = 0; i < count; i ++) {
-                ecs_map_remove(&world->prefab_child_indices, entities[i]);
-            }
-        }
+        vec->count = child_count - count;
     } else {
         ecs_map_t removed;
         ecs_map_init(&removed, &world->allocator);
@@ -172,22 +154,21 @@ static void flecs_ordered_entities_remove_range(
 
         int32_t kept = 0;
         for (i = 0; i < child_count; i ++) {
-            ecs_entity_t e = children[i];
-            if (ecs_map_get(&removed, e)) {
-                if (prefab_children) {
-                    ecs_map_remove(&world->prefab_child_indices, e);
-                }
-            } else {
-                children[kept ++] = e;
+            if (!ecs_map_get(&removed, children[i])) {
+                children[kept ++] = children[i];
             }
         }
 
         ecs_assert(child_count - kept == count, ECS_INTERNAL_ERROR, NULL);
         ecs_map_fini(&removed);
+        vec->count = kept;
     }
 
-    ecs_vec_set_count_t(&world->allocator, vec, ecs_entity_t,
-        child_count - count);
+    if (cr->flags & EcsIdPrefabChildren) {
+        for (i = 0; i < count; i ++) {
+            ecs_map_remove(&world->prefab_child_indices, entities[i]);
+        }
+    }
 }
 
 void flecs_ordered_children_reparent(
@@ -200,7 +181,8 @@ void flecs_ordered_children_reparent(
     const ecs_entity_t *entities = &ecs_table_entities(dst)[row];
 
     if (src && (src->flags & EcsTableHasOrderedChildren)) {
-        flecs_ordered_entities_remove_range(world, src, entities, count);
+        flecs_ordered_entities_remove(world,
+            flecs_table_get_childof_cr(world, src), entities, count);
     }
 
     if (dst->flags & EcsTableHasOrderedChildren) {
@@ -221,7 +203,8 @@ void flecs_ordered_children_unparent(
     ecs_assert(src->flags & EcsTableHasOrderedChildren,
         ECS_INTERNAL_ERROR, NULL);
 
-    flecs_ordered_entities_remove_range(world, src,
+    flecs_ordered_entities_remove(world,
+        flecs_table_get_childof_cr(world, src),
         &ecs_table_entities(src)[row], count);
 }
 

@@ -70,7 +70,7 @@ static ecs_component_record_t* flecs_remove_non_fragmenting_child(
         ecs_pair(EcsChildOf, parent));
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    flecs_ordered_entities_remove(world, cr, entity);
+    flecs_ordered_entities_remove(world, cr, &entity, 1);
     flecs_non_fragmenting_childof_count(world, cr, r->table, -1);
     flecs_assert_valid(flecs_validate_children(world, parent, 0));
 
@@ -255,7 +255,7 @@ void flecs_non_fragmenting_childof_move(
             continue;
         }
 
-        flecs_ordered_entities_remove(world, cr, e);
+        flecs_ordered_entities_remove(world, cr, &e, 1);
 
         flecs_assert_valid(flecs_validate_children(world, p, 0));
 
