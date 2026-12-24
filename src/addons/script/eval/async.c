@@ -2033,6 +2033,9 @@ void flecs_script_await_launch(
 #ifdef FLECS_PIPELINE
     is_local |= call->calldata.async_callback == flecs_script_time_wait;
 #endif
+#ifdef FLECS_SCRIPT_INPUT
+    is_local |= call->calldata.async_callback == flecs_script_input_wait;
+#endif
     is_local &= flecs_script_runtime_get(world)->current_task->is_async_block;
     async->future = flecs_script_future_launch(world, &call->calldata,
         call->node.type, async->entity,

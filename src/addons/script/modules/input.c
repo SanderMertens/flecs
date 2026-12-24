@@ -109,7 +109,7 @@ static EcsScriptInputState* flecs_script_input_state(
     return state ? state : ecs_singleton_ensure(world, EcsScriptInputState);
 }
 
-static void flecs_script_input_wait(
+void flecs_script_input_wait(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
     const ecs_value_t *argv,
@@ -822,37 +822,22 @@ void FlecsScriptInputImport(
         });
     }
 
-    ecs_async_method(world, {
-        .name = "stop_propagation",
-        .parent = ecs_id(EcsScriptMouseEvent),
-        .return_type = ecs_id(ecs_bool_t),
-        .callback = flecs_script_input_stop_propagation,
-        .ctx = (void*)offsetof(EcsScriptMouseEvent, id)
-    });
+    const struct { ecs_entity_t type; uintptr_t id_offset; } events[] = {
+        { ecs_id(EcsScriptMouseEvent), offsetof(EcsScriptMouseEvent, id) },
+        { ecs_id(EcsScriptKeyboardEvent), offsetof(EcsScriptKeyboardEvent, id) },
+        { ecs_id(EcsScriptFocusEvent), offsetof(EcsScriptFocusEvent, id) },
+        { ecs_id(EcsScriptActivateEvent), offsetof(EcsScriptActivateEvent, id) }
+    };
 
-    ecs_async_method(world, {
-        .name = "stop_propagation",
-        .parent = ecs_id(EcsScriptKeyboardEvent),
-        .return_type = ecs_id(ecs_bool_t),
-        .callback = flecs_script_input_stop_propagation,
-        .ctx = (void*)offsetof(EcsScriptKeyboardEvent, id)
-    });
-
-    ecs_async_method(world, {
-        .name = "stop_propagation",
-        .parent = ecs_id(EcsScriptFocusEvent),
-        .return_type = ecs_id(ecs_bool_t),
-        .callback = flecs_script_input_stop_propagation,
-        .ctx = (void*)offsetof(EcsScriptFocusEvent, id)
-    });
-
-    ecs_async_method(world, {
-        .name = "stop_propagation",
-        .parent = ecs_id(EcsScriptActivateEvent),
-        .return_type = ecs_id(ecs_bool_t),
-        .callback = flecs_script_input_stop_propagation,
-        .ctx = (void*)offsetof(EcsScriptActivateEvent, id)
-    });
+    for (int32_t i = 0; i < 4; i ++) {
+        ecs_async_method(world, {
+            .name = "stop_propagation",
+            .parent = events[i].type,
+            .return_type = ecs_id(ecs_bool_t),
+            .callback = flecs_script_input_stop_propagation,
+            .ctx = (void*)events[i].id_offset
+        });
+    }
 
     ecs_async_function(world, {
         .name = "focus",

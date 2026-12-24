@@ -278,6 +278,12 @@ void flecs_script_register_builtin_functions(
     ecs_world_t *world);
 
 #ifdef FLECS_SCRIPT_INPUT
+void flecs_script_input_wait(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_script_future_t *future);
+
 void flecs_script_input_to_screen(
     ecs_world_t *world,
     ecs_entity_t entity,
