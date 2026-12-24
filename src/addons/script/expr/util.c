@@ -900,25 +900,28 @@ int flecs_expr_range_eval(
     int32_t to,
     void *out)
 {
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    if (ecs_meta_push(&cur)) {
+    const EcsVector *vector = ecs_get(world, type, EcsVector);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, vector->type);
+    if (flecs_hooks_illegal(ti,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL))
+    {
         return -1;
     }
 
-    int64_t i, count = (int64_t)to - from;
+    int32_t i, count = to > from ? flecs_ito(int32_t, (int64_t)to - from) : 0;
+    ecs_vec_init_if(out, ti->size);
+    ecs_vec_set_count_w_type_info(NULL, out, ti->size, count, ti);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(
+        world, vector->type, ecs_vec_first(out));
     for (i = 0; i < count; i ++) {
-        if (i) {
-            if (ecs_meta_next(&cur)) {
-                return -1;
-            }
-        }
-
         if (ecs_meta_set_int(&cur, from + i)) {
             return -1;
         }
+
+        cur.scope[0].ptr = ECS_OFFSET(cur.scope[0].ptr, ti->size);
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 ecs_entity_t flecs_expr_script_new(
