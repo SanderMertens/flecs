@@ -17575,3 +17575,50 @@ void Observer_or_w_childof_0_as_first_term(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_run_next_fini(ecs_iter_t *it) {
+    test_bool(ecs_iter_next(it), true);
+    ecs_iter_fini(it);
+}
+
+void Observer_run_iter_fini_w_other_observers(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx_1 = {0}, ctx_2 = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Observer,
+        .ctx = &ctx_1
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .run = Observer_run_next_fini
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Observer,
+        .ctx = &ctx_2
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    test_int(ctx_1.invoked, 1);
+    test_int(ctx_1.count, 1);
+    test_uint(ctx_1.e[0], e);
+
+    test_int(ctx_2.invoked, 1);
+    test_int(ctx_2.count, 1);
+    test_uint(ctx_2.e[0], e);
+
+    ecs_fini(world);
+}

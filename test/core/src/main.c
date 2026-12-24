@@ -2889,6 +2889,7 @@ void Observer_on_add_observer_delete_entity_during_set(void);
 void Observer_field_is_writeonly_1_component(void);
 void Observer_or_w_childof_0_as_last_term(void);
 void Observer_or_w_childof_0_as_first_term(void);
+void Observer_run_iter_fini_w_other_observers(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15453,6 +15454,10 @@ bake_test_case Observer_testcases[] = {
     {
         "or_w_childof_0_as_first_term",
         Observer_or_w_childof_0_as_first_term
+    },
+    {
+        "run_iter_fini_w_other_observers",
+        Observer_run_iter_fini_w_other_observers
     }
 };
 
@@ -20429,7 +20434,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        463,
+        464,
         Observer_testcases
     },
     {
