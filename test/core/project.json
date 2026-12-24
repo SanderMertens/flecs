@@ -226,7 +226,8 @@
                 "entity_init_w_invalid_id_name",
                 "new_from_path_exceeds_max_depth",
                 "new_from_path_w_parent_exceeds_max_depth",
-                "set_version_named_entity_then_rename"
+                "set_version_named_entity_then_rename",
+                "set_version_on_component"
             ]
         }, {
             "id": "Each",
