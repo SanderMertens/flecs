@@ -5,7 +5,7 @@
 
 #include "../private_api.h"
 
-ecs_entity_index_page_t* flecs_entity_index_ensure_page(
+static ecs_entity_index_page_t* flecs_entity_index_ensure_page(
     ecs_entity_index_t *index,
     uint32_t id)
 {
@@ -159,7 +159,7 @@ ecs_record_t* flecs_entity_index_ensure(
         ecs_vec_append_t(index->allocator, &index->dense, uint64_t)[0] = entity;
         r->dense = dense = ecs_vec_count(&index->dense) - 1;
 #ifdef FLECS_ENTITY_RANGES
-        flecs_entity_ranges_on_ensure(index, id);
+        flecs_entity_ranges_on_ensure(index, id, r);
 #else
         index->max_id = id > index->max_id ? id : index->max_id;
 #endif
@@ -400,7 +400,7 @@ void flecs_entity_index_shrink(
 
         for (e = 0; e < FLECS_ENTITY_PAGE_SIZE; e ++) {
             if (page->records[e].dense < index->alive_count &&
-                page->records[e].dense)
+                (page->records[e].dense || page->records[e].row))
             {
                 break;
             }

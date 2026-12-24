@@ -36,9 +36,19 @@ static ecs_entity_range_t* flecs_entity_index_find_range(
     return NULL;
 }
 
+static ecs_record_t* flecs_entity_index_get_record(
+    const ecs_entity_index_t *index,
+    uint64_t entity)
+{
+    ecs_entity_index_page_t **pages = ecs_vec_first(&index->pages);
+    return &pages[(uint32_t)entity >> FLECS_ENTITY_PAGE_BITS]->records[
+        entity & FLECS_ENTITY_PAGE_MASK];
+}
+
 void flecs_entity_ranges_on_ensure(
     ecs_entity_index_t *index,
-    uint32_t id)
+    uint32_t id,
+    ecs_record_t *r)
 {
     ecs_entity_range_t *active = index->active_range;
     if (!active || flecs_entity_range_contains(active, id)) {
@@ -51,20 +61,15 @@ void flecs_entity_ranges_on_ensure(
         return;
     }
 
-    if (id > range->cur) {
-        range->cur = id;
-        return;
-    }
+    range->cur = ECS_MAX(range->cur, id);
 
     /* Id was issued by the inactive range before. Remove it from the range's
      * recycled ids, so it isn't reissued while it is alive. */
-    uint64_t *ids = ecs_vec_first_t(&range->recycled, uint64_t);
-    int32_t i = ecs_vec_count(&range->recycled);
-    while (i --) {
-        if ((uint32_t)ids[i] == id) {
-            ecs_vec_remove_ordered_t(&range->recycled, uint64_t, i);
-            break;
-        }
+    if (r->row) {
+        uint64_t last = ecs_vec_last_t(&range->recycled, uint64_t)[0];
+        flecs_entity_index_get_record(index, last)->row = r->row;
+        ecs_vec_remove_t(&range->recycled, uint64_t, (int32_t)r->row - 1);
+        r->row = 0;
     }
 }
 
@@ -83,11 +88,9 @@ void flecs_entity_ranges_on_delete(
     /* Entity falls outside of the active range. Remove the recycled id from
      * the dense vector, and move it to the recycled id vector of the correct
      * range. */
-    int32_t last = ecs_vec_count(&index->dense) - 1;
-    uint64_t *ids = ecs_vec_first_t(&index->dense, uint64_t);
-    flecs_entity_index_get_any(index, ids[last])->dense = r->dense;
-    ids[r->dense] = ids[last];
-    ecs_vec_set_count_t(index->allocator, &index->dense, uint64_t, last);
+    uint64_t last = ecs_vec_last_t(&index->dense, uint64_t)[0];
+    flecs_entity_index_get_any(index, last)->dense = r->dense;
+    ecs_vec_remove_t(&index->dense, uint64_t, r->dense);
     r->dense = 0;
 
     ecs_entity_range_t *range = flecs_entity_index_find_range(index, id);
@@ -95,6 +98,7 @@ void flecs_entity_ranges_on_delete(
         ecs_vec_append_t(
             index->allocator, &range->recycled, uint64_t)[0] =
                 ECS_GENERATION_INC(entity);
+        r->row = (uint32_t)ecs_vec_count(&range->recycled);
     }
 }
 
@@ -111,15 +115,14 @@ void flecs_entity_index_set_range(
     ecs_allocator_t *a = index->allocator;
     ecs_entity_range_t *prev = index->active_range;
     int32_t alive_count = index->alive_count;
-    int32_t dense_count = ecs_vec_count(&index->dense);
-    int32_t not_alive_count = dense_count - alive_count;
-    uint64_t *ids = ecs_vec_first_t(&index->dense, uint64_t);
+    int32_t i, not_alive_count = flecs_entity_index_not_alive_count(index);
+    uint64_t *ids = ecs_vec_first_t(&index->dense, uint64_t) + alive_count;
 
     /* Save current not-alive entries to previous range (if any) */
     if (prev) {
         ecs_vec_set_count_t(a, &prev->recycled, uint64_t, not_alive_count);
         if (not_alive_count) {
-            ecs_os_memcpy_n(ecs_vec_first(&prev->recycled), &ids[alive_count],
+            ecs_os_memcpy_n(ecs_vec_first(&prev->recycled), ids,
                 uint64_t, not_alive_count);
         }
 
@@ -127,23 +130,24 @@ void flecs_entity_index_set_range(
     }
 
     /* Clear not-alive entries from entity index */
-    int32_t i;
-    for (i = alive_count; i < dense_count; i ++) {
-        flecs_entity_index_get_any(index, ids[i])->dense = 0;
+    for (i = 0; i < not_alive_count; i ++) {
+        ecs_record_t *r = flecs_entity_index_get_any(index, ids[i]);
+        r->dense = 0;
+        r->row = prev ? (uint32_t)i + 1 : 0;
     }
 
     /* Load new range's recycled entries into entity index not-alive section */
     int32_t recycled_count = ecs_vec_count(&range->recycled);
     ecs_vec_set_count_t(a, &index->dense, uint64_t,
         alive_count + recycled_count);
-    ids = ecs_vec_first_t(&index->dense, uint64_t);
+    ids = ecs_vec_first_t(&index->dense, uint64_t) + alive_count;
     uint64_t *src = ecs_vec_first_t(&range->recycled, uint64_t);
     for (i = 0; i < recycled_count; i ++) {
-        uint32_t id = (uint32_t)(ids[alive_count + i] = src[i]);
-        ecs_record_t *r = &flecs_entity_index_ensure_page(index, id)->records[
-            id & FLECS_ENTITY_PAGE_MASK];
+        uint64_t id = ids[i] = src[i];
+        ecs_record_t *r = flecs_entity_index_get_record(index, id);
         ecs_assert(r->table == NULL, ECS_INTERNAL_ERROR, NULL);
         r->dense = alive_count + i;
+        r->row = 0;
     }
 
     ecs_vec_clear(&range->recycled);

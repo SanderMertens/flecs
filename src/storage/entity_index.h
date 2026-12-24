@@ -131,15 +131,11 @@ void flecs_entity_index_clear(
 void flecs_entity_index_shrink(
     ecs_entity_index_t *index);
 
-/* Ensure page for entity id exists */
-ecs_entity_index_page_t* flecs_entity_index_ensure_page(
-    ecs_entity_index_t *index,
-    uint32_t id);
-
 #ifdef FLECS_ENTITY_RANGES
 void flecs_entity_ranges_on_ensure(
     ecs_entity_index_t *index,
-    uint32_t id);
+    uint32_t id,
+    ecs_record_t *r);
 
 /* Move a recycled entity to the range it belongs to. */
 void flecs_entity_ranges_on_delete(
