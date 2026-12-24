@@ -2028,8 +2028,6 @@ void OrderedChildren_set_child_order_from_stage(void) {
 }
 
 void OrderedChildren_new_w_table(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t parent = ecs_new_w_id(world, EcsOrderedChildren);
