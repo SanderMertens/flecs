@@ -157,25 +157,23 @@ static void flecs_command_script_grep_one(
     const char *text,
     ecs_vec_t *out)
 {
-    ecs_vec_t lines;
-    ecs_vec_init_t(NULL, &lines, ecs_shell_script_line_t, 0);
-    flecs_command_lines_append(&lines, s->code, 1, -1);
+    ecs_size_t len = ecs_os_strlen(text);
+    const char *line = s->code ? s->code : "";
+    const char *match = strstr(line, text);
+    for (int32_t i = 1; match && line[0]; i ++) {
+        const char *end = strchr(line, '\n');
+        end = end ? end : line + ecs_os_strlen(line);
+        if (match + len <= end) {
+            char *str = flecs_asprintf("%.*s", (int32_t)(end - line), line);
+            ecs_vec_append_t(NULL, out, ecs_shell_script_match_t)[0] =
+                (ecs_shell_script_match_t){ script, i, str };
+        }
 
-    ecs_shell_script_line_t *l = ecs_vec_first(&lines);
-    int32_t i, count = ecs_vec_count(&lines);
-    for (i = 0; i < count; i ++) {
-        if (strstr(l[i].text, text)) {
-            ecs_shell_script_match_t *m = ecs_vec_append_t(
-                NULL, out, ecs_shell_script_match_t);
-            m->script = script;
-            m->line = l[i].line;
-            m->text = l[i].text;
-        } else {
-            ecs_os_free(l[i].text);
+        line = end[0] ? end + 1 : end;
+        if (match < line) {
+            match = strstr(line, text);
         }
     }
-
-    ecs_vec_fini_t(NULL, &lines, ecs_shell_script_line_t);
 }
 
 static void flecs_command_script_grep(
