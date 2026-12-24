@@ -1231,6 +1231,7 @@
                 "run_callback_w_yield_existing_1_field",
                 "run_callback_w_yield_existing_2_fields",
                 "get_query",
+                "get_query_w_mutable_component",
                 "on_set_w_set",
                 "on_set_w_defer_set",
                 "on_set_w_set_sparse",

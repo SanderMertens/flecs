@@ -784,6 +784,37 @@ void Observer_get_query(void) {
     test_int(count, 3);
 }
 
+void Observer_get_query_w_mutable_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    flecs::world world;
+
+    world.entity().set<Position>({0, 0});
+    world.entity().set<Position>({1, 0});
+    world.entity().set<Position>({2, 0});
+
+    int32_t count = 0;
+
+    auto o = world.observer<Position>()
+        .event(flecs::OnSet)
+        .each([](flecs::entity, Position&) {
+        });
+
+    auto q = o.query();
+
+    q.run([&](flecs::iter& it) {
+        while (it.next()) {
+            auto pos = it.field<Position>(0);
+            for (auto i : it) {
+                test_int(i, pos[i].x);
+                count ++;
+            }
+        }
+    });
+
+    test_int(count, 3);
+}
+
 void Observer_on_set_w_set(void) {
     flecs::world world;
 
