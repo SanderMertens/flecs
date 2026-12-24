@@ -62,14 +62,8 @@ char* ecs_world_to_json(
     ecs_world_t *world,
     const ecs_world_to_json_desc_t *desc)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-
-    if (ecs_world_to_json_buf(world, &buf, desc)) {
-        ecs_strbuf_reset(&buf);
-        return NULL;
-    }
-
-    return ecs_strbuf_get(&buf);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    return flecs_strbuf_finish(buf, ecs_world_to_json_buf(world, buf, desc));
 }
 
 #endif

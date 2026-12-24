@@ -284,14 +284,9 @@ char* ecs_type_info_to_json(
     const ecs_world_t *world,
     ecs_entity_t type)
 {
-    ecs_strbuf_t str = ECS_STRBUF_INIT;
-
-    if (ecs_type_info_to_json_buf(world, type, &str) != 0) {
-        ecs_strbuf_reset(&str);
-        return NULL;
-    }
-
-    return ecs_strbuf_get(&str);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    return flecs_strbuf_finish(buf,
+        ecs_type_info_to_json_buf(world, type, buf));
 }
 
 #endif

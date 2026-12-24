@@ -288,6 +288,13 @@ const char* flecs_errstr_5(
 int32_t flecs_ctz64(
     uint64_t v);
 
+ecs_strbuf_t* flecs_strbuf_init(
+    ecs_strbuf_t *b);
+
+char* flecs_strbuf_finish(
+    ecs_strbuf_t *b,
+    int error);
+
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,
