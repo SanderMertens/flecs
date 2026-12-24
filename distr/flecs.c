@@ -26730,6 +26730,21 @@ void flecs_log_uncaptured(
     va_end(args);
 }
 
+static const char *flecs_log_colors[][2] = {
+    { "reset]", ECS_NORMAL },
+    { "green]", ECS_GREEN },
+    { "red]", ECS_RED },
+    { "blue]", ECS_BLUE },
+    { "magenta]", ECS_MAGENTA },
+    { "cyan]", ECS_CYAN },
+    { "yellow]", ECS_YELLOW },
+    { "grey]", ECS_GREY },
+    { "white]", ECS_NORMAL },
+    { "bold]", ECS_BOLD },
+    { "normal]", ECS_NORMAL },
+    { NULL, NULL }
+};
+
 void flecs_colorize_buf(
     char *msg,
     bool enable_colors,
@@ -26785,39 +26800,22 @@ void flecs_colorize_buf(
         }
 
         if (!isVar && !isStr && !isNum && ch == '#' && ptr[1] == '[') {
-            len = 0;
-            overrideColor = true;
-
             /* Custom colors */
-            if (!ecs_os_strncmp(&ptr[2], "]", ecs_os_strlen("]"))) {
-                autoColor = false;
-            } else if (!ecs_os_strncmp(&ptr[2], "green]", ecs_os_strlen("green]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_GREEN);
-            } else if (!ecs_os_strncmp(&ptr[2], "red]", ecs_os_strlen("red]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_RED);
-            } else if (!ecs_os_strncmp(&ptr[2], "blue]", ecs_os_strlen("blue]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_BLUE);
-            } else if (!ecs_os_strncmp(&ptr[2], "magenta]", ecs_os_strlen("magenta]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_MAGENTA);
-            } else if (!ecs_os_strncmp(&ptr[2], "cyan]", ecs_os_strlen("cyan]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_CYAN);
-            } else if (!ecs_os_strncmp(&ptr[2], "yellow]", ecs_os_strlen("yellow]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_YELLOW);
-            } else if (!ecs_os_strncmp(&ptr[2], "grey]", ecs_os_strlen("grey]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_GREY);
-            } else if (!ecs_os_strncmp(&ptr[2], "white]", ecs_os_strlen("white]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
-            } else if (!ecs_os_strncmp(&ptr[2], "bold]", ecs_os_strlen("bold]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_BOLD);
-            } else if (!ecs_os_strncmp(&ptr[2], "normal]", ecs_os_strlen("normal]"))) {
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
-            } else if (!ecs_os_strncmp(&ptr[2], "reset]", ecs_os_strlen("reset]"))) {
-                overrideColor = false;
-                if (enable_colors) ecs_strbuf_appendlit(buf, ECS_NORMAL);
-            } else {
-                len = 1;
-                overrideColor = false;
+            const char *tag;
+            int32_t c = 0;
+            while ((tag = flecs_log_colors[c][0]) && (ptr[2] != tag[0] ||
+                ecs_os_strncmp(&ptr[2], tag, ecs_os_strlen(tag))))
+            {
+                c ++;
             }
+
+            if (tag && enable_colors) {
+                ecs_strbuf_appendstr(buf, flecs_log_colors[c][1]);
+            }
+
+            len = !tag && ptr[2] != ']';
+            overrideColor = !len && c != 0;
+            autoColor &= ptr[2] != ']';
 
             if (!len) {
                 ptr += 2;
@@ -26838,7 +26836,7 @@ void flecs_colorize_buf(
         }
 
         if (len) {
-            while (isalpha(ch) && (isalpha(ptr[len]) ||
+            while ((isalpha(ch) || ch == ' ') && (isalpha(ptr[len]) ||
                 (ptr[len] == ' ' && !isNum && !isVar)))
             {
                 len ++;
@@ -37311,9 +37309,8 @@ static void flecs_query_plan_w_profile(
         ecs_strbuf_appendstr(buf, " ");
 
         int32_t written = ecs_strbuf_written(buf);
-        for (int32_t j = 0; j < (12 - (written - start)); j ++) {
-            ecs_strbuf_appendch(buf, ' ');
-        }
+        ecs_strbuf_appendstrn(buf, "            ",
+            ECS_MAX(0, 12 - (written - start)));
     
         hidden_chars = flecs_query_op_ref_str(impl, &op->src, src_flags, buf);
 
@@ -37345,9 +37342,8 @@ static void flecs_query_plan_w_profile(
         }
 
         written = ecs_strbuf_written(buf) - hidden_chars;
-        for (int32_t j = 0; j < (30 - (written - start)); j ++) {
-            ecs_strbuf_appendch(buf, ' ');
-        }
+        ecs_strbuf_appendstrn(buf, "                              ",
+            ECS_MAX(0, 30 - (written - start)));
 
         if (is_toggle) {
             if (op->first.entity) {
