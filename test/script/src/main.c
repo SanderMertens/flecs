@@ -952,6 +952,8 @@ void Eval_target_kind_trait(void);
 void Eval_instantiate_prefab_w_symmetric_child(void);
 void Eval_opaque_array_element(void);
 void Eval_opaque_vector_element(void);
+void Eval_inline_array_member_w_vectors(void);
+void Eval_inline_array_member_w_opaque_arrays(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9320,6 +9322,14 @@ bake_test_case Eval_testcases[] = {
     {
         "opaque_vector_element",
         Eval_opaque_vector_element
+    },
+    {
+        "inline_array_member_w_vectors",
+        Eval_inline_array_member_w_vectors
+    },
+    {
+        "inline_array_member_w_opaque_arrays",
+        Eval_inline_array_member_w_opaque_arrays
     }
 };
 
@@ -27553,7 +27563,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        942,
+        944,
         Eval_testcases,
         1,
         Eval_params

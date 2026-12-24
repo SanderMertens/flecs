@@ -958,7 +958,9 @@
                 "target_kind_trait",
                 "instantiate_prefab_w_symmetric_child",
                 "opaque_array_element",
-                "opaque_vector_element"
+                "opaque_vector_element",
+                "inline_array_member_w_vectors",
+                "inline_array_member_w_opaque_arrays"
             ]
         }, {
             "id": "Collection",
