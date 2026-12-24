@@ -2692,6 +2692,7 @@ void DontFragment_this_written_or_w_dont_fragment_after_table_component(void);
 void DontFragment_this_written_any_entity_w_2_targets(void);
 void DontFragment_this_written_not_wildcard_rel_other_entity_has_pair(void);
 void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void);
+void DontFragment_this_up_childof_nearest_ancestor(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -13806,6 +13807,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_written_wildcard_inherited_entity_owns_other_pair",
         DontFragment_this_written_wildcard_inherited_entity_owns_other_pair
+    },
+    {
+        "this_up_childof_nearest_ancestor",
+        DontFragment_this_up_childof_nearest_ancestor
     }
 };
 
@@ -16155,7 +16160,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        178,
+        179,
         DontFragment_testcases,
         1,
         DontFragment_params

@@ -8840,3 +8840,45 @@ void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_this_up_childof_nearest_ancestor(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ecs_add_id(world, Foo, EcsDontFragment);
+
+    ecs_entity_t root = ecs_new_w(world, Foo);
+    ecs_entity_t parent = ecs_new_w_pair(world, EcsChildOf, root);
+    ecs_add(world, parent, Foo);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo(up ChildOf)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t parent_count = 0, child_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_int(1, it.count);
+        test_uint(Foo, ecs_field_id(&it, 0));
+        if (it.entities[0] == parent) {
+            test_uint(root, ecs_field_src(&it, 0));
+            parent_count ++;
+        } else {
+            test_uint(child, it.entities[0]);
+            test_uint(parent, ecs_field_src(&it, 0));
+            child_count ++;
+        }
+    }
+
+    test_int(1, parent_count);
+    test_int(1, child_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
