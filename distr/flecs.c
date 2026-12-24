@@ -99172,6 +99172,7 @@ static void flecs_script_time_wait(
     }
 
     double seconds = argc ? *(double*)argv[0].ptr : 0;
+    future->ctx = (void*)(intptr_t)ecs_vec_count(&state->waiters);
     ecs_vec_append_t(NULL, &state->waiters, flecs_script_time_waiter_t)[0] =
         (flecs_script_time_waiter_t){
             .future = future,
@@ -99180,23 +99181,24 @@ static void flecs_script_time_wait(
         };
 }
 
+static void flecs_script_time_waiter_remove(
+    EcsScriptTimeState *state,
+    ecs_script_future_t *future)
+{
+    int32_t i = (int32_t)(intptr_t)future->ctx;
+    ecs_vec_last_t(&state->waiters, flecs_script_time_waiter_t)->future->ctx =
+        future->ctx;
+    ecs_vec_remove_t(&state->waiters, flecs_script_time_waiter_t, i);
+    ecs_script_future_release(future);
+}
+
 static void flecs_script_time_cancel(
     const ecs_function_ctx_t *ctx,
     ecs_script_future_t *future)
 {
     EcsScriptTimeState *state = flecs_script_time_state(ctx->world);
-    if (!state) {
-        return;
-    }
-
-    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); i ++) {
-        if (waiters[i].future == future) {
-            ecs_script_future_release(future);
-            ecs_vec_remove_ordered_t(
-                &state->waiters, flecs_script_time_waiter_t, i);
-            return;
-        }
+    if (state) {
+        flecs_script_time_waiter_remove(state, future);
     }
 }
 
@@ -99213,24 +99215,20 @@ static void flecs_script_time_update(
     state->frame ++;
 
     flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    int32_t i, kept = 0, count = ecs_vec_count(&state->waiters);
-    for (i = 0; i < count; i ++) {
+    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); ) {
         flecs_script_time_waiter_t *waiter = &waiters[i];
         if (state->frame < waiter->wake_frame ||
             state->time < waiter->wake_time)
         {
-            waiters[kept ++] = *waiter;
+            i ++;
             continue;
         }
 
         ecs_script_future_t *future = waiter->future;
         ecs_value_t result = ecs_value(ecs_bool_t, {true});
         ecs_script_future_resolve(future, &result);
-        ecs_script_future_release(future);
+        flecs_script_time_waiter_remove(state, future);
     }
-
-    ecs_vec_set_count_t(
-        NULL, &state->waiters, flecs_script_time_waiter_t, kept);
 }
 
 static void flecs_script_progress_tasks_system(
