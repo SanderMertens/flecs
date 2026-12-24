@@ -122,38 +122,29 @@ static bool flecs_query_tree_with_parent(
     ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
     ecs_table_range_t range = op_ctx->range;
 
-repeat:
-    if (redo) {
-        op_ctx->cur ++;
-    }
-
-    if ((op_ctx->cur - range.offset) >= range.count) {
-        flecs_query_src_set_range(op, &op_ctx->range, ctx);
-        return false;
-    }
-
-    ecs_assert(op_ctx->cur >= range.offset, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(op_ctx->cur < (range.offset + range.count), ECS_INTERNAL_ERROR, NULL);
-
     ecs_entity_t tgt = op_ctx->tgt;
-    ecs_entity_t parent = op_ctx->parents[op_ctx->cur - range.offset].value;
+    int32_t i = op_ctx->cur - range.offset + redo;
+    ecs_assert(i >= 0, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_iter_t *it = ctx->it;
-    ecs_id_t actual_id = flecs_query_iter_set_id(
-        it, op->field_index, ecs_childof(parent));
-
-    if (tgt != EcsWildcard) {
-        if ((uint32_t)parent != op_ctx->tgt) {
-            redo = true;
-            goto repeat;
+    for (; i < range.count; i ++) {
+        ecs_entity_t parent = op_ctx->parents[i].value;
+        if (tgt != EcsWildcard && (uint32_t)parent != tgt) {
+            continue;
         }
-    } else {
-        flecs_query_set_vars(op, actual_id, ctx);
+
+        op_ctx->cur = range.offset + i;
+        ecs_id_t actual_id = flecs_query_iter_set_id(
+            ctx->it, op->field_index, ecs_childof(parent));
+        if (tgt == EcsWildcard) {
+            flecs_query_set_vars(op, actual_id, ctx);
+        }
+
+        flecs_query_src_set_single(op, op_ctx->cur, ctx);
+        return true;
     }
 
-    flecs_query_src_set_single(op, op_ctx->cur, ctx);
-
-    return true;
+    flecs_query_src_set_range(op, &op_ctx->range, ctx);
+    return false;
 }
 
 static bool flecs_query_tree_select(
