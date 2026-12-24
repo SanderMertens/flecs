@@ -2680,6 +2680,8 @@ void DontFragment_this_pair_tgt_var_w_dont_fragment_rel_var_on_var(void);
 void DontFragment_wildcard_entity_src_after_dont_fragment_pair(void);
 void DontFragment_1_sparse_self_up_childof_all_children_own_component(void);
 void DontFragment_this_written_rel_wildcard_exclusive_tag(void);
+void DontFragment_wildcard_pair_optional_self_up_after_cached_table_match(void);
+void DontFragment_self_up_wildcard_pair_not_matched_after_cached_table_match(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -13745,6 +13747,14 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_written_rel_wildcard_exclusive_tag",
         DontFragment_this_written_rel_wildcard_exclusive_tag
+    },
+    {
+        "wildcard_pair_optional_self_up_after_cached_table_match",
+        DontFragment_wildcard_pair_optional_self_up_after_cached_table_match
+    },
+    {
+        "self_up_wildcard_pair_not_matched_after_cached_table_match",
+        DontFragment_self_up_wildcard_pair_not_matched_after_cached_table_match
     }
 };
 
@@ -16090,7 +16100,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        171,
+        173,
         DontFragment_testcases,
         1,
         DontFragment_params

@@ -8546,3 +8546,90 @@ void DontFragment_this_written_rel_wildcard_exclusive_tag(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_wildcard_pair_optional_self_up_after_cached_table_match(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, ecs_id(Velocity), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, Rel, TgtA);
+
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_set(world, e2, Position, {10, 20});
+    ecs_add_pair(world, e2, Rel, ecs_id(Velocity));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Rel, *), ?Position(self|up)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_pair(Rel, TgtA), ecs_field_id(&it, 0));
+    test_bool(false, ecs_field_is_set(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, ecs_id(Velocity)), ecs_field_id(&it, 0));
+    test_bool(true, ecs_field_is_set(&it, 1));
+    test_uint(0, ecs_field_src(&it, 1));
+    const Position *p = ecs_field(&it, Position, 1);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void DontFragment_self_up_wildcard_pair_not_matched_after_cached_table_match(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, ecs_id(Velocity), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_add_pair(world, e1, Rel, TgtA);
+
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, ecs_id(Velocity));
+    test_assert(!ecs_has(world, e2, Position));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position(self|up), (Rel, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_id(Position), ecs_field_id(&it, 0));
+    test_uint(ecs_pair(Rel, TgtA), ecs_field_id(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
