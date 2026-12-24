@@ -112053,25 +112053,28 @@ int flecs_expr_range_eval(
     int32_t to,
     void *out)
 {
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    if (ecs_meta_push(&cur)) {
+    const EcsVector *vector = ecs_get(world, type, EcsVector);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, vector->type);
+    if (flecs_hooks_illegal(ti,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL))
+    {
         return -1;
     }
 
-    int64_t i, count = (int64_t)to - from;
+    int32_t i, count = to > from ? flecs_ito(int32_t, (int64_t)to - from) : 0;
+    ecs_vec_init_if(out, ti->size);
+    ecs_vec_set_count_w_type_info(NULL, out, ti->size, count, ti);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(
+        world, vector->type, ecs_vec_first(out));
     for (i = 0; i < count; i ++) {
-        if (i) {
-            if (ecs_meta_next(&cur)) {
-                return -1;
-            }
-        }
-
         if (ecs_meta_set_int(&cur, from + i)) {
             return -1;
         }
+
+        cur.scope[0].ptr = ECS_OFFSET(cur.scope[0].ptr, ti->size);
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 ecs_entity_t flecs_expr_script_new(
@@ -123598,18 +123601,6 @@ static int flecs_ir_str_format(
         &value->value, format, width, precision, buf);
 }
 
-static int flecs_ir_range(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op)
-{
-    const ecs_expr_range_t *node = op->node;
-    ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-    void *out = flecs_ir_reg_out(vm, op, dst);
-    return flecs_expr_range_eval(vm->v.world, node->node.type,
-        *(int32_t*)flecs_ir_reg(vm, op->b)->value.ptr,
-        *(int32_t*)flecs_ir_reg(vm, op->c)->value.ptr, out);
-}
-
 static int flecs_ir_match_cmp(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_op_t *op)
@@ -124488,7 +124479,11 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         }
         case EcsIrRange:
-            res = flecs_ir_range(vm, op);
+            res = flecs_expr_range_eval(v->world,
+                ((const ecs_expr_range_t*)op->node)->node.type,
+                *(int32_t*)flecs_ir_reg(vm, op->b)->value.ptr,
+                *(int32_t*)flecs_ir_reg(vm, op->c)->value.ptr,
+                flecs_ir_reg_out(vm, op, flecs_ir_reg(vm, op->a)));
             break;
         case EcsIrNew: {
             ecs_entity_t result = 0;

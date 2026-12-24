@@ -1597,18 +1597,6 @@ static int flecs_ir_str_format(
         &value->value, format, width, precision, buf);
 }
 
-static int flecs_ir_range(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op)
-{
-    const ecs_expr_range_t *node = op->node;
-    ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-    void *out = flecs_ir_reg_out(vm, op, dst);
-    return flecs_expr_range_eval(vm->v.world, node->node.type,
-        *(int32_t*)flecs_ir_reg(vm, op->b)->value.ptr,
-        *(int32_t*)flecs_ir_reg(vm, op->c)->value.ptr, out);
-}
-
 static int flecs_ir_match_cmp(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_op_t *op)
@@ -2487,7 +2475,11 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         }
         case EcsIrRange:
-            res = flecs_ir_range(vm, op);
+            res = flecs_expr_range_eval(v->world,
+                ((const ecs_expr_range_t*)op->node)->node.type,
+                *(int32_t*)flecs_ir_reg(vm, op->b)->value.ptr,
+                *(int32_t*)flecs_ir_reg(vm, op->c)->value.ptr,
+                flecs_ir_reg_out(vm, op, flecs_ir_reg(vm, op->a)));
             break;
         case EcsIrNew: {
             ecs_entity_t result = 0;
