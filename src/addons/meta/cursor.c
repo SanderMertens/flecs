@@ -800,12 +800,9 @@ static bool flecs_meta_op_is_value(
     return false;
 }
 
-static int flecs_meta_value_type_check(
-    const ecs_world_t *world,
-    ecs_entity_t value_type,
-    ecs_entity_t type)
+static int flecs_meta_value_check(
+    char *err)
 {
-    char *err = flecs_validate_value_type(world, value_type, type);
     if (!err) {
         return 0;
     }
@@ -822,16 +819,19 @@ static int flecs_meta_value_constraint(
 {
     *constraint = flecs_value_type_constraint(world, value_type);
     return *constraint && !ecs_is_alive(world, *constraint)
-        ? flecs_meta_value_type_check(world, value_type, 0) : 0;
+        ? flecs_meta_value_check(flecs_invalid(world, "type constraint of "
+            "value type '%I' is not alive", value_type)) : 0;
 }
 
 static int flecs_meta_value_set_type(
     const ecs_world_t *world,
-    ecs_entity_t value_type,
+    ecs_entity_t constraint,
     ecs_value_t *v,
     ecs_entity_t type)
 {
-    if (type && flecs_meta_value_type_check(world, value_type, type)) {
+    if (type && flecs_meta_value_check(
+        flecs_validate_value_type(world, constraint, type)))
+    {
         return -1;
     }
 
@@ -900,7 +900,11 @@ static int flecs_meta_value_member(
         return 1;
     }
 
-    if (flecs_meta_value_type_check(world, scope->type, type)) {
+    ecs_entity_t constraint;
+    if (flecs_meta_value_constraint(world, scope->type, &constraint) ||
+        flecs_meta_value_check(
+            flecs_validate_value_type(world, constraint, type)))
+    {
         return -1;
     }
 
@@ -1823,14 +1827,10 @@ static FLECS_ALWAYS_INLINE int flecs_meta_set_number(
             constraint == ecs_id(ecs_id_t);
         if (from == EcsEntity && !is_entity_constraint) {
             ecs_entity_t e = number.u;
-            if (!e) {
-                return flecs_meta_value_set_type(world, op->type, ptr, 0);
-            }
-
-            if (constraint ? ecs_has(world, constraint, EcsStruct)
-                : ecs_is_alive(world, e) && ecs_has(world, e, EcsType))
+            if (!e || (constraint ? ecs_has(world, constraint, EcsStruct)
+                : ecs_is_alive(world, e) && ecs_has(world, e, EcsType)))
             {
-                return flecs_meta_value_set_type(world, op->type, ptr, e);
+                return flecs_meta_value_set_type(world, constraint, ptr, e);
             }
         }
 
@@ -2025,28 +2025,25 @@ int ecs_meta_set_value(
             return 0;
         }
 
-        if (!ecs_value_type_accepts(world, op->type, src->type)) {
-            if (constraint && src->ptr &&
-                !ecs_has(world, constraint, EcsStruct))
-            {
-                ecs_meta_cursor_t c = flecs_meta_value_constraint_cursor(
-                    cursor, ptr, constraint);
-                if (!c.valid) {
-                    return -1;
-                }
-
-                return ecs_meta_set_value(&c, src);
+        if (constraint && src->ptr && src->type != constraint &&
+            !ecs_has(world, constraint, EcsStruct))
+        {
+            ecs_meta_cursor_t c = flecs_meta_value_constraint_cursor(
+                cursor, ptr, constraint);
+            if (!c.valid) {
+                return -1;
             }
 
-            return flecs_meta_value_type_check(world, op->type, src->type);
+            return ecs_meta_set_value(&c, src);
         }
 
-        if (src == value && src->ptr) {
-            ecs_value_set(world, ptr, src->type, src->ptr);
-        } else {
-            ecs_value_copy(world, ptr, src);
+        if (flecs_meta_value_check(
+            flecs_validate_value_type(world, constraint, src->type)))
+        {
+            return -1;
         }
 
+        ecs_value_copy(world, ptr, src);
         return 0;
     }
 
@@ -2156,7 +2153,7 @@ int ecs_meta_set_string(
                     goto error;
                 }
 
-                return flecs_meta_value_set_type(world, op->type, ptr, e);
+                return flecs_meta_value_set_type(world, constraint, ptr, e);
             }
 
             ecs_meta_cursor_t c = flecs_meta_value_constraint_cursor(
@@ -2170,7 +2167,7 @@ int ecs_meta_set_string(
 
         ecs_entity_t e = flecs_meta_value_lookup_type(cursor, value);
         if (e && ecs_has(world, e, EcsType) && !flecs_type_is_value(world, e)) {
-            return flecs_meta_value_set_type(world, op->type, ptr, e);
+            return flecs_meta_value_set_type(world, constraint, ptr, e);
         }
 
         ptr = flecs_meta_cursor_value_ensure(

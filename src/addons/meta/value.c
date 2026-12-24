@@ -408,15 +408,9 @@ ecs_entity_t flecs_value_type_constraint(
 
 char* flecs_validate_value_type(
     const ecs_world_t *world,
-    ecs_entity_t value_type,
+    ecs_entity_t constraint,
     ecs_entity_t type)
 {
-    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
-    if (constraint && !ecs_is_alive(world, constraint)) {
-        return flecs_invalid(world, "type constraint of value type '%I' is "
-            "not alive", value_type);
-    }
-
     if (!type || !ecs_is_alive(world, type) || flecs_type_is_value(world, type)) {
         return flecs_invalid(world, "'%I' is not a valid type for value",
             type);
@@ -442,7 +436,12 @@ bool ecs_value_type_accepts(
     ecs_entity_t type)
 {
     ecs_assert(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    char *err = flecs_validate_value_type(world, value_type, type);
+    ecs_entity_t constraint = flecs_value_type_constraint(world, value_type);
+    if (constraint && !ecs_is_alive(world, constraint)) {
+        return false;
+    }
+
+    char *err = flecs_validate_value_type(world, constraint, type);
     bool result = !err;
     ecs_os_free(err);
     return result;
