@@ -2366,7 +2366,8 @@
                 "target_kind_exclusive",
                 "add_isa_value_pair",
                 "add_childof_value_pair",
-                "get_target_for_id_from_2nd_base_of_target"
+                "get_target_for_id_from_2nd_base_of_target",
+                "add_value_pair_w_pair_for_same_rel_and_other_rel"
             ]
         }, {
            "id": "Trigger",
