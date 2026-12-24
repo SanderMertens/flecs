@@ -17674,3 +17674,35 @@ void Observer_run_iter_fini_w_other_observers(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_remove_dont_fragment_pair_after_delete_target(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ECS_TAG(world, Tgt);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(Rel, EcsWildcard) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w_pair(world, Rel, Tgt);
+    test_int(ctx.invoked, 0);
+
+    ecs_delete(world, Tgt);
+    test_assert(!ecs_has_pair(world, e, Rel, EcsWildcard));
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.event, EcsOnRemove);
+    test_uint(ctx.event_id, ecs_pair(Rel, Tgt));
+
+    ecs_fini(world);
+}
