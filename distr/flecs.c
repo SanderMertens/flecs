@@ -52826,49 +52826,7 @@ const char* ecs_ptr_from_json(
         open = token_kind == JsonObjectOpen || token_kind == JsonArrayOpen;
         sep = !open && token_kind != JsonComma;
 
-        if (token_kind == JsonObjectOpen) {
-            depth ++;
-            if (ecs_meta_push(&cur) != 0) {
-                goto error;
-            }
-
-            if (ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected '['");
-                return NULL;
-            }
-        } else if (token_kind == JsonObjectClose) {
-            depth --;
-
-            if (ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected ']'");
-                return NULL;
-            }
-
-            if (ecs_meta_pop(&cur) != 0) {
-                goto error;
-            }
-        } else if (token_kind == JsonArrayOpen) {
-            depth ++;
-            if (ecs_meta_push(&cur) != 0) {
-                goto error;
-            }
-
-            if (!ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected '{'");
-                return NULL;
-            }
-        } else if (token_kind == JsonArrayClose) {
-            depth --;
-
-            if (!ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected '}'");
-                return NULL;
-            }
-
-            if (ecs_meta_pop(&cur) != 0) {
-                goto error;
-            }
-        } else if (token_kind == JsonComma) {
+        if (token_kind == JsonComma) {
             if (ecs_meta_next(&cur) != 0) {
                 goto error;
             }
@@ -52918,6 +52876,24 @@ const char* ecs_ptr_from_json(
             if (ecs_meta_set_bool(&cur, token_kind == JsonTrue) != 0) {
                 goto error;
             }
+        } else if (open || close) {
+            bool array = token_kind == JsonArrayOpen ||
+                token_kind == JsonArrayClose;
+            if (open && ecs_meta_push(&cur) != 0) {
+                goto error;
+            }
+
+            if (ecs_meta_is_collection(&cur) != array) {
+                ecs_parser_error(name, expr, json - expr, "expected '%s'",
+                    open ? array ? "{" : "[" : array ? "}" : "]");
+                return NULL;
+            }
+
+            if (close && ecs_meta_pop(&cur) != 0) {
+                goto error;
+            }
+
+            depth += open ? 1 : -1;
         } else {
             goto error;
         }
@@ -53043,7 +53019,29 @@ const char* flecs_json_next_token(
         }
 
         token_kind[0] = end - token > 15 ? JsonLargeInt : JsonNumber;
-        if (*end || end[-1] == '-') {
+        if (*end && result - json <= 16) {
+            static const double pow10[] = {1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7,
+                1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18,
+                1e19, 1e20, 1e21, 1e22};
+            int64_t scale = 0;
+            if (*end == '.') {
+                for (end ++; isdigit(*end); end ++, scale --) {
+                    value = value * 10 + sign * (*end - '0');
+                }
+            }
+
+            if ((*end == 'e' || *end == 'E') && isdigit(end[-1])) {
+                scale += strtol(end + 1, &end, 10);
+            }
+
+            if (scale < -22 || scale > 22) {
+                end = token;
+            } else {
+                value = scale < 0 ? value / pow10[-scale] : value * pow10[scale];
+            }
+        }
+
+        if (*end || !isdigit(end[-1])) {
             token_kind[0] = JsonNumber;
             value = strtod(token, &end);
         }
