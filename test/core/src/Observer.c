@@ -17777,3 +17777,59 @@ void Observer_on_remove_dont_fragment_pair_after_delete_target(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_get_this_var(ecs_iter_t *it) {
+    probe_iter(it);
+
+    test_int(it->count, 1);
+    test_int(ecs_iter_get_var_count(it), 1);
+    test_uint(ecs_iter_get_var(it, 0), it->entities[0]);
+}
+
+void Observer_get_this_var_1_term(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ TagA }},
+        .events = { EcsOnAdd },
+        .callback = Observer_get_this_var,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w(world, TagA);
+    test_int(ctx.invoked, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
+
+void Observer_get_this_var_2_terms(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ TagA }, { TagB }},
+        .events = { EcsOnAdd },
+        .callback = Observer_get_this_var,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w(world, TagA);
+    test_int(ctx.invoked, 0);
+
+    ecs_add(world, e, TagB);
+    test_int(ctx.invoked, 1);
+    test_uint(ctx.e[0], e);
+
+    ecs_fini(world);
+}
