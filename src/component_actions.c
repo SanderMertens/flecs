@@ -539,12 +539,11 @@ void flecs_notify_on_set_ids(
 
         int16_t column = -1;
         if (!(cr->flags & EcsIdSparse)) {
-            const ecs_table_cache_elem_t *elem = flecs_table_cache_get_elem(
-                &cr->cache, table);
-            ecs_assert(elem != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(elem->column != -1, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(elem->tr->count == 1, ECS_INTERNAL_ERROR, NULL);
-            column = elem->column;
+            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+            ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+            ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
+            ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
+            column = tr->column;
         }
 
         if (on_validate) {
@@ -676,12 +675,12 @@ void flecs_notify_on_set_w_cr(
         if (on_set) {
             int16_t column = -1;
             if (!(cr->flags & EcsIdSparse)) {
-                const ecs_table_cache_elem_t *elem =
-                    flecs_table_cache_get_elem(&cr->cache, table);
-                ecs_assert(elem != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(elem->column != -1, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(elem->tr->count == 1, ECS_INTERNAL_ERROR, NULL);
-                column = elem->column;
+                const ecs_table_record_t *tr =
+                    flecs_component_get_table(cr, table);
+                ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+                ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
+                ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
+                column = tr->column;
             }
 
             flecs_invoke_hook(world, table, NULL, cr, column, 1, row,

@@ -35,6 +35,7 @@ struct ecs_table_record_t {
     int16_t index;                             /**< First type index where ID occurs in table. */
     int16_t count;                             /**< Number of times ID occurs in table. */
     int16_t column;                            /**< First column index where ID occurs. */
+    uint16_t cache_index;
 };
 
 /** Type that contains information about which components got added or removed on
