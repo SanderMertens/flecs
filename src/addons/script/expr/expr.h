@@ -196,26 +196,15 @@ int flecs_expr_binary_eval(
     }
 
     ecs_entity_t vector_type = node->vector_type;
-    ecs_value_t left_value = { .ptr = left->ptr, .type = vector_type };
-    ecs_value_t right_value = { .ptr = right->ptr, .type = vector_type };
-    ecs_value_t out_value = { .ptr = out, .type = vector_type };
+    flecs_value_binary_t binary = flecs_value_binary_handler(vector_type);
     ecs_size_t size = flecs_expr_storage_size(vector_type);
-    ecs_size_t right_offset = 0;
-    if (left->type == right->type) {
-        right_offset = size;
-    }
+    ecs_size_t right_size = left->type == right->type ? size : 0;
 
     int32_t i;
     for (i = 0; i < node->vector_count; i ++) {
-        if (flecs_value_binary(script, &node->node, &left_value,
-            &right_value, &out_value, operator))
-        {
-            return -1;
-        }
-
-        left_value.ptr = ECS_OFFSET(left_value.ptr, size);
-        right_value.ptr = ECS_OFFSET(right_value.ptr, right_offset);
-        out_value.ptr = ECS_OFFSET(out_value.ptr, size);
+        binary(ECS_OFFSET(left->ptr, size * i),
+            ECS_OFFSET(right->ptr, right_size * i),
+            ECS_OFFSET(out, size * i), operator);
     }
 
     return 0;
