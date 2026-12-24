@@ -788,6 +788,7 @@ void Basic_this_value_pair_w_0_value(void);
 void Basic_dont_keep_alive_eq_deleted_entity(void);
 void Basic_query_entity_as_own_term(void);
 void Basic_auto_override_w_not(void);
+void Basic_auto_override_only_term_id(void);
 
 // Testsuite 'Combinations'
 void Combinations_setup(void);
@@ -6301,6 +6302,10 @@ bake_test_case Basic_testcases[] = {
     {
         "auto_override_w_not",
         Basic_auto_override_w_not
+    },
+    {
+        "auto_override_only_term_id",
+        Basic_auto_override_only_term_id
     }
 };
 
@@ -15924,7 +15929,7 @@ static bake_test_suite suites[] = {
         "Basic",
         Basic_setup,
         NULL,
-        261,
+        262,
         Basic_testcases,
         1,
         Basic_params
