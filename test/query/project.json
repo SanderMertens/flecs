@@ -2230,7 +2230,8 @@
                 "query_changed_after_set_singleton",
                 "write_to_sparse_component_in_table_wo_columns_does_not_change_other_query",
                 "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
-                "query_changed_after_table_clear_entities"
+                "query_changed_after_table_clear_entities",
+                "iter_changed_after_test_other_entity_w_dont_fragment_target"
             ]
         }, {
             "id": "GroupBy",

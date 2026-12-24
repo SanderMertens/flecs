@@ -2167,6 +2167,7 @@ void ChangeDetection_query_changed_after_set_singleton(void);
 void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void);
 void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void);
 void ChangeDetection_query_changed_after_table_clear_entities(void);
+void ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -11730,6 +11731,10 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "query_changed_after_table_clear_entities",
         ChangeDetection_query_changed_after_table_clear_entities
+    },
+    {
+        "iter_changed_after_test_other_entity_w_dont_fragment_target",
+        ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target
     }
 };
 
@@ -16029,7 +16034,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        88,
+        89,
         ChangeDetection_testcases
     },
     {

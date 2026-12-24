@@ -4411,3 +4411,67 @@ void ChangeDetection_query_changed_after_table_clear_entities(void) {
 
     ecs_fini(world);
 }
+
+void ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_COMPONENT(world, Mass);
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, ecs_id(Mass), EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_set_pair_second(world, e1, Rel, Position, {10, 20});
+    ecs_set_pair_second(world, e1, Rel, Velocity, {1, 2});
+    ecs_set_pair_second(world, e1, Rel, Mass, {100});
+
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_set_pair_second(world, e2, Rel, Position, {30, 40});
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_pair(Rel, EcsWildcard), .inout = EcsIn }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) {
+            if (it.entities[0] == e2) {
+                test_bool(true, ecs_iter_changed(&it));
+            }
+        }
+    }
+
+    ecs_set_pair_second(world, e2, Rel, Position, {50, 60});
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        ecs_iter_set_var(&it, 0, e1);
+        while (ecs_query_next(&it)) {
+            test_uint(e1, it.entities[0]);
+        }
+    }
+
+    int32_t e2_count = 0;
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) {
+            if (it.entities[0] == e2) {
+                test_bool(true, ecs_iter_changed(&it));
+                e2_count ++;
+            }
+        }
+    }
+    test_int(1, e2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
