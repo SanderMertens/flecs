@@ -29046,3 +29046,18 @@ void Eval_error_const_out_of_range_int(void) {
 
     ecs_fini(world);
 }
+
+void Eval_init_after_mini_w_script(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+    ECS_IMPORT(world, FlecsScript);
+    ecs_fini(world);
+
+    world = ecs_init();
+    test_assert(world != NULL);
+    test_assert(ecs_script_run_w_desc(world, NULL, "e {}", &ir_desc, NULL) == 0);
+    test_assert(ecs_lookup(world, "e") != 0);
+
+    ecs_fini(world);
+}

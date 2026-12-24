@@ -962,7 +962,8 @@
                 "inline_array_member_w_vectors",
                 "inline_array_member_w_opaque_arrays",
                 "error_member_out_of_range_int",
-                "error_const_out_of_range_int"
+                "error_const_out_of_range_int",
+                "init_after_mini_w_script"
             ]
         }, {
             "id": "Collection",
