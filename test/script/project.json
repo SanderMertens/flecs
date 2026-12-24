@@ -4540,7 +4540,8 @@
                 "template_for_derived_struct_w_base_prop",
                 "redefine_template",
                 "inherit_from_queried_struct",
-                "inherit_from_template_w_queried_mut"
+                "inherit_from_template_w_queried_mut",
+                "derived_prop_override_array_w_base_elements"
             ]
         }, {
             "id": "TemplateProp",

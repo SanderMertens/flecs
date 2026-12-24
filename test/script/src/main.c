@@ -4416,6 +4416,7 @@ void TemplateInheritance_template_for_derived_struct_w_base_prop(void);
 void TemplateInheritance_redefine_template(void);
 void TemplateInheritance_inherit_from_queried_struct(void);
 void TemplateInheritance_inherit_from_template_w_queried_mut(void);
+void TemplateInheritance_derived_prop_override_array_w_base_elements(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -22936,6 +22937,10 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "inherit_from_template_w_queried_mut",
         TemplateInheritance_inherit_from_template_w_queried_mut
+    },
+    {
+        "derived_prop_override_array_w_base_elements",
+        TemplateInheritance_derived_prop_override_array_w_base_elements
     }
 };
 
@@ -27659,7 +27664,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        94,
+        95,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params
