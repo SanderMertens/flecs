@@ -21324,7 +21324,7 @@ char* flecs_validate_value_type(
     ecs_entity_t value_type,
     ecs_entity_t type);
 
-int flecs_meta_value_type_str(
+void flecs_meta_value_type_str(
     const ecs_world_t *world,
     ecs_entity_t type,
     ecs_strbuf_t *str);
@@ -60142,7 +60142,7 @@ int flecs_value_blit_u64(
     return 0;
 }
 
-int flecs_meta_value_type_str(
+void flecs_meta_value_type_str(
     const ecs_world_t *world,
     ecs_entity_t type,
     ecs_strbuf_t *str)
@@ -60152,19 +60152,9 @@ int flecs_meta_value_type_str(
     const char *symbol = ecs_get_symbol(world, type);
     if (symbol) {
         ecs_strbuf_appendstr(str, symbol);
-        return 0;
+    } else {
+        ecs_get_path_w_sep_buf(world, 0, type, ".", NULL, str, false);
     }
-
-    char *path = ecs_get_path(world, type);
-    if (!path) {
-        ecs_err("cannot serialize value type without name");
-        return -1;
-    }
-
-    ecs_strbuf_appendstr(str, path);
-    ecs_os_free(path);
-
-    return 0;
 }
 
 int flecs_meta_ser_enum(
@@ -61689,10 +61679,7 @@ static int flecs_meta_write_value(
             ecs_strbuf_appendch(str, '"');
         }
 
-        if (flecs_meta_value_type_str(world, value->type, str)) {
-            return -1;
-        }
-
+        flecs_meta_value_type_str(world, value->type, str);
         if (json) {
             ecs_strbuf_appendch(str, '"');
         }
@@ -61702,10 +61689,7 @@ static int flecs_meta_write_value(
 
     ecs_strbuf_list_push(str, "{", ", ");
     flecs_meta_write_key_open(str, json);
-    if (flecs_meta_value_type_str(world, value->type, str)) {
-        return -1;
-    }
-
+    flecs_meta_value_type_str(world, value->type, str);
     flecs_meta_write_key_close(str, json);
 
     if (flecs_meta_write_forward(
