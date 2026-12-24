@@ -20056,6 +20056,7 @@ typedef struct ecs_script_node_t {
     uint64_t direct_internal;
 
     bool skip;
+    int16_t static_count;
     int32_t region;
 } ecs_script_node_t;
 
