@@ -111499,26 +111499,6 @@ bool flecs_value_array_count_mismatch(
     return *src_count != *dst_count;
 }
 
-static int flecs_value_copy_elem(
-    ecs_world_t *world,
-    ecs_meta_cursor_t *cur,
-    ecs_entity_t type,
-    const ecs_type_info_t *ti,
-    const void *ptr)
-{
-    ecs_value_t dst = {
-        .type = ecs_meta_get_type(cur),
-        .ptr = ecs_meta_get_ptr(cur)
-    };
-
-    ecs_expr_value_t src = {
-        .value = { .type = type, .ptr = ECS_CONST_CAST(void*, ptr) },
-        .type_info = ti
-    };
-
-    return flecs_value_copy_to(world, &dst, &src);
-}
-
 static int flecs_value_copy_map(
     ecs_world_t *world,
     ecs_value_t *dst,
@@ -111528,22 +111508,16 @@ static int flecs_value_copy_map(
     const EcsMap *dst_type = ecs_get(world, dst->type, EcsMap);
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, src_type->type);
-    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+    const ecs_type_info_t *dst_ti = ecs_get_type_info(world, dst_type->type);
+    ecs_assert(ti != NULL && dst_ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
-    if (ecs_meta_push(&cur)) {
-        return -1;
-    }
+    ecs_map_init_if(dst->ptr, NULL);
+    flecs_meta_map_clear(dst->ptr, dst_ti, false);
 
     const ecs_map_t *map = src->ptr;
     if (ecs_map_is_init(map)) {
-        int32_t i = 0;
         ecs_map_iter_t it = ecs_map_iter(map);
         while (ecs_map_next(&it)) {
-            if (i ++ && ecs_meta_next(&cur)) {
-                return -1;
-            }
-
             ecs_map_key_t src_key = ecs_map_key(&it), key = src_key;
             if (src_type->key_type != dst_type->key_type) {
                 key = 0;
@@ -111551,21 +111525,22 @@ static int flecs_value_copy_map(
                     dst_type->key_type)(&key, &src_key);
             }
 
-            ecs_value_t key_value = { .type = dst_type->key_type, .ptr = &key };
-            if (ecs_meta_key(&cur, &key_value)) {
-                return -1;
-            }
-
-            const void *value = flecs_meta_map_elem_ptr(ti->size, &it.res[1]);
-            if (flecs_value_copy_elem(
-                world, &cur, src_type->type, ti, value))
-            {
+            ecs_value_t elem = {
+                .type = dst_type->type,
+                .ptr = flecs_meta_map_ensure(dst->ptr, key, dst_ti)
+            };
+            ecs_expr_value_t value = {
+                .value = { .type = src_type->type,
+                    .ptr = flecs_meta_map_elem_ptr(ti->size, &it.res[1]) },
+                .type_info = ti
+            };
+            if (flecs_value_copy_to(world, &elem, &value)) {
                 return -1;
             }
         }
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 static int flecs_value_copy_collection(
@@ -111581,36 +111556,51 @@ static int flecs_value_copy_collection(
         return flecs_value_copy_map(world, dst, src);
     }
 
-    ecs_entity_t elem_type;
-    const void *elems;
-    int32_t i, count;
+    ecs_entity_t src_type, dst_type;
+    const void *src_elems, *dst_elems;
+    int32_t i, count, dst_count;
     if (!flecs_value_collection_get(
-        world, src->type, src->ptr, &elem_type, &elems, &count))
+        world, src->type, src->ptr, &src_type, &src_elems, &count) ||
+        !flecs_value_collection_get(
+        world, dst->type, dst->ptr, &dst_type, &dst_elems, &dst_count))
     {
         return -1;
     }
 
-    const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
-    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
-    if (ecs_meta_push(&cur)) {
+    const ecs_type_info_t *src_ti = ecs_get_type_info(world, src_type);
+    const ecs_type_info_t *dst_ti = ecs_get_type_info(world, dst_type);
+    if (ecs_has(world, dst->type, EcsVector)) {
+        ecs_vec_init_if((ecs_vec_t*)dst->ptr, dst_ti->size);
+        ecs_vec_set_count_w_type_info(
+            NULL, dst->ptr, dst_ti->size, count, dst_ti);
+        dst_elems = ecs_vec_first(dst->ptr);
+    } else if (count > dst_count) {
+        char *str = ecs_get_path(world, dst->type);
+        ecs_err("cannot assign %d elements to array '%s' of %d elements",
+            count, str, dst_count);
+        ecs_os_free(str);
         return -1;
     }
 
+    flecs_expr_cast_t cast = flecs_expr_is_type_number(src_type) &&
+        flecs_expr_is_type_number(dst_type)
+            ? flecs_expr_cast_handler(src_type, dst_type) : NULL;
     for (i = 0; i < count; i ++) {
-        if (i && ecs_meta_next(&cur)) {
-            return -1;
-        }
-
-        if (flecs_value_copy_elem(world, &cur, elem_type, ti,
-            ECS_ELEM(elems, ti->size, i)))
-        {
+        ecs_value_t elem = {
+            .type = dst_type, .ptr = ECS_ELEM(dst_elems, dst_ti->size, i) };
+        ecs_expr_value_t value = {
+            .value = { .type = src_type,
+                .ptr = ECS_ELEM(src_elems, src_ti->size, i) },
+            .type_info = src_ti
+        };
+        if (cast) {
+            cast(elem.ptr, value.value.ptr);
+        } else if (flecs_value_copy_to(world, &elem, &value)) {
             return -1;
         }
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 static bool flecs_expr_value_is_struct(
