@@ -8788,3 +8788,55 @@ void DontFragment_this_written_not_wildcard_rel_other_entity_has_pair(void) {
 
     ecs_fini(world);
 }
+
+void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+    ECS_TAG(world, Foo);
+
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_pair(world, base, Rel, TgtA);
+
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_entity_t e2 = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add(world, e1, Foo);
+    ecs_add(world, e2, Foo);
+    ecs_add_pair(world, e1, Rel, TgtB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, (Rel, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e1) {
+                test_uint(ecs_pair(Rel, TgtB), ecs_field_id(&it, 1));
+                test_uint(0, ecs_field_src(&it, 1));
+                e1_count ++;
+            } else {
+                test_uint(e2, it.entities[i]);
+                test_uint(base, ecs_field_src(&it, 1));
+                e2_count ++;
+            }
+        }
+    }
+
+    test_int(1, e1_count);
+    test_int(1, e2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
