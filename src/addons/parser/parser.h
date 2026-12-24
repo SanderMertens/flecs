@@ -17,13 +17,18 @@ typedef struct ecs_script_impl_t ecs_script_impl_t;
 #endif
 #define ECS_PARSER_MAX_EXPR_CHAIN_DEPTH (ECS_PARSER_MAX_RECURSION_DEPTH * 8)
 
-typedef struct ecs_parser_t {
+typedef struct ecs_parser_t ecs_parser_t;
+
+#include "tokenizer.h"
+
+struct ecs_parser_t {
     const char *name;
     const char *code;
 
     const char *pos;
     const char *fixed_pos;
     const char *stmt_pos;
+    ecs_token_scan_t last_scan;
     const char *token_ends[8];
     int32_t token_ends_i;
     const char *expr_pos;
@@ -49,9 +54,7 @@ typedef struct ecs_parser_t {
     ecs_term_t *term;
     ecs_oper_kind_t extra_oper;
     ecs_term_ref_t *extra_args;
-} ecs_parser_t;
-
-#include "tokenizer.h"
+};
 
 #endif
 
