@@ -339,7 +339,9 @@ bool flecs_json_serialize_iter_this(
      * component, as this will have been done at the table level for fragmenting
      * relationships. */
     ecs_entity_t parent = this_data->parents ? this_data->parents[row].value : 0;
-    if (parent && ecs_map_is_init(&ser_ctx->serialized)) {
+    if (parent && ecs_map_is_init(&ser_ctx->serialized) &&
+        !ecs_map_get(&ser_ctx->serialized, parent))
+    {
         flecs_entity_to_json_buf(world, parent, buf, desc, ser_ctx);
     }
 
@@ -479,8 +481,6 @@ int flecs_json_serialize_iter_result(
                         {
                             goto error;
                         }
-
-                        flecs_json_mark_serialized(parent, ser_ctx);
                     }
                 }
             }
