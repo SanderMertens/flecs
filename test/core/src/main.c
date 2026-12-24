@@ -2675,6 +2675,7 @@ void Observer_propagate_up_flag_term_1(void);
 void Observer_propagate_up_flag_term_2(void);
 void Observer_row_flag_term_1(void);
 void Observer_row_flag_term_2(void);
+void Observer_ref_fields_after_observer_w_fixed_source(void);
 void Observer_on_add_optional(void);
 void Observer_on_remove_optional(void);
 void Observer_on_add_multi_optional(void);
@@ -14600,6 +14601,10 @@ bake_test_case Observer_testcases[] = {
         Observer_row_flag_term_2
     },
     {
+        "ref_fields_after_observer_w_fixed_source",
+        Observer_ref_fields_after_observer_w_fixed_source
+    },
+    {
         "on_add_optional",
         Observer_on_add_optional
     },
@@ -20434,7 +20439,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        464,
+        465,
         Observer_testcases
     },
     {

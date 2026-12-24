@@ -2742,6 +2742,7 @@
                 "propagate_up_flag_term_2",
                 "row_flag_term_1",
                 "row_flag_term_2",
+                "ref_fields_after_observer_w_fixed_source",
                 "on_add_optional",
                 "on_remove_optional",
                 "on_add_multi_optional",
