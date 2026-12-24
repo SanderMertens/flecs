@@ -10357,6 +10357,42 @@ void Observer_on_add_multi_only_optional(void) {
     ecs_fini(world);
 }
 
+static void Observer_only_optional_position(ecs_iter_t *it) {
+    Position *p = ecs_field(it, Position, 0);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    (*(int32_t*)it->ctx) ++;
+}
+
+void Observer_on_add_only_optional_w_other_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    int32_t invoked = 0;
+
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_id(Position), .oper = EcsOptional },
+            { .id = ecs_id(Velocity), .oper = EcsOptional }
+        },
+        .events = { EcsOnAdd },
+        .callback = Observer_only_optional_position,
+        .ctx = &invoked
+    });
+
+    ecs_add(world, e, Velocity);
+    test_int(invoked, 1);
+
+    ecs_fini(world);
+}
+
 void Observer_on_remove_multi_only_optional(void) {
     ecs_world_t *world = ecs_mini();
 
