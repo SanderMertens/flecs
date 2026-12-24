@@ -2882,6 +2882,7 @@ void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void);
 void Observer_on_add_new_table_after_delete_wildcard_event_observer(void);
 void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void);
 void Observer_on_add_observer_delete_entity_during_set(void);
+void Observer_field_is_writeonly_1_component(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15415,6 +15416,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_add_observer_delete_entity_during_set",
         Observer_on_add_observer_delete_entity_during_set
+    },
+    {
+        "field_is_writeonly_1_component",
+        Observer_field_is_writeonly_1_component
     }
 };
 
@@ -20379,7 +20384,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        460,
+        461,
         Observer_testcases
     },
     {

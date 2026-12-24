@@ -17491,3 +17491,31 @@ void Observer_on_add_observer_delete_entity_during_set(void) {
 
     ecs_fini(world);
 }
+
+static int32_t field_is_writeonly_invoked = 0;
+
+static void FieldIsWriteonly(ecs_iter_t *it) {
+    test_bool(ecs_field_is_readonly(it, 0), false);
+    test_bool(ecs_field_is_writeonly(it, 0), false);
+    field_is_writeonly_invoked ++;
+}
+
+void Observer_field_is_writeonly_1_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = FieldIsWriteonly
+    });
+
+    field_is_writeonly_invoked = 0;
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_int(field_is_writeonly_invoked, 1);
+
+    ecs_fini(world);
+}
