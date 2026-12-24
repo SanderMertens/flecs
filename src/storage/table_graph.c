@@ -44,12 +44,12 @@ void flecs_table_hashmap_init(
 }
 
 /* Find location of first id in type that is not smaller than id */
-static int32_t flecs_type_lower_bound(
-    const ecs_type_t *type,
+int32_t flecs_type_lower_bound(
+    const ecs_id_t *array,
+    int32_t count,
     ecs_id_t id)
 {
-    ecs_id_t *array = type->array;
-    int32_t i = 0, count = type->count;
+    int32_t i = 0;
 
     while (i + 16 < count && array[i + 16] < id) {
         i += 16;
@@ -90,7 +90,7 @@ static int flecs_type_new_with(
     const ecs_type_t *src,
     ecs_id_t with)
 {
-    int32_t at = flecs_type_lower_bound(src, with);
+    int32_t at = flecs_type_lower_bound(src->array, src->count, with);
     if (at < src->count && src->array[at] == with) {
         return -1;
     }
@@ -218,22 +218,6 @@ static void flecs_type_remove(
     } else {
         flecs_wfree_n(world, ecs_id_t, 1, ids);
         type->array = NULL;
-    }
-}
-
-void flecs_type_remove_ignoring_generation(
-    ecs_world_t *world,
-    ecs_type_t *type,
-    ecs_id_t remove)
-{
-    ecs_assert(!ecs_id_is_wildcard(remove), ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(!ECS_IS_PAIR(remove), ECS_INVALID_PARAMETER, NULL);
-    int32_t i = flecs_type_lower_bound(type, (uint32_t)remove);
-    for (; i < type->count; i ++) {
-        if ((uint32_t)type->array[i] == (uint32_t)remove) {
-            flecs_type_remove(world, type, i);
-            return;
-        }
     }
 }
 
