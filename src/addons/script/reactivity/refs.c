@@ -82,7 +82,9 @@ static void flecs_script_ref_eval(
     }
 
     ecs_vec_clear(&impl->run_refs);
-    if (s && s->code && ecs_os_strcmp(s->code, impl->pub.code)) {
+    if (s && ((!rc && !s->error) ||
+        (s->code && ecs_os_strcmp(s->code, impl->pub.code))))
+    {
         ecs_os_free(result.error);
     } else {
         flecs_script_report_error(

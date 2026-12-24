@@ -3203,6 +3203,17 @@ static int flecs_script_step_scope(
 
                 if (v->dirty) {
                     flecs_script_mark_node(v, stmt);
+                } else if (stmt->static_count && !v->force && v->for_slot < 0) {
+                    int32_t last = frame->pc + stmt->static_count;
+                    if (v->parent &&
+                        ecs_has_id(v->world, v->parent, EcsOrderedChildren))
+                    {
+                        while (frame->pc < last) {
+                            flecs_script_revisit(v, nodes[++ frame->pc]);
+                        }
+                    }
+
+                    frame->pc = last;
                 }
 
                 frame->pc ++;
