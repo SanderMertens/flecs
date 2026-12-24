@@ -215,8 +215,7 @@ typedef struct ecs_script_runner_t {
 } ecs_script_runner_t;
 
 void flecs_script_runner_init(
-    ecs_script_runner_t *r,
-    const ecs_script_eval_visitor_t *v);
+    ecs_script_runner_t *r);
 
 void flecs_script_runner_fini(
     ecs_script_runner_t *r,

@@ -807,7 +807,7 @@ static int flecs_script_task_engine_init(
 
         task->vm->can_suspend = true;
     } else {
-        flecs_script_runner_init(task->runner, task->v);
+        flecs_script_runner_init(task->runner);
         task->runner->can_suspend = true;
     }
 

@@ -26,13 +26,12 @@ struct ecs_script_runtime_t {
     ecs_vec_t call_runtimes;
 
     /* Script and template instance updates whose evaluation is deferred until
-     * the command queue is flushed. One marker event is enqueued per flush
-     * instead of one event per update. */
+     * the command queue is flushed. One command is enqueued per flush instead
+     * of one per update. */
     ecs_vec_t pending;
     ecs_map_t pending_index;
     int32_t pending_next;
     int32_t pending_start;
-    bool pending_marker;
     bool pending_active;
 
     /* Tasks created by async blocks. Only used by the world runtime, and

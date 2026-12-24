@@ -2200,6 +2200,7 @@ static const char* flecs_rest_cmd_kind_to_str(
     case EcsCmdEnable: return "Enable";
     case EcsCmdDisable: return "Disable";
     case EcsCmdEvent: return "Event";
+    case EcsCmdScriptUpdate: return "ScriptUpdate";
     case EcsCmdSkip: return "Skip";
     default: return "Unknown";
     }

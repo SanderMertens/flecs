@@ -29,6 +29,7 @@ typedef struct ecs_script_pending_t {
     ecs_entity_t script;
     ecs_entity_t instance;
     uint64_t input;
+    uint64_t key;
     int32_t depth;
     bool instantiate;
 } ecs_script_pending_t;
@@ -114,8 +115,5 @@ void flecs_script_missing_component_pop(
 void flecs_script_pending_resolve_remove(
     ecs_world_t *world,
     ecs_entity_t script);
-
-void flecs_script_refs_import(
-    ecs_world_t *world);
 
 #endif

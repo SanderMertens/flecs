@@ -23,6 +23,7 @@ typedef enum ecs_cmd_kind_t {
     EcsCmdEnable,
     EcsCmdDisable,
     EcsCmdEvent,
+    EcsCmdScriptUpdate,
     EcsCmdSkip
 } ecs_cmd_kind_t;
 
@@ -194,6 +195,9 @@ void* flecs_defer_cpp_set(
     ecs_entity_t entity,
     ecs_id_t id,
     ecs_size_t size);
+
+void flecs_enqueue_script_update(
+    ecs_stage_t *stage);
 
 /* Insert event command. */
 void flecs_enqueue(
