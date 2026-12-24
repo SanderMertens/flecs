@@ -1236,8 +1236,7 @@ bool flecs_commands_flush(
     ecs_stage_t *dst_stage = world->stages[0];
     ecs_commands_t *root = commands;
     ecs_cmd_run_t run = {0};
-    ecs_vec_init_t(&world->allocator, &run.diff.added, ecs_id_t, 0);
-    ecs_vec_init_t(&world->allocator, &run.diff.removed, ecs_id_t, 0);
+    flecs_table_diff_builder_init(world, &run.diff);
     ecs_vec_init_t(&world->allocator, &run.assigned, ecs_id_t, 0);
 
 enter:

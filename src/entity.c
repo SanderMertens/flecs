@@ -517,11 +517,9 @@ void flecs_add_ids(
     ecs_table_diff_builder_t diff = ECS_TABLE_DIFF_INIT;
     flecs_table_diff_builder_init(world, &diff);
 
-    ecs_table_t *table = ecs_get_table(world, entity);
-    int32_t i;
-    for (i = 0; i < count; i ++) {
-        ecs_id_t component = ids[i];
-        table = flecs_find_table_add(world, table, component, &diff);
+    ecs_table_t *table = r->table;
+    for (int32_t i = 0; i < count; i ++) {
+        table = flecs_find_table_add(world, table, ids[i], &diff);
     }
 
     ecs_table_diff_t table_diff;
