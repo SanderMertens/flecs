@@ -538,9 +538,9 @@ static void flecs_component_memory_get_sparse(
     if (ecs_id_is_wildcard(cr->id) && !(cr->flags & EcsIdExclusive)) {
         int32_t i, count = flecs_sparse_count(sparse);
         for (i = 0; i < count; i++) {
-            ecs_type_t *type = flecs_sparse_get_dense_t(sparse, ecs_type_t, i);
+            ecs_vec_t *tgts = flecs_sparse_get_dense_t(sparse, ecs_vec_t, i);
             result->bytes_sparse_components +=
-                type->count * ECS_SIZEOF(ecs_id_t);
+                tgts->size * ECS_SIZEOF(ecs_entity_t);
         }
     }
 }

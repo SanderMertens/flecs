@@ -172,7 +172,7 @@ void flecs_component_init_sparse(
             if (cr->flags & EcsIdExclusive) {
                 flecs_sparse_init_t(cr->sparse, NULL, NULL, ecs_entity_t);
             } else {
-                flecs_sparse_init_t(cr->sparse, NULL, NULL, ecs_type_t);
+                flecs_sparse_init_t(cr->sparse, NULL, NULL, ecs_vec_t);
             }
         }
     }
@@ -809,8 +809,9 @@ ecs_type_t flecs_component_get_targets(
         return (ecs_type_t){ .array = tgt, .count = tgt && *tgt };
     }
 
-    ecs_type_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_type_t, entity);
-    return tgts ? *tgts : (ecs_type_t){0};
+    ecs_vec_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_vec_t, entity);
+    return (ecs_type_t){
+        .array = tgts ? tgts->array : NULL, .count = tgts ? tgts->count : 0 };
 }
 
 ecs_component_record_t* flecs_component_dont_fragment_first(
