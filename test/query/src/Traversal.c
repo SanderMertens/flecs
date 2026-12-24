@@ -14482,3 +14482,45 @@ void Traversal_cached_wildcard_self_up_multiple_targets_w_child(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Traversal_this_written_up_inherited_from_2nd_base(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Tag);
+
+    ecs_add_id(world, Rel, EcsTraversable);
+    ecs_add_pair(world, Foo, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base_1 = ecs_new(world);
+    ecs_entity_t base_2 = ecs_new_w(world, Foo);
+    ecs_entity_t tgt = ecs_new_w_pair(world, EcsIsA, base_1);
+    ecs_add_pair(world, tgt, EcsIsA, base_2);
+    test_assert(ecs_has(world, tgt, Foo));
+
+    ecs_entity_t e = ecs_new_w_pair(world, Rel, tgt);
+    ecs_add(world, e, Tag);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Tag, Foo(up Rel)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(Tag, ecs_field_id(&it, 0));
+    test_uint(Foo, ecs_field_id(&it, 1));
+    test_uint(0, ecs_field_src(&it, 0));
+    test_uint(base_2, ecs_field_src(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
