@@ -931,6 +931,7 @@ void Query_each_cached_up_w_this_table_constrained(void);
 void Query_each_w_stateful_functor_2_tables(void);
 void Query_find_w_stateful_functor_2_tables(void);
 void Query_each_optional_dont_fragment_pair_not_in_use(void);
+void Query_each_optional_sparse_wildcard_pair(void);
 
 // Testsuite 'QueryBuilder'
 void QueryBuilder_setup(void);
@@ -5478,6 +5479,10 @@ bake_test_case Query_testcases[] = {
     {
         "each_optional_dont_fragment_pair_not_in_use",
         Query_each_optional_dont_fragment_pair_not_in_use
+    },
+    {
+        "each_optional_sparse_wildcard_pair",
+        Query_each_optional_sparse_wildcard_pair
     }
 };
 
@@ -9151,7 +9156,7 @@ static bake_test_suite suites[] = {
         "Query",
         NULL,
         NULL,
-        183,
+        184,
         Query_testcases
     },
     {
