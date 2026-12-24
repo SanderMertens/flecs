@@ -2135,7 +2135,8 @@
                 "or_flag_cache_init_error",
                 "cache_query_init_error_fini",
                 "cache_wildcard_up_then_wildcard_pair",
-                "cache_or_chain_id_flag_vars"
+                "cache_or_chain_id_flag_vars",
+                "auto_override_term_match_new_table"
             ]
         }, {
             "id": "ChangeDetection",
