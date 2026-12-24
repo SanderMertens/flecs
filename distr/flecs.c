@@ -82353,30 +82353,19 @@ static bool flecs_query_check_match_monitor_term(
         return true;
     }
 
-    int32_t *monitor = match->_monitor;
-    int32_t state = monitor[field];
+    int32_t state = match->_monitor[field];
     if (state == -1) {
         return false;
     }
 
-    ecs_table_t *table = match->base.table;
-    if (table) {
-        int32_t *dirty_state = flecs_table_get_dirty_state(
-            cache->query->stage, table);
-        ecs_assert(dirty_state != NULL, ECS_INTERNAL_ERROR, NULL);
-        if (!field) {
-            return monitor[0] != dirty_state[0];
-        }
-    } else if (!field) {
-        return false;
+    flecs_table_column_t cur = { match->base.table, -1 };
+    if (field) {
+        flecs_query_get_column_for_field(
+            &impl->pub, match, field - 1, &cur);
+        ecs_assert(cur.column != -1, ECS_INTERNAL_ERROR, NULL);
     }
 
-    flecs_table_column_t cur;
-    flecs_query_get_column_for_field(
-        &impl->pub, match, field - 1, &cur);
-    ecs_assert(cur.column != -1, ECS_INTERNAL_ERROR, NULL);
-
-    return monitor[field] != flecs_table_get_dirty_state(
+    return state != flecs_table_get_dirty_state(
         cache->query->stage, cur.table)[cur.column + 1];
 }
 
@@ -82542,16 +82531,10 @@ static bool flecs_query_check_table_monitor_match(
     int32_t field)
 {
     if (field == -1) {
-        if (flecs_query_check_match_monitor(impl, qm, NULL)) {
-            return true;
-        }
-    } else {
-        if (flecs_query_check_match_monitor_term(impl, qm, field)) {
-            return true;
-        } 
+        return flecs_query_check_match_monitor(impl, qm, NULL);
     }
 
-    return false;
+    return flecs_query_check_match_monitor_term(impl, qm, field);
 }
 
 /* Compare cache monitor with table dirty state to detect changes */
@@ -83726,7 +83709,8 @@ void flecs_query_cache_sort_tables(
     }
 
     ecs_sort_table_action_t sort = cache->order_by_table_callback;
-    int32_t order_by_term = cache->order_by_term;
+    int32_t field = order_by
+        ? cache->query->terms[cache->order_by_term].field_index : -1;
     ecs_component_record_t *cr = flecs_components_get(world, order_by);
 
     /* Iterate over non-empty tables. Don't bother with empty tables as they
@@ -83741,7 +83725,17 @@ void flecs_query_cache_sort_tables(
             ecs_query_cache_match_t *qm = 
                 ecs_vec_get_t(&cur->tables, ecs_query_cache_match_t, i);
             ecs_table_t *table = qm->base.table;
+            const int32_t *monitor = qm->_monitor;
+            const int32_t *state = table->dirty_state;
+            int32_t column = order_by ? qm->base.columns[field] : -1;
             bool dirty = false;
+
+            if (monitor && state && !qm->wildcard_matches &&
+                (monitor[0] == state[0]) && (!order_by || (column != -1 &&
+                    (monitor[field + 1] == state[column + 1]))))
+            {
+                continue;
+            }
 
             if (flecs_query_check_table_monitor(impl, qm, 0)) {
                 dirty = true;
@@ -83762,14 +83756,10 @@ void flecs_query_cache_sort_tables(
                 }
             }
 
-            if (order_by) {
-                int32_t order_by_field =
-                    cache->query->terms[order_by_term].field_index;
-                if (flecs_query_check_table_monitor(
-                    impl, qm, order_by_field + 1))
-                {
-                    dirty = true;
-                }
+            if (order_by && flecs_query_check_table_monitor(
+                impl, qm, field + 1))
+            {
+                dirty = true;
             }
 
             if (!dirty) {
@@ -83778,7 +83768,6 @@ void flecs_query_cache_sort_tables(
 
             tables_sorted = true;
 
-            int32_t column = -1;
             if (order_by) {
                 const ecs_table_record_t *tr = flecs_component_get_table(
                     cr, table);
