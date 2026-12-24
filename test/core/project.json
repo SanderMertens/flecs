@@ -1434,7 +1434,8 @@
                 "defer_reparent_then_remove_childof",
                 "defer_set_parent_after_remove_parent_order",
                 "defer_set_parent_after_add_childof_order",
-                "set_child_order_from_stage"
+                "set_child_order_from_stage",
+                "new_w_table"
             ]
         }, {
             "id": "Has",

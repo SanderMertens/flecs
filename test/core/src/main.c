@@ -1397,6 +1397,7 @@ void OrderedChildren_defer_reparent_then_remove_childof(void);
 void OrderedChildren_defer_set_parent_after_remove_parent_order(void);
 void OrderedChildren_defer_set_parent_after_add_childof_order(void);
 void OrderedChildren_set_child_order_from_stage(void);
+void OrderedChildren_new_w_table(void);
 
 // Testsuite 'Has'
 void Has_1_of_1(void);
@@ -9555,6 +9556,10 @@ bake_test_case OrderedChildren_testcases[] = {
     {
         "set_child_order_from_stage",
         OrderedChildren_set_child_order_from_stage
+    },
+    {
+        "new_w_table",
+        OrderedChildren_new_w_table
     }
 };
 
@@ -20231,7 +20236,7 @@ static bake_test_suite suites[] = {
         "OrderedChildren",
         NULL,
         NULL,
-        60,
+        61,
         OrderedChildren_testcases
     },
     {
