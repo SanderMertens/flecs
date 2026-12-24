@@ -11538,3 +11538,43 @@ void Template_eval_parsed_script_after_template_updated(void) {
 
     ecs_os_set_api_defaults();
 }
+
+void Template_error_prop_default_value_out_of_range_int(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: u8)"
+    LINE "fn get(v: i32) -> i32 { v }"
+    LINE "template T {"
+    LINE "  prop p: u8 = get(300)"
+    LINE "  Result: {p}"
+    LINE "}"
+    LINE "e { T: {} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Template_error_prop_value_out_of_range_int(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: u32)"
+    LINE "fn get(v: i32) -> i32 { v }"
+    LINE "template T {"
+    LINE "  prop p: u32 = 1"
+    LINE "  Result: {p}"
+    LINE "}"
+    LINE "e { T: {p: get(-1)} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

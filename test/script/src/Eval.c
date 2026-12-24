@@ -29013,3 +29013,36 @@ void Eval_inline_array_member_w_opaque_arrays(void) {
 
     ecs_fini(world);
 }
+
+void Eval_error_member_out_of_range_int(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: u32)"
+    LINE "fn get(v: i32) -> i32 { v }"
+    LINE "e { Result: {get(-1)} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Eval_error_const_out_of_range_int(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: i32)"
+    LINE "fn get(v: u32) -> u32 { v }"
+    LINE "const v: i32 = get(4294967295)"
+    LINE "e { Result: {v} }";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}

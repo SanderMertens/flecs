@@ -3990,84 +3990,40 @@ void Function_fn_param_type_not_a_type(void) {
     ecs_fini(world);
 }
 
-void Function_return_out_of_range_int_same_result_w_ir(void) {
+void Function_error_return_out_of_range_int(void) {
     test_quarantine("24 Dec 2026");
 
-    int result[2];
-    int64_t value[2] = {0, 0};
+    ecs_world_t *world = ecs_init();
 
-    int32_t i;
-    for (i = 0; i < 2; i ++) {
-        ecs_world_t *world = ecs_init();
+    const char *expr =
+    HEAD "struct Result(value: i64)"
+    LINE "fn to_i64(v: u64) -> i64 { v }"
+    LINE "e { Result: {to_i64(18446744073709551615)} }";
 
-        const char *expr =
-        HEAD "struct Result(value: i64)"
-        LINE "fn to_i64(v: u64) -> i64 { v }"
-        LINE "e { Result: {to_i64(18446744073709551615)} }";
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
 
-        ecs_log_set_level(-4);
-        result[i] = ecs_script_run_w_desc(world, NULL, expr,
-            &(ecs_script_eval_desc_t){ .ir = i == 1 }, NULL);
-        ecs_log_set_level(-1);
-
-        if (!result[i]) {
-            ecs_entity_t type = ecs_lookup(world, "Result");
-            ecs_entity_t e = ecs_lookup(world, "e");
-            test_assert(type != 0);
-            test_assert(e != 0);
-
-            const int64_t *ptr = ecs_get_id(world, e, type);
-            test_assert(ptr != NULL);
-            value[i] = *ptr;
-        }
-
-        ecs_fini(world);
-    }
-
-    test_int(result[0], result[1]);
-    test_int(value[0], value[1]);
+    ecs_fini(world);
 }
 
-void Function_assign_out_of_range_int_same_result_w_ir(void) {
+void Function_error_assign_out_of_range_int(void) {
     test_quarantine("24 Dec 2026");
 
-    int result[2];
-    int32_t value[2] = {0, 0};
+    ecs_world_t *world = ecs_init();
 
-    int32_t i;
-    for (i = 0; i < 2; i ++) {
-        ecs_world_t *world = ecs_init();
+    const char *expr =
+    HEAD "struct Result(value: i32)"
+    LINE "fn to_i8(v: i32) -> i32 {"
+    LINE "  mut r: i8 = 1"
+    LINE "  r = v"
+    LINE "  r"
+    LINE "}"
+    LINE "e { Result: {to_i8(300)} }";
 
-        const char *expr =
-        HEAD "struct Result(value: i32)"
-        LINE "fn to_i8(v: i32) -> i32 {"
-        LINE "  mut r: i8 = 1"
-        LINE "  r = v"
-        LINE "  r"
-        LINE "}"
-        LINE "e { Result: {to_i8(300)} }";
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
 
-        ecs_log_set_level(-4);
-        result[i] = ecs_script_run_w_desc(world, NULL, expr,
-            &(ecs_script_eval_desc_t){ .ir = i == 1 }, NULL);
-        ecs_log_set_level(-1);
-
-        if (!result[i]) {
-            ecs_entity_t type = ecs_lookup(world, "Result");
-            ecs_entity_t e = ecs_lookup(world, "e");
-            test_assert(type != 0);
-            test_assert(e != 0);
-
-            const int32_t *ptr = ecs_get_id(world, e, type);
-            test_assert(ptr != NULL);
-            value[i] = *ptr;
-        }
-
-        ecs_fini(world);
-    }
-
-    test_int(result[0], result[1]);
-    test_int(value[0], value[1]);
+    ecs_fini(world);
 }
 
 void Function_call_result_component_assigned_in_function(void) {
@@ -4110,44 +4066,22 @@ void Function_call_result_component_assigned_in_function(void) {
     ecs_fini(world);
 }
 
-void Function_for_range_out_of_i32_range_same_result_w_ir(void) {
+void Function_error_for_range_out_of_i32_range(void) {
     test_quarantine("24 Dec 2026");
 
-    int result[2];
-    int64_t value[2] = {0, 0};
+    ecs_world_t *world = ecs_init();
 
-    int32_t i;
-    for (i = 0; i < 2; i ++) {
-        ecs_world_t *world = ecs_init();
+    const char *expr =
+    HEAD "struct Result(value: i64)"
+    LINE "fn last(from: i64, to: i64) -> i64 {"
+    LINE "  mut r: i64 = 0"
+    LINE "  for i in from..to { r = i }"
+    LINE "  r"
+    LINE "}"
+    LINE "e { Result: {last(4294967296, 4294967299)} }";
 
-        const char *expr =
-        HEAD "struct Result(value: i64)"
-        LINE "fn last(from: i64, to: i64) -> i64 {"
-        LINE "  mut r: i64 = 0"
-        LINE "  for i in from..to { r = i }"
-        LINE "  r"
-        LINE "}"
-        LINE "e { Result: {last(4294967296, 4294967299)} }";
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
 
-        ecs_log_set_level(-4);
-        result[i] = ecs_script_run_w_desc(world, NULL, expr,
-            &(ecs_script_eval_desc_t){ .ir = i == 1 }, NULL);
-        ecs_log_set_level(-1);
-
-        if (!result[i]) {
-            ecs_entity_t type = ecs_lookup(world, "Result");
-            ecs_entity_t e = ecs_lookup(world, "e");
-            test_assert(type != 0);
-            test_assert(e != 0);
-
-            const int64_t *ptr = ecs_get_id(world, e, type);
-            test_assert(ptr != NULL);
-            value[i] = *ptr;
-        }
-
-        ecs_fini(world);
-    }
-
-    test_int(result[0], result[1]);
-    test_int(value[0], value[1]);
+    ecs_fini(world);
 }
