@@ -6876,3 +6876,30 @@ void ComponentLifecycle_validate_redefine_base_struct_in_use(void) {
 
     ecs_fini(world);
 }
+
+void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void) {
+    test_quarantine("24 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .ctor = reload_ctor_a
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, ecs_id(Position));
+    test_int(reload_ctor_a_invoked, 1);
+
+    test_expect_abort();
+
+    ecs_set_hooks(world, Position, {
+        .dtor = reload_dtor_a
+    });
+
+    ecs_fini(world);
+}

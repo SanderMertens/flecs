@@ -2182,7 +2182,8 @@
                 "set_size_of_tag_in_use_as_pair_target",
                 "validate_set_size_of_tag_in_use_as_pair_target",
                 "validate_redefine_tag_in_use_as_pair_target",
-                "validate_redefine_base_struct_in_use"
+                "validate_redefine_base_struct_in_use",
+                "add_hook_while_in_use_as_pair_target"
             ]
         }, {
             "id": "Pairs",
