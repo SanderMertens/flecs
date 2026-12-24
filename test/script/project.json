@@ -1757,7 +1757,8 @@
                 "fn_param_type_not_a_type",
                 "return_out_of_range_int_same_result_w_ir",
                 "assign_out_of_range_int_same_result_w_ir",
-                "call_result_component_assigned_in_function"
+                "call_result_component_assigned_in_function",
+                "for_range_out_of_i32_range_same_result_w_ir"
             ]
         }, {
             "id": "Template",
