@@ -445,73 +445,64 @@ static void flecs_fini_root_tables(
     bool fini_targets)
 {
     ecs_stage_t *stage0 = world->stages[0];
-    bool finished = false;
     const ecs_size_t MAX_DEFERRED_DELETE_QUEUE_SIZE = 4096;
-    while (!finished) {
+    bool finished;
+    do {
         ecs_table_cache_iter_t it;
-        ecs_size_t queue_size = 0;
         finished = true;
+        flecs_commands_begin(world, stage0);
 
         bool has_roots = flecs_table_cache_iter(&cr->cache, &it, EcsTableNotEmpty);
         ecs_assert(has_roots == true, ECS_INTERNAL_ERROR, NULL);
         (void)has_roots;
 
         const ecs_table_cache_elem_t *elem;
-        while ((elem = flecs_table_cache_next(&it))) {
+        while (finished && (elem = flecs_table_cache_next(&it))) {
             ecs_table_t *table = elem->table;
 
             if (table->flags & (EcsTableHasBuiltins|EcsTableHasModule)) {
                 continue; /* Skip modules */
             }
 
+            /* First delete entities that are used as pair target. After that
+             * delete remaining entities that are not in use (added to another
+             * entity). This limits table moves during cleanup and delays
+             * cleanup of tags. Iterate backwards to minimize moving entities
+             * around in table. */
+            ecs_flags32_t mask = fini_targets
+                ? EcsEntityIsTarget : (ecs_flags32_t)~EcsEntityHasDontFragment;
             int32_t i, count = ecs_table_count(table);
             const ecs_entity_t *entities = ecs_table_entities(table);
-
-            if (fini_targets) {
-                /* Only delete entities that are used as pair target. Iterate
-                 * backwards to minimize moving entities around in table. */
-                for (i = count - 1; i >= 0; i --) {
-                    ecs_record_t *r = flecs_entities_get(world, entities[i]);
-                    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-                    ecs_assert(r->table == table, ECS_INTERNAL_ERROR, NULL);
-                    if (ECS_RECORD_TO_ROW_FLAGS(r->row) & EcsEntityIsTarget) {
-                        ecs_delete((ecs_world_t*)stage0, entities[i]);
-                        queue_size++;
-                        /* Flush the queue before it grows too big: */                     
-                        if(queue_size >= MAX_DEFERRED_DELETE_QUEUE_SIZE) {
-                            finished = false;
-                            break; /* restart iteration */
-                        }
-                    }
-                }
-            } else {
-                /* Delete remaining entities that are not in use (added to another
-                 * entity). This limits table moves during cleanup and delays
-                 * cleanup of tags. */
-                for (i = count - 1; i >= 0; i --) {
-                    ecs_record_t *r = flecs_entities_get(world, entities[i]);
-                    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-                    ecs_assert(r->table == table, ECS_INTERNAL_ERROR, NULL);
-                    if (!(ECS_RECORD_TO_ROW_FLAGS(r->row) & ~EcsEntityHasDontFragment)) {
-                        ecs_delete((ecs_world_t*)stage0, entities[i]);
-                        queue_size++;                     
-                        /* Flush the queue before it grows too big: */                     
-                        if(queue_size >= MAX_DEFERRED_DELETE_QUEUE_SIZE) {
-                            finished = false;
-                            break; /* restart iteration */
-                        }
-                    }
-                }
+            uint32_t row_flags = !table->type.count ||
+                ecs_vec_count(&stage0->cmd->queue) || (table->flags &
+                    (EcsTableRemoveEdgeFlags|EcsTableHasDtors));
+            for (i = 0; i < count && !row_flags; i ++) {
+                row_flags = ECS_RECORD_TO_ROW_FLAGS(
+                    flecs_entities_get(world, entities[i])->row);
             }
 
-            if(!finished) {
-                /* flush queue and restart iteration */
-                flecs_commands_end(world, stage0);
-                flecs_commands_begin(world, stage0);
-                break;
+            if (!row_flags) {
+                if (!fini_targets) {
+                    flecs_table_clear_entities(world, table);
+                }
+                continue;
+            }
+
+            for (i = count - 1; i >= 0 && finished; i --) {
+                const ecs_record_t *r = flecs_entities_get(world, entities[i]);
+                ecs_assert(r->table == table, ECS_INTERNAL_ERROR, NULL);
+                if (fini_targets == !!(ECS_RECORD_TO_ROW_FLAGS(r->row) & mask)) {
+                    ecs_delete((ecs_world_t*)stage0, entities[i]);
+
+                    /* Flush the queue before it grows too big */
+                    finished = ecs_vec_count(&stage0->cmd->queue) <
+                        MAX_DEFERRED_DELETE_QUEUE_SIZE;
+                }
             }
         }
-    }
+
+        flecs_commands_end(world, stage0);
+    } while (!finished);
 }
 
 static void flecs_fini_non_this_on_remove_observers(
@@ -555,13 +546,8 @@ static void flecs_fini_roots(
      * regular entities first, which reduces the chance of components getting
      * destructed in random order because they got deleted before entities,
      * thereby bypassing the OnDeleteTarget policy. */
-    flecs_commands_begin(world, world->stages[0]);
     flecs_fini_root_tables(world, cr, true);
-    flecs_commands_end(world, world->stages[0]);
-
-    flecs_commands_begin(world, world->stages[0]);
     flecs_fini_root_tables(world, cr, false);
-    flecs_commands_end(world, world->stages[0]);
 }
 
 static void flecs_fini_store(ecs_world_t *world) {
