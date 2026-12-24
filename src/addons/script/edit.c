@@ -1600,26 +1600,20 @@ static int flecs_edit_insert_stmt(
     if (scope && scope->open && scope->node.end) {
         const char *close = scope->node.end - 1;
         const char *anchor = scope->open + 1;
-        const char *last_indent = child_indent;
-        char *stmt_indent = NULL;
-
-        {
-            ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
-            int32_t i, count = ecs_vec_count(&scope->stmts);
-            for (i = 0; i < count; i ++) {
-                if (stmts[i]->end && stmts[i]->end > anchor &&
-                    stmts[i]->end <= close)
-                {
-                    anchor = stmts[i]->end;
-                    ecs_os_free(stmt_indent);
-                    stmt_indent = flecs_script_edit_indent_str(
-                        code, stmts[i]->pos);
-                }
+        ecs_script_node_t *last = NULL, **stmts = ecs_vec_first(&scope->stmts);
+        int32_t i, count = ecs_vec_count(&scope->stmts);
+        for (i = 0; i < count; i ++) {
+            if (stmts[i]->end && stmts[i]->end > anchor &&
+                stmts[i]->end <= close)
+            {
+                last = stmts[i];
+                anchor = last->end;
             }
         }
 
-        if (stmt_indent) {
-            last_indent = stmt_indent;
+        if (last) {
+            ecs_os_free(child_indent);
+            child_indent = flecs_script_edit_indent_str(code, last->pos);
         }
 
         const char *newline = NULL;
@@ -1634,9 +1628,9 @@ static int flecs_edit_insert_stmt(
             ecs_strbuf_appendlit(&buf, "\n");
         }
 
-        ecs_strbuf_appendstr(&buf, last_indent);
+        ecs_strbuf_appendstr(&buf, child_indent);
         flecs_edit_insert_lines(&buf, stmt_str, component ? NULL : edits->step,
-            last_indent);
+            child_indent);
         ecs_strbuf_appendlit(&buf, "\n");
         if (newline) {
             offset = flecs_ito(int32_t, (newline + 1) - code);
@@ -1646,8 +1640,6 @@ static int flecs_edit_insert_stmt(
             open_len = 1;
             close_len = ecs_os_strlen(indent);
         }
-
-        ecs_os_free(stmt_indent);
     } else {
         ecs_strbuf_appendlit(&buf, " {\n");
         ecs_strbuf_appendstr(&buf, child_indent);
