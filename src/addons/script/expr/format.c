@@ -6,6 +6,7 @@
 #include "flecs.h"
 
 #ifdef FLECS_SCRIPT
+#include <inttypes.h>
 #include "../script.h"
 
 static const char* flecs_expr_format_skip_space(
@@ -206,17 +207,6 @@ const char* flecs_expr_format_parse(
     return pos;
 }
 
-static void flecs_expr_format_append_fill(
-    ecs_strbuf_t *buf,
-    char fill,
-    int32_t count)
-{
-    int32_t i;
-    for (i = 0; i < count; i ++) {
-        ecs_strbuf_appendch(buf, fill);
-    }
-}
-
 int flecs_expr_format_value(
     const ecs_script_t *script,
     const ecs_expr_node_t *node,
@@ -251,7 +241,7 @@ int flecs_expr_format_value(
     }
 
     ecs_entity_t type = value->type;
-    char *str = NULL;
+    int32_t i, start = ecs_strbuf_written(buf);
 
     if (flecs_expr_is_type_float(type)) {
         double number;
@@ -280,62 +270,55 @@ int flecs_expr_format_value(
         fmt_ptr[1] = '\0';
 
         if (precision >= 0) {
-            str = flecs_asprintf(printf_fmt, precision, number);
+            ecs_strbuf_append(buf, printf_fmt, precision, number);
         } else {
-            str = flecs_asprintf(printf_fmt, number);
+            ecs_strbuf_append(buf, printf_fmt, number);
         }
     } else if (flecs_expr_is_type_string(type)) {
         char *value_str = *(char**)value->ptr;
-        str = ecs_os_strdup(value_str ? value_str : "null");
+        ecs_strbuf_appendstr(buf, value_str ? value_str : "null");
     } else if (type == ecs_id(ecs_bool_t)) {
-        str = ecs_os_strdup(*(ecs_bool_t*)value->ptr ? "true" : "false");
+        ecs_strbuf_appendstr(buf, *(ecs_bool_t*)value->ptr ? "true" : "false");
     } else if (type == ecs_id(ecs_char_t)) {
         char ch[2] = { *(ecs_char_t*)value->ptr, '\0' };
-        str = ecs_os_strdup(ch);
+        ecs_strbuf_appendstr(buf, ch);
+    } else if (flecs_expr_is_type_signed_integer(type)) {
+        int64_t number;
+        flecs_expr_cast_handler(type, ecs_id(ecs_i64_t))(&number, value->ptr);
+        ecs_strbuf_append(buf, format->sign ? "%+" PRId64 : "%" PRId64, number);
     } else {
-        ecs_meta_cursor_t cur = ecs_meta_cursor(
-            script->world, type, value->ptr);
-        if (flecs_expr_is_type_signed_integer(type)) {
-            str = flecs_asprintf(format->sign ? "%+lld" : "%lld",
-                (long long)ecs_meta_get_int(&cur));
-        } else {
-            ecs_assert(flecs_expr_is_type_unsigned_integer(type),
-                ECS_INTERNAL_ERROR, NULL);
-            str = flecs_asprintf(format->sign ? "+%llu" : "%llu",
-                (unsigned long long)ecs_meta_get_uint(&cur));
-        }
+        ecs_assert(flecs_expr_is_type_unsigned_integer(type),
+            ECS_INTERNAL_ERROR, NULL);
+        uint64_t number;
+        flecs_expr_cast_handler(type, ecs_id(ecs_u64_t))(&number, value->ptr);
+        ecs_strbuf_append(buf, format->sign ? "+%" PRIu64 : "%" PRIu64, number);
     }
 
-    if (!str) {
-        return -1;
+    int32_t length = ecs_strbuf_written(buf) - start;
+    int32_t padding = width - length;
+    if (padding <= 0) {
+        return 0;
     }
 
-    int32_t length = flecs_ito(int32_t, ecs_os_strlen(str));
-    int32_t padding = width > length ? width - length : 0;
+    char fill = format->leading_zero ? '0' : format->fill;
+    for (i = 0; i < padding; i ++) {
+        ecs_strbuf_appendch(buf, fill);
+    }
 
-    if (format->leading_zero && padding) {
-        const char *number_ptr = str;
-        if (number_ptr[0] == '+' || number_ptr[0] == '-') {
-            ecs_strbuf_appendch(buf, number_ptr[0]);
-            number_ptr ++;
+    char *str = &buf->content[start];
+    if (format->leading_zero) {
+        if (str[0] == '+' || str[0] == '-') {
+            str ++;
+            length --;
         }
-
-        flecs_expr_format_append_fill(buf, '0', padding);
-        ecs_strbuf_appendstr(buf, number_ptr);
     } else if (format->alignment == '<') {
-        ecs_strbuf_appendstr(buf, str);
-        flecs_expr_format_append_fill(buf, format->fill, padding);
+        padding = 0;
     } else if (format->alignment == '^') {
-        int32_t left = padding / 2;
-        flecs_expr_format_append_fill(buf, format->fill, left);
-        ecs_strbuf_appendstr(buf, str);
-        flecs_expr_format_append_fill(buf, format->fill, padding - left);
-    } else {
-        flecs_expr_format_append_fill(buf, format->fill, padding);
-        ecs_strbuf_appendstr(buf, str);
+        padding /= 2;
     }
 
-    ecs_os_free(str);
+    ecs_os_memmove(str + padding, str, length);
+    ecs_os_memset(str, fill, padding);
     return 0;
 }
 
