@@ -120,55 +120,55 @@ static void flecs_command_diff_ops(
     const flecs_command_line_t *ma = &a[prefix];
     const flecs_command_line_t *mb = &b[prefix];
 
-    if (((int64_t)(n + 1) * (int64_t)(m + 1)) > FLECS_COMMAND_DIFF_MAX_CELLS) {
-        for (i = 0; i < n; i ++) {
-            ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
-                (flecs_command_diff_op_t){ FlecsDiffRemove,
-                    prefix + i, prefix };
-        }
-        for (j = 0; j < m; j ++) {
-            ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
-                (flecs_command_diff_op_t){ FlecsDiffAdd,
-                    prefix + n, prefix + j };
-        }
-    } else if (n || m) {
-        int32_t *lcs = ecs_os_calloc_n(int32_t, (n + 1) * (m + 1));
-        for (int32_t band = (n + m) / 32; ; band = n + m) {
+    int32_t *lcs = NULL, stride = 0;
+    if (((int64_t)(n + 1) * (int64_t)(m + 1)) <= FLECS_COMMAND_DIFF_MAX_CELLS) {
+        int32_t band = -1, max_band = ECS_MIN(n, m);
+        int32_t extra = ECS_MAX(n, m) - max_band;
+        for (int32_t scale = 256; band < max_band; scale /= 4) {
+            int32_t next = (n + m) / scale;
+            if (scale > 16 && extra >= 2 * next) {
+                continue;
+            }
+
+            band = scale > 16 ? ECS_MIN(next, max_band) : max_band;
+            stride = ECS_MIN(m + 1, extra + 2 * band + 2);
+            int32_t min = ECS_MIN(0, m - n) - band;
+            int32_t max = ECS_MAX(0, m - n) + band;
+            ecs_os_free(lcs);
+            lcs = ecs_os_calloc_n(int32_t, n * stride + m + 1);
             for (i = n - 1; i >= 0; i --) {
-                for (j = ECS_MIN(m - 1, i + band);
-                    j >= ECS_MAX(0, i - band); j --)
+                for (j = ECS_MIN(m - 1, i + max); j >= ECS_MAX(0, i + min);
+                    j --)
                 {
-                    const int32_t *down = &lcs[(i + 1) * (m + 1) + j];
-                    lcs[i * (m + 1) + j] = flecs_command_line_eq(&ma[i], &mb[j])
+                    const int32_t *down = &lcs[(i + 1) * stride + j];
+                    lcs[i * stride + j] = flecs_command_line_eq(&ma[i], &mb[j])
                         ? down[1] + 1
-                        : ECS_MAX(down[0], lcs[i * (m + 1) + j + 1]);
+                        : ECS_MAX(down[0], lcs[i * stride + j + 1]);
                 }
             }
 
-            if (n + m - 2 * lcs[0] <= band) {
-                break;
-            }
+            max_band = ECS_MIN(n, m) - lcs[0];
         }
-
-        i = 0; j = 0;
-        while (i < n || j < m) {
-            flecs_command_diff_kind_t kind = FlecsDiffAdd;
-            if (i < n && j < m && flecs_command_line_eq(&ma[i], &mb[j])) {
-                kind = FlecsDiffKeep;
-            } else if (i < n && (j == m || lcs[(i + 1) * (m + 1) + j] >=
-                lcs[i * (m + 1) + j + 1]))
-            {
-                kind = FlecsDiffRemove;
-            }
-
-            ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
-                (flecs_command_diff_op_t){ kind, prefix + i, prefix + j };
-            i += kind != FlecsDiffAdd;
-            j += kind != FlecsDiffRemove;
-        }
-
-        ecs_os_free(lcs);
     }
+
+    i = 0; j = 0;
+    while (i < n || j < m) {
+        flecs_command_diff_kind_t kind = FlecsDiffAdd;
+        if (lcs && i < n && j < m && flecs_command_line_eq(&ma[i], &mb[j])) {
+            kind = FlecsDiffKeep;
+        } else if (i < n && (!lcs || j == m || lcs[(i + 1) * stride + j] >=
+            lcs[i * stride + j + 1]))
+        {
+            kind = FlecsDiffRemove;
+        }
+
+        ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
+            (flecs_command_diff_op_t){ kind, prefix + i, prefix + j };
+        i += kind != FlecsDiffAdd;
+        j += kind != FlecsDiffRemove;
+    }
+
+    ecs_os_free(lcs);
 
     for (i = 0; i < suffix; i ++) {
         ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
