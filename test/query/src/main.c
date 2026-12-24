@@ -2162,6 +2162,7 @@ void ChangeDetection_cached_detect_changes_any_pair(void);
 void ChangeDetection_query_changed_after_set_singleton(void);
 void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void);
 void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void);
+void ChangeDetection_query_changed_after_table_clear_entities(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -11705,6 +11706,10 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
         ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query
+    },
+    {
+        "query_changed_after_table_clear_entities",
+        ChangeDetection_query_changed_after_table_clear_entities
     }
 };
 
@@ -16004,7 +16009,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        87,
+        88,
         ChangeDetection_testcases
     },
     {

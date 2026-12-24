@@ -4379,3 +4379,35 @@ void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_chang
 
     ecs_fini(world);
 }
+
+void ChangeDetection_query_changed_after_table_clear_entities(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .inout = EcsIn }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+
+    test_bool(true, ecs_query_changed(q));
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) { }
+    }
+    test_bool(false, ecs_query_changed(q));
+
+    ecs_table_clear_entities(world, ecs_get_table(world, e));
+    test_assert(!ecs_is_alive(world, e));
+    test_bool(true, ecs_query_changed(q));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
