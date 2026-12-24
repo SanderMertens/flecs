@@ -12716,10 +12716,6 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     ecs_event_id_record_t **iders,
     int32_t ider_count)
 {
-    if (!count) {
-        return;
-    }
-
     int32_t i;
     for (i = 0; i < ider_count; i ++) {
         ecs_event_id_record_t *ider = iders[i];
@@ -12741,6 +12737,7 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     int32_t old_count = it->count;
     int32_t old_offset = it->offset;
 
+    int32_t traversable = old_table->_->traversable_count;
     for (i = 0; i < count; i ++) {
         ecs_component_record_t *cr_t = flecs_traversable_target_cr(
             world, entities[i]);
@@ -12750,6 +12747,9 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
             it->sources[0] = e;
             flecs_emit_propagate(
                 world, it, cr, cr_t, 0, iders, ider_count);
+            if (!-- traversable) {
+                break;
+            }
         }
     }
     
