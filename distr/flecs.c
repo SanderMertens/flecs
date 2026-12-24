@@ -96607,14 +96607,6 @@ static void flecs_struct_create_member_entity(
 {
     ecs_entity_t member_entity = ecs_new_from_path(world, type, member->name);
 
-    ecs_set(world, member_entity, EcsMember, {
-        .type = member->type,
-        .count = member->count,
-        .offset = member->offset,
-        .use_offset = member->use_offset,
-        .unit = member->unit
-    });
-
     if (set_ranges) {
         ecs_set(world, member_entity, EcsMemberRanges, {
             .value = member->range,
@@ -96622,6 +96614,14 @@ static void flecs_struct_create_member_entity(
             .warning = member->warning_range
         });
     }
+
+    ecs_set(world, member_entity, EcsMember, {
+        .type = member->type,
+        .count = member->count,
+        .offset = member->offset,
+        .use_offset = member->use_offset,
+        .unit = member->unit
+    });
 }
 
 ecs_entity_t ecs_struct_init(
