@@ -17469,3 +17469,25 @@ void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_add_observer_delete_entity_during_set(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = OnSetLockDeleteStage
+    });
+
+    on_set_lock_invoked = 0;
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {10, 20});
+    test_int(on_set_lock_invoked, 1);
+    test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}

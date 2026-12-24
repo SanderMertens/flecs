@@ -2939,7 +2939,8 @@
                 "on_remove_other_table_on_delete_w_parent",
                 "wildcard_observer_w_dont_keep_alive_delete_relationship",
                 "on_add_new_table_after_delete_wildcard_event_observer",
-                "on_remove_2_terms_up_delete_parent_by_dont_fragment_target"
+                "on_remove_2_terms_up_delete_parent_by_dont_fragment_target",
+                "on_add_observer_delete_entity_during_set"
             ]
         }, {
             "id": "ObserverOnSet",
