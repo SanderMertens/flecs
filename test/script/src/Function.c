@@ -4069,3 +4069,43 @@ void Function_assign_out_of_range_int_same_result_w_ir(void) {
     test_int(result[0], result[1]);
     test_int(value[0], value[1]);
 }
+
+void Function_call_result_component_assigned_in_function(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Numbers(v: vector(i32))"
+    LINE "e { Numbers: {[7, 8]} }"
+    LINE "fn change() -> i32 {"
+    LINE "  e[Numbers].v = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]"
+    LINE "  1"
+    LINE "}"
+    LINE "fn make() -> Numbers { {[change(), 2, 3]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t numbers = ecs_lookup(world, "Numbers");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t make = ecs_lookup(world, "make");
+    test_assert(numbers != 0);
+    test_assert(e != 0);
+    test_assert(make != 0);
+
+    ecs_value_t result = {
+        .type = numbers,
+        .ptr = ecs_get_mut_id(world, e, numbers)
+    };
+    test_assert(result.ptr != NULL);
+    test_int(ecs_function_call(world, make, 0, NULL, &result), 0);
+
+    const ecs_vec_t *v = ecs_get_id(world, e, numbers);
+    test_assert(v != NULL);
+    test_int(ecs_vec_count(v), 3);
+    test_int(ecs_vec_get_t(v, int32_t, 0)[0], 1);
+    test_int(ecs_vec_get_t(v, int32_t, 1)[0], 2);
+    test_int(ecs_vec_get_t(v, int32_t, 2)[0], 3);
+
+    ecs_fini(world);
+}
