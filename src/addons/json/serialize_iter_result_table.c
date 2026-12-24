@@ -233,7 +233,13 @@ static int flecs_json_serialize_component_value(
     ecs_strbuf_list_next(buf);
     if (value_ctx) {
         has_reflection = flecs_json_serialize_get_value_ctx(
-            world, id, value_ctx, desc);
+            world, id, value_ctx);
+        if (!value_ctx->id_label) {
+            ecs_strbuf_t label = ECS_STRBUF_INIT;
+            flecs_json_id_member(&label, world, id,
+                desc ? desc->serialize_full_paths : true);
+            value_ctx->id_label = ecs_strbuf_get(&label);
+        }
         ecs_strbuf_appendstr(buf, value_ctx->id_label);
         type_ser = value_ctx->ser;
     } else {

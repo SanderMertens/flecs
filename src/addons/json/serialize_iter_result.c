@@ -280,8 +280,7 @@ int flecs_json_serialize_alerts(
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
     ecs_id_t id,
-    ecs_json_value_ser_ctx_t *ctx,
-    const ecs_iter_to_json_desc_t *desc)
+    ecs_json_value_ser_ctx_t *ctx)
 {
     if (!id) {
         return false;
@@ -290,11 +289,6 @@ bool flecs_json_serialize_get_value_ctx(
     if (ctx->id != id) {
         ecs_os_free(ctx->id_label);
         *ctx = (ecs_json_value_ser_ctx_t){ .id = id };
-
-        ecs_strbuf_t idlbl = ECS_STRBUF_INIT;
-        flecs_json_id_member(&idlbl, world, id, 
-            desc ? desc->serialize_full_paths : true);
-        ctx->id_label = ecs_strbuf_get(&idlbl);
 
         ecs_entity_t type = ecs_get_typeid(world, id);
         if (!type) {

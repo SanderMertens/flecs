@@ -28856,8 +28856,7 @@ int flecs_json_ser_type(
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
     ecs_id_t id,
-    ecs_json_value_ser_ctx_t *ctx,
-    const ecs_iter_to_json_desc_t *desc);
+    ecs_json_value_ser_ctx_t *ctx);
 
 int flecs_json_serialize_iter_result_table(
     const ecs_world_t *world, 
@@ -54008,10 +54007,9 @@ void flecs_json_serialize_field(
     flecs_json_memberl(buf, "id");
 
     ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
-    flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx, NULL);
-
-    if (value_ctx->id_label) {
-        ecs_strbuf_appendstr(buf, value_ctx->id_label);
+    if (q->ids[field]) {
+        flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx);
+        flecs_json_id_member(buf, world, q->ids[field], true);
 
         const ecs_term_t *term = &q->terms[0];
         int t;
@@ -54264,16 +54262,6 @@ static void flecs_json_serialize_query_profile(
     flecs_json_object_pop(buf);
 }
 
-static void flecs_iter_free_ser_ctx(
-    ecs_iter_t *it,
-    ecs_json_ser_ctx_t *ser_ctx)
-{
-    int32_t f, field_count = it->field_count;
-    for (f = 0; f < field_count; f ++) {
-        ecs_os_free(ser_ctx->value_ctx[f].id_label);
-    }
-}
-
 static void flecs_json_accum_query_term_type_info(
     const ecs_world_t *world,
     const ecs_iter_t *it,
@@ -54377,7 +54365,6 @@ int ecs_iter_to_json_buf(
         ecs_iter_fini(it);
     }
 
-    flecs_iter_free_ser_ctx(it, &ser_ctx);
     flecs_json_object_pop(&body_buf);
 
     flecs_json_type_info_accum_fini(&ser_ctx, &type_info_buf);
@@ -54686,8 +54673,7 @@ int flecs_json_serialize_alerts(
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
     ecs_id_t id,
-    ecs_json_value_ser_ctx_t *ctx,
-    const ecs_iter_to_json_desc_t *desc)
+    ecs_json_value_ser_ctx_t *ctx)
 {
     if (!id) {
         return false;
@@ -54696,11 +54682,6 @@ bool flecs_json_serialize_get_value_ctx(
     if (ctx->id != id) {
         ecs_os_free(ctx->id_label);
         *ctx = (ecs_json_value_ser_ctx_t){ .id = id };
-
-        ecs_strbuf_t idlbl = ECS_STRBUF_INIT;
-        flecs_json_id_member(&idlbl, world, id, 
-            desc ? desc->serialize_full_paths : true);
-        ctx->id_label = ecs_strbuf_get(&idlbl);
 
         ecs_entity_t type = ecs_get_typeid(world, id);
         if (!type) {
@@ -55085,7 +55066,6 @@ static int flecs_json_serialize_iter_result_field_values(
     const ecs_iter_t *it, 
     int32_t i,
     ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc,
     ecs_json_ser_ctx_t *ser_ctx)
 {
     int8_t f, field_count = it->field_count;
@@ -55112,7 +55092,7 @@ static int flecs_json_serialize_iter_result_field_values(
 
         ecs_json_value_ser_ctx_t *value_ctx = &ser_ctx->value_ctx[f];
         bool has_ser = flecs_json_serialize_get_value_ctx(
-            world, it->ids[f], value_ctx, desc);
+            world, it->ids[f], value_ctx);
 
         flecs_json_accum_type_info(world, value_ctx->type, ser_ctx);
 
@@ -55208,7 +55188,7 @@ int flecs_json_serialize_iter_result_query(
                 }
 
                 if (flecs_json_serialize_iter_result_field_values(
-                    world, it, i, buf, desc, ser_ctx))
+                    world, it, i, buf, ser_ctx))
                 {
                     ecs_os_free(common_data);
                     return -1;
@@ -55456,7 +55436,13 @@ static int flecs_json_serialize_component_value(
     ecs_strbuf_list_next(buf);
     if (value_ctx) {
         has_reflection = flecs_json_serialize_get_value_ctx(
-            world, id, value_ctx, desc);
+            world, id, value_ctx);
+        if (!value_ctx->id_label) {
+            ecs_strbuf_t label = ECS_STRBUF_INIT;
+            flecs_json_id_member(&label, world, id,
+                desc ? desc->serialize_full_paths : true);
+            value_ctx->id_label = ecs_strbuf_get(&label);
+        }
         ecs_strbuf_appendstr(buf, value_ctx->id_label);
         type_ser = value_ctx->ser;
     } else {
