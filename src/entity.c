@@ -1346,7 +1346,7 @@ void ecs_delete(
 
         ecs_flags32_t row_flags = ECS_RECORD_TO_ROW_FLAGS(r->row);
         ecs_table_t *table;
-        if (row_flags) {
+        if (row_flags & (EcsEntityIsTarget|EcsEntityIsId)) {
             if (row_flags & EcsEntityIsTarget) {
                 if (world->cr_flag_count) {
                     flecs_on_delete(world,

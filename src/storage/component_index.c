@@ -899,18 +899,17 @@ ecs_component_record_t* flecs_dont_fragment_next(
 {
     ecs_component_record_t *cr;
     while ((cr = it->cr)) {
-        bool wildcard = ecs_id_is_wildcard(cr->id);
-        ecs_type_t tgts = { .count = 0 };
-        if (wildcard) {
-            tgts = flecs_component_get_targets(cr, entity);
-        } else if (cr->sparse) {
-            tgts.count = flecs_sparse_has(cr->sparse, entity);
-        }
-
-        it->remaining = ECS_MIN(it->remaining, tgts.count);
-        if (it->remaining-- > 0) {
-            return !wildcard ? cr : flecs_components_get(world, ecs_pair(
-                ECS_PAIR_FIRST(cr->id), tgts.array[it->remaining]));
+        if (cr->sparse && flecs_sparse_has(cr->sparse, entity)) {
+            bool wildcard = ecs_id_is_wildcard(cr->id);
+            ecs_type_t tgts = wildcard ? flecs_component_get_targets(cr, entity)
+                : (ecs_type_t){ .count = 1 };
+            it->remaining = ECS_MIN(it->remaining, tgts.count) - 1;
+            if (it->remaining >= 0) {
+                ecs_assert(!wildcard || tgts.array != NULL,
+                    ECS_INTERNAL_ERROR, NULL);
+                return !wildcard ? cr : flecs_components_get(world, ecs_pair(
+                    ECS_PAIR_FIRST(cr->id), tgts.array[it->remaining]));
+            }
         }
 
         it->cr = cr->non_fragmenting.next;
