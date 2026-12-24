@@ -4248,3 +4248,38 @@ void ChangeDetection_cached_detect_changes_any_pair(void) {
 
     ecs_fini(world);
 }
+
+void ChangeDetection_query_changed_after_set_singleton(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, ecs_id(Position), EcsSingleton);
+    ecs_singleton_set(world, Position, {10, 20});
+
+    ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_id(Position) }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+
+    test_bool(true, ecs_query_changed(q));
+    {
+        ecs_iter_t it = ecs_query_iter(world, q);
+        while (ecs_query_next(&it)) { }
+    }
+    test_bool(false, ecs_query_changed(q));
+
+    ecs_singleton_set(world, Position, {30, 40});
+    test_bool(true, ecs_query_changed(q));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
