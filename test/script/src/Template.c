@@ -11445,3 +11445,30 @@ void Template_template_inherits_queried_component(void) {
 
     ecs_fini(world);
 }
+
+void Template_ast_to_str_after_template_updated(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "template T { prop x: f32 = 1 }"
+    });
+    test_assert(s != 0);
+
+    ecs_script_t *script = ecs_script_parse(world, "other",
+        "e { T: {x: 2} }", &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    test_int(ecs_script_update(world, s, 0,
+        "template T { prop x: f32 = 3 }"), 0);
+
+    char *str = ecs_script_ast_to_str(script, false);
+    ecs_os_free(str);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+}
