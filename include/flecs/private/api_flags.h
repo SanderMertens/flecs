@@ -229,6 +229,7 @@ extern "C" {
 #define EcsObserverYieldOnDelete       (1u << 9u)  /* Yield matching entities when deleting observer. */
 #define EcsObserverKeepAlive           (1u << 11u) /* Observer keeps component alive (same value as EcsTermKeepAlive). */
 #define EcsObserverIsUpNotify          (1u << 12u)
+#define EcsObserverTableOnly           (1u << 13u)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Table flags (used by ecs_table_t::flags)
