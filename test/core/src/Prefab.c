@@ -7660,3 +7660,24 @@ void Prefab_delete_instance_in_on_add_observer_for_child(void) {
 
     ecs_fini(world);
 }
+
+void Prefab_add_inheritable_component_w_base_w_derived_tag(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Derived);
+
+    ecs_add_id(world, ecs_id(Position), EcsInheritable);
+    ecs_add_pair(world, Derived, EcsIsA, ecs_id(Position));
+
+    ecs_entity_t base = ecs_new_w(world, Derived);
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+
+    ecs_add(world, inst, Position);
+    test_assert(ecs_owns(world, inst, Position));
+    test_assert(ecs_get(world, inst, Position) != NULL);
+
+    ecs_fini(world);
+}
