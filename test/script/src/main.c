@@ -956,6 +956,7 @@ void Eval_inline_array_member_w_vectors(void);
 void Eval_inline_array_member_w_opaque_arrays(void);
 void Eval_error_member_out_of_range_int(void);
 void Eval_error_const_out_of_range_int(void);
+void Eval_assign_member_after_delete_type(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9344,6 +9345,10 @@ bake_test_case Eval_testcases[] = {
     {
         "error_const_out_of_range_int",
         Eval_error_const_out_of_range_int
+    },
+    {
+        "assign_member_after_delete_type",
+        Eval_assign_member_after_delete_type
     }
 };
 
@@ -27593,7 +27598,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        946,
+        947,
         Eval_testcases,
         1,
         Eval_params
