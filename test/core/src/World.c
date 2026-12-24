@@ -5083,8 +5083,6 @@ void World_copy_map_type_in_storage_order(void) {
 }
 
 void World_range_new_from_range_after_make_alive_recycled_id_from_before_range(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_range_new(world, 1, 4999);
