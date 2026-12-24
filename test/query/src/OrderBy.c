@@ -2542,3 +2542,51 @@ void OrderBy_order_by_up_non_fragmenting_parent(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void OrderBy_order_by_up_parent_override(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base_1 = ecs_insert(world, ecs_value(Position, {1, 0}));
+    ecs_entity_t base_2 = ecs_insert(world, ecs_value(Position, {2, 0}));
+
+    ecs_entity_t p1 = ecs_new_w_pair(world, EcsIsA, base_1);
+    ecs_set(world, p1, Position, {20, 0});
+    ecs_entity_t p2 = ecs_new_w_pair(world, EcsIsA, base_2);
+    ecs_set(world, p2, Position, {10, 0});
+
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, p1);
+    ecs_add(world, c1, Foo);
+    ecs_entity_t c2 = ecs_new_w_pair(world, EcsChildOf, p2);
+    ecs_add(world, c2, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_id(Position), .src.id = EcsUp }},
+        .order_by = ecs_id(Position),
+        .order_by_callback = compare_position
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c2, it.entities[0]);
+    test_uint(p2, ecs_field_src(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c1, it.entities[0]);
+    test_uint(p1, ecs_field_src(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

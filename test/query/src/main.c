@@ -3119,6 +3119,7 @@ void OrderBy_sort_after_set_shared_component(void);
 void OrderBy_sort_w_scope_term(void);
 void OrderBy_order_by_or_term(void);
 void OrderBy_order_by_up_non_fragmenting_parent(void);
+void OrderBy_order_by_up_parent_override(void);
 
 // Testsuite 'OrderByEntireTable'
 void OrderByEntireTable_sort_by_component(void);
@@ -15492,6 +15493,10 @@ bake_test_case OrderBy_testcases[] = {
     {
         "order_by_up_non_fragmenting_parent",
         OrderBy_order_by_up_non_fragmenting_parent
+    },
+    {
+        "order_by_up_parent_override",
+        OrderBy_order_by_up_parent_override
     }
 };
 
@@ -16133,7 +16138,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        52,
+        53,
         OrderBy_testcases
     },
     {
