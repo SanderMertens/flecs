@@ -3099,7 +3099,8 @@
                 "childof_wildcard_delete_nonfragmenting",
                 "up_delete_grandparent_nonfragmenting",
                 "or_chain_first_delete",
-                "or_chain_first_clear"
+                "or_chain_first_clear",
+                "new_entity_on_stage_in_monitor_w_not_term"
             ]
         }, {
             "id": "Prefab",

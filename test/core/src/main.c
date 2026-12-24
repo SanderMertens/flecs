@@ -3023,6 +3023,7 @@ void Monitor_childof_wildcard_delete_nonfragmenting(void);
 void Monitor_up_delete_grandparent_nonfragmenting(void);
 void Monitor_or_chain_first_delete(void);
 void Monitor_or_chain_first_clear(void);
+void Monitor_new_entity_on_stage_in_monitor_w_not_term(void);
 
 // Testsuite 'Prefab'
 void Prefab_setup(void);
@@ -15945,6 +15946,10 @@ bake_test_case Monitor_testcases[] = {
     {
         "or_chain_first_clear",
         Monitor_or_chain_first_clear
+    },
+    {
+        "new_entity_on_stage_in_monitor_w_not_term",
+        Monitor_new_entity_on_stage_in_monitor_w_not_term
     }
 };
 
@@ -20389,7 +20394,7 @@ static bake_test_suite suites[] = {
         "Monitor",
         NULL,
         NULL,
-        49,
+        50,
         Monitor_testcases
     },
     {
