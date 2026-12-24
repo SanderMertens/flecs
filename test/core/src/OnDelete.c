@@ -3821,3 +3821,38 @@ void OnDelete_delete_parent_of_query_entity_w_self_as_term(void) {
 
     ecs_fini(world);
 }
+
+static void NewChildOnRemove(ecs_iter_t *it) {
+    ecs_new_w_parent(it->world, it->entities[0], NULL);
+}
+
+void OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnRemove },
+        .callback = NewChildOnRemove
+    });
+
+    ecs_entity_t deleted = ecs_new_w(world, Foo);
+    ecs_delete(world, deleted);
+    test_assert(!ecs_is_alive(world, deleted));
+
+    ecs_entity_t parent = ecs_new(world);
+    while ((uint32_t)parent != (uint32_t)deleted) {
+        parent = ecs_new(world);
+    }
+
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}
