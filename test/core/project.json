@@ -3333,7 +3333,8 @@
                 "instantiate_child_id_w_deleted_slot",
                 "add_prefab_to_parent_w_children_in_multiple_tables",
                 "child_w_auto_override_dont_fragment",
-                "parent_child_w_auto_override_dont_fragment"
+                "parent_child_w_auto_override_dont_fragment",
+                "delete_instance_in_on_add_observer_for_child"
             ]
         }, {
             "id": "World",

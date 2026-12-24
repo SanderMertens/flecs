@@ -3255,6 +3255,7 @@ void Prefab_instantiate_child_id_w_deleted_slot(void);
 void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void);
 void Prefab_child_w_auto_override_dont_fragment(void);
 void Prefab_parent_child_w_auto_override_dont_fragment(void);
+void Prefab_delete_instance_in_on_add_observer_for_child(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -16856,6 +16857,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "parent_child_w_auto_override_dont_fragment",
         Prefab_parent_child_w_auto_override_dont_fragment
+    },
+    {
+        "delete_instance_in_on_add_observer_for_child",
+        Prefab_delete_instance_in_on_add_observer_for_child
     }
 };
 
@@ -20356,7 +20361,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        236,
+        237,
         Prefab_testcases
     },
     {
