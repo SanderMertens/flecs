@@ -96,13 +96,11 @@ typedef struct {
 
 /** Instance of id metric */
 typedef struct {
-    ecs_record_t *r;
     ecs_id_metric_ctx_t *ctx;
 } EcsMetricIdInstance;
 
 /** Instance of oneof metric */
 typedef struct {
-    ecs_record_t *r;
     ecs_oneof_metric_ctx_t *ctx;
 } EcsMetricOneOfInstance;
 
@@ -190,7 +188,6 @@ static void flecs_metrics_on_id_metric(ecs_iter_t *it) {
 
         EcsMetricIdInstance *src = ecs_emplace(
             world, m, EcsMetricIdInstance, NULL);
-        src->r = flecs_entities_get(it->world, e);
         src->ctx = ctx;
         ecs_modified(world, m, EcsMetricIdInstance);
         ecs_set(world, m, EcsMetricValue, { 0 });
@@ -216,7 +213,6 @@ static void flecs_metrics_on_oneof_metric(ecs_iter_t *it) {
 
         EcsMetricOneOfInstance *src = ecs_emplace(
             world, m, EcsMetricOneOfInstance, NULL);
-        src->r = flecs_entities_get(it->world, e);
         src->ctx = ctx;
         ecs_modified(world, m, EcsMetricOneOfInstance);
         ecs_add_pair(world, m, ctx->metric.metric, ecs_id(EcsMetricValue));
@@ -290,30 +286,23 @@ static void UpdateMemberInstance(ecs_iter_t *it) {
 static void UpdateIdInstance(ecs_iter_t *it) {
     EcsMetricValue *m = ecs_field(it, EcsMetricValue, 0);
     EcsMetricIdInstance *mi = ecs_field(it, EcsMetricIdInstance, 1);
+    EcsMetricSource *src = ecs_field(it, EcsMetricSource, 2);
     ecs_ftime_t dt = it->delta_time;
 
     int32_t i, count = it->count;
     for (i = 0; i < count; i ++) {
-        ecs_record_t *r = mi[i].r;
-        if (!r) {
-            continue;
-        }
-
-        ecs_table_t *table = r->table;
-        if (!table) {
-            ecs_delete(it->stage, it->entities[i]);
-            continue;
-        }
-
         ecs_id_metric_ctx_t *ctx = mi[i].ctx;
-        if (flecs_component_get_table(ctx->cr, table)) {
-            if (ctx->metric.kind != EcsCounter) {
-                m[i].value = 1.0;
-            } else {
-                m[i].value += 1.0 * (double)dt;
-            }
-        } else {
+        if (!ctx) {
+            continue;
+        }
+
+        ecs_record_t *r = flecs_entities_try(it->world, src[i].entity);
+        if (!r || !flecs_component_get_table(ctx->cr, r->table)) {
             ecs_delete(it->stage, it->entities[i]);
+        } else if (ctx->metric.kind != EcsCounter) {
+            m[i].value = 1.0;
+        } else {
+            m[i].value += 1.0 * (double)dt;
         }
     }
 }
@@ -323,37 +312,30 @@ static void UpdateOneOfInstance(ecs_iter_t *it) {
     ecs_table_t *table = it->table;
     void *m = ecs_table_get_column(table, it->trs[0]->column, it->offset);
     EcsMetricOneOfInstance *mi = ecs_field(it, EcsMetricOneOfInstance, 1);
+    EcsMetricSource *src = ecs_field(it, EcsMetricSource, 2);
     ecs_ftime_t dt = it->delta_time;
 
     int32_t i, count = it->count;
+    ecs_oneof_metric_ctx_t *ctx = mi[0].ctx;
+    if (!ctx) {
+        return;
+    }
+
+    bool counter = ctx->metric.kind == EcsCounter;
+    if (!counter) {
+        ecs_os_memset(m, 0, ctx->size * count);
+    }
+
     for (i = 0; i < count; i ++) {
-        ecs_oneof_metric_ctx_t *ctx = mi[i].ctx;
-        ecs_record_t *r = mi[i].r;
-        if (!r) {
-            continue;
-        }
-
-        ecs_table_t *mtable = r->table;
-        bool counter = ctx->metric.kind == EcsCounter;
-
-        double *value = ECS_ELEM(m, ctx->size, i);
-        if (!counter) {
-            ecs_os_memset(value, 0, ctx->size);
-        }
-
-        if (!mtable) {
-            ecs_delete(it->stage, it->entities[i]);
-            continue;
-        }
-
-        const ecs_table_record_t *tr = flecs_component_get_table(
-            ctx->cr, mtable);
+        ecs_record_t *r = flecs_entities_try(it->world, src[i].entity);
+        const ecs_table_record_t *tr = r
+            ? flecs_component_get_table(ctx->cr, r->table) : NULL;
         if (!tr) {
             ecs_delete(it->stage, it->entities[i]);
             continue;
         }
 
-        ecs_id_t id = mtable->type.array[tr->index];
+        ecs_id_t id = r->table->type.array[tr->index];
         ecs_entity_t tgt = ECS_PAIR_SECOND(id);
         uint64_t *offset = ecs_map_get(&ctx->target_offset, tgt);
         if (!offset) {
@@ -361,8 +343,7 @@ static void UpdateOneOfInstance(ecs_iter_t *it) {
             continue;
         }
 
-        value = ECS_OFFSET(value, *offset);
-
+        double *value = ECS_OFFSET(ECS_ELEM(m, ctx->size, i), *offset);
         if (!counter) {
             *value = 1.0;
         } else {
@@ -895,7 +876,7 @@ void FlecsMetricsImport(ecs_world_t *world) {
 #endif
 
     ECS_SYSTEM(world, ClearMetricInstance, EcsPreStore,
-        [in] Source);
+        [in] Source, !IdInstance, !OneOfInstance);
 
     ECS_SYSTEM(world, UpdateMemberInstance, EcsPreStore, 
         [inout] Value, 
@@ -903,11 +884,13 @@ void FlecsMetricsImport(ecs_world_t *world) {
 
     ECS_SYSTEM(world, UpdateIdInstance, EcsPreStore, 
         [inout] Value, 
-        [in]    IdInstance);
+        [in]    IdInstance,
+        [in]    Source);
 
     ECS_SYSTEM(world, UpdateOneOfInstance, EcsPreStore, 
         [none] (_, Value), 
-        [in]   OneOfInstance);
+        [in]   OneOfInstance,
+        [in]   Source);
 
     ECS_SYSTEM(world, UpdateCountIds, EcsPreStore, 
         [inout] CountIds, Value);
