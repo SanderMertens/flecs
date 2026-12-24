@@ -604,11 +604,12 @@ bool flecs_script_try_catch(
 static void flecs_script_task_push_this(
     ecs_script_eval_visitor_t *v,
     ecs_script_runtime_t *runtime,
-    ecs_entity_t entity)
+    ecs_entity_t entity,
+    const char *name)
 {
     v->vars = flecs_script_vars_push(
         v->vars, &runtime->stack, runtime->allocator);
-    ecs_script_var_t *var = ecs_script_vars_declare(v->vars, "this");
+    ecs_script_var_t *var = ecs_script_vars_declare(v->vars, name);
     var->value.type = ecs_id(ecs_entity_t);
     var->value.ptr = flecs_stack_alloc(&runtime->stack,
         ECS_SIZEOF(ecs_entity_t), ECS_ALIGNOF(ecs_entity_t));
@@ -841,7 +842,7 @@ ecs_script_task_t* ecs_script_task_new(
 
     if (result->entity) {
         flecs_script_task_push_this(
-            result->v, result->eval_desc.runtime, result->entity);
+            result->v, result->eval_desc.runtime, result->entity, "this");
     }
 
     result->scope = impl->root;
@@ -1193,14 +1194,10 @@ static ecs_script_vars_t* flecs_script_vars_snapshot(
 
     int32_t i, count = ecs_vec_count(&src->vars);
     ecs_script_var_t *vars = ecs_vec_first(&src->vars);
+    ecs_script_vars_set_size(dst, count);
     for (i = 0; i < count; i ++) {
         ecs_script_var_t *src_var = &vars[i];
-        ecs_script_var_t *var = ecs_script_vars_declare(dst, src_var->name);
-        if (!var) {
-            var = ecs_script_vars_declare(dst, NULL);
-        }
-
-        ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
+        ecs_script_var_t *var = ecs_script_vars_declare(dst, NULL);
         ecs_assert(var->sp == src_var->sp, ECS_INTERNAL_ERROR, NULL);
 
         const ecs_type_info_t *ti = src_var->type_info;
@@ -1229,9 +1226,8 @@ static ecs_script_vars_t* flecs_script_vars_snapshot(
 
         if (src_var->value.ptr && ti) {
             var->value.ptr = flecs_stack_alloc(stack, ti->size, ti->alignment);
-            flecs_type_info_ctor(var->value.ptr, 1, ti);
-            ecs_ptr_copy_w_type_info(world, ti, var->value.ptr,
-                src_var->value.ptr);
+            flecs_type_info_copy_ctor(
+                var->value.ptr, src_var->value.ptr, 1, ti);
             var->owned = true;
         }
     }
@@ -1321,7 +1317,7 @@ int flecs_script_async_spawn(
     }
 
     if (owner_instance) {
-        flecs_script_task_push_this(tv, rt, entity);
+        flecs_script_task_push_this(tv, rt, entity, NULL);
     }
 
     flecs_script_task_state_init(task, v->state);

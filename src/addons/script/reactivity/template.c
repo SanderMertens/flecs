@@ -2040,23 +2040,10 @@ static int flecs_script_template_preprocess(
     t->template_scope = true;
 
     ecs_script_vars_t *outer_vars = v->vars;
-    ecs_script_vars_t *type_vars = flecs_script_vars_push(
-        NULL, &v->r->stack, v->r->allocator);
-    type_vars->world = v->world;
-
-    int32_t i, var_count = ecs_vec_count(&template->vars->vars);
-    ecs_script_var_t *src_vars = ecs_vec_first(&template->vars->vars);
-    for (i = 0; i < var_count; i ++) {
-        ecs_script_var_t *src = &src_vars[i];
-        ecs_script_var_t *dst = ecs_script_vars_define_id(
-            type_vars, src->name, src->value.type);
-        ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_ptr_copy(v->world,
-            src->value.type, dst->value.ptr, src->value.ptr);
-        dst->is_const = false;
-    }
-
-    v->vars = ecs_script_vars_push(type_vars);
+    v->vars = flecs_script_vars_push(NULL, &v->r->stack, v->r->allocator);
+    v->vars->world = v->world;
+    v->vars->parent = template->vars;
+    v->vars->sp = ecs_vec_count(&template->vars->vars);
     ecs_script_var_t *this_var = ecs_script_vars_declare(v->vars, "this");
     this_var->value.type = ecs_id(ecs_entity_t);
 
@@ -2076,7 +2063,6 @@ static int flecs_script_template_preprocess(
     int result = flecs_script_type_scope(
         t, template->node->scope, table, true, false);
 
-    v->vars = ecs_script_vars_pop(v->vars);
     ecs_script_vars_pop(v->vars);
     v->vars = outer_vars;
     t->template_scope = old_template_scope;
@@ -2124,20 +2110,18 @@ static void flecs_script_template_hoist_vars(
             continue;
         }
 
-        if (ecs_script_vars_lookup(template->vars, src->name)) {
+        ecs_script_var_t *dst = ecs_script_vars_define_id(
+            template->vars, src->name, src->value.type);
+        if (!dst) {
             /* If variable is masked, don't declare it twice */
             continue;
         }
 
-        ecs_script_var_t *dst = ecs_script_vars_define_id(
-            template->vars, src->name, src->value.type);
-        ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
         if (src->value.ptr) {
             ecs_ptr_copy(v->world,
                 src->value.type, dst->value.ptr, src->value.ptr);
         }
 
-        dst->is_const = true;
         ecs_vec_append_t(NULL, &template->capture_sp, int32_t)[0] = src->sp;
     }
 
