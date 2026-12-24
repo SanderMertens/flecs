@@ -50842,7 +50842,7 @@ struct ecs_script_runtime_t {
     ecs_vec_t async_tasks;
     ecs_vec_t async_ready;
     ecs_os_mutex_t async_lock;
-    bool async_holes;
+    int32_t async_holes;
 #ifdef FLECS_SCRIPT_ASYNC
     ecs_script_task_t *current_task;
     uint64_t event_pass;
@@ -98299,16 +98299,44 @@ static void flecs_script_task_sched_add(
     flecs_script_sched_unlock(rt);
 }
 
+static void flecs_script_sched_compact(
+    ecs_script_runtime_t *rt)
+{
+    flecs_script_sched_lock(rt);
+    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
+    int32_t i, count = ecs_vec_count(&rt->async_tasks), dst = 0;
+    for (i = 0; i < count; i ++) {
+        ecs_script_task_t *task = tasks[i];
+        if (!task) {
+            continue;
+        }
+
+        bool ready = flecs_script_sched_is_ready(rt, i);
+        flecs_script_sched_set_ready(rt, i, false);
+        flecs_script_sched_set_ready(rt, dst, ready);
+        task->sched_index = dst;
+        tasks[dst ++] = task;
+    }
+
+    ecs_vec_set_count_t(NULL, &rt->async_tasks, ecs_script_task_t*, dst);
+    rt->async_holes = 0;
+    flecs_script_sched_unlock(rt);
+}
+
 static void flecs_script_task_sched_remove(
     ecs_script_task_t *task)
 {
-    int32_t index = task->sched_index;
-    if (index < 0) {
+    if (task->sched_index < 0) {
         return;
     }
 
     ecs_script_runtime_t *rt = flecs_script_runtime_get(task->script->world);
+    if (rt->async_holes && !rt->async_progressing) {
+        flecs_script_sched_compact(rt);
+    }
+
     flecs_script_sched_lock(rt);
+    int32_t index = task->sched_index;
     task->sched_index = -1;
 
     ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
@@ -98318,7 +98346,7 @@ static void flecs_script_task_sched_remove(
     flecs_script_sched_set_ready(rt, index, false);
     if (rt->async_progressing) {
         tasks[index] = NULL;
-        rt->async_holes = true;
+        rt->async_holes ++;
     } else {
         if (index != last) {
             tasks[index] = tasks[last];
@@ -98963,34 +98991,6 @@ static void flecs_script_task_sched_wait(
     flecs_script_task_wake(task);
 }
 
-static void flecs_script_sched_compact(
-    ecs_script_runtime_t *rt)
-{
-    flecs_script_sched_lock(rt);
-    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
-    int32_t i, count = ecs_vec_count(&rt->async_tasks), dst = 0;
-    for (i = 0; i < count; i ++) {
-        ecs_script_task_t *task = tasks[i];
-        if (!task) {
-            continue;
-        }
-
-        if (dst != i) {
-            bool ready = flecs_script_sched_is_ready(rt, i);
-            flecs_script_sched_set_ready(rt, i, false);
-            flecs_script_sched_set_ready(rt, dst, ready);
-            task->sched_index = dst;
-            tasks[dst] = task;
-        }
-
-        dst ++;
-    }
-
-    ecs_vec_set_count_t(NULL, &rt->async_tasks, ecs_script_task_t*, dst);
-    rt->async_holes = false;
-    flecs_script_sched_unlock(rt);
-}
-
 int32_t ecs_script_tasks_progress(
     ecs_world_t *world)
 {
@@ -99043,7 +99043,7 @@ int32_t ecs_script_tasks_progress(
         ecs_script_free(&impl->pub);
     }
 
-    if (rt->async_holes) {
+    if (rt->async_holes > ecs_vec_count(&rt->async_tasks) / 2) {
         flecs_script_sched_compact(rt);
     }
 

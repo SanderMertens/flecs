@@ -40,7 +40,7 @@ struct ecs_script_runtime_t {
     ecs_vec_t async_tasks;
     ecs_vec_t async_ready;
     ecs_os_mutex_t async_lock;
-    bool async_holes;
+    int32_t async_holes;
 #ifdef FLECS_SCRIPT_ASYNC
     ecs_script_task_t *current_task;
     uint64_t event_pass;
