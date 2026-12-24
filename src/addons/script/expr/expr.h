@@ -10,6 +10,11 @@
 #include "ast.h"
 #include "visit.h"
 
+int flecs_expr_value_to_buf(
+    const ecs_world_t *world,
+    const ecs_value_t *value,
+    ecs_strbuf_t *buf);
+
 int flecs_value_copy_to(
     ecs_world_t *world,
     ecs_value_t *dst,
@@ -160,8 +165,7 @@ typedef enum flecs_expr_num_class_t {
     EcsExprNumNone,
     EcsExprNumSigned,
     EcsExprNumUnsigned,
-    EcsExprNumFloat,
-    EcsExprNumChar
+    EcsExprNumFloat
 } flecs_expr_num_class_t;
 
 flecs_expr_num_class_t flecs_expr_num_class(

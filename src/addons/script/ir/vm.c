@@ -2405,43 +2405,11 @@ static flecs_script_run_status_t flecs_ir_exec(
             ecs_strbuf_appendstr(
                 ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t), op->imm.str);
             break;
-        case EcsIrStrValue: {
-            ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
-            ecs_strbuf_t *buf = ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t);
-            if (reg->value.type != ecs_id(ecs_string_t)) {
-                res = ecs_ptr_to_expr_buf(
-                    v->world, reg->value.type, reg->value.ptr, buf);
-                break;
-            }
-
-            const char *str = *(char**)reg->value.ptr;
-            if (str) {
-                ecs_strbuf_appendstr(buf, str);
-            }
-
+        case EcsIrStrValue:
+            res = flecs_expr_value_to_buf(
+                v->world, &flecs_ir_reg(vm, op->a)->value,
+                ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t));
             break;
-        }
-        case EcsIrStrCast: {
-            const void *ptr = flecs_ir_reg(vm, op->a)->value.ptr;
-            ecs_strbuf_t *buf = ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t);
-            union { int64_t i; uint64_t u; double f; } value;
-            if (op->flags == EcsExprNumChar) {
-                ecs_strbuf_append(buf, "%c", *(const char*)ptr);
-                break;
-            }
-
-            op->imm.cast(&value, ptr);
-            if (op->flags == EcsExprNumSigned) {
-                ecs_strbuf_appendint(buf, value.i);
-            } else if (op->flags == EcsExprNumUnsigned) {
-                ecs_strbuf_append(buf, "%" PRIu64, value.u);
-            } else {
-                flecs_strbuf_ftoa(buf, value.f,
-                    flecs_ir_reg(vm, op->a)->value.type == ecs_id(ecs_f32_t), 0);
-            }
-
-            break;
-        }
         case EcsIrStrFormat:
             res = flecs_ir_str_format(vm, op);
             break;

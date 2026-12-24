@@ -94,17 +94,7 @@ static int flecs_expr_interpolated_fragment_eval(
             format, width, precision, buf);
     }
 
-    if (val->value.type != ecs_id(ecs_string_t)) {
-        return ecs_ptr_to_expr_buf(
-            ctx->world, val->value.type, val->value.ptr, buf);
-    }
-
-    const char *str = *(char**)val->value.ptr;
-    if (str) {
-        ecs_strbuf_appendstr(buf, str);
-    }
-
-    return 0;
+    return flecs_expr_value_to_buf(ctx->world, &val->value, buf);
 }
 
 static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
@@ -129,7 +119,8 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
             flecs_expr_stack_push(ctx->stack);
 
             int result = flecs_expr_interpolated_fragment_eval(
-                ctx, fragments[i].expr, &fragments[i].format, &buf);
+                ctx, flecs_expr_fragment_expr(&fragments[i]),
+                &fragments[i].format, &buf);
 
             flecs_expr_stack_pop(ctx->stack);
 

@@ -85,7 +85,6 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrStrBegin,
     EcsIrStrFrag,
     EcsIrStrValue,
-    EcsIrStrCast,
     EcsIrStrFormat,
     EcsIrStrEnd,
     EcsIrMatchCmp,

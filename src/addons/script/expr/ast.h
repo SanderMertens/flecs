@@ -309,6 +309,9 @@ typedef struct ecs_expr_iterate_t {
     int8_t elem_var;
 } ecs_expr_iterate_t;
 
+ecs_expr_node_t* flecs_expr_fragment_expr(
+    const ecs_expr_fragment_t *fragment);
+
 ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_script_t *script,
     ecs_expr_node_t *expr,
