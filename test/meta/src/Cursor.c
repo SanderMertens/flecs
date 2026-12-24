@@ -10334,3 +10334,42 @@ void Cursor_array_next_out_of_bounds_no_ptr(void) {
 
     ecs_fini(world);
 }
+
+void Cursor_set_negative_zero_to_bool(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_bool_t value = true;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_bool_t), &value);
+    test_ok( ecs_meta_set_float(&cur, -0.0) );
+    test_bool(value, false);
+
+    value = true;
+    ecs_f32_t f = -0.0f;
+    test_ok( ecs_meta_set_value(&cur, &ecs_value_ptr(ecs_f32_t, &f)) );
+    test_bool(value, false);
+
+    value = true;
+    ecs_f64_t d = -0.0;
+    test_ok( ecs_meta_set_value(&cur, &ecs_value_ptr(ecs_f64_t, &d)) );
+    test_bool(value, false);
+
+    ecs_fini(world);
+}
+
+void Cursor_get_negative_zero_as_bool(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_f32_t f = -0.0f;
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(ecs_f32_t), &f);
+    test_bool(ecs_meta_get_bool(&cur), false);
+
+    ecs_f64_t d = -0.0;
+    cur = ecs_meta_cursor(world, ecs_id(ecs_f64_t), &d);
+    test_bool(ecs_meta_get_bool(&cur), false);
+
+    ecs_fini(world);
+}
