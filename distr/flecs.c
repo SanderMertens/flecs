@@ -112115,41 +112115,24 @@ int flecs_expr_swizzle_set(
     return 0;
 }
 
-static void flecs_value_vec_splice_priv(
+static void flecs_value_vec_shift(
     const ecs_type_info_t *ti,
     ecs_vec_t *vec,
     int32_t from,
-    int32_t to,
-    const void *src,
-    int32_t src_count)
+    int32_t count,
+    int32_t delta)
 {
     ecs_size_t size = ti->size;
-    int32_t count = ecs_vec_count(vec);
-    int32_t delta = src_count - (to - from);
+    void *src = ECS_ELEM(ecs_vec_first(vec), size, from);
+    if (count && !ti->hooks.move) {
+        ecs_os_memmove(ECS_ELEM(src, size, delta), src, size * count);
+        return;
+    }
+
     int32_t i;
-
-    if (delta > 0) {
-        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, ti);
-        void *array = ecs_vec_first(vec);
-        for (i = count - 1; i >= to; i --) {
-            flecs_type_info_move(ECS_ELEM(array, size, i + delta),
-                ECS_ELEM(array, size, i), 1, ti);
-        }
-    }
-
-    if (src_count) {
-        flecs_type_info_copy(ECS_ELEM(ecs_vec_first(vec), size, from),
-            src, src_count, ti);
-    }
-
-    if (delta < 0) {
-        void *array = ecs_vec_first(vec);
-        for (i = to; i < count; i ++) {
-            flecs_type_info_move(ECS_ELEM(array, size, i + delta),
-                ECS_ELEM(array, size, i), 1, ti);
-        }
-
-        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, ti);
+    for (i = 0; i < count; i ++) {
+        void *elem = ECS_ELEM(src, size, delta > 0 ? count - i - 1 : i);
+        flecs_type_info_move(ECS_ELEM(elem, size, delta), elem, 1, ti);
     }
 }
 
@@ -112164,28 +112147,38 @@ void flecs_value_vec_splice(
     ecs_size_t size = elem_ti->size;
     ecs_vec_init_if(vec, size);
 
-    ecs_assert(from >= 0 && from <= to && to <= ecs_vec_count(vec),
+    int32_t count = ecs_vec_count(vec), delta = src_count - (to - from);
+    ecs_assert(from >= 0 && from <= to && to <= count,
         ECS_INTERNAL_ERROR, NULL);
 
     const char *array = ecs_vec_first(vec);
     const char *src_ptr = src;
-    bool overlaps = src_count && array &&
-        src_ptr < (array + size * vec->size) &&
-        (src_ptr + size * src_count) > array;
-
-    if (!overlaps) {
-        flecs_value_vec_splice_priv(elem_ti, vec, from, to, src, src_count);
+    if (src_count && array && src_ptr < (array + size * vec->size) &&
+        (src_ptr + size * src_count) > array)
+    {
+        ecs_vec_t tmp = {0};
+        flecs_value_vec_splice(elem_ti, &tmp, 0, 0, src, src_count);
+        flecs_value_vec_splice(elem_ti, vec, from, to,
+            ecs_vec_first(&tmp), src_count);
+        flecs_value_vec_splice(elem_ti, &tmp, 0, src_count, NULL, 0);
+        ecs_vec_fini(NULL, &tmp, size);
         return;
     }
 
-    ecs_vec_t tmp;
-    ecs_vec_init(NULL, &tmp, size, src_count);
-    ecs_vec_set_count_w_type_info(NULL, &tmp, size, src_count, elem_ti);
-    flecs_type_info_copy(ecs_vec_first(&tmp), src, src_count, elem_ti);
-    flecs_value_vec_splice_priv(elem_ti, vec, from, to,
-        ecs_vec_first(&tmp), src_count);
-    ecs_vec_set_count_w_type_info(NULL, &tmp, size, 0, elem_ti);
-    ecs_vec_fini(NULL, &tmp, size);
+    if (delta > 0) {
+        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, elem_ti);
+        flecs_value_vec_shift(elem_ti, vec, to, count - to, delta);
+    }
+
+    if (src_count) {
+        flecs_type_info_copy(ECS_ELEM(ecs_vec_first(vec), size, from),
+            src, src_count, elem_ti);
+    }
+
+    if (delta < 0) {
+        flecs_value_vec_shift(elem_ti, vec, to, count - to, delta);
+        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, elem_ti);
+    }
 }
 
 /* Maximum size in bytes of a string or vector produced by a concatenation.
@@ -113423,10 +113416,10 @@ static void flecs_expr_sort_collection(
     flecs_expr_sort_indices(indices, count, keys, key_ti);
 
     ecs_vec_init_if(result, elem_ti->size);
-    flecs_value_vec_splice(elem_ti, result, 0, ecs_vec_count(result), NULL, 0);
+    ecs_vec_set_count_w_type_info(NULL, result, elem_ti->size, count, elem_ti);
     for (i = 0; i < count; i ++) {
-        flecs_value_vec_splice(elem_ti, result, i, i,
-            ECS_ELEM(elems, elem_ti->size, indices[i]), 1);
+        flecs_type_info_copy(ecs_vec_get(result, elem_ti->size, i),
+            ECS_ELEM(elems, elem_ti->size, indices[i]), 1, elem_ti);
     }
 
     ecs_os_free(indices);
@@ -113510,10 +113503,10 @@ static int flecs_expr_iterate_collection_eval(
     case EcsExprIterateReverse: {
         ecs_vec_t *vec = result;
         ecs_vec_init_if(vec, size);
-        flecs_value_vec_splice(elem_ti, vec, 0, ecs_vec_count(vec), NULL, 0);
+        ecs_vec_set_count_w_type_info(NULL, vec, size, count, elem_ti);
         for (i = 0; i < count; i ++) {
-            flecs_value_vec_splice(elem_ti, vec, i, i,
-                ECS_ELEM(elems, size, count - 1 - i), 1);
+            flecs_type_info_copy(ecs_vec_get(vec, size, i),
+                ECS_ELEM(elems, size, count - 1 - i), 1, elem_ti);
         }
 
         return 0;
@@ -113826,14 +113819,20 @@ static int flecs_expr_mutate_action(
             return -1;
         }
 
+        int32_t src_count = c->arg_count - first;
+        const void *src = c->args[first].ptr;
         ecs_vec_t tmp = {0};
-        for (i = first; i < c->arg_count; i ++) {
-            flecs_value_vec_splice(elem_ti, &tmp, i - first, i - first,
-                c->args[i].ptr, 1);
+        if (src_count > 1) {
+            for (i = 0; i < src_count; i ++) {
+                flecs_value_vec_splice(elem_ti, &tmp, i, i,
+                    c->args[first + i].ptr, 1);
+            }
+
+            src = ecs_vec_first(&tmp);
         }
 
         flecs_value_vec_splice(elem_ti, vec, (int32_t)index, (int32_t)index,
-            ecs_vec_first(&tmp), ecs_vec_count(&tmp));
+            src, src_count);
         flecs_value_vec_splice(elem_ti, &tmp, 0, ecs_vec_count(&tmp), NULL, 0);
         ecs_vec_fini(NULL, &tmp, size);
         break;

@@ -1112,10 +1112,10 @@ static void flecs_expr_sort_collection(
     flecs_expr_sort_indices(indices, count, keys, key_ti);
 
     ecs_vec_init_if(result, elem_ti->size);
-    flecs_value_vec_splice(elem_ti, result, 0, ecs_vec_count(result), NULL, 0);
+    ecs_vec_set_count_w_type_info(NULL, result, elem_ti->size, count, elem_ti);
     for (i = 0; i < count; i ++) {
-        flecs_value_vec_splice(elem_ti, result, i, i,
-            ECS_ELEM(elems, elem_ti->size, indices[i]), 1);
+        flecs_type_info_copy(ecs_vec_get(result, elem_ti->size, i),
+            ECS_ELEM(elems, elem_ti->size, indices[i]), 1, elem_ti);
     }
 
     ecs_os_free(indices);
@@ -1199,10 +1199,10 @@ static int flecs_expr_iterate_collection_eval(
     case EcsExprIterateReverse: {
         ecs_vec_t *vec = result;
         ecs_vec_init_if(vec, size);
-        flecs_value_vec_splice(elem_ti, vec, 0, ecs_vec_count(vec), NULL, 0);
+        ecs_vec_set_count_w_type_info(NULL, vec, size, count, elem_ti);
         for (i = 0; i < count; i ++) {
-            flecs_value_vec_splice(elem_ti, vec, i, i,
-                ECS_ELEM(elems, size, count - 1 - i), 1);
+            flecs_type_info_copy(ecs_vec_get(vec, size, i),
+                ECS_ELEM(elems, size, count - 1 - i), 1, elem_ti);
         }
 
         return 0;
@@ -1515,14 +1515,20 @@ static int flecs_expr_mutate_action(
             return -1;
         }
 
+        int32_t src_count = c->arg_count - first;
+        const void *src = c->args[first].ptr;
         ecs_vec_t tmp = {0};
-        for (i = first; i < c->arg_count; i ++) {
-            flecs_value_vec_splice(elem_ti, &tmp, i - first, i - first,
-                c->args[i].ptr, 1);
+        if (src_count > 1) {
+            for (i = 0; i < src_count; i ++) {
+                flecs_value_vec_splice(elem_ti, &tmp, i, i,
+                    c->args[first + i].ptr, 1);
+            }
+
+            src = ecs_vec_first(&tmp);
         }
 
         flecs_value_vec_splice(elem_ti, vec, (int32_t)index, (int32_t)index,
-            ecs_vec_first(&tmp), ecs_vec_count(&tmp));
+            src, src_count);
         flecs_value_vec_splice(elem_ti, &tmp, 0, ecs_vec_count(&tmp), NULL, 0);
         ecs_vec_fini(NULL, &tmp, size);
         break;
