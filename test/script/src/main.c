@@ -4028,6 +4028,7 @@ void Reactivity_for_with_unchanged_component_keeps_external_value(void);
 void Reactivity_for_pair_unchanged_component_keeps_external_value(void);
 void Reactivity_for_range_grow_keeps_external_value(void);
 void Reactivity_for_removed_component_is_reapplied(void);
+void Reactivity_change_vector_in_observer_while_looping(void);
 void Reactivity_template_for_unchanged_component_keeps_external_value(void);
 void Reactivity_with_interpolated_name_unchanged_component_keeps_external_value(void);
 void Reactivity_external_set_on_entity_declared_in_same_script(void);
@@ -21436,6 +21437,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_removed_component_is_reapplied
     },
     {
+        "change_vector_in_observer_while_looping",
+        Reactivity_change_vector_in_observer_while_looping
+    },
+    {
         "template_for_unchanged_component_keeps_external_value",
         Reactivity_template_for_unchanged_component_keeps_external_value
     },
@@ -27639,7 +27644,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        328,
+        329,
         Reactivity_testcases,
         1,
         Reactivity_params

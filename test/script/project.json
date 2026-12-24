@@ -4130,6 +4130,7 @@
                 "for_pair_unchanged_component_keeps_external_value",
                 "for_range_grow_keeps_external_value",
                 "for_removed_component_is_reapplied",
+                "change_vector_in_observer_while_looping",
                 "template_for_unchanged_component_keeps_external_value",
                 "with_interpolated_name_unchanged_component_keeps_external_value",
                 "external_set_on_entity_declared_in_same_script",
