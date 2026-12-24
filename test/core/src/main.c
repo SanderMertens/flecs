@@ -506,6 +506,8 @@ void New_w_Count_bulk_init_w_table_on_add_observer(void);
 void New_w_Count_bulk_init_w_table_sparse(void);
 void New_w_Count_bulk_init_w_table_from_table_find_w_with(void);
 void New_w_Count_bulk_init_w_data_for_id_not_in_table(void);
+void New_w_Count_bulk_new_dont_fragment_tag(void);
+void New_w_Count_bulk_init_dont_fragment_component(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -6035,6 +6037,14 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_init_w_data_for_id_not_in_table",
         New_w_Count_bulk_init_w_data_for_id_not_in_table
+    },
+    {
+        "bulk_new_dont_fragment_tag",
+        New_w_Count_bulk_new_dont_fragment_tag
+    },
+    {
+        "bulk_init_dont_fragment_component",
+        New_w_Count_bulk_init_dont_fragment_component
     }
 };
 
@@ -20185,7 +20195,7 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-        30,
+        32,
         New_w_Count_testcases
     },
     {
