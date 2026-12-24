@@ -152,26 +152,9 @@ static void flecs_instantiate_children_inherit(
     ecs_table_t *child_table = child_range.table;
     const ecs_entity_t *children = ecs_table_entities(child_table);
 
-    ecs_record_t *r = flecs_entities_get(world, instance);
-    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-
     ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
     int32_t name_column = ecs_table_get_column_index(
         world, child_table, name_id);
-
-    ecs_type_t type = {0};
-    flecs_type_add(world, &type, ecs_childof(instance));
-    if (r->table->flags & EcsTableIsPrefab) {
-        flecs_type_add(world, &type, EcsPrefab);
-    }
-    if (name_column != -1) {
-        flecs_type_add(world, &type, name_id);
-    }
-
-    ecs_table_t *parent_table = flecs_table_find_or_create(world, &type);
-    ecs_assert(parent_table != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_type_free(world, &type);
 
     EcsIdentifier *names = NULL;
     if (name_column != -1) {
@@ -185,10 +168,12 @@ static void flecs_instantiate_children_inherit(
         ecs_check(child != instance, ECS_INVALID_PARAMETER, 
             "cycle detected in IsA relationship");
 
-        ecs_id_t isa = ecs_isa(child);
-        ecs_table_diff_t isa_diff = ECS_TABLE_DIFF_INIT;
-        ecs_table_t *i_table = flecs_table_traverse_add(
-            world, parent_table, &isa, &isa_diff);
+        ecs_table_t *i_table = ecs_table_add_id(world, NULL, ecs_isa(child));
+        if (names) {
+            i_table = ecs_table_add_id(world, i_table, name_id);
+        }
+
+        i_table = ecs_table_add_id(world, i_table, ecs_childof(instance));
         ecs_assert(i_table != NULL, ECS_INTERNAL_ERROR, NULL);
 
         ecs_table_diff_t diff = {
