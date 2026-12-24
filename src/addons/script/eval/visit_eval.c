@@ -2832,11 +2832,6 @@ int flecs_script_value_to_bool(
     const ecs_value_t *value,
     bool *out)
 {
-    if (value->type == ecs_id(ecs_bool_t)) {
-        *out = *(bool*)value->ptr;
-        return 0;
-    }
-
     const EcsType *type = ecs_get(v->world, value->type, EcsType);
     if (!type || (type->kind != EcsPrimitiveType &&
         type->kind != EcsEnumType && type->kind != EcsBitmaskType))
@@ -2858,6 +2853,11 @@ static int flecs_script_eval_cond(
     ecs_expr_node_t **expr,
     bool *cond_out)
 {
+    if ((*expr)->type == ecs_id(ecs_bool_t)) {
+        return flecs_script_eval_expr(v, expr,
+            &ecs_value_ptr(ecs_bool_t, cond_out));
+    }
+
     ecs_value_t condval = { .type = 0, .ptr = NULL };
     if (flecs_script_eval_expr(v, expr, &condval)) {
         return -1;

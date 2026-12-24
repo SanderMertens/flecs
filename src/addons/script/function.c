@@ -782,7 +782,7 @@ ecs_script_future_t* ecs_async_function_call(
     };
 
     return flecs_script_future_launch(
-        world, &calldata, f->return_type, 0, argc, argv);
+        world, &calldata, f->return_type, 0, argc, argv, false);
 error:
     return NULL;
 }
