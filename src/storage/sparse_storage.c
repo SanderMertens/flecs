@@ -134,36 +134,29 @@ static void flecs_component_sparse_dont_fragment_pair_remove(
         return;
     }
 
-    ecs_vec_t *tgts = flecs_sparse_get_t(parent->sparse, ecs_vec_t, entity);
-    if (!tgts) {
-        return;
-    }
+    if (!(cr->flags & EcsIdExclusive)) {
+        ecs_vec_t *tgts = flecs_sparse_get_t(parent->sparse, ecs_vec_t, entity);
+        if (!tgts) {
+            return;
+        }
 
-    ecs_entity_t *array = ecs_vec_first(tgts);
-    uint32_t tgt = (uint32_t)ECS_PAIR_SECOND(cr->id);
-    int32_t count = ecs_vec_count(tgts);
-    int32_t i = flecs_type_lower_bound(array, count, tgt);
-    while (i < count && (uint32_t)array[i] != tgt) {
-        i ++;
-    }
+        ecs_entity_t *array = ecs_vec_first(tgts);
+        uint32_t tgt = (uint32_t)ECS_PAIR_SECOND(cr->id);
+        int32_t count = ecs_vec_count(tgts);
+        int32_t i = flecs_type_lower_bound(array, count, tgt);
+        while (i < count && (uint32_t)array[i] != tgt) {
+            i ++;
+        }
 
-    ecs_vec_remove_ordered_t(tgts, ecs_entity_t, i);
-    if (count == 1) {
+        ecs_vec_remove_ordered_t(tgts, ecs_entity_t, i);
+        if (count != 1) {
+            return;
+        }
+
         ecs_vec_fini_t(&world->allocator, tgts, ecs_entity_t);
-        flecs_sparse_remove(parent->sparse, 0, entity);
     }
-}
 
-static void flecs_component_sparse_dont_fragment_exclusive_remove(
-    ecs_component_record_t *cr,
-    ecs_entity_t entity)
-{
-    ecs_component_record_t *parent = cr->pair->parent;
-    ecs_assert(parent != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(parent->sparse != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    flecs_sparse_remove(
-        parent->sparse, ECS_SIZEOF(ecs_entity_t), entity);
+    flecs_sparse_remove(parent->sparse, 0, entity);
 }
 
 void flecs_component_sparse_remove(
@@ -214,18 +207,8 @@ void flecs_component_sparse_remove(
     ecs_entity_t entity = 
         flecs_component_sparse_remove_intern(world, cr, table, row);
 
-    if (entity) {
-        if (dont_fragment) {
-            if (ECS_IS_PAIR(id)) {
-                if (flags & EcsIdExclusive) {
-                    flecs_component_sparse_dont_fragment_exclusive_remove(
-                        cr, entity);
-                } else {
-                    flecs_component_sparse_dont_fragment_pair_remove(
-                        world, cr, entity);
-                }
-            }
-        }
+    if (entity && dont_fragment && ECS_IS_PAIR(id)) {
+        flecs_component_sparse_dont_fragment_pair_remove(world, cr, entity);
     }
 }
 
@@ -263,16 +246,9 @@ static void flecs_component_sparse_remove_all_id(
     }
 
     if (ECS_IS_PAIR(component_id)) {
-        if (cr->flags & EcsIdExclusive) {
-            for (i = 0; i < count; i ++) {
-                ecs_entity_t e = entities[i];
-                flecs_component_sparse_dont_fragment_exclusive_remove(cr, e);
-            }
-        } else {
-            for (i = 0; i < count; i ++) {
-                ecs_entity_t e = entities[i];
-                flecs_component_sparse_dont_fragment_pair_remove(world, cr, e);
-            }
+        for (i = 0; i < count; i ++) {
+            flecs_component_sparse_dont_fragment_pair_remove(
+                world, cr, entities[i]);
         }
     }
 }
