@@ -1285,19 +1285,11 @@ int flecs_script_async_spawn(
         EcsScriptTemplateRoot *root = ecs_get_mut_pair(
             world, owner_instance, EcsScriptTemplateRoot, owner_template);
         ecs_assert(root != NULL, ECS_INTERNAL_ERROR, NULL);
-        for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); ) {
-            ecs_script_async_block_t *block = ecs_vec_get_t(
-                &root->async_blocks, ecs_script_async_block_t, i);
-            if (!ecs_is_alive(world, block->entity)) {
-                ecs_vec_remove_t(&root->async_blocks, ecs_script_async_block_t, i);
-                continue;
-            }
-
-            if (block->entity == entity && block->scope == node->scope) {
+        ecs_script_async_block_t *blocks = ecs_vec_first(&root->async_blocks);
+        for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); i ++) {
+            if (blocks[i].entity == entity && blocks[i].scope == node->scope) {
                 return 0;
             }
-
-            i ++;
         }
     } else {
         entity = v->script_entity;
