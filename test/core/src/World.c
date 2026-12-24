@@ -5081,3 +5081,25 @@ void World_copy_map_type_in_storage_order(void) {
     ecs_fini(world2);
     ecs_fini(world);
 }
+
+void World_range_new_from_range_after_make_alive_recycled_id_from_before_range(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_range_new(world, 1, 4999);
+    ecs_make_alive(world, 5000);
+    const ecs_entity_range_t *range = ecs_entity_range_new(world, 5000, 5999);
+
+    ecs_delete(world, 5000);
+    ecs_entity_t e1 = 5000ull | (1ull << 32);
+    ecs_make_alive(world, e1);
+    test_assert(ecs_is_alive(world, e1));
+
+    ecs_entity_t e2 = ecs_new_from_range(world, range);
+    test_assert(ecs_is_alive(world, e2));
+    test_assert((uint32_t)e2 != (uint32_t)e1);
+    test_assert(ecs_is_alive(world, e1));
+
+    ecs_fini(world);
+}
