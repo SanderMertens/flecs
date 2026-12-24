@@ -269,7 +269,7 @@ void flecs_defer_path(
     const char *name)
 {
     ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdPath, entity, parent);
-    cmd->is._1.value = ecs_os_strdup(name);
+    cmd->is._path = (ecs_cmd_path_t){ ecs_os_strdup(name), {-1, -1} };
 }
 
 bool flecs_defer_delete(
@@ -1285,6 +1285,7 @@ resume:;
     ecs_vec_clear(&commands->queue);
     commands->indexed = 0;
     commands->last_on_delete = -1;
+    commands->first_path = -1;
 
     if (world->on_commands_active) {
         world->on_commands_active(stage, NULL, world->on_commands_ctx_active);
@@ -1323,31 +1324,23 @@ void flecs_commands_end(
     stage->cmd = cmd->prev;
 }
 
-bool flecs_defer_purge(
-    ecs_world_t *world,
+void flecs_defer_purge(
     ecs_stage_t *stage)
 {
-    (void)world;
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(stage != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(stage != NULL, ECS_INVALID_PARAMETER, NULL);
 
     ecs_commands_t *commands = stage->cmd;
+    ecs_cmd_t *cmds = ecs_vec_first(&commands->queue);
     int32_t i, count = ecs_vec_count(&commands->queue);
-    if (count) {
-        ecs_cmd_t *cmds = ecs_vec_first(&commands->queue);
-        for (i = 0; i < count; i ++) {
-            flecs_discard_cmd(&cmds[i]);
-        }
-
-        ecs_vec_fini_t(&stage->allocator, &commands->queue, ecs_cmd_t);
-        flecs_stack_reset(&commands->stack);
-        commands->indexed = 0;
-        commands->last_on_delete = -1;
+    for (i = 0; i < count; i ++) {
+        flecs_discard_cmd(&cmds[i]);
     }
 
-    return true;
-error:
-    return false;
+    ecs_vec_fini_t(&stage->allocator, &commands->queue, ecs_cmd_t);
+    flecs_stack_reset(&commands->stack);
+    commands->indexed = 0;
+    commands->last_on_delete = -1;
+    commands->first_path = -1;
 }
 
 void flecs_commands_init(
@@ -1356,6 +1349,7 @@ void flecs_commands_init(
 {
     cmd->indexed = 0;
     cmd->last_on_delete = -1;
+    cmd->first_path = -1;
     flecs_stack_init(&cmd->stack);
     ecs_vec_init_t(&stage->allocator, &cmd->queue, ecs_cmd_t, 0);
     flecs_sparse_init_t(&cmd->entries, &stage->allocator,
