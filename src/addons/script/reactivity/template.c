@@ -1110,7 +1110,7 @@ observe:
     if (ecs_vec_count(&template->refs)) {
         EcsScript *s = ecs_get_mut(world, template_entity, EcsScript);
         if (!ecs_vec_count(&s->observers)) {
-            flecs_script_observe_refs(world, template_entity,
+            flecs_script_update_ref_observers(world, template_entity, 0,
                 &template->refs, &s->observers);
         }
     }

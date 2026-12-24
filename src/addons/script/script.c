@@ -516,7 +516,7 @@ static void flecs_script_update_observers(
 {
     EcsScript *s = ecs_ensure(world, e, EcsScript);
     ecs_vec_t *script_refs = &flecs_script_impl(s->script)->refs;
-    flecs_script_observe_refs(world, e, script_refs, &s->observers);
+    flecs_script_update_ref_observers(world, e, 0, script_refs, &s->observers);
     ecs_vec_clear(script_refs);
     s = ecs_ensure(world, e, EcsScript);
     flecs_script_update_dyn_observers(world, e, 0,

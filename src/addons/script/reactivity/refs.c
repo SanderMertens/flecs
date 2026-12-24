@@ -671,7 +671,7 @@ static void flecs_script_ref_unsubscribe(
     ecs_delete(world, ref->observer);
 }
 
-static void flecs_script_update_ref_observers(
+void flecs_script_update_ref_observers(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance,
@@ -721,16 +721,6 @@ static void flecs_script_update_ref_observers(
     }
 
     ecs_vec_set_count_t(NULL, observers, ecs_script_ref_t, new_count);
-}
-
-void flecs_script_observe_refs(
-    ecs_world_t *world,
-    ecs_entity_t script,
-    ecs_vec_t *refs,
-    ecs_vec_t *observers)
-{
-    flecs_script_ref_observers_clear(world, observers);
-    flecs_script_update_ref_observers(world, script, 0, refs, observers);
 }
 
 void flecs_script_record_dyn_ref(
