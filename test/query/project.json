@@ -2223,7 +2223,9 @@
                 "write_to_tag_w_component_does_not_change_other_query",
                 "write_to_wildcard_w_tag_does_not_change_other_query",
                 "cached_detect_changes_any_pair",
-                "query_changed_after_set_singleton"
+                "query_changed_after_set_singleton",
+                "write_to_sparse_component_in_table_wo_columns_does_not_change_other_query",
+                "write_to_sparse_component_in_table_w_columns_does_not_change_other_query"
             ]
         }, {
             "id": "GroupBy",
