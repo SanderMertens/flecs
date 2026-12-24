@@ -99,6 +99,7 @@ struct ecs_http_server_t {
     double recv_timeout;
     double cache_timeout;
     double cache_purge_timeout;
+    double purge_time;
     int32_t max_connections;
 
     ecs_sparse_t connections; /* sparse<http_connection_t> */

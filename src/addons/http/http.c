@@ -340,8 +340,8 @@ static ecs_http_request_entry_t* http_find_request_entry(
         &srv->request_cache, &key, ecs_http_request_entry_t);
 
     if (entry) {
-        double tf = ecs_time_measure(&t);
-        if ((tf - entry->time) < srv->cache_timeout) {
+        double age = ecs_time_measure(&t) - entry->time;
+        if (age < srv->cache_timeout && age <= srv->cache_purge_timeout) {
             return entry;
         }
     }
@@ -381,18 +381,15 @@ static void http_insert_request_entry(
     ecs_http_request_key_t key;
     key.array = req->res;
     key.count = req->req_len;
-    ecs_http_request_entry_t *entry = flecs_hashmap_get(
+    flecs_hashmap_result_t elem = flecs_hashmap_ensure(
         &srv->request_cache, &key, ecs_http_request_entry_t);
-    if (!entry) {
-        flecs_hashmap_result_t elem = flecs_hashmap_ensure(
-            &srv->request_cache, &key, ecs_http_request_entry_t);
+    ecs_http_request_entry_t *entry = elem.value;
+    if (!entry->content) {
         ecs_http_request_key_t *elem_key = elem.key;
         elem_key->array = ecs_os_memdup_n(key.array, char, key.count);
-        entry = elem.value;
-    } else {
-        http_request_entry_fini(entry);
     }
 
+    http_request_entry_fini(entry);
     ecs_time_t t = {0, 0};
     entry->time = ecs_time_measure(&t);
     entry->content_length = ecs_strbuf_written(&reply->body);
@@ -1150,22 +1147,23 @@ static void http_purge_request_cache(
 {
     ecs_time_t t = {0, 0};
     double time = ecs_time_measure(&t);
-    ecs_map_iter_t it = ecs_map_iter(&srv->request_cache.impl);
-    while (ecs_map_next(&it)) {
-        ecs_hm_bucket_t *bucket = ecs_map_ptr(&it);
-        while (bucket) {
-            ecs_hm_bucket_t *next = bucket->next;
-            ecs_http_request_entry_t *entry = flecs_hm_bucket_value(
-                &srv->request_cache, bucket);
-            if (fini || ((time - entry->time) > srv->cache_purge_timeout)) {
-                ecs_http_request_key_t *key = flecs_hm_bucket_key(bucket);
-                ecs_os_free(ECS_CONST_CAST(char*, key->array));
-                http_request_entry_fini(entry);
-                flecs_hm_bucket_remove(&srv->request_cache, bucket,
-                    ecs_map_key(&it));
-            }
+    if (!fini && (time - srv->purge_time) < srv->cache_timeout) {
+        return;
+    }
 
-            bucket = next;
+    srv->purge_time = time;
+    flecs_hashmap_iter_t it = flecs_hashmap_iter(&srv->request_cache);
+    ecs_http_request_key_t *key;
+    ecs_http_request_entry_t *entry;
+    while ((entry = flecs_hashmap_next_w_key(
+        &it, ecs_http_request_key_t, &key, ecs_http_request_entry_t)))
+    {
+        if (fini || ((time - entry->time) > srv->cache_purge_timeout)) {
+            char *array = ECS_CONST_CAST(char*, key->array);
+            http_request_entry_fini(entry);
+            flecs_hashmap_remove_w_hash(&srv->request_cache, key,
+                ecs_http_request_entry_t, ecs_map_key(&it.it));
+            ecs_os_free(array);
         }
     }
 
