@@ -7068,3 +7068,30 @@ void Commands_add_child_to_deleted_parent_w_id_recycled_during_merge(void) {
 
     ecs_fini(world);
 }
+
+static void DeleteChildOnAdd(ecs_iter_t *it) {
+    ecs_delete(it->stage, it->entities[0]);
+}
+
+void Commands_new_w_parent_named_w_on_add_observer_that_deletes_child(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = DeleteChildOnAdd
+    });
+
+    ecs_entity_t parent = ecs_new(world);
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_entity_t child = ecs_new_w_parent(stage, parent, "child");
+    ecs_merge(stage);
+    test_assert(ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+    test_assert(ecs_lookup_child(world, parent, "child") == 0);
+
+    ecs_fini(world);
+}
