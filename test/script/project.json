@@ -1553,7 +1553,9 @@
                 "keyboard_event_var_no_leak",
                 "get_mouse_state_after_state_removed",
                 "mouse_event_after_state_removed",
-                "keyboard_event_after_state_removed"
+                "keyboard_event_after_state_removed",
+                "delete_module_w_pending_listener",
+                "delete_state_w_pending_listener"
             ]
         }, {
             "id": "TryCatch",

@@ -5590,3 +5590,83 @@ void Input_click_count_in_script(void) {
 
     ecs_fini(world);
 }
+
+void Input_delete_module_w_pending_listener(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t s = ecs_script(world, {
+        .code =
+        HEAD "using flecs.script"
+        LINE "template Widget {"
+        LINE "  mut count = 0"
+        LINE "  async {"
+        LINE "    await on.press(this)"
+        LINE "    count = count + 1"
+        LINE "  }"
+        LINE "}"
+        LINE "Widget e",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+
+    ecs_entity_t module = ecs_lookup(world, "flecs.script.input");
+    test_assert(module != 0);
+    ecs_delete(world, module);
+    test_assert(!ecs_is_alive(world, module));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_delete(world, e);
+    test_assert(!ecs_is_alive(world, e));
+    test_int(ecs_script_tasks_progress(world), 0);
+
+    ecs_fini(world);
+}
+
+void Input_delete_state_w_pending_listener(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+    ECS_IMPORT(world, FlecsScriptInput);
+
+    ecs_entity_t s = ecs_script(world, {
+        .code =
+        HEAD "using flecs.script"
+        LINE "template Widget {"
+        LINE "  mut count = 0"
+        LINE "  async {"
+        LINE "    await on.press(this)"
+        LINE "    count = count + 1"
+        LINE "  }"
+        LINE "}"
+        LINE "Widget e",
+        .ir = ir_enabled
+    });
+    test_assert(s != 0);
+    const EcsScript *comp = ecs_get(world, s, EcsScript);
+    test_assert(comp != NULL);
+    test_assert(comp->error == NULL);
+
+    test_int(ecs_script_tasks_progress(world), 1);
+
+    ecs_entity_t state = ecs_lookup(world, "flecs.script.input.InputState");
+    test_assert(state != 0);
+    ecs_delete(world, state);
+    test_assert(!ecs_is_alive(world, state));
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_delete(world, e);
+    test_assert(!ecs_is_alive(world, e));
+    test_int(ecs_script_tasks_progress(world), 0);
+
+    ecs_fini(world);
+}

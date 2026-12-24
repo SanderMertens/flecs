@@ -1527,6 +1527,8 @@ void Input_keyboard_event_var_no_leak(void);
 void Input_get_mouse_state_after_state_removed(void);
 void Input_mouse_event_after_state_removed(void);
 void Input_keyboard_event_after_state_removed(void);
+void Input_delete_module_w_pending_listener(void);
+void Input_delete_state_w_pending_listener(void);
 
 // Testsuite 'TryCatch'
 void TryCatch_setup(void);
@@ -11574,6 +11576,14 @@ bake_test_case Input_testcases[] = {
     {
         "keyboard_event_after_state_removed",
         Input_keyboard_event_after_state_removed
+    },
+    {
+        "delete_module_w_pending_listener",
+        Input_delete_module_w_pending_listener
+    },
+    {
+        "delete_state_w_pending_listener",
+        Input_delete_state_w_pending_listener
     }
 };
 
@@ -27539,7 +27549,7 @@ static bake_test_suite suites[] = {
         "Input",
         Input_setup,
         NULL,
-        96,
+        98,
         Input_testcases,
         1,
         Input_params
