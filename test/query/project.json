@@ -2763,7 +2763,8 @@
                 "1_wildcard_src_sparse_not",
                 "this_pair_tgt_var_w_dont_fragment_rel_var_on_var",
                 "wildcard_entity_src_after_dont_fragment_pair",
-                "1_sparse_self_up_childof_all_children_own_component"
+                "1_sparse_self_up_childof_all_children_own_component",
+                "this_written_rel_wildcard_exclusive_tag"
             ]
         }, {
             "id": "NonFragmentingChildOf",
