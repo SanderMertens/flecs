@@ -299,14 +299,13 @@ static void flecs_actions_on_add_intern(
     }
 }
 
-static void flecs_actions_on_remove_intern(
+void flecs_actions_on_remove(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_table_t *other_table,
     int32_t row,
     int32_t count,
-    const ecs_table_diff_t *diff,
-    ecs_flags32_t evt_flags)
+    const ecs_table_diff_t *diff)
 {
     const ecs_type_t *removed = &diff->removed;
     ecs_flags32_t diff_flags = diff->removed_flags;
@@ -322,7 +321,7 @@ static void flecs_actions_on_remove_intern(
             .offset = row,
             .count = count,
             .observable = world,
-            .flags = evt_flags
+            .flags = other_table ? 0 : EcsEventLifecycle
         });
     }
 
@@ -344,27 +343,6 @@ void flecs_actions_new(
 {
     flecs_actions_on_add_intern(world, table, NULL, row, count, diff, flags,
         sparse, emplace_id);
-}
-
-void flecs_actions_delete_tree(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    const ecs_record_t *record,
-    const ecs_table_diff_t *diff)
-{
-    int32_t row = ECS_RECORD_TO_ROW(record->row);
-    if (!diff->removed.count) {
-        return;
-    }
-
-    if (record->row & EcsEntityIsTraversable) {
-        flecs_emit_propagate_invalidate(world, table, row, 1);
-    }
-
-    if (diff->removed_flags) {
-        flecs_actions_on_remove_intern(
-            world, table, NULL, row, 1, diff, EcsEventLifecycle);
-    }
 }
 
 void flecs_actions_move_add(
@@ -404,8 +382,7 @@ void flecs_actions_move_remove(
     ecs_table_t *other_table,
     int32_t row,
     int32_t count,
-    const ecs_table_diff_t *diff,
-    ecs_flags32_t evt_flags)
+    const ecs_table_diff_t *diff)
 {
     ecs_assert(diff != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(count != 0, ECS_INTERNAL_ERROR, NULL);
@@ -461,8 +438,8 @@ void flecs_actions_move_remove(
     }
 
     if (diff_flags) {
-        flecs_actions_on_remove_intern(
-            world, table, other_table, row, count, diff, evt_flags);
+        flecs_actions_on_remove(
+            world, table, other_table, row, count, diff);
     }
 
 error:

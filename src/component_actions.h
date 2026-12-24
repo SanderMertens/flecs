@@ -71,11 +71,13 @@ void flecs_actions_new(
     bool sparse,
     ecs_id_t emplace_id);
 
-/* Run actions for deleting an entity and its children. */
-void flecs_actions_delete_tree(
+/* Run remove actions for components. */
+void flecs_actions_on_remove(
     ecs_world_t *world,
     ecs_table_t *table,
-    const ecs_record_t *record,
+    ecs_table_t *other_table,
+    int32_t row,
+    int32_t count,
     const ecs_table_diff_t *diff);
 
 /* Run actions for added components in table move. */
@@ -97,8 +99,7 @@ void flecs_actions_move_remove(
     ecs_table_t *other_table,
     int32_t row,
     int32_t count,
-    const ecs_table_diff_t *diff,
-    ecs_flags32_t evt_flags);
+    const ecs_table_diff_t *diff);
 
 /* Run on_set actions. */
 void flecs_notify_on_set(
