@@ -73,15 +73,8 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrInitConst,
     EcsIrInitAssign,
     EcsIrInitSwizzle,
-    EcsIrDynBegin,
-    EcsIrDynPush,
-    EcsIrDynPop,
-    EcsIrDynNext,
-    EcsIrDynMember,
-    EcsIrDynKey,
-    EcsIrDynSet,
-    EcsIrDynSwizzle,
-    EcsIrDynEnd,
+    EcsIrVectorElems,
+    EcsIrVectorEnd,
     EcsIrStrBegin,
     EcsIrStrFrag,
     EcsIrStrValue,
@@ -250,7 +243,6 @@ typedef struct ecs_script_ir_frame_t {
             int32_t owned_count;
             int32_t heap_count;
             int32_t strbuf_count;
-            int32_t cursor_count;
         } expr;
         struct {
             int32_t reg_base;
@@ -286,7 +278,6 @@ typedef struct ecs_script_ir_vm_t {
         ECS_SCRIPT_IR_FRAME_CHUNK_SIZE - 1) / ECS_SCRIPT_IR_FRAME_CHUNK_SIZE];
     int32_t frame_count;
     ecs_vec_t strbufs;
-    ecs_vec_t cursors;
     ecs_vec_t pending_marks;
     ecs_entity_t last_entity;
     ecs_value_t *result;

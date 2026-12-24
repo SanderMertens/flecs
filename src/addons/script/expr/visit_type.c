@@ -1062,6 +1062,17 @@ static bool flecs_expr_initializer_is_dynamic(
     return false;
 }
 
+static const ecs_type_info_t* flecs_expr_initializer_elem_ti(
+    ecs_world_t *world,
+    ecs_entity_t type)
+{
+    const EcsVector *vector = ecs_get(world, type, EcsVector);
+    const ecs_type_info_t *ti = vector
+        ? ecs_get_type_info(world, vector->type) : NULL;
+    return ti && !flecs_hooks_illegal(ti,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL) ? ti : NULL;
+}
+
 static int flecs_expr_empty_initializer_visit_type(
     ecs_script_t *script,
     ecs_expr_initializer_t *node,
@@ -1254,6 +1265,10 @@ static int flecs_expr_anonymous_collection_visit_type(
 
     node->node.type = vector_type;
     node->is_dynamic = true;
+    node->elem_ti = flecs_expr_initializer_elem_ti(script->world, vector_type);
+    for (i = 0; node->elem_ti && i < count; i ++) {
+        elems[i].offset = flecs_ito(uintptr_t, i * node->elem_ti->size);
+    }
 
     return 0;
 error:
@@ -1303,9 +1318,12 @@ static int flecs_expr_initializer_visit_type(
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
     /* Opaque types do not have deterministic offsets */
-    bool is_dynamic = node->is_dynamic ||
+    bool is_nested = node->is_dynamic && !node->elem_ti;
+    node->elem_ti = is_nested ? NULL
+        : flecs_expr_initializer_elem_ti(script->world, type);
+    node->is_dynamic = node->is_dynamic ||
         flecs_expr_initializer_is_dynamic(script->world, type);
-    node->is_dynamic = is_dynamic;
+    bool is_dynamic = node->is_dynamic && !node->elem_ti;
 
     if (ecs_meta_push(cur)) {
         goto error;
@@ -1431,7 +1449,7 @@ static int flecs_expr_initializer_visit_type(
             }
         }
 
-        bool swizzle_expand_allowed = !is_dynamic;
+        bool swizzle_expand_allowed = !node->is_dynamic;
 
         if (is_dynamic && elem->value->kind == EcsExprInitializer) {
             /* A push for a nested initializer may have to allocate elements in

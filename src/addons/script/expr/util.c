@@ -980,6 +980,21 @@ ecs_entity_t flecs_expr_script_new(
     return e;
 }
 
+void* flecs_expr_vector_elems(
+    ecs_vec_t *vec,
+    const ecs_type_info_t *ti,
+    int32_t count,
+    int32_t size)
+{
+    if (!vec->count) {
+        ecs_vec_fini(NULL, vec, ti->size);
+        ecs_vec_init(NULL, vec, ti->size, size);
+    }
+
+    ecs_vec_set_min_count_w_type_info(NULL, vec, ti->size, count, ti);
+    return ecs_vec_first(vec);
+}
+
 int flecs_expr_swizzle_set(
     ecs_meta_cursor_t *cur,
     const ecs_expr_swizzle_t *swizzle,
