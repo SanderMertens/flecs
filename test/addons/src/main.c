@@ -517,6 +517,10 @@ void Http_request_after_delay(void);
 void Http_request_after_dequeues(void);
 void Http_idle_connection_does_not_block(void);
 void Http_recv_timeout(void);
+void Http_deferred_reply_not_on_connection(void);
+void Http_deferred_reply(void);
+void Http_deferred_reply_does_not_block(void);
+void Http_deferred_reply_cancel_on_close(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -599,6 +603,12 @@ void Rest_put_component_copy_ctor_illegal(void);
 void Rest_put_component_script(void);
 void Rest_put_component_ctor_illegal(void);
 void Rest_set_twice_releases_server(void);
+void Rest_command_async_sync_request(void);
+void Rest_command_async_resolve(void);
+void Rest_command_async_timeout(void);
+void Rest_command_async_cancel_on_disconnect(void);
+void Rest_command_async_concurrent_sessions(void);
+void Rest_command_async_server_fini(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2590,6 +2600,22 @@ bake_test_case Http_testcases[] = {
     {
         "recv_timeout",
         Http_recv_timeout
+    },
+    {
+        "deferred_reply_not_on_connection",
+        Http_deferred_reply_not_on_connection
+    },
+    {
+        "deferred_reply",
+        Http_deferred_reply
+    },
+    {
+        "deferred_reply_does_not_block",
+        Http_deferred_reply_does_not_block
+    },
+    {
+        "deferred_reply_cancel_on_close",
+        Http_deferred_reply_cancel_on_close
     }
 };
 
@@ -2909,6 +2935,30 @@ bake_test_case Rest_testcases[] = {
     {
         "set_twice_releases_server",
         Rest_set_twice_releases_server
+    },
+    {
+        "command_async_sync_request",
+        Rest_command_async_sync_request
+    },
+    {
+        "command_async_resolve",
+        Rest_command_async_resolve
+    },
+    {
+        "command_async_timeout",
+        Rest_command_async_timeout
+    },
+    {
+        "command_async_cancel_on_disconnect",
+        Rest_command_async_cancel_on_disconnect
+    },
+    {
+        "command_async_concurrent_sessions",
+        Rest_command_async_concurrent_sessions
+    },
+    {
+        "command_async_server_fini",
+        Rest_command_async_server_fini
     }
 };
 
@@ -3362,14 +3412,14 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        19,
+        23,
         Http_testcases
     },
     {
         "Rest",
         Rest_setup,
         NULL,
-        79,
+        85,
         Rest_testcases
     },
     {

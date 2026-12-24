@@ -780,13 +780,13 @@ static int flecs_command_parse_args(
     return 0;
 }
 
-static char* flecs_command_history_push(
+static uint64_t flecs_command_history_push(
     EcsCommandSession *s,
     const char *cmd)
 {
     int32_t size = s->history_size;
     if (size <= 0) {
-        return NULL;
+        return 0;
     }
 
     ecs_vec_init_if_t(&s->history, char*);
@@ -802,13 +802,13 @@ static char* flecs_command_history_push(
     char *result = ecs_os_strdup(cmd);
     ecs_vec_append_t(NULL, &s->history, char*)[0] = result;
     ecs_vec_append_t(NULL, &s->results, char*)[0] = NULL;
-    return result;
+    return ++ s->history_seq;
 }
 
 static void flecs_command_history_set_result(
     ecs_world_t *world,
     ecs_entity_t session,
-    const char *cmd,
+    uint64_t entry,
     const char *scope,
     const ecs_value_t *value,
     const ecs_vec_t *errors,
@@ -820,7 +820,8 @@ static void flecs_command_history_set_result(
     }
 
     int32_t count = ecs_vec_count(&s->history);
-    if (!count || ecs_vec_last_t(&s->history, char*)[0] != cmd) {
+    uint64_t age = s->history_seq - entry;
+    if (age >= (uint64_t)count) {
         return;
     }
 
@@ -855,7 +856,7 @@ static void flecs_command_history_set_result(
     }
     ecs_strbuf_appendlit(&buf, "]}");
 
-    char **ptr = ecs_vec_last_t(&s->results, char*);
+    char **ptr = ecs_vec_get_t(&s->results, char*, count - 1 - (int32_t)age);
     ecs_os_free(ptr[0]);
     ptr[0] = ecs_strbuf_get(&buf);
 }
@@ -879,11 +880,26 @@ void flecs_command_history_clear(
     ecs_vec_clear(&s->results);
 }
 
+struct ecs_shell_task_t {
+    ecs_world_t *world;
+    ecs_entity_t session;
+    const char *cursor;
+    ecs_shell_result_t result;
+    uint64_t entry;
+    char *scope;
+#ifdef FLECS_SCRIPT_ASYNC
+    char *cmd;
+    ecs_script_future_t *future;
+    ecs_script_task_status_t status;
+#endif
+};
+
 static int flecs_command_invoke(
-    ecs_world_t *world,
+    struct ecs_shell_task_t *task,
     const ecs_vec_t *tokens,
     ecs_value_t *result)
 {
+    ecs_world_t *world = task->world;
     int r = -1;
     ecs_value_t argv[FLECS_SCRIPT_FUNCTION_ARGS_MAX] = {{0}};
     int32_t i, argc = 0;
@@ -899,7 +915,11 @@ static int flecs_command_invoke(
     ecs_entity_t function = flecs_command_resolve(world, name);
     const EcsScriptFunction *f = function ?
         ecs_get(world, function, EcsScriptFunction) : NULL;
-    if (!f || !f->callback) {
+    bool async = false;
+#ifdef FLECS_SCRIPT_ASYNC
+    async = f && f->async_callback;
+#endif
+    if (!f || (!f->callback && !async)) {
         ecs_err("unknown command '%s'", name);
         goto done;
     }
@@ -926,6 +946,13 @@ static int flecs_command_invoke(
         goto done;
     }
 
+#ifdef FLECS_SCRIPT_ASYNC
+    if (async) {
+        task->future = ecs_async_function_call(world, function, argc, argv);
+        r = task->future ? 0 : -1;
+        goto done;
+    }
+#endif
     if (ecs_function_call(world, function, argc, argv, result)) {
         goto done;
     }
@@ -940,12 +967,27 @@ done:
     return r;
 }
 
-static int flecs_command_run_next(
-    ecs_world_t *world,
-    ecs_entity_t session,
-    const char **cmd,
-    ecs_shell_result_t *result)
+static void flecs_command_complete(
+    struct ecs_shell_task_t *task,
+    ecs_value_t value,
+    int32_t first_error)
 {
+    ecs_shell_result_t *result = &task->result;
+    ecs_vec_append_t(NULL, &result->results, ecs_value_t)[0] = value;
+    if (task->scope && ecs_is_alive(task->world, task->session)) {
+        flecs_command_history_set_result(task->world, task->session,
+            task->entry, task->scope, &value, &result->errors, first_error);
+    }
+    ecs_os_free(task->scope);
+    task->scope = NULL;
+}
+
+static int flecs_command_run_next(
+    struct ecs_shell_task_t *task)
+{
+    ecs_world_t *world = task->world;
+    ecs_entity_t session = task->session;
+    ecs_shell_result_t *result = &task->result;
     int r = -1;
     int32_t first_error = ecs_vec_count(&result->errors);
     ecs_vec_t tokens;
@@ -953,7 +995,7 @@ static int flecs_command_run_next(
 
     ecs_log_start_collect_errors(&result->errors);
 
-    const char *start = *cmd, *end = NULL;
+    const char *start = task->cursor, *end = NULL;
     bool parsed = !flecs_command_tokenize(start, &tokens, &end);
     if (!parsed) {
         end = start + ecs_os_strlen(start);
@@ -971,13 +1013,13 @@ static int flecs_command_run_next(
         return -1;
     }
 
-    *cmd = end;
+    task->cursor = flecs_command_skip_separators(end);
     while ((end > start) && isspace(end[-1])) {
         end --;
     }
 
     char *text = flecs_asprintf("%.*s", flecs_ito(int32_t, end - start), start);
-    char *entry = flecs_command_history_push(s, text);
+    task->entry = flecs_command_history_push(s, text);
     ecs_os_free(text);
 
     ecs_entity_t cur_scope = s->scope;
@@ -985,7 +1027,7 @@ static int flecs_command_run_next(
         cur_scope = 0;
     }
 
-    char *scope = entry ? ecs_ptr_to_json(
+    task->scope = task->entry ? ecs_ptr_to_json(
         world, ecs_id(ecs_entity_t), &cur_scope) : NULL;
 
     EcsCommandState *state = ecs_singleton_ensure(world, EcsCommandState);
@@ -994,7 +1036,7 @@ static int flecs_command_run_next(
 
     ecs_value_t value = {0};
     if (parsed) {
-        r = flecs_command_invoke(world, &tokens, &value);
+        r = flecs_command_invoke(task, &tokens, &value);
         if (r && ecs_vec_count(&result->errors) == first_error) {
             ecs_err("command failed");
         }
@@ -1003,43 +1045,147 @@ static int flecs_command_run_next(
     ecs_singleton_ensure(world, EcsCommandState)->session = prev_session;
     ecs_log_stop_collect_errors();
 
-    ecs_vec_append_t(NULL, &result->results, ecs_value_t)[0] = value;
-
-    if (scope && ecs_is_alive(world, session)) {
-        flecs_command_history_set_result(world, session, entry, scope, &value,
-            &result->errors, first_error);
-    }
-
-    ecs_os_free(scope);
     flecs_command_strings_fini(&tokens);
+#ifdef FLECS_SCRIPT_ASYNC
+    if (task->future) {
+        return 0;
+    }
+#endif
+    flecs_command_complete(task, value, first_error);
     return r;
 }
+
+static void flecs_command_task_init(
+    struct ecs_shell_task_t *task,
+    ecs_world_t *world,
+    ecs_entity_t session,
+    const char *cmd)
+{
+    task->world = world;
+    task->session = session;
+    task->cursor = flecs_command_skip_separators(cmd);
+    ecs_vec_init_t(NULL, &task->result.results, ecs_value_t, 0);
+    ecs_vec_init_t(NULL, &task->result.errors, char*, 0);
+}
+
+#ifdef FLECS_SCRIPT_ASYNC
+ecs_shell_task_t* ecs_shell_task_new(
+    ecs_world_t *world,
+    ecs_entity_t session,
+    const char *cmd)
+{
+    ecs_check(world && cmd, ECS_INVALID_PARAMETER, NULL);
+    ecs_shell_task_t *task = ecs_os_calloc_t(ecs_shell_task_t);
+    task->cmd = ecs_os_strdup(cmd);
+    flecs_command_task_init(task, world, session, task->cmd);
+    return task;
+error:
+    return NULL;
+}
+
+const ecs_shell_result_t* ecs_shell_task_result(
+    const ecs_shell_task_t *task)
+{
+    return &task->result;
+}
+
+static void flecs_command_finish_future(
+    ecs_shell_task_t *task,
+    const char *error)
+{
+    ecs_value_t value = {0};
+    ecs_vec_t *errors = &task->result.errors;
+    int32_t first = ecs_vec_count(errors);
+    if (error) {
+        ecs_vec_append_t(NULL, errors, char*)[0] = ecs_os_strdup(error);
+    } else {
+        ecs_value_copy(task->world, &value,
+            ecs_script_future_get_value(task->future));
+    }
+    ecs_script_future_release(task->future);
+    task->future = NULL;
+    flecs_command_complete(task, value, first);
+}
+
+ecs_script_task_status_t ecs_shell_task_resume(
+    ecs_shell_task_t *task)
+{
+    while (task->status == EcsScriptTaskPending) {
+        if (!task->future && flecs_command_run_next(task)) {
+            task->status = EcsScriptTaskError;
+            break;
+        }
+        if (task->future) {
+            ecs_script_future_status_t status =
+                ecs_script_future_status(task->future);
+            if (status == EcsScriptFuturePending) {
+                break;
+            }
+            if (status != EcsScriptFutureResolved) {
+                const char *error = ecs_script_future_get_error(task->future);
+                task->status = status == EcsScriptFutureCancelled
+                    ? EcsScriptTaskCancelled : EcsScriptTaskError;
+                flecs_command_finish_future(task,
+                    error ? error : "command cancelled");
+                break;
+            }
+            flecs_command_finish_future(task, NULL);
+        }
+        if (!task->cursor[0]) {
+            task->status = EcsScriptTaskDone;
+        }
+    }
+    return task->status;
+}
+
+void ecs_shell_task_cancel(
+    ecs_shell_task_t *task,
+    const char *reason)
+{
+    if (task->status == EcsScriptTaskPending) {
+        task->status = EcsScriptTaskCancelled;
+        if (task->future) {
+            ecs_script_future_cancel(task->future);
+            flecs_command_finish_future(task, reason ? reason : "command cancelled");
+        }
+    }
+}
+
+void ecs_shell_task_free(
+    ecs_shell_task_t *task)
+{
+    if (task) {
+        ecs_shell_task_cancel(task, NULL);
+        ecs_shell_result_fini(task->world, &task->result);
+        ecs_os_free(task->cmd);
+        ecs_os_free(task);
+    }
+}
+#endif
 
 ecs_shell_result_t ecs_shell_run(
     ecs_world_t *world,
     ecs_entity_t session,
     const char *cmd)
 {
-    ecs_shell_result_t result;
-    ecs_vec_init_t(NULL, &result.results, ecs_value_t, 0);
-    ecs_vec_init_t(NULL, &result.errors, char*, 0);
-
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(cmd != NULL, ECS_INVALID_PARAMETER, NULL);
+    struct ecs_shell_task_t task = {0};
+    ecs_check(world && cmd, ECS_INVALID_PARAMETER, NULL);
     ecs_check(ecs_id(EcsCommandState) != 0, ECS_INVALID_OPERATION,
         "script command module is not imported");
-
-    const char *ptr = flecs_command_skip_separators(cmd);
+    flecs_command_task_init(&task, world, session, cmd);
+#ifdef FLECS_SCRIPT_ASYNC
+    if (ecs_shell_task_resume(&task) == EcsScriptTaskPending) {
+        ecs_shell_task_cancel(&task, "synchronous shell cannot wait for a command");
+    }
+#else
     do {
-        if (flecs_command_run_next(world, session, &ptr, &result)) {
+        if (flecs_command_run_next(&task)) {
             break;
         }
-
-        ptr = flecs_command_skip_separators(ptr);
-    } while (ptr[0]);
-
+    } while (task.cursor[0]);
+#endif
 error:
-    return result;
+    return task.result;
 }
 
 void ecs_shell_result_fini(

@@ -961,6 +961,51 @@ static void flecs_command_script_set_member(
     ecs_os_free(new_code);
 }
 
+static void flecs_command_script_rename(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)argc;
+    ecs_world_t *world = ctx->world;
+    ecs_entity_t owner = 0, e = flecs_command_arg(argv, 0, ecs_entity_t);
+    const EcsScript *s = flecs_command_get_owner(ctx, e, &owner);
+    if (!s) {
+        return;
+    }
+
+    ecs_script_edits_t *edits = flecs_command_edits_new(world, s->script);
+    char *new_code = flecs_command_edits_apply(ctx, edits,
+        ecs_script_edits_rename(edits, e, flecs_command_arg(argv, 1, char*)));
+    if (!new_code) {
+        return;
+    }
+
+    char *old_code = ecs_os_strdup(s->code ? s->code : "");
+    *(int32_t*)result->ptr = flecs_command_first_diff_line(old_code, new_code);
+    if (ecs_script_update(world, owner, 0, new_code)) {
+        /* Don't leave the script without its entities */
+        ecs_script_update(world, owner, 0, old_code);
+        flecs_command_err(ctx, "renamed code has errors");
+    }
+
+    ecs_os_free(old_code);
+    ecs_os_free(new_code);
+}
+
+static void flecs_command_script_reindent(
+    const ecs_function_ctx_t *ctx,
+    int32_t argc,
+    const ecs_value_t *argv,
+    ecs_value_t *result)
+{
+    (void)ctx;
+    (void)argc;
+    const char *code = flecs_command_arg(argv, 0, char*);
+    *(char**)result->ptr = flecs_script_reindent(code ? code : "");
+}
+
 static void flecs_command_script_remove(
     const ecs_function_ctx_t *ctx,
     int32_t argc,
@@ -1312,6 +1357,15 @@ void flecs_command_script_import(
             "changed line", {
             { "parent", entity_t, false, "Entity or script" },
             { "code", string_t, false, "Statements" }}},
+        { "script_rename", flecs_command_script_rename, ecs_id(ecs_i32_t),
+            "Rename an entity in the statement that declares it. Returns the "
+            "first changed line", {
+            { "entity", entity_t, false, "Entity" },
+            { "name", string_t, false, "New name" }}},
+        { "script_reindent", flecs_command_script_reindent, string_t,
+            "Code with the indentation of its lines set to the depth of their "
+            "scope", {
+            { "code", string_t, false, "Code" }}},
         { "script_remove", flecs_command_script_remove, 0,
             "Remove component from the script that declares the entity", {
             { "entity", entity_t, false, "Entity, $ for singleton" },

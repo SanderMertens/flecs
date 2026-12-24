@@ -2219,7 +2219,9 @@
                 "pair_scope_unresolved_first",
                 "pair_scope_unresolved_second",
                 "compare_vector_types",
-                "divide_strings"
+                "divide_strings",
+                "capture_per_thread",
+                "log_hook_during_capture"
             ]
         }, {
             "id": "Format",
@@ -4687,7 +4689,12 @@
                 "set_member_wraps_in_multi_line_value",
                 "set_null_string_member",
                 "set_f32_member_shortest",
-                "source_entity_while_evaluating_many"
+                "source_entity_while_evaluating_many",
+                "lookup_in_scope",
+                "id_str_in_scope",
+                "rename_entity",
+                "rename_entity_w_kind",
+                "rename_instance"
             ]
         }, {
             "id": "EditTemplate",
@@ -4989,7 +4996,16 @@
                 "script_set_singleton_not_declared",
                 "script_set_member_singleton",
                 "script_remove_singleton",
-                "script_remove_last_singleton"
+                "script_remove_last_singleton",
+                "async_command_immediate",
+                "async_command_run_cannot_wait",
+                "task_resolve",
+                "task_reject",
+                "task_cancel",
+                "task_free_pending",
+                "task_interleaved_history",
+                "script_rename",
+                "script_reindent"
             ]
         }, {
             "id": "CommandResource",

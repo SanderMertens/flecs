@@ -68,7 +68,7 @@ void flecs_journal_begin(
     flecs_journal_sp ++;
     flecs_journal_counter ++;
 
-    if (ecs_os_api.log_level_ < FLECS_JOURNAL_LOG_LEVEL) {
+    if (ecs_log_get_level() < FLECS_JOURNAL_LOG_LEVEL) {
         return;
     }
 

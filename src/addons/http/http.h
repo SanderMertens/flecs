@@ -104,6 +104,7 @@ struct ecs_http_server_t {
     double recv_timeout;
 
     ecs_sparse_t connections; /* sparse<http_connection_t> */
+    int32_t dispatch_depth; /* requests being handled, a reply can only be deferred from one */
 
     uint16_t port;
     const char *ipaddr;
@@ -133,6 +134,9 @@ typedef struct {
     ecs_http_request_t pub;
     char *res;
     int32_t req_len;
+    ecs_http_reply_action_t poll;
+    ecs_http_cancel_action_t cancel;
+    void *ctx;
 } ecs_http_request_impl_t;
 
 typedef struct {

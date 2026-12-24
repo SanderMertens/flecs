@@ -90,10 +90,10 @@ static int32_t flecs_irc_entry_add(
     int32_t count = ecs_vec_count(&c->ir->entries);
     ecs_script_ir_entry_t *entry = ecs_vec_append_t(
         NULL, &c->ir->entries, ecs_script_ir_entry_t);
+    ecs_os_zeromem(entry);
     entry->node = node;
     entry->kind = kind;
     entry->pc = -1;
-    entry->reg_count = 0;
     ecs_map_insert(&c->ir->entry_index, (uintptr_t)node, (uint64_t)count);
     return count;
 }

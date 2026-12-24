@@ -564,7 +564,11 @@
                 "request_after_delay",
                 "request_after_dequeues",
                 "idle_connection_does_not_block",
-                "recv_timeout"
+                "recv_timeout",
+                "deferred_reply_not_on_connection",
+                "deferred_reply",
+                "deferred_reply_does_not_block",
+                "deferred_reply_cancel_on_close"
             ]
         }, {
             "id": "Rest",
@@ -648,7 +652,13 @@
                 "put_component_copy_ctor_illegal",
                 "put_component_script",
                 "put_component_ctor_illegal",
-                "set_twice_releases_server"
+                "set_twice_releases_server",
+                "command_async_sync_request",
+                "command_async_resolve",
+                "command_async_timeout",
+                "command_async_cancel_on_disconnect",
+                "command_async_concurrent_sessions",
+                "command_async_server_fini"
             ]
         }, {
             "id": "Metrics",
