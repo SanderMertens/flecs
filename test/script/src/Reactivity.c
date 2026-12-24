@@ -18125,3 +18125,41 @@ void Reactivity_nested_lookup_after_reparent(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_new_expr_children_kept_when_branch_changes(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t level = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Level" }),
+        .members = {
+            {"value", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t game = ecs_entity(world, { .name = "game" });
+    ecs_set_id(world, game, level, sizeof(int32_t), &(int32_t){1});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "const x = new parent { child {} }"
+            LINE "if game[Level].value > 1 {"
+            LINE "  door {}"
+            LINE "}"
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t child = ecs_lookup(world, "parent.child");
+    test_assert(child != 0);
+    test_assert(ecs_lookup(world, "door") == 0);
+
+    ecs_set_id(world, game, level, sizeof(int32_t), &(int32_t){2});
+
+    test_assert(ecs_lookup(world, "door") != 0);
+    test_assert(ecs_is_alive(world, child));
+    test_assert(ecs_lookup(world, "parent.child") == child);
+
+    ecs_fini(world);
+}
