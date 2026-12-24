@@ -1663,3 +1663,43 @@ void EnumTypes_redefine_same_in_use(void) {
 
     ecs_fini(world);
 }
+
+void EnumTypes_unsigned_value_w_signed_type_keeps_scope(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_set_scope(world, parent);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_enum(world, {
+        .underlying_type = ecs_id(ecs_i32_t),
+        .constants = {{ .name = "Red", .value_unsigned = 1 }}
+    }) == 0);
+    ecs_log_set_level(-1);
+
+    test_uint(ecs_get_scope(world), parent);
+
+    ecs_fini(world);
+}
+
+void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
+    ecs_set_scope(world, parent);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_enum(world, {
+        .underlying_type = ecs_id(ecs_u32_t),
+        .constants = {{ .name = "Red", .value = 1 }}
+    }) == 0);
+    ecs_log_set_level(-1);
+
+    test_uint(ecs_get_scope(world), parent);
+
+    ecs_fini(world);
+}
