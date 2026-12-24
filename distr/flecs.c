@@ -51939,8 +51939,7 @@ void flecs_script_user_function_bind(
     ecs_script_eval_visitor_t *v,
     const ecs_script_user_function_t *uf,
     int32_t argc,
-    const ecs_value_t *argv,
-    bool named);
+    const ecs_value_t *argv);
 
 void flecs_script_user_function_callback(
     const ecs_function_ctx_t *ctx,
@@ -101891,31 +101890,13 @@ bool flecs_script_computed_store(
     return changed;
 }
 
-static ecs_script_var_t* flecs_script_const_declare(
-    ecs_script_eval_visitor_t *v,
-    ecs_script_var_node_t *node)
-{
-    ecs_script_var_t *var = ecs_script_vars_declare(v->vars,
-        v->template_entity ? NULL : node->name);
-    if (!var) {
-        flecs_script_eval_error(v, node,
-            "variable '%s' redeclared", node->name);
-    }
-
-    return var;
-}
-
 int flecs_script_eval_const_cached(
     ecs_script_eval_visitor_t *v,
     ecs_script_var_node_t *node)
 {
     ecs_script_computed_t *slot = flecs_script_computed_get(v, node);
     ecs_assert(slot != NULL && slot->valid, ECS_INTERNAL_ERROR, NULL);
-    ecs_script_var_t *var = flecs_script_const_declare(v, node);
-    if (!var) {
-        return -1;
-    }
-
+    ecs_script_var_t *var = ecs_script_vars_declare(v->vars, NULL);
     flecs_script_const_var_init(var, ecs_get_type_info(v->world,
         slot->value.type), node->eval_type, slot->value.ptr, false);
     return 0;
@@ -101929,15 +101910,12 @@ int flecs_script_eval_const(
     const char *kind_str =
         node->node.kind == EcsAstExportMut ? "mut" : "const";
 
-    /* Declare variable. If this variable is declared while instantiating a
-     * template, the variable sp has already been resolved in all expressions
-     * that used it, so we don't need to create the variable with a name. */
+    /* Declare variable. The type visitor has already resolved the variable sp
+     * in all expressions that use it, so we don't need to create the variable
+     * with a name. */
     ecs_script_var_t *var = NULL;
     if (!export) {
-        var = flecs_script_const_declare(v, node);
-        if (!var) {
-            return -1;
-        }
+        var = ecs_script_vars_declare(v->vars, NULL);
     }
 
     ecs_entity_t type = node->eval_type;
@@ -102082,8 +102060,7 @@ void flecs_script_user_function_bind(
     ecs_script_eval_visitor_t *v,
     const ecs_script_user_function_t *uf,
     int32_t argc,
-    const ecs_value_t *argv,
-    bool named)
+    const ecs_value_t *argv)
 {
     ecs_allocator_t *a = v->r->allocator;
     int32_t i, count = ecs_vec_count(&uf->using);
@@ -102094,12 +102071,10 @@ void flecs_script_user_function_bind(
 
     v->vars = flecs_script_vars_push(v->vars, &v->r->stack, a);
 
-    ecs_script_fn_param_t *params = ecs_vec_first(&uf->node->params);
     count = ecs_vec_count(&uf->node->params);
     for (i = 0; i < argc && i < count; i ++) {
         const ecs_type_info_t *ti = ecs_get_type_info(v->world, argv[i].type);
-        ecs_script_var_t *var = ecs_script_vars_declare(
-            v->vars, named ? params[i].name : NULL);
+        ecs_script_var_t *var = ecs_script_vars_declare(v->vars, NULL);
         var->value.type = argv[i].type;
         var->type_info = ti;
 
@@ -102130,7 +102105,7 @@ static void flecs_script_function_eval(
 
     ecs_script_eval_visitor_t v;
     flecs_script_eval_visit_init(flecs_script_impl(uf->script), &v, &desc);
-    flecs_script_user_function_bind(&v, uf, argc, argv, true);
+    flecs_script_user_function_bind(&v, uf, argc, argv);
     v.fn_result = result;
 
     bool failed = false;
@@ -102167,7 +102142,7 @@ static void flecs_script_function_run(
 
     ecs_script_runner_t runner;
     flecs_script_eval_visit_init(flecs_script_impl(uf->script), &runner.v, &desc);
-    flecs_script_user_function_bind(&runner.v, uf, argc, argv, true);
+    flecs_script_user_function_bind(&runner.v, uf, argc, argv);
     runner.v.force = true;
     runner.v.fn_result = result;
     flecs_script_runner_init(&runner, &runner.v);
@@ -104226,7 +104201,8 @@ int flecs_script_for_declare_vars(
     int32_t i;
     for (i = 0; i < node->loop_var_count; i ++) {
         const char *name = node->loop_vars[i];
-        ecs_script_var_t *var = ecs_script_vars_declare(v->vars, name);
+        ecs_script_var_t *var = ecs_script_vars_declare(
+            v->vars, v->type_visitor ? name : NULL);
         if (!var) {
             flecs_script_eval_error(v, node,
                 "duplicate loop variable '%s'", name);
@@ -124681,7 +124657,7 @@ void flecs_script_ir_call_function(
     ecs_script_ir_vm_t *vm = flecs_ir_vm_acquire(desc.runtime, ir);
     flecs_script_eval_visit_init(impl, &vm->v, &desc);
     ecs_script_eval_visitor_t *v = &vm->v;
-    flecs_script_user_function_bind(v, uf, argc, argv, false);
+    flecs_script_user_function_bind(v, uf, argc, argv);
 
     vm->result = result;
     if (flecs_script_ir_vm_run(vm, entry) != FlecsScriptRunDone) {
