@@ -42987,25 +42987,20 @@ static void flecs_table_append_to_records(
     ecs_vec_t *records,
     ecs_id_t id,
     int32_t column,
-    int32_t scan_start)
+    int32_t scan_start,
+    int32_t scan_end)
 {
     ecs_component_record_t *cr = flecs_components_ensure(world, id);
 
-    int32_t i, count = ecs_vec_count(records);
     ecs_table_record_t *array = ecs_vec_first_t(records, ecs_table_record_t);
-    ecs_table_record_t *tr = NULL;
-    for (i = scan_start; i < count; i ++) {
+    for (int32_t i = scan_start; i < scan_end; i ++) {
         if (array[i].hdr.cr == cr) {
-            tr = &array[i];
-            break;
+            array[i].count ++;
+            return;
         }
     }
 
-    if (!tr) {
-        flecs_table_add_record(world, records, cr, column, 1);
-    } else {
-        tr->count ++;
-    }
+    flecs_table_add_record(world, records, cr, column, 1);
 }
 
 static void flecs_table_init_overrides(
@@ -43314,6 +43309,7 @@ void flecs_table_init(
         start + 3 * (dst_count - start) + 4);
     ecs_table_record_t *relationship = NULL;
     ecs_entity_t last_relationship = 0;
+    int32_t scan_end = 0;
     for (int32_t i = start; i < dst_count; i ++) {
         ecs_id_t id = dst_ids[i];
         if (ECS_IS_PAIR(id)) {
@@ -43324,6 +43320,7 @@ void flecs_table_init(
                     childof_cr = cr;
                 }
 
+                scan_end = ecs_vec_count(records);
                 relationship = flecs_table_add_record(world, records,
                     cr->pair->parent, i, 0);
                 last_relationship = r;
@@ -43332,7 +43329,8 @@ void flecs_table_init(
             relationship->count ++;
             if (!ECS_IS_VALUE_PAIR(id)) {
                 flecs_table_append_to_records(world, records,
-                    ecs_pair(EcsWildcard, ECS_PAIR_SECOND(id)), i, dst_count);
+                    ecs_pair(EcsWildcard, ECS_PAIR_SECOND(id)), i, dst_count,
+                    scan_end);
             }
         } else {
             ecs_entity_t first = ECS_HAS_ID_FLAG(id, PAIR)
@@ -43340,12 +43338,14 @@ void flecs_table_init(
             ecs_entity_t second = ECS_HAS_ID_FLAG(id, PAIR) ? ECS_PAIR_SECOND(id) : 0;
             if (first) {
                 flecs_table_append_to_records(world, records,
-                    ecs_pair(EcsFlag, first), i, dst_count);
+                    ecs_pair(EcsFlag, first), i, dst_count,
+                    ecs_vec_count(records));
             }
 
             if (second) {
                 flecs_table_append_to_records(world, records,
-                    ecs_pair(EcsFlag, second), i, dst_count);
+                    ecs_pair(EcsFlag, second), i, dst_count,
+                    ecs_vec_count(records));
             }
         }
     }
