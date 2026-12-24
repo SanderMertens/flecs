@@ -125984,7 +125984,6 @@ static int flecs_command_invoke(
     int r = -1;
     ecs_value_t argv[FLECS_SCRIPT_FUNCTION_ARGS_MAX] = {{0}};
     int32_t i, argc = 0;
-    char *usage = NULL;
 
     if (!ecs_vec_count(tokens)) {
         ecs_err("empty command");
@@ -126005,20 +126004,19 @@ static int flecs_command_invoke(
         goto done;
     }
 
-    usage = flecs_command_usage(name, f);
     argc = ecs_vec_count(tokens) - 1;
-    if (argc > ecs_vec_count(&f->params)) {
-        ecs_err("too many arguments for command '%s' (usage: %s)",
-            name, usage);
-        argc = 0;
-        goto done;
-    }
-
     int32_t required = flecs_script_function_required_params(f);
-    if (argc < required) {
-        ecs_err("missing argument '%s' for command '%s' (usage: %s)",
-            ecs_vec_get_t(&f->params, ecs_script_parameter_t, argc)->name,
-            name, usage);
+    if (argc < required || argc > ecs_vec_count(&f->params)) {
+        char *usage = flecs_command_usage(name, f);
+        if (argc < required) {
+            ecs_err("missing argument '%s' for command '%s' (usage: %s)",
+                ecs_vec_get_t(&f->params, ecs_script_parameter_t, argc)->name,
+                name, usage);
+        } else {
+            ecs_err("too many arguments for command '%s' (usage: %s)",
+                name, usage);
+        }
+        ecs_os_free(usage);
         argc = 0;
         goto done;
     }
@@ -126044,7 +126042,6 @@ done:
         ecs_value_fini(world, &argv[i]);
     }
 
-    ecs_os_free(usage);
     return r;
 }
 
