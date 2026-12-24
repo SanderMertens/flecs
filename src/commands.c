@@ -1184,20 +1184,18 @@ static void flecs_cmd_exec(
         world->info.cmd.other_count ++;
         return;
     case EcsCmdPath: {
-        bool keep_alive = true;
+        const char *name = cmd->is._1.value;
         ecs_make_alive(world, e);
-        if (cmd->id) {
-            if (ecs_is_alive(world, cmd->id)) {
-                if (ecs_get_parent(world, e) != cmd->id) {
-                    ecs_add_pair(world, e, EcsChildOf, cmd->id);
-                }
-            } else {
-                ecs_delete(world, e);
-                keep_alive = false;
+        if (cmd->id && !ecs_is_alive(world, cmd->id)) {
+            ecs_delete(world, e);
+        } else {
+            if (cmd->id && ecs_get_parent(world, e) != cmd->id) {
+                ecs_add_pair(world, e, EcsChildOf, cmd->id);
             }
-        }
-        if (keep_alive) {
-            ecs_set_name(world, e, cmd->is._1.value);
+            const char *cur = ecs_get_name(world, e);
+            if (!cmd->id || !cur || ecs_os_strcmp(cur, name)) {
+                ecs_set_name(world, e, name);
+            }
         }
         ecs_os_free(cmd->is._1.value);
         cmd->is._1.value = NULL;
