@@ -3033,6 +3033,7 @@ void Expr_error_collection_method_non_copyable_elements(void);
 void Expr_error_string_concat_result_too_large(void);
 void Expr_error_iterate_collection_mutated_by_lambda(void);
 void Expr_error_iterate_collection_mutated_by_function_in_lambda(void);
+void Expr_new_w_vars_in_nested_scope(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -17542,6 +17543,10 @@ bake_test_case Expr_testcases[] = {
     {
         "error_iterate_collection_mutated_by_function_in_lambda",
         Expr_error_iterate_collection_mutated_by_function_in_lambda
+    },
+    {
+        "new_w_vars_in_nested_scope",
+        Expr_new_w_vars_in_nested_scope
     }
 };
 
@@ -27637,7 +27642,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        548,
+        549,
         Expr_testcases,
         2,
         Expr_params

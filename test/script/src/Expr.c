@@ -16718,3 +16718,42 @@ void Expr_null_string_member_eq_matches_type_hooks(void) {
 
     ecs_fini(world);
 }
+
+void Expr_new_w_vars_in_nested_scope(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t ecs_id(Position) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_script_vars_t *vars = ecs_script_vars_init(world);
+    ecs_script_var_t *x = ecs_script_vars_define(vars, "x", ecs_f32_t);
+    *(float*)x->value.ptr = 1;
+
+    vars = ecs_script_vars_push(vars);
+    ecs_script_var_t *y = ecs_script_vars_define(vars, "y", ecs_f32_t);
+    *(float*)y->value.ptr = 2;
+
+    ecs_entity_t e = 0;
+    ecs_expr_eval_desc_t desc = {
+        .vars = vars, .disable_folding = disable_folding };
+    test_assert(ecs_expr_run(world, "new { Position: {x, y} }",
+        &ecs_value_ptr(ecs_entity_t, &e), &desc) != NULL);
+    test_assert(e != 0);
+
+    const Position *p = ecs_get(world, e, Position);
+    test_assert(p != NULL);
+    test_flt(p->x, 1);
+    test_flt(p->y, 2);
+
+    vars = ecs_script_vars_pop(vars);
+    ecs_script_vars_fini(vars);
+
+    ecs_fini(world);
+}
