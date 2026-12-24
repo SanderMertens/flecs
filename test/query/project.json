@@ -2545,7 +2545,8 @@
                 "toggle_var_src_w_and_term",
                 "not_toggle_cascade_table_delete",
                 "not_toggle_cascade_table_create",
-                "not_toggle_pair_var_used_as_src"
+                "not_toggle_pair_var_used_as_src",
+                "this_toggle_inheritable"
             ]
         }, {
             "id": "Sparse",
