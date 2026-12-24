@@ -49334,39 +49334,7 @@ typedef struct ecs_script_impl_t ecs_script_impl_t;
 #endif
 #define ECS_PARSER_MAX_EXPR_CHAIN_DEPTH (ECS_PARSER_MAX_RECURSION_DEPTH * 8)
 
-typedef struct ecs_parser_t {
-    const char *name;
-    const char *code;
-
-    const char *pos;
-    const char *fixed_pos;
-    const char *stmt_pos;
-    const char *token_ends[8];
-    int32_t token_ends_i;
-    const char *expr_pos;
-    const char *expr_end;
-    char *token_cur;
-    char *token_end;
-    char *token_keep;
-    bool significant_newline;
-    bool merge_variable_members;
-    bool async_scope;
-    int16_t scope_depth;
-    int16_t expr_depth;
-    int16_t elem_depth;
-    int16_t chain_depth;
-
-    ecs_world_t *world;
-
-    /* For script parser */
-    ecs_script_impl_t *script;
-    struct ecs_script_scope_t *scope;
-
-    /* For term parser */
-    ecs_term_t *term;
-    ecs_oper_kind_t extra_oper;
-    ecs_term_ref_t *extra_args;
-} ecs_parser_t;
+typedef struct ecs_parser_t ecs_parser_t;
 
 #ifndef FLECS_PARSER_TOKENIZER_H
 #define FLECS_PARSER_TOKENIZER_H
@@ -49458,6 +49426,16 @@ typedef struct ecs_token_t {
     ecs_token_kind_t kind;
 } ecs_token_t;
 
+typedef struct ecs_token_scan_t {
+    const char *pos;
+    const char *start;
+    const char *end;
+    char *token_cur;
+    char *token_next;
+    ecs_token_t token;
+    bool significant_newline;
+} ecs_token_scan_t;
+
 typedef struct ecs_tokenizer_t {
     int32_t count;
     ecs_token_t stack[ECS_PARSER_MAX_TOKENS];
@@ -49483,12 +49461,12 @@ const char* flecs_token(
     bool is_lookahead);
 
 const char* flecs_token_peek(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos,
     ecs_token_t *out);
 
 const char* flecs_token_skip_group(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos,
     ecs_token_kind_t open);
 
@@ -49523,6 +49501,41 @@ const char* flecs_parser_stmt_end(
     const char *pos);
 
 #endif
+
+struct ecs_parser_t {
+    const char *name;
+    const char *code;
+
+    const char *pos;
+    const char *fixed_pos;
+    const char *stmt_pos;
+    ecs_token_scan_t last_scan;
+    const char *token_ends[8];
+    int32_t token_ends_i;
+    const char *expr_pos;
+    const char *expr_end;
+    char *token_cur;
+    char *token_end;
+    char *token_keep;
+    bool significant_newline;
+    bool merge_variable_members;
+    bool async_scope;
+    int16_t scope_depth;
+    int16_t expr_depth;
+    int16_t elem_depth;
+    int16_t chain_depth;
+
+    ecs_world_t *world;
+
+    /* For script parser */
+    ecs_script_impl_t *script;
+    struct ecs_script_scope_t *scope;
+
+    /* For term parser */
+    ecs_term_t *term;
+    ecs_oper_kind_t extra_oper;
+    ecs_term_ref_t *extra_args;
+};
 
 #endif
 
@@ -52878,7 +52891,7 @@ ecs_script_t* flecs_script_parse_init(
     ecs_parser_t *parser);
 
 ecs_script_t* flecs_script_parse_nested(
-    const ecs_parser_t *outer,
+    ecs_parser_t *outer,
     const char *code,
     const char **next);
 
@@ -63671,7 +63684,7 @@ void ecs_set_os_api_impl(void) {
 /* Definitions for parser functions */
 #define ParserBegin\
     ecs_tokenizer_t _tokenizer;\
-    ecs_os_zeromem(&_tokenizer);\
+    _tokenizer.count = 0;\
     _tokenizer.tokens = _tokenizer.stack;\
     ecs_tokenizer_t *tokenizer = &_tokenizer;
 
@@ -64301,25 +64314,6 @@ static const ecs_token_kind_t flecs_token_pairs[128][2] = {
     ['~'] = {EcsTokMatch}
 };
 
-static char* flecs_tokenizer_write(
-    ecs_parser_t *parser,
-    char *dst,
-    char ch)
-{
-    ecs_assert(dst != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(parser->token_end != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    if (dst >= parser->token_end) {
-        ecs_parser_error(parser->name, parser->code,
-            flecs_parser_errpos(parser, parser->pos),
-            "token too long for parser storage");
-        return NULL;
-    }
-
-    dst[0] = ch;
-    return dst + 1;
-}
-
 const char* flecs_token_kind_str(
     ecs_token_kind_t kind)
 {
@@ -64415,127 +64409,6 @@ static bool flecs_script_is_identifier(
     return isalpha((unsigned char)c) || (c == '_') || (c == '$') || (c == '#');
 }
 
-const char* flecs_tokenizer_identifier(
-    ecs_parser_t *parser,
-    const char *pos,
-    ecs_token_t *out) 
-{
-    bool is_var = pos[0] == '$';
-    char *outpos = NULL;
-    const char *start = pos;
-    if (parser) {
-        outpos = parser->token_cur;
-        if (parser->merge_variable_members) {
-            is_var = false;
-        }
-    }
-
-    if (out) {
-        out->kind = EcsTokIdentifier;
-        out->value = outpos;
-    }
-
-    const char *name = parser ? parser->name : NULL;
-    const char *code = parser ? parser->code : pos;
-
-    if (!flecs_script_is_identifier(pos[0])) {
-        ecs_parser_error(name, code, pos - code,
-            "invalid start of identifier '%c'",
-                pos[0]);
-        return NULL;
-    }
-
-    do {
-        char c = pos[0];
-
-        if ((c == '.') && (pos[1] == '.')) {
-            break;
-        }
-
-        bool is_ident = flecs_script_is_identifier(c) || isdigit((unsigned char)c);
-
-        if (!is_var) {
-            is_ident = is_ident || (c == '.');
-        }
-
-        /* Retain \. for name lookup operation */
-        if (!is_ident && c == '\\' && pos[1] == '.') {
-            is_ident = true;
-        }
-
-        /* Retain .* for using wildcard expressions */
-        if (!is_ident && c == '*') {
-            if (pos != start && pos[-1] == '.') {
-                is_ident = true;
-            }
-        }
-
-        if (!is_ident) {
-            if (c == '\\') {
-                pos ++;
-                if (!pos[0]) {
-                    goto done;
-                }
-            } else if (c == '<') {
-                int32_t indent = 0;
-                do {
-                    c = *pos;
-
-                    if (c == '<') {
-                        indent ++;
-                    } else if (c == '>') {
-                        indent --;
-                    } else if (!c) {
-                        ecs_parser_error(name, code, pos - code, 
-                                    "< without > in identifier");
-                        return NULL;
-                    }
-
-                    if (outpos) {
-                        outpos = flecs_tokenizer_write(parser, outpos, c);
-                        if (!outpos) {
-                            return NULL;
-                        }
-                    }
-
-                    pos ++;
-
-                    if (!indent) {
-                        break;
-                    }
-                } while (true);
-
-                goto done;
-            } else if (c == '>') {
-                ecs_parser_error(name, code, pos - code, 
-                    "> without < in identifier");
-                return NULL;
-            } else {
-                goto done;
-            }
-        }
-
-        if (outpos) {
-            outpos = flecs_tokenizer_write(parser, outpos, *pos);
-            if (!outpos) {
-                return NULL;
-            }
-        }
-
-        pos ++;
-    } while (true);
-
-done:
-    if (outpos) {
-        parser->token_cur = flecs_tokenizer_write(parser, outpos, '\0');
-        if (!parser->token_cur) {
-            return NULL;
-        }
-    }
-
-    return pos;
-}
-
 static char* flecs_tokenizer_copy(
     ecs_parser_t *parser,
     const char *start,
@@ -64550,11 +64423,100 @@ static char* flecs_tokenizer_copy(
         return NULL;
     }
 
+    parser->last_scan.pos = NULL;
     char *result = parser->token_cur;
     ecs_os_memcpy(result, start, length);
     result[length] = '\0';
     parser->token_cur += length + 1;
     return result;
+}
+
+const char* flecs_tokenizer_identifier(
+    ecs_parser_t *parser,
+    const char *pos,
+    ecs_token_t *out) 
+{
+    bool is_var = pos[0] == '$' && !(parser && parser->merge_variable_members);
+    const char *start = pos;
+    const char *name = parser ? parser->name : NULL;
+    const char *code = parser ? parser->code : pos;
+
+    if (out) {
+        out->kind = EcsTokIdentifier;
+        out->value = parser->token_cur;
+    }
+
+    if (!flecs_script_is_identifier(pos[0])) {
+        ecs_parser_error(name, code, pos - code,
+            "invalid start of identifier '%c'",
+                pos[0]);
+        return NULL;
+    }
+
+    for (; pos[0]; pos ++) {
+        char c = pos[0];
+
+        if ((c == '.') && (pos[1] == '.')) {
+            break;
+        }
+
+        if (flecs_script_is_identifier(c) || isdigit((unsigned char)c) ||
+            (c == '.' && !is_var))
+        {
+            continue;
+        }
+
+        if (c == '\\') {
+            /* Retain \. for name lookup operation */
+            if (pos[1] == '.') {
+                continue;
+            }
+
+            if (out) {
+                if (!flecs_tokenizer_copy(parser, start, pos)) {
+                    return NULL;
+                }
+                parser->token_cur --;
+            }
+
+            start = pos + 1;
+            if (!pos[1]) {
+                pos ++;
+                break;
+            }
+
+            pos ++;
+        } else if (c == '<') {
+            int32_t indent = 0;
+            do {
+                c = *pos;
+
+                if (c == '<') {
+                    indent ++;
+                } else if (c == '>') {
+                    indent --;
+                } else if (!c) {
+                    ecs_parser_error(name, code, pos - code, 
+                                "< without > in identifier");
+                    return NULL;
+                }
+
+                pos ++;
+            } while (indent);
+
+            break;
+        } else if (c == '>') {
+            ecs_parser_error(name, code, pos - code, 
+                "> without < in identifier");
+            return NULL;
+
+        /* Retain .* for using wildcard expressions */
+        } else if (c != '*' || pos[-1] != '.') {
+            break;
+        }
+    }
+
+    return !out || flecs_tokenizer_copy(parser, start, pos) ? pos : NULL;
 }
 
 static const char* flecs_script_digits(
@@ -64722,22 +64684,8 @@ const char* flecs_tokenizer_line(
 static const char* flecs_token_scan(
     ecs_parser_t *parser,
     const char *pos,
-    ecs_token_t *out,
-    bool is_lookahead)
+    ecs_token_t *out)
 {
-    if (!pos) {
-        return NULL;
-    }
-
-    pos = flecs_scan_whitespace_and_comment(parser, pos, NULL);
-    if (!pos) {
-        return NULL;
-    }
-
-    if (!is_lookahead) {
-        flecs_tokenizer_set_pos(parser, pos);
-    }
-
     out->kind = EcsTokUnknown;
     out->value = NULL;
 
@@ -64807,31 +64755,63 @@ const char* flecs_token(
     ecs_token_t *out,
     bool is_lookahead)
 {
-    const char *result = flecs_token_scan(parser, pos, out, is_lookahead);
+    ecs_token_scan_t *scan = &parser->last_scan;
+    bool scanned = pos && scan->pos == pos &&
+        scan->token_cur == parser->token_cur &&
+        scan->significant_newline == parser->significant_newline;
+    if (!scanned) {
+        scan->pos = NULL;
+        scan->token_cur = parser->token_cur;
+        scan->significant_newline = parser->significant_newline;
+        scan->start = pos ?
+            flecs_scan_whitespace_and_comment(parser, pos, NULL) : NULL;
+        if (!scan->start) {
+            return NULL;
+        }
+    }
 
-    if (result && !is_lookahead) {
+    if (!is_lookahead) {
+        flecs_tokenizer_set_pos(parser, scan->start);
+    }
+
+    if (!scanned) {
+        scan->end = flecs_token_scan(parser, scan->start, &scan->token);
+        if (!scan->end) {
+            return NULL;
+        }
+
+        scan->pos = pos;
+        scan->token_next = parser->token_cur;
+    }
+
+    *out = scan->token;
+    parser->token_cur = scan->token_next;
+
+    if (!is_lookahead) {
         parser->token_keep = parser->token_cur;
     }
 
-    if (result && out->kind != EcsTokNewline && out->kind != EcsTokEnd) {
-        parser->token_ends[parser->token_ends_i & 7] = result;
+    if (out->kind != EcsTokNewline && out->kind != EcsTokEnd) {
+        parser->token_ends[parser->token_ends_i & 7] = scan->end;
         parser->token_ends_i ++;
     }
 
-    return result;
+    return scan->end;
 }
 
 const char* flecs_token_peek(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos,
     ecs_token_t *out)
 {
     ecs_parser_t scan = *parser;
-    return flecs_token(&scan, pos, out, true);
+    pos = flecs_token(&scan, pos, out, true);
+    parser->last_scan = scan.last_scan;
+    return pos;
 }
 
 const char* flecs_token_skip_group(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos,
     ecs_token_kind_t open)
 {
@@ -72516,7 +72496,7 @@ static const char* flecs_script_parse_compound_assign(
 }
 
 static bool flecs_script_is_index_call(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos)
 {
     ecs_token_t t;
@@ -72903,14 +72883,12 @@ static bool flecs_script_fn_stmt_is_expr(
     ecs_parser_t *parser,
     const char *pos)
 {
-    ecs_parser_t scan = *parser;
-    scan.significant_newline = true;
     ecs_token_t token;
     int32_t index = 0;
     bool emit = false;
 
     do {
-        if (!(pos = flecs_token_peek(&scan, pos, &token))) {
+        if (!(pos = flecs_token_peek(parser, pos, &token))) {
             return true;
         }
 
@@ -72934,7 +72912,7 @@ static bool flecs_script_fn_stmt_is_expr(
         case EcsTokParenOpen:
         case EcsTokBracketOpen:
         case EcsTokHasBracketOpen:
-            if (!(pos = flecs_token_skip_group(&scan, pos, token.kind))) {
+            if (!(pos = flecs_token_skip_group(parser, pos, token.kind))) {
                 return true;
             }
             break;
@@ -73075,12 +73053,8 @@ static const char* flecs_script_stmt_parse(
 
     parser->stmt_pos = NULL;
 
-    LookAhead(
-        EcsTokEndOfStatement:
-            EndOfRule;
-    )
-
     Parse(
+        EcsTokEndOfStatement:         return stmt_start;
         case EcsTokIdentifier:        goto identifier;
         case EcsTokString:            goto identifier;
         case '{':                     goto anonymous_entity;
@@ -74042,7 +74016,7 @@ static void flecs_script_append_using(
 }
 
 ecs_script_t* flecs_script_parse_nested(
-    const ecs_parser_t *outer,
+    ecs_parser_t *outer,
     const char *code,
     const char **next)
 {
@@ -110331,7 +110305,7 @@ static ecs_expr_node_t* flecs_script_parse_number(
 /* A '?' followed by a '[' is only a conditional expression if the closing ']'
  * is followed by a ':'. If it isn't the expression ends before the '?'. */
 static bool flecs_script_is_conditional(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos)
 {
     ecs_token_t t;
@@ -110345,7 +110319,7 @@ static bool flecs_script_is_conditional(
 }
 
 static bool flecs_script_is_lambda(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos)
 {
     ecs_token_t t;

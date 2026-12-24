@@ -579,7 +579,7 @@ static const char* flecs_script_parse_compound_assign(
 }
 
 static bool flecs_script_is_index_call(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos)
 {
     ecs_token_t t;
@@ -967,14 +967,12 @@ static bool flecs_script_fn_stmt_is_expr(
     ecs_parser_t *parser,
     const char *pos)
 {
-    ecs_parser_t scan = *parser;
-    scan.significant_newline = true;
     ecs_token_t token;
     int32_t index = 0;
     bool emit = false;
 
     do {
-        if (!(pos = flecs_token_peek(&scan, pos, &token))) {
+        if (!(pos = flecs_token_peek(parser, pos, &token))) {
             return true;
         }
 
@@ -998,7 +996,7 @@ static bool flecs_script_fn_stmt_is_expr(
         case EcsTokParenOpen:
         case EcsTokBracketOpen:
         case EcsTokHasBracketOpen:
-            if (!(pos = flecs_token_skip_group(&scan, pos, token.kind))) {
+            if (!(pos = flecs_token_skip_group(parser, pos, token.kind))) {
                 return true;
             }
             break;
@@ -1139,12 +1137,8 @@ static const char* flecs_script_stmt_parse(
 
     parser->stmt_pos = NULL;
 
-    LookAhead(
-        EcsTokEndOfStatement:
-            EndOfRule;
-    )
-
     Parse(
+        EcsTokEndOfStatement:         return stmt_start;
         case EcsTokIdentifier:        goto identifier;
         case EcsTokString:            goto identifier;
         case '{':                     goto anonymous_entity;
@@ -2106,7 +2100,7 @@ static void flecs_script_append_using(
 }
 
 ecs_script_t* flecs_script_parse_nested(
-    const ecs_parser_t *outer,
+    ecs_parser_t *outer,
     const char *code,
     const char **next)
 {

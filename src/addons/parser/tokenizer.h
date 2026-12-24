@@ -93,6 +93,16 @@ typedef struct ecs_token_t {
     ecs_token_kind_t kind;
 } ecs_token_t;
 
+typedef struct ecs_token_scan_t {
+    const char *pos;
+    const char *start;
+    const char *end;
+    char *token_cur;
+    char *token_next;
+    ecs_token_t token;
+    bool significant_newline;
+} ecs_token_scan_t;
+
 typedef struct ecs_tokenizer_t {
     int32_t count;
     ecs_token_t stack[ECS_PARSER_MAX_TOKENS];
@@ -118,12 +128,12 @@ const char* flecs_token(
     bool is_lookahead);
 
 const char* flecs_token_peek(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos,
     ecs_token_t *out);
 
 const char* flecs_token_skip_group(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos,
     ecs_token_kind_t open);
 
