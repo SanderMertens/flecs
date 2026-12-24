@@ -3211,7 +3211,8 @@
                 "sort_after_set_shared_component",
                 "sort_w_scope_term",
                 "order_by_or_term",
-                "order_by_up_non_fragmenting_parent"
+                "order_by_up_non_fragmenting_parent",
+                "order_by_up_parent_override"
             ]
         }, {
             "id": "OrderByEntireTable",
