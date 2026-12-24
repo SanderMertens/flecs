@@ -1357,6 +1357,7 @@ void Operators_or_chain_multiple_match_predicates(void);
 void Operators_or_inherited_component_dont_fragment_pair(void);
 void Operators_or_chain_this_as_id_then_this_term(void);
 void Operators_or_chain_var_then_not_up_field(void);
+void Operators_or_owned_after_skipped_inherited(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -8553,6 +8554,10 @@ bake_test_case Operators_testcases[] = {
     {
         "or_chain_var_then_not_up_field",
         Operators_or_chain_var_then_not_up_field
+    },
+    {
+        "or_owned_after_skipped_inherited",
+        Operators_or_owned_after_skipped_inherited
     }
 };
 
@@ -15998,7 +16003,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        182,
+        183,
         Operators_testcases,
         1,
         Operators_params
