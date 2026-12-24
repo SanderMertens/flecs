@@ -11472,3 +11472,69 @@ void Template_ast_to_str_after_template_updated(void) {
 
     ecs_fini(world);
 }
+
+static void* Template_poison_malloc(ecs_size_t size) {
+    int64_t *ptr = malloc(16 + (size_t)size);
+    ptr[0] = size;
+    return &ptr[2];
+}
+
+static void* Template_poison_calloc(ecs_size_t size) {
+    void *ptr = Template_poison_malloc(size);
+    memset(ptr, 0, (size_t)size);
+    return ptr;
+}
+
+static void Template_poison_free(void *ptr) {
+    if (ptr) {
+        memset(ptr, 0xFF, (size_t)((int64_t*)ptr)[-2]);
+    }
+}
+
+static void* Template_poison_realloc(void *ptr, ecs_size_t size) {
+    void *result = Template_poison_malloc(size);
+    if (ptr) {
+        int64_t old_size = ((int64_t*)ptr)[-2];
+        memcpy(result, ptr, (size_t)(old_size < size ? old_size : size));
+        Template_poison_free(ptr);
+    }
+    return result;
+}
+
+void Template_eval_parsed_script_after_template_updated(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.malloc_ = Template_poison_malloc;
+    os_api.calloc_ = Template_poison_calloc;
+    os_api.realloc_ = Template_poison_realloc;
+    os_api.free_ = Template_poison_free;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "template T { prop x: i32 = 1 }"
+    });
+    test_assert(s != 0);
+
+    ecs_script_t *script = ecs_script_parse(world, "other",
+        "const t = T(3)", &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    test_int(ecs_script_update(world, s, 0,
+        "template T { prop x: i32 = 2 }"), 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+
+    ecs_os_set_api_defaults();
+}

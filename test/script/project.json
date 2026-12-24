@@ -2019,7 +2019,8 @@
                 "redefine_template_of_other_script",
                 "redefine_template_of_managed_script_from_unmanaged_script",
                 "template_inherits_queried_component",
-                "ast_to_str_after_template_updated"
+                "ast_to_str_after_template_updated",
+                "eval_parsed_script_after_template_updated"
             ]
         }, {
             "id": "Mut",
