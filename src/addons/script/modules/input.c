@@ -448,7 +448,7 @@ ecs_script_event_result_t ecs_script_mouse_event(
     state->current = e.id;
     state->stopped = false;
 
-    bool entered = true;
+    bool entered = true, captured = false;
     int32_t resolved = 0;
     ecs_entity_t cur = e.target;
     while (cur && ecs_is_alive(world, cur)) {
@@ -464,12 +464,9 @@ ecs_script_event_result_t ecs_script_mouse_event(
             flecs_script_input_to_local(world, state, cur, &level);
         }
 
-        EcsScriptMouseEvent enter = level;
-        enter.id = 0;
-
         bool bubble = !state->stopped;
-        bool captured = flecs_script_input_is_ancestor_or_self(
-            world, cur, pressed);
+        captured = (captured && !resolved) ||
+            flecs_script_input_is_ancestor_or_self(world, cur, pressed);
         bool released = released_mask && captured;
         bool deliver[] = {
             [FlecsScriptInputPress] = bubble && pressed_mask != 0,
@@ -483,9 +480,9 @@ ecs_script_event_result_t ecs_script_mouse_event(
 
         for (int32_t k = FlecsScriptInputPress; k <= FlecsScriptInputEnter; k ++) {
             if (deliver[k]) {
+                level.id = k == FlecsScriptInputEnter ? 0 : e.id;
                 flecs_script_input_deliver_one(
-                    state, (flecs_script_input_kind_t)k, cur, type,
-                    k == FlecsScriptInputEnter ? &enter : &level);
+                    state, (flecs_script_input_kind_t)k, cur, type, &level);
             }
         }
 
