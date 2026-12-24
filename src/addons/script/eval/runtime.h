@@ -44,6 +44,8 @@ struct ecs_script_runtime_t {
 #ifdef FLECS_SCRIPT_ASYNC
     ecs_script_task_t *current_task;
     int32_t event_queued;
+    ecs_vec_t time_waiters[2];
+    double time;
 #endif
     bool async_progressing;
 

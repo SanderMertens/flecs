@@ -25,6 +25,11 @@ struct ecs_script_future_t {
     ecs_script_future_status_t status;
 };
 
+typedef struct flecs_script_time_waiter_t {
+    ecs_script_future_t *future;
+    double wake_time;
+} flecs_script_time_waiter_t;
+
 #ifndef FLECS_SCRIPT_EVENT_QUEUE_MAX
 #define FLECS_SCRIPT_EVENT_QUEUE_MAX (1024)
 #endif

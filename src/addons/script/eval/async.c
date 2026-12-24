@@ -1935,48 +1935,36 @@ static void flecs_script_on_disable(
 }
 
 #ifdef FLECS_PIPELINE
-typedef struct flecs_script_time_waiter_t {
-    ecs_script_future_t *future;
-    double wake_time;
-    uint64_t wake_frame;
-} flecs_script_time_waiter_t;
-
-typedef struct EcsScriptTimeState {
-    ecs_vec_t waiters; /* vec<flecs_script_time_waiter_t> */
-    double time;
-    uint64_t frame;
-} EcsScriptTimeState;
-
-static ECS_COMPONENT_DECLARE(EcsScriptTimeState);
-
-static ECS_CTOR(EcsScriptTimeState, state, {
-    ecs_os_zeromem(state);
-    ecs_vec_init_t(NULL, &state->waiters, flecs_script_time_waiter_t, 0);
-})
-
-static ECS_MOVE(EcsScriptTimeState, dst, src, {
-    ecs_vec_fini_t(NULL, &dst->waiters, flecs_script_time_waiter_t);
-    *dst = *src;
-    ecs_os_zeromem(src);
-})
-
-static ECS_DTOR(EcsScriptTimeState, state, {
-    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t w = 0; w < ecs_vec_count(&state->waiters); w ++) {
-        ecs_script_future_release(waiters[w].future);
-    }
-
-    ecs_vec_fini_t(NULL, &state->waiters, flecs_script_time_waiter_t);
-})
-
-static EcsScriptTimeState* flecs_script_time_state(
-    ecs_world_t *world)
+static void flecs_script_time_waiter_set(
+    ecs_vec_t *heap,
+    int32_t i,
+    flecs_script_time_waiter_t waiter)
 {
-    if (!ecs_id(EcsScriptTimeState) || ecs_is_fini(world)) {
-        return NULL;
+    flecs_script_time_waiter_t *waiters = ecs_vec_first(heap);
+    int32_t count = ecs_vec_count(heap);
+
+    while (true) {
+        int32_t next = (i - 1) / 2;
+        if (!i || waiters[next].wake_time <= waiter.wake_time) {
+            next = 2 * i + 1;
+            if (next + 1 < count &&
+                waiters[next + 1].wake_time < waiters[next].wake_time)
+            {
+                next ++;
+            }
+
+            if (next >= count || waiters[next].wake_time >= waiter.wake_time) {
+                break;
+            }
+        }
+
+        waiters[i] = waiters[next];
+        waiters[i].future->ctx = (void*)(intptr_t)i;
+        i = next;
     }
 
-    return ecs_singleton_get_mut(world, EcsScriptTimeState);
+    waiters[i] = waiter;
+    waiter.future->ctx = (void*)(intptr_t)i;
 }
 
 static void flecs_script_time_wait(
@@ -1985,31 +1973,37 @@ static void flecs_script_time_wait(
     const ecs_value_t *argv,
     ecs_script_future_t *future)
 {
-    EcsScriptTimeState *state = flecs_script_time_state(ctx->world);
-    if (!state) {
+    ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(ctx->world));
+    if (ecs_is_fini(world)) {
         ecs_script_future_reject(future, "world is shutting down");
         ecs_script_future_release(future);
         return;
     }
 
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
     double seconds = argc ? *(double*)argv[0].ptr : 0;
-    future->ctx = (void*)(intptr_t)ecs_vec_count(&state->waiters);
-    ecs_vec_append_t(NULL, &state->waiters, flecs_script_time_waiter_t)[0] =
+    ecs_vec_t *heap = &rt->time_waiters[seconds > 0];
+    ecs_vec_init_if_t(heap, flecs_script_time_waiter_t);
+    ecs_vec_append_t(NULL, heap, flecs_script_time_waiter_t);
+    flecs_script_time_waiter_set(heap, ecs_vec_count(heap) - 1,
         (flecs_script_time_waiter_t){
             .future = future,
-            .wake_time = state->time + (seconds > 0 ? seconds : 0),
-            .wake_frame = state->frame + 1
-        };
+            .wake_time = rt->time + (seconds > 0 ? seconds : 0)
+        });
 }
 
 static void flecs_script_time_waiter_remove(
-    EcsScriptTimeState *state,
+    ecs_vec_t *heap,
     ecs_script_future_t *future)
 {
-    int32_t i = (int32_t)(intptr_t)future->ctx;
-    ecs_vec_last_t(&state->waiters, flecs_script_time_waiter_t)->future->ctx =
-        future->ctx;
-    ecs_vec_remove_t(&state->waiters, flecs_script_time_waiter_t, i);
+    flecs_script_time_waiter_t last = *ecs_vec_last_t(
+        heap, flecs_script_time_waiter_t);
+    ecs_vec_remove_last(heap);
+    if (last.future != future) {
+        flecs_script_time_waiter_set(
+            heap, (int32_t)(intptr_t)future->ctx, last);
+    }
+
     ecs_script_future_release(future);
 }
 
@@ -2017,38 +2011,29 @@ static void flecs_script_time_cancel(
     const ecs_function_ctx_t *ctx,
     ecs_script_future_t *future)
 {
-    EcsScriptTimeState *state = flecs_script_time_state(ctx->world);
-    if (state) {
-        flecs_script_time_waiter_remove(state, future);
-    }
+    ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(ctx->world));
+    ecs_vec_t *heap = flecs_script_runtime_get(world)->time_waiters;
+    int32_t i = (int32_t)(intptr_t)future->ctx;
+    heap += i >= ecs_vec_count(heap) || ecs_vec_get_t(
+        heap, flecs_script_time_waiter_t, i)->future != future;
+    flecs_script_time_waiter_remove(heap, future);
 }
 
 static void flecs_script_time_update(
-    ecs_world_t *world,
+    ecs_script_runtime_t *rt,
     ecs_ftime_t delta_time)
 {
-    EcsScriptTimeState *state = flecs_script_time_state(world);
-    if (!state) {
-        return;
-    }
+    rt->time += (double)delta_time;
 
-    state->time += (double)delta_time;
-    state->frame ++;
-
-    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); ) {
-        flecs_script_time_waiter_t *waiter = &waiters[i];
-        if (state->frame < waiter->wake_frame ||
-            state->time < waiter->wake_time)
-        {
-            i ++;
-            continue;
+    for (int32_t i = 0; i < 2; i ++) {
+        ecs_vec_t *heap = &rt->time_waiters[i];
+        flecs_script_time_waiter_t *first = ecs_vec_first(heap);
+        while (ecs_vec_count(heap) && rt->time >= first->wake_time) {
+            ecs_script_future_t *future = first->future;
+            ecs_value_t result = ecs_value(ecs_bool_t, {true});
+            ecs_script_future_resolve(future, &result);
+            flecs_script_time_waiter_remove(heap, future);
         }
-
-        ecs_script_future_t *future = waiter->future;
-        ecs_value_t result = ecs_value(ecs_bool_t, {true});
-        ecs_script_future_resolve(future, &result);
-        flecs_script_time_waiter_remove(state, future);
     }
 }
 
@@ -2056,14 +2041,15 @@ static void flecs_script_progress_tasks_system(
     ecs_iter_t *it)
 {
     ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(it->world));
-    flecs_script_time_update(world, it->delta_time);
-
     ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_vec_count(&rt->async_tasks)) {
+    if (!rt) {
         return;
     }
 
-    ecs_script_tasks_progress(world);
+    flecs_script_time_update(rt, it->delta_time);
+    if (ecs_vec_count(&rt->async_tasks)) {
+        ecs_script_tasks_progress(world);
+    }
 }
 #endif
 
@@ -2097,15 +2083,6 @@ void flecs_script_async_import(
         .callback = flecs_script_progress_tasks_system,
         .immediate = true
     });
-
-    ECS_COMPONENT_DEFINE(world, EcsScriptTimeState);
-    ecs_set_hooks(world, EcsScriptTimeState, {
-        .ctor = ecs_ctor(EcsScriptTimeState),
-        .move = ecs_move(EcsScriptTimeState),
-        .dtor = ecs_dtor(EcsScriptTimeState),
-        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
-    });
-    ecs_singleton_add(world, EcsScriptTimeState);
 
     ecs_async_function(world, {
         .name = "next_frame",
