@@ -34,7 +34,7 @@ ecs_script_runtime_t* flecs_script_runtime_new_shared(
     ecs_vec_init_t(NULL, &r->ir_vms, ecs_script_ir_vm_t*, 0);
     ecs_vec_init_t(NULL, &r->call_runtimes, ecs_script_runtime_t*, 0);
     ecs_vec_init_t(NULL, &r->pending, ecs_script_pending_t, 0);
-    ecs_map_init(&r->pending_index, NULL);
+    ecs_map_init(&r->pending_index, r->allocator);
     ecs_vec_init_t(NULL, &r->async_tasks, void*, 0);
     ecs_vec_init_t(NULL, &r->async_ready, uint64_t, 0);
     return r;

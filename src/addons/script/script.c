@@ -436,12 +436,13 @@ void flecs_script_report_error(
     bool failed,
     char *error)
 {
-    if (!ecs_is_alive(world, e)) {
+    if (!ecs_is_alive(world, e) ||
+        (!failed && !ecs_get(world, e, EcsScript)->error))
+    {
         ecs_os_free(error);
         return;
     }
 
-    bool changed = failed || ecs_get(world, e, EcsScript)->error;
     EcsScript *s = flecs_script_set_error(world, e, failed ? error : NULL,
         failed ? "failed to evaluate script" : NULL);
     if (failed) {
@@ -449,9 +450,8 @@ void flecs_script_report_error(
     } else {
         ecs_os_free(error);
     }
-    if (changed) {
-        ecs_modified(world, e, EcsScript);
-    }
+
+    ecs_modified(world, e, EcsScript);
 }
 
 static ecs_script_t* flecs_script_update_parse_code(
@@ -1130,7 +1130,6 @@ void FlecsScriptImport(
         .events = {EcsOnRemove},
         .callback = flecs_script_on_remove
     });
-    flecs_script_refs_import(world);
     flecs_script_template_import(world);
     flecs_script_query_import(world);
     flecs_function_import(world);

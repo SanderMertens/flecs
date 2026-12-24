@@ -516,15 +516,12 @@ ecs_entity_t flecs_script_new_entity(
         return 0;
     }
 
-    ecs_entity_desc_t desc = {0};
     if (non_fragmenting_parent) {
-        desc.id = ecs_new_w_parent(v->world, parent, name);
+        result = ecs_new_w_parent(v->world, parent, name);
     } else {
-        desc.parent = parent;
-        desc.name = name;
+        result = ecs_entity(v->world, { .parent = parent, .name = name });
     }
 
-    result = ecs_entity_init(v->world, &desc);
     if (result && v->script_tag && parent != v->script_entity) {
         ecs_add_id(v->world, result, v->script_tag);
     }
@@ -2213,7 +2210,7 @@ static void flecs_script_function_run(
     flecs_script_user_function_bind(&runner.v, uf, argc, argv);
     runner.v.force = true;
     runner.v.fn_result = result;
-    flecs_script_runner_init(&runner, &runner.v);
+    flecs_script_runner_init(&runner);
 
     bool failed = flecs_script_runner_run_scope(
         &runner, uf->node->body) != FlecsScriptRunDone;
@@ -2965,8 +2962,8 @@ static flecs_script_frame_t* flecs_script_frame_at(
 static void flecs_script_runner_frames_fini(
     ecs_script_runner_t *r)
 {
-    int32_t i;
-    for (i = 1; i < (int32_t)(sizeof(r->frames) / sizeof(r->frames[0])); i ++) {
+    int32_t i, count = ECS_SIZEOF(r->frames) / ECS_SIZEOF(r->frames[0]);
+    for (i = 1; i < count && r->frames[i]; i ++) {
         ecs_os_free(r->frames[i]);
     }
 }
@@ -3517,10 +3514,8 @@ static flecs_script_run_status_t flecs_script_runner_exec(
 }
 
 void flecs_script_runner_init(
-    ecs_script_runner_t *r,
-    const ecs_script_eval_visitor_t *v)
+    ecs_script_runner_t *r)
 {
-    r->v = *v;
     ecs_os_memset(r->frames, 0, sizeof(r->frames));
     r->frames[0] = r->frame_storage;
     r->frame_count = 0;
@@ -3569,11 +3564,12 @@ int flecs_script_eval_entity(
     ecs_script_eval_desc_t desc = {0};
 
     if (v) {
-        flecs_script_runner_init(&runner, v);
+        runner.v = *v;
+        flecs_script_runner_init(&runner);
     } else {
         flecs_script_eval_visit_init(
             (const ecs_script_impl_t*)script, &runner.v, &desc);
-        flecs_script_runner_init(&runner, &runner.v);
+        flecs_script_runner_init(&runner);
         if (vars) {
             flecs_script_eval_push_vars(&runner.v, vars);
         }
@@ -3961,7 +3957,7 @@ int flecs_script_eval(
     }
 
     flecs_script_eval_visit_init(impl, &runner.v, &priv_desc);
-    flecs_script_runner_init(&runner, &runner.v);
+    flecs_script_runner_init(&runner);
     int r = flecs_script_compile(&runner.v);
     if (!r && input) {
         runner.v.run_refs = &impl->run_refs;

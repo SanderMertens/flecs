@@ -8,8 +8,6 @@
 #ifdef FLECS_SCRIPT
 #include "../script.h"
 
-static ECS_TAG_DECLARE(EcsScriptUpdateEvent);
-
 static bool flecs_script_ref_matches(
     const ecs_script_ref_t *first,
     const ecs_script_ref_t *second)
@@ -398,15 +396,13 @@ void flecs_script_ref_enqueue(
     uint64_t key_data[3] = {
         script, instance, ((uint64_t)(uint32_t)entry.depth << 1) | (input != 0)
     };
-    uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
-    ecs_map_val_t *index = ecs_map_get(&rt->pending_index, key);
-    if (index && (int32_t)index[0] < ecs_vec_count(&rt->pending)) {
-        int32_t i = (int32_t)index[0];
+    entry.key = flecs_hash(key_data, ECS_SIZEOF(key_data));
+    ecs_map_val_t *index = ecs_map_ensure(&rt->pending_index, entry.key);
+    if (index[0] > (ecs_map_val_t)rt->pending_next) {
         ecs_script_pending_t *cur = ecs_vec_get_t(
-            &rt->pending, ecs_script_pending_t, i);
-        if (i >= rt->pending_next && cur->script == script &&
-            cur->instance == instance && cur->depth == entry.depth &&
-            (cur->input != 0) == (input != 0))
+            &rt->pending, ecs_script_pending_t, (int32_t)index[0] - 1);
+        if (cur->script == script && cur->instance == instance &&
+            cur->depth == entry.depth && (cur->input != 0) == (input != 0))
         {
             cur->input |= input;
             cur->instantiate |= instantiate;
@@ -414,32 +410,17 @@ void flecs_script_ref_enqueue(
         }
     }
 
-    ecs_map_ensure(&rt->pending_index, key)[0] =
-        (ecs_map_val_t)ecs_vec_count(&rt->pending);
     ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
+    index[0] = (ecs_map_val_t)ecs_vec_count(&rt->pending);
 
-    if (rt->pending_marker || world->flush_depth || !stage ||
+    if (world->script_update_queued || world->flush_depth || !stage ||
         (world->flags & EcsWorldReadonly) || (rt->update_depth && !instantiate))
     {
         return;
     }
 
-    rt->pending_marker = true;
-    ecs_enqueue(stage, &(ecs_event_desc_t){
-        .event = EcsScriptUpdateEvent,
-        .entity = EcsAny
-    });
-}
-
-static void flecs_script_on_update_event(
-    ecs_iter_t *it)
-{
-    ecs_assert(ecs_is_stage(it->stage), ECS_INTERNAL_ERROR, NULL);
-    ecs_world_t *world = it->world;
-    ecs_assert(flecs_poly_is(world, ecs_world_t), ECS_INTERNAL_ERROR, NULL);
-
-    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
-    rt->pending_marker = false;
+    world->script_update_queued = true;
+    flecs_enqueue_script_update(flecs_stage_from_world(&stage));
 }
 
 static void flecs_script_pending_run(
@@ -469,6 +450,11 @@ next:
         }
 
         entry->script = 0;
+        ecs_map_val_t *index = ecs_map_get(&rt->pending_index, p.key);
+        if (index && index[0] == (ecs_map_val_t)i + 1) {
+            ecs_map_remove(&rt->pending_index, p.key);
+        }
+
         rt->template_depth = p.depth;
         rt->pending_next = from;
         rt->pending_start = ecs_vec_count(&rt->pending);
@@ -496,7 +482,7 @@ void flecs_script_flush_pending(
     ecs_world_t *world)
 {
     ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_map_count(&rt->pending_index) ||
+    if (!rt || !ecs_vec_count(&rt->pending) ||
         (world->flags & EcsWorldReadonly))
     {
         return;
@@ -507,14 +493,10 @@ void flecs_script_flush_pending(
         return;
     }
 
-    bool instantiate_only = active || rt->update_depth;
     rt->pending_active = true;
-    flecs_script_pending_run(world, rt, rt->pending_start, instantiate_only);
+    flecs_script_pending_run(
+        world, rt, rt->pending_start, active || rt->update_depth);
     rt->pending_active = active;
-    if (!instantiate_only) {
-        ecs_vec_clear(&rt->pending);
-        ecs_map_clear(&rt->pending_index);
-    }
 }
 
 static void flecs_script_ref_ctx_free(
@@ -1005,19 +987,6 @@ void flecs_script_ref_observers_clear(
 
     flecs_script_ref_observers_fini(observers);
     ecs_vec_init_t(NULL, observers, ecs_script_ref_t, 0);
-}
-
-void flecs_script_refs_import(
-    ecs_world_t *world)
-{
-    ECS_TAG_DEFINE(world, EcsScriptUpdateEvent);
-
-    ecs_observer(world, {
-        .entity = ecs_entity(world, { .name = "ScriptUpdateObserver" }),
-        .query.terms = {{ .id = EcsAny }},
-        .events = { EcsScriptUpdateEvent },
-        .callback = flecs_script_on_update_event
-    });
 }
 
 #endif

@@ -89,6 +89,7 @@ static uint64_t flecs_cmd_id_mask(
     case EcsCmdEnable:
     case EcsCmdDisable:
     case EcsCmdEvent:
+    case EcsCmdScriptUpdate:
     case EcsCmdSkip:
         break;
     }
@@ -167,6 +168,7 @@ static int32_t flecs_cmd_find_last(
         case EcsCmdEnable:
         case EcsCmdDisable:
         case EcsCmdEvent:
+        case EcsCmdScriptUpdate:
         case EcsCmdSkip:
             break;
         }
@@ -552,6 +554,12 @@ error:
     return NULL;
 }
 
+
+void flecs_enqueue_script_update(
+    ecs_stage_t *stage)
+{
+    flecs_cmd_new(stage, EcsCmdScriptUpdate, 0, 0);
+}
 
 void flecs_enqueue(
     ecs_world_t *world,
@@ -1206,6 +1214,12 @@ static void flecs_cmd_exec(
         world->info.cmd.event_count ++;
         break;
     }
+    case EcsCmdScriptUpdate:
+#ifdef FLECS_SCRIPT
+        world->script_update_queued = false;
+#endif
+        world->info.cmd.other_count ++;
+        break;
     case EcsCmdSkip:
         break;
     }

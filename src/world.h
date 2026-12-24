@@ -110,6 +110,10 @@ struct ecs_world_t {
 
     int32_t flush_depth;
 
+#ifdef FLECS_SCRIPT
+    bool script_update_queued;
+#endif
+
     /* Array of table versions used with component refs to determine if the 
      * cached pointer is still valid. */
     uint32_t table_version[ECS_TABLE_VERSION_ARRAY_SIZE];
