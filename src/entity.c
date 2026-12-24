@@ -761,6 +761,9 @@ ecs_entity_t ecs_new_w_table(
     if (table->flags & EcsTableHasIsA) {
         flags |= EcsTableHasOnAdd;
     }
+    if (table->flags & EcsTableHasChildOf) {
+        flags |= EcsTableEdgeReparent;
+    }
 
     ecs_table_diff_t table_diff = {
         .added = table->type,
@@ -892,6 +895,7 @@ ecs_entity_t ecs_entity_init(
         "ecs_entity_desc_t is uninitialized, initialize to {0} before using");
 
     bool deferred = ecs_is_stage(world);
+    ecs_world_t *stage_world = world;
     ecs_stage_t *stage = flecs_stage_from_world(&world);
     ecs_entity_t scope = stage->scope;
     ecs_entity_t result = desc->id;
@@ -955,6 +959,9 @@ ecs_entity_t ecs_entity_init(
             "the entity provided in ecs_entity_desc_t::parent is not valid");
     }
 
+    bool root = name && root_sep && !ecs_os_strncmp(
+        name, root_sep, ecs_os_strlen(root_sep));
+
     /* Find or create entity */
     if (!result) {
         if (name) {
@@ -968,8 +975,13 @@ ecs_entity_t ecs_entity_init(
             if (desc->use_low_id) {
                 result = ecs_new_low_id(world);
             } else if (scope && !name && !desc->symbol) {
-                return ecs_new_w_pair(deferred ? (ecs_world_t*)stage : world,
-                    EcsChildOf, scope);
+                return ecs_new_w_pair(stage_world, EcsChildOf, scope);
+            } else if (name && !desc->symbol && !root && name[0] != '#' &&
+                !strchr(name, sep[0]) && !strchr(name, '\\') &&
+                !ecs_id_is_wildcard(scope))
+            {
+                return flecs_add_path(stage_world, deferred &&
+                    !(world->flags & EcsWorldMultiThreaded), scope, 0, name);
             } else {
                 result = ecs_new(world);
             }
@@ -986,39 +998,18 @@ ecs_entity_t ecs_entity_init(
             /* If entity has name, verify that name matches. The name provided
              * to the function could either have been relative to the current
              * scope, or fully qualified. */
-            char *path;
-            ecs_size_t root_sep_len = root_sep ? ecs_os_strlen(root_sep) : 0;
-            if (root_sep && !ecs_os_strncmp(name, root_sep, root_sep_len)) {
-                /* Fully qualified name was provided, so make sure to
-                 * compare with fully qualified name */
-                path = ecs_get_path_w_sep(world, 0, result, sep, root_sep);
-            } else {
-                /* Relative name was provided, so make sure to compare with
-                 * relative name */
-                if (!sep || sep[0]) {
-                    path = ecs_get_path_w_sep(world, scope, result, sep, "");
-                } else {
-                    /* Safe, only freed when sep is valid */
-                    path = ECS_CONST_CAST(char*, ecs_get_name(world, result));
-                }
+            char *path = !root && !sep[0]
+                ? ecs_os_strdup(ecs_get_name(world, result))
+                : ecs_get_path_w_sep(world, root ? 0 : scope, result, sep,
+                    root ? root_sep : "");
+            if (path && ecs_os_strcmp(path, name)) {
+                ecs_err("existing entity '%s' is initialized with "
+                    "conflicting name '%s'", path, name);
+                ecs_os_free(path);
+                return 0;
             }
 
-            if (path) {
-                if (ecs_os_strcmp(path, name)) {
-                    /* Mismatching name */
-                    ecs_err("existing entity '%s' is initialized with "
-                        "conflicting name '%s'", path, name);
-                    if (!sep || sep[0]) {
-                        ecs_os_free(path);
-                    }
-
-                    return 0;
-                }
-
-                if (!sep || sep[0]) {
-                    ecs_os_free(path);
-                }
-            }
+            ecs_os_free(path);
         }
     }
 
@@ -1026,9 +1017,8 @@ ecs_entity_t ecs_entity_init(
         world, result, ecs_id(EcsIdentifier), EcsName),
             ECS_INTERNAL_ERROR, NULL);
 
-    if (flecs_entity_init_name(
-        deferred ? (ecs_world_t*)stage : world, result, name, desc,
-        scope, new_entity, name_assigned))
+    if (flecs_entity_init_name(stage_world, result, name, desc, scope,
+        new_entity, name_assigned))
     {
         return 0;
     }
@@ -1489,22 +1479,22 @@ ecs_entity_t ecs_clone(
     }
 
     ecs_flags32_t flags = dst_table->flags;
+    ecs_table_diff_t diff = {
+        .added = dst_table->type,
+        .added_flags = (flags & EcsTableAddEdgeFlags) |
+            ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
+    };
+
     if (!dst) {
         bool direct = dst_table->type.count && !(flags & (EcsTableHasOnAdd|
             EcsTableHasSparse|EcsTableIsComplex|EcsTableHasIsA|
             EcsTableHasChildOf|EcsTableIsDisabled));
         dst = direct
-            ? ecs_new_w_table(world, dst_table) : ecs_new(world);
+            ? flecs_new_entity(world, dst_table, &diff) : ecs_new(world);
     }
 
     ecs_record_t *dst_r = flecs_entities_get(world, dst);
     if (dst_table != dst_r->table) {
-        ecs_table_diff_t diff = {
-            .added = dst_table->type,
-            .added_flags = (flags & EcsTableAddEdgeFlags) |
-                ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
-        };
-
         flecs_move_entity(world, dst, dst_r, dst_table, &diff, 0, 0);
     }
 
