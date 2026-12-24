@@ -44,6 +44,7 @@ typedef struct ecs_script_type_visitor_t {
     int32_t control_depth;
     int32_t for_depth;
     int32_t skip_count;
+    int32_t ensured[2][2];
     int32_t annot_start;
     bool template_scope;
     bool function_scope;

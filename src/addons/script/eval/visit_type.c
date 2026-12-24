@@ -266,6 +266,7 @@ static ecs_script_type_entity_t* flecs_script_type_declare(
         *slot = entity->slot;
         if (node && !entity->node) {
             entity->node = node;
+            ecs_os_zeromem(&t->ensured);
         }
 
         if (node) {
@@ -1000,21 +1001,16 @@ static int flecs_script_type_ensure_node(
 static int flecs_script_type_ensure_entities(
     ecs_script_type_visitor_t *t)
 {
-    int32_t i, count = ecs_vec_count(&t->entities);
-    for (i = 0; i < count; i ++) {
-        ecs_script_type_entity_t *entries = ecs_vec_first(&t->entities);
-        ecs_script_entity_t *node = entries[i].node;
-        if (entries[i].in_template && !t->template_scope) {
-            /* Entities declared in a template body are created when the
-             * template is instantiated, not in the scope of the script. */
-            continue;
-        }
-
-        if (entries[i].in_for && !t->for_depth) {
-            continue;
-        }
-
-        if (node && flecs_script_type_ensure_node(t, node)) {
+    int32_t *cur = &t->ensured[t->template_scope][t->for_depth != 0];
+    for (; *cur < ecs_vec_count(&t->entities); (*cur) ++) {
+        const ecs_script_type_entity_t *entry = ecs_vec_get_t(
+            &t->entities, ecs_script_type_entity_t, *cur);
+        /* Entities declared in a template body are created when the template is
+         * instantiated, not in the scope of the script. */
+        if (entry->node && (!entry->in_template || t->template_scope) &&
+            (!entry->in_for || t->for_depth) &&
+            flecs_script_type_ensure_node(t, entry->node))
+        {
             return -1;
         }
     }
@@ -2333,6 +2329,7 @@ done:
     if (fn_entity && !keep) {
         ecs_delete(t->v->world, fn_entity);
         flecs_script_symbol_set(t->v, node->symbol, 0);
+        ecs_os_zeromem(&t->ensured);
     }
 
     return result;
