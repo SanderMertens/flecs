@@ -10343,6 +10343,34 @@ static bool flecs_parent_matches_childof(
     return (uint32_t)p->value == ECS_PAIR_SECOND(component);
 }
 
+static bool flecs_inherits_id(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    ecs_id_t component,
+    const ecs_component_record_t *cr)
+{
+    if (!(table->flags & EcsTableHasIsA) ||
+        !flecs_type_can_inherit_id(world, table, cr, component))
+    {
+        return false;
+    }
+
+    const ecs_table_record_t *tr = flecs_component_get_table(
+        world->cr_isa_wildcard, table);
+    const ecs_id_t *isa = &table->type.array[tr->index];
+    for (int32_t i = 0; i < tr->count; i ++) {
+        const ecs_table_t *base = flecs_entities_get_any(
+            world, ECS_PAIR_SECOND(isa[i]))->table;
+        if (flecs_component_get_table(cr, base) ||
+            flecs_inherits_id(world, base, component, cr))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool ecs_has_id(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -10355,63 +10383,35 @@ bool ecs_has_id(
     /* Make sure we're not working with a stage */
     world = ecs_get_world(world);
 
-    bool trivial_lookup = component < FLECS_HI_COMPONENT_ID &&
-        !world->non_trivial_lookup[component];
-
     ecs_record_t *r = flecs_entities_get_any(world, entity);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_table_t *table = r->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (trivial_lookup) {
+    if (component < FLECS_HI_COMPONENT_ID &&
+        !world->non_trivial_lookup[component])
+    {
         return table->component_map[component] != 0;
     }
 
     ecs_component_record_t *cr = flecs_components_get(world, component);
-    bool can_inherit = false;
-
-    if (cr) {
-        const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-        if (tr) {
-            return true;
-        }
-
-        if (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)) {
-            if (flecs_component_sparse_has(cr, entity)) {
-                return true;
-            } else {
-                return flecs_get_base_component(
-                    world, table, component, cr, 0) != NULL;
-            }
-        }
-
-        if ((ECS_PAIR_FIRST(component) == EcsChildOf) &&
-            (table->flags & EcsTableHasParent))
-        {
-            return flecs_parent_matches_childof(table, r, component);
-        }
-
-        can_inherit = cr->flags & EcsIdOnInstantiateInherit;
+    if (!cr || flecs_component_get_table(cr, table)) {
+        return cr != NULL;
     }
 
-    if (!(table->flags & EcsTableHasIsA)) {
-        return false;
+    if (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)) {
+        return flecs_component_sparse_has(cr, entity) ||
+            flecs_get_base_component(world, table, component, cr, 0) != NULL;
     }
 
-    if (!can_inherit) {
-        return false;
+    if ((ECS_PAIR_FIRST(component) == EcsChildOf) &&
+        (table->flags & EcsTableHasParent))
+    {
+        return flecs_parent_matches_childof(table, r, component);
     }
 
-#ifdef FLECS_PREFAB
-    ecs_table_record_t *tr;
-    int32_t column = ecs_search_relation(world, table, 0, component, 
-        EcsIsA, 0, 0, 0, &tr);
-    if (column == -1) {
-        return false;
-    }
-#endif
-
-    return true;
+    return (cr->flags & EcsIdOnInstantiateInherit) &&
+        flecs_inherits_id(world, table, component, cr);
 error:
     return false;
 }
@@ -10428,9 +10428,6 @@ bool ecs_owns_id(
     /* Make sure we're not working with a stage */
     world = ecs_get_world(world);
 
-    bool trivial_lookup = component < FLECS_HI_COMPONENT_ID &&
-        !world->non_trivial_lookup[component];
-
     ecs_record_t *r = flecs_entities_get_any(world, entity);
     ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_table_t *table = r->table;
@@ -10438,32 +10435,23 @@ bool ecs_owns_id(
 
     if (component < FLECS_HI_COMPONENT_ID) {
         int16_t column = table->component_map[component];
-        if (trivial_lookup) {
+        if (column || !world->non_trivial_lookup[component]) {
             return column != 0;
-        }
-        if (column != 0) {
-            return true;
         }
     }
 
     ecs_component_record_t *cr = flecs_components_get(world, component);
-    if (cr) {
-        const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-        if (tr) {
-            return true;
-        }
-
-        if (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)) {
-            return flecs_component_sparse_has(cr, entity);
-        }
-
-        if ((ECS_PAIR_FIRST(component) == EcsChildOf) &&
-            (table->flags & EcsTableHasParent))
-        {
-            return flecs_parent_matches_childof(table, r, component);
-        }
+    if (!cr || flecs_component_get_table(cr, table)) {
+        return cr != NULL;
     }
 
+    if (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)) {
+        return flecs_component_sparse_has(cr, entity);
+    }
+
+    return (ECS_PAIR_FIRST(component) == EcsChildOf) &&
+        (table->flags & EcsTableHasParent) &&
+        flecs_parent_matches_childof(table, r, component);
 error:
     return false;
 }
