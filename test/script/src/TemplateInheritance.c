@@ -3893,3 +3893,34 @@ void TemplateInheritance_inherit_from_template_w_queried_mut(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void TemplateInheritance_derived_prop_override_array_w_base_elements(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Base {"
+    LINE "  prop v: i32[2] = [1, 2]"
+    LINE "}"
+    LINE "template Derived : Base {"
+    LINE "  prop v: i32[2] = [v[1], v[0]]"
+    LINE "}"
+    LINE "e { Derived: {} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t base = ecs_lookup(world, "Base");
+    ecs_entity_t derived = ecs_lookup(world, "Derived");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(base != 0);
+    test_assert(derived != 0);
+    test_assert(e != 0);
+
+    const int32_t *v = ecs_get_id(world, e, derived);
+    test_assert(v != NULL);
+    test_int(v[0], 2);
+    test_int(v[1], 1);
+
+    ecs_fini(world);
+}
