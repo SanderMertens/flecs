@@ -2776,6 +2776,7 @@
                 "yield_existing_on_remove",
                 "yield_existing_on_remove_singleton",
                 "yield_existing_on_remove_static_source",
+                "yield_existing_on_remove_deleted_static_source",
                 "on_set_singleton_set_component_named_entity",
                 "on_add_this_w_singleton_set_after_this",
                 "on_add_this_w_singleton_set_before_this",
