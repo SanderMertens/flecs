@@ -307,7 +307,6 @@ bool flecs_json_serialize_get_value_ctx(
 
 bool flecs_json_serialize_iter_this(
     const ecs_iter_t *it,
-    const char *parent_path,
     const ecs_json_this_data_t *this_data,
     int32_t row,
     ecs_strbuf_t *buf,
@@ -340,12 +339,21 @@ bool flecs_json_serialize_iter_this(
     flecs_json_next(buf);
     flecs_json_object_push(buf);
 
-    if (parent_path) {
-        flecs_json_memberl(buf, "parent");
-        flecs_json_string_escape_ctrl(buf, parent_path);
-    } else if (parent) {        
-        flecs_json_memberl(buf, "parent");
-        flecs_json_path(buf, world, parent);
+    parent = this_data->parent ? this_data->parent : parent;
+    if (parent) {
+        flecs_json_next(buf);
+        if (parent == ser_ctx->parent &&
+            buf->size - buf->length > ser_ctx->parent_len)
+        {
+            ecs_strbuf_appendstrn(buf, &buf->content[ser_ctx->parent_start],
+                ser_ctx->parent_len);
+        } else {
+            ser_ctx->parent = parent;
+            ser_ctx->parent_start = buf->length;
+            ecs_strbuf_appendlit(buf, "\"parent\":");
+            flecs_json_path(buf, world, parent);
+            ser_ctx->parent_len = buf->length - ser_ctx->parent_start;
+        }
     }
 
     flecs_json_memberl(buf, "name");
@@ -438,7 +446,6 @@ int flecs_json_serialize_iter_result(
     const ecs_iter_to_json_desc_t *desc,
     ecs_json_ser_ctx_t *ser_ctx)
 {
-    char *parent_path = NULL;
     ecs_json_this_data_t this_data = { .table = it->table };
 
     int32_t count = it->count;
@@ -460,7 +467,7 @@ int flecs_json_serialize_iter_result(
                 ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
                 ecs_entity_t parent = ecs_pair_second(
                     world, table->type.array[tr->index]);
-                parent_path = ecs_get_path_w_sep(world, 0, parent, ".", "");
+                this_data.parent = parent;
 
                 /* If matching a query check if we need to serialize the parent
                  * of the table before its children. Don't do this if query 
@@ -471,7 +478,7 @@ int flecs_json_serialize_iter_result(
                         if (flecs_entity_to_json_buf(
                             world, parent, buf, desc, ser_ctx)) 
                         {
-                            goto error;
+                            return -1;
                         }
                     }
                 }
@@ -520,23 +527,17 @@ int flecs_json_serialize_iter_result(
 
     if (desc && desc->serialize_table) {
         if (flecs_json_serialize_iter_result_table(world, it, buf, 
-            desc, ser_ctx, count, has_this, parent_path, &this_data))
+            desc, ser_ctx, count, has_this, &this_data))
         {
-            goto error;
+            return -1;
         }
-    } else {
-        if (flecs_json_serialize_iter_result_query(world, it, buf, ser_ctx, 
-            desc, count, has_this, parent_path, &this_data))
-        {
-            goto error;
-        }
+    } else if (flecs_json_serialize_iter_result_query(world, it, buf, ser_ctx,
+        desc, count, has_this, &this_data))
+    {
+        return -1;
     }
 
-    ecs_os_free(parent_path);
     return 0;
-error:
-    ecs_os_free(parent_path);
-    return -1;
 }
 
 #endif
