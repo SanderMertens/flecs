@@ -2709,6 +2709,7 @@ void Observer_2_singleton_terms_on_set(void);
 void Observer_yield_existing_on_remove(void);
 void Observer_yield_existing_on_remove_singleton(void);
 void Observer_yield_existing_on_remove_static_source(void);
+void Observer_yield_existing_on_remove_deleted_static_source(void);
 void Observer_on_set_singleton_set_component_named_entity(void);
 void Observer_on_add_this_w_singleton_set_after_this(void);
 void Observer_on_add_this_w_singleton_set_before_this(void);
@@ -14701,6 +14702,10 @@ bake_test_case Observer_testcases[] = {
         Observer_yield_existing_on_remove_static_source
     },
     {
+        "yield_existing_on_remove_deleted_static_source",
+        Observer_yield_existing_on_remove_deleted_static_source
+    },
+    {
         "on_set_singleton_set_component_named_entity",
         Observer_on_set_singleton_set_component_named_entity
     },
@@ -20259,7 +20264,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        456,
+        457,
         Observer_testcases
     },
     {

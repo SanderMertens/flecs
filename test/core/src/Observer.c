@@ -11772,6 +11772,34 @@ void Observer_yield_existing_on_remove_static_source(void) {
     test_assert(true);
 }
 
+void Observer_yield_existing_on_remove_deleted_static_source(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag, .src.id = e }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    ecs_delete(world, e);
+    test_int(ctx.invoked, 1);
+
+    ecs_delete(world, o);
+    test_assert(!ecs_is_alive(world, o));
+    test_int(ctx.invoked, 1);
+
+    ecs_fini(world);
+}
+
 void Observer_on_set_singleton_set_component_named_entity(void) {
     ecs_world_t *world = ecs_mini();
 
