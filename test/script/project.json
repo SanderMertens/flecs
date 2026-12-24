@@ -5715,7 +5715,9 @@
                 "reload_eval_error_keeps_entities",
                 "reload_unresolved_value_keeps_prefab_child",
                 "update_deletes_component_observed_by_ref_observer",
-                "update_deletes_base_of_template_in_use_on_foreign_entity"
+                "update_deletes_base_of_template_in_use_on_foreign_entity",
+                "update_assign_member_of_inherited_component",
+                "update_add_component_to_prefab_and_assign_member_of_instance"
             ]
         }, {
             "id": "Ast",

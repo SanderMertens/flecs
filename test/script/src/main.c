@@ -5533,6 +5533,8 @@ void Reconcile_reload_eval_error_keeps_entities(void);
 void Reconcile_reload_unresolved_value_keeps_prefab_child(void);
 void Reconcile_update_deletes_component_observed_by_ref_observer(void);
 void Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity(void);
+void Reconcile_update_assign_member_of_inherited_component(void);
+void Reconcile_update_add_component_to_prefab_and_assign_member_of_instance(void);
 
 // Testsuite 'Ast'
 void Ast_setup(void);
@@ -27292,6 +27294,14 @@ bake_test_case Reconcile_testcases[] = {
     {
         "update_deletes_base_of_template_in_use_on_foreign_entity",
         Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity
+    },
+    {
+        "update_assign_member_of_inherited_component",
+        Reconcile_update_assign_member_of_inherited_component
+    },
+    {
+        "update_add_component_to_prefab_and_assign_member_of_instance",
+        Reconcile_update_add_component_to_prefab_and_assign_member_of_instance
     }
 };
 
@@ -27827,7 +27837,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        52,
+        54,
         Reconcile_testcases,
         1,
         Reconcile_params
