@@ -4225,6 +4225,93 @@ void Template_template_w_existing_observer(void) {
     ecs_fini(world);
 }
 
+typedef struct {
+    char *value;
+} Template_Text;
+
+typedef struct {
+    ecs_entity_t instance;
+    ecs_entity_t t;
+    char *buffers[8];
+    int32_t valid;
+    int32_t invalid;
+} Template_change_prop_ctx;
+
+static void Template_change_prop(ecs_iter_t *it) {
+    Template_change_prop_ctx *ctx = it->ctx;
+    const Template_Text *text = ecs_get_id(
+        it->world, it->entities[0], ecs_field_id(it, 0));
+
+    if (!ecs_os_strcmp(text->value, "second value") ||
+        !ecs_os_strcmp(text->value, "a changed value that is a lot longer"))
+    {
+        ctx->valid ++;
+    } else {
+        ctx->invalid ++;
+    }
+
+    if (ctx->instance) {
+        ecs_entity_t instance = ctx->instance;
+        ctx->instance = 0;
+        ecs_set_id(it->world, instance, ctx->t, sizeof(Template_Text),
+            &(Template_Text){ "a changed value that is a lot longer" });
+        for (int i = 0; i < 8; i ++) {
+            ctx->buffers[i] = ecs_os_strdup("not a value!");
+        }
+    }
+}
+
+void Template_change_string_prop_in_observer_while_updating(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {{ "value", ecs_id(ecs_string_t) }}
+    });
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  prop value: string = \"first value\""
+        LINE "  for i in 0..3 { \"c{i}\" { Text: {value} } }"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    Template_change_prop_ctx ctx = {
+        .instance = ecs_lookup(world, "e"),
+        .t = ecs_lookup(world, "T")
+    };
+    test_assert(ctx.instance != 0);
+    test_assert(ctx.t != 0);
+    ecs_entity_t e = ctx.instance;
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = text }},
+        .events = { EcsOnSet },
+        .callback = Template_change_prop,
+        .ctx = &ctx
+    });
+
+    ecs_set_id(world, e, ctx.t, sizeof(Template_Text),
+        &(Template_Text){ "second value" });
+
+    test_assert(ctx.valid >= 3);
+    test_int(ctx.invalid, 0);
+
+    const Template_Text *c2 = ecs_get_id(
+        world, ecs_lookup(world, "e.c2"), text);
+    test_assert(c2 != NULL);
+    test_str(c2->value, "a changed value that is a lot longer");
+
+    for (int i = 0; i < 8; i ++) {
+        ecs_os_free(ctx.buffers[i]);
+    }
+
+    ecs_fini(world);
+}
+
 void Template_template_w_prop_w_value_name(void) {
     ecs_world_t *world = ecs_init();
 
