@@ -114,6 +114,17 @@ void flecs_strbuf_ftoa(
     }
 }
 
+ecs_strbuf_t* flecs_strbuf_init(
+    ecs_strbuf_t *b)
+{
+    b->content = NULL;
+    b->length = 0;
+    b->size = 0;
+    b->list_stack[0] = (ecs_strbuf_list_elem){0};
+    b->list_sp = 0;
+    return b;
+}
+
 /* Grow the buffer */
 static void flecs_strbuf_grow(
     ecs_strbuf_t *b)
@@ -230,6 +241,17 @@ static void flecs_strbuf_appendch(
     b->length ++;
 }
 
+static void flecs_strbuf_append_delim(
+    ecs_strbuf_t *b,
+    const char *str)
+{
+    if (str && str[0] && !str[1]) {
+        flecs_strbuf_appendch(b, str[0]);
+    } else if (str) {
+        ecs_strbuf_appendstr(b, str);
+    }
+}
+
 void ecs_strbuf_vappend(
     ecs_strbuf_t *b,
     const char* fmt,
@@ -327,13 +349,12 @@ char* ecs_strbuf_get(
     ecs_strbuf_t *b) 
 {
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    char *result = b->content;
-    if (!result) {
+    if (!b->content) {
         return NULL;
     }
 
     ecs_strbuf_appendch(b, '\0');
-    result = b->content;
+    char *result = b->content;
 
 #ifdef FLECS_SANITIZE
     ecs_assert(ecs_os_strlen(result) <= (b->length - 1), 
@@ -344,11 +365,20 @@ char* ecs_strbuf_get(
         result = ecs_os_memdup_n(result, char, b->length);
     }
 
-    b->length = 0;
-    b->content = NULL;
-    b->size = 0;
-    b->list_sp = 0;
+    flecs_strbuf_init(b);
     return result;
+}
+
+char* flecs_strbuf_finish(
+    ecs_strbuf_t *b,
+    int error)
+{
+    if (error) {
+        ecs_strbuf_reset(b);
+        return NULL;
+    }
+
+    return ecs_strbuf_get(b);
 }
 
 char* ecs_strbuf_get_small(
@@ -371,7 +401,7 @@ void ecs_strbuf_reset(
         ecs_os_free(b->content);
     }
 
-    *b = ECS_STRBUF_INIT;
+    flecs_strbuf_init(b);
 }
 
 void ecs_strbuf_list_push(
@@ -388,15 +418,7 @@ void ecs_strbuf_list_push(
     int32_t sp = ECS_MIN(b->list_sp, ECS_STRBUF_MAX_LIST_DEPTH - 1);
     b->list_stack[sp].count = 0;
     b->list_stack[sp].separator = separator;
-
-    if (list_open) {
-        char ch = list_open[0];
-        if (ch && !list_open[1]) {
-            ecs_strbuf_appendch(b, ch);
-        } else {
-            ecs_strbuf_appendstr(b, list_open);
-        }
-    }
+    flecs_strbuf_append_delim(b, list_open);
 }
 
 void ecs_strbuf_list_pop(
@@ -409,15 +431,7 @@ void ecs_strbuf_list_pop(
         "pop called more often than push for strbuf list");
 
     b->list_sp --;
-    
-    if (list_close) {
-        char ch = list_close[0];
-        if (ch && !list_close[1]) {
-            ecs_strbuf_appendch(b, list_close[0]);
-        } else {
-            ecs_strbuf_appendstr(b, list_close);
-        }
-    }
+    flecs_strbuf_append_delim(b, list_close);
 }
 
 void ecs_strbuf_list_next(

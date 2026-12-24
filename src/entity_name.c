@@ -636,9 +636,9 @@ char* ecs_get_path_w_sep(
     const char *sep,
     const char *prefix)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-    ecs_get_path_w_sep_buf(world, parent, child, sep, prefix, &buf, false);
-    return ecs_strbuf_get(&buf);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    ecs_get_path_w_sep_buf(world, parent, child, sep, prefix, buf, false);
+    return ecs_strbuf_get(buf);
 }
 
 ecs_entity_t ecs_lookup_child(

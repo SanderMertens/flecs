@@ -79,26 +79,26 @@ int ecs_entity_to_json_buf(
         .pretty =                 desc ? desc->pretty : false,
     };
 
-    ecs_strbuf_t type_info_buf = ECS_STRBUF_INIT;
+    ecs_strbuf_t type_info_mem, *type_info_buf = flecs_strbuf_init(&type_info_mem);
     if (iter_desc.serialize_type_info) {
-        flecs_json_type_info_accum_init(&ser_ctx, &type_info_buf, world);
+        flecs_json_type_info_accum_init(&ser_ctx, type_info_buf, world);
     }
 
-    ecs_strbuf_t entity_buf = ECS_STRBUF_INIT;
+    ecs_strbuf_t entity_mem, *entity_buf = flecs_strbuf_init(&entity_mem);
 
     int result = flecs_entity_to_json_buf(
-        world, entity, &entity_buf, &iter_desc, &ser_ctx);
+        world, entity, entity_buf, &iter_desc, &ser_ctx);
 
-    flecs_json_type_info_accum_fini(&ser_ctx, &type_info_buf);
+    flecs_json_type_info_accum_fini(&ser_ctx, type_info_buf);
 
     if (result) {
-        ecs_strbuf_reset(&entity_buf);
-        ecs_strbuf_reset(&type_info_buf);
+        ecs_strbuf_reset(entity_buf);
+        ecs_strbuf_reset(type_info_buf);
         return result;
     }
 
     flecs_json_assemble_output(
-        buf, ser_ctx.type_info_buf, &entity_buf, iter_desc.pretty);
+        buf, ser_ctx.type_info_buf, entity_buf, iter_desc.pretty);
 
     return 0;
 }
@@ -108,14 +108,9 @@ char* ecs_entity_to_json(
     ecs_entity_t entity,
     const ecs_entity_to_json_desc_t *desc)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-
-    if (ecs_entity_to_json_buf(world, entity, &buf, desc) != 0) {
-        ecs_strbuf_reset(&buf);
-        return NULL;
-    }
-
-    return ecs_strbuf_get(&buf);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    return flecs_strbuf_finish(buf,
+        ecs_entity_to_json_buf(world, entity, buf, desc));
 }
 
 #endif

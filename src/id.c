@@ -253,9 +253,9 @@ char* ecs_id_str(
     const ecs_world_t *world,
     ecs_id_t id)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-    ecs_id_str_buf(world, id, &buf);
-    return ecs_strbuf_get(&buf);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    ecs_id_str_buf(world, id, buf);
+    return ecs_strbuf_get(buf);
 }
 
 ecs_id_t ecs_make_pair(

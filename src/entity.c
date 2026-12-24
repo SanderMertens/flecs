@@ -2895,29 +2895,29 @@ char* ecs_type_str(
         return ecs_os_strdup("");
     }
 
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-    ecs_type_str_buf(world, type, &buf);
-    return ecs_strbuf_get(&buf);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    ecs_type_str_buf(world, type, buf);
+    return ecs_strbuf_get(buf);
 }
 
 char* ecs_entity_str(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
     flecs_check_valid(flecs_validate_entity(world, entity));
 
-    ecs_get_path_w_sep_buf(world, 0, entity, 0, "", &buf, false);
+    ecs_get_path_w_sep_buf(world, 0, entity, 0, "", buf, false);
     
-    ecs_strbuf_appendlit(&buf, " [");
+    ecs_strbuf_appendlit(buf, " [");
     const ecs_type_t *type = ecs_get_type(world, entity);
     if (type) {
-        ecs_type_str_buf(world, type, &buf);
+        ecs_type_str_buf(world, type, buf);
     }
 
-    ecs_strbuf_appendch(&buf, ']');
+    ecs_strbuf_appendch(buf, ']');
 
-    return ecs_strbuf_get(&buf);
+    return ecs_strbuf_get(buf);
 error:
     return NULL;
 }
