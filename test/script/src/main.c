@@ -4123,6 +4123,7 @@ void Reactivity_delete_pair_target_used_by_script(void);
 void Reactivity_delete_relationship_of_entity_pair_used_by_script(void);
 void Reactivity_delete_target_of_entity_pair_used_by_script(void);
 void Reactivity_new_expr_children_kept_when_branch_changes(void);
+void Reactivity_partial_assign_before_full_assign(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -21825,6 +21826,10 @@ bake_test_case Reactivity_testcases[] = {
     {
         "new_expr_children_kept_when_branch_changes",
         Reactivity_new_expr_children_kept_when_branch_changes
+    },
+    {
+        "partial_assign_before_full_assign",
+        Reactivity_partial_assign_before_full_assign
     }
 };
 
@@ -27694,7 +27699,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        330,
+        331,
         Reactivity_testcases,
         1,
         Reactivity_params

@@ -18163,3 +18163,49 @@ void Reactivity_new_expr_children_kept_when_branch_changes(void) {
 
     ecs_fini(world);
 }
+
+void Reactivity_partial_assign_before_full_assign(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mass = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Mass" }),
+        .members = {
+            {"value", ecs_id(ecs_f32_t)}
+        }
+    });
+    ecs_entity_t position = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){1});
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_set_id(world, e, position, sizeof(Position), &(Position){3, 4});
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "e { Position = {x: source[Mass].value} }"
+            LINE "e { Position: {7, 8} }"
+    });
+    test_assert(script != 0);
+
+    const EcsScript *ptr = ecs_get(world, script, EcsScript);
+    test_assert(ptr != NULL);
+    test_assert(ptr->error == NULL);
+
+    ecs_set_id(world, source, mass, sizeof(Mass), &(Mass){2});
+
+    ptr = ecs_get(world, script, EcsScript);
+    test_assert(ptr != NULL);
+    test_assert(ptr->error == NULL);
+    test_assert(ecs_has_id(world, e, position));
+
+    ecs_fini(world);
+}
