@@ -2222,7 +2222,8 @@
                 "query_changed_no_matches_wo_detect_changes",
                 "write_to_tag_w_component_does_not_change_other_query",
                 "write_to_wildcard_w_tag_does_not_change_other_query",
-                "cached_detect_changes_any_pair"
+                "cached_detect_changes_any_pair",
+                "query_changed_after_set_singleton"
             ]
         }, {
             "id": "GroupBy",

@@ -2159,6 +2159,7 @@ void ChangeDetection_query_changed_no_matches_wo_detect_changes(void);
 void ChangeDetection_write_to_tag_w_component_does_not_change_other_query(void);
 void ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query(void);
 void ChangeDetection_cached_detect_changes_any_pair(void);
+void ChangeDetection_query_changed_after_set_singleton(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -11690,6 +11691,10 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "cached_detect_changes_any_pair",
         ChangeDetection_cached_detect_changes_any_pair
+    },
+    {
+        "query_changed_after_set_singleton",
+        ChangeDetection_query_changed_after_set_singleton
     }
 };
 
@@ -15989,7 +15994,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        84,
+        85,
         ChangeDetection_testcases
     },
     {
