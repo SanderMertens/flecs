@@ -1929,6 +1929,7 @@ void Template_typed_prop_w_semicolon(void);
 void Template_typed_prop_w_trailing_comment(void);
 void Template_redefine_w_ref_observer(void);
 void Template_redefine_w_ref_observer_add_remove_instance(void);
+void Template_for_removed_component_is_reapplied(void);
 void Template_redefine_w_conditional_existing_instance(void);
 void Template_manual_derived_base_ref_change(void);
 void Template_manual_base_derived_base_ref_change(void);
@@ -13151,6 +13152,10 @@ bake_test_case Template_testcases[] = {
     {
         "redefine_w_ref_observer_add_remove_instance",
         Template_redefine_w_ref_observer_add_remove_instance
+    },
+    {
+        "for_removed_component_is_reapplied",
+        Template_for_removed_component_is_reapplied
     },
     {
         "redefine_w_conditional_existing_instance",
@@ -27546,7 +27551,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        249,
+        250,
         Template_testcases,
         1,
         Template_params
