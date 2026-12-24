@@ -56,19 +56,10 @@ static void flecs_id_mark_for_delete(
 static void flecs_target_mark_for_delete(
     ecs_world_t *world,
     ecs_entity_t e,
+    ecs_flags32_t flags,
     bool force_delete)
 {
     ecs_component_record_t *cr;
-    ecs_record_t *r = flecs_entities_get(world, e);
-    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    /* If entity is not used as id or as relationship target, there won't
-     * be any tables with a reference to it. */
-    ecs_flags32_t flags = r->row & ECS_ROW_FLAGS_MASK;
-    if (!(flags & (EcsEntityIsId|EcsEntityIsTarget))) {
-        return;
-    }
-
     if (flags & EcsEntityIsId) {
         flecs_id_mark_for_delete(world, e, force_delete);
     }
@@ -96,7 +87,15 @@ static void flecs_targets_mark_for_delete(
     const ecs_entity_t *entities = ecs_table_entities(table);
     int32_t i, count = ecs_table_count(table);
     for (i = 0; i < count; i ++) {
-        flecs_target_mark_for_delete(world, entities[i], force_delete);
+        ecs_record_t *r = flecs_entities_get(world, entities[i]);
+        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
+
+        /* If entity is not used as id or as relationship target, there won't
+         * be any tables with a reference to it. */
+        if (r->row & (EcsEntityIsId|EcsEntityIsTarget)) {
+            flecs_target_mark_for_delete(
+                world, entities[i], r->row, force_delete);
+        }
     }
 }
 
@@ -254,20 +253,20 @@ static void flecs_component_delete_non_fragmenting_childof(
         if (is_target) {
             ecs_component_record_t *child_cr = flecs_components_get(
                 world, ecs_childof(e));
+            bool tgt_only = false;
             if (child_cr &&
                 !(child_cr->flags & EcsIdMarkedForDelete) &&
                 flecs_component_has_non_fragmenting_childof(child_cr))
             {
-                bool tgt_only = flecs_is_childof_tgt_only(child_cr);
+                tgt_only = flecs_is_childof_tgt_only(child_cr);
                 flecs_component_delete_non_fragmenting_childof(
                     world, child_cr, force_delete, tgt_only);
-                if (!tgt_only) {
-                    flecs_target_mark_for_delete(world, e, force_delete);
-                }
-            } else {
-                /* Entity is a target but is not a (non-fragmenting) ChildOf
-                 * target. Go through regular cleanup path. */
-                flecs_target_mark_for_delete(world, e, force_delete);
+            }
+
+            if (!tgt_only) {
+                /* Entity is a target but is not just a (non-fragmenting)
+                 * ChildOf target. Go through regular cleanup path. */
+                flecs_target_mark_for_delete(world, e, r->row, force_delete);
             }
         }
 
