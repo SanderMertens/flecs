@@ -1368,6 +1368,7 @@ void SerializeIterToJson_serialize_w_pretty(void);
 void SerializeIterToJson_serialize_parent_error_no_leak(void);
 void SerializeIterToJson_serialize_sparse_derived_component(void);
 void SerializeIterToJson_serialize_sparse_derived_component_up(void);
+void SerializeIterToJson_serialize_in_observer_after_observer_w_inout_none(void);
 
 // Testsuite 'SerializeIterToRowJson'
 void SerializeIterToRowJson_serialize_this_w_1_tag(void);
@@ -7229,6 +7230,10 @@ bake_test_case SerializeIterToJson_testcases[] = {
     {
         "serialize_sparse_derived_component_up",
         SerializeIterToJson_serialize_sparse_derived_component_up
+    },
+    {
+        "serialize_in_observer_after_observer_w_inout_none",
+        SerializeIterToJson_serialize_in_observer_after_observer_w_inout_none
     }
 };
 
@@ -9283,7 +9288,7 @@ static bake_test_suite suites[] = {
         "SerializeIterToJson",
         NULL,
         NULL,
-        94,
+        95,
         SerializeIterToJson_testcases
     },
     {
