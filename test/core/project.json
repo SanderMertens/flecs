@@ -3927,7 +3927,8 @@
                 "defer_add_after_remove_all_private_stage",
                 "defer_set_after_remove_all",
                 "shrink_releases_command_stack",
-                "shrink_releases_command_entries"
+                "shrink_releases_command_entries",
+                "bulk_new_on_stage_delete_entity_before_merge"
             ]
         }, {
             "id": "SingleThreadStaging",

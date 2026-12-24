@@ -7000,3 +7000,33 @@ void Commands_shrink_releases_command_entries(void) {
 
     ecs_fini(world);
 }
+
+void Commands_bulk_new_on_stage_delete_entity_before_merge(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_world_t *stage = ecs_stage_new(world);
+
+    const ecs_entity_t *ids = ecs_bulk_new(stage, Foo, 3);
+    test_assert(ids != NULL);
+
+    ecs_entity_t e1 = ids[0], e2 = ids[1], e3 = ids[2];
+    ecs_delete(world, e2);
+    test_assert(!ecs_is_alive(world, e2));
+
+    ecs_merge(stage);
+
+    test_assert(ecs_is_alive(world, e1));
+    test_assert(!ecs_is_alive(world, e2));
+    test_assert(ecs_is_alive(world, e3));
+    test_assert(ecs_has(world, e1, Foo));
+    test_assert(ecs_has(world, e3, Foo));
+    test_int(ecs_count(world, Foo), 2);
+
+    ecs_stage_free(stage);
+
+    ecs_fini(world);
+}
