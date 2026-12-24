@@ -328,6 +328,22 @@ static bool flecs_observer_query_has_range(
     ecs_id_t event_id,
     ecs_iter_t *it)
 {
+    if (!it) {
+        ecs_iter_t tmp;
+        int result = flecs_query_trivial_has_range(
+            query, NULL, query->stage, range->table, 0, 0);
+        if (result < 0) {
+            result = flecs_observer_query_has_range(
+                query, range, term, event_id, &tmp);
+            if (result) {
+                tmp.flags |= EcsIterSkip; /* Prevent change detection on fini */
+                ecs_iter_fini(&tmp);
+            }
+        }
+
+        return result != 0;
+    }
+
 #ifdef FLECS_QUERY_PLANS
     bool first_var = flecs_term_ref_is_named_var(&term->first);
     bool second_var = flecs_term_ref_is_named_var(&term->second);
@@ -719,7 +735,7 @@ static void flecs_multi_observer_invoke_intern(
     if (is_not) {
         ecs_table_range_t range = { .table = table };
         match = flecs_observer_query_has_range(
-            o->query, &range, term, it->event_id, &user_it);
+            o->query, &range, term, it->event_id, NULL);
         bool row_match = is_monitor && (table->flags & EcsTableHasParent) &&
             (prev_table->flags & EcsTableHasParent);
         if (match || row_match) {
@@ -728,17 +744,13 @@ static void flecs_multi_observer_invoke_intern(
              * data from the table the entity is still stored in. This can fail
              * when other ids changed in the same move or a term is matched per
              * entity, in which case the observer isn't invoked for this event. */
-            if (match) {
-                user_it.flags |= EcsIterSkip;
-                ecs_iter_fini(&user_it);
-            } else {
-                for (int32_t i = 0; i < o->query->term_count; i ++) {
-                    ecs_term_t *t = &o->query->terms[i];
-                    if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
-                        goto done;
-                    }
+            for (int32_t i = 0; !match && i < o->query->term_count; i ++) {
+                ecs_term_t *t = &o->query->terms[i];
+                if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
+                    goto done;
                 }
             }
+
             ecs_table_range_t prev_range = {
                 .table = prev_table,
                 .offset = it->offset,
@@ -771,19 +783,13 @@ static void flecs_multi_observer_invoke_intern(
     if (match) {
         /* Monitor observers only invoke when the query matches for the first
          * time with an entity */
-        if (is_monitor && !no_other) {
-            ecs_iter_t table_it;
-            ecs_table_range_t prev_range = { .table = prev_table };
-            if (flecs_observer_query_has_range(
-                o->query, &prev_range, term, it->event_id, &table_it)) 
-            {
-                /* Prevent change detection on fini */
-                user_it.flags |= EcsIterSkip;
-                table_it.flags |= EcsIterSkip;
-                ecs_iter_fini(&table_it);
-                ecs_iter_fini(&user_it);
-                goto done;
-            }
+        ecs_table_range_t prev_range = { .table = prev_table };
+        if (is_monitor && !no_other && flecs_observer_query_has_range(
+            o->query, &prev_range, term, it->event_id, NULL))
+        {
+            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
+            ecs_iter_fini(&user_it);
+            goto done;
         }
 
         impl->last_event_id[0] = it->event_cur;

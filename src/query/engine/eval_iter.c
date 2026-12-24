@@ -913,6 +913,76 @@ error:
     return it;
 }
 
+static FLECS_NOINLINE int flecs_query_trivial_match(
+    const ecs_query_t *q,
+    ecs_iter_t *it,
+    const ecs_world_t *world,
+    ecs_table_t *table,
+    int32_t offset,
+    int32_t count)
+{
+    const ecs_table_record_t *trs[FLECS_TERM_COUNT_MAX];
+    const ecs_term_t *terms = q->terms;
+    int32_t t, term_count = q->term_count;
+    for (t = 0; t < term_count; t ++) {
+        const ecs_term_t *term = &terms[t];
+        ecs_component_record_t *cr = flecs_components_get(
+            q->world, term->id);
+        trs[t] = cr ? flecs_component_get_table(cr, table) : NULL;
+
+        /* An id that is not owned by the table can still be matched on a
+         * base entity when the term traverses IsA, in which case the query
+         * engine has to do the work. */
+        if (!trs[t] && (term->src.id & EcsUp)) {
+            ECS_CONST_CAST(ecs_query_t*, q)->eval_count --;
+            return -1;
+        }
+
+        if ((trs[t] != NULL) == (term->oper == EcsNot)) {
+            return 0;
+        }
+    }
+
+    if (!it) {
+        return 1;
+    }
+
+    ecs_os_zeromem(it);
+    it->stage = ECS_CONST_CAST(ecs_world_t*, world);
+    it->world = ECS_CONST_CAST(ecs_world_t*, q->world);
+    it->query = q;
+    it->system = q->entity;
+    it->field_count = q->field_count;
+    it->sizes = q->sizes;
+    it->set_fields = q->set_fields;
+    it->table = table;
+    it->offset = offset;
+    it->count = count;
+
+    flecs_iter_init(it->stage, it, true);
+    it->flags |= EcsIterIsValid;
+    ECS_BIT_COND(it->flags, EcsIterComponentInheritance,
+        ECS_BIT_IS_SET(q->flags, EcsQueryHasComponentInheritance));
+
+    ecs_os_memcpy_n(ECS_CONST_CAST(ecs_id_t*, it->ids), q->ids,
+        ecs_id_t, q->field_count);
+
+    int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+    for (t = 0; t < term_count; t ++) {
+        if (trs[t]) {
+            it->trs[terms[t].field_index] = trs[t];
+            columns[terms[t].field_index] = trs[t]->column;
+        }
+    }
+
+    const ecs_entity_t *entities = ecs_table_entities(table);
+    if (entities) {
+        it->entities = &entities[offset];
+    }
+
+    return 1;
+}
+
 int flecs_query_trivial_has_range(
     const ecs_query_t *q,
     ecs_iter_t *it,
@@ -952,83 +1022,7 @@ int flecs_query_trivial_has_range(
         return 0;
     }
 
-    ecs_iter_t lit = {0};
-    lit.stage = ECS_CONST_CAST(ecs_world_t*, world);
-    lit.world = ECS_CONST_CAST(ecs_world_t*, q->world);
-    lit.query = q;
-    lit.system = q->entity;
-    lit.field_count = q->field_count;
-    lit.sizes = q->sizes;
-    lit.set_fields = q->set_fields;
-    lit.table = table;
-    lit.offset = offset;
-    lit.count = count;
-
-    flecs_iter_init(lit.stage, &lit, true);
-    lit.flags |= EcsIterIsValid;
-    ECS_BIT_COND(lit.flags, EcsIterComponentInheritance,
-        ECS_BIT_IS_SET(flags, EcsQueryHasComponentInheritance));
-
-    ecs_os_memcpy_n(ECS_CONST_CAST(ecs_id_t*, lit.ids), q->ids,
-        ecs_id_t, q->field_count);
-
-    const ecs_term_t *terms = q->terms;
-    int16_t *columns = ECS_CONST_CAST(int16_t*, lit.columns);
-    int32_t t, term_count = q->term_count;
-    for (t = 0; t < term_count; t ++) {
-        const ecs_term_t *term = &terms[t];
-
-        /* An id that is not owned by the table can still be matched on a
-         * base entity when the term traverses IsA, in which case the query
-         * engine has to do the work. */
-        bool up = (term->src.id & EcsUp) != 0;
-        bool is_not = term->oper == EcsNot;
-        const ecs_table_record_t *tr = NULL;
-
-        ecs_component_record_t *cr = flecs_components_get(
-            lit.world, term->id);
-        if (cr) {
-            tr = flecs_component_get_table(cr, table);
-        }
-
-        if (!tr) {
-            if (up) {
-                goto not_trivial;
-            }
-
-            if (!is_not) {
-                goto no_match;
-            }
-
-            continue;
-        }
-
-        if (is_not) {
-            goto no_match;
-        }
-
-        lit.trs[term->field_index] = tr;
-        columns[term->field_index] = tr->column;
-    }
-
-    const ecs_entity_t *entities = ecs_table_entities(table);
-    if (entities) {
-        lit.entities = &entities[offset];
-    }
-
-    *it = lit;
-    return 1;
-
-no_match:
-    lit.flags |= EcsIterSkip;
-    ecs_iter_fini(&lit);
-    return 0;
-
-not_trivial:
-    lit.flags |= EcsIterSkip;
-    ecs_iter_fini(&lit);
-    ECS_CONST_CAST(ecs_query_t*, q)->eval_count --;
-    return -1;
+    return flecs_query_trivial_match(q, it, world, table, offset, count);
 }
 
 ecs_iter_t ecs_query_iter(
