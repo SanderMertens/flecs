@@ -331,6 +331,7 @@ void VectorTypes_redefine_same_in_use(void);
 void VectorTypes_vector_wo_element_type(void);
 void VectorTypes_type_kind_vector_wo_element_type(void);
 void VectorTypes_remove_component_of_element_type(void);
+void VectorTypes_append_to_moved_vector(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -3124,6 +3125,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "remove_component_of_element_type",
         VectorTypes_remove_component_of_element_type
+    },
+    {
+        "append_to_moved_vector",
+        VectorTypes_append_to_moved_vector
     }
 };
 
@@ -9242,7 +9247,7 @@ static bake_test_suite suites[] = {
         "VectorTypes",
         NULL,
         NULL,
-        11,
+        12,
         VectorTypes_testcases
     },
     {

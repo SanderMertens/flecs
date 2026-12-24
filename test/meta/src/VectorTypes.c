@@ -211,3 +211,31 @@ void VectorTypes_remove_component_of_element_type(void) {
 
     ecs_fini(world);
 }
+
+void VectorTypes_append_to_moved_vector(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
+    test_assert(t != 0);
+
+    ecs_vec_t *src = ecs_ptr_new(world, t);
+    ecs_vec_t *dst = ecs_ptr_new(world, t);
+    ecs_vec_append_t(NULL, src, int32_t)[0] = 10;
+
+    test_int(ecs_ptr_move(world, t, dst, src), 0);
+    test_int(ecs_vec_count(dst), 1);
+    test_int(ecs_vec_get_t(dst, int32_t, 0)[0], 10);
+
+    test_int(ecs_vec_count(src), 0);
+    test_int(ecs_vec_size(src), 0);
+    ecs_vec_append_t(NULL, src, int32_t)[0] = 20;
+    test_int(ecs_vec_count(src), 1);
+    test_int(ecs_vec_get_t(src, int32_t, 0)[0], 20);
+
+    ecs_ptr_free(world, t, src);
+    ecs_ptr_free(world, t, dst);
+
+    ecs_fini(world);
+}
