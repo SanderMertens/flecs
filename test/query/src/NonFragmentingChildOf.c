@@ -25469,3 +25469,31 @@ void NonFragmentingChildOf_add_children_while_iterating_parent_filtered(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_childof_pair_and_childof_wildcard_other_parent(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t e = ecs_insert(world, ecs_value(EcsParent, {p2}));
+    ecs_add(world, e, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {
+            { Foo }, { ecs_childof(p1) }, { ecs_childof(EcsWildcard) }
+        },
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

@@ -3149,7 +3149,8 @@
                 "optional_up_pair_tgt_var_skip_value_pair",
                 "optional_this_childof_wildcard_pair_child_field_id",
                 "add_children_while_iterating_parent_wildcard",
-                "add_children_while_iterating_parent_filtered"
+                "add_children_while_iterating_parent_filtered",
+                "childof_pair_and_childof_wildcard_other_parent"
             ]
         }, {
             "id": "OrderBy",
