@@ -335,15 +335,11 @@ static bool flecs_rest_get_type_info(
         return true;
     }
 
-    char *json = ecs_type_info_to_json(world, e);
-    if (!json) {
+    if (ecs_type_info_to_json_buf(world, e, &reply->body)) {
+        ecs_strbuf_reset(&reply->body);
         flecs_reply_error(reply, "failed to serialize type info for '%s'", path);
         reply->code = 500;
-        return true;
     }
-
-    ecs_strbuf_appendstr(&reply->body, json);
-    ecs_os_free(json);
 
     return true;
 }
