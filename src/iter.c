@@ -957,20 +957,24 @@ bool ecs_page_next(
             goto depleted;
         }
 
+        /* Task query or query without $this: result counts as one */
+        bool is_task = !chain_it->table && !chain_it->count;
         ecs_page_iter_t *iter = &it->priv_.iter.page;
-        
-        /* Copy everything up to the private iterator data */
-        ecs_os_memcpy(it, chain_it, offsetof(ecs_iter_t, priv_));
-
+        int32_t count = chain_it->count + is_task;
         int32_t offset = iter->offset;
         int32_t limit = iter->limit;
 
-        if (!chain_it->table && !chain_it->count) {
-            /* Task query or query without $this: result counts as one */
-            if (offset) {
-                iter->offset --;
-                continue;
-            }
+        if (offset && offset >= count) {
+            /* No entities to iterate in current table */
+            iter->offset -= count;
+            it->count = 0;
+            continue;
+        }
+
+        /* Copy everything up to the private iterator data */
+        ecs_os_memcpy(it, chain_it, offsetof(ecs_iter_t, priv_));
+
+        if (is_task) {
             if (limit) {
                 if (!iter->remaining) {
                     goto done;
@@ -987,25 +991,17 @@ bool ecs_page_next(
             }
         }
 
-        int32_t count = it->count;
         int32_t remaining = iter->remaining;
 
         if (offset) {
-            if (offset > count) {
-                /* No entities to iterate in current table */
-                iter->offset -= count;
-                it->count = 0;
-                continue;
+            iter->offset = 0;
+            it->offset = offset;
+            count = it->count -= offset;
+            if (it->table) {
+                it->entities =
+                    &(ecs_table_entities(it->table)[it->offset]);
             } else {
-                iter->offset = 0;
-                it->offset = offset;
-                count = it->count -= offset;
-                if (it->table) {
-                    it->entities =
-                        &(ecs_table_entities(it->table)[it->offset]);
-                } else {
-                    it->entities = &it->entities[offset];
-                }
+                it->entities = &it->entities[offset];
             }
         }
 
