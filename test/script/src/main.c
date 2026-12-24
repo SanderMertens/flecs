@@ -1978,6 +1978,7 @@ void Template_redefine_template_of_other_script(void);
 void Template_redefine_template_of_managed_script_from_unmanaged_script(void);
 void Template_template_inherits_queried_component(void);
 void Template_ast_to_str_after_template_updated(void);
+void Template_eval_parsed_script_after_template_updated(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13363,6 +13364,10 @@ bake_test_case Template_testcases[] = {
     {
         "ast_to_str_after_template_updated",
         Template_ast_to_str_after_template_updated
+    },
+    {
+        "eval_parsed_script_after_template_updated",
+        Template_eval_parsed_script_after_template_updated
     }
 };
 
@@ -27626,7 +27631,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        251,
+        252,
         Template_testcases,
         1,
         Template_params
