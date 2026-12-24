@@ -244,7 +244,7 @@ static void flecs_ir_reg_borrow(
 {
     reg->value.type = type;
     reg->value.ptr = ptr;
-    reg->ti = node->type_info;
+    reg->ti = node ? node->type_info : NULL;
     reg->owned = false;
 }
 
@@ -316,11 +316,6 @@ static void flecs_ir_expr_release(
         }
         ecs_vec_set_count_t(NULL, &vm->strbufs, ecs_strbuf_t, strbuf_count);
     }
-
-    if (vm->cursors.count != frame->u.expr.cursor_count) {
-        ecs_vec_set_count_t(NULL, &vm->cursors, ecs_meta_cursor_t,
-            frame->u.expr.cursor_count);
-    }
 }
 
 static void flecs_ir_expr_begin(
@@ -333,7 +328,6 @@ static void flecs_ir_expr_begin(
     frame->u.expr.owned_count = vm->owned.count;
     frame->u.expr.heap_count = vm->scratch.heap.count;
     frame->u.expr.strbuf_count = vm->strbufs.count;
-    frame->u.expr.cursor_count = vm->cursors.count;
     if (op->node && ((const ecs_script_node_t*)op->node)->kind == EcsAstConst) {
         frame->state = 1;
     }
@@ -1531,7 +1525,7 @@ static int flecs_ir_init_assign(
         }
 
         src->owned = false;
-    } else {
+    } else if (ptr != src->value.ptr) {
         if (!ti->hooks.copy) {
             ecs_os_memcpy(ptr, src->value.ptr, ti->size);
         } else {
@@ -1567,13 +1561,6 @@ static int flecs_ir_init_swizzle(
     }
 
     return 0;
-}
-
-static ecs_meta_cursor_t* flecs_ir_cursor(
-    ecs_script_ir_vm_t *vm)
-{
-    ecs_assert(ecs_vec_count(&vm->cursors) > 0, ECS_INTERNAL_ERROR, NULL);
-    return ecs_vec_last_t(&vm->cursors, ecs_meta_cursor_t);
 }
 
 static int flecs_ir_str_format(
@@ -2360,41 +2347,20 @@ static flecs_script_run_status_t flecs_ir_exec(
         case EcsIrInitSwizzle:
             res = flecs_ir_init_swizzle(vm, op);
             break;
-        case EcsIrDynBegin: {
-            const ecs_expr_node_t *node = op->node;
-            ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-            ecs_meta_cursor_t *cur = ecs_vec_append_t(
-                NULL, &vm->cursors, ecs_meta_cursor_t);
-            *cur = ecs_meta_cursor(v->world, node->type, dst->value.ptr);
+        case EcsIrVectorElems: {
+            const ecs_expr_initializer_t *node = op->node;
+            flecs_ir_reg_borrow(flecs_ir_reg(vm, op->a), NULL, 0,
+                flecs_expr_vector_elems(flecs_ir_reg(vm, op->b)->value.ptr,
+                    node->elem_ti, op->c, ecs_vec_count(&node->elements)));
             break;
         }
-        case EcsIrDynPush:
-            res = ecs_meta_push(flecs_ir_cursor(vm));
+        case EcsIrVectorEnd: {
+            const ecs_expr_initializer_t *node = op->node;
+            ecs_vec_set_count_w_type_info(NULL,
+                flecs_ir_reg(vm, op->a)->value.ptr, node->elem_ti->size,
+                ecs_vec_count(&node->elements), node->elem_ti);
             break;
-        case EcsIrDynPop:
-            res = ecs_meta_pop(flecs_ir_cursor(vm));
-            break;
-        case EcsIrDynNext:
-            res = ecs_meta_next(flecs_ir_cursor(vm));
-            break;
-        case EcsIrDynMember:
-            res = ecs_meta_member(flecs_ir_cursor(vm), op->imm.str);
-            break;
-        case EcsIrDynKey:
-            res = ecs_meta_key(flecs_ir_cursor(vm),
-                &flecs_ir_reg(vm, op->a)->value);
-            break;
-        case EcsIrDynSet:
-            res = ecs_meta_set_value(flecs_ir_cursor(vm),
-                &flecs_ir_reg(vm, op->a)->value);
-            break;
-        case EcsIrDynSwizzle:
-            res = flecs_expr_swizzle_set(flecs_ir_cursor(vm), op->imm.ptr,
-                flecs_ir_reg(vm, op->a)->value.ptr);
-            break;
-        case EcsIrDynEnd:
-            ecs_vec_remove_last(&vm->cursors);
-            break;
+        }
         case EcsIrStrBegin: {
             ecs_strbuf_t *buf = ecs_vec_append_t(
                 NULL, &vm->strbufs, ecs_strbuf_t);
@@ -2542,7 +2508,6 @@ static void flecs_ir_vm_setup(
     flecs_ir_arena_init(&vm->vscratch);
     ecs_vec_init_t(NULL, &vm->owned, flecs_ir_owned_t, 0);
     ecs_vec_init_t(NULL, &vm->strbufs, ecs_strbuf_t, 0);
-    ecs_vec_init_t(NULL, &vm->cursors, ecs_meta_cursor_t, 0);
     ecs_vec_init_t(NULL, &vm->pending_marks, int32_t, 0);
     flecs_ir_vm_reset(vm, ir);
 }
@@ -2571,7 +2536,6 @@ static void flecs_ir_vm_clear(
     }
 
     vm->strbufs.count = 0;
-    vm->cursors.count = 0;
     vm->pending_marks.count = 0;
     flecs_ir_arena_restore(&vm->scratch, 0, 0);
     flecs_ir_arena_restore(&vm->vscratch, 0, 0);
@@ -2591,7 +2555,6 @@ static void flecs_ir_vm_teardown(
     }
 
     ecs_vec_fini_t(NULL, &vm->strbufs, ecs_strbuf_t);
-    ecs_vec_fini_t(NULL, &vm->cursors, ecs_meta_cursor_t);
     ecs_vec_fini_t(NULL, &vm->pending_marks, int32_t);
     flecs_ir_arena_fini(&vm->scratch);
     flecs_ir_arena_fini(&vm->vscratch);

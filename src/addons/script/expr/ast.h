@@ -88,6 +88,7 @@ typedef struct ecs_expr_initializer_element_t {
 typedef struct ecs_expr_initializer_t {
     ecs_expr_node_t node;
     ecs_vec_t elements;
+    const ecs_type_info_t *elem_ti;
     bool is_collection;
     bool is_dynamic;
     bool is_partial;

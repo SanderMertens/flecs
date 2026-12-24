@@ -174,50 +174,16 @@ static void flecs_irc_compile_initializer(
     ecs_expr_initializer_t *node,
     int32_t dst);
 
-static void flecs_irc_compile_dynamic_initializer(
+static void flecs_irc_compile_vector_elems(
     ecs_script_ir_compiler_t *c,
-    ecs_expr_initializer_t *node,
-    int32_t dst)
+    const ecs_expr_initializer_t *node,
+    int32_t dst,
+    int32_t vec,
+    int32_t count)
 {
-    ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
-    int32_t i, count = ecs_vec_count(&node->elements);
-
-    flecs_irc_emit(c, EcsIrDynPush, dst, 0, 0, node);
-
-    for (i = 0; i < count; i ++) {
-        ecs_expr_initializer_element_t *elem = &elems[i];
-        if (i) {
-            flecs_irc_emit(c, EcsIrDynNext, dst, 0, 0, node);
-        }
-
-        if (elem->key) {
-            int32_t key = flecs_irc_compile_tmp(c, elem->key);
-            flecs_irc_emit(c, EcsIrDynKey, key, 0, 0, node);
-        } else if (elem->member) {
-            int32_t op = flecs_irc_emit(c, EcsIrDynMember, 0, 0, 0, node);
-            flecs_irc_op(c, op)->imm.str = elem->member;
-        }
-
-        if (elem->value->kind == EcsExprInitializer) {
-            flecs_irc_compile_dynamic_initializer(
-                c, (ecs_expr_initializer_t*)elem->value, dst);
-            continue;
-        }
-
-        ecs_expr_swizzle_t *swizzle = flecs_expr_expand_swizzle_get(
-            elem->value);
-        if (swizzle) {
-            int32_t left = flecs_irc_compile_tmp(c, swizzle->left);
-            int32_t op = flecs_irc_emit(c, EcsIrDynSwizzle, left, 0, 0, node);
-            flecs_irc_op(c, op)->imm.ptr = swizzle;
-            continue;
-        }
-
-        int32_t value = flecs_irc_compile_tmp(c, elem->value);
-        flecs_irc_emit(c, EcsIrDynSet, value, 0, 0, node);
+    if (node->elem_ti) {
+        flecs_irc_emit(c, EcsIrVectorElems, dst, vec, count, node);
     }
-
-    flecs_irc_emit(c, EcsIrDynPop, dst, 0, 0, node);
 }
 
 static void flecs_irc_compile_static_initializer(
@@ -226,7 +192,10 @@ static void flecs_irc_compile_static_initializer(
     int32_t dst)
 {
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
-    int32_t i, count = ecs_vec_count(&node->elements);
+    int32_t i, count = ecs_vec_count(&node->elements), vec = dst;
+    if (node->elem_ti) {
+        dst = flecs_irc_reg(c);
+    }
 
     for (i = 0; i < count; i ++) {
         ecs_expr_initializer_element_t *elem = &elems[i];
@@ -234,6 +203,7 @@ static void flecs_irc_compile_static_initializer(
         int32_t offset = flecs_uto(int32_t, elem->offset);
 
         if (elem->value->kind == EcsExprInitializer) {
+            flecs_irc_compile_vector_elems(c, node, dst, vec, i + 1);
             ecs_expr_initializer_t *inner =
                 (ecs_expr_initializer_t*)elem->value;
             if (inner->is_dynamic) {
@@ -258,6 +228,7 @@ static void flecs_irc_compile_static_initializer(
         }
 
         if (elem->value->kind == EcsExprValue) {
+            flecs_irc_compile_vector_elems(c, node, dst, vec, i + 1);
             ecs_expr_value_node_t *value = (ecs_expr_value_node_t*)elem->value;
             int32_t op = flecs_irc_emit(
                 c, EcsIrInitConst, dst, offset, 0, elem->value);
@@ -266,9 +237,14 @@ static void flecs_irc_compile_static_initializer(
         }
 
         int32_t value = flecs_irc_compile_tmp(c, elem->value);
+        flecs_irc_compile_vector_elems(c, node, dst, vec, i + 1);
         int32_t op = flecs_irc_emit(c,
             EcsIrInitAssign, dst, offset, value, elem->value);
         flecs_irc_op(c, op)->imm.ptr = node;
+    }
+
+    if (node->elem_ti) {
+        flecs_irc_emit(c, EcsIrVectorEnd, vec, 0, 0, node);
     }
 }
 
@@ -277,14 +253,12 @@ static void flecs_irc_compile_initializer(
     ecs_expr_initializer_t *node,
     int32_t dst)
 {
-    if (!node->is_dynamic) {
+    if (!node->is_dynamic || node->elem_ti) {
         flecs_irc_compile_static_initializer(c, node, dst);
-        return;
+    } else {
+        int32_t op = flecs_irc_emit(c, EcsIrEval, dst, 0, 0, node);
+        flecs_irc_op(c, op)->flags = EcsIrInPlace;
     }
-
-    flecs_irc_emit(c, EcsIrDynBegin, dst, 0, 0, node);
-    flecs_irc_compile_dynamic_initializer(c, node, dst);
-    flecs_irc_emit(c, EcsIrDynEnd, dst, 0, 0, node);
 }
 
 static void flecs_irc_compile_interpolated_string(

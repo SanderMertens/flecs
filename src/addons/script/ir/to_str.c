@@ -78,15 +78,8 @@ static const struct {
     [EcsIrInitConst] = {"InitConst", {"dst", "offset"}},
     [EcsIrInitAssign] = {"InitAssign", {"dst", "offset", "src"}},
     [EcsIrInitSwizzle] = {"InitSwizzle", {"dst", "offset", "src"}},
-    [EcsIrDynBegin] = {"DynBegin", {"dst"}},
-    [EcsIrDynPush] = {"DynPush", {"dst"}},
-    [EcsIrDynPop] = {"DynPop", {"dst"}},
-    [EcsIrDynNext] = {"DynNext", {"dst"}},
-    [EcsIrDynMember] = {"DynMember", {NULL}},
-    [EcsIrDynKey] = {"DynKey", {"key"}},
-    [EcsIrDynSet] = {"DynSet", {"value"}},
-    [EcsIrDynSwizzle] = {"DynSwizzle", {"value"}},
-    [EcsIrDynEnd] = {"DynEnd", {"dst"}},
+    [EcsIrVectorElems] = {"VectorElems", {"elems", "dst", "count"}},
+    [EcsIrVectorEnd] = {"VectorEnd", {"dst"}},
     [EcsIrStrBegin] = {"StrBegin", {NULL}},
     [EcsIrStrFrag] = {"StrFrag", {NULL}},
     [EcsIrStrValue] = {"StrValue", {"value"}},
@@ -185,7 +178,6 @@ static void flecs_irs_payload_to_buf(
         break;
     }
     case EcsIrLookup:
-    case EcsIrDynMember:
     case EcsIrStrFrag:
         ecs_strbuf_append(buf, " text=\"%s\"", op->imm.str);
         break;
