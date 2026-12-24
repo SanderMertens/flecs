@@ -272,6 +272,13 @@ static void flecs_query_cache_on_rematch_event(
         return;
     }
 
+    if ((it->table->flags & EcsTableNotQueryable) ||
+        !flecs_table_bloom_filter_test(
+            it->table, impl->cache->query->bloom_filter))
+    {
+        return;
+    }
+
     if (it->table->flags & EcsTableHasParent) {
         const ecs_term_t *term = &o->query->terms[it->term_index];
         if (term->trav == EcsChildOf) {
@@ -392,8 +399,8 @@ static int flecs_query_cache_rematch_observers_init(
     desc.events[0] = EcsOnAdd;
     desc.events[1] = EcsOnRemove;
     desc.flags_ = EcsObserverBypassQuery|EcsObserverIsUpNotify;
-    desc.query.flags = EcsQueryNested|EcsQueryMatchPrefab|
-        EcsQueryMatchDisabled|(cache->query->flags & EcsQueryDontKeepAlive);
+    desc.query.flags = EcsQueryNested|(cache->query->flags &
+        (EcsQueryMatchPrefab|EcsQueryMatchDisabled|EcsQueryDontKeepAlive));
 
     cache->rematch_observer = flecs_observer_init(world, entity, &desc);
     if (!cache->rematch_observer) {

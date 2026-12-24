@@ -269,21 +269,6 @@ static void flecs_query_rematch_table(
     /* Queries with trivial caches can't trigger rematching */
     ecs_assert(!flecs_query_cache_is_trivial(cache), ECS_INTERNAL_ERROR, NULL);
 
-    if ((table->flags & EcsTableNotQueryable) ||
-        !flecs_table_bloom_filter_test(table, cache->query->bloom_filter))
-    {
-        return;
-    }
-
-    ecs_flags32_t query_flags = cache->query->flags;
-    if (((table->flags & EcsTableIsPrefab) &&
-            !(query_flags & EcsQueryMatchPrefab)) ||
-        ((table->flags & EcsTableIsDisabled) &&
-            !(query_flags & EcsQueryMatchDisabled)))
-    {
-        return;
-    }
-
     ecs_iter_t it = flecs_query_iter(world, cache->query);
     ECS_BIT_SET(it.flags, EcsIterNoData);
 
