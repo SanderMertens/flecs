@@ -132181,8 +132181,13 @@ static bool flecs_script_dep_owner_key(
 {
     uint64_t key = entity ? 14695981039346656037ull : (uint32_t)entity_symbol;
     while (entity) {
-        if (!entity->name || entity->name_expr) {
+        if (entity->name_expr) {
             return false;
+        }
+
+        if (!entity->name) {
+            key = (key ^ (uintptr_t)entity) * 1099511628211ull;
+            break;
         }
 
         const char *name = entity->name;
@@ -132212,23 +132217,31 @@ static void flecs_script_dep_owner_append(
     *last = index;
 }
 
-static int32_t flecs_script_dep_owner_next(
-    const flecs_script_component_owner_t *owners,
-    int32_t count,
+static flecs_script_component_owner_t* flecs_script_dep_owner_next(
+    const flecs_script_dep_ctx_t *ctx,
+    const ecs_script_id_t *id,
     int32_t cur[2],
     bool scan_all)
 {
-    if (scan_all) {
-        return cur[0] < count ? cur[0] ++ : -1;
+    flecs_script_component_owner_t *owners = ecs_vec_first(
+        &ctx->component_owners);
+    int32_t count = ecs_vec_count(&ctx->component_owners);
+    while (cur[0] != -1 || cur[1] != -1) {
+        int32_t i = cur[0] == -1 || (cur[1] != -1 && cur[1] < cur[0]);
+        int32_t index = cur[i];
+        if (index == count) {
+            break;
+        }
+
+        cur[i] = scan_all ? index + 1 : owners[index].next;
+        if (flecs_script_dep_same_entity(&owners[index], ctx) &&
+            flecs_script_dep_ids_may_match(owners[index].id, id))
+        {
+            return &owners[index];
+        }
     }
 
-    int32_t i = cur[1] != -1 && (cur[0] == -1 || cur[1] < cur[0]);
-    int32_t result = cur[i];
-    if (result != -1) {
-        cur[i] = owners[result].next;
-    }
-
-    return result;
+    return NULL;
 }
 
 static bool flecs_script_dep_owner_iter_init(
@@ -132492,24 +132505,13 @@ static int flecs_script_dep_component_owner(
         return 0;
     }
 
-    flecs_script_component_owner_t *owners = ecs_vec_first(
-        &ctx->component_owners);
+    flecs_script_component_owner_t *owner;
     int32_t count = ecs_vec_count(&ctx->component_owners);
     uint64_t key = 0;
     int32_t cur[2];
     bool scan_all = flecs_script_dep_owner_iter_init(ctx, &key, cur);
 
-    int32_t i;
-    while ((i = flecs_script_dep_owner_next(
-        owners, count, cur, scan_all)) != -1)
-    {
-        flecs_script_component_owner_t *owner = &owners[i];
-        if (!flecs_script_dep_same_entity(owner, ctx) ||
-            !flecs_script_dep_ids_may_match(owner->id, id))
-        {
-            continue;
-        }
-
+    while ((owner = flecs_script_dep_owner_next(ctx, id, cur, scan_all))) {
         if (owner->scope == ctx->scope ||
             flecs_script_dep_component_already_owned(owner, ctx))
         {
@@ -132532,7 +132534,7 @@ static int flecs_script_dep_component_owner(
         return -1;
     }
 
-    flecs_script_component_owner_t *owner = ecs_vec_append_t(
+    owner = ecs_vec_append_t(
         NULL, &ctx->component_owners, flecs_script_component_owner_t);
     owner->entity = ctx->entity;
     owner->entity_symbol = ctx->entity_symbol;
@@ -132542,7 +132544,8 @@ static int flecs_script_dep_component_owner(
     owner->internal = flecs_script_dep_union(
         ctx, ctx->enclosing_internal, node->direct_internal);
     owner->next = -1;
-    owners = ecs_vec_first(&ctx->component_owners);
+    flecs_script_component_owner_t *owners = ecs_vec_first(
+        &ctx->component_owners);
     if (scan_all) {
         flecs_script_dep_owner_append(owners, &ctx->owner_fuzzy_first,
             &ctx->owner_fuzzy_last, count);
@@ -132566,25 +132569,15 @@ static void flecs_script_dep_component_partial(
         return;
     }
 
-    flecs_script_component_owner_t *owners = ecs_vec_first(
-        &ctx->component_owners);
-    int32_t count = ecs_vec_count(&ctx->component_owners);
+    flecs_script_component_owner_t *owner;
     uint64_t key = 0;
     int32_t cur[2];
     bool scan_all = flecs_script_dep_owner_iter_init(ctx, &key, cur);
 
-    int32_t i;
-    while ((i = flecs_script_dep_owner_next(
-        owners, count, cur, scan_all)) != -1)
-    {
-        flecs_script_component_owner_t *owner = &owners[i];
-        if (flecs_script_dep_same_entity(owner, ctx) &&
-            flecs_script_dep_ids_may_match(owner->id, id))
-        {
-            node->direct_input |= owner->input;
-            node->direct_internal = flecs_script_dep_union(
-                ctx, node->direct_internal, owner->internal);
-        }
+    while ((owner = flecs_script_dep_owner_next(ctx, id, cur, scan_all))) {
+        node->direct_input |= owner->input;
+        node->direct_internal = flecs_script_dep_union(
+            ctx, node->direct_internal, owner->internal);
     }
 }
 
