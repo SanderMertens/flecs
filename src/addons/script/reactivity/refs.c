@@ -400,7 +400,7 @@ void flecs_script_ref_enqueue(
     };
     uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
     ecs_map_val_t *index = ecs_map_get(&rt->pending_index, key);
-    if (index) {
+    if (index && (int32_t)index[0] < ecs_vec_count(&rt->pending)) {
         int32_t i = (int32_t)index[0];
         ecs_script_pending_t *cur = ecs_vec_get_t(
             &rt->pending, ecs_script_pending_t, i);
@@ -481,6 +481,12 @@ next:
         goto next;
     }
 
+    while (ecs_vec_count(&rt->pending) > from &&
+        !ecs_vec_last_t(&rt->pending, ecs_script_pending_t)->script)
+    {
+        ecs_vec_remove_last(&rt->pending);
+    }
+
     rt->pending_next = prev_next;
     rt->pending_start = prev_start;
     rt->template_depth = prev_depth;
@@ -490,31 +496,25 @@ void flecs_script_flush_pending(
     ecs_world_t *world)
 {
     ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_vec_count(&rt->pending) || (world->flags & EcsWorldReadonly)) {
+    if (!rt || !ecs_map_count(&rt->pending_index) ||
+        (world->flags & EcsWorldReadonly))
+    {
         return;
     }
 
-    if (rt->pending_active) {
-        if (rt->template_depth) {
-            flecs_script_pending_run(world, rt, rt->pending_start, true);
-        }
-
+    bool active = rt->pending_active;
+    if (active && !rt->template_depth) {
         return;
     }
 
+    bool instantiate_only = active || rt->update_depth;
     rt->pending_active = true;
-    if (rt->update_depth) {
-        flecs_script_pending_run(world, rt, 0, true);
-        rt->pending_active = false;
-        return;
+    flecs_script_pending_run(world, rt, rt->pending_start, instantiate_only);
+    rt->pending_active = active;
+    if (!instantiate_only) {
+        ecs_vec_clear(&rt->pending);
+        ecs_map_clear(&rt->pending_index);
     }
-    flecs_script_pending_run(world, rt, 0, false);
-
-    ecs_vec_clear(&rt->pending);
-    ecs_map_clear(&rt->pending_index);
-    rt->pending_next = 0;
-    rt->pending_start = 0;
-    rt->pending_active = false;
 }
 
 static void flecs_script_ref_ctx_free(
