@@ -462,7 +462,7 @@ void flecs_query_mark_fields_dirty(
 {
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 
@@ -532,7 +532,7 @@ void flecs_query_mark_fixed_fields_dirty(
     /* This function marks fields dirty for terms with fixed sources. */
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 

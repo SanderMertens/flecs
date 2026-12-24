@@ -2098,6 +2098,7 @@ struct ecs_query_cache_t {
     ecs_sort_table_action_t order_by_table_callback;
     ecs_vec_t table_slices;
     int32_t order_by_term;
+    uint64_t sorted_version;
 
     /* Table grouping */
     ecs_entity_t group_by;
@@ -4067,8 +4068,8 @@ struct ecs_world_t {
 
     int32_t non_fragmenting_child_count;
 
-    /* Set once any table has dirty state allocated for change detection */
-    bool has_dirty_state;
+    /* Number of changes to tables with dirty state for change detection */
+    uint64_t dirty_count;
 
     /* -- Mixins -- */
     ecs_observable_t observable;
@@ -43831,6 +43832,7 @@ static void flecs_table_mark_table_dirty(
 {
     if (table->dirty_state) {
         table->dirty_state[index] ++;
+        world->dirty_count ++;
     }
 
     if (!index) {
@@ -43882,7 +43884,7 @@ int32_t* flecs_table_get_dirty_state(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
     if (!table->dirty_state) {
         int32_t column_count = table->column_count;
-        world->has_dirty_state = true;
+        world->dirty_count ++;
         table->dirty_state = flecs_alloc_n(&world->allocator,
              int32_t, column_count + 1);
         ecs_assert(table->dirty_state != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -64974,13 +64976,11 @@ static bool flecs_pipeline_build(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq)
 {
+    flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
     if (pq->match_count == ecs_query_match_count(pq->query)) {
-        flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
-        if (pq->match_count == ecs_query_match_count(pq->query)) {
-            /* No need to rebuild the pipeline */
-            pq->query->eval_count ++;
-            return false;
-        }
+        /* No need to rebuild the pipeline */
+        pq->query->eval_count ++;
+        return false;
     }
 
     ecs_iter_t it = ecs_query_iter(world, pq->query);
@@ -82590,7 +82590,7 @@ void flecs_query_mark_fields_dirty(
 {
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 
@@ -82660,7 +82660,7 @@ void flecs_query_mark_fixed_fields_dirty(
     /* This function marks fields dirty for terms with fixed sources. */
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 
@@ -83724,12 +83724,14 @@ void flecs_query_cache_sort_tables(
 {
     ecs_query_cache_t *cache = impl->cache;
     ecs_order_by_action_t compare = cache->order_by_callback;
-    if (!compare) {
+    ecs_entity_t order_by = cache->order_by;
+    if (!compare || (!order_by && cache->sorted_version ==
+        world->dirty_count + flecs_ito(uint64_t, cache->match_count)))
+    {
         return;
     }
 
     ecs_sort_table_action_t sort = cache->order_by_table_callback;
-    ecs_entity_t order_by = cache->order_by;
     int32_t order_by_term = cache->order_by_term;
     ecs_component_record_t *cr = flecs_components_get(world, order_by);
 
@@ -83748,7 +83750,6 @@ void flecs_query_cache_sort_tables(
             bool dirty = false;
 
             if (flecs_query_check_table_monitor(impl, qm, 0)) {
-                tables_sorted = true;
                 dirty = true;
 
                 if (!ecs_table_count(table)) {
@@ -83767,7 +83768,6 @@ void flecs_query_cache_sort_tables(
                 }
             }
 
-            int32_t column = -1;
             if (order_by) {
                 int32_t order_by_field =
                     cache->query->terms[order_by_term].field_index;
@@ -83776,32 +83776,29 @@ void flecs_query_cache_sort_tables(
                 {
                     dirty = true;
                 }
-
-                if (dirty) {
-                    column = -1;
-
-                    const ecs_table_record_t *tr = flecs_component_get_table(
-                        cr, table);
-                    if (tr) {
-                        column = tr->column;
-                    }
-
-                    if (column == -1) {
-                        /* Component is shared, no sorting is needed */
-                        dirty = false;
-                        tables_sorted = true;
-                    }
-                }
             }
 
             if (!dirty) {
                 continue;
             }
 
+            tables_sorted = true;
+
+            int32_t column = -1;
+            if (order_by) {
+                const ecs_table_record_t *tr = flecs_component_get_table(
+                    cr, table);
+                if (!tr || tr->column == -1) {
+                    /* Component is shared, no sorting is needed */
+                    continue;
+                }
+
+                column = tr->column;
+            }
+
             /* Something has changed, sort the table. Prefers using 
             * flecs_query_cache_sort_table when available */
             flecs_query_cache_sort_table(world, table, column, compare, sort);
-            tables_sorted = true;
         }
     }
 
@@ -83809,6 +83806,9 @@ void flecs_query_cache_sort_tables(
         flecs_query_cache_build_sorted_tables(cache);
         cache->match_count ++; /* Increase version if tables changed */
     }
+
+    cache->sorted_version =
+        world->dirty_count + flecs_ito(uint64_t, cache->match_count);
 }
 
 #endif
