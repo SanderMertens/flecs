@@ -309,7 +309,7 @@ int flecs_value_blit_u64(
     return 0;
 }
 
-int flecs_meta_value_type_str(
+void flecs_meta_value_type_str(
     const ecs_world_t *world,
     ecs_entity_t type,
     ecs_strbuf_t *str)
@@ -319,19 +319,9 @@ int flecs_meta_value_type_str(
     const char *symbol = ecs_get_symbol(world, type);
     if (symbol) {
         ecs_strbuf_appendstr(str, symbol);
-        return 0;
+    } else {
+        ecs_get_path_w_sep_buf(world, 0, type, ".", NULL, str, false);
     }
-
-    char *path = ecs_get_path(world, type);
-    if (!path) {
-        ecs_err("cannot serialize value type without name");
-        return -1;
-    }
-
-    ecs_strbuf_appendstr(str, path);
-    ecs_os_free(path);
-
-    return 0;
 }
 
 int flecs_meta_ser_enum(
