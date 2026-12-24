@@ -1884,3 +1884,35 @@ void Monitor_or_chain_first_clear(void) {
 
     ecs_fini(world);
 }
+
+static int32_t new_entity_in_monitor_invoked = 0;
+
+static void NewEntityInMonitor(ecs_iter_t *it) {
+    if (!new_entity_in_monitor_invoked ++) {
+        ecs_new_w_id(it->stage, *(ecs_id_t*)it->ctx);
+    }
+}
+
+void Monitor_new_entity_on_stage_in_monitor_w_not_term(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo, .oper = EcsNot }},
+        .events = { EcsMonitor },
+        .callback = NewEntityInMonitor,
+        .ctx = &Bar
+    });
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    test_int(ecs_count(world, Bar), 0);
+
+    ecs_remove(world, e, Foo);
+    test_int(ecs_count(world, Bar), 1);
+
+    ecs_fini(world);
+}
