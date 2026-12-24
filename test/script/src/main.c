@@ -950,6 +950,8 @@ void Eval_export_const_named_as_builtin_any_entity(void);
 void Eval_vector_named_as_builtin_variable_entity(void);
 void Eval_target_kind_trait(void);
 void Eval_instantiate_prefab_w_symmetric_child(void);
+void Eval_opaque_array_element(void);
+void Eval_opaque_vector_element(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9290,6 +9292,14 @@ bake_test_case Eval_testcases[] = {
     {
         "instantiate_prefab_w_symmetric_child",
         Eval_instantiate_prefab_w_symmetric_child
+    },
+    {
+        "opaque_array_element",
+        Eval_opaque_array_element
+    },
+    {
+        "opaque_vector_element",
+        Eval_opaque_vector_element
     }
 };
 
@@ -27443,7 +27453,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        940,
+        942,
         Eval_testcases,
         1,
         Eval_params
