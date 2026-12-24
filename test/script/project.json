@@ -1762,6 +1762,7 @@
                 "error_return_out_of_range_int",
                 "error_assign_out_of_range_int",
                 "call_result_component_assigned_in_function",
+                "call_result_nested_struct_assigned_in_function",
                 "error_for_range_out_of_i32_range"
             ]
         }, {

@@ -4066,6 +4066,48 @@ void Function_call_result_component_assigned_in_function(void) {
     ecs_fini(world);
 }
 
+void Function_call_result_nested_struct_assigned_in_function(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Point(x: i32, y: i32)"
+    LINE "struct Points(v: vector(Point))"
+    LINE "e { Points: {[{7, 8}]} }"
+    LINE "fn change() -> i32 {"
+    LINE "  e[Points].v = [{10, 11}, {12, 13}, {14, 15}, {16, 17}]"
+    LINE "  1"
+    LINE "}"
+    LINE "fn make() -> Points { {[{3, change()}]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t points = ecs_lookup(world, "Points");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t make = ecs_lookup(world, "make");
+    test_assert(points != 0);
+    test_assert(e != 0);
+    test_assert(make != 0);
+
+    ecs_value_t result = {
+        .type = points,
+        .ptr = ecs_get_mut_id(world, e, points)
+    };
+    test_assert(result.ptr != NULL);
+    test_int(ecs_function_call(world, make, 0, NULL, &result), 0);
+
+    typedef struct { int32_t x, y; } Point;
+
+    const ecs_vec_t *v = ecs_get_id(world, e, points);
+    test_assert(v != NULL);
+    test_int(ecs_vec_count(v), 1);
+    test_int(ecs_vec_get_t(v, Point, 0)->x, 3);
+    test_int(ecs_vec_get_t(v, Point, 0)->y, 1);
+
+    ecs_fini(world);
+}
+
 void Function_error_for_range_out_of_i32_range(void) {
     test_quarantine("24 Dec 2026");
 

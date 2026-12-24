@@ -1725,6 +1725,7 @@ void Function_fn_param_type_not_a_type(void);
 void Function_error_return_out_of_range_int(void);
 void Function_error_assign_out_of_range_int(void);
 void Function_call_result_component_assigned_in_function(void);
+void Function_call_result_nested_struct_assigned_in_function(void);
 void Function_error_for_range_out_of_i32_range(void);
 
 // Testsuite 'Template'
@@ -12365,6 +12366,10 @@ bake_test_case Function_testcases[] = {
     {
         "call_result_component_assigned_in_function",
         Function_call_result_component_assigned_in_function
+    },
+    {
+        "call_result_nested_struct_assigned_in_function",
+        Function_call_result_nested_struct_assigned_in_function
     },
     {
         "error_for_range_out_of_i32_range",
@@ -27642,7 +27647,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        149,
+        150,
         Function_testcases,
         1,
         Function_params
