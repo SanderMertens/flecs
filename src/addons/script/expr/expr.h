@@ -34,6 +34,9 @@ bool flecs_value_array_count_mismatch(
     int32_t *src_count,
     int32_t *dst_count);
 
+flecs_value_binary_t flecs_value_binary_handler(
+    ecs_entity_t type);
+
 int flecs_value_binary(
     const ecs_script_t *script,
     const ecs_expr_node_t *node,

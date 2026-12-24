@@ -546,6 +546,34 @@ FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_NONE)
 #undef FLECS_VALUE_NONE
 #undef FLECS_VALUE_COMPARE
 
+flecs_value_binary_t flecs_value_binary_handler(
+    ecs_entity_t type)
+{
+#define FLECS_VALUE_DISPATCH(T)\
+    if (type == ecs_id(T)) {\
+        return flecs_value_binary_##T;\
+    }
+    FLECS_VALUE_DISPATCH(ecs_i8_t)
+    FLECS_VALUE_DISPATCH(ecs_i16_t)
+    FLECS_VALUE_DISPATCH(ecs_i32_t)
+    FLECS_VALUE_DISPATCH(ecs_i64_t)
+    FLECS_VALUE_DISPATCH(ecs_u8_t)
+    FLECS_VALUE_DISPATCH(ecs_u16_t)
+    FLECS_VALUE_DISPATCH(ecs_u32_t)
+    FLECS_VALUE_DISPATCH(ecs_u64_t)
+    FLECS_VALUE_DISPATCH(ecs_iptr_t)
+    FLECS_VALUE_DISPATCH(ecs_uptr_t)
+    FLECS_VALUE_DISPATCH(ecs_f32_t)
+    FLECS_VALUE_DISPATCH(ecs_f64_t)
+    FLECS_VALUE_DISPATCH(ecs_char_t)
+    FLECS_VALUE_DISPATCH(ecs_bool_t)
+    FLECS_VALUE_DISPATCH(ecs_entity_t)
+    FLECS_VALUE_DISPATCH(ecs_id_t)
+    FLECS_VALUE_DISPATCH(ecs_byte_t)
+#undef FLECS_VALUE_DISPATCH
+    ecs_abort(ECS_INTERNAL_ERROR, "invalid binary operand type");
+}
+
 int flecs_value_binary(
     const ecs_script_t *script,
     const ecs_expr_node_t *node,
@@ -579,29 +607,9 @@ int flecs_value_binary(
     {
         ecs_assert(out->type == right->type, ECS_INTERNAL_ERROR, NULL);
     }
-#define FLECS_VALUE_DISPATCH(T)\
-    if (right->type == ecs_id(T)) {\
-        return flecs_value_binary_##T(left->ptr, right->ptr, out->ptr, operator);\
-    }
-    FLECS_VALUE_DISPATCH(ecs_i8_t)
-    FLECS_VALUE_DISPATCH(ecs_i16_t)
-    FLECS_VALUE_DISPATCH(ecs_i32_t)
-    FLECS_VALUE_DISPATCH(ecs_i64_t)
-    FLECS_VALUE_DISPATCH(ecs_u8_t)
-    FLECS_VALUE_DISPATCH(ecs_u16_t)
-    FLECS_VALUE_DISPATCH(ecs_u32_t)
-    FLECS_VALUE_DISPATCH(ecs_u64_t)
-    FLECS_VALUE_DISPATCH(ecs_iptr_t)
-    FLECS_VALUE_DISPATCH(ecs_uptr_t)
-    FLECS_VALUE_DISPATCH(ecs_f32_t)
-    FLECS_VALUE_DISPATCH(ecs_f64_t)
-    FLECS_VALUE_DISPATCH(ecs_char_t)
-    FLECS_VALUE_DISPATCH(ecs_bool_t)
-    FLECS_VALUE_DISPATCH(ecs_entity_t)
-    FLECS_VALUE_DISPATCH(ecs_id_t)
-    FLECS_VALUE_DISPATCH(ecs_byte_t)
-#undef FLECS_VALUE_DISPATCH
-    ecs_abort(ECS_INTERNAL_ERROR, "invalid binary operand type");
+
+    return flecs_value_binary_handler(right->type)(
+        left->ptr, right->ptr, out->ptr, operator);
 }
 
 bool flecs_string_is_interpolated(

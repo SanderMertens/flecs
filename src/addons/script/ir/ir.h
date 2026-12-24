@@ -63,16 +63,7 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrHas,
     EcsIrUnary,
     EcsIrBinary,
-    EcsIrBinaryI8,
-    EcsIrBinaryI16,
-    EcsIrBinaryI32,
-    EcsIrBinaryI64,
-    EcsIrBinaryU8,
-    EcsIrBinaryU16,
-    EcsIrBinaryU32,
-    EcsIrBinaryU64,
-    EcsIrBinaryF32,
-    EcsIrBinaryF64,
+    EcsIrBinaryNumber,
     EcsIrJumpIfFalse,
     EcsIrJumpIfTrue,
     EcsIrCast,
@@ -127,7 +118,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrElementVector   (1u << 1)
 #define EcsIrEndsExpr        (1u << 0)
 #define EcsIrVisitorStatic   (1u << 0)
-#define EcsIrBinaryInPlace   (1u << 15)
 
 typedef enum ecs_script_ir_profile_stat_t {
     EcsIrProfileRun,
@@ -160,6 +150,7 @@ typedef struct ecs_script_ir_op_t {
         void *ptr;
         const char *str;
         flecs_expr_cast_t cast;
+        flecs_value_binary_t binary;
     } imm;
     const void *node;
 } ecs_script_ir_op_t;

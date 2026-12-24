@@ -1368,56 +1368,21 @@ static int flecs_ir_binary(
 {
     const ecs_expr_binary_t *node = op->node;
     ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-    ecs_script_ir_reg_t *left = flecs_ir_reg(vm, op->b);
-    ecs_script_ir_reg_t *right = flecs_ir_reg(vm, op->c);
-    ecs_token_kind_t operator =
-        (ecs_token_kind_t)(op->flags & ~EcsIrBinaryInPlace);
-    void *out;
-    if (op->flags & EcsIrBinaryInPlace) {
-        out = dst->value.ptr;
-        dst->value.type = node->node.type;
-        dst->ti = node->node.type_info;
-    } else if (node->concat) {
-        out = flecs_ir_reg_alloc(vm, dst, node->node.type_info);
-    } else {
-        out = flecs_ir_reg_alloc_raw(vm, dst, node->node.type_info);
-    }
-
+    void *out = node->concat ? flecs_ir_reg_out(vm, op, dst)
+        : flecs_ir_reg_out_raw(vm, op, dst);
     return flecs_expr_binary_eval(&vm->v.base.script->pub, node,
-        &left->value, &right->value, out, operator);
+        &flecs_ir_reg(vm, op->b)->value, &flecs_ir_reg(vm, op->c)->value,
+        out, node->operator);
 }
 
-static int flecs_ir_binary_typed(
+static int flecs_ir_binary_number(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_op_t *op)
 {
     const ecs_expr_binary_t *node = op->node;
-    ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-    ecs_token_kind_t operator =
-        (ecs_token_kind_t)(op->flags & ~EcsIrBinaryInPlace);
-    void *out;
-    if (op->flags & EcsIrBinaryInPlace) {
-        out = dst->value.ptr;
-        dst->value.type = node->node.type;
-        dst->ti = node->node.type_info;
-    } else {
-        int32_t top = (vm->scratch.top + 7) & ~7;
-        if (top + 8 <= vm->scratch.size) {
-            out = vm->scratch.data + top;
-            vm->scratch.top = top + 8;
-            dst->value.ptr = out;
-            dst->value.type = node->node.type;
-            dst->ti = node->node.type_info;
-            dst->storage = out;
-            dst->owned = true;
-        } else {
-            out = flecs_ir_reg_alloc_raw(vm, dst, node->node.type_info);
-        }
-    }
-    ecs_value_t out_value = { .type = node->node.type, .ptr = out };
-    return flecs_value_binary(&vm->v.base.script->pub, &node->node,
-        &flecs_ir_reg(vm, op->b)->value, &flecs_ir_reg(vm, op->c)->value,
-        &out_value, operator);
+    void *out = flecs_ir_reg_out_raw(vm, op, flecs_ir_reg(vm, op->a));
+    return op->imm.binary(flecs_ir_reg(vm, op->b)->value.ptr,
+        flecs_ir_reg(vm, op->c)->value.ptr, out, node->operator);
 }
 
 static int flecs_ir_cast_number(
@@ -2382,17 +2347,8 @@ static flecs_script_run_status_t flecs_ir_exec(
         case EcsIrBinary:
             res = flecs_ir_binary(vm, op);
             break;
-        case EcsIrBinaryI8:
-        case EcsIrBinaryI16:
-        case EcsIrBinaryI32:
-        case EcsIrBinaryI64:
-        case EcsIrBinaryU8:
-        case EcsIrBinaryU16:
-        case EcsIrBinaryU32:
-        case EcsIrBinaryU64:
-        case EcsIrBinaryF32:
-        case EcsIrBinaryF64:
-            res = flecs_ir_binary_typed(vm, op);
+        case EcsIrBinaryNumber:
+            res = flecs_ir_binary_number(vm, op);
             break;
         case EcsIrJumpIfFalse:
         case EcsIrJumpIfTrue: {
