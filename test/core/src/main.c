@@ -314,6 +314,7 @@ void Iter_set_var_to_wildcard_matches_all_values(void);
 void Iter_page_iter_w_limit_no_this(void);
 void Iter_page_iter_w_offset_no_this(void);
 void Iter_page_iter_0_0_w_empty_table(void);
+void Iter_page_iter_w_offset_in_result_w_table_offset(void);
 
 // Testsuite 'ComponentInheritance'
 void ComponentInheritance_has_2_lvl(void);
@@ -5313,6 +5314,10 @@ bake_test_case Iter_testcases[] = {
     {
         "page_iter_0_0_w_empty_table",
         Iter_page_iter_0_0_w_empty_table
+    },
+    {
+        "page_iter_w_offset_in_result_w_table_offset",
+        Iter_page_iter_w_offset_in_result_w_table_offset
     }
 };
 
@@ -20235,7 +20240,7 @@ static bake_test_suite suites[] = {
         "Iter",
         NULL,
         NULL,
-        67,
+        68,
         Iter_testcases
     },
     {
