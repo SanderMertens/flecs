@@ -3855,6 +3855,7 @@ void Commands_shrink_releases_command_stack(void);
 void Commands_shrink_releases_command_entries(void);
 void Commands_bulk_new_on_stage_delete_entity_before_merge(void);
 void Commands_add_child_to_deleted_parent_w_id_recycled_during_merge(void);
+void Commands_new_w_parent_named_w_on_add_observer_that_deletes_child(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -19233,6 +19234,10 @@ bake_test_case Commands_testcases[] = {
     {
         "add_child_to_deleted_parent_w_id_recycled_during_merge",
         Commands_add_child_to_deleted_parent_w_id_recycled_during_merge
+    },
+    {
+        "new_w_parent_named_w_on_add_observer_that_deletes_child",
+        Commands_new_w_parent_named_w_on_add_observer_that_deletes_child
     }
 };
 
@@ -20441,7 +20446,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        232,
+        233,
         Commands_testcases
     },
     {
