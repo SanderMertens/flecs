@@ -116339,7 +116339,7 @@ static int flecs_expr_interpolated_string_visit_type(
 
     const char *code = script->code, *src = node->node.pos;
     ecs_size_t len = ecs_os_strlen(node->value);
-    if (!code || !src || src < code || src >= &code[ecs_os_strlen(code)] ||
+    if (!code || src < code || src >= &code[impl->token_buffer_size / 2] ||
         ecs_os_strncmp(src + 1, node->value, len))
     {
         code = node->value;
