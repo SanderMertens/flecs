@@ -1402,7 +1402,8 @@
                 "serialize_w_pretty",
                 "serialize_parent_error_no_leak",
                 "serialize_sparse_derived_component",
-                "serialize_sparse_derived_component_up"
+                "serialize_sparse_derived_component_up",
+                "serialize_in_observer_after_observer_w_inout_none"
             ]
         }, {
             "id": "SerializeIterToRowJson",
