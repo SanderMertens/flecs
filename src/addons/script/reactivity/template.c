@@ -1072,7 +1072,7 @@ static int flecs_script_template_instantiate_body(
         } else {
 #ifdef FLECS_SCRIPT_ASYNC
             flecs_script_async_blocks_restart(
-                root, run_input & template->async_input);
+                world, root, run_input & template->async_input);
 #endif
         }
     }
