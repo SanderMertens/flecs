@@ -17392,3 +17392,41 @@ void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_add_new_table_after_delete_wildcard_event_observer(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsWildcard },
+        .callback = Observer
+    });
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    test_assert(e1 != 0);
+    test_int(ctx.invoked, 1);
+
+    ecs_delete(world, o);
+
+    ecs_entity_t e2 = ecs_new_w(world, Bar);
+    ecs_add(world, e2, Foo);
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
+    test_uint(ctx.e[0], e1);
+    test_uint(ctx.e[1], e2);
+
+    ecs_fini(world);
+}
