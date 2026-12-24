@@ -9821,3 +9821,25 @@ void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_add_pair(world, rel, EcsOnDeleteTarget, EcsDelete);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, e1, NULL);
+    ecs_add_pair(world, e1, rel, child);
+    ecs_add_pair(world, e2, rel, child);
+
+    ecs_delete_with(world, ecs_pair(rel, EcsWildcard));
+    test_assert(!ecs_is_alive(world, e1));
+    test_assert(!ecs_is_alive(world, e2));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}
