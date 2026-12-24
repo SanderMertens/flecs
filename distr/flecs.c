@@ -39848,15 +39848,12 @@ void flecs_component_init_sparse(
     ecs_component_record_t *cr)
 {
     if (!ecs_id_is_wildcard(cr->id)) {
-        if (!cr->sparse) {
-            if (cr->flags & EcsIdSparse) {
-                cr->sparse = flecs_walloc_t(world, ecs_sparse_t);
-                if (cr->type_info) {
-                    flecs_sparse_init(cr->sparse, NULL, NULL, cr->type_info->size);
-                } else {
-                    flecs_sparse_init(cr->sparse, NULL, NULL, 0);
-                }
-            }
+        if (!cr->sparse && (cr->flags & EcsIdSparse)) {
+            bool is_pair = ECS_IS_PAIR(cr->id);
+            cr->sparse = flecs_walloc_t(world, ecs_sparse_t);
+            flecs_sparse_init(cr->sparse, is_pair ? &world->allocator : NULL,
+                is_pair ? &world->allocators.sparse_chunk : NULL,
+                cr->type_info ? cr->type_info->size : 0);
         }
 
         if (cr->id < FLECS_HI_COMPONENT_ID) {
