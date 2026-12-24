@@ -2683,6 +2683,7 @@ void Observer_on_remove_optional(void);
 void Observer_on_add_multi_optional(void);
 void Observer_on_remove_multi_optional(void);
 void Observer_on_add_multi_only_optional(void);
+void Observer_on_add_only_optional_w_other_component(void);
 void Observer_on_remove_multi_only_optional(void);
 void Observer_on_add_multi_observers_w_prefab_instance(void);
 void Observer_on_add_overlapping_multi_observers_w_prefab_instance(void);
@@ -14636,6 +14637,10 @@ bake_test_case Observer_testcases[] = {
         Observer_on_add_multi_only_optional
     },
     {
+        "on_add_only_optional_w_other_component",
+        Observer_on_add_only_optional_w_other_component
+    },
+    {
         "on_remove_multi_only_optional",
         Observer_on_remove_multi_only_optional
     },
@@ -20454,7 +20459,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        467,
+        468,
         Observer_testcases
     },
     {
