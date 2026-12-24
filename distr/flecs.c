@@ -44567,10 +44567,6 @@ static void flecs_table_swap(
     flecs_table_swap_bitset_columns(table, row_1, row_2);
 
     ecs_column_t *columns = table->data.columns;
-    if (!columns) {
-        flecs_table_check_sanity(table);
-        return;
-    }
 
     /* Find the maximum size of column elements
      * and allocate a temporary buffer for swapping */
@@ -44584,20 +44580,19 @@ static void flecs_table_swap(
     /* Swap columns */
     ECS_TABLE_LOCK(world, table);
     for (i = 0; i < column_count; i ++) {
-        int32_t size = columns[i].ti->size;
-        ecs_column_t *column = &columns[i];
-        void *ptr = column->data;
-        const ecs_type_info_t *ti = column->ti;
+        void *ptr = columns[i].data;
+        const ecs_type_info_t *ti = columns[i].ti;
         ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+        ecs_size_t size = ti->size;
 
         void *el_1 = ECS_ELEM(ptr, size, row_1);
         void *el_2 = ECS_ELEM(ptr, size, row_2);
 
         bool move_hook = ti->hooks.move != NULL;
         if (!move_hook) {
-            ecs_os_memcpy(tmp, el_1, size);
-            ecs_os_memcpy(el_1, el_2, size);
-            ecs_os_memcpy(el_2, tmp, size);
+            flecs_table_copy_elem(tmp, el_1, size);
+            flecs_table_copy_elem(el_1, el_2, size);
+            flecs_table_copy_elem(el_2, tmp, size);
         } else {
             ecs_assert(ti->hooks.move_ctor != NULL, ECS_INTERNAL_ERROR, NULL);
             ecs_assert(ti->hooks.move_dtor != NULL, ECS_INTERNAL_ERROR, NULL);
