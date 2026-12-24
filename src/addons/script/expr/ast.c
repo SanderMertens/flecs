@@ -641,6 +641,18 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     return result;
 }
 
+ecs_expr_node_t* flecs_expr_fragment_expr(
+    const ecs_expr_fragment_t *fragment)
+{
+    ecs_expr_node_t *expr = fragment->expr;
+    if (!fragment->format.is_present && expr->kind == EcsExprCast) {
+        ecs_expr_node_t *src = ((ecs_expr_cast_t*)expr)->expr;
+        return flecs_expr_is_type_number(src->type) ? src : expr;
+    }
+
+    return expr;
+}
+
 int flecs_expr_visit_children(
     ecs_expr_node_t *node,
     flecs_expr_visit_action_t action,

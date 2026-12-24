@@ -50301,6 +50301,9 @@ typedef struct ecs_expr_iterate_t {
     int8_t elem_var;
 } ecs_expr_iterate_t;
 
+ecs_expr_node_t* flecs_expr_fragment_expr(
+    const ecs_expr_fragment_t *fragment);
+
 ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_script_t *script,
     ecs_expr_node_t *expr,
@@ -50504,6 +50507,11 @@ int flecs_expr_visit_refs(
 
 #endif
 
+int flecs_expr_value_to_buf(
+    const ecs_world_t *world,
+    const ecs_value_t *value,
+    ecs_strbuf_t *buf);
+
 int flecs_value_copy_to(
     ecs_world_t *world,
     ecs_value_t *dst,
@@ -50654,8 +50662,7 @@ typedef enum flecs_expr_num_class_t {
     EcsExprNumNone,
     EcsExprNumSigned,
     EcsExprNumUnsigned,
-    EcsExprNumFloat,
-    EcsExprNumChar
+    EcsExprNumFloat
 } flecs_expr_num_class_t;
 
 flecs_expr_num_class_t flecs_expr_num_class(
@@ -52394,7 +52401,6 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrStrBegin,
     EcsIrStrFrag,
     EcsIrStrValue,
-    EcsIrStrCast,
     EcsIrStrFormat,
     EcsIrStrEnd,
     EcsIrMatchCmp,
@@ -109319,6 +109325,18 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     return result;
 }
 
+ecs_expr_node_t* flecs_expr_fragment_expr(
+    const ecs_expr_fragment_t *fragment)
+{
+    ecs_expr_node_t *expr = fragment->expr;
+    if (!fragment->format.is_present && expr->kind == EcsExprCast) {
+        ecs_expr_node_t *src = ((ecs_expr_cast_t*)expr)->expr;
+        return flecs_expr_is_type_number(src->type) ? src : expr;
+    }
+
+    return expr;
+}
+
 int flecs_expr_visit_children(
     ecs_expr_node_t *node,
     flecs_expr_visit_action_t action,
@@ -111280,6 +111298,44 @@ flecs_expr_cast_t flecs_expr_cast_handler(
 #undef FLECS_EXPR_CAST_ENTRY
 #undef FLECS_EXPR_CAST_TARGETS
 
+int flecs_expr_value_to_buf(
+    const ecs_world_t *world,
+    const ecs_value_t *value,
+    ecs_strbuf_t *buf)
+{
+    ecs_entity_t type = value->type;
+    const void *ptr = value->ptr;
+    if (type == ecs_id(ecs_string_t)) {
+        const char *str = *(char* const*)ptr;
+        ecs_strbuf_appendstr(buf, str ? str : "");
+        return 0;
+    }
+
+    int32_t size;
+    switch(flecs_expr_num_class(type, &size)) {
+    case EcsExprNumSigned:
+        ecs_strbuf_appendint(buf,
+            size == 1 ? *(const int8_t*)ptr :
+            size == 2 ? *(const int16_t*)ptr :
+            size == 4 ? *(const int32_t*)ptr : *(const int64_t*)ptr);
+        return 0;
+    case EcsExprNumUnsigned:
+        ecs_strbuf_append(buf, "%" PRIu64,
+            size == 1 ? *(const uint8_t*)ptr :
+            size == 2 ? *(const uint16_t*)ptr :
+            size == 4 ? *(const uint32_t*)ptr : *(const uint64_t*)ptr);
+        return 0;
+    case EcsExprNumFloat:
+        flecs_strbuf_ftoa(buf, size == 4 ? (double)*(const float*)ptr :
+            *(const double*)ptr, size == 4, 0);
+        return 0;
+    case EcsExprNumNone:
+        break;
+    }
+
+    return ecs_ptr_to_expr_buf(world, type, ptr, buf);
+}
+
 bool flecs_expr_is_type_collection(
     const ecs_world_t *world,
     ecs_entity_t type)
@@ -112356,17 +112412,7 @@ static int flecs_expr_interpolated_fragment_eval(
             format, width, precision, buf);
     }
 
-    if (val->value.type != ecs_id(ecs_string_t)) {
-        return ecs_ptr_to_expr_buf(
-            ctx->world, val->value.type, val->value.ptr, buf);
-    }
-
-    const char *str = *(char**)val->value.ptr;
-    if (str) {
-        ecs_strbuf_appendstr(buf, str);
-    }
-
-    return 0;
+    return flecs_expr_value_to_buf(ctx->world, &val->value, buf);
 }
 
 static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
@@ -112391,7 +112437,8 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
             flecs_expr_stack_push(ctx->stack);
 
             int result = flecs_expr_interpolated_fragment_eval(
-                ctx, fragments[i].expr, &fragments[i].format, &buf);
+                ctx, flecs_expr_fragment_expr(&fragments[i]),
+                &fragments[i].format, &buf);
 
             flecs_expr_stack_pop(ctx->stack);
 
@@ -120519,30 +120566,8 @@ static void flecs_irc_compile_interpolated_string(
             continue;
         }
 
-        ecs_expr_node_t *expr = fragments[i].expr;
+        ecs_expr_node_t *expr = flecs_expr_fragment_expr(&fragments[i]);
         ecs_expr_format_t *format = &fragments[i].format;
-
-        if (!format->is_present && expr->kind == EcsExprCast &&
-            expr->type == ecs_id(ecs_string_t))
-        {
-            ecs_expr_node_t *inner = ((ecs_expr_cast_t*)expr)->expr;
-            int32_t size;
-            flecs_expr_num_class_t cls = inner->type == ecs_id(ecs_char_t)
-                ? EcsExprNumChar : flecs_expr_num_class(inner->type, &size);
-            if (cls) {
-                int32_t src = flecs_irc_compile_tmp(c, inner);
-                int32_t op = flecs_irc_emit(c, EcsIrStrCast, src, 0, 0, inner);
-                flecs_irc_op(c, op)->flags = (uint16_t)cls;
-                if (cls != EcsExprNumChar) {
-                    flecs_irc_op(c, op)->imm.cast = flecs_expr_cast_handler(
-                        inner->type, cls == EcsExprNumSigned ? ecs_id(ecs_i64_t)
-                            : cls == EcsExprNumUnsigned ? ecs_id(ecs_u64_t)
-                            : ecs_id(ecs_f64_t));
-                }
-
-                continue;
-            }
-        }
 
         int32_t value = flecs_irc_compile_tmp(c, expr);
         if (format->is_present) {
@@ -121764,7 +121789,6 @@ static const struct {
     [EcsIrStrBegin] = {"StrBegin", {NULL}},
     [EcsIrStrFrag] = {"StrFrag", {NULL}},
     [EcsIrStrValue] = {"StrValue", {"value"}},
-    [EcsIrStrCast] = {"StrCast", {"value"}},
     [EcsIrStrFormat] = {"StrFormat", {"value", "width", "precision"}},
     [EcsIrStrEnd] = {"StrEnd", {"dst"}},
     [EcsIrMatchCmp] = {"MatchCmp", {"value", "compare", "else"}},
@@ -124366,43 +124390,11 @@ static flecs_script_run_status_t flecs_ir_exec(
             ecs_strbuf_appendstr(
                 ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t), op->imm.str);
             break;
-        case EcsIrStrValue: {
-            ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
-            ecs_strbuf_t *buf = ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t);
-            if (reg->value.type != ecs_id(ecs_string_t)) {
-                res = ecs_ptr_to_expr_buf(
-                    v->world, reg->value.type, reg->value.ptr, buf);
-                break;
-            }
-
-            const char *str = *(char**)reg->value.ptr;
-            if (str) {
-                ecs_strbuf_appendstr(buf, str);
-            }
-
+        case EcsIrStrValue:
+            res = flecs_expr_value_to_buf(
+                v->world, &flecs_ir_reg(vm, op->a)->value,
+                ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t));
             break;
-        }
-        case EcsIrStrCast: {
-            const void *ptr = flecs_ir_reg(vm, op->a)->value.ptr;
-            ecs_strbuf_t *buf = ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t);
-            union { int64_t i; uint64_t u; double f; } value;
-            if (op->flags == EcsExprNumChar) {
-                ecs_strbuf_append(buf, "%c", *(const char*)ptr);
-                break;
-            }
-
-            op->imm.cast(&value, ptr);
-            if (op->flags == EcsExprNumSigned) {
-                ecs_strbuf_appendint(buf, value.i);
-            } else if (op->flags == EcsExprNumUnsigned) {
-                ecs_strbuf_append(buf, "%" PRIu64, value.u);
-            } else {
-                flecs_strbuf_ftoa(buf, value.f,
-                    flecs_ir_reg(vm, op->a)->value.type == ecs_id(ecs_f32_t), 0);
-            }
-
-            break;
-        }
         case EcsIrStrFormat:
             res = flecs_ir_str_format(vm, op);
             break;
