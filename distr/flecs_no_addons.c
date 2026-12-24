@@ -31118,30 +31118,28 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
         table->flags |= EcsTableNotEmpty;
     }
 
-    bool complex = table->flags & (EcsTableIsComplex|EcsTableHasIsA);
-    if (!complex) {
-        if (prev_size != entities.size) {
-            for (int32_t i = 0; i < table->column_count; i ++) {
-                flecs_table_resize_column(&table->data.columns[i], count,
-                    prev_size, entities.size);
-            }
+    ECS_TABLE_LOCK(world, table);
+    if (prev_size != entities.size) {
+        for (int32_t i = 0; i < table->column_count; i ++) {
+            flecs_table_resize_column(&table->data.columns[i], count,
+                prev_size, entities.size);
         }
+    }
 
-        table->data.count = entities.count;
-        table->data.size = entities.size;
+    ECS_TABLE_UNLOCK(world, table);
+    table->data.count = entities.count;
+    table->data.size = entities.size;
+    if (!(table->flags & (EcsTableIsComplex|EcsTableHasIsA))) {
         flecs_table_mark_table_dirty(world, table, 0);
         return count;
     }
 
     flecs_table_update_overrides(world, table);
-    table->data.count = entities.count;
-    table->data.size = entities.size;
 
     ECS_TABLE_LOCK(world, table);
     for (int32_t i = 0; i < table->column_count; i ++) {
         ecs_column_t *column = &table->data.columns[i];
         const ecs_type_info_t *ti = column->ti;
-        flecs_table_resize_column(column, count, prev_size, entities.size);
         if (construct) {
             flecs_table_invoke_ctor(world, table, i, count, to_add);
         }
@@ -31450,8 +31448,9 @@ void flecs_table_move(
             void *dst = ECS_ELEM(dst_column->data, size, dst_index);
             void *src = ECS_ELEM(src_column->data, size, src_index);
 
-            bool use_ctor_move_dtor = use_move_dtor || !ti->hooks.move_ctor;
-            if (use_ctor_move_dtor) {
+            if (!ti->hooks.ctor_move_dtor) {
+                flecs_table_copy_elem(dst, src, size);
+            } else if (use_move_dtor || !ti->hooks.move_ctor) {
                 /* Also use ctor_move_dtor if component doesn't have a move_ctor
                  * registered, to ensure that the dtor gets called to
                  * cleanup resources. */
