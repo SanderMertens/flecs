@@ -125411,19 +125411,12 @@ void flecs_command_descendants(
 int32_t flecs_command_line_count(
     const char *code)
 {
-    if (!code || !code[0]) {
-        return 0;
+    int32_t i, count = 0, len = code ? ecs_os_strlen(code) : 0;
+    for (i = 0; i < len; i ++) {
+        count += code[i] == '\n';
     }
 
-    int32_t count = 1;
-    const char *ptr;
-    for (ptr = code; ptr[0]; ptr ++) {
-        if (ptr[0] == '\n' && ptr[1]) {
-            count ++;
-        }
-    }
-
-    return count;
+    return count + (len && code[len - 1] != '\n');
 }
 
 void flecs_command_lines_append(
