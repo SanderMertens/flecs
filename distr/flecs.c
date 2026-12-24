@@ -115434,25 +115434,32 @@ static bool flecs_expr_value_type_compatible(
 static int flecs_expr_visit_type_ex(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc,
     bool swizzle_expand_allowed);
 
 static int flecs_expr_visit_type_priv(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     return flecs_expr_visit_type_ex(script, node_ptr, cur, desc, false);
 }
 
-static void flecs_expr_visit_type_cursor(
-    const ecs_world_t *world,
-    ecs_meta_cursor_t *cur,
-    ecs_entity_t type)
+static int flecs_expr_visit_type_for(
+    ecs_script_t *script,
+    ecs_expr_node_t **node_ptr,
+    ecs_entity_t type,
+    const ecs_expr_eval_desc_t *desc)
 {
-    *cur = ecs_meta_cursor(world, type, NULL);
+    if (!type) {
+        return flecs_expr_visit_type_priv(script, node_ptr, NULL, desc);
+    }
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(script->world, type, NULL);
+    return flecs_expr_visit_type_priv(
+        script, node_ptr, cur.valid ? &cur : NULL, desc);
 }
 
 static int flecs_expr_cast_to(
@@ -116261,10 +116268,7 @@ static int flecs_expr_interpolated_string_visit_type(
             priv_desc.type = format->is_present ? 0 : ecs_id(ecs_string_t);
             priv_desc.allow_unresolved_identifiers = true;
 
-            ecs_meta_cursor_t value_cur = {0};
-            if (flecs_expr_visit_type_priv(
-                script, result, &value_cur, &priv_desc))
-            {
+            if (flecs_expr_visit_type_priv(script, result, NULL, &priv_desc)) {
                 goto error;
             }
 
@@ -116308,9 +116312,8 @@ static int flecs_expr_interpolated_string_visit_type(
 
                     ecs_expr_eval_desc_t format_desc = *desc;
                     format_desc.type = 0;
-                    ecs_meta_cursor_t format_cur = {0};
-                    if (flecs_expr_visit_type_priv(script,
-                        format_value, &format_cur, &format_desc))
+                    if (flecs_expr_visit_type_priv(
+                        script, format_value, NULL, &format_desc))
                     {
                         goto error;
                     }
@@ -116443,9 +116446,9 @@ static bool flecs_expr_initializer_is_dynamic(
 static int flecs_expr_empty_initializer_visit_type(
     ecs_script_t *script,
     ecs_expr_initializer_t *node,
-    ecs_meta_cursor_t *cur)
+    const ecs_meta_cursor_t *target)
 {
-    node->node.type = ecs_meta_get_type(cur);
+    node->node.type = target ? ecs_meta_get_type(target) : 0;
     if (!node->node.type) {
         flecs_expr_visit_error(script, node,
             "unknown type for initializer");
@@ -116455,17 +116458,18 @@ static int flecs_expr_empty_initializer_visit_type(
     node->is_dynamic = node->is_dynamic || flecs_expr_initializer_is_dynamic(
         script->world, node->node.type);
 
-    if (ecs_meta_push(cur)) {
+    ecs_meta_cursor_t cur = *target;
+    if (ecs_meta_push(&cur)) {
         goto error;
     }
 
     if (flecs_expr_initializer_collection_check(
-        script, node, cur, node->node.type))
+        script, node, &cur, node->node.type))
     {
         goto error;
     }
 
-    if (ecs_meta_pop(cur)) {
+    if (ecs_meta_pop(&cur)) {
         goto error;
     }
 
@@ -116475,7 +116479,7 @@ error:
 }
 
 static bool flecs_expr_member_swizzle_expand_hint(
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const char *name,
     uint16_t *dst)
 {
@@ -116484,7 +116488,7 @@ static bool flecs_expr_member_swizzle_expand_hint(
         return false;
     }
 
-    ecs_meta_scope_t *scope = &cur->scope[cur->depth];
+    const ecs_meta_scope_t *scope = &cur->scope[cur->depth];
     if (scope->is_collection || scope->is_map || scope->is_value ||
         scope->opaque || !scope->ops)
     {
@@ -116593,9 +116597,7 @@ static int flecs_expr_anonymous_collection_visit_type(
             goto error;
         }
 
-        ecs_meta_cursor_t elem_cur;
-        ecs_os_zeromem(&elem_cur);
-        if (flecs_expr_visit_type_priv(script, &elem->value, &elem_cur, desc)) {
+        if (flecs_expr_visit_type_priv(script, &elem->value, NULL, desc)) {
             goto error;
         }
 
@@ -116642,15 +116644,10 @@ error:
 static int32_t flecs_expr_inline_elem_count(
     const ecs_meta_cursor_t *cur)
 {
-    ecs_meta_cursor_t elem_cur = *cur;
-    int32_t count = 0;
-    int prev_log = ecs_log_set_level(-4);
-    if (!ecs_meta_push(&elem_cur) && ecs_meta_is_collection(&elem_cur)) {
-        count = elem_cur.scope[elem_cur.depth - 1].elem_count;
-    }
-
-    ecs_log_set_level(prev_log);
-    return count;
+    const ecs_meta_scope_t *scope = &cur->scope[cur->depth];
+    const ecs_meta_op_t *op = &scope->ops[scope->ops_cur];
+    return op->kind == EcsOpPushArray
+        ? ecs_meta_op_get_elem_count(op, NULL) : 0;
 }
 
 static bool flecs_expr_is_inline_array(
@@ -116667,12 +116664,12 @@ static bool flecs_expr_is_inline_array(
 static int flecs_expr_initializer_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *target,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_expr_initializer_t *node = (ecs_expr_initializer_t*)node_ptr[0];
 
-    if (!cur || !cur->valid) {
+    if (!target) {
         if (node->is_collection) {
             return flecs_expr_anonymous_collection_visit_type(
                 script, node, desc);
@@ -116682,6 +116679,7 @@ static int flecs_expr_initializer_visit_type(
         goto error;
     }
 
+    ecs_meta_cursor_t local_cur = *target, *cur = &local_cur;
     ecs_entity_t type = ecs_meta_get_type(cur);
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
@@ -116700,11 +116698,7 @@ static int flecs_expr_initializer_visit_type(
         ecs_expr_initializer_element_t *elem =
             ecs_vec_first(&node->elements);
         if (!elem->member && !elem->key && elem->value) {
-            ecs_meta_cursor_t value_cur = ecs_meta_cursor(
-                script->world, type, NULL);
-            if (flecs_expr_visit_type_priv(
-                script, &elem->value, &value_cur, desc))
-            {
+            if (flecs_expr_visit_type_for(script, &elem->value, type, desc)) {
                 goto error;
             }
 
@@ -116766,11 +116760,7 @@ static int flecs_expr_initializer_visit_type(
                 goto error;
             }
 
-            ecs_meta_cursor_t key_cur = ecs_meta_cursor(
-                script->world, key_type, NULL);
-            if (flecs_expr_visit_type_priv(
-                script, &elem->key, &key_cur, desc))
-            {
+            if (flecs_expr_visit_type_for(script, &elem->key, key_type, desc)) {
                 goto error;
             }
 
@@ -116784,29 +116774,27 @@ static int flecs_expr_initializer_visit_type(
         }
 
         if (elem->member) {
-            bool skip_unknown = flecs_script_is_skip_unknown(script);
-            ecs_meta_cursor_t member_cur = *cur;
-            int dotmember_result = ecs_meta_try_dotmember(cur, elem->member);
-
-            if (dotmember_result) { /* x: */
-                if (!skip_unknown) {
-                    flecs_expr_visit_error(script, node,
-                        "cannot resolve member '%s'", elem->member);
-                    goto error;
+            if (flecs_script_is_skip_unknown(script)) {
+                ecs_meta_cursor_t member_cur = *cur;
+                if (ecs_meta_try_dotmember(&member_cur, elem->member)) {
+                    flecs_script_skip_unknown_warn(script, elem->member,
+                        "skipped value for unresolved member");
+                    flecs_expr_visit_free(script, elem->key);
+                    flecs_expr_visit_free(script, elem->value);
+                    ecs_vec_remove_ordered_t(&node->elements,
+                        ecs_expr_initializer_element_t, i);
+                    elems = ecs_vec_first(&node->elements);
+                    count --;
+                    i --;
+                    prev_removed = true;
+                    continue;
                 }
+            }
 
-                *cur = member_cur;
-                flecs_script_skip_unknown_warn(script, elem->member,
-                    "skipped value for unresolved member");
-                flecs_expr_visit_free(script, elem->key);
-                flecs_expr_visit_free(script, elem->value);
-                ecs_vec_remove_ordered_t(&node->elements,
-                    ecs_expr_initializer_element_t, i);
-                elems = ecs_vec_first(&node->elements);
-                count --;
-                i --;
-                prev_removed = true;
-                continue;
+            if (ecs_meta_try_dotmember(cur, elem->member)) { /* x: */
+                flecs_expr_visit_error(script, node,
+                    "cannot resolve member '%s'", elem->member);
+                goto error;
             }
         }
 
@@ -116833,18 +116821,18 @@ static int flecs_expr_initializer_visit_type(
         }
 
         ecs_entity_t elem_type = ecs_meta_get_type(cur);
-        ecs_meta_cursor_t elem_cur = *cur;
+        const ecs_meta_cursor_t *elem_cur = cur;
         if (elem_type == ecs_id(ecs_value_t) &&
             elem->value->kind != EcsExprInitializer &&
             elem->value->kind != EcsExprEmptyInitializer)
         {
             /* When assigning an expression to a value, derive the type of
              * the value from the expression. */
-            ecs_os_zeromem(&elem_cur);
+            elem_cur = NULL;
         }
 
         if (flecs_expr_visit_type_ex(
-            script, &elem->value, &elem_cur, desc, swizzle_expand_allowed))
+            script, &elem->value, elem_cur, desc, swizzle_expand_allowed))
         {
             goto error;
         }
@@ -116938,7 +116926,7 @@ error:
 static int flecs_expr_unary_visit_type(
     ecs_script_t *script,
     ecs_expr_unary_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     if (flecs_expr_visit_type_priv(script, &node->expr, cur, desc)) {
@@ -117041,8 +117029,7 @@ static int flecs_expr_concat_visit_type(
     bool is_map = !is_string && ecs_has(world, ltype, EcsMap);
     ecs_entity_t lelem = flecs_expr_collection_elem_type(world, ltype);
 
-    ecs_meta_cursor_t cur;
-    ecs_os_zeromem(&cur);
+    ecs_entity_t target_type = 0;
     bool left_literal = node->left->kind == EcsExprInitializer ||
         node->left->kind == EcsExprEmptyInitializer;
     bool right_literal = node->right->kind == EcsExprInitializer ||
@@ -117050,11 +117037,10 @@ static int flecs_expr_concat_visit_type(
     if (!is_string && right_literal && (!left_literal || is_map ||
         node->right->kind == EcsExprEmptyInitializer))
     {
-        flecs_expr_visit_type_cursor(world, &cur, is_map
-            ? ltype : flecs_script_vector_type(world, lelem));
+        target_type = is_map ? ltype : flecs_script_vector_type(world, lelem);
     }
 
-    if (flecs_expr_visit_type_priv(script, &node->right, &cur, desc)) {
+    if (flecs_expr_visit_type_for(script, &node->right, target_type, desc)) {
         return -1;
     }
 
@@ -117146,7 +117132,7 @@ incompatible:
 static int flecs_expr_binary_visit_type(
     ecs_script_t *script,
     ecs_expr_binary_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     /* Operands must be of this type or cast to it */
@@ -117160,7 +117146,7 @@ static int flecs_expr_binary_visit_type(
 
     node->concat = EcsExprConcatNone;
 
-    if (cur->valid) {
+    if (cur) {
         /* Provides a hint to the type visitor. The lvalue type will be used to
          * reduce the number of casts where possible. */
         node->node.type = ecs_meta_get_type(cur);
@@ -117169,20 +117155,11 @@ static int flecs_expr_binary_visit_type(
          * conditional expression. We don't want to hint that the operands
          * of conditional expressions should be cast to booleans. */
         if (node->node.type == ecs_id(ecs_bool_t)) {
-            ecs_os_zeromem(cur);
+            cur = NULL;
         }
     }
 
-    /* The left operand is visited with a copy of the cursor. Visiting an
-     * operand can move the cursor, which must not be visible to the right
-     * operand. */
-    ecs_allocator_t *a = flecs_script_impl(script)->allocator;
-    ecs_meta_cursor_t *left_cur = flecs_alloc_t(a, ecs_meta_cursor_t);
-    *left_cur = *cur;
-    int result = flecs_expr_visit_type_priv(
-        script, &node->left, left_cur, desc);
-    flecs_free_t(a, ecs_meta_cursor_t, left_cur);
-    if (result) {
+    if (flecs_expr_visit_type_priv(script, &node->left, cur, desc)) {
         goto error;
     }
 
@@ -117202,10 +117179,12 @@ static int flecs_expr_binary_visit_type(
     {
         /* If the left hand side is an enum, interpret untyped identifiers
          * on the right hand side as enum constants of the same type. */
-        flecs_expr_visit_type_cursor(script->world, cur, node->left->type);
-    }
-
-    if (flecs_expr_visit_type_priv(script, &node->right, cur, desc)) {
+        if (flecs_expr_visit_type_for(
+            script, &node->right, node->left->type, desc))
+        {
+            goto error;
+        }
+    } else if (flecs_expr_visit_type_priv(script, &node->right, cur, desc)) {
         goto error;
     }
 
@@ -117316,7 +117295,7 @@ static bool flecs_expr_is_entity_type(
 static int flecs_expr_identifier_variable_member_visit_type(
     ecs_script_t *script,
     ecs_expr_identifier_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc,
     bool swizzle_expand_allowed)
 {
@@ -117382,7 +117361,7 @@ error:
 static int flecs_expr_parent_member_visit_type(
     ecs_script_t *script,
     ecs_expr_identifier_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_script_eval_visitor_t *v = desc->script_visitor;
@@ -117446,7 +117425,7 @@ static int flecs_expr_parent_member_visit_type(
 static int flecs_expr_identifier_visit_type(
     ecs_script_t *script,
     ecs_expr_identifier_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc,
     bool swizzle_expand_allowed)
 {
@@ -117460,7 +117439,7 @@ static int flecs_expr_identifier_visit_type(
     node->symbol = -1;
 
     ecs_entity_t type = node->node.type;
-    if (cur->valid) {
+    if (cur) {
         type = ecs_meta_get_type(cur);
     }
 
@@ -117706,17 +117685,13 @@ static int flecs_expr_arguments_visit_type(
         ecs_entity_t argtype = params[i].type;
 
         if (argtype != EcsScriptVectorType) {
-            ecs_meta_cursor_t cur = ecs_meta_cursor(
-                script->world, argtype, NULL);
-
-            if (flecs_expr_visit_type_priv(script, &elem->value, &cur, desc)){
+            if (flecs_expr_visit_type_for(
+                script, &elem->value, argtype, desc))
+            {
                 goto error;
             }
         } else {
-            ecs_meta_cursor_t cur;
-            ecs_os_zeromem(&cur);
-
-            if (flecs_expr_visit_type_priv(script, &elem->value, &cur, desc)){
+            if (flecs_expr_visit_type_priv(script, &elem->value, NULL, desc)) {
                 goto error;
             }
 
@@ -117852,7 +117827,7 @@ const ecs_expr_variable_t* flecs_expr_template_ref_var(
 static int flecs_expr_template_visit_type(
     ecs_script_t *script,
     ecs_expr_function_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
@@ -117883,7 +117858,7 @@ static int flecs_expr_template_visit_type(
         }
     }
 
-    ecs_entity_t target = cur->valid ? ecs_meta_get_type(cur) : 0;
+    ecs_entity_t target = cur ? ecs_meta_get_type(cur) : 0;
     bool target_is_value = flecs_type_is_value(world, target);
     bool is_ref = var || target_is_value;
     const ecs_type_info_t *ti = tmpl ? ecs_get_type_info(world, tmpl) : NULL;
@@ -117947,9 +117922,8 @@ static int flecs_expr_template_visit_type(
         elem->member = members[positional ++].name;
     }
 
-    ecs_meta_cursor_t args_cur = ecs_meta_cursor(world, tmpl, NULL);
-    if (flecs_expr_visit_type_priv(
-        script, (ecs_expr_node_t**)&node->args, &args_cur, desc))
+    if (flecs_expr_visit_type_for(
+        script, (ecs_expr_node_t**)&node->args, tmpl, desc))
     {
         goto error;
     }
@@ -118003,9 +117977,8 @@ static int flecs_expr_kind_visit_type(
     ecs_os_zeromem(&value);
 
     if (ecs_vec_count(&args->elements)) {
-        ecs_meta_cursor_t args_cur = ecs_meta_cursor(world, component, NULL);
-        if (flecs_expr_visit_type_priv(
-            script, (ecs_expr_node_t**)&node->args, &args_cur, desc))
+        if (flecs_expr_visit_type_for(
+            script, (ecs_expr_node_t**)&node->args, component, desc))
         {
             return -1;
         }
@@ -118200,14 +118173,8 @@ static int flecs_expr_iterate_lambda_visit_type(
         expected = ecs_id(ecs_bool_t);
     }
 
-    ecs_meta_cursor_t cur;
-    ecs_os_zeromem(&cur);
-    if (expected) {
-        cur = ecs_meta_cursor(world, expected, NULL);
-    }
-
-    int result = flecs_expr_visit_type_priv(
-        script, &lambda->body, &cur, &lambda_desc) ||
+    int result = flecs_expr_visit_type_for(
+        script, &lambda->body, expected, &lambda_desc) ||
         (expected && flecs_expr_cast_to(script, &lambda->body, expected)) ||
         flecs_expr_check_copyable(script, lambda->body);
 
@@ -118240,10 +118207,8 @@ static int flecs_expr_iterate_visit_type(
     const char *name = node->function_name;
     ecs_expr_iterate_kind_t kind = node->kind;
 
-    ecs_meta_cursor_t cur;
-    ecs_os_zeromem(&cur);
     if (!node->left->type_info &&
-        flecs_expr_visit_type_priv(script, &node->left, &cur, desc))
+        flecs_expr_visit_type_priv(script, &node->left, NULL, desc))
     {
         goto error;
     }
@@ -118313,8 +118278,7 @@ static int flecs_expr_iterate_visit_type(
             goto error;
         }
 
-        flecs_expr_visit_type_cursor(world, &cur, value_type);
-        if (flecs_expr_visit_type_priv(script, &node->init, &cur, desc)) {
+        if (flecs_expr_visit_type_for(script, &node->init, value_type, desc)) {
             goto error;
         }
 
@@ -118326,8 +118290,7 @@ static int flecs_expr_iterate_visit_type(
     if (kind == EcsExprIterateReduce) {
         node->acc_type = node->elem_type;
         if (node->init) {
-            ecs_os_zeromem(&cur);
-            if (flecs_expr_visit_type_priv(script, &node->init, &cur, desc)) {
+            if (flecs_expr_visit_type_priv(script, &node->init, NULL, desc)) {
                 goto error;
             }
 
@@ -118677,13 +118640,9 @@ static int flecs_expr_mutate_visit_type(
             is_index = true;
         }
 
-        ecs_meta_cursor_t cur;
-        ecs_os_zeromem(&cur);
-        if (!is_index) {
-            flecs_expr_visit_type_cursor(world, &cur, arg_type);
-        }
-
-        if (flecs_expr_visit_type_priv(script, &elems[i].value, &cur, desc)) {
+        if (flecs_expr_visit_type_for(
+            script, &elems[i].value, is_index ? 0 : arg_type, desc))
+        {
             return -1;
         }
 
@@ -118809,7 +118768,7 @@ invalid:
 static int flecs_expr_function_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_expr_function_t *node = (ecs_expr_function_t*)*node_ptr;
@@ -118868,16 +118827,12 @@ static int flecs_expr_function_visit_type(
 
     /* Left of function expression should not inherit lvalue type, since the
      * function return type is what's going to be assigned. */
-    ecs_meta_cursor_t target_cur = *cur;
-    ecs_os_zeromem(cur);
-
-    if (flecs_expr_visit_type_priv(script, &node->left, cur, desc)) {
+    if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {
         goto error;
     }
 
     if (!is_method && flecs_expr_template_ref_var(script->world, node->left)) {
-        return flecs_expr_template_visit_type(
-            script, node, &target_cur, desc);
+        return flecs_expr_template_visit_type(script, node, cur, desc);
     }
 
     ecs_world_t *world = script->world;
@@ -118996,7 +118951,7 @@ try_function:
         const EcsScript *tmpl_script = ecs_get(world, func, EcsScript);
         if (tmpl_script && tmpl_script->template_) {
             return flecs_expr_template_visit_type(
-                script, node, &target_cur, desc);
+                script, node, cur, desc);
         }
 
         func_data = ecs_get(world, func, EcsScriptFunction);
@@ -119194,25 +119149,22 @@ static int flecs_expr_member_try_swizzle(
 static int flecs_expr_member_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *target,
     const ecs_expr_eval_desc_t *desc,
     bool swizzle_expand_allowed)
 {
     ecs_expr_member_t *node = (ecs_expr_member_t*)*node_ptr;
 
-    ecs_entity_t target_type = 0;
-    if (cur && cur->valid) {
-        target_type = ecs_meta_get_type(cur);
-    }
+    ecs_entity_t target_type = target ? ecs_meta_get_type(target) : 0;
 
     uint16_t expand_dst[FLECS_EXPR_SWIZZLE_MAX];
     bool can_expand = false;
-    if (swizzle_expand_allowed && cur && cur->valid) {
+    if (swizzle_expand_allowed && target) {
         can_expand = flecs_expr_member_swizzle_expand_hint(
-            cur, node->member_name, expand_dst);
+            target, node->member_name, expand_dst);
     }
 
-    if (flecs_expr_visit_type_priv(script, &node->left, cur, desc)) {
+    if (flecs_expr_visit_type_priv(script, &node->left, target, desc)) {
         goto error;
     }
 
@@ -119251,15 +119203,13 @@ static int flecs_expr_member_visit_type(
         goto error;
     }
 
-    /* Rebase the cursor on the type of the value, so that the offset of the
-     * member is relative to the value. */
-    flecs_expr_visit_type_cursor(world, cur, left_type);
-    if (ecs_meta_push(cur)) {
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, left_type, NULL);
+    if (ecs_meta_push(&cur)) {
         goto error;
     }
 
     int prev_log = ecs_log_set_level(-4);
-    if (ecs_meta_dotmember(cur, node->member_name)) {
+    if (ecs_meta_dotmember(&cur, node->member_name)) {
         ecs_log_set_level(prev_log);
 
         int swizzle = flecs_expr_member_try_swizzle(
@@ -119285,8 +119235,8 @@ static int flecs_expr_member_visit_type(
 
     ecs_log_set_level(prev_log);
 
-    node->node.type = ecs_meta_get_type(cur);
-    node->offset = (uintptr_t)ecs_meta_get_ptr(cur);
+    node->node.type = ecs_meta_get_type(&cur);
+    node->offset = (uintptr_t)ecs_meta_get_ptr(&cur);
 
     /* Members with an inline array count ("values: i32[3]") report the element
      * type. Expose the member as an array type so the value can be used as a
@@ -119296,7 +119246,7 @@ static int flecs_expr_member_visit_type(
         member_type->kind != EcsVectorType &&
         member_type->kind != EcsMapType))
     {
-        int32_t elem_count = flecs_expr_inline_elem_count(cur);
+        int32_t elem_count = flecs_expr_inline_elem_count(&cur);
         if (elem_count > 0) {
             ecs_entity_t array_type = flecs_script_array_type(
                 world, node->node.type, elem_count);
@@ -119341,8 +119291,7 @@ static int flecs_expr_type_shorthand_visit_type(
     ecs_world_t *world = script->world;
     ecs_expr_element_t *node = (ecs_expr_element_t*)*node_ptr;
 
-    ecs_meta_cursor_t left_cur = {0};
-    if (flecs_expr_visit_type_priv(script, &node->left, &left_cur, desc)) {
+    if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {
         return -1;
     }
 
@@ -119366,10 +119315,7 @@ static int flecs_expr_type_shorthand_visit_type(
             }
         }
 
-        ecs_meta_cursor_t index_cur = {0};
-        if (flecs_expr_visit_type_priv(
-            script, &node->index, &index_cur, desc))
-        {
+        if (flecs_expr_visit_type_priv(script, &node->index, NULL, desc)) {
             return -1;
         }
 
@@ -119440,7 +119386,6 @@ static int flecs_expr_type_shorthand_visit_type(
 static int flecs_expr_element_visit_type(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
@@ -119507,26 +119452,26 @@ static int flecs_expr_element_visit_type(
         }
     }
 
-    flecs_expr_visit_type_cursor(world, cur, node->left->type);
-    if (!cur->valid || ecs_meta_push(cur)) {
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, node->left->type, NULL);
+    if (!cur.valid || ecs_meta_push(&cur)) {
         goto not_a_collection;
     }
 
-    bool is_map = ecs_meta_is_map(cur);
-    if (!is_map && !ecs_meta_is_collection(cur)) {
+    bool is_map = ecs_meta_is_map(&cur);
+    if (!is_map && !ecs_meta_is_collection(&cur)) {
         goto not_a_collection;
     }
 
     ecs_entity_t index_type = ecs_id(ecs_i64_t);
-    ecs_meta_cursor_t index_cur = {0};
     if (is_map) {
         const EcsMap *map_type = ecs_get(world, node->left->type, EcsMap);
         ecs_assert(map_type != NULL, ECS_INTERNAL_ERROR, NULL);
         index_type = map_type->key_type;
-        index_cur = ecs_meta_cursor(world, index_type, NULL);
     }
 
-    if (flecs_expr_visit_type_priv(script, &node->index, &index_cur, desc)) {
+    if (flecs_expr_visit_type_for(
+        script, &node->index, is_map ? index_type : 0, desc))
+    {
         goto error;
     }
     if (!is_map && !flecs_expr_number_cast(world, node->index->type, index_type)) {
@@ -119538,9 +119483,9 @@ static int flecs_expr_element_visit_type(
         goto error;
     }
 
-    node->node.type = ecs_meta_get_type(cur);
+    node->node.type = ecs_meta_get_type(&cur);
     node->elem_size = ecs_get_type_info(world, node->node.type)->size;
-    node->elem_count = is_map ? 0 : cur->scope[cur->depth - 1].elem_count;
+    node->elem_count = is_map ? 0 : cur.scope[cur.depth - 1].elem_count;
 
     const EcsType *left_type = ecs_get(world, node->left->type, EcsType);
     node->collection_kind = left_type ? left_type->kind : EcsPrimitiveType;
@@ -119564,9 +119509,7 @@ static int flecs_expr_slice_bound_visit_type(
         return 0;
     }
 
-    ecs_meta_cursor_t cur;
-    ecs_os_zeromem(&cur);
-    if (flecs_expr_visit_type_priv(script, bound, &cur, desc)) {
+    if (flecs_expr_visit_type_priv(script, bound, NULL, desc)) {
         return -1;
     }
 
@@ -119586,9 +119529,7 @@ static int flecs_expr_slice_visit_type(
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
-    ecs_meta_cursor_t cur;
-    ecs_os_zeromem(&cur);
-    if (flecs_expr_visit_type_priv(script, &node->left, &cur, desc)) {
+    if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {
         return -1;
     }
 
@@ -119682,8 +119623,7 @@ static int flecs_expr_has_visit_type(
         left->ptr = &left->storage.entity;
         node->left = (ecs_expr_node_t*)left;
     } else {
-        ecs_meta_cursor_t left_cur = {0};
-        if (flecs_expr_visit_type_priv(script, &node->left, &left_cur, desc)) {
+        if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {
             goto error;
         }
 
@@ -119732,14 +119672,12 @@ static bool flecs_expr_identifier_is_any(
 static int flecs_expr_match_visit_type(
     ecs_script_t *script,
     ecs_expr_match_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_assert(node != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_meta_cursor_t expr_cur;
-    ecs_os_zeromem(&expr_cur);
-    if (flecs_expr_visit_type_priv(script, &node->expr, &expr_cur, desc)) {
+    if (flecs_expr_visit_type_priv(script, &node->expr, NULL, desc)) {
         goto error;
     }
 
@@ -119759,7 +119697,7 @@ static int flecs_expr_match_visit_type(
     }
 
     /* Determine most expressive type of all elements */
-    node->node.type = ecs_meta_get_type(cur);
+    node->node.type = cur ? ecs_meta_get_type(cur) : 0;
 
     for (i = 0; i < count; i ++) {
         ecs_expr_match_element_t *elem = &elems[i];
@@ -119767,13 +119705,9 @@ static int flecs_expr_match_visit_type(
             continue;
         }
 
-        if (node->node.type) {
-            expr_cur = ecs_meta_cursor(script->world, node->node.type, NULL);
-        } else {
-            ecs_os_zeromem(&expr_cur);
-        }
-
-        if (flecs_expr_visit_type_priv(script, &elem->expr, &expr_cur, desc)) {
+        if (flecs_expr_visit_type_for(
+            script, &elem->expr, node->node.type, desc))
+        {
             goto error;
         }
 
@@ -119836,9 +119770,8 @@ static int flecs_expr_match_visit_type(
             node->any.expr = elem->expr;
             ecs_vec_remove_last(&node->elements);
         } else {
-            expr_cur = ecs_meta_cursor(script->world, expr_type, NULL);
-            if (flecs_expr_visit_type_priv(
-                script, &elem->compare, &expr_cur, desc)) 
+            if (flecs_expr_visit_type_for(
+                script, &elem->compare, expr_type, desc))
             {
                 goto error;
             }
@@ -119859,26 +119792,21 @@ error:
 static int flecs_expr_range_visit_type(
     ecs_script_t *script,
     ecs_expr_range_t *node,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_expr_node_t **bounds[2] = { &node->from, &node->to };
     int32_t i;
     for (i = 0; i < 2; i ++) {
-        ecs_meta_cursor_t bound_cur = ecs_meta_cursor(
-            script->world, ecs_id(ecs_i32_t), NULL);
-        if (flecs_expr_visit_type_priv(script, bounds[i], &bound_cur, desc) ||
+        if (flecs_expr_visit_type_for(
+            script, bounds[i], ecs_id(ecs_i32_t), desc) ||
             flecs_expr_cast_to(script, bounds[i], ecs_id(ecs_i32_t)))
         {
             goto error;
         }
     }
 
-    ecs_entity_t type = 0;
-    if (cur && cur->valid) {
-        type = ecs_meta_get_type(cur);
-    }
-
+    ecs_entity_t type = cur ? ecs_meta_get_type(cur) : 0;
     if (type && type != ecs_id(ecs_value_t)) {
         const EcsType *ptr = ecs_get(script->world, type, EcsType);
         if (!ptr || ptr->kind != EcsVectorType) {
@@ -119923,7 +119851,7 @@ static int flecs_expr_new_visit_type(
 static int flecs_expr_visit_type_ex(
     ecs_script_t *script,
     ecs_expr_node_t **node_ptr,
-    ecs_meta_cursor_t *cur,
+    const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc,
     bool swizzle_expand_allowed)
 {
@@ -119985,7 +119913,7 @@ static int flecs_expr_visit_type_ex(
             script, node_ptr, cur, desc, swizzle_expand_allowed);
         break;
     case EcsExprElement:
-        r = flecs_expr_element_visit_type(script, node_ptr, cur, desc);
+        r = flecs_expr_element_visit_type(script, node_ptr, desc);
         break;
     case EcsExprHas:
         r = flecs_expr_has_visit_type(script, (ecs_expr_has_t*)node, desc);
@@ -120049,7 +119977,8 @@ static int flecs_expr_visit_type_ex(
     ecs_assert(node->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (!ecs_has(script->world, node->type, EcsTypeSerializer)) {
-        flecs_expr_visit_type_cursor(script->world, cur, node->type);
+        ecs_err("cannot open scope for '%s' (missing reflection data)",
+            flecs_errstr(ecs_id_str(script->world, node->type)));
     }
 
     return 0;
@@ -120082,14 +120011,16 @@ int flecs_expr_visit_type(
         }
     }
 
-    ecs_meta_cursor_t cur = {0};
+    ecs_meta_cursor_t cur;
+    cur.valid = false;
     if (desc->type) {
         cur = ecs_meta_cursor(script->world, desc->type, NULL);
     }
 
-    bool valid = !desc->type || cur.valid;
-    return (flecs_expr_visit_type_priv(script, node_ptr, &cur, desc) ||
-        (!valid && (*node_ptr)->type != desc->type) ||
+    bool valid = cur.valid;
+    return (flecs_expr_visit_type_priv(
+            script, node_ptr, valid ? &cur : NULL, desc) ||
+        (desc->type && !valid && (*node_ptr)->type != desc->type) ||
         flecs_expr_check_copyable(script, *node_ptr)) ? -1 : 0;
 }
 
