@@ -847,6 +847,8 @@ static void flecs_emit_forward(
 static void flecs_emit_on_set_for_override_on_add(
     ecs_world_t *world,
     const ecs_event_record_t *er_onset,
+    ecs_event_id_record_t **iders,
+    int32_t ider_count,
     int32_t evtx,
     ecs_iter_t *it,
     ecs_id_t id,
@@ -876,14 +878,6 @@ static void flecs_emit_on_set_for_override_on_add(
         }
     }
 
-    ecs_event_id_record_t *iders_set[5] = {0};
-    int32_t ider_set_i, ider_set_count = 
-        flecs_event_observers_get(er_onset, id, iders_set);
-    if (!ider_set_count) {
-        /* No OnSet observers for component */
-        return;
-    }
-
     it->ids[0] = id;
     it->event_id = id;
     it->trs[0] = flecs_component_get_table(cr, table);
@@ -892,15 +886,15 @@ static void flecs_emit_on_set_for_override_on_add(
     it->sources[0] = 0;
 
     /* Only valid for components, so type info must exist */
-    ecs_assert(cr && cr->type_info, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cr->type_info, ECS_INTERNAL_ERROR, NULL);
     ECS_CONST_CAST(ecs_size_t*, it->sizes)[0] = cr->type_info->size;
 
     ecs_entity_t event = it->event;
     it->event = er_onset->event;
 
     /* Invoke OnSet observers for new inherited component value. */
-    for (ider_set_i = 0; ider_set_i < ider_set_count; ider_set_i ++) {
-        ecs_event_id_record_t *ider = iders_set[ider_set_i];
+    for (int32_t i = 0; i < ider_count; i ++) {
+        ecs_event_id_record_t *ider = iders[i];
         flecs_observers_invoke(world, &ider->self, it, table, 0);
         ecs_assert(it->event_cur == evtx, ECS_INTERNAL_ERROR, NULL);
         flecs_observers_invoke(world, &ider->self_up, it, table, 0);
@@ -913,6 +907,8 @@ static void flecs_emit_on_set_for_override_on_add(
 static void flecs_emit_on_set_for_override_on_remove(
     ecs_world_t *world,
     const ecs_event_record_t *er_onset,
+    ecs_event_id_record_t **iders,
+    int32_t ider_count,
     int32_t evtx,
     ecs_iter_t *it,
     ecs_id_t id,
@@ -924,14 +920,6 @@ static void flecs_emit_on_set_for_override_on_remove(
     ecs_ref_t storage;
     const ecs_ref_t *o = flecs_table_get_override(world, table, id, cr, &storage);
     if (!o) {
-        return;
-    }
-
-    ecs_event_id_record_t *iders_set[5] = {0};
-    int32_t ider_set_i, ider_set_count = 
-        flecs_event_observers_get(er_onset, id, iders_set);
-    if (!ider_set_count) {
-        /* No OnSet observers for component */
         return;
     }
 
@@ -950,15 +938,15 @@ static void flecs_emit_on_set_for_override_on_remove(
     it->up_fields = 1;
 
     /* Only valid for components, so type info must exist */
-    ecs_assert(cr && cr->type_info, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(cr->type_info, ECS_INTERNAL_ERROR, NULL);
     ECS_CONST_CAST(ecs_size_t*, it->sizes)[0] = cr->type_info->size;
 
     ecs_entity_t event = it->event;
     it->event = er_onset->event;
 
     /* Invoke OnSet observers for previous inherited component value. */
-    for (ider_set_i = 0; ider_set_i < ider_set_count; ider_set_i ++) {
-        ecs_event_id_record_t *ider = iders_set[ider_set_i];
+    for (int32_t i = 0; i < ider_count; i ++) {
+        ecs_event_id_record_t *ider = iders[i];
         flecs_observers_invoke(world, &ider->self_up, it, table, EcsIsA);
         ecs_assert(it->event_cur == evtx, ECS_INTERNAL_ERROR, NULL);
         flecs_observers_invoke(world, &ider->up, it, table, EcsIsA);
@@ -1326,35 +1314,27 @@ repeat_event:
         for (i = 0; i < id_count; i ++) {
             ecs_id_t id = id_array[i];
 
-            bool non_trivial_set = true;
-            if (id < FLECS_HI_COMPONENT_ID) {
-                non_trivial_set = world->non_trivial_set[id];
+            if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+                continue;
             }
 
-            if (non_trivial_set) {
-                ecs_component_record_t *cr = flecs_components_get(world, id);
-                if (!cr) {
-                    continue;
-                }
+            int32_t ider_count = flecs_event_observers_get(er_onset, id, iders);
+            ecs_component_record_t *cr = ider_count
+                ? flecs_components_get(world, id) : NULL;
 
-                const ecs_type_info_t *ti = cr->type_info;;
-                ecs_flags32_t cr_flags = cr->flags;
+            /* Can only override components that don't have DontInherit trait. */
+            if (!cr || !cr->type_info ||
+                (cr->flags & EcsIdOnInstantiateDontInherit))
+            {
+                continue;
+            }
 
-                /* Can only override components that don't have DontInherit trait. */
-                bool id_can_override_on_add = can_override_on_add;
-                bool id_can_override_on_remove = can_override_on_remove;
-                id_can_override_on_add &= !(cr_flags & EcsIdOnInstantiateDontInherit);
-                id_can_override_on_remove &= !(cr_flags & EcsIdOnInstantiateDontInherit);
-                id_can_override_on_add &= ti != NULL;
-                id_can_override_on_remove &= ti != NULL;
-
-                if (id_can_override_on_add) {
-                    flecs_emit_on_set_for_override_on_add(
-                        world, er_onset, evtx, &it, id, cr, table);
-                } else if (id_can_override_on_remove) {
-                    flecs_emit_on_set_for_override_on_remove(
-                        world, er_onset, evtx, &it, id, cr, table);
-                }
+            if (can_override_on_add) {
+                flecs_emit_on_set_for_override_on_add(world, er_onset,
+                    iders, ider_count, evtx, &it, id, cr, table);
+            } else {
+                flecs_emit_on_set_for_override_on_remove(world, er_onset,
+                    iders, ider_count, evtx, &it, id, cr, table);
             }
         }
     }
