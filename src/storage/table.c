@@ -1355,6 +1355,7 @@ static void flecs_table_mark_table_dirty(
 {
     if (table->dirty_state) {
         table->dirty_state[index] ++;
+        world->dirty_count ++;
     }
 
     if (!index) {
@@ -1406,7 +1407,7 @@ int32_t* flecs_table_get_dirty_state(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
     if (!table->dirty_state) {
         int32_t column_count = table->column_count;
-        world->has_dirty_state = true;
+        world->dirty_count ++;
         table->dirty_state = flecs_alloc_n(&world->allocator,
              int32_t, column_count + 1);
         ecs_assert(table->dirty_state != NULL, ECS_INTERNAL_ERROR, NULL);

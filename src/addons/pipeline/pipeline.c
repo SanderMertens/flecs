@@ -287,13 +287,11 @@ static bool flecs_pipeline_build(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq)
 {
+    flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
     if (pq->match_count == ecs_query_match_count(pq->query)) {
-        flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
-        if (pq->match_count == ecs_query_match_count(pq->query)) {
-            /* No need to rebuild the pipeline */
-            pq->query->eval_count ++;
-            return false;
-        }
+        /* No need to rebuild the pipeline */
+        pq->query->eval_count ++;
+        return false;
     }
 
     ecs_iter_t it = ecs_query_iter(world, pq->query);

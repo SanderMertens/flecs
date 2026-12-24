@@ -89,6 +89,7 @@ struct ecs_query_cache_t {
     ecs_sort_table_action_t order_by_table_callback;
     ecs_vec_t table_slices;
     int32_t order_by_term;
+    uint64_t sorted_version;
 
     /* Table grouping */
     ecs_entity_t group_by;
