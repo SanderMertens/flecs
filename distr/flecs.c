@@ -28814,6 +28814,11 @@ void flecs_json_path_or_label(
     ecs_entity_t e,
     bool path);
 
+void flecs_json_id_str(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id);
+
 void flecs_json_id(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -29948,9 +29953,7 @@ static void flecs_rest_command_value_to_json(
 {
     bool more = false, sliced = true;
     ecs_strbuf_appendlit(buf, "\"type\":");
-    char *type_path = ecs_get_path(world, value->type);
-    flecs_json_string_escape_ctrl(buf, type_path ? type_path : "");
-    ecs_os_free(type_path);
+    flecs_json_id_str(buf, world, value->type);
     ecs_strbuf_appendlit(buf, ", \"result\":");
 
     const EcsVector *vt = ecs_get(world, value->type, EcsVector);
@@ -30897,9 +30900,7 @@ static void flecs_rest_append_component(
     ecs_strbuf_appendlit(reply, "\n");
     ecs_strbuf_list_push(reply, "{", ",");
     ecs_strbuf_list_appendlit(reply, "\"name\":");
-    char *str = ecs_id_str(world, cr->id);
-    flecs_json_string_escape_ctrl(reply, str);
-    ecs_os_free(str);
+    flecs_json_id_str(reply, world, cr->id);
 
     ecs_strbuf_list_appendlit(reply, "\"tables\":");
     ecs_strbuf_list_push(reply, "[", ",");
@@ -31043,9 +31044,7 @@ static void flecs_rest_append_query(
     ecs_strbuf_list_push(reply, "{", ",");
     
     ecs_strbuf_list_appendlit(reply, "\"name\":");
-    char *str = ecs_get_path(world, entity);
-    flecs_json_string_escape_ctrl(reply, str);
-    ecs_os_free(str);
+    flecs_json_id_str(reply, world, entity);
 
     ecs_strbuf_list_appendlit(reply, "\"kind\":");
     if (ecs_has_id(world, entity, EcsSystem)) {
@@ -31203,9 +31202,7 @@ static void flecs_rest_reply_table_append_type(
     ecs_id_t *ids = table->type.array;
     for (i = 0; i < count; i ++) {
         ecs_strbuf_list_next(reply);
-        char *idstr = ecs_id_str(world, ids[i]);
-        flecs_json_string_escape_ctrl(reply, idstr);
-        ecs_os_free(idstr);
+        flecs_json_id_str(reply, world, ids[i]);
     }
 
     ecs_strbuf_list_pop(reply, "]");
@@ -31399,16 +31396,12 @@ static void flecs_rest_cmd_to_json(
 
     if (flecs_rest_cmd_has_id(cmd)) {
         ecs_strbuf_list_appendlit(buf, "\"id\":");
-            char *idstr = ecs_id_str(world, cmd->id);
-            flecs_json_string_escape_ctrl(buf, idstr ? idstr : "");
-            ecs_os_free(idstr);
+            flecs_json_id_str(buf, world, cmd->id);
     }
 
     if (cmd->system) {
         ecs_strbuf_list_appendlit(buf, "\"system\":");
-            char *sysstr = ecs_get_path(world, cmd->system);
-            flecs_json_string_escape_ctrl(buf, sysstr ? sysstr : "");
-            ecs_os_free(sysstr); 
+            flecs_json_id_str(buf, world, cmd->system);
     }
 
     if (cmd->kind == EcsCmdBulkNew) {
@@ -31418,9 +31411,7 @@ static void flecs_rest_cmd_to_json(
     } else {
         if (cmd->entity) {
             ecs_strbuf_list_appendlit(buf, "\"entity\":");
-                char *path = ecs_get_path_w_sep(world, 0, cmd->entity, ".", "");
-                flecs_json_string_escape_ctrl(buf, path ? path : "");
-                ecs_os_free(path);
+                flecs_json_path(buf, world, cmd->entity);
 
             ecs_strbuf_list_appendlit(buf, "\"is_alive\":\"");
                 if (ecs_is_alive(world, cmd->entity)) {
@@ -53594,6 +53585,18 @@ void flecs_json_path(
     flecs_json_path_or_label(buf, world, e, true);
 }
 
+void flecs_json_id_str(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id)
+{
+    ecs_strbuf_appendch(buf, '"');
+    int32_t start = ecs_strbuf_written(buf);
+    ecs_id_str_buf(world, id, buf);
+    flecs_json_escape_from(buf, start);
+    ecs_strbuf_appendch(buf, '"');
+}
+
 void flecs_json_id(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -53715,9 +53718,8 @@ void flecs_json_accum_type_info(
 
     ecs_strbuf_t *buf = ser_ctx->type_info_buf;
     flecs_json_next(buf);
-    ecs_strbuf_appendch(buf, '"');
-    ecs_get_path_w_sep_buf(world, 0, typeid, ".", "", buf, true);
-    ecs_strbuf_appendlit(buf, "\":");
+    flecs_json_path(buf, world, typeid);
+    ecs_strbuf_appendch(buf, ':');
     if (ecs_type_info_to_json_buf(world, typeid, buf) != 0) {
         ecs_strbuf_appendlit(buf, "0");
     }
@@ -54508,11 +54510,9 @@ static int flecs_json_serialize_refs_cr(
     ecs_strbuf_t *buf,
     ecs_component_record_t *cr)
 {
-    char *id_str = ecs_id_str(world, ecs_pair_first(world, cr->id));
-
-    flecs_json_member(buf, id_str);
-    ecs_os_free(id_str);
-
+    flecs_json_next(buf);
+    flecs_json_id_str(buf, world, ecs_pair_first(world, cr->id));
+    ecs_strbuf_appendch(buf, ':');
     flecs_json_array_push(buf);
 
     ecs_table_cache_iter_t it;
@@ -55561,10 +55561,10 @@ static int flecs_json_serialize_table_inherited_type(
             return -1;
         }
 
-        char *base_name = ecs_get_path(world, base);
-        flecs_json_member(buf, base_name);
+        flecs_json_next(buf);
+        flecs_json_id_str(buf, world, base);
+        ecs_strbuf_appendch(buf, ':');
         flecs_json_object_push(buf);
-        ecs_os_free(base_name);
 
         flecs_json_serialize_table_tags(
             world, base_table, table, base, buf, desc);

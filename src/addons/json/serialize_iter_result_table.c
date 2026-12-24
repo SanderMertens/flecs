@@ -362,10 +362,10 @@ static int flecs_json_serialize_table_inherited_type(
             return -1;
         }
 
-        char *base_name = ecs_get_path(world, base);
-        flecs_json_member(buf, base_name);
+        flecs_json_next(buf);
+        flecs_json_id_str(buf, world, base);
+        ecs_strbuf_appendch(buf, ':');
         flecs_json_object_push(buf);
-        ecs_os_free(base_name);
 
         flecs_json_serialize_table_tags(
             world, base_table, table, base, buf, desc);

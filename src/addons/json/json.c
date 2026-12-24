@@ -518,6 +518,18 @@ void flecs_json_path(
     flecs_json_path_or_label(buf, world, e, true);
 }
 
+void flecs_json_id_str(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id)
+{
+    ecs_strbuf_appendch(buf, '"');
+    int32_t start = ecs_strbuf_written(buf);
+    ecs_id_str_buf(world, id, buf);
+    flecs_json_escape_from(buf, start);
+    ecs_strbuf_appendch(buf, '"');
+}
+
 void flecs_json_id(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -639,9 +651,8 @@ void flecs_json_accum_type_info(
 
     ecs_strbuf_t *buf = ser_ctx->type_info_buf;
     flecs_json_next(buf);
-    ecs_strbuf_appendch(buf, '"');
-    ecs_get_path_w_sep_buf(world, 0, typeid, ".", "", buf, true);
-    ecs_strbuf_appendlit(buf, "\":");
+    flecs_json_path(buf, world, typeid);
+    ecs_strbuf_appendch(buf, ':');
     if (ecs_type_info_to_json_buf(world, typeid, buf) != 0) {
         ecs_strbuf_appendlit(buf, "0");
     }
