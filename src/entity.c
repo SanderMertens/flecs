@@ -180,7 +180,7 @@ static void flecs_move_entity(
 #endif
 
     /* Invoke remove actions for removed components */
-    flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff, 0);
+    flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff);
 
     /* Remove actions can delete entities from the source table, which can
      * move the entity to a different row. */
@@ -199,6 +199,10 @@ static void flecs_move_entity(
         src_table, src_row, emplace_id);
     record->table = dst_table;
     record->row = ECS_ROW_TO_RECORD(dst_row, record->row & ECS_ROW_FLAGS_MASK);
+
+    int is_trav = (record->row & EcsEntityIsTraversable) != 0;
+    flecs_table_traversable_add(dst_table, is_trav);
+    flecs_table_traversable_add(src_table, -is_trav);
 
     flecs_table_delete(world, src_table, src_row, false);
 
@@ -232,7 +236,6 @@ void flecs_commit(
     ecs_assert(record != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_table_t *src_table = record->table;
-    int is_trav = (record->row & EcsEntityIsTraversable) != 0;
     ecs_assert(src_table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (src_table == dst_table) {
@@ -244,7 +247,7 @@ void flecs_commit(
 
         if (diff->removed_flags & EcsTableEdgeDontFragment) {
             flecs_actions_move_remove(world, src_table, src_table,
-                ECS_RECORD_TO_ROW(record->row), 1, diff, 0);
+                ECS_RECORD_TO_ROW(record->row), 1, diff);
         }
 
         flecs_journal_end();
@@ -254,12 +257,9 @@ void flecs_commit(
     ecs_os_perf_trace_push("flecs.commit");
 
     ecs_assert(dst_table != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_table_traversable_add(dst_table, is_trav);
 
     flecs_move_entity(world, entity, record, dst_table, diff,
         emplace_id, evt_flags);
-
-    flecs_table_traversable_add(src_table, -is_trav);
 
     ecs_os_perf_trace_pop("flecs.commit");
 
@@ -653,6 +653,15 @@ void flecs_record_add_flag(
     }
 
     record->row |= flag;
+}
+
+void flecs_record_remove_traversable(
+    ecs_record_t *record)
+{
+    if (record->row & EcsEntityIsTraversable) {
+        record->row &= ~EcsEntityIsTraversable;
+        flecs_table_traversable_add(record->table, -1);
+    }
 }
 
 void flecs_add_flag(
@@ -1370,15 +1379,12 @@ void ecs_delete(
             }
 
             flecs_actions_move_remove(world, table, NULL,
-                ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
+                ECS_RECORD_TO_ROW(r->row), 1, &diff);
             if (r->row & EcsEntityHasDontFragment) {
                 flecs_entity_remove_non_fragmenting(world, entity, r);
             }
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
-
-            if (row_flags & EcsEntityIsTraversable) {
-                flecs_table_traversable_add(table, -1);
-            }
+            flecs_record_remove_traversable(r);
         }
         
         /* Entity is still in use by a query */

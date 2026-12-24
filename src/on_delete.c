@@ -179,11 +179,16 @@ static void flecs_simple_delete(
         .removed_flags = table->flags & EcsTableRemoveEdgeFlags
     };
 
-    flecs_actions_delete_tree(world, table, r, &diff);
+    if (diff.removed_flags) {
+        flecs_actions_on_remove(
+            world, table, NULL, ECS_RECORD_TO_ROW(r->row), 1, &diff);
+    }
+
     if (r->row & EcsEntityHasDontFragment) {
         flecs_entity_remove_non_fragmenting(world, entity, r);
     }
     flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
+    flecs_record_remove_traversable(r);
 
     /* Entity is still in use by a query */
     ecs_assert((world->flags & EcsWorldQuit) || 
@@ -545,7 +550,7 @@ static void flecs_remove_from_table(
                 .removed_flags = removed_flags
             };
 
-            flecs_actions_move_remove(world, table, dst_table, 0, table_count, &diff, 0);
+            flecs_actions_move_remove(world, table, dst_table, 0, table_count, &diff);
             ecs_log_pop_3();
         }
 
