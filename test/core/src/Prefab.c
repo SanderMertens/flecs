@@ -7708,3 +7708,27 @@ void Prefab_auto_override_dont_fragment_prefab_variant(void) {
 
     ecs_fini(world);
 }
+
+void Prefab_add_isa_w_existing_dont_fragment_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_set(world, prefab, Position, {10, 20});
+
+    ecs_entity_t inst = ecs_insert(world, ecs_value(Position, {30, 40}));
+    ecs_add_pair(world, inst, EcsIsA, prefab);
+
+    test_assert(ecs_owns(world, inst, Position));
+    const Position *p = ecs_get(world, inst, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 30);
+    test_int(p->y, 40);
+
+    ecs_fini(world);
+}

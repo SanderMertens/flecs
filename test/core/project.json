@@ -3348,7 +3348,8 @@
                 "parent_child_w_auto_override_dont_fragment",
                 "delete_instance_in_on_add_observer_for_child",
                 "add_inheritable_component_w_base_w_derived_tag",
-                "auto_override_dont_fragment_prefab_variant"
+                "auto_override_dont_fragment_prefab_variant",
+                "add_isa_w_existing_dont_fragment_component"
             ]
         }, {
             "id": "World",
