@@ -10091,6 +10091,41 @@ void Observer_row_flag_term_2(void) {
     ecs_fini(world);
 }
 
+void Observer_not_term_w_cached_query(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = Foo },
+            { .id = Bar, .oper = EcsNot }
+        },
+        .query.cache_kind = EcsQueryCacheAuto,
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    test_int(ctx.invoked, 1);
+
+    ecs_add(world, e, Bar);
+    test_int(ctx.invoked, 1);
+
+    ecs_remove(world, e, Bar);
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
+    test_uint(ctx.e[1], e);
+
+    ecs_fini(world);
+}
+
 void Observer_ref_fields_after_observer_w_fixed_source(void) {
     test_quarantine("24 Dec 2026");
 
