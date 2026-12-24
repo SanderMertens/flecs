@@ -28,6 +28,7 @@ typedef struct ecs_script_for_component_t {
 
 typedef struct ecs_script_for_entry_t {
     int32_t visit;
+    int32_t repeat_count;
     uint64_t key;
     ecs_vec_t components; /* vec<ecs_script_for_component_t> */
 } ecs_script_for_entry_t;
