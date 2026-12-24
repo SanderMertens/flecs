@@ -964,36 +964,24 @@ static bool flecs_query_idsall_match(
 {
     ecs_id_t id = cur->id;
 
-    if (!flecs_query_ids_in_use(cur)) {
-        return false;
-    }
-
     if (ECS_IS_PAIR(id) != want_pair) {
-        return false;
-    }
-
-    if (!want_pair) {
-        return !(id & ECS_ID_FLAGS_MASK) && !ecs_id_is_wildcard(id);
-    }
-
-    if (id == ecs_pair(EcsChildOf, 0)) {
         return false;
     }
 
     /* An Any element (_) is collapsed to the (R, *) or (*, T) wildcard record,
      * a variable or wildcard element is enumerated as a concrete id. */
-    bool first_wildcard = ECS_PAIR_FIRST(id) == EcsWildcard;
-    bool second_wildcard = ECS_PAIR_SECOND(id) == EcsWildcard;
-
-    if (collapse_first != first_wildcard) {
+    if (want_pair) {
+        if (id == ecs_pair(EcsChildOf, 0) ||
+            collapse_first != (ECS_PAIR_FIRST(id) == EcsWildcard) ||
+            collapse_second != (ECS_PAIR_SECOND(id) == EcsWildcard))
+        {
+            return false;
+        }
+    } else if ((id & ECS_ID_FLAGS_MASK) || ecs_id_is_wildcard(id)) {
         return false;
     }
 
-    if (collapse_second != second_wildcard) {
-        return false;
-    }
-
-    return true;
+    return flecs_query_ids_in_use(cur);
 }
 
 static bool flecs_query_idsall(
