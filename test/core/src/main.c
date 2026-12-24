@@ -2867,6 +2867,7 @@ void Observer_on_remove_other_table_on_delete(void);
 void Observer_on_remove_other_table_on_delete_with(void);
 void Observer_on_remove_other_table_on_delete_w_parent(void);
 void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void);
+void Observer_on_add_new_table_after_delete_wildcard_event_observer(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15332,6 +15333,10 @@ bake_test_case Observer_testcases[] = {
     {
         "wildcard_observer_w_dont_keep_alive_delete_relationship",
         Observer_wildcard_observer_w_dont_keep_alive_delete_relationship
+    },
+    {
+        "on_add_new_table_after_delete_wildcard_event_observer",
+        Observer_on_add_new_table_after_delete_wildcard_event_observer
     }
 };
 
@@ -20264,7 +20269,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        457,
+        458,
         Observer_testcases
     },
     {

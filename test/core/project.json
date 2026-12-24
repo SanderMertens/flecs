@@ -2933,7 +2933,8 @@
                 "on_remove_other_table_on_delete",
                 "on_remove_other_table_on_delete_with",
                 "on_remove_other_table_on_delete_w_parent",
-                "wildcard_observer_w_dont_keep_alive_delete_relationship"
+                "wildcard_observer_w_dont_keep_alive_delete_relationship",
+                "on_add_new_table_after_delete_wildcard_event_observer"
             ]
         }, {
             "id": "ObserverOnSet",
