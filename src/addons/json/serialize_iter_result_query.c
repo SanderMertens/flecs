@@ -135,7 +135,6 @@ static int flecs_json_serialize_iter_result_field_values(
     const ecs_iter_t *it, 
     int32_t i,
     ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc,
     ecs_json_ser_ctx_t *ser_ctx)
 {
     int8_t f, field_count = it->field_count;
@@ -162,7 +161,7 @@ static int flecs_json_serialize_iter_result_field_values(
 
         ecs_json_value_ser_ctx_t *value_ctx = &ser_ctx->value_ctx[f];
         bool has_ser = flecs_json_serialize_get_value_ctx(
-            world, it->ids[f], value_ctx, desc);
+            world, it->ids[f], value_ctx);
 
         flecs_json_accum_type_info(world, value_ctx->type, ser_ctx);
 
@@ -258,7 +257,7 @@ int flecs_json_serialize_iter_result_query(
                 }
 
                 if (flecs_json_serialize_iter_result_field_values(
-                    world, it, i, buf, desc, ser_ctx))
+                    world, it, i, buf, ser_ctx))
                 {
                     ecs_os_free(common_data);
                     return -1;
