@@ -31,6 +31,7 @@ typedef struct ecs_observer_impl_t {
 
     int8_t term_index;          /**< Index of the term in parent observer (single term observers only) */
     ecs_id_t register_id;       /**< Id observer is registered with (single term observers only) */
+    const ecs_term_t *term;
     uint64_t id;                /**< Internal id (not entity id) */
 
     ecs_vec_t children;         /**< If multi observer, vector stores child observers */
@@ -95,7 +96,15 @@ bool flecs_dont_fragment_should_emit(
 ecs_observer_t* flecs_observer_init(
     ecs_world_t *world,
     ecs_entity_t entity,
+    const ecs_query_t *query,
     const ecs_observer_desc_t *desc);
+
+void flecs_observer_add_child(
+    ecs_world_t *world,
+    ecs_observer_t *observer,
+    const ecs_observer_desc_t *desc,
+    const ecs_term_t *term,
+    ecs_id_t component_id);
 
 /* Free observer. */
 void flecs_observer_fini(

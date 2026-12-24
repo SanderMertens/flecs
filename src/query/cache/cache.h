@@ -71,9 +71,6 @@ struct ecs_query_cache_t {
     /* Observer to keep the cache in sync */
     ecs_observer_t *observer;
 
-    ecs_observer_t *rematch_observer;
-    ecs_observer_t *ancestry_observer;
-
     /* Tables matched with query */
     ecs_map_t tables;
 

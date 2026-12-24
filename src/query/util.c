@@ -510,7 +510,7 @@ bool flecs_query_is_builtin_pred(
 }
 
 bool flecs_term_is_builtin_pred(
-    ecs_term_t *term)
+    const ecs_term_t *term)
 {
     if (term->first.id & EcsIsEntity) {
         return flecs_query_is_builtin_pred(ECS_TERM_REF_ID(&term->first));
