@@ -330,9 +330,8 @@ static void flecs_query_plan_w_profile(
         ecs_strbuf_appendstr(buf, " ");
 
         int32_t written = ecs_strbuf_written(buf);
-        for (int32_t j = 0; j < (12 - (written - start)); j ++) {
-            ecs_strbuf_appendch(buf, ' ');
-        }
+        ecs_strbuf_appendstrn(buf, "            ",
+            ECS_MAX(0, 12 - (written - start)));
     
         hidden_chars = flecs_query_op_ref_str(impl, &op->src, src_flags, buf);
 
@@ -364,9 +363,8 @@ static void flecs_query_plan_w_profile(
         }
 
         written = ecs_strbuf_written(buf) - hidden_chars;
-        for (int32_t j = 0; j < (30 - (written - start)); j ++) {
-            ecs_strbuf_appendch(buf, ' ');
-        }
+        ecs_strbuf_appendstrn(buf, "                              ",
+            ECS_MAX(0, 30 - (written - start)));
 
         if (is_toggle) {
             if (op->first.entity) {
