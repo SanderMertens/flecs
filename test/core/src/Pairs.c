@@ -4629,3 +4629,26 @@ void Pairs_add_childof_value_pair(void) {
     test_expect_abort();
     ecs_add_id(world, e, ecs_value_pair(EcsChildOf, 1));
 }
+
+void Pairs_get_target_for_id_from_2nd_base_of_target(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tag);
+
+    ecs_add_id(world, Rel, EcsTraversable);
+    ecs_add_pair(world, Tag, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base_1 = ecs_new(world);
+    ecs_entity_t base_2 = ecs_new_w(world, Tag);
+    ecs_entity_t tgt = ecs_new_w_pair(world, EcsIsA, base_1);
+    ecs_add_pair(world, tgt, EcsIsA, base_2);
+    test_assert(ecs_has(world, tgt, Tag));
+
+    ecs_entity_t e = ecs_new_w_pair(world, Rel, tgt);
+    test_uint(ecs_get_target_for_id(world, e, Rel, Tag), base_2);
+
+    ecs_fini(world);
+}
