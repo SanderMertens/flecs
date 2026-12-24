@@ -5723,7 +5723,9 @@
                 "update_deletes_component_observed_by_ref_observer",
                 "update_deletes_base_of_template_in_use_on_foreign_entity",
                 "update_assign_member_of_inherited_component",
-                "update_add_component_to_prefab_and_assign_member_of_instance"
+                "update_add_component_to_prefab_and_assign_member_of_instance",
+                "update_own_struct_used_by_vector_const",
+                "update_own_nested_struct_used_by_const"
             ]
         }, {
             "id": "Ast",

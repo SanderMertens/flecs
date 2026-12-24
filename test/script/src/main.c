@@ -5541,6 +5541,8 @@ void Reconcile_update_deletes_component_observed_by_ref_observer(void);
 void Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity(void);
 void Reconcile_update_assign_member_of_inherited_component(void);
 void Reconcile_update_add_component_to_prefab_and_assign_member_of_instance(void);
+void Reconcile_update_own_struct_used_by_vector_const(void);
+void Reconcile_update_own_nested_struct_used_by_const(void);
 
 // Testsuite 'Ast'
 void Ast_setup(void);
@@ -27332,6 +27334,14 @@ bake_test_case Reconcile_testcases[] = {
     {
         "update_add_component_to_prefab_and_assign_member_of_instance",
         Reconcile_update_add_component_to_prefab_and_assign_member_of_instance
+    },
+    {
+        "update_own_struct_used_by_vector_const",
+        Reconcile_update_own_struct_used_by_vector_const
+    },
+    {
+        "update_own_nested_struct_used_by_const",
+        Reconcile_update_own_nested_struct_used_by_const
     }
 };
 
@@ -27867,7 +27877,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        54,
+        56,
         Reconcile_testcases,
         1,
         Reconcile_params
