@@ -3942,7 +3942,8 @@
                 "defer_set_after_remove_all",
                 "shrink_releases_command_stack",
                 "shrink_releases_command_entries",
-                "bulk_new_on_stage_delete_entity_before_merge"
+                "bulk_new_on_stage_delete_entity_before_merge",
+                "add_child_to_deleted_parent_w_id_recycled_during_merge"
             ]
         }, {
             "id": "SingleThreadStaging",
