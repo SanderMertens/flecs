@@ -773,26 +773,24 @@ static int flecs_ir_value_to(
     ecs_script_ir_vm_t *vm,
     ecs_script_ir_reg_t *src,
     ecs_entity_t dst_type,
-    void *dst_ptr,
-    const ecs_type_info_t *dst_ti)
+    void *dst_ptr)
 {
-    ecs_world_t *world = vm->v.world;
     if (src->value.ptr == dst_ptr) {
         return 0;
     }
 
     if (src->value.type == dst_type) {
         if (src->owned) {
-            flecs_type_info_move_dtor(dst_ptr, src->value.ptr, 1, dst_ti);
+            flecs_type_info_move_dtor(dst_ptr, src->value.ptr, 1, src->ti);
             src->owned = false;
         } else {
-            flecs_type_info_copy(dst_ptr, src->value.ptr, 1, dst_ti);
+            flecs_type_info_copy(dst_ptr, src->value.ptr, 1, src->ti);
         }
 
         return 0;
     }
 
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst_type, dst_ptr);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(vm->v.world, dst_type, dst_ptr);
     if (ecs_meta_set_value(&cur, &src->value)) {
         return -1;
     }
@@ -857,7 +855,7 @@ static int flecs_ir_component_end(
 
     {
         ecs_script_ir_reg_t *val = flecs_ir_reg(vm, op->b);
-        if (flecs_ir_value_to(vm, val, ti->component, value, ti)) {
+        if (flecs_ir_value_to(vm, val, ti->component, value)) {
             flecs_ir_expr_error(vm, node->expr, "failed to write to output");
             return -1;
         }
@@ -963,28 +961,12 @@ static int flecs_ir_with_component_end(
         &v->r->with, ecs_script_with_value_t)->value;
 
     ecs_script_ir_reg_t *val = flecs_ir_reg(vm, op->b);
-    if (flecs_ir_value_to(vm, val, ti->component, with_value->ptr, ti)) {
+    if (flecs_ir_value_to(vm, val, ti->component, with_value->ptr)) {
         flecs_ir_expr_error(vm, node->expr, "failed to write to output");
         return -1;
     }
 
     return 0;
-}
-
-static int flecs_ir_reg_to_i32(
-    ecs_script_ir_vm_t *vm,
-    int32_t index,
-    int32_t *out)
-{
-    ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, index);
-    if (reg->value.type == ecs_id(ecs_i32_t)) {
-        *out = *(int32_t*)reg->value.ptr;
-        return 0;
-    }
-
-    ecs_meta_cursor_t cur = ecs_meta_cursor(
-        vm->v.world, ecs_id(ecs_i32_t), out);
-    return ecs_meta_set_value(&cur, &reg->value);
 }
 
 static int flecs_ir_for_enter(
@@ -1002,10 +984,14 @@ static int flecs_ir_for_enter(
     if (node->query) {
     } else if (node->expr) {
         collection = &flecs_ir_reg(vm, op->a)->value;
-    } else if (flecs_ir_reg_to_i32(vm, op->a, &state->from)) {
+    } else if (flecs_ir_value_to(vm, flecs_ir_reg(vm, op->a),
+        ecs_id(ecs_i32_t), &state->from))
+    {
         flecs_ir_expr_error(vm, node->from, "failed to write to output");
         return -1;
-    } else if (flecs_ir_reg_to_i32(vm, op->b, &state->count)) {
+    } else if (flecs_ir_value_to(vm, flecs_ir_reg(vm, op->b),
+        ecs_id(ecs_i32_t), &state->count))
+    {
         flecs_ir_expr_error(vm, node->to, "failed to write to output");
         return -1;
     }
@@ -1074,7 +1060,7 @@ static int flecs_ir_const_end(
         void *tmp = NULL;
         if (reg->value.type != type) {
             tmp = flecs_ir_var_alloc(vm, ti);
-            if (flecs_ir_value_to(vm, reg, type, tmp, ti)) {
+            if (flecs_ir_value_to(vm, reg, type, tmp)) {
                 frame->state = 0;
                 flecs_ir_expr_error(vm, node->expr,
                     "failed to write to output");
@@ -1106,7 +1092,7 @@ static int flecs_ir_const_end(
         } else {
             ecs_os_memcpy(ptr, reg->value.ptr, ti->size);
         }
-    } else if (flecs_ir_value_to(vm, reg, type, ptr, ti)) {
+    } else if (flecs_ir_value_to(vm, reg, type, ptr)) {
         flecs_ir_expr_error(vm, node->expr, "failed to write to output");
         if (ti->hooks.dtor) {
             flecs_type_info_dtor(ptr, 1, ti);
@@ -1212,7 +1198,7 @@ static int flecs_ir_assign(
     void *tmp = NULL;
     if (reg->value.type != node->eval_type) {
         tmp = ecs_ptr_new_w_type_info(v->world, ti);
-        if (flecs_ir_value_to(vm, reg, node->eval_type, tmp, ti)) {
+        if (flecs_ir_value_to(vm, reg, node->eval_type, tmp)) {
             flecs_ir_expr_error(vm, node->expr,
                 "failed to evaluate expression for assignment to '%s'",
                 node->name);
@@ -1253,7 +1239,7 @@ static int flecs_ir_emit_event(
 
     const ecs_type_info_t *ti = ecs_get_type_info(v->world, node->eval_type);
     void *tmp = ecs_ptr_new_w_type_info(v->world, ti);
-    int result = flecs_ir_value_to(vm, reg, node->eval_type, tmp, ti);
+    int result = flecs_ir_value_to(vm, reg, node->eval_type, tmp);
     if (!result) {
         flecs_script_event_emit(v->world, node->event, node->eval_type, tmp);
     }
@@ -1863,8 +1849,8 @@ static flecs_script_run_status_t flecs_ir_exec(
                 ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
                 ecs_value_t *result = vm->result;
                 if (result) {
-                    if (flecs_ir_value_to(vm, reg, result->type, result->ptr,
-                        ecs_get_type_info(v->world, result->type)))
+                    if (flecs_ir_value_to(
+                        vm, reg, result->type, result->ptr))
                     {
                         flecs_ir_expr_error(vm,
                             ((const ecs_script_return_t*)op->node)->expr,
