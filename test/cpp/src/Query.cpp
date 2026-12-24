@@ -5077,3 +5077,29 @@ void Query_find_w_stateful_functor_2_tables(void) {
 
     test_assert(r == e2);
 }
+
+void Query_each_optional_dont_fragment_pair_not_in_use(void) {
+    test_quarantine("24 Dec 2026");
+
+    flecs::world world;
+
+    world.component<Position>().add(flecs::DontFragment);
+
+    auto tgt = world.entity();
+    auto e = world.entity().set<Velocity>({1, 2});
+
+    auto q = world.query_builder<Velocity, Position*>()
+        .term_at(1).second(tgt)
+        .build();
+
+    int32_t count = 0;
+    q.each([&](flecs::entity ent, Velocity& v, Position* p) {
+        test_assert(ent == e);
+        test_int(v.x, 1);
+        test_int(v.y, 2);
+        test_assert(p == nullptr);
+        count ++;
+    });
+
+    test_int(count, 1);
+}
