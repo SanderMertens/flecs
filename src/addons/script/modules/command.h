@@ -122,10 +122,10 @@ void flecs_command_children(
     ecs_vec_t *children);
 
 void flecs_command_lines_append(
-    ecs_vec_t *lines,
+    ecs_vec_t *out,
     const char *code,
-    int32_t first,
-    int32_t last);
+    const int32_t *selected,
+    int32_t count);
 
 int32_t flecs_command_line_count(
     const char *code);

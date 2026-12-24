@@ -147,7 +147,7 @@ static void flecs_command_script_read(
     const EcsScript *s = flecs_command_get_script(
         ctx, flecs_command_arg(argv, 0, ecs_entity_t));
     if (s) {
-        flecs_command_lines_append(result->ptr, s->code, 1, -1);
+        flecs_command_lines_append(result->ptr, s->code, NULL, -1);
     }
 }
 

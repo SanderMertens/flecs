@@ -88,18 +88,6 @@ static void flecs_command_line_append_unique(
     ecs_vec_append_t(NULL, lines, int32_t)[0] = line;
 }
 
-static void flecs_command_lines_select(
-    ecs_vec_t *out,
-    const char *code,
-    const ecs_vec_t *lines)
-{
-    const int32_t *l = ecs_vec_first(lines);
-    int32_t i, count = ecs_vec_count(lines);
-    for (i = 0; i < count; i ++) {
-        flecs_command_lines_append(out, code, l[i], l[i]);
-    }
-}
-
 static int32_t flecs_command_first_diff_line(
     const char *a,
     const char *b)
@@ -215,7 +203,8 @@ static void flecs_command_script_replace(
             "occurrences)", old, occurrences);
     } else {
         ecs_script_update(world, script, 0, new_code ? new_code : "");
-        flecs_command_lines_select(result->ptr, new_code, &lines);
+        flecs_command_lines_append(result->ptr, new_code,
+            ecs_vec_first(&lines), ecs_vec_count(&lines));
     }
 
     ecs_vec_fini_t(NULL, &lines, int32_t);
@@ -285,7 +274,8 @@ static void flecs_command_script_patch(
     }
 
     ecs_script_update(ctx->world, script, 0, new_code);
-    flecs_command_lines_select(result->ptr, new_code, &lines);
+    flecs_command_lines_append(result->ptr, new_code,
+        ecs_vec_first(&lines), ecs_vec_count(&lines));
     ecs_vec_fini_t(NULL, &lines, int32_t);
     ecs_os_free(new_code);
 }
@@ -436,7 +426,7 @@ static void flecs_command_script_set(
 
     ecs_vec_t lines;
     ecs_vec_init_t(NULL, &lines, ecs_shell_script_line_t, 0);
-    flecs_command_lines_append(&lines, new_code, line, line);
+    flecs_command_lines_append(&lines, new_code, &line, 1);
     if (ecs_vec_count(&lines)) {
         *(ecs_shell_script_line_t*)result->ptr =
             ecs_vec_first_t(&lines, ecs_shell_script_line_t)[0];
