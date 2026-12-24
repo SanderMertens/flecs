@@ -956,7 +956,9 @@
                 "export_const_named_as_builtin_any_entity",
                 "vector_named_as_builtin_variable_entity",
                 "target_kind_trait",
-                "instantiate_prefab_w_symmetric_child"
+                "instantiate_prefab_w_symmetric_child",
+                "opaque_array_element",
+                "opaque_vector_element"
             ]
         }, {
             "id": "Collection",
