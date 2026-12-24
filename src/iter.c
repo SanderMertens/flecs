@@ -1075,10 +1075,7 @@ bool ecs_worker_next(
             return false;
         }
 
-        /* Copy everything up to the private iterator data */
-        ecs_os_memcpy(it, chain_it, offsetof(ecs_iter_t, priv_));
-
-        int32_t count = it->count;
+        int32_t count = chain_it->count;
         per_worker = count / res_count;
         first = per_worker * res_index;
         count -= per_worker * res_count;
@@ -1092,17 +1089,19 @@ bool ecs_worker_next(
             }
         }
 
-        if (!per_worker && it->table == NULL) {
-            if (res_index == 0) {
-                return true;
-            } else {
+        if (!per_worker && chain_it->table == NULL) {
+            if (res_index) {
                 // chained iterator was not yet cleaned up
                 // since it returned true from ecs_iter_next, so clean it up here.
                 ecs_iter_fini(chain_it);
                 return false;
             }
+            break;
         }
     } while (!per_worker);
+
+    /* Copy everything up to the private iterator data */
+    ecs_os_memcpy(it, chain_it, offsetof(ecs_iter_t, priv_));
 
     it->frame_offset += first;
     it->count = per_worker;
@@ -1110,7 +1109,7 @@ bool ecs_worker_next(
 
     if (it->table) {
         it->entities = &(ecs_table_entities(it->table)[it->offset]);
-    } else {
+    } else if (first) {
         it->entities = &it->entities[first];
     }
 
