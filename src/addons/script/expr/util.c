@@ -766,6 +766,11 @@ int flecs_expr_identifier_set(
         return -1;
     }
 
+    if (out->type == ecs_id(ecs_entity_t)) {
+        *(ecs_entity_t*)out->ptr = entity;
+        return 0;
+    }
+
     ecs_meta_cursor_t cur = ecs_meta_cursor(
         script->world, out->type, out->ptr);
     if (ecs_meta_set_entity(&cur, entity)) {

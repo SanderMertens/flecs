@@ -111687,6 +111687,11 @@ int flecs_expr_identifier_set(
         return -1;
     }
 
+    if (out->type == ecs_id(ecs_entity_t)) {
+        *(ecs_entity_t*)out->ptr = entity;
+        return 0;
+    }
+
     ecs_meta_cursor_t cur = ecs_meta_cursor(
         script->world, out->type, out->ptr);
     if (ecs_meta_set_entity(&cur, entity)) {
@@ -112575,23 +112580,18 @@ static int flecs_expr_identifier_visit_eval(
         return flecs_expr_visit_eval_priv(ctx, node->expr, out);
     }
 
-    ecs_entity_t entity = 0;
+    flecs_script_symbol_t symbol;
+    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
     if (node->symbol != -1) {
-        ecs_script_eval_visitor_t *v = ctx->desc
-            ? ctx->desc->script_visitor : NULL;
         ecs_assert(v != NULL, ECS_INTERNAL_ERROR, NULL);
-        entity = flecs_script_symbol_entity(v, node->symbol);
+        symbol.entity = flecs_script_symbol_entity(v, node->symbol);
     } else {
-        flecs_script_symbol_t symbol;
-        if (!flecs_script_symbol_lookup(ctx->script, ctx->desc, 0,
-            node->value, FlecsScriptLookupEntity | FlecsScriptLookupDynamic,
-            &symbol))
-        {
-            entity = symbol.entity;
-        }
+        flecs_script_symbol_lookup(ctx->script, ctx->desc, 0, node->value,
+            FlecsScriptLookupEntity | FlecsScriptLookupDynamic, &symbol);
     }
 
-    return flecs_expr_identifier_set(ctx->script, node, entity, &out->value);
+    return flecs_expr_identifier_set(
+        ctx->script, node, symbol.entity, &out->value);
 }
 
 static int flecs_expr_variable_visit_eval(
