@@ -8672,3 +8672,51 @@ void DontFragment_this_written_not_wildcard_exclusive_after_remove_last_pair(voi
 
     ecs_fini(world);
 }
+
+void DontFragment_this_written_or_w_dont_fragment_after_table_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Hello);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_id(world, Bar, EcsDontFragment);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_set(world, e1, Velocity, {1, 2});
+
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_add(world, e2, Hello);
+    ecs_add(world, e2, Bar);
+    ecs_set(world, e2, Position, {10, 20});
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, Position || Velocity, Bar",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_bool(true, ecs_field_is_set(&it, 1));
+    test_uint(ecs_id(Position), ecs_field_id(&it, 1));
+    test_uint(0, ecs_field_src(&it, 1));
+
+    const Position *p = ecs_field_at(&it, Position, 1, 0);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
