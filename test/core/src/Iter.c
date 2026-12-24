@@ -3288,3 +3288,39 @@ void Iter_page_iter_w_offset_no_this(void) {
 
     ecs_fini(world);
 }
+
+void Iter_page_iter_0_0_w_empty_table(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, Bar);
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_delete(world, e2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }},
+        .flags = EcsQueryMatchEmptyTables
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    ecs_iter_t pit = ecs_page_iter(&it, 0, 0);
+
+    int32_t count = 0;
+    while (ecs_page_next(&pit)) {
+        for (int i = 0; i < pit.count; i ++) {
+            test_uint(e1, pit.entities[i]);
+            count ++;
+        }
+    }
+    test_int(1, count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
