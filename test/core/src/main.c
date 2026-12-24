@@ -2304,6 +2304,7 @@ void Pairs_target_kind_exclusive(void);
 void Pairs_add_isa_value_pair(void);
 void Pairs_add_childof_value_pair(void);
 void Pairs_get_target_for_id_from_2nd_base_of_target(void);
+void Pairs_add_value_pair_w_pair_for_same_rel_and_other_rel(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -13115,6 +13116,10 @@ bake_test_case Pairs_testcases[] = {
     {
         "get_target_for_id_from_2nd_base_of_target",
         Pairs_get_target_for_id_from_2nd_base_of_target
+    },
+    {
+        "add_value_pair_w_pair_for_same_rel_and_other_rel",
+        Pairs_add_value_pair_w_pair_for_same_rel_and_other_rel
     }
 };
 
@@ -20375,7 +20380,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        183,
+        184,
         Pairs_testcases
     },
     {
