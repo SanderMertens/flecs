@@ -153,30 +153,16 @@ static int32_t flecs_struct_inherit(
     ecs_entity_t struct_type,
     EcsStruct *s)
 {
-    if (ecs_vec_count(&s->members)) {
-        return 0;
-    }
-
     const EcsStruct *base_st = NULL;
-    if (!flecs_struct_base(world, struct_type, &base_st)) {
+    if (ecs_vec_count(&s->members) ||
+        !flecs_struct_base(world, struct_type, &base_st))
+    {
         return 0;
     }
 
-    const ecs_member_t *base_members = ecs_vec_first_t(
-        &base_st->members, ecs_member_t);
-    int32_t i, count = ecs_vec_count(&base_st->members);
-    if (!count) {
-        return 0;
-    }
+    ecs_copy(EcsStruct)(s, base_st, 1, NULL);
 
-    ecs_vec_init_if_t(&s->members, ecs_member_t);
-    for (i = 0; i < count; i ++) {
-        ecs_member_t *elem = ecs_vec_append_t(NULL, &s->members, ecs_member_t);
-        *elem = base_members[i];
-        elem->name = ecs_os_strdup(base_members[i].name);
-    }
-
-    return count;
+    return ecs_vec_count(&s->members);
 }
 
 static int flecs_struct_layout(
@@ -419,54 +405,48 @@ static int flecs_struct_layout(
     return 0;
 }
 
-static void flecs_set_member_from_component(
+bool flecs_struct_begin_members(
     ecs_world_t *world,
-    ecs_entity_t e,
-    EcsMember *member,
-    EcsMemberRanges *ranges)
+    ecs_entity_t struct_type)
 {
-    ecs_entity_t struct_type = ecs_get_parent(world, e);
-    if (!struct_type) {
-        ecs_err("missing parent for member '%s'", ecs_get_name(world, e));
-        return;
-    }
-
-    if (ecs_is_valid(world, member->type) &&
-        flecs_meta_detect_cycles(world, member->type, struct_type))
+    const EcsStruct *s = ecs_get(world, struct_type, EcsStruct);
+    const EcsType *type = ecs_get(world, struct_type, EcsType);
+    const EcsComponent *comp = ecs_get(world, struct_type, EcsComponent);
+    if (ecs_is_stage(world) || (type ? type->existing : comp && comp->size) ||
+        (s && ecs_vec_count(&s->members) >
+            flecs_struct_inherited_count(world, struct_type, s)))
     {
-        ecs_remove(ecs_get_stage(world, 0), e, EcsMember);
-        return;
+        return false;
     }
 
-    ecs_member_t m = {
-        .name = ecs_get_name(world, e),
-        .type = member->type,
-        .count = member->count,
-        .offset = member->offset,
-        .use_offset = member->use_offset,
-        .unit = member->unit
-    };
+    world->struct_batch = struct_type;
+    return true;
+}
 
-    if (ranges) {
-        m.range = ranges->value;
-        m.error_range = ranges->error;
-        m.warning_range = ranges->warning;
+void flecs_struct_end_members(
+    ecs_world_t *world,
+    ecs_entity_t struct_type)
+{
+    world->struct_batch = 0;
+    EcsStruct *s = ecs_get_mut(world, struct_type, EcsStruct);
+    if (s) {
+        flecs_struct_layout(world, struct_type, s, false, false);
     }
-
-    flecs_add_member_to_struct(world, struct_type, e, &m, true, true);
 }
 
 static void flecs_set_member(ecs_iter_t *it) {
     ecs_world_t *world = it->world;
-    EcsMember *member = ecs_field(it, EcsMember, 0);
+    EcsMember *member = ecs_table_get_id(world, it->table,
+        ecs_id(EcsMember), it->offset);
     EcsMemberRanges *ranges = ecs_table_get_id(world, it->table, 
         ecs_id(EcsMemberRanges), it->offset);
 
-    int i, count = it->count;
+    int i, count = member ? it->count : 0;
     for (i = 0; i < count; i ++) {
+        ecs_entity_t e = it->entities[i], struct_type = ecs_get_parent(world, e);
         if (it->event == EcsOnRemove) { /* Don't keep deleted members */
-            ecs_entity_t e = it->entities[i], parent = ecs_get_parent(world, e);
-            EcsStruct *s = parent ? ecs_get_mut(world, parent, EcsStruct) : NULL;
+            EcsStruct *s = struct_type
+                ? ecs_get_mut(world, struct_type, EcsStruct) : NULL;
             ecs_member_t *m = s ? ecs_vec_first_t(&s->members, ecs_member_t) : NULL;
             int32_t j, m_count = s ? ecs_vec_count(&s->members) : 0;
             for (j = 0; j < m_count && m[j].member != e; j ++) { }
@@ -477,24 +457,35 @@ static void flecs_set_member(ecs_iter_t *it) {
             continue;
         }
 
-        flecs_set_member_from_component(world, it->entities[i], 
-            &member[i], ranges ? &ranges[i] : NULL);
-    }
-}
+        if (!struct_type) {
+            ecs_err("missing parent for member '%s'", ecs_get_name(world, e));
+            continue;
+        }
 
-static void flecs_set_member_ranges(ecs_iter_t *it) {
-    ecs_world_t *world = it->world;
-    EcsMemberRanges *ranges = ecs_field(it, EcsMemberRanges, 0);
-    EcsMember *member = ecs_table_get_id(world, it->table, 
-        ecs_id(EcsMember), it->offset);
-    if (!member) {
-        return;
-    }
+        if (ecs_is_valid(world, member[i].type) &&
+            flecs_meta_detect_cycles(world, member[i].type, struct_type))
+        {
+            ecs_remove(ecs_get_stage(world, 0), e, EcsMember);
+            continue;
+        }
 
-    int i, count = it->count;
-    for (i = 0; i < count; i ++) {
-        flecs_set_member_from_component(world, it->entities[i], 
-            &member[i], &ranges[i]);
+        ecs_member_t m = {
+            .name = ecs_get_name(world, e),
+            .type = member[i].type,
+            .count = member[i].count,
+            .offset = member[i].offset,
+            .use_offset = member[i].use_offset,
+            .unit = member[i].unit
+        };
+
+        if (ranges) {
+            m.range = ranges[i].value;
+            m.error_range = ranges[i].error;
+            m.warning_range = ranges[i].warning;
+        }
+
+        flecs_add_member_to_struct(world, struct_type, e, &m,
+            world->struct_batch != struct_type, true);
     }
 }
 
@@ -561,56 +552,32 @@ static int flecs_member_validate_ranges(
     const ecs_member_t *member,
     bool *ranges_set_out)
 {
-    const ecs_member_value_range_t *range = &member->range;
-    const ecs_member_value_range_t *error = &member->error_range;
-    const ecs_member_value_range_t *warning = &member->warning_range;
+    static const char *kinds[] = { "value", "error", "warning" };
+    const ecs_member_value_range_t *ranges[] = {
+        &member->range, &member->error_range, &member->warning_range };
     bool ranges_set = false;
 
-    if (ECS_NEQ(range->min, range->max)) {
+    for (int32_t i = 0; i < 3; i ++) {
+        const ecs_member_value_range_t *range = ranges[i];
+        if (ECS_EQ(range->min, range->max)) {
+            continue;
+        }
+
         ranges_set = true;
         if (range->min > range->max) {
-            ecs_err("member '%s.%s' has an invalid value range [%f..%f]",
-                flecs_errstr(ecs_get_path(world, type)), member->name, 
-                range->min, range->max);
-            goto error;
-        }
-    }
-
-    if (ECS_NEQ(error->min, error->max)) {
-        ranges_set = true;
-        if (error->min > error->max) {
-            ecs_err("member '%s.%s' has an invalid error range [%f..%f]",
+            ecs_err("member '%s.%s' has an invalid %s range [%f..%f]",
                 flecs_errstr(ecs_get_path(world, type)), member->name,
-                error->min, error->max);
+                kinds[i], range->min, range->max);
             goto error;
         }
 
-        if (flecs_member_range_overlaps(error, range)) {
-            ecs_err("error range of member '%s.%s' overlaps with value range",
-                flecs_errstr(ecs_get_path(world, type)), member->name);
-            goto error;
-        }
-    }
-
-    if (ECS_NEQ(warning->min, warning->max)) {
-        ranges_set = true;
-        if (warning->min > warning->max) {
-            ecs_err("member '%s.%s' has an invalid warning range [%f..%f]",
-                flecs_errstr(ecs_get_path(world, type)), member->name,
-                warning->min, warning->max);
-            goto error;
-        }
-
-        if (flecs_member_range_overlaps(warning, range)) {
-            ecs_err("warning range of member '%s.%s' overlaps with value range",
-                flecs_errstr(ecs_get_path(world, type)), member->name);
-            goto error;
-        }
-
-        if (flecs_member_range_overlaps(warning, error)) {
-            ecs_err("warning range of member '%s.%s' overlaps with error range",
-                flecs_errstr(ecs_get_path(world, type)), member->name);
-            goto error;
+        for (int32_t j = 0; j < i; j ++) {
+            if (flecs_member_range_overlaps(range, ranges[j])) {
+                ecs_err("%s range of member '%s.%s' overlaps with %s range",
+                    kinds[i], flecs_errstr(ecs_get_path(world, type)),
+                    member->name, kinds[j]);
+                goto error;
+            }
         }
     }
 
@@ -668,12 +635,18 @@ ecs_entity_t ecs_struct_init(
     ecs_entity_t old_scope = ecs_set_scope(world, type);
 
     int i;
-    for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE; i ++) {
-        const ecs_member_t *m_desc = &desc->members[i];
-        if (!m_desc->name) {
-            break;
-        }
+    bool create_member_entity = desc->create_member_entities;
+#ifdef FLECS_CREATE_MEMBER_ENTITIES
+    create_member_entity = true;
+#endif
+    bool batch = create_member_entity;
+    for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE && desc->members[i].name; i ++) {
+        batch = batch && !desc->members[i].offset && !desc->members[i].use_offset;
+    }
 
+    batch = batch && flecs_struct_begin_members(world, type);
+    for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE && desc->members[i].name; i ++) {
+        const ecs_member_t *m_desc = &desc->members[i];
         if (!m_desc->type) {
             ecs_err("member '%s' of struct '%s' does not have a type", 
                 m_desc->name, ecs_get_name(world, type));
@@ -682,11 +655,6 @@ ecs_entity_t ecs_struct_init(
 
         ecs_member_t member = *m_desc;
         bool ranges_set = false;
-        bool create_member_entity = desc->create_member_entities;
-
-#ifdef FLECS_CREATE_MEMBER_ENTITIES
-        create_member_entity = true;
-#endif
         if (flecs_member_validate_ranges(world, type, &member, &ranges_set)) {
             goto error;
         }
@@ -709,6 +677,10 @@ ecs_entity_t ecs_struct_init(
 
     ecs_set_scope(world, old_scope);
 
+    if (batch) {
+        flecs_struct_end_members(world, type);
+    }
+
     if (i == 0) {
         EcsStruct *s = ecs_ensure(world, type, EcsStruct);
         ecs_assert(s != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -727,6 +699,7 @@ ecs_entity_t ecs_struct_init(
 
     return type;
 error:
+    world->struct_batch = 0;
     flecs_resume_readonly(world, &rs);
     if (type) {
         ecs_delete(world, type);
@@ -906,7 +879,7 @@ void flecs_meta_struct_init(
     ecs_observer(world, {
         .query.terms[0] = { .id = ecs_id(EcsMemberRanges) },
         .events = {EcsOnSet},
-        .callback = flecs_set_member_ranges,
+        .callback = flecs_set_member,
         .global_observer = true
     });
 
