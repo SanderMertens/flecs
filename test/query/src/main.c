@@ -2160,6 +2160,8 @@ void ChangeDetection_write_to_tag_w_component_does_not_change_other_query(void);
 void ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query(void);
 void ChangeDetection_cached_detect_changes_any_pair(void);
 void ChangeDetection_query_changed_after_set_singleton(void);
+void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void);
+void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -11695,6 +11697,14 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "query_changed_after_set_singleton",
         ChangeDetection_query_changed_after_set_singleton
+    },
+    {
+        "write_to_sparse_component_in_table_wo_columns_does_not_change_other_query",
+        ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query
+    },
+    {
+        "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
+        ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query
     }
 };
 
@@ -15994,7 +16004,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        85,
+        87,
         ChangeDetection_testcases
     },
     {

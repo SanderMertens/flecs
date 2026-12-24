@@ -4283,3 +4283,99 @@ void ChangeDetection_query_changed_after_set_singleton(void) {
 
     ecs_fini(world);
 }
+
+void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    ecs_add(world, e, Position);
+
+    ecs_query_t *q_read = ecs_query(world, {
+        .terms = {{ Foo }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q_read != NULL);
+
+    ecs_query_t *q_write = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .inout = EcsOut }}
+    });
+    test_assert(q_write != NULL);
+
+    test_bool(true, ecs_query_changed(q_read));
+    {
+        ecs_iter_t it = ecs_query_iter(world, q_read);
+        while (ecs_query_next(&it)) { }
+    }
+    test_bool(false, ecs_query_changed(q_read));
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q_write);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e, it.entities[0]);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    test_bool(false, ecs_query_changed(q_read));
+
+    ecs_query_fini(q_write);
+    ecs_query_fini(q_read);
+
+    ecs_fini(world);
+}
+
+void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Velocity, {1, 2}));
+    ecs_add(world, e, Position);
+
+    ecs_query_t *q_read = ecs_query(world, {
+        .terms = {{ ecs_id(Velocity), .inout = EcsIn }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q_read != NULL);
+
+    ecs_query_t *q_write = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .inout = EcsOut }}
+    });
+    test_assert(q_write != NULL);
+
+    test_bool(true, ecs_query_changed(q_read));
+    {
+        ecs_iter_t it = ecs_query_iter(world, q_read);
+        while (ecs_query_next(&it)) { }
+    }
+    test_bool(false, ecs_query_changed(q_read));
+
+    {
+        ecs_iter_t it = ecs_query_iter(world, q_write);
+        test_bool(true, ecs_query_next(&it));
+        test_int(1, it.count);
+        test_uint(e, it.entities[0]);
+        test_bool(false, ecs_query_next(&it));
+    }
+
+    test_bool(false, ecs_query_changed(q_read));
+
+    ecs_query_fini(q_write);
+    ecs_query_fini(q_read);
+
+    ecs_fini(world);
+}
