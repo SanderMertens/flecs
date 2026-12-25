@@ -959,6 +959,8 @@ void Eval_error_const_out_of_range_int(void);
 void Eval_assign_member_after_delete_type(void);
 void Eval_child_of_entity_deleted_by_observer(void);
 void Eval_singleton_component_on_other_entity(void);
+void Eval_kind_removed_by_observer(void);
+void Eval_entity_with_kind_deleted_by_observer(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9384,6 +9386,14 @@ bake_test_case Eval_testcases[] = {
     {
         "singleton_component_on_other_entity",
         Eval_singleton_component_on_other_entity
+    },
+    {
+        "kind_removed_by_observer",
+        Eval_kind_removed_by_observer
+    },
+    {
+        "entity_with_kind_deleted_by_observer",
+        Eval_entity_with_kind_deleted_by_observer
     }
 };
 
@@ -27733,7 +27743,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        949,
+        951,
         Eval_testcases,
         1,
         Eval_params
