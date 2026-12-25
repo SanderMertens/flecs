@@ -1172,7 +1172,7 @@ static int flecs_multi_observer_init(
         child_desc.term_index_ = flecs_ito(int8_t, i);
 
         /* Don't create observers for non-$this terms */
-        if (!ecs_term_match_this(term) && ((term->src.id & EcsIsVariable) ||
+        if (!ecs_term_match_this(term) && (optional_only || (term->src.id & EcsIsVariable) ||
             (only_table_events && ecs_term_match_0(term))))
         {
             continue;
