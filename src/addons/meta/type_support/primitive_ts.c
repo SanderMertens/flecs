@@ -27,7 +27,7 @@ static ECS_DTOR(ecs_string_t, ptr, {
 
 /* Primitive comparers */
 
-#define FLECS_PRIMITIVE_COMPARE(T, NAME, EQUALS) \
+#define FLECS_PRIMITIVE_COMPARE(T, NAME) \
 static int flecs_compare_##NAME( \
     const void *a_ptr, \
     const void *b_ptr, \
@@ -37,34 +37,27 @@ static int flecs_compare_##NAME( \
     T a = *(const T*)a_ptr; \
     T b = *(const T*)b_ptr; \
     return (a > b) - (a < b); \
-} \
-static bool flecs_equals_##NAME( \
-    const void *a_ptr, \
-    const void *b_ptr, \
-    const ecs_type_info_t *ti) \
-{ \
-    return EQUALS(a_ptr, b_ptr, ti) == 0; \
 }
 
-FLECS_PRIMITIVE_COMPARE(ecs_bool_t, bool, flecs_compare_bool)
-FLECS_PRIMITIVE_COMPARE(ecs_char_t, char, flecs_compare_char)
-FLECS_PRIMITIVE_COMPARE(ecs_byte_t, byte, flecs_compare_byte)
-FLECS_PRIMITIVE_COMPARE(ecs_u8_t, u8, flecs_compare_u8)
-FLECS_PRIMITIVE_COMPARE(ecs_u16_t, u16, flecs_compare_u16)
-FLECS_PRIMITIVE_COMPARE(ecs_u32_t, u32, flecs_compare_u32)
+FLECS_PRIMITIVE_COMPARE(ecs_bool_t, bool)
+FLECS_PRIMITIVE_COMPARE(ecs_char_t, char)
+FLECS_PRIMITIVE_COMPARE(ecs_byte_t, byte)
+FLECS_PRIMITIVE_COMPARE(ecs_u8_t, u8)
+FLECS_PRIMITIVE_COMPARE(ecs_u16_t, u16)
+FLECS_PRIMITIVE_COMPARE(ecs_u32_t, u32)
 
-FLECS_PRIMITIVE_COMPARE(ecs_u64_t, u64, flecs_compare_u64)
-FLECS_PRIMITIVE_COMPARE(ecs_uptr_t, uptr, flecs_compare_uptr)
-FLECS_PRIMITIVE_COMPARE(ecs_i8_t, i8, flecs_compare_i8)
-FLECS_PRIMITIVE_COMPARE(ecs_i16_t, i16, flecs_compare_i16)
-FLECS_PRIMITIVE_COMPARE(ecs_i32_t, i32, flecs_compare_i32)
-FLECS_PRIMITIVE_COMPARE(ecs_i64_t, i64, flecs_compare_i64)
-FLECS_PRIMITIVE_COMPARE(ecs_iptr_t, iptr, flecs_compare_iptr)
+FLECS_PRIMITIVE_COMPARE(ecs_u64_t, u64)
+FLECS_PRIMITIVE_COMPARE(ecs_uptr_t, uptr)
+FLECS_PRIMITIVE_COMPARE(ecs_i8_t, i8)
+FLECS_PRIMITIVE_COMPARE(ecs_i16_t, i16)
+FLECS_PRIMITIVE_COMPARE(ecs_i32_t, i32)
+FLECS_PRIMITIVE_COMPARE(ecs_i64_t, i64)
+FLECS_PRIMITIVE_COMPARE(ecs_iptr_t, iptr)
 
-FLECS_PRIMITIVE_COMPARE(ecs_f32_t, f32, flecs_compare_u32)
-FLECS_PRIMITIVE_COMPARE(ecs_f64_t, f64, flecs_compare_u64)
-FLECS_PRIMITIVE_COMPARE(ecs_entity_t, entity, flecs_compare_entity)
-FLECS_PRIMITIVE_COMPARE(ecs_id_t, id, flecs_compare_id)
+FLECS_PRIMITIVE_COMPARE(ecs_f32_t, f32)
+FLECS_PRIMITIVE_COMPARE(ecs_f64_t, f64)
+FLECS_PRIMITIVE_COMPARE(ecs_entity_t, entity)
+FLECS_PRIMITIVE_COMPARE(ecs_id_t, id)
 
 #undef FLECS_PRIMITIVE_COMPARE
 
@@ -79,12 +72,8 @@ int flecs_compare_string(
         return 0;
     }
 
-    if(str_a == NULL) {
-        return -1;
-    }
-
-    if(str_b == NULL) {
-        return 1;
+    if (!str_a || !str_b) {
+        return str_a ? 1 : -1;
     }
 
     return ecs_os_strcmp(str_a, str_b);
@@ -166,7 +155,7 @@ void flecs_meta_primitives_init(
         });\
         ecs_set_hooks(world, ecs_##T##_t, { \
             .cmp = flecs_compare_##T, \
-            .equals = flecs_equals_##T \
+            .equals = flecs_primitive_equals[ECS_SIZEOF(ecs_##T##_t)][0] \
         })
 
     ECS_PRIMITIVE(world, bool, EcsBool);
@@ -191,6 +180,7 @@ void flecs_meta_primitives_init(
     #undef ECS_PRIMITIVE
 
     ecs_type_hooks_t string_hooks = *ecs_get_hooks(world, ecs_string_t);
+    string_hooks.equals = flecs_equals_string;
     string_hooks.ctor = flecs_default_ctor;
     string_hooks.copy = ecs_copy(ecs_string_t);
     string_hooks.move = ecs_move(ecs_string_t);
