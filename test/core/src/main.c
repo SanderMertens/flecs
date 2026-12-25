@@ -1822,6 +1822,7 @@ void Lookup_lookup_core(void);
 void Lookup_lookup_core_from_stage(void);
 void Lookup_lookup_custom_search_path(void);
 void Lookup_lookup_custom_search_path_from_stage(void);
+void Lookup_lookup_id_from_stage(void);
 void Lookup_lookup_custom_search_path_n_elems(void);
 void Lookup_set_same_name(void);
 void Lookup_set_same_name_after_reparenting(void);
@@ -11241,6 +11242,10 @@ bake_test_case Lookup_testcases[] = {
         Lookup_lookup_custom_search_path_from_stage
     },
     {
+        "lookup_id_from_stage",
+        Lookup_lookup_id_from_stage
+    },
+    {
         "lookup_custom_search_path_n_elems",
         Lookup_lookup_custom_search_path_n_elems
     },
@@ -20487,7 +20492,7 @@ static bake_test_suite suites[] = {
         "Lookup",
         Lookup_setup,
         NULL,
-        90,
+        91,
         Lookup_testcases
     },
     {

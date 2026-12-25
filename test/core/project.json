@@ -1877,6 +1877,7 @@
                 "lookup_core_from_stage",
                 "lookup_custom_search_path",
                 "lookup_custom_search_path_from_stage",
+                "lookup_id_from_stage",
                 "lookup_custom_search_path_n_elems",
                 "set_same_name",
                 "set_same_name_after_reparenting",
