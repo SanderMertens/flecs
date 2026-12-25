@@ -32,6 +32,7 @@ typedef struct ecs_observer_impl_t {
     int8_t term_index;          /**< Index of the term in parent observer (single term observers only) */
     ecs_id_t register_id;       /**< Id observer is registered with (single term observers only) */
     const ecs_term_t *term;
+    uint64_t bloom_filter;
     uint64_t id;                /**< Internal id (not entity id) */
 
     ecs_vec_t children;         /**< If multi observer, vector stores child observers */
@@ -158,7 +159,7 @@ void flecs_emit_propagate_invalidate_tables(
 void flecs_observer_set_disable_bit(
     ecs_world_t *world,
     ecs_entity_t e,
-    ecs_flags32_t bit,
+    ecs_flags64_t bit,
     bool cond);
 
 /* Update disabled state of observers and modules after Disabled was added to

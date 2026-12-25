@@ -666,8 +666,8 @@ extern "C" {
 #define EcsObserverMatchDisabled       (1u << 2u)  /* Same as query. */
 #define EcsObserverIsMulti             (1u << 3u)  /* Does the observer have multiple terms. */
 #define EcsObserverIsMonitor           (1u << 4u)  /* Is the observer a monitor. */
-#define EcsObserverIsDisabled          (1u << 5u)  /* Is the observer entity disabled. */
-#define EcsObserverIsParentDisabled    (1u << 6u)  /* Is the module parent of the observer disabled. */
+#define EcsObserverIsDisabled          (1llu << 62u) /* Is the observer entity disabled. */
+#define EcsObserverIsParentDisabled    (1llu << 63u) /* Is the module parent of the observer disabled. */
 #define EcsObserverBypassQuery         (1u << 7u)  /* Don't evaluate query for multi-component observer. */
 #define EcsObserverYieldOnCreate       (1u << 8u)  /* Yield matching entities when creating observer. */
 #define EcsObserverYieldOnDelete       (1u << 9u)  /* Yield matching entities when deleting observer. */
