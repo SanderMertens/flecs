@@ -25558,3 +25558,88 @@ void NonFragmentingChildOf_this_self_up_childof_wildcard(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, p1);
+    ecs_add(world, c1, Foo);
+    ecs_entity_t c2 = ecs_new_w(world, Foo);
+    ecs_set(world, c2, EcsParent, {p2});
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_childof(EcsWildcard) }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c1, it.entities[0]);
+    test_uint(ecs_childof(p1), ecs_field_id(&it, 1));
+    test_int(ecs_table_get_type_index(world, it.table, ecs_childof(p1)),
+        ecs_field_column(&it, 1));
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c2, it.entities[0]);
+    test_uint(ecs_childof(p2), ecs_field_id(&it, 1));
+    test_int(-1, ecs_field_column(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_COMPONENT(world, Rotation);
+    ECS_COMPONENT(world, Mass);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t c1 = ecs_new_w_pair(world, EcsChildOf, p1);
+    ecs_add(world, c1, Foo);
+    ecs_entity_t c2 = ecs_new_w(world, Foo);
+    ecs_set(world, c2, EcsParent, {p2});
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_childof(EcsWildcard) }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_delete(world, p1);
+    test_assert(!ecs_is_alive(world, c1));
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, Position);
+    ecs_add(world, e, Velocity);
+    ecs_add(world, e, Rotation);
+    ecs_add(world, e, Mass);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c2, it.entities[0]);
+    test_uint(ecs_childof(p2), ecs_field_id(&it, 1));
+    test_int(-1, ecs_field_column(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
