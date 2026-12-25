@@ -290,7 +290,7 @@ void flecs_component_sparse_remove_all(
     }
 }
 
-static void flecs_component_sparse_dont_fragment_pair_insert(
+static FLECS_NOINLINE void flecs_component_sparse_dont_fragment_pair_insert(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_entity_t entity)
@@ -317,7 +317,7 @@ static void flecs_component_sparse_dont_fragment_pair_insert(
     array[i] = tgt;
 }
 
-static void flecs_component_sparse_dont_fragment_exclusive_insert(
+static FLECS_NOINLINE void flecs_component_sparse_dont_fragment_exclusive_insert(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
@@ -385,77 +385,72 @@ static const void* flecs_component_sparse_get_base(
     return result;
 }
 
-static void flecs_component_sparse_override(
-    ecs_world_t *world,
-    ecs_component_record_t *cr,
-    ecs_table_t *table,
-    void *ptr)
-{
-    const ecs_type_info_t *ti = cr->type_info;
-    const void *override_ptr = flecs_component_sparse_get_base(
-        world, table, cr);
-
-    if (!override_ptr) {
-        flecs_type_info_ctor(ptr, 1, ti);
-    } else {
-        if (ti->hooks.copy_ctor) {
-            flecs_type_info_copy_ctor(ptr, override_ptr, 1, ti);
-        } else {
-            flecs_type_info_ctor(ptr, 1, ti);
-            ecs_os_memcpy(ptr, override_ptr, ti->size);
-        }
-    }
-}
-
 void* flecs_component_sparse_insert(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
     int32_t row,
-    bool construct)
+    int32_t count,
+    bool construct,
+    bool *is_new)
 {
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_entity_t entity = ecs_table_entities(table)[row];
+    const ecs_type_info_t *ti = cr->type_info;
+    ecs_iter_action_t on_add = ti ? ti->hooks.on_add : NULL;
+    bool dont_fragment = cr->flags & EcsIdDontFragment;
+    bool pair = dont_fragment && ECS_IS_PAIR(cr->id);
+    construct = construct && ti;
+    bool find_base = construct;
+    const void *base = NULL;
+    void *ptr = NULL;
 
-    bool is_new = true;
-    void *ptr = flecs_sparse_ensure(cr->sparse, 0, entity, &is_new);
+    for (int32_t i = row; i < row + count; i ++) {
+        ecs_entity_t entity = ecs_table_entities(table)[i];
+        bool added = true;
+        ptr = flecs_sparse_ensure(cr->sparse, 0, entity, &added);
 
-    ecs_id_t component_id = cr->id;
-    if (ECS_IS_PAIR(component_id)) {
-        ecs_flags32_t flags = cr->flags;
-        if (flags & EcsIdDontFragment) {
-            if (flags & EcsIdExclusive) {
+        if (pair) {
+            if (cr->flags & EcsIdExclusive) {
                 flecs_component_sparse_dont_fragment_exclusive_insert(
-                    world, cr, table, row, entity);
-            } else if (is_new) {
+                    world, cr, table, i, entity);
+            } else if (added) {
                 flecs_component_sparse_dont_fragment_pair_insert(
                     world, cr, entity);
             }
         }
-    }
 
-    if (!ptr || !is_new) {
-        return ptr;
-    }
+        if (!added) {
+            continue;
+        }
 
-    const ecs_type_info_t *ti = cr->type_info;
-    if (!ti) {
-        return ptr;
-    }
+        if (find_base) {
+            base = flecs_component_sparse_get_base(world, table, cr);
+            find_base = on_add != NULL;
+        }
 
-    if (construct) {
-        flecs_component_sparse_override(world, cr, table, ptr);
-    }
+        if (construct) {
+            if (base && ti->hooks.copy_ctor) {
+                flecs_type_info_copy_ctor(ptr, base, 1, ti);
+            } else {
+                flecs_type_info_ctor(ptr, 1, ti);
+                if (base) {
+                    ecs_os_memcpy(ptr, base, ti->size);
+                }
+            }
+        }
 
-    ecs_iter_action_t on_add = ti->hooks.on_add;
-    if (!on_add) {
-        return ptr;
-    }
+        if (on_add) {
+            flecs_invoke_hook(world, table, NULL, cr, -1, 1, i,
+                &entity, cr->id, ti, EcsOnAdd, on_add, ptr);
+        }
 
-    flecs_invoke_hook(world, table, NULL, cr, -1, 1, row,
-        &entity, component_id, ti, EcsOnAdd, on_add, ptr);
+        if (dont_fragment) {
+            flecs_entities_get(world, entity)->row |= EcsEntityHasDontFragment;
+            *is_new = true;
+        }
+    }
 
     return ptr;
 }

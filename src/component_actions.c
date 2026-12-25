@@ -104,39 +104,6 @@ FLECS_NOINLINE void flecs_invoke_replace_hook(
     ECS_TABLE_UNLOCK(world, table);
 }
 
-bool flecs_sparse_on_add_cr(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    int32_t row,
-    ecs_component_record_t *cr,
-    bool construct,
-    void **ptr_out)
-{
-    bool is_new = false;
-
-    if (cr && cr->flags & EcsIdSparse) {
-        int32_t sparse_count = flecs_sparse_count(cr->sparse);
-
-        void *result = flecs_component_sparse_insert(
-            world, cr, table, row, construct);
-
-        if (ptr_out)  {
-            *ptr_out = result;
-        }
-
-        if (cr->flags & EcsIdDontFragment) {
-            is_new = sparse_count != flecs_sparse_count(cr->sparse);
-            if (is_new) {
-                const ecs_entity_t *entities = ecs_table_entities(table);
-                ecs_record_t *r = flecs_entities_get(world, entities[row]);
-                r->row |= EcsEntityHasDontFragment;
-            }
-        }
-    }
-
-    return is_new;
-}
-
 bool flecs_sparse_on_add(
     ecs_world_t *world,
     ecs_table_t *table,
@@ -149,15 +116,12 @@ bool flecs_sparse_on_add(
     bool construct_any = (emplace_id != EcsWildcard);
     ecs_component_record_t *cr = NULL;
 
-    int32_t i, j;
-    for (i = 0; i < added->count; i ++) {
+    for (int32_t i = 0; i < added->count; i ++) {
         ecs_id_t id = added->array[i];
         cr = flecs_components_get(world, id);
-        bool id_construct = construct_any && (id != emplace_id);
-
-        for (j = 0; j < count; j ++) {
-            is_new |= flecs_sparse_on_add_cr(
-                world, table, row + j, cr, id_construct, NULL);
+        if (cr && cr->flags & EcsIdSparse) {
+            flecs_component_sparse_insert(world, cr, table, row, count,
+                construct_any && (id != emplace_id), &is_new);
         }
     }
 

@@ -43,15 +43,6 @@ bool flecs_sparse_on_add(
     const ecs_type_t *added,
     ecs_id_t emplace_id);
 
-/* Add action for single sparse component. */
-bool flecs_sparse_on_add_cr(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    int32_t row,
-    ecs_component_record_t *cr,
-    bool construct,
-    void **ptr_out);
-
 void flecs_dont_fragment_emit(
     ecs_world_t *world,
     ecs_entity_t event,

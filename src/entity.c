@@ -323,10 +323,18 @@ error:
             void *ptr;
 
             if (cr->flags & EcsIdSparse) {
+                bool notify = ti->hooks.on_set || ti->hooks.on_validate ||
+                    (table->flags & EcsTableHasOnSet) ||
+                    ((cr->flags & EcsIdDontFragment) &&
+                        flecs_dont_fragment_should_emit(
+                            world, table, cr, EcsOnSet));
                 int32_t e;
                 for (e = 0; e < count; e ++) {
-                    ptr = flecs_component_sparse_get(
-                        world, cr, table, entities[e]);
+                    if (sparse_count) {
+                        entities = &flecs_entities_ids(world)[sparse_count];
+                    }
+
+                    ptr = flecs_sparse_get(cr->sparse, size, entities[e]);
 
                     ECS_TABLE_LOCK(world, table);
                     if (is_move) {
@@ -336,7 +344,10 @@ error:
                     }
                     ECS_TABLE_UNLOCK(world, table);
 
-                    flecs_notify_on_set(world, table, row + e, id, true, ptr);
+                    if (notify) {
+                        flecs_notify_on_set_w_cr(
+                            world, table, row + e, 1, cr, true, ptr);
+                    }
 
                     src_ptr = ECS_OFFSET(src_ptr, size);
                 }

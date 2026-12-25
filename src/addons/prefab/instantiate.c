@@ -393,9 +393,9 @@ void flecs_instantiate_dont_fragment(
         const ecs_type_info_t *ti = cur->type_info;
         ecs_record_t *r = flecs_entities_get(world, instance);
 
-        void *ptr = NULL;
-        bool is_new = flecs_sparse_on_add_cr(world,
-            r->table, ECS_RECORD_TO_ROW(r->row), cur, true, &ptr);
+        bool is_new = false;
+        void *ptr = flecs_component_sparse_insert(world, cur, r->table,
+            ECS_RECORD_TO_ROW(r->row), 1, true, &is_new);
 
         if (ti) {
             ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
