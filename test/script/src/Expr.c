@@ -15054,8 +15054,6 @@ void Expr_cast_float_literal_to_int_in_range(void) {
 }
 
 void Expr_cast_f32_var_to_int_saturate(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     typedef struct {
