@@ -685,3 +685,22 @@ void Add_validate_add_parent_to_builtin_entity(void) {
 
     ecs_fini(world);
 }
+
+void Add_validate_add_singleton_to_other_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsSingleton);
+
+    test_assert(flecs_validate_add(
+        world, ecs_id(Position), ecs_id(Position)) == NULL);
+
+    char *err = flecs_validate_add(world, ecs_new(world), ecs_id(Position));
+    test_assert(err != NULL);
+    ecs_os_free(err);
+
+    ecs_fini(world);
+}

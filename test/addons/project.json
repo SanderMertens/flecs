@@ -815,7 +815,8 @@
                 "put_script_clear_child_of_instantiated_prefab",
                 "get_world_component_build_info_null_lists",
                 "put_component_parent_on_builtin_entity",
-                "components_pair_is_tag"
+                "components_pair_is_tag",
+                "put_component_singleton_on_other_entity"
             ]
         }, {
             "id": "Metrics",
