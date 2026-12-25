@@ -28649,7 +28649,6 @@ void Eval_enum_used_by_child_in_own_scope(void) {
 }
 
 void Eval_template_on_existing_entity_to_str_after_failed_script(void) {
-    test_quarantine("21 Dec 2026");
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t e = ecs_entity(world, { .name = "e" });
