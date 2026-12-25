@@ -424,7 +424,9 @@ void flecs_actions_move_remove(
         }
 
         if (unparent & EcsTableHasOrderedChildren) {
-            flecs_ordered_children_unparent(world, table, row, count);
+            flecs_ordered_entities_remove(world,
+                flecs_table_get_childof_cr(world, table),
+                &ecs_table_entities(table)[row], count);
         }
     }
 

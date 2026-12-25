@@ -28,13 +28,6 @@ void flecs_ordered_children_reparent(
     int32_t row,
     int32_t count);
 
-/* Unparent entities in ordered children storage. */
-void flecs_ordered_children_unparent(
-    ecs_world_t *world,
-    const ecs_table_t *src,
-    int32_t row,
-    int32_t count);
-
 /* Reorder entities in ordered children storage. */
 void flecs_ordered_children_reorder(
     ecs_world_t *world,
