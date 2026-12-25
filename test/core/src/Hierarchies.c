@@ -402,6 +402,21 @@ void Hierarchies_path_custom_sep(void) {
     ecs_fini(world);
 }
 
+void Hierarchies_path_custom_sep_w_sep_in_name(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t Parent = ecs_entity(world, { .name = "Parent" });
+    ecs_entity_t Child = ecs_new_w_pair(world, EcsChildOf, Parent);
+    ecs_set_name(world, Child, "Foo::Bar");
+
+    char *path = ecs_get_path_w_sep(world, 0, Child, "::", NULL);
+    test_str(path, "Parent::Foo\\::Bar");
+    test_uint(ecs_lookup_path_w_sep(world, 0, path, "::", NULL, false), Child);
+    ecs_os_free(path);
+
+    ecs_fini(world);
+}
+
 void Hierarchies_path_custom_prefix(void) {
     ecs_world_t *world = ecs_mini();
 
