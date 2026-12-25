@@ -10253,8 +10253,6 @@ void Template_redefine_w_ref_observer_add_remove_instance(void) {
 }
 
 void Template_for_removed_component_is_reapplied(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t text = ecs_struct(world, {
