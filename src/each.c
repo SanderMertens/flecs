@@ -53,8 +53,7 @@ static ecs_iter_t flecs_each_id(
     };
 
     ecs_table_cache_iter_t *cache_it = &it.priv_.iter.each.it;
-    cache_it->elems = NULL;
-    cache_it->remaining = 0;
+    cache_it->elems = cache_it->end = NULL;
     it.priv_.iter.each.cr = NULL;
 
     ecs_component_record_t *cr = flecs_components_get(world, id);

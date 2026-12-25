@@ -192,7 +192,7 @@ static bool flecs_table_cache_iter_init(
     out->elems = ecs_vec_first_t(
         ECS_CONST_CAST(ecs_vec_t*, &cache->records),
         ecs_table_cache_elem_t);
-    out->remaining = count;
+    out->end = &out->elems[count];
     out->cur = NULL;
     out->flags = empty_flags;
     return count != 0;
@@ -221,11 +221,8 @@ const ecs_table_cache_elem_t* flecs_table_cache_next(
 {
     ecs_flags32_t flags = it->flags;
 
-    while (it->remaining > 0) {
-        const ecs_table_cache_elem_t *next = it->elems;
-        it->elems ++;
-        it->remaining --;
-
+    while (it->elems < it->end) {
+        const ecs_table_cache_elem_t *next = it->elems ++;
         if (next->table->flags & flags) {
             it->cur = next;
             return next;
