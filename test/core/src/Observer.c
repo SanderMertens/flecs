@@ -17921,3 +17921,36 @@ void Observer_on_table_create_add_to_entity_that_creates_table(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t c1 = ecs_new_w_parent(world, p1, NULL);
+    ecs_entity_t c2 = ecs_new_w_parent(world, p2, NULL);
+    ecs_entity_t c3 = ecs_new_w_parent(world, p1, NULL);
+    ecs_set(world, c1, Position, {10, 20});
+    ecs_set(world, c2, Position, {20, 30});
+    ecs_set(world, c3, Position, {30, 40});
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }, { ecs_childof(p1) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_remove_all(world, ecs_id(Position));
+
+    test_int(2, ctx.count);
+    test_uint(c1, ctx.e[0]);
+    test_uint(c3, ctx.e[1]);
+
+    ecs_fini(world);
+}
