@@ -1358,6 +1358,7 @@ void Operators_or_inherited_component_dont_fragment_pair(void);
 void Operators_or_chain_this_as_id_then_this_term(void);
 void Operators_or_chain_var_then_not_up_field(void);
 void Operators_or_owned_after_skipped_inherited(void);
+void Operators_this_written_or_owned_after_inherited(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -8579,6 +8580,10 @@ bake_test_case Operators_testcases[] = {
     {
         "or_owned_after_skipped_inherited",
         Operators_or_owned_after_skipped_inherited
+    },
+    {
+        "this_written_or_owned_after_inherited",
+        Operators_this_written_or_owned_after_inherited
     }
 };
 
@@ -16108,7 +16113,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        183,
+        184,
         Operators_testcases,
         1,
         Operators_params

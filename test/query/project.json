@@ -1392,7 +1392,8 @@
                 "or_inherited_component_dont_fragment_pair",
                 "or_chain_this_as_id_then_this_term",
                 "or_chain_var_then_not_up_field",
-                "or_owned_after_skipped_inherited"
+                "or_owned_after_skipped_inherited",
+                "this_written_or_owned_after_inherited"
             ]
         }, {
             "id": "Transitive",
