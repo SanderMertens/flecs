@@ -588,8 +588,6 @@ void Search_search_relation_exclusive(void) {
 }
 
 void Search_search_relation_at_offset_component_from_base(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t tag = ecs_new(world);
