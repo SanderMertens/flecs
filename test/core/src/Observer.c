@@ -17582,8 +17582,6 @@ void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void) {
 }
 
 void Observer_on_add_new_table_after_delete_wildcard_event_observer(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
