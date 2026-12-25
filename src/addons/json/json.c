@@ -733,15 +733,18 @@ void flecs_json_type_info_accum_fini(
     }
 }
 
-static void flecs_json_pretty_newline(
+static char* flecs_json_pretty_space(
     ecs_strbuf_t *buf,
-    int32_t indent)
+    char *dst,
+    char ch,
+    int32_t indent,
+    int64_t left)
 {
-    ecs_strbuf_appendch(buf, '\n');
-    int32_t i;
-    for (i = 0; i < indent; i ++) {
-        ecs_strbuf_appendlit(buf, "  ");
-    }
+    buf->length = flecs_ito(int32_t, dst - buf->content);
+    dst = flecs_strbuf_reserve(buf, flecs_ito(int32_t, left + indent * 2 + 1));
+    dst[0] = ch;
+    ecs_os_memset(dst + 1, ' ', indent * 2);
+    return dst + indent * 2 + 1;
 }
 
 void ecs_json_pretty_buf(
@@ -751,69 +754,64 @@ void ecs_json_pretty_buf(
     ecs_assert(json != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_assert(buf != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    const char *ptr = json;
+    const char *ptr = flecs_parse_ws_eol(json), *end = ptr + ecs_os_strlen(ptr);
+    if (ptr == end) {
+        return;
+    }
+
+    char ch, *dst = flecs_strbuf_reserve(buf, flecs_ito(int32_t, end - ptr));
     int32_t indent = 0;
-    char ch;
 
-    while ((ch = ptr[0])) {
+    while ((ch = *ptr ++)) {
         switch(ch) {
-        case '"': {
+        case '"':
             /* Copy strings verbatim, including escape sequences */
-            const char *start = ptr ++;
-            while ((ch = ptr[0]) && ch != '"') {
-                if (ch == '\\' && ptr[1]) {
-                    ptr ++;
+            for (*dst ++ = ch; ptr[0] && ptr[0] != '"'; *dst ++ = *ptr ++) {
+                if (ptr[0] == '\\' && ptr[1]) {
+                    *dst ++ = *ptr ++;
                 }
-                ptr ++;
             }
 
-            if (ch) {
-                ptr ++;
+            if (ptr[0]) {
+                *dst ++ = *ptr ++;
             }
-
-            ecs_strbuf_appendstrn(buf, start, flecs_ito(int32_t, ptr - start));
-            continue;
-        }
+            break;
         case '{':
-        case '[': {
-            char close = (ch == '{') ? '}' : ']';
-            ecs_strbuf_appendch(buf, ch);
-            ptr = flecs_parse_ws_eol(ptr + 1);
+        case '[':
+            *dst ++ = ch;
+            ptr = flecs_parse_ws_eol(ptr);
 
             /* Don't spread empty scopes out over multiple lines */
-            if (ptr[0] == close) {
-                ecs_strbuf_appendch(buf, close);
-                ptr ++;
+            if (ptr[0] == (ch == '{' ? '}' : ']')) {
+                *dst ++ = *ptr ++;
             } else {
                 indent ++;
-                flecs_json_pretty_newline(buf, indent);
+                dst = flecs_json_pretty_space(
+                    buf, dst, '\n', indent, end - ptr);
             }
-            continue;
-        }
+            break;
         case '}':
         case ']':
-            if (indent) {
-                indent --;
-            }
-            flecs_json_pretty_newline(buf, indent);
-            ecs_strbuf_appendch(buf, ch);
+            indent -= indent > 0;
+            dst = flecs_json_pretty_space(
+                buf, dst, '\n', indent, end - ptr + 1);
+            *dst ++ = ch;
             break;
         case ',':
-            ecs_strbuf_appendch(buf, ',');
-            flecs_json_pretty_newline(buf, indent);
-            break;
         case ':':
-            ecs_strbuf_appendlit(buf, ": ");
+            *dst ++ = ch;
+            dst = flecs_json_pretty_space(buf, dst, ch == ',' ? '\n' : ' ',
+                ch == ',' ? indent : 0, end - ptr);
             break;
         default:
             if (!isspace((unsigned char)ch)) {
-                ecs_strbuf_appendch(buf, ch);
+                *dst ++ = ch;
             }
             break;
         }
-
-        ptr ++;
     }
+
+    buf->length = flecs_ito(int32_t, dst - buf->content);
 }
 
 char* ecs_json_pretty(

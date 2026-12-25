@@ -295,6 +295,10 @@ char* flecs_strbuf_finish(
     ecs_strbuf_t *b,
     int error);
 
+char* flecs_strbuf_reserve(
+    ecs_strbuf_t *b,
+    int32_t n);
+
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,

@@ -3295,6 +3295,10 @@ char* flecs_strbuf_finish(
     ecs_strbuf_t *b,
     int error);
 
+char* flecs_strbuf_reserve(
+    ecs_strbuf_t *b,
+    int32_t n);
+
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,
@@ -23588,10 +23592,6 @@ static char* flecs_strbuf_itoa(
     return ptr;
 }
 
-static char* flecs_strbuf_reserve(
-    ecs_strbuf_t *b,
-    int32_t n);
-
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,
@@ -23752,7 +23752,7 @@ static char* flecs_strbuf_ptr(
     return &b->content[b->length];
 }
 
-static char* flecs_strbuf_reserve(
+char* flecs_strbuf_reserve(
     ecs_strbuf_t *b,
     int32_t n)
 {
