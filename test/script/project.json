@@ -965,7 +965,9 @@
                 "error_const_out_of_range_int",
                 "assign_member_after_delete_type",
                 "child_of_entity_deleted_by_observer",
-                "singleton_component_on_other_entity"
+                "singleton_component_on_other_entity",
+                "kind_removed_by_observer",
+                "entity_with_kind_deleted_by_observer"
             ]
         }, {
             "id": "Collection",
