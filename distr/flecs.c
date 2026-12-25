@@ -109498,35 +109498,13 @@ int flecs_expr_format_value(
 
     if (flecs_expr_is_type_float(type)) {
         double number;
-        if (type == ecs_id(ecs_f32_t)) {
-            number = (double)*(ecs_f32_t*)value->ptr;
-        } else {
-            number = *(ecs_f64_t*)value->ptr;
-        }
+        flecs_expr_cast_handler(type, ecs_id(ecs_f64_t))(&number, value->ptr);
 
-        char printf_fmt[8];
-        char *fmt_ptr = printf_fmt;
-        fmt_ptr[0] = '%';
-        fmt_ptr ++;
-        if (format->sign) {
-            fmt_ptr[0] = '+';
-            fmt_ptr ++;
-        }
-
-        if (precision >= 0) {
-            fmt_ptr[0] = '.';
-            fmt_ptr[1] = '*';
-            fmt_ptr += 2;
-        }
-
-        fmt_ptr[0] = format->notation ? format->notation : 'f';
-        fmt_ptr[1] = '\0';
-
-        if (precision >= 0) {
-            ecs_strbuf_append(buf, printf_fmt, precision, number);
-        } else {
-            ecs_strbuf_append(buf, printf_fmt, number);
-        }
+        char printf_fmt[] = {
+            '%', format->sign ? '+' : '-', '.', '*',
+            format->notation ? format->notation : 'f', '\0'
+        };
+        ecs_strbuf_append(buf, printf_fmt, precision, number);
     } else if (flecs_expr_is_type_string(type)) {
         char *value_str = *(char**)value->ptr;
         ecs_strbuf_appendstr(buf, value_str ? value_str : "null");
@@ -109535,16 +109513,16 @@ int flecs_expr_format_value(
     } else if (type == ecs_id(ecs_char_t)) {
         char ch[2] = { *(ecs_char_t*)value->ptr, '\0' };
         ecs_strbuf_appendstr(buf, ch);
-    } else if (flecs_expr_is_type_signed_integer(type)) {
+    } else {
         int64_t number;
         flecs_expr_cast_handler(type, ecs_id(ecs_i64_t))(&number, value->ptr);
-        ecs_strbuf_append(buf, format->sign ? "%+" PRId64 : "%" PRId64, number);
-    } else {
-        ecs_assert(flecs_expr_is_type_unsigned_integer(type),
-            ECS_INTERNAL_ERROR, NULL);
-        uint64_t number;
-        flecs_expr_cast_handler(type, ecs_id(ecs_u64_t))(&number, value->ptr);
-        ecs_strbuf_append(buf, format->sign ? "+%" PRIu64 : "%" PRIu64, number);
+        if (format->sign &&
+            (number >= 0 || flecs_expr_is_type_unsigned_integer(type)))
+        {
+            ecs_strbuf_appendch(buf, '+');
+        }
+
+        flecs_expr_value_to_buf(script->world, value, buf);
     }
 
     int32_t length = ecs_strbuf_written(buf) - start;
@@ -111001,10 +110979,14 @@ int flecs_expr_value_to_buf(
             size == 4 ? *(const int32_t*)ptr : *(const int64_t*)ptr);
         return 0;
     case EcsExprNumUnsigned:
-        ecs_strbuf_append(buf, "%" PRIu64,
-            size == 1 ? *(const uint8_t*)ptr :
-            size == 2 ? *(const uint16_t*)ptr :
-            size == 4 ? *(const uint32_t*)ptr : *(const uint64_t*)ptr);
+        if (size == 8 && *(const uint64_t*)ptr > INT64_MAX) {
+            ecs_strbuf_append(buf, "%" PRIu64, *(const uint64_t*)ptr);
+        } else {
+            ecs_strbuf_appendint(buf,
+                size == 1 ? *(const uint8_t*)ptr :
+                size == 2 ? *(const uint16_t*)ptr :
+                size == 4 ? *(const uint32_t*)ptr : *(const int64_t*)ptr);
+        }
         return 0;
     case EcsExprNumFloat:
         flecs_strbuf_ftoa(buf, size == 4 ? (double)*(const float*)ptr :
