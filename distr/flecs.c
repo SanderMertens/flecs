@@ -9639,7 +9639,7 @@ ecs_entity_t ecs_clone(
         ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
         ecs_component_record_t *cur;
         while ((cur = flecs_dont_fragment_next(world, src, &it))) {
-            if (copy_value && cur->type_info) {
+            if (copy_value && cur->type_info && cur->id != ecs_id(EcsTreeSpawner)) {
                 flecs_check_valid_w_code(flecs_validate_clone_value(
                     world, cur->type_info), ECS_INVALID_OPERATION);
                 ecs_set_id(world, dst, cur->id, 
