@@ -3167,7 +3167,8 @@
                 "this_written_up_childof_wildcard",
                 "this_self_up_childof_wildcard",
                 "this_written_childof_wildcard_after_childof_pair",
-                "this_written_childof_wildcard_after_delete_childof_pair"
+                "this_written_childof_wildcard_after_delete_childof_pair",
+                "this_childof_wildcard_3_parents_2nd_w_disabled_child"
             ]
         }, {
             "id": "OrderBy",
