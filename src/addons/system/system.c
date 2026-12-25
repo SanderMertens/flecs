@@ -22,12 +22,12 @@ ecs_mixins_t ecs_system_t_mixins = {
 ecs_entity_t flecs_run_system(
     ecs_world_t *world,
     ecs_stage_t *stage,
-    ecs_entity_t system,
     ecs_system_t *system_data,
     int32_t stage_index,
     int32_t stage_count,    
     ecs_ftime_t delta_time,
-    void *param) 
+    void *param,
+    ecs_time_t *time)
 {
     flecs_poly_assert(world, ecs_world_t);
     ecs_ftime_t time_elapsed = delta_time;
@@ -79,15 +79,9 @@ ecs_entity_t flecs_run_system(
     ecs_os_perf_trace_push(system_data->name);
 
     if (ecs_should_log_3()) {
-        char *path = ecs_get_path(world, system);
+        char *path = ecs_get_path(world, system_data->query->entity);
         ecs_dbg_3("worker %d: %s", stage_index, path);
         ecs_os_free(path);
-    }
-
-    ecs_time_t time_start;
-    bool measure_time = ECS_BIT_IS_SET(world->flags, EcsWorldMeasureSystemTime);
-    if (measure_time) {
-        ecs_os_get_time(&time_start);
     }
 
     if (!stage) {
@@ -100,7 +94,6 @@ ecs_entity_t flecs_run_system(
         (ecs_world_t*)stage, system_data->query);
     ecs_iter_t *it = &qit;
 
-    qit.system = system;
     qit.delta_time = delta_time;
     qit.delta_system_time = time_elapsed;
     qit.param = param;
@@ -120,7 +113,7 @@ ecs_entity_t flecs_run_system(
         it = &wit;
     }
 
-    ecs_entity_t old_system = flecs_stage_set_system(stage, system);
+    ecs_entity_t old_system = flecs_stage_set_system(stage, qit.system);
     ecs_iter_action_t action = system_data->action;
     it->callback = action;
 
@@ -167,8 +160,8 @@ ecs_entity_t flecs_run_system(
 
     flecs_stage_set_system(stage, old_system);
 
-    if (measure_time) {
-        ecs_ftime_t time_spent = (ecs_ftime_t)ecs_time_measure(&time_start);
+    if (time) {
+        ecs_ftime_t time_spent = (ecs_ftime_t)ecs_time_measure(time);
         int32_t stage_id = stage->id;
         if (stage_id >= 0) {
             if (stage_id >= ecs_vec_count(&system_data->time_spent) &&
@@ -218,9 +211,13 @@ ecs_entity_t ecs_run_worker(
     if (!deferred) {
         flecs_commands_begin(world, stage);
     }
-    ecs_entity_t result = flecs_run_system(
-        world, stage, system, system_data, stage_index, stage_count, 
-        delta_time, param);
+    ecs_time_t start, *time = NULL;
+    if (world->flags & EcsWorldMeasureSystemTime) {
+        time = &start;
+        ecs_os_get_time(time);
+    }
+    ecs_entity_t result = flecs_run_system(world, stage, system_data,
+        stage_index, stage_count, delta_time, param, time);
     if (!deferred) {
         flecs_commands_end(world, stage);
     }

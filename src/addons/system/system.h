@@ -19,12 +19,12 @@ extern ecs_mixins_t ecs_system_t_mixins;
 ecs_entity_t flecs_run_system(
     ecs_world_t *world,
     ecs_stage_t *stage,
-    ecs_entity_t system,
     ecs_system_t *system_data,
     int32_t stage_current,
     int32_t stage_count,
     ecs_ftime_t delta_time,
-    void *param);
+    void *param,
+    ecs_time_t *time);
 
 void flecs_system_reset_time_spent(
     const ecs_world_t *world,
