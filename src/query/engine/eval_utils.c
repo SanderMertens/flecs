@@ -150,6 +150,7 @@ void flecs_query_var_reset(
 {
     ctx->vars[var_id].entity = EcsWildcard;
     ctx->vars[var_id].range.table = NULL;
+    ctx->vars[var_id].range.count = 0;
 }
 
 void flecs_query_var_set_range(
