@@ -21360,13 +21360,12 @@ int32_t flecs_struct_inherited_count(
     ecs_entity_t struct_type,
     const EcsStruct *s);
 
-bool flecs_struct_begin_members(
+void flecs_struct_begin_members(
     ecs_world_t *world,
     ecs_entity_t struct_type);
 
 void flecs_struct_end_members(
-    ecs_world_t *world,
-    ecs_entity_t struct_type);
+    ecs_world_t *world);
 
 bool flecs_struct_has_derived(
     ecs_world_t *world,
@@ -96065,28 +96064,35 @@ static int flecs_struct_layout(
     return 0;
 }
 
-bool flecs_struct_begin_members(
+void flecs_struct_begin_members(
     ecs_world_t *world,
     ecs_entity_t struct_type)
 {
+    if (ecs_is_stage(world) || world->struct_batch == struct_type) {
+        return;
+    }
+
+    flecs_struct_end_members(world);
+
     const EcsStruct *s = ecs_get(world, struct_type, EcsStruct);
     const EcsType *type = ecs_get(world, struct_type, EcsType);
     const EcsComponent *comp = ecs_get(world, struct_type, EcsComponent);
-    if (ecs_is_stage(world) || (type ? type->existing : comp && comp->size) ||
-        (s && ecs_vec_count(&s->members) >
+    if (!(type ? type->existing : comp && comp->size) &&
+        (!s || ecs_vec_count(&s->members) <=
             flecs_struct_inherited_count(world, struct_type, s)))
     {
-        return false;
+        world->struct_batch = struct_type;
     }
-
-    world->struct_batch = struct_type;
-    return true;
 }
 
 void flecs_struct_end_members(
-    ecs_world_t *world,
-    ecs_entity_t struct_type)
+    ecs_world_t *world)
 {
+    if (ecs_is_stage(world) || !world->struct_batch) {
+        return;
+    }
+
+    ecs_entity_t struct_type = world->struct_batch;
     world->struct_batch = 0;
     EcsStruct *s = ecs_get_mut(world, struct_type, EcsStruct);
     if (s) {
@@ -96299,12 +96305,6 @@ ecs_entity_t ecs_struct_init(
 #ifdef FLECS_CREATE_MEMBER_ENTITIES
     create_member_entity = true;
 #endif
-    bool batch = create_member_entity;
-    for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE && desc->members[i].name; i ++) {
-        batch = batch && !desc->members[i].offset && !desc->members[i].use_offset;
-    }
-
-    batch = batch && flecs_struct_begin_members(world, type);
     for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE && desc->members[i].name; i ++) {
         const ecs_member_t *m_desc = &desc->members[i];
         if (!m_desc->type) {
@@ -96331,15 +96331,19 @@ ecs_entity_t ecs_struct_init(
                 goto error;
             }
         } else {
+            if (member.offset || member.use_offset) {
+                flecs_struct_end_members(world);
+            } else {
+                flecs_struct_begin_members(world, type);
+            }
+
             flecs_struct_create_member_entity(world, type, &member, ranges_set);
         }
     }
 
     ecs_set_scope(world, old_scope);
 
-    if (batch) {
-        flecs_struct_end_members(world, type);
-    }
+    flecs_struct_end_members(world);
 
     if (i == 0) {
         EcsStruct *s = ecs_ensure(world, type, EcsStruct);
@@ -96359,7 +96363,7 @@ ecs_entity_t ecs_struct_init(
 
     return type;
 error:
-    world->struct_batch = 0;
+    flecs_struct_end_members(world);
     flecs_resume_readonly(world, &rs);
     if (type) {
         ecs_delete(world, type);
@@ -96431,7 +96435,9 @@ int ecs_struct_add_member(
 #ifdef FLECS_CREATE_MEMBER_ENTITIES
     flecs_struct_create_member_entity(world, type, member, ranges_set);
 #else
-    if (flecs_add_member_to_struct(world, type, 0, member, true, false)) {
+    if (flecs_add_member_to_struct(
+        world, type, 0, member, world->struct_batch != type, false))
+    {
         goto error;
     }
 #endif
@@ -104623,14 +104629,6 @@ int flecs_script_struct_visit(
 
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
     int32_t i, count = ecs_vec_count(&node->elements);
-    bool batch = true;
-    for (i = 0; i < count && batch; i ++) {
-        batch = elems[i].value && (elems[i].value->kind == EcsExprValue ||
-            elems[i].value->kind == EcsExprIdentifier);
-    }
-
-    batch = batch && flecs_struct_begin_members(world, ctx->entity);
-
     for (i = 0; i < count; i ++) {
         ecs_expr_initializer_element_t *elem = &elems[i];
 
@@ -104644,6 +104642,14 @@ int flecs_script_struct_visit(
             flecs_expr_visit_error(script, NULL,
                 "missing type for struct member '%s'", elem->member);
             break;
+        }
+
+        if (elem->value->kind == EcsExprValue ||
+            elem->value->kind == EcsExprIdentifier)
+        {
+            flecs_struct_begin_members(world, ctx->entity);
+        } else {
+            flecs_struct_end_members(world);
         }
 
         if (flecs_script_struct_member_is_inherited(
@@ -104711,9 +104717,7 @@ int flecs_script_struct_visit(
         ecs_set_ptr(world, m, EcsMember, &member);
     }
 
-    if (batch) {
-        flecs_struct_end_members(world, ctx->entity);
-    }
+    flecs_struct_end_members(world);
 
     if (i != count) {
         return -1;
@@ -105322,22 +105326,26 @@ static int flecs_script_type_eval_dims(
 
 static int flecs_script_type_check_var_expr(
     ecs_script_type_visitor_t *t,
-    ecs_expr_node_t **expr_ptr,
+    ecs_script_var_node_t *node,
     ecs_entity_t *type)
 {
     ecs_entity_t declared = type[0];
-    int result = flecs_script_type_check_expr(t, expr_ptr, type);
+    int result = flecs_script_type_check_expr(t, &node->expr, type);
+    if (result == 1) {
+        flecs_script_type_skip_var(t, node->name);
+    }
+
     if (result || !declared || !type[0] || type[0] == declared) {
         return result;
     }
 
     ecs_expr_cast_t *cast = flecs_expr_cast(
-        &t->v->base.script->pub, expr_ptr[0], declared);
+        &t->v->base.script->pub, node->expr, declared);
     if (!cast) {
         return -1;
     }
 
-    expr_ptr[0] = (ecs_expr_node_t*)cast;
+    node->expr = (ecs_expr_node_t*)cast;
     type[0] = declared;
     return 0;
 }
@@ -106330,13 +106338,40 @@ static int flecs_script_type_args(
     return 0;
 }
 
-static int flecs_script_type_var_args(
+static int flecs_script_type_var_type(
     ecs_script_type_visitor_t *t,
     ecs_script_var_node_t *node,
     ecs_entity_t *type)
 {
-    return flecs_script_type_args(t, node, node->type, "variable",
-        node->name, &node->type_args, type);
+    if (node->type && flecs_script_type_resolve_type(t, node->type, type)) {
+        if (flecs_script_skip_unknown_drop_var(t, node)) {
+            return 1;
+        }
+
+        flecs_script_type_unresolved_ref(t, node, node->type,
+            FlecsScriptUnresolvedComponent);
+        if (!node->expr || node->expr->kind == EcsExprInitializer ||
+            node->expr->kind == EcsExprEmptyInitializer)
+        {
+            return -1;
+        }
+    }
+
+    if (flecs_script_type_args(t, node, node->type, "variable",
+        node->name, &node->type_args, type))
+    {
+        return -1;
+    }
+
+    int result = flecs_script_type_eval_dims(t, node, &node->type_dims);
+    if (result == 1) {
+        flecs_script_type_skip_var(t, node->name);
+    } else if (!result) {
+        *type = flecs_script_type_w_dims(
+            t->v->world, *type, &node->type_dims);
+    }
+
+    return result;
 }
 
 static int flecs_script_type_const(
@@ -106352,56 +106387,22 @@ static int flecs_script_type_const(
         return -1;
     }
 
-    ecs_entity_t expected_type = 0;
-    if (node->type && flecs_script_type_resolve_type(
-        t, node->type, &expected_type))
-    {
-        if (flecs_script_skip_unknown_drop_var(t, node)) {
-            return 0;
-        }
-
-        flecs_script_type_unresolved_ref(t, node, node->type,
-            FlecsScriptUnresolvedComponent);
-        if (node->expr->kind == EcsExprInitializer ||
-            node->expr->kind == EcsExprEmptyInitializer)
-        {
-            return -1;
-        }
+    ecs_entity_t type = 0;
+    int type_result = flecs_script_type_var_type(t, node, &type);
+    if (type_result) {
+        return type_result;
     }
 
-    if (flecs_script_type_var_args(t, node, &expected_type)) {
-        return -1;
-    }
-
-    int count_result = flecs_script_type_eval_dims(t, node, &node->type_dims);
-    if (count_result) {
-        if (count_result == 1) {
-            flecs_script_type_skip_var(t, node->name);
-            return 0;
-        }
-
-        return -1;
-    }
-
-    expected_type = flecs_script_type_w_dims(
-        t->v->world, expected_type, &node->type_dims);
-
-    ecs_entity_t type = expected_type;
     int32_t prev_unresolved = ecs_vec_count(
         &t->v->base.script->unresolved_refs);
     ecs_script_vars_t *vars = t->v->vars;
     if (export) {
         t->v->vars = NULL;
     }
-    int expr_result = flecs_script_type_check_var_expr(t, &node->expr, &type);
+    int expr_result = flecs_script_type_check_var_expr(t, node, &type);
     t->v->vars = vars;
     if (expr_result) {
-        if (expr_result == 1) {
-            flecs_script_type_skip_var(t, node->name);
-            return 0;
-        }
-
-        return -1;
+        return expr_result;
     }
 
     if (export && ecs_vec_count(
@@ -106515,6 +106516,31 @@ static int flecs_script_type_const(
     return 0;
 }
 
+static int flecs_script_type_can_read_type(
+    ecs_expr_node_t **node,
+    void *vars)
+{
+    ecs_expr_node_t *expr = *node;
+    ecs_expr_node_kind_t kind = expr ? expr->kind : EcsExprEmptyInitializer;
+    if (kind == EcsExprIdentifier) {
+        return !ecs_script_vars_lookup(
+            vars, ((ecs_expr_identifier_t*)expr)->value);
+    } else if (kind == EcsExprInitializer) {
+        const ecs_vec_t *vec = &((ecs_expr_initializer_t*)expr)->elements;
+        const ecs_expr_initializer_element_t *elems = ecs_vec_first(vec);
+        for (int32_t i = 0; i < ecs_vec_count(vec); i ++) {
+            if (elems[i].member) {
+                return -1;
+            }
+        }
+    } else if (kind != EcsExprUnary && kind != EcsExprBinary) {
+        return kind != EcsExprValue && kind != EcsExprEmptyInitializer;
+    }
+
+    return flecs_expr_visit_children(
+        expr, flecs_script_type_can_read_type, vars);
+}
+
 static int flecs_script_type_template_var(
     ecs_script_type_visitor_t *t,
     ecs_script_var_node_t *node,
@@ -106527,38 +106553,17 @@ static int flecs_script_type_template_var(
         return -1;
     }
 
-    ecs_entity_t type = 0;
-    if (node->type && flecs_script_type_resolve_type(
-        t, node->type, &type))
+    if (node->type_args || node->type_dims.count ||
+        flecs_script_type_can_read_type(&node->expr, t->v->vars))
     {
-        if (flecs_script_skip_unknown_drop_var(t, node)) {
-            return 0;
-        }
-
-        flecs_script_type_unresolved_ref(t, node, node->type,
-            FlecsScriptUnresolvedComponent);
-        if (!node->expr || node->expr->kind == EcsExprInitializer ||
-            node->expr->kind == EcsExprEmptyInitializer)
-        {
-            return -1;
-        }
+        flecs_struct_end_members(t->v->world);
     }
 
-    if (flecs_script_type_var_args(t, node, &type)) {
-        return -1;
+    ecs_entity_t type = 0;
+    int type_result = flecs_script_type_var_type(t, node, &type);
+    if (type_result) {
+        return type_result;
     }
-
-    int count_result = flecs_script_type_eval_dims(t, node, &node->type_dims);
-    if (count_result) {
-        if (count_result == 1) {
-            flecs_script_type_skip_var(t, node->name);
-            return 0;
-        }
-
-        return -1;
-    }
-
-    type = flecs_script_type_w_dims(t->v->world, type, &node->type_dims);
 
     if (type && t->v->template && type == t->v->template->props.type) {
         flecs_script_eval_error(t->v, node,
@@ -106574,14 +106579,9 @@ static int flecs_script_type_template_var(
     }
 
     if (node->expr) {
-        int result = flecs_script_type_check_var_expr(t, &node->expr, &type);
+        int result = flecs_script_type_check_var_expr(t, node, &type);
         if (result) {
-            if (result == 1) {
-                flecs_script_type_skip_var(t, node->name);
-                return 0;
-            }
-
-            return -1;
+            return result;
         }
     }
 
@@ -108110,21 +108110,15 @@ static int flecs_script_type_node(
         return flecs_script_type_template(
             t, (ecs_script_template_node_t*)node);
     case EcsAstProp:
-        if (!t->template_scope) {
-            flecs_script_eval_error(t->v, node,
-                "prop variables are only allowed in templates");
-            return -1;
-        }
-        return flecs_script_type_template_var(
-            t, (ecs_script_var_node_t*)node, false);
     case EcsAstMut:
         if (!t->template_scope) {
             flecs_script_eval_error(t->v, node,
-                "mut variables are only allowed in templates");
+                "%s variables are only allowed in templates",
+                node->kind == EcsAstMut ? "mut" : "prop");
             return -1;
         }
         return flecs_script_type_template_var(
-            t, (ecs_script_var_node_t*)node, true);
+            t, (ecs_script_var_node_t*)node, node->kind == EcsAstMut);
     case EcsAstConst:
     case EcsAstExportConst:
     case EcsAstExportMut:
@@ -108272,6 +108266,10 @@ int flecs_script_type_scope(
             ECS_INTERNAL_ERROR, NULL);
         v->base.nodes[v->base.depth ++] = node;
         node->skip = false;
+        if (node->kind != EcsAstProp && node->kind != EcsAstMut) {
+            flecs_struct_end_members(v->world);
+        }
+
         result = flecs_script_type_node(t, node, allow_type) == -1 ? -1 : 0;
         v->base.depth --;
         if (result) {
@@ -108309,6 +108307,7 @@ int flecs_script_type_scope(
         }
     }
 
+    flecs_struct_end_members(v->world);
     v->base.depth = old_depth;
     scope->var_count = ecs_vec_count(&v->vars->vars);
     if (push_vars) {
@@ -136057,15 +136056,9 @@ static int flecs_script_template_override_var(
     ecs_assert(st != NULL, ECS_INTERNAL_ERROR, NULL);
 
     const ecs_member_t *members = ecs_vec_first_t(&st->members, ecs_member_t);
-    int32_t index;
-    int32_t count = template->inherited_count - template->inherited_mut_count;
-    for (index = 0; index < count; index ++) {
-        if (!ecs_os_strcmp(members[index].name, node->name)) {
-            break;
-        }
-    }
-
-    if (index == count) {
+    int32_t index = flecs_ito(int32_t, ecs_struct_get_member(
+        v->world, template->props.type, node->name) - members);
+    if (index >= template->inherited_count - template->inherited_mut_count) {
         flecs_script_eval_error(v, node,
             "prop '%s' of template '%s' is already defined by base type",
             node->name, ecs_get_name(v->world, template->props.type));
@@ -136234,6 +136227,10 @@ int flecs_script_template_eval_var(
         flecs_validate_redefine(v->world, vars->type)))
     {
         return -1;
+    }
+
+    if (v->base.next && v->base.next->kind == node->node.kind) {
+        flecs_struct_begin_members(v->world, vars->type);
     }
 
     if ((!m && flecs_struct_has_derived(v->world, vars->type)) ||

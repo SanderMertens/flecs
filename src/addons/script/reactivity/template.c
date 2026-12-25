@@ -1407,15 +1407,9 @@ static int flecs_script_template_override_var(
     ecs_assert(st != NULL, ECS_INTERNAL_ERROR, NULL);
 
     const ecs_member_t *members = ecs_vec_first_t(&st->members, ecs_member_t);
-    int32_t index;
-    int32_t count = template->inherited_count - template->inherited_mut_count;
-    for (index = 0; index < count; index ++) {
-        if (!ecs_os_strcmp(members[index].name, node->name)) {
-            break;
-        }
-    }
-
-    if (index == count) {
+    int32_t index = flecs_ito(int32_t, ecs_struct_get_member(
+        v->world, template->props.type, node->name) - members);
+    if (index >= template->inherited_count - template->inherited_mut_count) {
         flecs_script_eval_error(v, node,
             "prop '%s' of template '%s' is already defined by base type",
             node->name, ecs_get_name(v->world, template->props.type));
@@ -1584,6 +1578,10 @@ int flecs_script_template_eval_var(
         flecs_validate_redefine(v->world, vars->type)))
     {
         return -1;
+    }
+
+    if (v->base.next && v->base.next->kind == node->node.kind) {
+        flecs_struct_begin_members(v->world, vars->type);
     }
 
     if ((!m && flecs_struct_has_derived(v->world, vars->type)) ||
