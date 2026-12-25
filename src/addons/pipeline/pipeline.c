@@ -514,6 +514,31 @@ int32_t flecs_run_pipeline_ops(
     return i - 1;
 }
 
+static bool flecs_pipeline_needs_workers(
+    const ecs_pipeline_state_t *pq)
+{
+    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+    int32_t i, t, end = pq->cur_op->offset + pq->cur_op->count;
+    int32_t max_tables = 32;
+    for (i = pq->cur_i; i < end; i ++) {
+        const ecs_query_t *q = systems[i]->query;
+        if (systems[i]->run || !(q->flags & EcsQueryTrivialCache)) {
+            return true;
+        }
+
+        const ecs_vec_t *tables =
+            &flecs_query_impl(q)->cache->default_group.tables;
+        const ecs_query_triv_cache_match_t *matches = tables->array;
+        for (t = 0; t < tables->count; t ++) {
+            if (!max_tables -- || matches[t].table->data.count > 1) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void flecs_run_pipeline(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq,
@@ -527,7 +552,7 @@ void flecs_run_pipeline(
     ecs_stage_t *stage = flecs_stage_from_world(&world);  
     int32_t stage_index = ecs_stage_get_id(stage->thread_ctx);
     int32_t stage_count = ecs_get_stage_count(world);
-    bool multi_threaded = world->worker_cond != 0;
+    bool multi_threaded = stage_count > 1 && world->worker_cond != 0;
 
     ecs_assert(!stage_index, ECS_INVALID_OPERATION, 
         "cannot run pipeline on stage");
@@ -559,7 +584,8 @@ void flecs_run_pipeline(
         }
 
         bool immediate = pq->cur_op->immediate;
-        bool op_multi_threaded = multi_threaded && pq->cur_op->multi_threaded;
+        bool op_multi_threaded = multi_threaded &&
+            pq->cur_op->multi_threaded && flecs_pipeline_needs_workers(pq);
 
         if (!immediate) {
             ecs_readonly_begin(world, multi_threaded);

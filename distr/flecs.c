@@ -65243,6 +65243,31 @@ int32_t flecs_run_pipeline_ops(
     return i - 1;
 }
 
+static bool flecs_pipeline_needs_workers(
+    const ecs_pipeline_state_t *pq)
+{
+    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+    int32_t i, t, end = pq->cur_op->offset + pq->cur_op->count;
+    int32_t max_tables = 32;
+    for (i = pq->cur_i; i < end; i ++) {
+        const ecs_query_t *q = systems[i]->query;
+        if (systems[i]->run || !(q->flags & EcsQueryTrivialCache)) {
+            return true;
+        }
+
+        const ecs_vec_t *tables =
+            &flecs_query_impl(q)->cache->default_group.tables;
+        const ecs_query_triv_cache_match_t *matches = tables->array;
+        for (t = 0; t < tables->count; t ++) {
+            if (!max_tables -- || matches[t].table->data.count > 1) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void flecs_run_pipeline(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq,
@@ -65256,7 +65281,7 @@ void flecs_run_pipeline(
     ecs_stage_t *stage = flecs_stage_from_world(&world);  
     int32_t stage_index = ecs_stage_get_id(stage->thread_ctx);
     int32_t stage_count = ecs_get_stage_count(world);
-    bool multi_threaded = world->worker_cond != 0;
+    bool multi_threaded = stage_count > 1 && world->worker_cond != 0;
 
     ecs_assert(!stage_index, ECS_INVALID_OPERATION, 
         "cannot run pipeline on stage");
@@ -65288,7 +65313,8 @@ void flecs_run_pipeline(
         }
 
         bool immediate = pq->cur_op->immediate;
-        bool op_multi_threaded = multi_threaded && pq->cur_op->multi_threaded;
+        bool op_multi_threaded = multi_threaded &&
+            pq->cur_op->multi_threaded && flecs_pipeline_needs_workers(pq);
 
         if (!immediate) {
             ecs_readonly_begin(world, multi_threaded);
@@ -65674,14 +65700,9 @@ static void flecs_worker_wait(
 static void flecs_sync_worker(
     ecs_world_t* world)
 {
-    int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
-        return;
-    }
-
     /* Signal that thread is waiting */
     ecs_os_mutex_lock(world->sync_mutex);
-    if (++world->workers_waiting == (stage_count - 1)) {
+    if (++world->workers_waiting == (world->stage_count - 1)) {
         /* Only signal main thread when all threads are waiting */
         ecs_os_cond_signal(world->sync_cond);
     }
@@ -65779,30 +65800,22 @@ static void flecs_wait_for_workers(
         return;
     }
 
-    bool wait = true;
+    int32_t running;
     do {
         ecs_os_mutex_lock(world->sync_mutex);
-        if (world->workers_running == (stage_count - 1)) {
-            wait = false;
-        }
-
+        running = world->workers_running;
         ecs_os_mutex_unlock(world->sync_mutex);
-    } while (wait);
+    } while (running != (stage_count - 1));
 }
 
 /* Wait until all threads are waiting on sync point */
 void flecs_wait_for_sync(
     ecs_world_t *world)
 {
-    int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
-        return;
-    }
-
     ecs_dbg_3("#[bold]pipeline: waiting for worker sync");
 
     ecs_os_mutex_lock(world->sync_mutex);
-    while (world->workers_waiting != (stage_count - 1)) {
+    while (world->workers_waiting != (world->stage_count - 1)) {
         ecs_os_cond_wait(world->sync_cond, world->sync_mutex);
     }
 
@@ -65816,11 +65829,6 @@ void flecs_wait_for_sync(
 void flecs_signal_workers(
     ecs_world_t *world)
 {
-    int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
-        return;
-    }
-
     ecs_dbg_3("#[bold]pipeline: signal workers");
     ecs_os_mutex_lock(world->sync_mutex);
     world->worker_signal_count ++;
@@ -65832,21 +65840,11 @@ void flecs_join_worker_threads(
     ecs_world_t *world)
 {
     flecs_poly_assert(world, ecs_world_t);
-    bool threads_active = false;
 
     /* Test if threads are created. Cannot use workers_running, since this is
      * a potential race if threads haven't spun up yet. */
     int i, count = world->stage_count;
-    for (i = 1; i < count; i ++) {
-        ecs_stage_t *stage = world->stages[i];
-        if (stage->thread) {
-            threads_active = true;
-            break;
-        }
-    };
-
-    /* If no threads are active, just return */
-    if (!threads_active) {
+    if (count <= 1 || !world->stages[1]->thread) {
         return;
     }
 
