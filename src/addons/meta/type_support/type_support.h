@@ -20,7 +20,8 @@ int flecs_init_type(
 /* Returns true (and logs an error) if type depends on target. */
 bool flecs_meta_detect_cycles(
     ecs_world_t *world,
-    ecs_entity_t type,
+    const ecs_member_t *members,
+    int32_t count,
     ecs_entity_t target);
 
 #define flecs_init_type_t(world, type, kind, T) \

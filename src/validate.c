@@ -574,7 +574,7 @@ char* flecs_validate_set(
         ecs_entity_t type = ((const EcsMember*)value)->type;
         return (err = flecs_validate_entity(world, type)) ||
             !flecs_meta_detect_cycles(ECS_CONST_CAST(ecs_world_t*, world),
-                type, ecs_get_parent(world, entity))
+                &(ecs_member_t){ .type = type }, 1, ecs_get_parent(world, entity))
             ? err : flecs_invalid(world, "cannot set '%I' of '%I': struct "
                 "cannot contain itself", id, entity);
     }
