@@ -6942,3 +6942,61 @@ void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void) {
 
     ecs_fini(world);
 }
+
+static void CreateEntityHook(ecs_iter_t *it) {
+    ecs_entity_t *result = it->ctx;
+    *result = ecs_new(it->stage);
+}
+
+void ComponentLifecycle_on_add_dont_fragment_new_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t created = 0;
+    ecs_set_hooks(world, Position, {
+        .on_add = CreateEntityHook,
+        .ctx = &created
+    });
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+    test_assert(e != 0);
+    test_assert(ecs_has(world, e, Position));
+    test_assert(created != 0);
+    test_assert(created != e);
+    test_assert(ecs_is_alive(world, created));
+
+    ecs_fini(world);
+}
+
+void ComponentLifecycle_on_remove_dont_fragment_new_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t created = 0;
+    ecs_set_hooks(world, Position, {
+        .on_remove = CreateEntityHook,
+        .ctx = &created
+    });
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+    test_assert(ecs_has(world, e, Position));
+    test_assert(created == 0);
+
+    ecs_remove(world, e, Position);
+    test_assert(!ecs_has(world, e, Position));
+    test_assert(created != 0);
+    test_assert(created != e);
+    test_assert(ecs_is_alive(world, created));
+
+    ecs_fini(world);
+}
