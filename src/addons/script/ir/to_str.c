@@ -187,7 +187,8 @@ static void flecs_irs_payload_to_buf(
             (unsigned long long)op->imm.u64);
         break;
     case EcsIrScopeEnter: {
-        const ecs_id_t *ids = op->imm.ptr;
+        const ecs_id_t *ids = ecs_vec_first(
+            &((const ecs_script_scope_t*)op->node)->components);
         for (int32_t i = 0; i < op->c; i ++) {
             char *id = ecs_id_str(world, ids[i]);
             ecs_strbuf_append(buf, "%s%s", i ? ", " : " add=", id);

@@ -1245,7 +1245,6 @@ static void flecs_irc_compile_scope(
         flecs_irc_scope_var_count(scope), ecs_vec_count(&scope->components),
         scope);
     flecs_irc_op(c, enter)->flags = flags;
-    flecs_irc_op(c, enter)->imm.ptr = ecs_vec_first(&scope->components);
 
     ecs_script_scope_t *prev = c->scope;
     c->scope = scope;

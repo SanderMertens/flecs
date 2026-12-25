@@ -115,8 +115,6 @@ typedef enum ecs_script_ir_profile_stat_t {
     EcsIrProfileRun,
     EcsIrProfileStmtRun,
     EcsIrProfileStmtSkipped,
-    EcsIrProfileBatchAdd,
-    EcsIrProfileBatchSkip,
     EcsIrProfileEntityCreate,
     EcsIrProfileEntityReuse,
     EcsIrProfileComponentSet,

@@ -866,8 +866,7 @@ static int flecs_script_template_run(
     flecs_script_entity_state_t instance_state = {
         .node = &instance_node,
         .eval = instance,
-        .symbol = root_symbol,
-        .for_slot = -1
+        .symbol = root_symbol
     };
 
     int32_t visit = flecs_script_state_next(&root->state);
@@ -2202,7 +2201,7 @@ int flecs_script_eval_template(
     ecs_entity_t template_entity = node->symbol != -1
         ? flecs_script_symbol_entity(v, node->symbol) : 0;
     if (!ecs_is_valid(v->world, template_entity)) {
-        template_entity = flecs_script_create_entity(v, node->name);
+        template_entity = flecs_script_create_entity(v, node->name, NULL);
         if (node->symbol != -1 && template_entity) {
             flecs_script_symbol_set(v, node->symbol, template_entity);
         }

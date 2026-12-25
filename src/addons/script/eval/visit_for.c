@@ -18,13 +18,10 @@ void flecs_script_for_prepare(
     state->for_slot = v->for_slot;
     state->outer_key = v->for_key;
     state->force = v->force;
-
-    if (node->for_slot >= 0 &&
-        node->for_slot < ecs_vec_count(&v->state->for_slots))
-    {
-        ecs_script_for_slot_t *slot = ecs_vec_get_t(
+    if (node->for_slot >= 0) {
+        state->slot = ecs_vec_get_t(
             &v->state->for_slots, ecs_script_for_slot_t, node->for_slot);
-        slot->scope_slot = node->scope->scope_slot;
+        state->slot->scope_slot = node->scope->scope_slot;
     }
 }
 
@@ -334,7 +331,7 @@ static int flecs_script_for_enter(
         return -1;
     }
 
-    v->for_slot = node->for_slot;
+    v->for_slot = state->slot;
     return 0;
 }
 

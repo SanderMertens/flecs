@@ -95,7 +95,7 @@ int flecs_script_struct_visit(
             break;
         }
 
-        ecs_entity_t m = flecs_script_create_entity(v, elem->member);
+        ecs_entity_t m = flecs_script_create_entity(v, elem->member, NULL);
         if (!m) {
             break;
         }

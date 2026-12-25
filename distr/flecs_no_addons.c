@@ -2072,6 +2072,17 @@ void flecs_entity_remove_non_fragmenting(
     ecs_entity_t e,
     ecs_record_t *r);
 
+ecs_table_t* flecs_child_table(
+    ecs_world_t *world,
+    const ecs_pair_record_t *pr,
+    const char *name);
+
+ecs_entity_t flecs_new_w_parent(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name,
+    ecs_table_t *table);
+
 ecs_table_range_t flecs_range_from_entity(
     const ecs_world_t *world,
     ecs_entity_t e);
@@ -8932,10 +8943,24 @@ error:
     return 0;
 }
 
-ecs_entity_t ecs_new_w_parent(
+ecs_table_t* flecs_child_table(
+    ecs_world_t *world,
+    const ecs_pair_record_t *pr,
+    const char *name)
+{
+    ecs_id_t depth = ecs_value_pair(EcsParentDepth, pr->depth);
+    ecs_id_t type_ids[] = { ecs_id(EcsParent),
+        name ? ecs_pair_t(EcsIdentifier, EcsName) : depth, depth };
+
+    ecs_type_t type = { .count = name ? 3 : 2, .array = type_ids };
+    return flecs_table_find_or_create(world, &type);
+}
+
+FLECS_ALWAYS_INLINE ecs_entity_t flecs_new_w_parent(
     ecs_world_t *world,
     ecs_entity_t parent,
-    const char *name)
+    const char *name,
+    ecs_table_t *table)
 {
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
@@ -8996,12 +9021,9 @@ ecs_entity_t ecs_new_w_parent(
     ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
         "cannot create entity while world is readonly");
 
-    ecs_id_t depth = ecs_value_pair(EcsParentDepth, pr->depth);
-    ecs_id_t type_ids[] = { ecs_id(EcsParent),
-        name ? ecs_pair_t(EcsIdentifier, EcsName) : depth, depth };
-
-    ecs_type_t type = { .count = name ? 3 : 2, .array = type_ids };
-    ecs_table_t *table = flecs_table_find_or_create(world, &type);
+    if (!table) {
+        table = flecs_child_table(world, pr, name);
+    }
 
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
@@ -9045,6 +9067,14 @@ ecs_entity_t ecs_new_w_parent(
     return entity;
 error:
     return 0;
+}
+
+ecs_entity_t ecs_new_w_parent(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name)
+{
+    return flecs_new_w_parent(world, parent, name, NULL);
 }
 
 ecs_entity_t ecs_get_target_for_id(
@@ -29753,7 +29783,7 @@ static ecs_flags32_t flecs_type_info_flags(
     }
 
     if (ti->hooks.on_add) {
-        flags |= EcsTableHasCtors;
+        flags |= EcsTableHasCtors | EcsTableHasAddHooks;
     }
 
     if (ti->hooks.dtor) {
@@ -35125,8 +35155,6 @@ static const char* flecs_ir_profile_stat_name(int32_t i) {
     case EcsIrProfileRun: return "vm runs";
     case EcsIrProfileStmtRun: return "statements run";
     case EcsIrProfileStmtSkipped: return "statements skipped";
-    case EcsIrProfileBatchAdd: return "batch adds executed";
-    case EcsIrProfileBatchSkip: return "batch adds skipped";
     case EcsIrProfileEntityCreate: return "entities created";
     case EcsIrProfileEntityReuse: return "entities reused";
     case EcsIrProfileComponentSet: return "components set";

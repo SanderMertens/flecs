@@ -157,7 +157,7 @@ static int flecs_script_constants_visit(
             name = ((ecs_expr_identifier_t*)elem->value)->value;
         }
 
-        ecs_entity_t c = flecs_script_create_entity(v, name);
+        ecs_entity_t c = flecs_script_create_entity(v, name, NULL);
         if (!c) {
             return -1;
         }
