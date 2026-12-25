@@ -800,11 +800,7 @@ ecs_iter_t flecs_query_iter(
     it.up_fields = 0;
     flecs_query_apply_iter_flags(&it, q);
 
-#ifdef FLECS_QUERY_PLANS
-    if (!q->term_count) {
-        flecs_iter_init(it.stage, &it, false);
-    }
-#else
+#ifndef FLECS_QUERY_PLANS
 #ifdef FLECS_CACHED_QUERIES
     bool fully_cached = (q->flags & EcsQueryIsCacheable) &&
         !(q->flags & EcsQueryCacheWithFilter);
@@ -834,6 +830,7 @@ ecs_iter_t flecs_query_iter(
 #ifdef FLECS_QUERY_PLANS
     if (!q->term_count) {
 #ifdef FLECS_DEBUG
+        flecs_iter_init(it.stage, &it, false);
         int32_t op_count = impl->op_count ? impl->op_count : 1;
         qit->profile = flecs_iter_calloc_n(
             &it, ecs_query_op_profile_t, op_count);
