@@ -515,22 +515,12 @@ static void flecs_fini_non_this_on_remove_observers(
     while (ecs_each_next(&it)) {
         int32_t i;
         for (i = 0; i < it.count; i ++) {
-            ecs_entity_t e = it.entities[i];
-            const ecs_observer_t *o = ecs_observer_get(world, e);
-            if (!o) {
-                continue;
+            const ecs_observer_t *o = ecs_observer_get(world, it.entities[i]);
+            if (o && (flecs_observer_impl(o)->source || (o->query &&
+                !(o->query->flags & EcsQueryMatchOnlyThis))))
+            {
+                ecs_delete((ecs_world_t*)stage, it.entities[i]);
             }
-
-            const ecs_query_t *q = o->query;
-            if (!q) {
-                continue;
-            }
-
-            if (q->flags & EcsQueryMatchOnlyThis) {
-                continue;
-            }
-
-            ecs_delete((ecs_world_t*)stage, it.entities[i]);
         }
     }
 
