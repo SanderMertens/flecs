@@ -724,8 +724,6 @@ void ArrayTypes_array_of_type_wo_reflection(void) {
 }
 
 void ArrayTypes_remove_array_unregisters_type(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_array(world, { .type = ecs_id(ecs_i32_t), .count = 2 });
