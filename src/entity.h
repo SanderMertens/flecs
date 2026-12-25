@@ -155,6 +155,17 @@ void flecs_entity_remove_non_fragmenting(
     ecs_entity_t e,
     ecs_record_t *r);
 
+ecs_table_t* flecs_child_table(
+    ecs_world_t *world,
+    const ecs_pair_record_t *pr,
+    const char *name);
+
+ecs_entity_t flecs_new_w_parent(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name,
+    ecs_table_t *table);
+
 ecs_table_range_t flecs_range_from_entity(
     const ecs_world_t *world,
     ecs_entity_t e);

@@ -248,6 +248,7 @@ extern "C" {
 #define EcsTableNotQueryable           (1u << 10u)  /* Table should never be returned by queries. */
 #define EcsTableHasCtors               (1u << 11u)
 #define EcsTableHasDtors               (1u << 12u)
+#define EcsTableHasAddHooks            (1u << 13u)
 #define EcsTableHasMove                (1u << 14u)
 #define EcsTableHasToggle              (1u << 15u)
 

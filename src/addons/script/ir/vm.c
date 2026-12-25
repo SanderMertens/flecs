@@ -1006,7 +1006,7 @@ static int flecs_ir_for_enter(
         }
     }
 
-    v->for_slot = node->for_slot;
+    v->for_slot = state->slot;
     return 0;
 }
 
@@ -1889,30 +1889,8 @@ static flecs_script_run_status_t flecs_ir_exec(
                 frame->u.scope.vheap_count = vm->vscratch.heap.count;
             }
 
-            if (v->entity && op->c &&
-                (v->force || v->entity->created))
-            {
-                ecs_entity_t src = v->entity->eval;
-                if (src != EcsVariable) {
-                    const ecs_id_t *ids = op->imm.ptr;
-                    int32_t i, count = op->c;
-                    ecs_table_t *table = ecs_get_table(v->world, src);
-                    bool missing = table == NULL;
-                    for (i = 0; !missing && i < count; i ++) {
-                        if (ecs_search(v->world, table, ids[i], NULL) == -1) {
-                            missing = true;
-                        }
-                    }
-
-                    if (missing) {
-                        flecs_ir_prof(EcsIrProfileBatchAdd);
-                        flecs_script_scope_add_ids(v, src,
-                            ECS_CONST_CAST(ecs_script_scope_t*, op->node),
-                            ids, count);
-                    } else {
-                        flecs_ir_prof(EcsIrProfileBatchSkip);
-                    }
-                }
+            if (v->entity && op->c && (v->force || v->entity->created)) {
+                flecs_script_scope_add_ids(v, op->node);
             }
 
             if (op->flags & EcsIrScopeEntity) {
@@ -2686,8 +2664,6 @@ static const char* flecs_ir_profile_stat_name(int32_t i) {
     case EcsIrProfileRun: return "vm runs";
     case EcsIrProfileStmtRun: return "statements run";
     case EcsIrProfileStmtSkipped: return "statements skipped";
-    case EcsIrProfileBatchAdd: return "batch adds executed";
-    case EcsIrProfileBatchSkip: return "batch adds skipped";
     case EcsIrProfileEntityCreate: return "entities created";
     case EcsIrProfileEntityReuse: return "entities reused";
     case EcsIrProfileComponentSet: return "components set";

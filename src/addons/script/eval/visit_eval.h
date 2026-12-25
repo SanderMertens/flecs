@@ -34,7 +34,7 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t symbol_offset;
     int32_t visit;
     int32_t scope_slot;
-    int32_t for_slot;
+    ecs_script_for_slot_t *for_slot;
     uint64_t for_key;
     ecs_map_t *order;
     bool force;
@@ -68,17 +68,15 @@ struct flecs_script_entity_state_t {
     bool prev_force;
     bool prev_is_with_scope;
     int32_t symbol;
-    int32_t for_slot;
+    int32_t id_count;
+    ecs_script_for_slot_t *for_slot;
     bool created;
     bool owned_by_other;
 };
 
 void flecs_script_scope_add_ids(
     ecs_script_eval_visitor_t *v,
-    ecs_entity_t entity,
-    ecs_script_scope_t *scope,
-    const ecs_id_t *ids,
-    int32_t count);
+    const ecs_script_scope_t *scope);
 
 FLECS_API
 int flecs_script_eval_entity_enter(
@@ -163,7 +161,8 @@ typedef struct flecs_script_for_state_t {
     void *elems;
     ecs_value_t collection;
     ecs_map_iter_t map_it;
-    int32_t for_slot;
+    ecs_script_for_slot_t *for_slot;
+    ecs_script_for_slot_t *slot;
     uint64_t outer_key;
     uint64_t key;
     bool force;
@@ -274,11 +273,13 @@ ecs_entity_t flecs_script_new_entity(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t parent,
     const char *name,
-    bool non_fragmenting_parent);
+    bool non_fragmenting_parent,
+    flecs_script_entity_state_t *state);
 
 ecs_entity_t flecs_script_create_entity(
     ecs_script_eval_visitor_t *v,
-    const char *name);
+    const char *name,
+    flecs_script_entity_state_t *state);
 
 const ecs_type_info_t* flecs_script_get_type_info(
     ecs_script_eval_visitor_t *v,

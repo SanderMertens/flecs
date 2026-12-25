@@ -981,7 +981,7 @@ static int flecs_script_type_ensure_node(
     }
 
     current = flecs_script_new_entity(t->v, parent, name,
-        parent_node && parent_node->non_fragmenting_parent);
+        parent_node && parent_node->non_fragmenting_parent, NULL);
     if (value.ptr) {
         ecs_ptr_free(t->v->world, value.type, value.ptr);
     }
@@ -2590,7 +2590,7 @@ static int flecs_script_type_module(
     ecs_id_t old_script_tag = t->v->script_tag;
     t->v->parent = 0;
     t->v->script_tag = 0;
-    node->eval = flecs_script_create_entity(t->v, node->name);
+    node->eval = flecs_script_create_entity(t->v, node->name, NULL);
     t->v->script_tag = old_script_tag;
     ecs_set_scope(t->v->world, old_scope);
     if (!node->eval) {

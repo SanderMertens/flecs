@@ -106,7 +106,7 @@ static ecs_flags32_t flecs_type_info_flags(
     }
 
     if (ti->hooks.on_add) {
-        flags |= EcsTableHasCtors;
+        flags |= EcsTableHasCtors | EcsTableHasAddHooks;
     }
 
     if (ti->hooks.dtor) {
