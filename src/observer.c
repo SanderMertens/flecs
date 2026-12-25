@@ -163,7 +163,9 @@ static void flecs_inc_observer_count(
         ecs_os_free(idt);
     }
 
-    if (ECS_PAIR_FIRST(id) == EcsChildOf) {
+    if (id == EcsAny || ECS_PAIR_FIRST(id) == EcsChildOf ||
+        ECS_PAIR_FIRST(id) == EcsWildcard)
+    {
         ecs_entity_t parent_event = event == EcsOnAdd ? EcsOnSet : event;
         ecs_event_record_t *parent_er = event == EcsOnAdd
             ? flecs_event_record_ensure(&world->observable, EcsOnSet) : evt;

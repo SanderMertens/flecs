@@ -285,7 +285,7 @@ static void flecs_actions_on_add_intern(
             .offset = row,
             .count = count,
             .observable = world,
-            .flags = flags
+            .flags = flags | EcsEventNoParent
         });
     }
 }

@@ -5917,7 +5917,7 @@ static void flecs_actions_on_add_intern(
             .offset = row,
             .count = count,
             .observable = world,
-            .flags = flags
+            .flags = flags | EcsEventNoParent
         });
     }
 }
@@ -13178,7 +13178,7 @@ repeat_event:
 
             const EcsParent *parents = ecs_table_get_column(table,
                 table->component_map[ecs_id(EcsParent)] - 1, it.offset);
-            int32_t pcount = count;
+            int32_t pcount = desc->flags & EcsEventNoParent ? 0 : count;
             pdesc.count = 1;
             for (int32_t p = 0; p < pcount; p ++) {
                 ecs_entity_t parent = parents[p].value;
@@ -13608,7 +13608,9 @@ static void flecs_inc_observer_count(
         ecs_os_free(idt);
     }
 
-    if (ECS_PAIR_FIRST(id) == EcsChildOf) {
+    if (id == EcsAny || ECS_PAIR_FIRST(id) == EcsChildOf ||
+        ECS_PAIR_FIRST(id) == EcsWildcard)
+    {
         ecs_entity_t parent_event = event == EcsOnAdd ? EcsOnSet : event;
         ecs_event_record_t *parent_er = event == EcsOnAdd
             ? flecs_event_record_ensure(&world->observable, EcsOnSet) : evt;
