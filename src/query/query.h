@@ -29,6 +29,10 @@ int flecs_query_finalize_query(
     ecs_query_t *q,
     const ecs_query_desc_t *desc);
 
+bool flecs_term_is_simple_sparse(
+    const ecs_term_t *term,
+    ecs_flags16_t flags);
+
 /* Copy terms, sizes and ids arrays from stack to heap */
 void flecs_query_copy_arrays(
     ecs_query_t *q);
