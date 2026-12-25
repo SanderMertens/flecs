@@ -2985,7 +2985,8 @@
                 "on_remove_2_terms_childof_remove_all_from_multiple_children",
                 "on_remove_replaced_exclusive_pair_after_replacing",
                 "on_remove_replaced_childof_after_replacing",
-                "run_iter_fini_2_terms"
+                "run_iter_fini_2_terms",
+                "on_add_up_childof_after_add_other_traversable_pair_to_parent"
             ]
         }, {
             "id": "ObserverOnSet",

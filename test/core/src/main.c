@@ -2919,6 +2919,7 @@ void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void);
 void Observer_on_remove_replaced_exclusive_pair_after_replacing(void);
 void Observer_on_remove_replaced_childof_after_replacing(void);
 void Observer_run_iter_fini_2_terms(void);
+void Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15607,6 +15608,10 @@ bake_test_case Observer_testcases[] = {
     {
         "run_iter_fini_2_terms",
         Observer_run_iter_fini_2_terms
+    },
+    {
+        "on_add_up_childof_after_add_other_traversable_pair_to_parent",
+        Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent
     }
 };
 
@@ -20599,7 +20604,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        478,
+        479,
         Observer_testcases
     },
     {
