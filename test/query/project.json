@@ -3190,6 +3190,7 @@
                 "sort_after_query",
                 "sort_by_component_same_value_1",
                 "sort_by_component_same_value_2",
+                "sort_by_component_same_value_after_set",
                 "sort_by_component_move_pivot",
                 "sort_1000_entities",
                 "sort_1000_entities_w_duplicates",

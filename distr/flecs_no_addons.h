@@ -11170,43 +11170,6 @@ void ecs_table_clear_entities(
  * @endcode
  */
 #define ECS_SORT_TABLE_WITH_COMPARE(id, op_name, compare_fn, ...) \
-    static int32_t ECS_CONCAT(op_name, _partition)( \
-        ecs_world_t *world, \
-        ecs_table_t *table, \
-        ecs_entity_t *entities, \
-        void *ptr, \
-        int32_t elem_size, \
-        int32_t lo, \
-        int32_t hi, \
-        ecs_order_by_action_t order_by) \
-    { \
-        (void)(order_by); \
-        int32_t p = (hi + lo) / 2; \
-        void *pivot = ECS_ELEM(ptr, elem_size, p); \
-        ecs_entity_t pivot_e = entities[p]; \
-        int32_t i = lo - 1, j = hi + 1; \
-        for (bool swapped = false;; swapped = true) { \
-            do { \
-                i ++; \
-            } while ( compare_fn(entities[i], ECS_ELEM(ptr, elem_size, i), pivot_e, pivot) < 0); \
-            do { \
-                j --; \
-            } while ( compare_fn(entities[j], ECS_ELEM(ptr, elem_size, j), pivot_e, pivot) > 0); \
-            if (i >= j) { \
-                i = lo; \
-                while (!swapped && i < hi && compare_fn(entities[i], ECS_ELEM(ptr, elem_size, i), \
-                    entities[i + 1], ECS_ELEM(ptr, elem_size, i + 1)) < 0) \
-                { \
-                    i ++; \
-                } \
-                return i == hi ? hi : j; \
-            } \
-            ecs_table_swap_rows(world, table, i, j); \
-            if (p == i || p == j) { \
-                pivot = ECS_ELEM(ptr, elem_size, p == i ? j : i); \
-            } \
-        } \
-    } \
     __VA_ARGS__ void op_name( \
         ecs_world_t *world, \
         ecs_table_t *table, \
@@ -11217,13 +11180,48 @@ void ecs_table_clear_entities(
         int32_t hi, \
         ecs_order_by_action_t order_by) \
     { \
-        if ((hi - lo) < 1)  { \
+        (void)(order_by); \
+        int32_t i, l, r, end, first, mid, n, row, next, buf[64]; \
+        for (i = lo; i < hi && compare_fn(entities[i], ECS_ELEM(ptr, size, i), \
+            entities[i + 1], ECS_ELEM(ptr, size, i + 1)) <= 0; i ++) { } \
+        if (i >= hi) { \
             return; \
         } \
-        int32_t p = ECS_CONCAT(op_name, _partition)(world, table, entities, ptr, size, lo, hi, order_by); \
-        if (p < hi) { \
-            op_name(world, table, entities, ptr, size, lo, p, order_by); \
-            op_name(world, table, entities, ptr, size, p + 1, hi, order_by); \
+        if (hi - lo == 1) { \
+            ecs_table_swap_rows(world, table, lo, hi); \
+            return; \
+        } \
+        int32_t *rows = hi < 32 ? buf : ecs_os_malloc_n(int32_t, (hi + 1) * 2); \
+        int32_t *tmp = &rows[hi + 1]; \
+        for (i = lo; i <= hi; i ++) { \
+            rows[i] = i; \
+        } \
+        for (n = 1; n <= hi - lo; n *= 2) { \
+            for (first = lo; (mid = first + n) <= hi; first = end) { \
+                end = ECS_MIN(mid + n, hi + 1); \
+                if (compare_fn( \
+                    entities[rows[mid - 1]], ECS_ELEM(ptr, size, rows[mid - 1]), \
+                    entities[rows[mid]], ECS_ELEM(ptr, size, rows[mid])) <= 0) \
+                { \
+                    continue; \
+                } \
+                ecs_os_memcpy_n(tmp, &rows[first], int32_t, n); \
+                for (i = first, l = 0, r = mid; l < n; i ++) { \
+                    rows[i] = (r < end && compare_fn( \
+                        entities[rows[r]], ECS_ELEM(ptr, size, rows[r]), \
+                        entities[tmp[l]], ECS_ELEM(ptr, size, tmp[l])) < 0) ? rows[r ++] : tmp[l ++]; \
+                } \
+            } \
+        } \
+        for (i = lo; i <= hi; i ++) { \
+            for (row = i; (next = rows[row]) != i; row = next) { \
+                ecs_table_swap_rows(world, table, row, next); \
+                rows[row] = row; \
+            } \
+            rows[row] = row; \
+        } \
+        if (rows != buf) { \
+            ecs_os_free(rows); \
         } \
     }
 

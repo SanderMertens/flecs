@@ -3097,6 +3097,7 @@ void OrderBy_sort_after_system(void);
 void OrderBy_sort_after_query(void);
 void OrderBy_sort_by_component_same_value_1(void);
 void OrderBy_sort_by_component_same_value_2(void);
+void OrderBy_sort_by_component_same_value_after_set(void);
 void OrderBy_sort_by_component_move_pivot(void);
 void OrderBy_sort_1000_entities(void);
 void OrderBy_sort_1000_entities_w_duplicates(void);
@@ -15425,6 +15426,10 @@ bake_test_case OrderBy_testcases[] = {
         OrderBy_sort_by_component_same_value_2
     },
     {
+        "sort_by_component_same_value_after_set",
+        OrderBy_sort_by_component_same_value_after_set
+    },
+    {
         "sort_by_component_move_pivot",
         OrderBy_sort_by_component_move_pivot
     },
@@ -16228,7 +16233,7 @@ static bake_test_suite suites[] = {
         "OrderBy",
         NULL,
         NULL,
-        53,
+        54,
         OrderBy_testcases
     },
     {
