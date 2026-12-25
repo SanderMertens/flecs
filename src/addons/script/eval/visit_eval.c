@@ -3847,7 +3847,7 @@ void flecs_script_eval_push_vars(
     v->vars = flecs_script_vars_push(
         v->vars, &v->r->stack, v->r->allocator, FLECS_SCRIPT_SCOPE_VARS);
     v->vars->parent = ECS_CONST_CAST(ecs_script_vars_t*, vars);
-    v->vars->sp = ecs_vec_count(&vars->vars);
+    v->vars->sp = vars->sp + ecs_vec_count(&vars->vars);
 }
 
 static int flecs_script_eval_body(
