@@ -20,11 +20,12 @@ static bool flecs_script_constant_registered(
         return false;
     }
 
-    ecs_vec_t *ordered = ECS_CONST_CAST(ecs_vec_t*, &ptr->ordered_constants);
-    const ecs_enum_constant_t *constants = ecs_vec_first_t(
-        ordered, ecs_enum_constant_t);
-    int32_t i, count = ecs_vec_count(ordered);
-    for (i = 0; i < count; i ++) {
+    const ecs_enum_constant_t *constants = ecs_vec_first(
+        &ptr->ordered_constants);
+    int32_t count = ecs_vec_count(&ptr->ordered_constants);
+    bool is_last = count && constants[count - 1].constant == constant;
+    int32_t i = is_last ? count - 1 : 0;
+    for (; i < count; i ++) {
         if (constants[i].constant == constant) {
             return true;
         }
