@@ -2374,8 +2374,6 @@ void Reconcile_update_own_nested_struct_used_by_const(void) {
 }
 
 void Reconcile_delete_undeclared_prefab(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
