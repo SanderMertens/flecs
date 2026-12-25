@@ -16,13 +16,7 @@ int flecs_entity_to_json_buf(
 {
     ecs_record_t *r = flecs_entities_get(world, entity);
     if (!r || !r->table) {
-        flecs_json_object_push(buf);
-        flecs_json_member(buf, "name");
-        ecs_strbuf_appendch(buf, '"');
-        ecs_strbuf_appendch(buf, '#');
-        ecs_strbuf_appendint(buf, (uint32_t)entity);
-        ecs_strbuf_appendch(buf, '"');
-        flecs_json_object_pop(buf);
+        ecs_strbuf_append(buf, "{\"name\":\"#%u\"}", (uint32_t)entity);
         return 0;
     }
 
@@ -38,13 +32,7 @@ int flecs_entity_to_json_buf(
         .field_count = 0
     };
 
-    if (flecs_json_serialize_iter_result(
-        world, &it, buf, desc, ser_ctx))
-    {
-        return -1;
-    }
-
-    return 0;
+    return flecs_json_serialize_iter_result(world, &it, buf, desc, ser_ctx);
 }
 
 int ecs_entity_to_json_buf(
@@ -60,7 +48,7 @@ int ecs_entity_to_json_buf(
     }
 
     ecs_json_ser_ctx_t ser_ctx;
-    ecs_os_zeromem(&ser_ctx);
+    ecs_os_memset(&ser_ctx, 0, offsetof(ecs_json_ser_ctx_t, labels));
 
     /* Initialize iterator parameters */
     ecs_iter_to_json_desc_t iter_desc = {
@@ -84,21 +72,28 @@ int ecs_entity_to_json_buf(
         flecs_json_type_info_accum_init(&ser_ctx, type_info_buf, world);
     }
 
-    ecs_strbuf_t entity_mem, *entity_buf = flecs_strbuf_init(&entity_mem);
+    int32_t start = ecs_strbuf_written(buf), list_sp = buf->list_sp;
+    ecs_strbuf_list_push(buf, "", ", ");
 
     int result = flecs_entity_to_json_buf(
-        world, entity, entity_buf, &iter_desc, &ser_ctx);
+        world, entity, buf, &iter_desc, &ser_ctx);
+
+    buf->list_sp = list_sp;
 
     flecs_json_type_info_accum_fini(&ser_ctx, type_info_buf);
 
     if (result) {
-        ecs_strbuf_reset(entity_buf);
         ecs_strbuf_reset(type_info_buf);
+        if (!start) {
+            ecs_strbuf_reset(buf);
+        }
+
+        buf->length = start;
         return result;
     }
 
     flecs_json_assemble_output(
-        buf, ser_ctx.type_info_buf, entity_buf, iter_desc.pretty);
+        buf, start, ser_ctx.type_info_buf, iter_desc.pretty);
 
     return 0;
 }

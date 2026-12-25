@@ -301,4 +301,9 @@ void flecs_strbuf_ftoa(
     bool single,
     char delim);
 
+void flecs_strbuf_append_copy(
+    ecs_strbuf_t *b,
+    int32_t start,
+    int32_t len);
+
 #endif

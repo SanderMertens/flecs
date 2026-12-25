@@ -261,6 +261,16 @@ void ecs_strbuf_appendstrn(
     b->length += len;
 }
 
+void flecs_strbuf_append_copy(
+    ecs_strbuf_t *b,
+    int32_t start,
+    int32_t len)
+{
+    char *dst = flecs_strbuf_reserve(b, len);
+    ecs_os_memcpy(dst, &b->content[start], len);
+    b->length += len;
+}
+
 static void flecs_strbuf_appendch(
     ecs_strbuf_t *b,
     char ch)

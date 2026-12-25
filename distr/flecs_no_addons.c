@@ -3301,6 +3301,11 @@ void flecs_strbuf_ftoa(
     bool single,
     char delim);
 
+void flecs_strbuf_append_copy(
+    ecs_strbuf_t *b,
+    int32_t start,
+    int32_t len);
+
 #endif
 
 /* -- Identifier Component -- */
@@ -23805,6 +23810,16 @@ void ecs_strbuf_appendstrn(
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_os_memcpy(flecs_strbuf_reserve(b, len), str, len);
+    b->length += len;
+}
+
+void flecs_strbuf_append_copy(
+    ecs_strbuf_t *b,
+    int32_t start,
+    int32_t len)
+{
+    char *dst = flecs_strbuf_reserve(b, len);
+    ecs_os_memcpy(dst, &b->content[start], len);
     b->length += len;
 }
 

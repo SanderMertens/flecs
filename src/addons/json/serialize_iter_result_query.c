@@ -163,7 +163,7 @@ static int flecs_json_serialize_iter_result_field_values(
             continue;
         }
 
-        ecs_json_value_ser_ctx_t *value_ctx = &ser_ctx->value_ctx[f];
+        ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ser_ctx, f);
         bool has_ser = flecs_json_serialize_get_value_ctx(
             world, it->ids[f], value_ctx);
 
