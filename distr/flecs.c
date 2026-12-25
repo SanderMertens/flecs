@@ -100777,7 +100777,7 @@ void flecs_script_scope_add_ids(
 {
     const flecs_script_entity_state_t *entity = v->entity;
     int32_t count = ecs_vec_count(&scope->components);
-    if (entity->eval == EcsVariable ||
+    if ((!v->force && !entity->created) || entity->eval == EcsVariable ||
         (entity->id_count > count && scope == entity->node->scope))
     {
         return;
@@ -123475,7 +123475,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                 frame->u.scope.vheap_count = vm->vscratch.heap.count;
             }
 
-            if (v->entity && op->c && (v->force || v->entity->created)) {
+            if (v->entity && op->c) {
                 flecs_script_scope_add_ids(v, op->node);
             }
 

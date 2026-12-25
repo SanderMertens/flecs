@@ -1019,7 +1019,7 @@ void flecs_script_scope_add_ids(
 {
     const flecs_script_entity_state_t *entity = v->entity;
     int32_t count = ecs_vec_count(&scope->components);
-    if (entity->eval == EcsVariable ||
+    if ((!v->force && !entity->created) || entity->eval == EcsVariable ||
         (entity->id_count > count && scope == entity->node->scope))
     {
         return;

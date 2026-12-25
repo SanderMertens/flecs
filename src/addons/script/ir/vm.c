@@ -1824,7 +1824,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                 frame->u.scope.vheap_count = vm->vscratch.heap.count;
             }
 
-            if (v->entity && op->c && (v->force || v->entity->created)) {
+            if (v->entity && op->c) {
                 flecs_script_scope_add_ids(v, op->node);
             }
 
