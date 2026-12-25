@@ -1522,8 +1522,6 @@ void StructTypes_retype_existing_struct_member(void) {
 }
 
 void StructTypes_remove_struct_unregisters_type(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
