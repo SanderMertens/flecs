@@ -17954,3 +17954,70 @@ void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) 
 
     ecs_fini(world);
 }
+
+void Observer_on_remove_replaced_exclusive_pair_after_replacing(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsExclusive);
+
+    ecs_entity_t tgt_1 = ecs_new(world);
+    ecs_entity_t tgt_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, tgt_1);
+    ecs_add_pair(world, e, Rel, tgt_2);
+    ecs_add_pair(world, e, Rel, tgt_1);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(Rel, EcsWildcard) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, e, Rel, tgt_2);
+    test_assert(ecs_has_pair(world, e, Rel, tgt_2));
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.event, EcsOnRemove);
+    test_uint(ctx.event_id, ecs_pair(Rel, tgt_1));
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_replaced_childof_after_replacing(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t tgt_1 = ecs_new(world);
+    ecs_entity_t tgt_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, EcsChildOf, tgt_1);
+    ecs_add_pair(world, e, EcsChildOf, tgt_2);
+    ecs_add_pair(world, e, EcsChildOf, tgt_1);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, e, EcsChildOf, tgt_2);
+    test_assert(ecs_has_pair(world, e, EcsChildOf, tgt_2));
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.event, EcsOnRemove);
+    test_uint(ctx.event_id, ecs_pair(EcsChildOf, tgt_1));
+
+    ecs_fini(world);
+}
