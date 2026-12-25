@@ -561,6 +561,7 @@ void Add_validate_set_struct_w_member_wo_name(void);
 void Add_validate_set_struct_w_member_type_not_alive(void);
 void Add_validate_set_enum_w_underlying_type_not_alive(void);
 void Add_validate_add_parent_to_builtin_entity(void);
+void Add_validate_add_singleton_to_other_entity(void);
 
 // Testsuite 'Remove'
 void Remove_zero(void);
@@ -6298,6 +6299,10 @@ bake_test_case Add_testcases[] = {
     {
         "validate_add_parent_to_builtin_entity",
         Add_validate_add_parent_to_builtin_entity
+    },
+    {
+        "validate_add_singleton_to_other_entity",
+        Add_validate_add_singleton_to_other_entity
     }
 };
 
@@ -20432,7 +20437,7 @@ static bake_test_suite suites[] = {
         "Add",
         NULL,
         NULL,
-        43,
+        44,
         Add_testcases
     },
     {

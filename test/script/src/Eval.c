@@ -29099,3 +29099,26 @@ void Eval_child_of_entity_deleted_by_observer(void) {
 
     ecs_fini(world);
 }
+
+void Eval_singleton_component_on_other_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+        "struct Foo(x: i32)\n"
+        "Foo { flecs.core.Singleton }\n"
+        "e { Foo: {1} }\n";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_entity_t foo = ecs_lookup(world, "Foo");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(foo != 0);
+    test_assert(e != 0);
+    test_assert(!ecs_has_id(world, e, foo));
+
+    ecs_fini(world);
+}
