@@ -4198,3 +4198,29 @@ void Function_component_operand_before_call_that_creates_entities(void) {
 
     ecs_fini(world);
 }
+
+void Function_element_operand_before_call_that_replaces_vector(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "export mut numbers: vector(i64) = [10, 20]"
+    LINE "fn extend() -> i64 {"
+    LINE "  numbers = [10, 20, 30, 40, 50, 60, 70, 80]"
+    LINE "  2"
+    LINE "}"
+    LINE "fn run() -> i64 { numbers[0] + extend() }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t run = ecs_lookup(world, "run");
+    test_assert(run != 0);
+
+    int64_t result = 0;
+    test_assert(ecs_function_call(world, run, 0, NULL,
+        &ecs_value_ptr(ecs_i64_t, &result)) == 0);
+    test_int(result, 12);
+
+    ecs_fini(world);
+}

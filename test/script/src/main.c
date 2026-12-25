@@ -1730,6 +1730,7 @@ void Function_component_assigned_in_function_called_from_system(void);
 void Function_call_result_nested_struct_assigned_in_function(void);
 void Function_error_for_range_out_of_i32_range(void);
 void Function_component_operand_before_call_that_creates_entities(void);
+void Function_element_operand_before_call_that_replaces_vector(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -12392,6 +12393,10 @@ bake_test_case Function_testcases[] = {
     {
         "component_operand_before_call_that_creates_entities",
         Function_component_operand_before_call_that_creates_entities
+    },
+    {
+        "element_operand_before_call_that_replaces_vector",
+        Function_element_operand_before_call_that_replaces_vector
     }
 };
 
@@ -27677,7 +27682,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        152,
+        153,
         Function_testcases,
         1,
         Function_params
