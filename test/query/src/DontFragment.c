@@ -8141,8 +8141,6 @@ void DontFragment_self_up_isa_2_bases_2_lvl(void) {
 }
 
 void DontFragment_cached_wildcard_w_dont_fragment(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
