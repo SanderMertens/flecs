@@ -963,7 +963,8 @@
                 "inline_array_member_w_opaque_arrays",
                 "error_member_out_of_range_int",
                 "error_const_out_of_range_int",
-                "assign_member_after_delete_type"
+                "assign_member_after_delete_type",
+                "child_of_entity_deleted_by_observer"
             ]
         }, {
             "id": "Collection",

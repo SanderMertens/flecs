@@ -957,6 +957,7 @@ void Eval_inline_array_member_w_opaque_arrays(void);
 void Eval_error_member_out_of_range_int(void);
 void Eval_error_const_out_of_range_int(void);
 void Eval_assign_member_after_delete_type(void);
+void Eval_child_of_entity_deleted_by_observer(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -9371,6 +9372,10 @@ bake_test_case Eval_testcases[] = {
     {
         "assign_member_after_delete_type",
         Eval_assign_member_after_delete_type
+    },
+    {
+        "child_of_entity_deleted_by_observer",
+        Eval_child_of_entity_deleted_by_observer
     }
 };
 
@@ -27708,7 +27713,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        947,
+        948,
         Eval_testcases,
         1,
         Eval_params
