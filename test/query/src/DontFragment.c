@@ -8542,8 +8542,6 @@ void DontFragment_this_written_rel_wildcard_exclusive_tag(void) {
 }
 
 void DontFragment_wildcard_pair_optional_self_up_after_cached_table_match(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
