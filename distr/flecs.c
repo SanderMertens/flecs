@@ -15755,73 +15755,82 @@ static bool flecs_term_ref_is_named_var(
     return (ref->id & EcsIsVariable) && ref->name != NULL;
 }
 
-static bool flecs_observer_query_has_range(
+static FLECS_NOINLINE bool flecs_observer_query_iter_range(
+    const ecs_observer_t *o,
     const ecs_query_t *query,
-    ecs_table_range_t *range,
-    const ecs_term_t *term,
-    ecs_id_t event_id,
-    ecs_iter_t *it)
+    ecs_table_range_t range,
+    const ecs_iter_t *event_it,
+    ecs_iter_t *user_it)
 {
-    if (!it) {
-        ecs_iter_t tmp;
-        int result = flecs_query_trivial_has_range(
-            query, NULL, query->stage, range->table, 0, 0);
-        if (result < 0) {
-            result = flecs_observer_query_has_range(
-                query, range, term, event_id, &tmp);
-            if (result) {
-                tmp.flags |= EcsIterSkip; /* Prevent change detection on fini */
-                ecs_iter_fini(&tmp);
-            }
-        }
-
-        return result != 0;
-    }
-
+    ecs_iter_t tmp, *it = user_it ? user_it : &tmp;
+    bool result;
 #ifdef FLECS_QUERY_PLANS
+    const ecs_term_t *term = &o->query->terms[event_it->term_index];
     bool first_var = flecs_term_ref_is_named_var(&term->first);
     bool second_var = flecs_term_ref_is_named_var(&term->second);
-    if (!first_var && !second_var) {
-        return ecs_query_has_range(query, range, it);
-    }
-
-    ecs_world_t *world = query->world;
-    ecs_entity_t first = 0, second = 0;
-    if (first_var) {
-        first = flecs_entities_get_alive(world,
-            ECS_IS_PAIR(event_id) ? ECS_PAIR_FIRST(event_id) : event_id);
-        if (!first) {
-            return false;
-        }
-    }
-
-    if (second_var) {
-        if (!ECS_IS_PAIR(event_id)) {
+    if (first_var || second_var) {
+        ecs_id_t event_id = event_it->event_id;
+        bool is_pair = ECS_IS_PAIR(event_id);
+        ecs_entity_t first = flecs_entities_get_alive(query->world,
+            is_pair ? ECS_PAIR_FIRST(event_id) : event_id);
+        ecs_entity_t second = is_pair ? flecs_entities_get_alive(
+            query->world, ECS_PAIR_SECOND(event_id)) : 0;
+        if ((first_var && !first) || (second_var && !second)) {
             return false;
         }
 
-        second = flecs_entities_get_alive(world, ECS_PAIR_SECOND(event_id));
-        if (!second) {
-            return false;
+        *it = ecs_query_iter(query->stage, query);
+        ecs_iter_set_var_as_range(it, 0, &range);
+        if (first_var) {
+            ecs_iter_set_var(
+                it, ecs_query_find_var(query, term->first.name), first);
         }
-    }
 
-    *it = ecs_query_iter(query->stage, query);
-    ecs_iter_set_var_as_range(it, 0, range);
-    if (first_var) {
-        ecs_iter_set_var(it, ecs_query_find_var(query, term->first.name), first);
-    }
+        if (second_var) {
+            ecs_iter_set_var(
+                it, ecs_query_find_var(query, term->second.name), second);
+        }
 
-    if (second_var) {
-        ecs_iter_set_var(it, ecs_query_find_var(query, term->second.name), second);
-    }
-
-    return ecs_query_next(it);
+        result = ecs_query_next(it);
+    } else
 #else
-    (void)term;
-    (void)event_id;
-    return ecs_query_has_range(query, range, it);
+    (void)o;
+    (void)event_it;
 #endif
+    {
+        result = ecs_query_has_range(query, &range, it);
+    }
+
+    if (result && !user_it) {
+        it->flags |= EcsIterSkip; /* Prevent change detection on fini */
+        ecs_iter_fini(it);
+    }
+
+    return result;
+}
+
+static FLECS_ALWAYS_INLINE bool flecs_observer_query_has_range(
+    const ecs_observer_t *o,
+    const ecs_query_t *query,
+    ecs_table_range_t range,
+    const ecs_iter_t *it,
+    ecs_iter_t *user_it)
+{
+    ecs_assert(query != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    int result = -1;
+    if (!user_it || (query == o->query &&
+        !(flecs_observer_impl(o)->flags & EcsObserverIsMonitor)) ||
+        (query->flags & (EcsQueryMatchOnlySelf|
+            EcsQueryHasComponentInheritance)) == EcsQueryMatchOnlySelf)
+    {
+        result = flecs_query_trivial_has_range(query, user_it, it->stage,
+            range.table, range.offset, range.count);
+    }
+
+    return result < 0 ?
+        flecs_observer_query_iter_range(o, query, range, it, user_it) :
+        result != 0;
 }
 
 static void flecs_observer_invoke(
@@ -16175,69 +16184,41 @@ static void flecs_multi_observer_invoke_intern(
 
     bool match;
     if (is_not) {
-        ecs_table_range_t range = { .table = table };
         match = flecs_observer_query_has_range(
-            o->query, &range, term, it->event_id, NULL);
-        bool row_match = is_monitor && (table->flags & EcsTableHasParent) &&
-            (prev_table->flags & EcsTableHasParent);
-        if (match || row_match) {
-            /* The target table matches but the entity hasn't moved to it yet. 
-             * Now match the not_query, which will populate the iterator with
-             * data from the table the entity is still stored in. This can fail
-             * when other ids changed in the same move or a term is matched per
-             * entity, in which case the observer isn't invoked for this event. */
-            for (int32_t i = 0; !match && i < o->query->term_count; i ++) {
-                ecs_term_t *t = &o->query->terms[i];
-                if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
-                    return;
-                }
+            o, o->query, (ecs_table_range_t){ .table = table }, it, NULL);
+        bool row_match = !match && is_monitor &&
+            (table->flags & prev_table->flags & EcsTableHasParent);
+        for (int32_t i = 0; row_match && i < o->query->term_count; i ++) {
+            ecs_term_t *t = &o->query->terms[i];
+            if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
+                return;
             }
-
-            ecs_table_range_t prev_range = {
-                .table = prev_table,
-                .offset = it->offset,
-                .count = it->count
-            };
-            match = flecs_observer_query_has_range(
-                impl->not_query, &prev_range, term, it->event_id, &user_it);
         }
+
+        /* The target table matches but the entity hasn't moved to it yet.
+         * Now match the not_query, which will populate the iterator with
+         * data from the table the entity is still stored in. This can fail
+         * when other ids changed in the same move or a term is matched per
+         * entity, in which case the observer isn't invoked for this event. */
+        match = (match || row_match) && flecs_observer_query_has_range(
+            o, impl->not_query, (ecs_table_range_t){
+                prev_table, it->offset, it->count }, it, &user_it);
     } else {
-        ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-        int trivial = -1;
-        if (!is_monitor || !(~o->query->flags & trivial_flags)) {
-            trivial = flecs_query_trivial_has_range(o->query, &user_it,
-                it->stage, table, it->offset, it->count);
-        }
-
-        match = trivial > 0;
-        if (trivial < 0) {
-            ecs_table_range_t range = {
-                .table = table,
-                .offset = it->offset,
-                .count = it->count
-            };
-
-            match = flecs_observer_query_has_range(
-                o->query, &range, term, it->event_id, &user_it);
-        }
+        match = flecs_observer_query_has_range(o, o->query,
+            (ecs_table_range_t){ table, it->offset, it->count }, it, &user_it);
     }
 
     if (match) {
         /* Monitor observers only invoke when the query matches for the first
          * time with an entity */
-        ecs_table_range_t prev_range = { .table = prev_table };
-        if (is_monitor && !no_other && flecs_observer_query_has_range(
-            o->query, &prev_range, term, it->event_id, NULL))
+        if (!is_monitor || no_other || !flecs_observer_query_has_range(
+            o, o->query, (ecs_table_range_t){ .table = prev_table }, it, NULL))
         {
-            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
-            ecs_iter_fini(&user_it);
-            return;
+            impl->last_event_id[0] = it->event_cur;
+            impl->last_event_field = pivot_field_bit;
+
+            flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
         }
-
-        impl->last_event_id[0] = it->event_cur;
-        impl->last_event_field = pivot_field_bit;
-
-        flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
 
         user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
         ecs_iter_fini(&user_it);
@@ -38552,9 +38533,10 @@ static void flecs_query_set_self_trivial(
 {
     ecs_flags32_t opers = 0, flags = 0;
     ecs_id_t ids = 0;
+    bool has_derived = q->flags & EcsQueryHasComponentInheritance;
     bool simple = q->term_count &&
         !(q->flags & (EcsQueryHasPred|EcsQueryHasScopes|EcsQueryHasRefs|
-            EcsQueryMatchNothing|EcsQueryMatchWildcards));
+            EcsQueryMatchNothing));
 
     for (int32_t i = 0; simple && i < q->term_count; i ++) {
         const ecs_term_t *term = &q->terms[i];
@@ -38564,6 +38546,7 @@ static void flecs_query_set_self_trivial(
         simple = ecs_term_match_this(term) &&
             (term->src.id & EcsSelf) &&
             (!term->trav || term->trav == EcsIsA) &&
+            (term->oper != EcsOptional || !(term->src.id & EcsUp)) &&
             !term->first.name && !term->second.name &&
             ECS_PAIR_FIRST(term->id) != EcsWildcard &&
             (!ECS_HAS_RELATION(term->id, EcsChildOf) ||
@@ -38575,15 +38558,15 @@ static void flecs_query_set_self_trivial(
             EcsTermTransitive|EcsTermReflexive|EcsTermIsMember|
             EcsTermIsScope|EcsTermMatchAny|EcsTermMatchAnySrc));
 
-    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, simple &&
-        !(opers & (1u << EcsOptional)) && !(flags & EcsTermIsSparse) &&
-        q->static_id_fields == (ecs_termset_t)((1llu << q->term_count) - 1));
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, simple && (!has_derived ||
+        (!(opers & (1u << EcsOptional)) && !(flags & EcsTermIsSparse) &&
+        q->static_id_fields == (ecs_termset_t)((1llu << q->term_count) - 1))));
 
     simple &= (opers & (1u << EcsAnd)) && !(ids & (ECS_AUTO_OVERRIDE|ECS_TOGGLE));
     flecs_query_impl(q)->trivial_iter = (q->flags & EcsQueryMatchOnlySelf) &&
-        ((q->flags & EcsQueryIsTrivial) || simple) &&
+        ((q->flags & EcsQueryIsTrivial) || simple) && !has_derived &&
         !(q->flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled|
-            EcsQueryMatchWildcards|EcsQueryHasComponentInheritance));
+            EcsQueryMatchWildcards));
 }
 
 static int flecs_query_finalize_terms(
@@ -88991,14 +88974,16 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
         trs[t] = cr ? flecs_component_get_table(cr, table) : NULL;
 
         /* An id that is not owned by the table can still be matched on a
-         * base entity when the term traverses IsA, in which case the query
-         * engine has to do the work. */
-        if (!trs[t] && (term->src.id & EcsUp)) {
+         * base entity when the term traverses IsA, or in sparse storage, in
+         * which case the query engine has to do the work. */
+        if (!trs[t] && ((term->src.id & EcsUp) ||
+            (term->flags_ & EcsTermMatchDontFragment)))
+        {
             ECS_CONST_CAST(ecs_query_t*, q)->eval_count --;
             return -1;
         }
 
-        if ((trs[t] != NULL) == (term->oper == EcsNot)) {
+        if (term->oper == (trs[t] ? EcsNot : EcsAnd)) {
             return 0;
         }
     }
@@ -89015,6 +89000,7 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
     it->field_count = q->field_count;
     it->sizes = q->sizes;
     it->set_fields = q->set_fields;
+    it->ref_fields = it->row_fields = q->row_fields;
     it->table = table;
     it->offset = offset;
     it->count = count;
@@ -89028,12 +89014,30 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
         ecs_id_t, q->field_count);
 
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+    bool has_wildcards = q->flags & EcsQueryMatchWildcards;
     for (t = 0; t < term_count; t ++) {
         if (trs[t]) {
+            if (has_wildcards && ecs_id_is_wildcard(terms[t].id)) {
+                it->ids[terms[t].field_index] =
+                    table->type.array[trs[t]->index];
+                trs[t] = &table->_->records[trs[t]->index];
+            }
+
             it->trs[terms[t].field_index] = trs[t];
             columns[terms[t].field_index] = trs[t]->column;
+        } else {
+            ECS_TERMSET_CLEAR(it->set_fields, 1llu << terms[t].field_index);
         }
     }
+
+#ifdef FLECS_QUERY_PLANS
+    if (~q->flags & (EcsQueryIsTrivial|EcsQueryMatchOnlySelf)) {
+        ecs_var_t *var = flecs_iter_calloc_t(it, ecs_var_t);
+        var->range = (ecs_table_range_t){ table, offset, count };
+        it->priv_.iter.query.vars = var;
+        it->constrained_vars = 1;
+    }
+#endif
 
     const ecs_entity_t *entities = ecs_table_entities(table);
     if (entities) {
@@ -89051,9 +89055,6 @@ int flecs_query_trivial_has_range(
     int32_t offset,
     int32_t count)
 {
-    ecs_flags32_t flags = q->flags;
-    ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-
     /* A query whose only non-trivial property is that one of its ids can be
      * inherited still resolves like a trivial query for tables that own all
      * of its ids. That is the common case for observers, which are handed a
@@ -89064,21 +89065,16 @@ int flecs_query_trivial_has_range(
 #ifdef FLECS_CACHED_QUERIES
         flecs_query_impl(q)->cache ||
 #endif
-        (((flags & trivial_flags) != trivial_flags) &&
-            !(flags & EcsQuerySelfTrivial)) ||
-        (flags & EcsQueryMatchWildcards) ||
-        q->row_fields)
+        !(q->flags & EcsQuerySelfTrivial))
     {
         return -1;
     }
 
     ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
 
-    if (!table || ((offset + count) > ecs_table_count(table))) {
-        return 0;
-    }
-
-    if (!flecs_table_bloom_filter_test(table, q->bloom_filter)) {
+    if (!table || ((offset + count) > ecs_table_count(table)) ||
+        !flecs_table_bloom_filter_test(table, q->bloom_filter))
+    {
         return 0;
     }
 

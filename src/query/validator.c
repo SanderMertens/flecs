@@ -985,9 +985,10 @@ static void flecs_query_set_self_trivial(
 {
     ecs_flags32_t opers = 0, flags = 0;
     ecs_id_t ids = 0;
+    bool has_derived = q->flags & EcsQueryHasComponentInheritance;
     bool simple = q->term_count &&
         !(q->flags & (EcsQueryHasPred|EcsQueryHasScopes|EcsQueryHasRefs|
-            EcsQueryMatchNothing|EcsQueryMatchWildcards));
+            EcsQueryMatchNothing));
 
     for (int32_t i = 0; simple && i < q->term_count; i ++) {
         const ecs_term_t *term = &q->terms[i];
@@ -997,6 +998,7 @@ static void flecs_query_set_self_trivial(
         simple = ecs_term_match_this(term) &&
             (term->src.id & EcsSelf) &&
             (!term->trav || term->trav == EcsIsA) &&
+            (term->oper != EcsOptional || !(term->src.id & EcsUp)) &&
             !term->first.name && !term->second.name &&
             ECS_PAIR_FIRST(term->id) != EcsWildcard &&
             (!ECS_HAS_RELATION(term->id, EcsChildOf) ||
@@ -1008,15 +1010,15 @@ static void flecs_query_set_self_trivial(
             EcsTermTransitive|EcsTermReflexive|EcsTermIsMember|
             EcsTermIsScope|EcsTermMatchAny|EcsTermMatchAnySrc));
 
-    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, simple &&
-        !(opers & (1u << EcsOptional)) && !(flags & EcsTermIsSparse) &&
-        q->static_id_fields == (ecs_termset_t)((1llu << q->term_count) - 1));
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, simple && (!has_derived ||
+        (!(opers & (1u << EcsOptional)) && !(flags & EcsTermIsSparse) &&
+        q->static_id_fields == (ecs_termset_t)((1llu << q->term_count) - 1))));
 
     simple &= (opers & (1u << EcsAnd)) && !(ids & (ECS_AUTO_OVERRIDE|ECS_TOGGLE));
     flecs_query_impl(q)->trivial_iter = (q->flags & EcsQueryMatchOnlySelf) &&
-        ((q->flags & EcsQueryIsTrivial) || simple) &&
+        ((q->flags & EcsQueryIsTrivial) || simple) && !has_derived &&
         !(q->flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled|
-            EcsQueryMatchWildcards|EcsQueryHasComponentInheritance));
+            EcsQueryMatchWildcards));
 }
 
 static int flecs_query_finalize_terms(

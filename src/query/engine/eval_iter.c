@@ -842,14 +842,16 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
         trs[t] = cr ? flecs_component_get_table(cr, table) : NULL;
 
         /* An id that is not owned by the table can still be matched on a
-         * base entity when the term traverses IsA, in which case the query
-         * engine has to do the work. */
-        if (!trs[t] && (term->src.id & EcsUp)) {
+         * base entity when the term traverses IsA, or in sparse storage, in
+         * which case the query engine has to do the work. */
+        if (!trs[t] && ((term->src.id & EcsUp) ||
+            (term->flags_ & EcsTermMatchDontFragment)))
+        {
             ECS_CONST_CAST(ecs_query_t*, q)->eval_count --;
             return -1;
         }
 
-        if ((trs[t] != NULL) == (term->oper == EcsNot)) {
+        if (term->oper == (trs[t] ? EcsNot : EcsAnd)) {
             return 0;
         }
     }
@@ -866,6 +868,7 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
     it->field_count = q->field_count;
     it->sizes = q->sizes;
     it->set_fields = q->set_fields;
+    it->ref_fields = it->row_fields = q->row_fields;
     it->table = table;
     it->offset = offset;
     it->count = count;
@@ -879,12 +882,30 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
         ecs_id_t, q->field_count);
 
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+    bool has_wildcards = q->flags & EcsQueryMatchWildcards;
     for (t = 0; t < term_count; t ++) {
         if (trs[t]) {
+            if (has_wildcards && ecs_id_is_wildcard(terms[t].id)) {
+                it->ids[terms[t].field_index] =
+                    table->type.array[trs[t]->index];
+                trs[t] = &table->_->records[trs[t]->index];
+            }
+
             it->trs[terms[t].field_index] = trs[t];
             columns[terms[t].field_index] = trs[t]->column;
+        } else {
+            ECS_TERMSET_CLEAR(it->set_fields, 1llu << terms[t].field_index);
         }
     }
+
+#ifdef FLECS_QUERY_PLANS
+    if (~q->flags & (EcsQueryIsTrivial|EcsQueryMatchOnlySelf)) {
+        ecs_var_t *var = flecs_iter_calloc_t(it, ecs_var_t);
+        var->range = (ecs_table_range_t){ table, offset, count };
+        it->priv_.iter.query.vars = var;
+        it->constrained_vars = 1;
+    }
+#endif
 
     const ecs_entity_t *entities = ecs_table_entities(table);
     if (entities) {
@@ -902,9 +923,6 @@ int flecs_query_trivial_has_range(
     int32_t offset,
     int32_t count)
 {
-    ecs_flags32_t flags = q->flags;
-    ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-
     /* A query whose only non-trivial property is that one of its ids can be
      * inherited still resolves like a trivial query for tables that own all
      * of its ids. That is the common case for observers, which are handed a
@@ -915,21 +933,16 @@ int flecs_query_trivial_has_range(
 #ifdef FLECS_CACHED_QUERIES
         flecs_query_impl(q)->cache ||
 #endif
-        (((flags & trivial_flags) != trivial_flags) &&
-            !(flags & EcsQuerySelfTrivial)) ||
-        (flags & EcsQueryMatchWildcards) ||
-        q->row_fields)
+        !(q->flags & EcsQuerySelfTrivial))
     {
         return -1;
     }
 
     ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
 
-    if (!table || ((offset + count) > ecs_table_count(table))) {
-        return 0;
-    }
-
-    if (!flecs_table_bloom_filter_test(table, q->bloom_filter)) {
+    if (!table || ((offset + count) > ecs_table_count(table)) ||
+        !flecs_table_bloom_filter_test(table, q->bloom_filter))
+    {
         return 0;
     }
 
