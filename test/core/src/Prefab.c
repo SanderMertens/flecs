@@ -7864,8 +7864,6 @@ void Prefab_children_sparse_on_set_after_add_to_child(void) {
 }
 
 void Prefab_clone_instance_w_child(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
