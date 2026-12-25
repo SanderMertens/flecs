@@ -21,7 +21,6 @@ const char* flecs_query_op_str(
     case EcsQueryAndWcTgt:       return "and_wct     ";
     case EcsQueryTriv:           return "triv        ";
     case EcsQueryCache:          return "cache       ";
-    case EcsQueryIsCache:        return "xcache      ";
     case EcsQueryCacheDontFragment: return "cache_df    ";
     case EcsQueryUp:             return "up          ";
     case EcsQuerySelfUp:         return "selfup      ";

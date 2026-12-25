@@ -815,6 +815,7 @@ extern "C" {
 #define EcsIterFixedInChanged          (1u << 17u) /* Fixed-in terms changed. */
 #define EcsIterSkip                    (1u << 18u) /* Result was skipped for change detection. */
 #define EcsIterCppEach                 (1u << 19u) /* Uses C++ 'each' iterator. */
+#define EcsIterCachedPlan              (1u << 20u)
 #define EcsIterImmutableCacheData      (1u << 21u) /* Internally used by the engine to indicate immutable arrays from the cache. */
 #define EcsIterLargeData               (1u << 22u) /* Query iterator data is too large for a page of the stack allocator. */
 
