@@ -277,13 +277,6 @@ void flecs_script_for_slot_purge(
     }
 }
 
-void flecs_script_for_slot_clear(
-    ecs_world_t *world,
-    ecs_script_for_slot_t *slot)
-{
-    flecs_script_for_slot_purge(world, slot, -1);
-}
-
 uint64_t flecs_script_for_key(
     uint64_t outer,
     uint64_t value)

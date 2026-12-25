@@ -120,10 +120,6 @@ void flecs_script_state_mark(
     const ecs_script_region_t *region,
     int32_t visit);
 
-void flecs_script_for_slot_clear(
-    ecs_world_t *world,
-    ecs_script_for_slot_t *slot);
-
 void flecs_script_for_slot_remove_key(
     ecs_script_for_slot_t *slot,
     ecs_entity_t entity,

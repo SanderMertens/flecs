@@ -611,11 +611,7 @@ void flecs_script_track_component(
 #define flecs_script_component_key(src, component)\
     ((component) * 11400714819323198485ull + (src))
 
-void flecs_script_index_components(
-    ecs_world_t *world,
-    const ecs_script_state_t *state,
-    int32_t visit,
-    ecs_map_t *index);
+#define flecs_script_key_bit(key) (1llu << ((key) & 63))
 
 bool flecs_script_scope_visited(
     ecs_script_eval_visitor_t *v,

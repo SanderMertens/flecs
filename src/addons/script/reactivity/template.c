@@ -518,7 +518,7 @@ static void flecs_script_template_root_clear(
     ecs_script_for_slot_t *for_slot_array = ecs_vec_first(&state.for_slots);
     int32_t i, count = ecs_vec_count(&state.for_slots);
     for (i = 0; i < count; i ++) {
-        flecs_script_for_slot_clear(world, &for_slot_array[i]);
+        flecs_script_for_slot_purge(world, &for_slot_array[i], -1);
     }
 
     int32_t root_symbol = template->root_symbol - template->symbol_offset;
