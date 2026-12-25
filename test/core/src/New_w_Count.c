@@ -976,3 +976,55 @@ void New_w_Count_bulk_new_count_0(void) {
 
     ecs_fini(world);
 }
+
+static void CreateEntitiesOnSet(ecs_iter_t *it) {
+    for (int i = 0; i < 20000; i ++) {
+        ecs_new(it->stage);
+    }
+
+    void *blocks[8];
+    for (int i = 0; i < 8; i ++) {
+        blocks[i] = ecs_os_calloc(16384 * ECS_SIZEOF(ecs_entity_t));
+    }
+    for (int i = 0; i < 8; i ++) {
+        ecs_os_free(blocks[i]);
+    }
+}
+
+void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+    ecs_set_hooks(world, Position, {
+        .on_set = CreateEntitiesOnSet
+    });
+
+    for (int i = 0; i < 10000; i ++) {
+        ecs_new(world);
+    }
+
+    Position values[10];
+    for (int i = 0; i < 10; i ++) {
+        values[i] = (Position){i, i * 2};
+    }
+
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 10,
+        .ids = { ecs_id(Position) },
+        .data = (void*[]){ values }
+    });
+    test_assert(ids != NULL);
+
+    for (int i = 0; i < 10; i ++) {
+        const Position *p = ecs_get(world, ids[i], Position);
+        test_assert(p != NULL);
+        test_int(p->x, i);
+        test_int(p->y, i * 2);
+    }
+
+    ecs_fini(world);
+}
