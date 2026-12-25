@@ -88164,6 +88164,7 @@ static bool flecs_query_with_or(
 {
     ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
 
+    flecs_reset_source_set_flag(ctx->it, op->field_index);
     flecs_query_it_set_tr(ctx->it, op->field_index, NULL);
     bool result = flecs_query_run_block(redo, ctx, op_ctx);
     if (result) {
