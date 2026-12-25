@@ -4106,6 +4106,49 @@ void Function_call_result_nested_struct_assigned_in_function(void) {
     ecs_fini(world);
 }
 
+static void CallFunction(ecs_iter_t *it) {
+    ecs_entity_t *function = it->ctx;
+    ecs_value_t result = {0};
+    test_int(ecs_function_call(it->world, function[0], 0, NULL, &result), 0);
+}
+
+void Function_component_assigned_in_function_called_from_system(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Position(x: f32, y: f32)"
+    LINE "e { Position: {10, 20} }"
+    LINE "fn change() {"
+    LINE "  e[Position].x = 30"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t change = ecs_lookup(world, "change");
+    test_assert(position != 0);
+    test_assert(e != 0);
+    test_assert(change != 0);
+
+    ecs_system(world, {
+        .phase = EcsOnUpdate,
+        .callback = CallFunction,
+        .ctx = &change
+    });
+
+    ecs_progress(world, 0);
+
+    const Position *p = ecs_get_id(world, e, position);
+    test_assert(p != NULL);
+    test_flt(p->x, 30);
+    test_flt(p->y, 20);
+
+    ecs_fini(world);
+}
+
 void Function_error_for_range_out_of_i32_range(void) {
     test_quarantine("24 Dec 2026");
 
