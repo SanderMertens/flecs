@@ -38,6 +38,7 @@ typedef struct ecs_observer_impl_t {
     ecs_id_t register_id;       /**< Id observer is registered with (single term observers only) */
     const ecs_term_t *term;
     uint64_t bloom_filter;
+    ecs_entity_t source;
     uint64_t id;                /**< Internal id (not entity id) */
 
     ecs_vec_t children;         /**< If multi observer, vector stores child observers */

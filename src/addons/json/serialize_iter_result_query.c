@@ -70,13 +70,8 @@ static bool flecs_json_serialize_iter_result_sources(
     const ecs_iter_t *it,
     ecs_strbuf_t *buf)
 {
-    const ecs_query_t *q = it->query;
-    if (!q) {
-        return false;
-    }
-
     ecs_world_t *world = it->world;
-    int32_t f, field_count = it->field_count;
+    int32_t f, field_count = it->sources ? it->field_count : 0;
 
     for (f = 0; f < field_count; f ++) {
         if (it->sources[f]) {
