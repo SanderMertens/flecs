@@ -12776,6 +12776,16 @@ const ecs_vec_t* flecs_reachable_cache_get(
     return &rc->ids;
 }
 
+static FLECS_NOINLINE bool flecs_must_instantiate(
+    const ecs_world_t *world,
+    ecs_entity_t base)
+{
+    const ecs_record_t *r = flecs_entities_get_any(world, base);
+    return (r->row & EcsEntityHasDontFragment) ||
+        (r->table->flags & EcsTableOverrideDontFragment) ||
+        flecs_components_get(world, ecs_childof(base));
+}
+
 static FLECS_NOINLINE void flecs_emit_forward(
     ecs_world_t *world,
     const ecs_event_record_t *er,
@@ -13200,7 +13210,9 @@ repeat_event:
                 }
 
                 if (event == EcsOnAdd) {
-                    if (!world->stages[0]->base) {
+                    if (!world->stages[0]->base && (count == 1 ||
+                        flecs_must_instantiate(world, ECS_PAIR_SECOND(id))))
+                    {
                         /* Adding an IsA relationship can trigger prefab
                          * instantiation, which can instantiate prefab 
                          * hierarchies for the entity to which the 
@@ -30427,6 +30439,10 @@ static void flecs_table_invoke_ctor(
         ecs_assert(base_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
         for (int32_t i = 0; i < count; i ++) {
             flecs_type_info_copy_ctor(ECS_ELEM(ptr, ti->size, i), base_ptr, 1, ti);
+            for (int32_t n; i + 1 < count && !ti->hooks.copy_ctor; i += n) {
+                n = ECS_MIN(i + 1, count - i - 1);
+                ecs_os_memcpy(ECS_ELEM(ptr, ti->size, i + 1), ptr, ti->size * n);
+            }
         }
 
         if (ti->hooks.on_set) {

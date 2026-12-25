@@ -958,6 +958,10 @@ static void flecs_table_invoke_ctor(
         ecs_assert(base_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
         for (int32_t i = 0; i < count; i ++) {
             flecs_type_info_copy_ctor(ECS_ELEM(ptr, ti->size, i), base_ptr, 1, ti);
+            for (int32_t n; i + 1 < count && !ti->hooks.copy_ctor; i += n) {
+                n = ECS_MIN(i + 1, count - i - 1);
+                ecs_os_memcpy(ECS_ELEM(ptr, ti->size, i + 1), ptr, ti->size * n);
+            }
         }
 
         if (ti->hooks.on_set) {
