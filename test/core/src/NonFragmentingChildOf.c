@@ -10013,8 +10013,6 @@ void NonFragmentingChildOf_clone_child_w_value(void) {
 }
 
 void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
