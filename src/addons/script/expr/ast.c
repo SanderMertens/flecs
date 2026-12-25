@@ -581,8 +581,8 @@ ecs_expr_cast_t* flecs_expr_cast(
     ecs_expr_node_t *expr,
     ecs_entity_t type)
 {
-    if (flecs_expr_is_type_number(expr->type) &&
-        flecs_expr_is_type_number(type))
+    if ((flecs_expr_is_type_number(expr->type) ||
+        expr->type == ecs_id(ecs_bool_t)) && flecs_expr_is_type_number(type))
     {
         return flecs_expr_cast_fn(script, expr, type,
             flecs_expr_cast_handler(expr->type, type));
@@ -623,6 +623,7 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_assert(result->node.type_info != NULL, ECS_INTERNAL_ERROR, NULL);
     result->expr = expr;
     result->cast = fn;
+    result->node.is_number = fn != NULL;
     return result;
 }
 

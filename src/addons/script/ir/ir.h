@@ -61,13 +61,8 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrElement,
     EcsIrComponentGet,
     EcsIrHas,
-    EcsIrUnary,
     EcsIrBinary,
-    EcsIrBinaryNumber,
-    EcsIrJumpIfFalse,
-    EcsIrJumpIfTrue,
     EcsIrCast,
-    EcsIrCastNumber,
     EcsIrCall,
     EcsIrInitAlloc,
     EcsIrInitConst,
@@ -91,6 +86,7 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrReturn,
     EcsIrIterate,
     EcsIrEval,
+    EcsIrNumber,
     EcsIrOpKindLast
 } ecs_script_ir_op_kind_t;
 
@@ -138,8 +134,6 @@ typedef struct ecs_script_ir_op_t {
         ecs_entity_t entity;
         void *ptr;
         const char *str;
-        flecs_expr_cast_t cast;
-        flecs_value_binary_t binary;
     } imm;
     const void *node;
 } ecs_script_ir_op_t;

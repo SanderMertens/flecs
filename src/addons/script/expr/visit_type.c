@@ -1602,6 +1602,7 @@ static int flecs_expr_unary_visit_type(
     }
 
     node->node.type = type;
+    node->node.is_number = true;
 
     if (flecs_expr_cast_to(script, &node->expr, type)) {
         goto error;
@@ -1881,7 +1882,11 @@ static int flecs_expr_binary_visit_type(
 
     node->node.type = result_type;
 
-    if (!node->vector_count && node->operator != EcsTokDiv &&
+    node->node.is_number = !node->vector_count &&
+        (flecs_expr_is_type_number(node->left->type) ||
+            node->operator == EcsTokAnd || node->operator == EcsTokOr);
+
+    if (node->node.is_number && node->operator != EcsTokDiv &&
         node->operator != EcsTokMod &&
         flecs_expr_is_type_number(node->left->type) &&
         (result_type == node->left->type || result_type == ecs_id(ecs_bool_t)))
@@ -4354,6 +4359,10 @@ static int flecs_expr_match_visit_type(
             goto error;
         }
     }
+
+    node->node.is_number = node->is_conditional &&
+        (node->node.type == ecs_id(ecs_bool_t) ||
+            flecs_expr_is_type_number(node->node.type));
 
     /* If this is an enum type, cast to the underlying type. This is necessary
      * because the compare operation executed by the match evaluation code isn't

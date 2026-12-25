@@ -1226,27 +1226,6 @@ static int flecs_ir_binary(
         out, node->operator);
 }
 
-static int flecs_ir_binary_number(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op)
-{
-    const ecs_expr_binary_t *node = op->node;
-    void *out = flecs_ir_reg_out_raw(vm, op, flecs_ir_reg(vm, op->a));
-    return op->imm.binary(flecs_ir_reg(vm, op->b)->value.ptr,
-        flecs_ir_reg(vm, op->c)->value.ptr, out, node->operator);
-}
-
-static int flecs_ir_cast_number(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op)
-{
-    ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-    const ecs_script_ir_reg_t *src = flecs_ir_reg(vm, op->b);
-    void *out = flecs_ir_reg_out_raw(vm, op, dst);
-    op->imm.cast(out, src->value.ptr);
-    return 0;
-}
-
 static int flecs_ir_cast(
     ecs_script_ir_vm_t *vm,
     const ecs_script_ir_op_t *op)
@@ -2134,39 +2113,11 @@ static flecs_script_run_status_t flecs_ir_exec(
         case EcsIrHas:
             res = flecs_ir_has(vm, op);
             break;
-        case EcsIrUnary: {
-            const ecs_expr_unary_t *node = op->node;
-            ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-            ecs_script_ir_reg_t *src = flecs_ir_reg(vm, op->b);
-            flecs_ir_reg_out(vm, op, dst);
-            res = flecs_value_unary(&v->base.script->pub, &src->value,
-                &dst->value, node->operator);
-            break;
-        }
         case EcsIrBinary:
             res = flecs_ir_binary(vm, op);
             break;
-        case EcsIrBinaryNumber:
-            res = flecs_ir_binary_number(vm, op);
-            break;
-        case EcsIrJumpIfFalse:
-        case EcsIrJumpIfTrue: {
-            ecs_script_ir_reg_t *src = flecs_ir_reg(vm, op->a);
-            bool value = *(bool*)src->value.ptr;
-            if (value == (op->kind == EcsIrJumpIfTrue)) {
-                ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->c);
-                bool *out = flecs_ir_reg_out_raw(vm, op, dst);
-                *out = value;
-                vm->pc = op->b;
-            }
-
-            break;
-        }
         case EcsIrCast:
             res = flecs_ir_cast(vm, op);
-            break;
-        case EcsIrCastNumber:
-            res = flecs_ir_cast_number(vm, op);
             break;
         case EcsIrCall:
             res = flecs_ir_call(vm, op);
@@ -2277,6 +2228,11 @@ static flecs_script_run_status_t flecs_ir_exec(
         }
         case EcsIrScript:
             res = flecs_ir_script(vm, op);
+            break;
+        case EcsIrNumber:
+            res = flecs_script_eval_number(&vm->v,
+                ECS_CONST_CAST(ecs_expr_node_t*, op->node),
+                flecs_ir_reg_out_raw(vm, op, flecs_ir_reg(vm, op->a)));
             break;
         case EcsIrEval:
         case EcsIrIterate:
