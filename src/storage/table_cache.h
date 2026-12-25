@@ -36,6 +36,10 @@ void* ecs_table_cache_get(
     const ecs_table_cache_t *cache,
     const ecs_table_t *table);
 
+int32_t flecs_table_cache_index(
+    const ecs_table_cache_t *cache,
+    const ecs_table_record_t *tr);
+
 #define flecs_table_cache_count(cache) ecs_vec_count(&(cache)->records)
 
 bool flecs_table_cache_iter(

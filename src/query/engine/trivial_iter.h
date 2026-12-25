@@ -11,11 +11,28 @@
 void flecs_query_trivial_set_ids(
     ecs_query_run_ctx_t *ctx);
 
+#define FLECS_QUERY_RARE_TERM_MIN_TABLES (32)
+
+int8_t flecs_query_find_rarest(
+    const ecs_query_run_ctx_t *ctx,
+    int32_t table_count);
+
+void flecs_query_skip_tables(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_table_cache_t *cache,
+    int32_t rarest,
+    ecs_table_cache_iter_t *it);
+
 /* Iterator for queries with only trivial terms. */
 bool flecs_query_is_trivial_search(
     const ecs_query_run_ctx_t *ctx,
     ecs_query_trivial_ctx_t *op_ctx,
     bool redo);
+
+bool flecs_query_trivial_next_generic(
+    const ecs_query_run_ctx_t *ctx,
+    ecs_query_trivial_ctx_t *op_ctx,
+    ecs_flags64_t term_set);
 
 /* Trivial test for constrained $this. */
 bool flecs_query_trivial_test(

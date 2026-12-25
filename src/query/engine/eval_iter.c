@@ -506,12 +506,11 @@ bool ecs_query_next(
     {
         /* Uncached iterator modes */
         if (it->flags & EcsIterTrivialSearch) {
-#ifdef FLECS_QUERY_PLANS
-            ecs_query_trivial_ctx_t *op_ctx = &ctx.op_ctx->is.trivial;
-#else
-            ecs_query_trivial_ctx_t *op_ctx = &qit->trivial;
-#endif
-            if (flecs_query_is_trivial_search(&ctx, op_ctx, redo)) {
+            if (flecs_query_is_trivial_search(&ctx, &qit->trivial, redo)) {
+                goto yield;
+            }
+        } else if (it->flags & EcsIterTrivialGeneric) {
+            if (flecs_query_trivial_next_generic(&ctx, &qit->trivial, 0)) {
                 goto yield;
             }
 #ifdef FLECS_QUERY_PLANS

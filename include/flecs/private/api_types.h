@@ -140,7 +140,7 @@ typedef struct ecs_query_op_profile_t {
 typedef struct ecs_query_trivial_ctx_t {
     ecs_table_cache_iter_t it;
     int32_t start_from;
-    int32_t first_to_eval;
+    int32_t rarest;
 } ecs_query_trivial_ctx_t;
 
 /** Query iterator. */
