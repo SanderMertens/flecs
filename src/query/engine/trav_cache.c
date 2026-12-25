@@ -148,7 +148,7 @@ void flecs_query_get_trav_up_cache(
         return;
     }
 
-    ecs_id_t id = table->type.array[tr->index];
+    ecs_id_t id = table->id;
 
     if (cache->id != id || !cache->up) {
         ecs_vec_reset_t(a, &cache->entities, ecs_trav_elem_t);
