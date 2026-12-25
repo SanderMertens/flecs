@@ -1249,7 +1249,8 @@
                 "prefab_get_target_after_delete_prefab_child_before_instantiate",
                 "delete_tree_w_on_delete_target_pairs_to_child",
                 "delete_with_pair_to_child_of_matched_entity",
-                "delete_after_new_w_parent_in_on_remove"
+                "delete_after_new_w_parent_in_on_remove",
+                "bulk_init_w_parent_value"
             ]
         }, {
             "id": "Hierarchies",
