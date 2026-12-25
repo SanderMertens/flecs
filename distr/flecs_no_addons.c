@@ -26621,7 +26621,7 @@ bool flecs_query_finalize_simple(
         ecs_term_t *term = &q->terms[i];
         ecs_id_t id = term->id;
 
-        ecs_entity_t first = id;
+        ecs_entity_t first = id & ECS_COMPONENT_MASK;
         if (ECS_IS_PAIR(id)) {
             ecs_entity_t second = flecs_entities_get_alive(world, 
                 ECS_PAIR_SECOND(id));
