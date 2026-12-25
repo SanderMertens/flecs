@@ -14,6 +14,7 @@ typedef struct ecs_rtt_call_data_t {
     const ecs_type_info_t *type_info;
     int32_t offset;
     int32_t count;
+    int32_t run_size;
 } ecs_rtt_call_data_t;
 
 typedef struct ecs_rtt_struct_ctx_t {
@@ -71,6 +72,15 @@ static FLECS_ALWAYS_INLINE int flecs_rtt_struct_action(
             const ecs_type_info_t *mt = m->type_info;
             void *dst = ECS_OFFSET(ptr, ti->size * j + m->offset);
             const void *from = src ? ECS_OFFSET(src, ti->size * j + m->offset) : NULL;
+            if (action < FlecsRttCompare && m->run_size) {
+                if (m->run_size > 0 && action == FlecsRttCtor) {
+                    ecs_os_memset(dst, 0, m->run_size);
+                } else if (action >= FlecsRttCopy && m->run_size > 0) {
+                    ecs_os_memcpy(dst, from, m->run_size);
+                }
+                continue;
+            }
+
             switch (action) {
             case FlecsRttCtor:
                 (mt->hooks.ctor ? mt->hooks.ctor : flecs_default_ctor)(
@@ -191,7 +201,7 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         .cmp = flecs_rtt_struct_cmp,
         .equals = flecs_rtt_struct_equals
     };
-    ecs_rtt_call_data_t *data = NULL;
+    ecs_rtt_call_data_t *data = NULL, *run = NULL;
     for (int32_t i = 0; i < member_count; i ++) {
         const ecs_member_t *member = &members[i];
         const ecs_type_info_t *mt = ecs_get_type_info(world, member->type);
@@ -200,6 +210,13 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         }
 
         int32_t count = member->count ? member->count : 1;
+        bool plain = member->type >= ecs_id(ecs_bool_t) &&
+            member->type <= ecs_id(ecs_id_t) && !mt->hooks.dtor &&
+            !mt->hooks.copy && !mt->hooks.move &&
+            (!mt->hooks.ctor || mt->hooks.ctor == flecs_default_ctor);
+        run = plain && run && member->offset == run->offset + run->run_size
+            ? run : NULL;
+        if (run) run->run_size += count * mt->size;
         if (data && data->type_info == mt && !mt->hooks.dtor &&
             member->offset == data->offset + data->count * mt->size)
         {
@@ -208,7 +225,9 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         }
 
         data = ecs_vec_append_t(NULL, &result->members, ecs_rtt_call_data_t);
-        *data = (ecs_rtt_call_data_t){ mt, member->offset, count };
+        *data = (ecs_rtt_call_data_t){ mt, member->offset, count,
+            run ? -1 : plain ? count * mt->size : 0 };
+        run = run ? run : plain ? data : NULL;
         if (mt->hooks.dtor) {
             *ecs_vec_append_t(NULL, &result->dtors, ecs_rtt_call_data_t) = *data;
             available.dtor = flecs_rtt_struct_dtor;
@@ -546,39 +565,18 @@ static bool flecs_rtt_map_equals(
         return true;
     }
 
-    const ecs_map_t *map_a = a_ptr;
-    const ecs_map_t *map_b = b_ptr;
-
-    int32_t count_a = ecs_map_count(map_a);
-    int32_t count_b = ecs_map_count(map_b);
-    if (count_a != count_b) {
-        return false;
+    const ecs_type_info_t *ti = type_info->hooks.lifecycle_ctx;
+    const ecs_map_t *a = a_ptr, *b = b_ptr;
+    bool result = ecs_map_count(a) == ecs_map_count(b);
+    ecs_map_iter_t it = ecs_map_iter(a);
+    while (result && ecs_map_next(&it)) {
+        ecs_map_val_t *val = ecs_map_get(b, ecs_map_key(&it));
+        result = val && flecs_type_info_equals(
+            flecs_meta_map_elem_ptr(ti->size, &it.res[1]),
+            flecs_meta_map_elem_ptr(ti->size, val), ti);
     }
 
-    if (!count_a) {
-        return true;
-    }
-
-    const ecs_type_info_t *value_ti = type_info->hooks.lifecycle_ctx;
-
-    ecs_map_iter_t it = ecs_map_iter(map_a);
-    while (ecs_map_next(&it)) {
-        ecs_map_val_t *val_a = &it.res[1];
-        ecs_map_val_t *val_b = ecs_map_get(map_b, ecs_map_key(&it));
-        if (!val_b) {
-            return false;
-        }
-
-        bool eq = flecs_type_info_equals(
-            flecs_meta_map_elem_ptr(value_ti->size, val_a),
-            flecs_meta_map_elem_ptr(value_ti->size, val_b),
-            value_ti);
-        if (!eq) {
-            return false;
-        }
-    }
-
-    return true;
+    return result;
 }
 
 static void flecs_rtt_collection_hooks(
