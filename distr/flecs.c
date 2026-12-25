@@ -13651,7 +13651,7 @@ bool ecs_page_next(
 
         if (offset) {
             iter->offset = 0;
-            it->offset = offset;
+            it->offset += offset;
             count = it->count -= offset;
             if (it->table) {
                 it->entities =
