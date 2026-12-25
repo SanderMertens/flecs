@@ -7000,3 +7000,31 @@ void ComponentLifecycle_on_remove_dont_fragment_new_entity(void) {
 
     ecs_fini(world);
 }
+
+static void on_add_new_entity(ecs_iter_t *it) {
+    ecs_entity_t *result = it->ctx;
+    *result = ecs_new(it->stage);
+}
+
+void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t result = 0;
+    ecs_set_hooks(world, Position, {
+        .on_add = on_add_new_entity,
+        .ctx = &result
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, Position);
+    test_assert(result != 0);
+    test_assert(result != e);
+    test_assert(ecs_is_alive(world, result));
+    test_assert(ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
