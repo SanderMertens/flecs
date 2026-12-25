@@ -8512,8 +8512,6 @@ void DontFragment_1_sparse_self_up_childof_all_children_own_component(void) {
 }
 
 void DontFragment_this_written_rel_wildcard_exclusive_tag(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
