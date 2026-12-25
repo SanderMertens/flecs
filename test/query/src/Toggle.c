@@ -6727,8 +6727,6 @@ void Toggle_not_toggle_pair_var_used_as_src(void) {
 }
 
 void Toggle_this_toggle_inheritable(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
