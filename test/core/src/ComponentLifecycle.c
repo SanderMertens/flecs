@@ -6970,8 +6970,6 @@ static void RemoveFromOtherOnAdd(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
