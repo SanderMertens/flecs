@@ -58,6 +58,24 @@ ecs_entity_t flecs_run_system(
         }
     }
 
+#ifdef FLECS_CACHED_QUERIES
+    int32_t first_table = 0;
+    const ecs_query_t *q = system_data->query;
+    if ((q->flags & (EcsQueryTrivialCache|EcsQueryMatchEmptyTables)) ==
+        EcsQueryTrivialCache && !system_data->run)
+    {
+        const ecs_vec_t *tables =
+            &flecs_query_impl(q)->cache->default_group.tables;
+        const ecs_query_triv_cache_match_t *matches = tables->array;
+        first_table = -1;
+        do {
+            if (++ first_table == tables->count) {
+                return 0;
+            }
+        } while (!matches[first_table].table->data.count);
+    }
+#endif
+
     ecs_os_perf_trace_push(system_data->name);
 
     if (ecs_should_log_3()) {
@@ -91,6 +109,7 @@ ecs_entity_t flecs_run_system(
     qit.run_ctx = system_data->run_ctx;
 
 #ifdef FLECS_CACHED_QUERIES
+    qit.priv_.iter.query.cur = first_table;
     if (system_data->group_id_set) {
         ecs_iter_set_group(&qit, system_data->group_id);
     }
@@ -124,24 +143,16 @@ ecs_entity_t flecs_run_system(
         }
     } else {
         if (system_data->query->term_count) {
-            if (it == &qit) {
 #ifdef FLECS_CACHED_QUERIES
-                if (qit.flags & EcsIterTrivialCached) {
-                    while (flecs_query_trivial_cached_next(&qit)) {
-                        ECS_TABLE_LOCK(world, qit.table);
-                        action(&qit);
-                        ECS_TABLE_UNLOCK(world, qit.table);
-                    }
-                } else
-#endif
-                {
-                    while (ecs_query_next(&qit)) {
-                        ECS_TABLE_LOCK(world, qit.table);
-                        action(&qit);
-                        ECS_TABLE_UNLOCK(world, qit.table);
-                    }
+            if (it == &qit && (qit.flags & EcsIterTrivialCached)) {
+                while (flecs_query_trivial_cached_next(&qit)) {
+                    ECS_TABLE_LOCK(world, qit.table);
+                    action(&qit);
+                    ECS_TABLE_UNLOCK(world, qit.table);
                 }
-            } else {
+            } else
+#endif
+            {
                 while (ecs_iter_next(it)) {
                     ECS_TABLE_LOCK(world, qit.table);
                     action(it);
