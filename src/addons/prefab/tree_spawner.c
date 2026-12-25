@@ -225,7 +225,6 @@ static void flecs_spawner_copy_components(
 void flecs_spawner_instantiate(
     ecs_world_t *world,
     EcsTreeSpawner *spawner,
-    ecs_entity_t base,
     ecs_entity_t instance,
     const ecs_instantiate_ctx_t *ctx)
 {
@@ -234,11 +233,6 @@ void flecs_spawner_instantiate(
     int32_t i, child_count = ecs_vec_count(&spawner->data[0].children);
 
     bool is_prefab = r_instance->table->flags & EcsTableIsPrefab;
-
-    ecs_instantiate_ctx_t ctx_cur = {base, instance};
-    if (ctx) {
-        ctx_cur = *ctx;
-    }
 
     /* Use cached spawner for depth if available. */
     ecs_vec_t *vec, tmp_vec;
@@ -269,7 +263,7 @@ void flecs_spawner_instantiate(
         ecs_tree_spawner_child_t *spawn_child = &spawn_children[i];
         ecs_entity_t entity = parents[i + 1] = flecs_instantiate_alloc_child_id(
             world, spawn_child->child,
-            ctx_cur.root_prefab, ctx_cur.root_instance);
+            ctx->root_prefab, ctx->root_instance);
         ecs_table_t *table = spawn_child->table;
         ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
