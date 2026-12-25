@@ -260,7 +260,7 @@ static void flecs_component_fini_sparse(
     }
 }
 
-static ecs_flags32_t flecs_component_event_flags(
+ecs_flags32_t flecs_component_event_flags(
     const ecs_world_t *world,
     ecs_id_t id)
 {
