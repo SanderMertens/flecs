@@ -291,10 +291,7 @@ static void flecs_query_cache_on_rematch_event(
         return;
     }
 
-    if ((it->table->flags & EcsTableNotQueryable) ||
-        !flecs_table_bloom_filter_test(
-            it->table, impl->cache->query->bloom_filter))
-    {
+    if (it->table->flags & EcsTableNotQueryable) {
         return;
     }
 
@@ -512,12 +509,6 @@ static void flecs_query_cache_on_event(
     ecs_table_t *table = it->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_entity_t event = it->event;
-
-#ifndef FLECS_SANITIZE
-    if (!flecs_table_bloom_filter_test(table, cache->query->bloom_filter)) {
-        return;
-    }
-#endif
 
     /* The observer isn't doing the matching because the query can do it
      * more efficiently by checking the table with the query cache. */

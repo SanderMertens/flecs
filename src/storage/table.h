@@ -227,6 +227,8 @@ ecs_id_t flecs_column_id(
     ecs_table_t *table,
     int32_t column_index);
 
+#define FLECS_BLOOM_FILTER_BITS (62)
+
 uint64_t flecs_table_bloom_filter_add(
     uint64_t filter,
     uint64_t value);

@@ -300,12 +300,14 @@ static bool flecs_ignore_observer(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_observer_impl_t *impl = flecs_observer_impl(o);
+    uint64_t filter = impl->bloom_filter;
 
-    if (impl->flags & (EcsObserverIsDisabled|EcsObserverIsParentDisabled)) {
-        return true;
-    }
+#ifdef FLECS_SANITIZE
+    filter &= EcsObserverIsDisabled|EcsObserverIsParentDisabled;
+#endif
 
-    return flecs_observer_ignore_table(impl, table);
+    return !flecs_table_bloom_filter_test(table, filter) ||
+        flecs_observer_ignore_table(impl, table);
 }
 
 static void flecs_default_uni_observer_run_callback(ecs_iter_t *it) {
@@ -412,22 +414,6 @@ static void flecs_observer_invoke(
     }
 }
 
-static void flecs_multi_observer_builtin_run(ecs_iter_t *it);
-static void flecs_multi_observer_any_run(ecs_iter_t *it);
-
-static bool flecs_observer_is_monitor_child(
-    const ecs_observer_t *o)
-{
-    if (o->callback != flecs_multi_observer_builtin_run &&
-        o->callback != flecs_multi_observer_any_run)
-    {
-        return false;
-    }
-
-    const ecs_observer_t *parent = o->ctx;
-    return (flecs_observer_impl(parent)->flags & EcsObserverIsMonitor) != 0;
-}
-
 static void flecs_uni_observer_invoke(
     ecs_world_t *world,
     ecs_observer_t *o,
@@ -446,7 +432,7 @@ static void flecs_uni_observer_invoke(
     }
 
     if ((it->flags & EcsEventLifecycle) && !table->type.count &&
-        !flecs_observer_is_monitor_child(o))
+        !(impl->flags & EcsObserverIsMonitor))
     {
         return;
     }
@@ -1060,6 +1046,11 @@ void flecs_observer_add_child(
     ecs_observer_t *child = flecs_observer_new(world, o->entity, desc);
     ecs_observer_impl_t *impl = flecs_observer_impl(child);
     impl->last_event_id = desc->last_event_id;
+    if (!o->query || (term && ecs_term_match_this(term) &&
+        !flecs_observer_term_is_not(term)))
+    {
+        impl->bloom_filter = flecs_observer_impl(o)->bloom_filter;
+    }
 
     int32_t i;
     for (i = 0; i < FLECS_EVENT_DESC_MAX && desc->events[i]; i ++) {
@@ -1120,13 +1111,14 @@ static int flecs_multi_observer_init(
 
     /* Mark observer as multi observer */
     impl->flags |= EcsObserverIsMulti;
+    impl->bloom_filter = query->bloom_filter;
 
     /* Create a child observer for each term in the query */
     ecs_observer_desc_t child_desc = {
         .callback = flecs_multi_observer_builtin_run,
         .ctx = o,
         .last_event_id = impl->last_event_id,
-        .flags_ = impl->flags & ~(EcsObserverIsMulti|EcsObserverIsMonitor|
+        .flags_ = impl->flags & ~(EcsObserverIsMulti|
             EcsObserverYieldOnCreate|EcsObserverYieldOnDelete)
     };
     ecs_os_memcpy_n(child_desc.events, o->events, ecs_entity_t, o->event_count);
@@ -1532,6 +1524,7 @@ ecs_observer_t* flecs_observer_init(
         ecs_id_t id = terms->id;
         if (query != own_query) {
             id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+            impl->bloom_filter = query->bloom_filter;
         }
 
         flecs_uni_observer_init(world, o, terms, id);
@@ -1728,7 +1721,7 @@ void flecs_observer_fini(
 void flecs_observer_set_disable_bit(
     ecs_world_t *world,
     ecs_entity_t e,
-    ecs_flags32_t bit,
+    ecs_flags64_t bit,
     bool cond)
 {
     const EcsPoly *poly = ecs_get_pair(world, e, EcsPoly, EcsObserver);
@@ -1743,12 +1736,13 @@ void flecs_observer_set_disable_bit(
         int32_t i, children_count = ecs_vec_count(&impl->children);
         if (children_count) {
             for (i = 0; i < children_count; i ++) {
-                ECS_BIT_COND(flecs_observer_impl(children[i])->flags, bit, cond);
+                ECS_BIT_COND(flecs_observer_impl(
+                    children[i])->bloom_filter, bit, cond);
             }
         }
     } else {
         flecs_poly_assert(o, ecs_observer_t);
-        ECS_BIT_COND(impl->flags, bit, cond);
+        ECS_BIT_COND(impl->bloom_filter, bit, cond);
     }
 }
 

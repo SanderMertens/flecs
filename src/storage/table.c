@@ -2213,7 +2213,7 @@ uint64_t flecs_table_bloom_filter_add(
     uint64_t filter,
     uint64_t value)
 {
-    filter |= 1llu << (value % 64);
+    filter |= 1llu << ((uint32_t)value % FLECS_BLOOM_FILTER_BITS);
     return filter;
 }
 
