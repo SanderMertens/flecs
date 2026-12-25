@@ -92,8 +92,6 @@ void VectorTypes_vector_w_short_notation(void) {
 }
 
 void VectorTypes_remove_vector_unregisters_type(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
