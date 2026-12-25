@@ -20126,6 +20126,7 @@ typedef struct ecs_script_component_t {
     int32_t component_slot;
     bool is_collection;
     bool is_partial;
+    bool sets_all_props;
 } ecs_script_component_t;
 
 struct ecs_script_entity_t {

@@ -4451,6 +4451,8 @@ void TemplateInheritance_redefine_template(void);
 void TemplateInheritance_inherit_from_queried_struct(void);
 void TemplateInheritance_inherit_from_template_w_queried_mut(void);
 void TemplateInheritance_derived_prop_override_array_w_base_elements(void);
+void TemplateInheritance_change_last_element_of_inherited_array(void);
+void TemplateInheritance_change_prop_after_delete_type_of_other_prop(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -4614,6 +4616,7 @@ void TemplateProp_interface_prop_as_tag_deleted_template(void);
 void TemplateProp_prop_w_own_template_type(void);
 void TemplateProp_prop_redeclared_in_nested_scope(void);
 void TemplateProp_mut_redeclared_in_with_scope(void);
+void TemplateProp_interface_prop_partial_assign_existing_component(void);
 
 // Testsuite 'TemplateVectorProp'
 void TemplateVectorProp_setup(void);
@@ -23115,6 +23118,14 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "derived_prop_override_array_w_base_elements",
         TemplateInheritance_derived_prop_override_array_w_base_elements
+    },
+    {
+        "change_last_element_of_inherited_array",
+        TemplateInheritance_change_last_element_of_inherited_array
+    },
+    {
+        "change_prop_after_delete_type_of_other_prop",
+        TemplateInheritance_change_prop_after_delete_type_of_other_prop
     }
 };
 
@@ -23758,6 +23769,10 @@ bake_test_case TemplateProp_testcases[] = {
     {
         "mut_redeclared_in_with_scope",
         TemplateProp_mut_redeclared_in_with_scope
+    },
+    {
+        "interface_prop_partial_assign_existing_component",
+        TemplateProp_interface_prop_partial_assign_existing_component
     }
 };
 
@@ -27854,7 +27869,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        95,
+        97,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params
@@ -27863,7 +27878,7 @@ static bake_test_suite suites[] = {
         "TemplateProp",
         TemplateProp_setup,
         NULL,
-        160,
+        161,
         TemplateProp_testcases,
         1,
         TemplateProp_params

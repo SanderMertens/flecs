@@ -3924,3 +3924,82 @@ void TemplateInheritance_derived_prop_override_array_w_base_elements(void) {
 
     ecs_fini(world);
 }
+
+void TemplateInheritance_change_last_element_of_inherited_array(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Position(x: i32, y: i32)"
+    LINE "struct Text(value: string)"
+    LINE "struct Base(n: {type: i32, count: 3}, s: {type: string, count: 2})"
+    LINE "template T : Base {"
+    LINE "  a { Position: {n[1], n[2]} }"
+    LINE "  b { Text: {s[1]} }"
+    LINE "}"
+    LINE "T e(n: [1, 2, 3], s: [\"foo\", \"bar\"])";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    ecs_entity_t text = ecs_lookup(world, "Text");
+    ecs_entity_t a = ecs_lookup(world, "e.a");
+    ecs_entity_t b = ecs_lookup(world, "e.b");
+    test_assert(position != 0 && text != 0 && a != 0 && b != 0);
+
+    const int32_t *p = ecs_get_id(world, a, position);
+    test_assert(p != NULL);
+    test_int(p[0], 2);
+    test_int(p[1], 3);
+    char *const *value = ecs_get_id(world, b, text);
+    test_assert(value != NULL);
+    test_str(*value, "bar");
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "T e(n: [1, 2, 4], s: [\"foo\", \"bar\"])", &ir_desc, NULL) == 0);
+    p = ecs_get_id(world, a, position);
+    test_assert(p != NULL);
+    test_int(p[0], 2);
+    test_int(p[1], 4);
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "T e(n: [1, 2, 4], s: [\"foo\", \"baz\"])", &ir_desc, NULL) == 0);
+    value = ecs_get_id(world, b, text);
+    test_assert(value != NULL);
+    test_str(*value, "baz");
+
+    ecs_fini(world);
+}
+
+void TemplateInheritance_change_prop_after_delete_type_of_other_prop(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Position(x: i32, y: i32)"
+    LINE "struct S(x: i32)"
+    LINE "struct Base(x: i32, v: S)"
+    LINE "template T : Base {"
+    LINE "  prop w: S = {5}"
+    LINE "  child { Position: {x, w.x} }"
+    LINE "}"
+    LINE "T e(x: 1)";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t child = ecs_lookup(world, "e.child");
+    test_assert(t != 0 && position != 0 && e != 0 && child != 0);
+
+    ecs_delete(world, ecs_lookup(world, "S"));
+
+    int32_t value[] = {2, 0, 5};
+    ecs_set_id(world, e, t, sizeof(value), value);
+
+    const int32_t *p = ecs_get_id(world, child, position);
+    test_assert(p != NULL);
+    test_int(p[0], 2);
+    test_int(p[1], 5);
+
+    ecs_fini(world);
+}

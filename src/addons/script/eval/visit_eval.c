@@ -145,6 +145,29 @@ const ecs_type_info_t* flecs_script_get_type_info(
         flecs_validate_value(v->world, id, ti)) ? NULL : ti;
 }
 
+int flecs_script_value_init(
+    ecs_script_eval_visitor_t *v,
+    const ecs_type_info_t *ti,
+    const void *existing,
+    bool zero,
+    bool from_ref,
+    void *ptr)
+{
+    if (zero || !flecs_type_info_ctor(ptr, 1, ti)) {
+        ecs_os_memset(ptr, 0, ti->size);
+    }
+
+    if (from_ref && v->id_ref && v->id_ref->ptr) {
+        return flecs_script_template_ref_apply(v->world, v->id_ref, ti, ptr);
+    }
+
+    if (existing) {
+        ecs_ptr_copy_w_type_info(v->world, ti, ptr, existing);
+    }
+
+    return 0;
+}
+
 static int32_t flecs_script_symbol_runtime_slot(
     const ecs_script_eval_visitor_t *v,
     int32_t slot)
@@ -1262,16 +1285,25 @@ int flecs_script_eval_entity_enter(
     ecs_script_entity_t *node,
     flecs_script_entity_state_t *state)
 {
-    char *name = NULL;
-    if (node->name_expr && flecs_script_eval_name(v, &node->name_expr, &name)) {
-        return -1;
+    ecs_strbuf_t name;
+    flecs_strbuf_init(&name);
+    if (node->name_expr) {
+        ecs_expr_eval_desc_t desc = flecs_script_expr_desc(
+            v, ecs_id(ecs_string_t));
+        if (flecs_expr_visit_eval_to_buf(
+            &v->base.script->pub, node->name_expr, &desc, &name))
+        {
+            return -1;
+        }
+
+        if (name.content) {
+            ecs_strbuf_appendch(&name, '\0');
+        }
     }
 
-    int result = flecs_script_eval_entity_enter_w_name(v, node, name, state);
-    if (name) {
-        ecs_os_free(name);
-    }
-
+    int result = flecs_script_eval_entity_enter_w_name(
+        v, node, name.content, state);
+    ecs_strbuf_reset(&name);
     return result;
 }
 
@@ -1374,12 +1406,7 @@ static int flecs_script_set_template_ref(
     }
 
     void *value = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
-    if (!flecs_type_info_ctor(value, 1, ti)) {
-        ecs_os_memset(value, 0, ti->size);
-    }
-
-    int result = flecs_script_template_ref_apply(
-        v->world, v->id_ref, ti, value);
+    int result = flecs_script_value_init(v, ti, NULL, false, true, value);
     if (!result) {
         ecs_set_id(v->world, src, id, flecs_itosize(ti->size), value);
     }
@@ -1604,6 +1631,35 @@ int flecs_script_eval_component_add(
             v, node, node->component_slot, id, node->id.interface) ? -1 : 0;
 }
 
+int flecs_script_set_component(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_component_t *node,
+    ecs_entity_t src,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    void *value,
+    bool *moved)
+{
+    ecs_world_t *world = v->world;
+    if (flecs_script_invalid(v, node,
+        flecs_validate_set(world, src, id, value)))
+    {
+        return -1;
+    }
+
+    if (!flecs_script_diff_write(v, src, id, ti, value, node)) {
+        ecs_stage_t *stage = flecs_stage_from_world(&world);
+        flecs_commands_begin(world, stage);
+        flecs_set_id_move(
+            world, src, id, flecs_itosize(ti->size), value, EcsCmdSet);
+        flecs_commands_end(world, stage);
+        *moved = true;
+    }
+
+    flecs_script_track_component(v, node->component_slot, id);
+    return 0;
+}
+
 static int flecs_script_eval_component(
     ecs_script_eval_visitor_t *v,
     ecs_script_component_t *node)
@@ -1654,13 +1710,6 @@ static int flecs_script_eval_component(
             return -1;
         }
 
-        bool needs_set = ti->hooks.on_replace != NULL;
-
-        const void *existing = NULL;
-        if (node->is_partial) {
-            existing = ecs_get_id(v->world, src, node->id.eval);
-        }
-
         /* Evaluate into temporary storage. Evaluating the expression can move
          * the entity, which would invalidate a pointer into the component
          * storage while members are still being assigned. */
@@ -1673,64 +1722,22 @@ static int flecs_script_eval_component(
          * by expression. This prevents uninitialized or unexpected values. For
          * partial assignments, members not set by the expression keep the
          * existing component value. */
-        if (!ti->hooks.ctor) {
-            ecs_os_memset(value.ptr, 0, ti->size);
-        } else {
-            flecs_type_info_ctor(value.ptr, 1, ti);
-        }
-
-        int result = -1;
-        if (node->id.interface && v->id_ref && v->id_ref->ptr) {
-            if (flecs_script_template_ref_apply(
-                v->world, v->id_ref, ti, value.ptr))
-            {
-                goto done;
-            }
-        } else if (existing) {
-            ecs_ptr_copy_w_type_info(v->world, ti, value.ptr, existing);
-        }
-
-        if (flecs_script_eval_expr(v, &node->expr, &value)) {
-            goto done;
-        }
-
-        if (flecs_script_invalid(v, node, flecs_validate_set(
-            v->world, src, node->id.eval, value.ptr)))
-        {
-            goto done;
-        }
-
-        if (flecs_script_diff_write(v, src, node->id.eval,
-            ti, value.ptr, node))
-        {
-            needs_set = true;
-        } else if (needs_set) {
-            ecs_set_id(v->world, src, node->id.eval,
-                flecs_itosize(ti->size), value.ptr);
-        } else {
-            void *dst = ecs_ensure_id(v->world, src, node->id.eval,
-                flecs_ito(size_t, ti->size));
-            flecs_type_info_move_dtor(dst, value.ptr, 1, ti);
-            ecs_modified_id(v->world, src, node->id.eval);
-        }
-
-        result = 0;
-done:
-        if (result || needs_set) {
+        bool moved = false;
+        int result = flecs_script_value_init(v, ti, node->is_partial
+                    ? ecs_get_id(v->world, src, node->id.eval) : NULL,
+                node->sets_all_props, node->id.interface != 0, value.ptr) ||
+            flecs_script_eval_expr(v, &node->expr, &value) ||
+            flecs_script_set_component(
+                v, node, src, node->id.eval, ti, value.ptr, &moved);
+        if (!moved) {
             flecs_type_info_dtor(value.ptr, 1, ti);
         }
+
         flecs_stack_free(value.ptr, ti->size);
-        if (result) {
-            return -1;
-        }
-    } else {
-        return flecs_script_eval_component_add(v, node, node->id.eval);
+        return result ? -1 : 0;
     }
 
-    flecs_script_track_component(
-        v, node->component_slot, node->id.eval);
-
-    return 0;
+    return flecs_script_eval_component_add(v, node, node->id.eval);
 }
 
 int flecs_script_eval_with_tag_id(
@@ -1751,9 +1758,7 @@ int flecs_script_eval_with_tag_id(
         ecs_value_t *value = flecs_script_with_append(v, ti);
         value->type = id;
         value->ptr = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
-        flecs_type_info_ctor(value->ptr, 1, ti);
-        return flecs_script_template_ref_apply(
-            v->world, v->id_ref, ti, value->ptr);
+        return flecs_script_value_init(v, ti, NULL, false, true, value->ptr);
     }
 
     ecs_value_t *value = flecs_script_with_append(v, NULL);
@@ -1790,16 +1795,10 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_with_component(
     ecs_value_t *value = flecs_script_with_append(v, ti);
     value->ptr = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
     value->type = ti->component; // Expression parser needs actual type
-
-    flecs_type_info_ctor(value->ptr, 1, ti);
-
-    if (node->id.interface && flecs_script_template_ref_apply(
-        v->world, v->id_ref, ti, value->ptr))
+    if (flecs_script_value_init(v, ti, NULL, false,
+            node->id.interface != 0, value->ptr) ||
+        flecs_script_eval_expr(v, &node->expr, value))
     {
-        return -1;
-    }
-
-    if (flecs_script_eval_expr(v, &node->expr, value)) {
         return -1;
     }
 

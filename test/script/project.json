@@ -4575,7 +4575,9 @@
                 "redefine_template",
                 "inherit_from_queried_struct",
                 "inherit_from_template_w_queried_mut",
-                "derived_prop_override_array_w_base_elements"
+                "derived_prop_override_array_w_base_elements",
+                "change_last_element_of_inherited_array",
+                "change_prop_after_delete_type_of_other_prop"
             ]
         }, {
             "id": "TemplateProp",
@@ -4743,7 +4745,8 @@
                 "interface_prop_as_tag_deleted_template",
                 "prop_w_own_template_type",
                 "prop_redeclared_in_nested_scope",
-                "mut_redeclared_in_with_scope"
+                "mut_redeclared_in_with_scope",
+                "interface_prop_partial_assign_existing_component"
             ]
         }, {
             "id": "TemplateVectorProp",

@@ -15,6 +15,8 @@
 extern ECS_COMPONENT_DECLARE(EcsScriptTemplateRoot);
 
 typedef struct ecs_script_template_member_t {
+    const ecs_type_info_t *ti;
+    int32_t offset;
     int32_t index;
     int32_t sp;
     uint64_t input;

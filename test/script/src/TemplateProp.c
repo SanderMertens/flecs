@@ -6381,3 +6381,46 @@ void TemplateProp_mut_redeclared_in_with_scope(void) {
 
     ecs_fini(world);
 }
+
+void TemplateProp_interface_prop_partial_assign_existing_component(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Point {"
+    LINE "  prop x: i32 = 0"
+    LINE "  prop y: i32 = 0"
+    LINE "  prop name: string = \"\""
+    LINE "}"
+    LINE "template T {"
+    LINE "  prop v : value(Point)"
+    LINE "  prop y: i32 = 3"
+    LINE "  child {"
+    LINE "    Point: {10, 20, \"foo\"}"
+    LINE "    v = {y: y}"
+    LINE "  }"
+    LINE "}"
+    LINE "T a(v: Point(x: 1, y: 2, name: \"bar\"))"
+    LINE "T b(v: Point)";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    typedef struct { int32_t x, y; char *name; } Point;
+    ecs_entity_t point = ecs_lookup(world, "Point");
+    ecs_entity_t a = ecs_lookup(world, "a.child");
+    ecs_entity_t b = ecs_lookup(world, "b.child");
+    test_assert(point != 0 && a != 0 && b != 0);
+
+    const Point *p = ecs_get_id(world, a, point);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 3);
+    test_str(p->name, "bar");
+
+    p = ecs_get_id(world, b, point);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 3);
+    test_str(p->name, "foo");
+
+    ecs_fini(world);
+}

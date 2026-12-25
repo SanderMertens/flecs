@@ -151,7 +151,6 @@ static int32_t flecs_irc_id(
         ecs_os_free(err);
         if (cr && cr->type_info) {
             desc->ti = cr->type_info;
-            desc->needs_set = desc->ti->hooks.on_replace != NULL;
         }
 
         if (!desc->has_second) {
@@ -757,10 +756,9 @@ static void flecs_irc_compile_component(
     bool static_visitor = visitor != -1 && desc->visitor;
     if (!static_visitor && node->expr) {
         int32_t tmp = flecs_irc_reg(c);
-        int32_t op = flecs_irc_emit(c,
+        flecs_irc_emit(c,
             with ? EcsIrWithComponentBegin : EcsIrComponentBegin,
             id, tmp, 0, node);
-        flecs_irc_op(c, op)->flags = node->is_partial ? EcsIrComponentPartial : 0;
 
         bool in_place;
         if (desc->ti) {

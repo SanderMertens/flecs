@@ -705,32 +705,20 @@ const ecs_member_t* flecs_script_template_parent_member(
 static void flecs_script_template_instantiate_vars(
     ecs_script_vars_t *vars,
     const ecs_script_template_t *template,
-    const EcsStruct *props_st,
     void *props_data,
-    const EcsStruct *muts_st,
     void *muts_data)
 {
-    ecs_script_template_member_t *template_members =
-        ecs_vec_first(&template->members);
-
+    ecs_script_template_member_t *members = ecs_vec_first(&template->members);
     int32_t m, member_count = ecs_vec_count(&template->members);
 
     for (m = 0; m < member_count; m ++) {
-        ecs_script_template_member_t *template_member = &template_members[m];
-        const EcsStruct *st = template_member->is_mut ? muts_st : props_st;
-        void *data = template_member->is_mut ? muts_data : props_data;
-        const ecs_script_template_vars_t *values = template_member->is_mut
-            ? &template->muts : &template->props;
-        ecs_assert(st != NULL, ECS_INTERNAL_ERROR, NULL);
+        void *data = members[m].is_mut ? muts_data : props_data;
         ecs_assert(data != NULL, ECS_INTERNAL_ERROR, NULL);
 
-        const ecs_member_t *member = ecs_vec_get_t(
-            &st->members, ecs_member_t, template_member->index);
         ecs_script_var_t *var = ecs_script_vars_declare(vars, NULL);
         ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
-        var->value.type = ecs_vec_get_t(&values->defaults, ecs_script_var_t,
-            template_member->index)->value.type;
-        var->value.ptr = ECS_OFFSET(data, member->offset);
+        var->value.type = members[m].ti->component;
+        var->value.ptr = ECS_OFFSET(data, members[m].offset);
         var->owned = false;
     }
 }
@@ -763,9 +751,7 @@ static int flecs_script_template_validate_interfaces(
     ecs_world_t *world,
     ecs_entity_t template_entity,
     const ecs_script_template_t *template,
-    const EcsStruct *props_st,
     const void *props_data,
-    const EcsStruct *muts_st,
     const void *muts_data)
 {
     const ecs_script_template_member_t *members = ecs_vec_first(
@@ -777,15 +763,12 @@ static int flecs_script_template_validate_interfaces(
             continue;
         }
 
-        const EcsStruct *st = tm->is_mut ? muts_st : props_st;
         const void *data = tm->is_mut ? muts_data : props_data;
-        if (!st || !data) {
+        if (!data) {
             continue;
         }
 
-        const ecs_member_t *member = ecs_vec_get_t(
-            &st->members, ecs_member_t, tm->index);
-        const void *ptr = ECS_OFFSET(data, member->offset);
+        const void *ptr = ECS_OFFSET(data, tm->offset);
         const ecs_value_t *elems = ptr;
         int32_t e, elem_count = 1;
         if (tm->is_vector) {
@@ -802,20 +785,23 @@ static int flecs_script_template_validate_interfaces(
             }
 
             const char *name = ecs_get_name(world, template_entity);
+            const char *member = ecs_struct_get_nth_member(
+                world, tm->is_mut ? template->muts.type : template->props.type,
+                tm->index)->name;
             if (!tm->is_vector && (!value || !ecs_is_alive(world, value))) {
                 ecs_err("missing value for prop '%s' of template '%s': "
-                    "expected %s", member->name, name, expected);
+                    "expected %s", member, name, expected);
             } else {
                 const char *value_str = value
                     ? flecs_errstr(ecs_get_path(world, value)) : "0";
                 if (tm->is_vector) {
                     ecs_err("invalid value '%s' at index %d of prop '%s' of "
                         "template '%s': expected %s",
-                        value_str, e, member->name, name, expected);
+                        value_str, e, member, name, expected);
                 } else {
                     ecs_err("invalid value '%s' for prop '%s' of template "
                         "'%s': expected %s",
-                        value_str, member->name, name, expected);
+                        value_str, member, name, expected);
                 }
             }
 
@@ -922,10 +908,6 @@ static int flecs_script_template_run(
     }
 
     const ecs_type_info_t *ti = template->type_info;
-    const EcsStruct *props_st = ecs_get(world, template_entity, EcsStruct);
-    const EcsStruct *muts_st = template->muts.type
-        ? ecs_get(world, template->muts.type, EcsStruct)
-        : NULL;
     void *props_data = ECS_CONST_CAST(void*,
         ecs_get_id(world, instance, template->props.type));
     void *muts_data = template->muts.type
@@ -940,8 +922,8 @@ static int flecs_script_template_run(
         props_data = props_copy;
     }
 
-    flecs_script_template_instantiate_vars(vars, template,
-        props_st, props_data, muts_st, muts_data);
+    flecs_script_template_instantiate_vars(
+        vars, template, props_data, muts_data);
 
     v->vars = vars;
 
@@ -952,9 +934,8 @@ static int flecs_script_template_run(
     }
 
     if (template->has_interface_members) {
-        if (flecs_script_template_validate_interfaces(world,
-            template_entity, template, props_st, props_data,
-            muts_st, muts_data))
+        if (flecs_script_template_validate_interfaces(
+            world, template_entity, template, props_data, muts_data))
         {
             goto done_vars;
         }
@@ -1357,10 +1338,8 @@ static void flecs_script_template_on_replace(
         return;
     }
 
-    ecs_entity_t component = ecs_field_id(it, 0);
-    const ecs_type_info_t *ti = ecs_get_type_info(world, component);
-    const EcsStruct *st = ecs_get(world, component, EcsStruct);
-    if (!ti || !st) {
+    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_field_id(it, 0));
+    if (!ti) {
         return;
     }
 
@@ -1383,32 +1362,14 @@ static void flecs_script_template_on_replace(
         }
 
         for (m = 0; m < member_count; m ++) {
-            ecs_script_template_member_t *template_member = &members[m];
-            if (template_member->is_mut != mut) {
-                continue;
-            }
-
-            const ecs_member_t *member = ecs_vec_get_t(
-                &st->members, ecs_member_t, template_member->index);
-            void *old_member = ECS_OFFSET(old_ptr, member->offset);
-            void *new_member = ECS_OFFSET(new_ptr, member->offset);
-            if (!ecs_os_memcmp(old_member, new_member, member->size)) {
-                continue;
-            }
-
-            const ecs_type_info_t *member_ti = ecs_get_type_info(
-                world, member->type);
-            ecs_assert(member_ti != NULL, ECS_INTERNAL_ERROR, NULL);
-            int32_t e, elem_count = member->count ? member->count : 1;
-            for (e = 0; e < elem_count; e ++) {
-                ecs_size_t elem_offset = member_ti->size * e;
-                if (!flecs_script_value_equals(member_ti,
-                    ECS_OFFSET(old_member, elem_offset),
-                    ECS_OFFSET(new_member, elem_offset)))
-                {
-                    root->changed |= template_member->input;
-                    break;
-                }
+            const ecs_type_info_t *member_ti = members[m].ti;
+            void *old_member = ECS_OFFSET(old_ptr, members[m].offset);
+            void *new_member = ECS_OFFSET(new_ptr, members[m].offset);
+            if (members[m].is_mut == mut &&
+                ecs_os_memcmp(old_member, new_member, member_ti->size) &&
+                !flecs_script_value_equals(member_ti, old_member, new_member))
+            {
+                root->changed |= members[m].input;
             }
         }
     }
@@ -1689,6 +1650,9 @@ int flecs_script_template_eval_var(
     ecs_script_template_member_t *member = ecs_vec_append_t(
         v->base.script->allocator, &template->members,
         ecs_script_template_member_t);
+    flecs_type_info_claim(member->ti = ti);
+    member->offset = ecs_struct_get_member(
+        v->world, vars->type, node->name)->offset;
     member->index = ecs_vec_count(&vars->defaults) - 1;
     member->sp = var->sp;
     member->input = 0;
@@ -1813,6 +1777,8 @@ static int flecs_script_template_inherit_members(
 
         ecs_script_template_member_t *member = ecs_vec_append_t(
             a, &template->members, ecs_script_template_member_t);
+        flecs_type_info_claim(member->ti = ti);
+        member->offset = members[i].offset;
         member->index = i;
         member->sp = sp + i;
         member->input = 0;
@@ -2178,6 +2144,11 @@ void flecs_script_template_fini(
         }
 
         ecs_vec_fini_t(a, defaults[d], ecs_script_var_t);
+    }
+
+    ecs_script_template_member_t *members = ecs_vec_first(&template->members);
+    for (i = 0; i < ecs_vec_count(&template->members); i ++) {
+        flecs_type_info_release(members[i].ti);
     }
 
     ecs_vec_fini_t(a, &template->members, ecs_script_template_member_t);
