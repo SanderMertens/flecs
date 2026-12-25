@@ -464,6 +464,7 @@ next_table: {
                 return false;
             }
 
+            up_redo = true;
             op_ctx->prev_cur = op_ctx->cur;
             op_ctx->prev_range = op_ctx->range;
 
