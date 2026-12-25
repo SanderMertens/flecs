@@ -26,10 +26,6 @@ ecs_entity_t flecs_run_system(
     void *param,
     ecs_time_t *time);
 
-void flecs_system_reset_time_spent(
-    const ecs_world_t *world,
-    ecs_system_t *system_data);
-
 #endif
 
 #endif
