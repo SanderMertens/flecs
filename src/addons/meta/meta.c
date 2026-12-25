@@ -97,72 +97,65 @@ static const char* flecs_type_kind_str(
 }
 
 
-static bool flecs_meta_detect_cycles_w_stack(
+static int32_t flecs_meta_find_cycle(
     ecs_world_t *world,
-    ecs_entity_t type,
+    const ecs_member_t *members,
+    int32_t count,
     ecs_entity_t target,
     ecs_vec_t *visited)
 {
-    if (!type) {
-        return false;
-    }
-
-    if (type == target) {
-        return true;
-    }
-
-    ecs_entity_t *visited_types = ecs_vec_first_t(visited, ecs_entity_t);
-    int32_t i, count = ecs_vec_count(visited);
+    int32_t i, v;
     for (i = 0; i < count; i ++) {
-        if (visited_types[i] == type) {
-            return false;
+        ecs_entity_t type = members[i].type;
+        const ecs_entity_t *types = ecs_vec_first(visited);
+        int32_t visited_count = ecs_vec_count(visited);
+        for (v = 0; v < visited_count && types[v] != type; v ++) { }
+        if (!type || v != visited_count) {
+            continue;
         }
-    }
 
-    ecs_vec_append_t(NULL, visited, ecs_entity_t)[0] = type;
-
-    const EcsStruct *struct_info = ecs_get(world, type, EcsStruct);
-    if (struct_info) {
-        ecs_member_t *members = ecs_vec_first_t(&struct_info->members, ecs_member_t);
-        count = ecs_vec_count(&struct_info->members);
-        for (i = 0; i < count; i ++) {
-            if (flecs_meta_detect_cycles_w_stack(
-                world, members[i].type, target, visited))
-            {
-                return true;
-            }
+        if (type == target) {
+            return i;
         }
-    }
 
-    const EcsArray *array_info = ecs_get(world, type, EcsArray);
-    if (array_info) {
-        if (flecs_meta_detect_cycles_w_stack(
-            world, array_info->type, target, visited))
+        ecs_vec_append_t(NULL, visited, ecs_entity_t)[0] = type;
+
+        const EcsStruct *st = ecs_get(world, type, EcsStruct);
+        if (st && flecs_meta_find_cycle(world, ecs_vec_first(&st->members),
+            ecs_vec_count(&st->members), target, visited) != -1)
         {
-            return true;
+            return i;
+        }
+
+        const EcsArray *array = ecs_get(world, type, EcsArray);
+        if (array && flecs_meta_find_cycle(world,
+            &(ecs_member_t){ .type = array->type }, 1, target, visited) != -1)
+        {
+            return i;
         }
     }
 
-    return false;
+    return -1;
 }
 
 bool flecs_meta_detect_cycles(
     ecs_world_t *world,
-    ecs_entity_t type,
+    const ecs_member_t *members,
+    int32_t count,
     ecs_entity_t target)
 {
     ecs_vec_t visited;
     ecs_vec_init_t(NULL, &visited, ecs_entity_t, 0);
-    bool cycles_detected = flecs_meta_detect_cycles_w_stack(
-        world, type, target, &visited);
+    int32_t member = flecs_meta_find_cycle(
+        world, members, count, target, &visited);
     ecs_vec_fini_t(NULL, &visited, ecs_entity_t);
-    if (cycles_detected) {
+    if (member != -1) {
         ecs_err("cyclic type definition: '%s' depends on '%s'",
             flecs_errstr(ecs_get_path(world, target)),
-            flecs_errstr_1(ecs_get_path(world, type)));
+            flecs_errstr_1(ecs_get_path(world, members[member].type)));
     }
 
-    return cycles_detected;
+    return member != -1;
 }
 
 int flecs_init_type(
