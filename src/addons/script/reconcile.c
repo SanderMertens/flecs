@@ -701,7 +701,7 @@ void flecs_script_diff_end(
         ecs_os_free(out->name);
         ecs_os_free(out->type.array);
     }
-    ecs_delete_with(world, removed);
+    flecs_delete_with(world, removed, true);
     ecs_delete(world, removed);
     ecs_vec_fini_t(NULL, &diff->entities, flecs_script_output_t);
     ecs_vec_fini_t(NULL, &diff->writes, flecs_script_write_t);
