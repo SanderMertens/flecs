@@ -2478,6 +2478,7 @@ void Toggle_not_toggle_cascade_table_create(void);
 void Toggle_not_toggle_pair_var_used_as_src(void);
 void Toggle_this_toggle_inheritable(void);
 void Toggle_this_written_or_first_owned_after_second_inherited(void);
+void Toggle_this_up_or_owned_after_skipped_duplicate(void);
 
 // Testsuite 'Sparse'
 void Sparse_setup(void);
@@ -12993,6 +12994,10 @@ bake_test_case Toggle_testcases[] = {
     {
         "this_written_or_first_owned_after_second_inherited",
         Toggle_this_written_or_first_owned_after_second_inherited
+    },
+    {
+        "this_up_or_owned_after_skipped_duplicate",
+        Toggle_this_up_or_owned_after_skipped_duplicate
     }
 };
 
@@ -16262,7 +16267,7 @@ static bake_test_suite suites[] = {
         "Toggle",
         Toggle_setup,
         NULL,
-        179,
+        180,
         Toggle_testcases,
         1,
         Toggle_params
