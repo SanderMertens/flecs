@@ -396,6 +396,7 @@ static void flecs_add_id_w_record(
         world, src_table, &component, &diff);
 
     ecs_stage_t *stage = world->stages[0];
+    flecs_commands_begin(world, stage);
     const ecs_stage_ensure_t *ensure_add = stage->ensure_add;
     ecs_stage_ensure_t ensure_add_type = { entity, { &component, 1 } };
     stage->ensure_add = &ensure_add_type;
@@ -405,6 +406,9 @@ static void flecs_add_id_w_record(
                            * functions that are about to set the component. */
 
     stage->ensure_add = ensure_add;
+
+    /* Flush commands so the pointer we're fetching is stable */
+    flecs_commands_end(world, stage);
 }
 
 void flecs_add_id_now(
@@ -534,10 +538,8 @@ flecs_component_ptr_t flecs_ensure(
     if (component < FLECS_HI_COMPONENT_ID) {
         int16_t column_index = table->component_map[component];
         if (column_index > 0) {
-            ecs_column_t *column = &table->data.columns[column_index - 1];
-            dst.ti = column->ti;
-            dst.ptr = ECS_ELEM(
-                column->data, dst.ti->size, ECS_RECORD_TO_ROW(r->row));
+            dst = flecs_table_get_component(
+                table, column_index - 1, ECS_RECORD_TO_ROW(r->row));
             goto done;
         } else if (world->non_trivial_lookup[component]) {
             cr = flecs_components_get(world, component);
@@ -569,10 +571,6 @@ flecs_component_ptr_t flecs_ensure(
 
     /* If entity didn't have component yet, add it */
     flecs_add_id_w_record(world, entity, r, component, 0);
-
-    /* Flush commands so the pointer we're fetching is stable */
-    flecs_commands_end(world, world->stages[0]);
-    flecs_commands_begin(world, world->stages[0]);
 
     if (!cr) {
         cr = flecs_components_get(world, component);
@@ -607,30 +605,22 @@ flecs_component_ptr_t flecs_get_mut(
 
     flecs_check_exclusive_world_access_write(world);
 
-    flecs_component_ptr_t result;
-
-    if (id < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_lookup[id]) {
-            ecs_table_t *table = r->table;
-            ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(table->component_map != NULL, ECS_INTERNAL_ERROR, NULL);
-            int16_t column_index = table->component_map[id];
-            if (column_index > 0) {
-                ecs_column_t *column = &table->data.columns[column_index - 1];
-                flecs_check_valid(
-                    flecs_validate_size(world, id, column->ti, size));
-                result.ptr = ECS_ELEM(column->data, column->ti->size,
-                    ECS_RECORD_TO_ROW(r->row));
-                result.ti = column->ti;
-                return result;
-            }
-
-            return (flecs_component_ptr_t){0};
+    int32_t row = ECS_RECORD_TO_ROW(r->row);
+    if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_lookup[id]) {
+        ecs_table_t *table = r->table;
+        ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
+        ecs_assert(table->component_map != NULL, ECS_INTERNAL_ERROR, NULL);
+        int16_t column_index = table->component_map[id];
+        flecs_component_ptr_t result = {0};
+        if (column_index > 0) {
+            result = flecs_table_get_component(table, column_index - 1, row);
+            flecs_check_valid(flecs_validate_size(world, id, result.ti, size));
         }
+
+        return result;
     }
 
     ecs_component_record_t *cr = flecs_components_get(world, id);
-    int32_t row = ECS_RECORD_TO_ROW(r->row);
     return flecs_get_component_ptr(world, r->table, row, cr);
 error:
     return (flecs_component_ptr_t){0};
@@ -821,6 +811,11 @@ static void flecs_copy_id(
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
+    bool deferred = ti->hooks.on_replace || ti->hooks.copy;
+    if (deferred) {
+        flecs_commands_begin(world, world->stages[0]);
+    }
+
     if (ti->hooks.on_replace) {
         flecs_invoke_replace_hook(
             world, r->table, entity, component, dst_ptr, src_ptr, ti);
@@ -835,8 +830,22 @@ static void flecs_copy_id(
     ecs_table_t *table = r->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    flecs_notify_on_set(
-        world, table, ECS_RECORD_TO_ROW(r->row), component, true, dst_ptr);
+    if (ti->hooks.on_validate || ti->hooks.on_set ||
+        (table->flags & (EcsTableHasOnSet|EcsTableHasUpNotify)) ||
+        (r->row & EcsEntityHasDontFragment))
+    {
+        if (!deferred) {
+            flecs_commands_begin(world, world->stages[0]);
+            deferred = true;
+        }
+
+        flecs_notify_on_set(
+            world, table, ECS_RECORD_TO_ROW(r->row), component, true, dst_ptr);
+    }
+
+    if (deferred) {
+        flecs_commands_end(world, world->stages[0]);
+    }
 }
 
 static int flecs_entity_init_name(
@@ -1706,7 +1715,7 @@ void* ecs_ensure_id(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_cmd(stage, deferred)) {
+    if (flecs_is_deferred(stage, deferred)) {
         return flecs_defer_ensure(
             world, stage, entity, component, flecs_uto(int32_t, size));
     }
@@ -1727,7 +1736,6 @@ void* ecs_ensure_id(
             flecs_errstr(ecs_id_str(world, component)),
             flecs_errstr_2(ecs_get_path(world, entity)));
 
-    flecs_commands_end(world, stage);
     return result;
 error:
     return NULL;
@@ -1750,7 +1758,7 @@ void* ecs_emplace_id(
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
 
-    if (flecs_defer_cmd(stage, deferred)) {
+    if (flecs_is_deferred(stage, deferred)) {
         return flecs_defer_emplace(
             world, stage, entity, component, flecs_uto(int32_t, size), is_new);
     }
@@ -1772,7 +1780,6 @@ void* ecs_emplace_id(
             if (is_new) {
                 *is_new = false;
             }
-            flecs_commands_end(world, stage);
             return ptr;
         }
 
@@ -1784,7 +1791,6 @@ void* ecs_emplace_id(
     }
 
     flecs_add_id_w_record(world, entity, r, component, component);
-    flecs_commands_end(world, stage);
 
     void *ptr = flecs_get_component(
         world, r->table, ECS_RECORD_TO_ROW(r->row), cr);
@@ -1966,7 +1972,7 @@ void ecs_set_id(
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
 
-    if (flecs_defer_cmd(stage, deferred)) {
+    if (flecs_is_deferred(stage, deferred)) {
         flecs_defer_set(
             world, stage, entity, component, flecs_utosize(size), ptr);
         return;
@@ -1976,20 +1982,16 @@ void ecs_set_id(
     flecs_component_ptr_t dst = flecs_ensure(world, entity, component, r, 
         flecs_uto(int32_t, size));
     if (!dst.ptr) {
-        goto done;
+        return;
     }
 
-    if (component < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_set[component]) {
-            ecs_os_memcpy(dst.ptr, ptr, size);
-            goto done;
-        }
+    if (component < FLECS_HI_COMPONENT_ID &&
+        !world->non_trivial_set[component])
+    {
+        ecs_os_memcpy(dst.ptr, ptr, size);
+    } else {
+        flecs_copy_id(world, entity, r, component, dst.ptr, ptr, dst.ti);
     }
-
-    flecs_copy_id(world, entity, r, component, dst.ptr, ptr, dst.ti);
-
-done:
-    flecs_commands_end(world, stage);
 error:
     return;
 }
@@ -2029,8 +2031,6 @@ void ecs_enable_id(
     ecs_assert(bs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_bitset_set(bs, ECS_RECORD_TO_ROW(r->row), enable);
-
-    flecs_commands_end(world, stage);
 error:
     return;
 }
