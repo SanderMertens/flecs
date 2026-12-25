@@ -17,7 +17,7 @@ void flecs_json_serialize_field(
     flecs_json_object_push(buf);
     flecs_json_memberl(buf, "id");
 
-    ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
+    ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ctx, field);
     if (q->ids[field]) {
         flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx);
         flecs_json_id_member(buf, world, q->ids[field], true);
