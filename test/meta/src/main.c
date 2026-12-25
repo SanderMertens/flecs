@@ -261,6 +261,7 @@ void StructTypes_set_member_w_type_that_contains_parent(void);
 void StructTypes_set_member_w_type_of_parent_deferred(void);
 void StructTypes_set_member_ranges_w_type_of_parent_deferred(void);
 void StructTypes_remove_member_updates_layout(void);
+void StructTypes_change_struct_used_in_struct(void);
 
 // Testsuite 'NestedStructTypes'
 void NestedStructTypes_1_bool(void);
@@ -332,6 +333,7 @@ void VectorTypes_vector_wo_element_type(void);
 void VectorTypes_type_kind_vector_wo_element_type(void);
 void VectorTypes_remove_component_of_element_type(void);
 void VectorTypes_append_to_moved_vector(void);
+void VectorTypes_change_struct_used_in_vector(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -1644,6 +1646,7 @@ void StructInheritance_cursor_set_value_unrelated_fails(void);
 void StructInheritance_empty_base(void);
 void StructInheritance_empty_base_empty_derived(void);
 void StructInheritance_empty_base_add_member(void);
+void StructInheritance_change_base_member(void);
 
 // Testsuite 'Misc'
 void Misc_primitive_from_stage(void);
@@ -2861,6 +2864,10 @@ bake_test_case StructTypes_testcases[] = {
     {
         "remove_member_updates_layout",
         StructTypes_remove_member_updates_layout
+    },
+    {
+        "change_struct_used_in_struct",
+        StructTypes_change_struct_used_in_struct
     }
 };
 
@@ -3130,6 +3137,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "append_to_moved_vector",
         VectorTypes_append_to_moved_vector
+    },
+    {
+        "change_struct_used_in_vector",
+        VectorTypes_change_struct_used_in_vector
     }
 };
 
@@ -8308,6 +8319,10 @@ bake_test_case StructInheritance_testcases[] = {
     {
         "empty_base_add_member",
         StructInheritance_empty_base_add_member
+    },
+    {
+        "change_base_member",
+        StructInheritance_change_base_member
     }
 };
 
@@ -9231,7 +9246,7 @@ static bake_test_suite suites[] = {
         "StructTypes",
         NULL,
         NULL,
-        65,
+        66,
         StructTypes_testcases
     },
     {
@@ -9252,7 +9267,7 @@ static bake_test_suite suites[] = {
         "VectorTypes",
         NULL,
         NULL,
-        12,
+        13,
         VectorTypes_testcases
     },
     {
@@ -9350,7 +9365,7 @@ static bake_test_suite suites[] = {
         "StructInheritance",
         NULL,
         NULL,
-        52,
+        53,
         StructInheritance_testcases
     },
     {
