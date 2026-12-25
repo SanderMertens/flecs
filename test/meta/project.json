@@ -122,7 +122,8 @@
                 "delete_scope_w_enum_used_in_struct",
                 "redefine_same_in_use",
                 "unsigned_value_w_signed_type_keeps_scope",
-                "signed_value_w_unsigned_type_keeps_scope"
+                "signed_value_w_unsigned_type_keeps_scope",
+                "delete_constant"
             ]
         }, {
             "id": "BitmaskTypes",

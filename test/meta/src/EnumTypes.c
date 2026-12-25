@@ -1703,3 +1703,31 @@ void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void) {
 
     ecs_fini(world);
 }
+
+void EnumTypes_delete_constant(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_enum(world, {
+        .entity = ecs_entity(world, { .name = "Color" }),
+        .constants = {{"Red"}, {"Green"}, {"Blue"}}
+    });
+    test_assert(t != 0);
+
+    ecs_entity_t green = ecs_lookup(world, "Color.Green");
+    ecs_entity_t blue = ecs_lookup(world, "Color.Blue");
+    test_assert(green != 0);
+    test_assert(blue != 0);
+    test_uint(ecs_constant_to_entity_id(world, t, 1), green);
+
+    ecs_delete(world, green);
+    test_uint(ecs_constant_to_entity_id(world, t, 1), 0);
+    test_uint(ecs_constant_to_entity_id(world, t, 2), blue);
+
+    const EcsConstants *constants = ecs_get(world, t, EcsConstants);
+    test_assert(constants != NULL);
+    test_int(ecs_vec_count(&constants->ordered_constants), 2);
+
+    ecs_fini(world);
+}
