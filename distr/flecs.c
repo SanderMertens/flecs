@@ -28699,8 +28699,12 @@ typedef struct ecs_json_label_t {
 } ecs_json_label_t;
 
 typedef struct ecs_json_value_ser_ctx_t {
-    ecs_entity_t type;
+    const ecs_type_info_t *ti;
     const EcsTypeSerializer *ser;
+    const void *ptr;
+    int32_t start;
+    int32_t len;
+    int32_t misses;
     ecs_json_label_t label;
 } ecs_json_value_ser_ctx_t;
 
@@ -28892,11 +28896,12 @@ void flecs_json_serialize_query(
     const ecs_query_t *q,
     ecs_strbuf_t *buf);
 
-int flecs_json_ser_type(
+int flecs_json_ser_ctx_value(
     const ecs_world_t *world,
-    const ecs_vec_t *ser,
-    const void *base,
-    ecs_strbuf_t *str);
+    ecs_json_value_ser_ctx_t *ctx,
+    const void *ptr,
+    ecs_strbuf_t *buf,
+    bool repeat);
 
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
@@ -28971,7 +28976,7 @@ bool flecs_json_mark_serialized(
 
 void flecs_json_accum_type_info(
     const ecs_world_t *world,
-    ecs_entity_t typeid,
+    const ecs_type_info_t *ti,
     ecs_json_ser_ctx_t *ser_ctx);
 
 void flecs_json_type_info_accum_init(
@@ -53706,13 +53711,14 @@ bool flecs_json_mark_serialized(
 
 void flecs_json_accum_type_info(
     const ecs_world_t *world,
-    ecs_entity_t typeid,
+    const ecs_type_info_t *ti,
     ecs_json_ser_ctx_t *ser_ctx)
 {
-    if (!typeid || !ser_ctx || !ser_ctx->type_info_buf) {
+    if (!ti || !ser_ctx || !ser_ctx->type_info_buf) {
         return;
     }
 
+    ecs_entity_t typeid = ti->component;
     if (ecs_map_get(&ser_ctx->type_info_seen, typeid) != NULL) {
         return;
     }
@@ -54028,23 +54034,24 @@ void flecs_json_serialize_field(
             }
 
             if (term->inout != EcsInOutNone) {
-                if (value_ctx->type) {
+                if (value_ctx->ti) {
+                    ecs_entity_t type = value_ctx->ti->component;
                     flecs_json_memberl(buf, "type");
-                    flecs_json_path_or_label(buf, world, value_ctx->type, false);
+                    flecs_json_path_or_label(buf, world, type, false);
 
-                    const char *symbol = ecs_get_symbol(world, value_ctx->type);
+                    const char *symbol = ecs_get_symbol(world, type);
                     if (symbol) {
                         flecs_json_memberl(buf, "symbol");
                         flecs_json_string_escape_ctrl(buf, symbol);
                     }
+
+                    if (value_ctx->ser) {
+                        flecs_json_memberl(buf, "schema");
+                        ecs_type_info_to_json_buf(world, type, buf);
+                    }
                 }
 
-                if (value_ctx->ser) {
-                    flecs_json_memberl(buf, "schema");
-                    ecs_type_info_to_json_buf(world, value_ctx->type, buf);
-                }
-
-                flecs_json_accum_type_info(world, value_ctx->type, ctx);
+                flecs_json_accum_type_info(world, value_ctx->ti, ctx);
             }
         } else {
             flecs_json_memberl(buf, "not");
@@ -54271,10 +54278,8 @@ static void flecs_json_accum_query_term_type_info(
             continue;
         }
 
-        ecs_entity_t typeid = ecs_get_typeid(world, term->id);
-        if (typeid) {
-            flecs_json_accum_type_info(world, typeid, ser_ctx);
-        }
+        flecs_json_accum_type_info(
+            world, ecs_get_type_info(world, term->id), ser_ctx);
     }
 }
 
@@ -54664,23 +54669,12 @@ bool flecs_json_serialize_get_value_ctx(
     }
 
     if (ctx->label.id != id) {
-        *ctx = (ecs_json_value_ser_ctx_t){ .label.id = id };
-
-        ecs_entity_t type = ecs_get_typeid(world, id);
-        if (!type) {
-            return false;
-        }
-
-        ctx->type = type;
-        ctx->ser = ecs_get(world, type, EcsTypeSerializer);
-        if (!ctx->ser) {
-            return false;
-        }
-
-        return true;
-    } else {
-        return ctx->ser != NULL;
+        const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+        *ctx = (ecs_json_value_ser_ctx_t){ .label.id = id, .ti = ti, .ser =
+            ti ? ecs_get(world, ti->component, EcsTypeSerializer) : NULL };
     }
+
+    return ctx->ser != NULL;
 }
 
 bool flecs_json_serialize_iter_this(
@@ -55070,42 +55064,31 @@ static int flecs_json_serialize_iter_result_field_values(
 
     for (f = 0; f < field_count; f ++) {
         ecs_termset_t field_bit = (ecs_termset_t)(1llu << f);
-        if (!(fields & field_bit)) {
-            ecs_strbuf_list_appendlit(buf, "0");
-            continue;
-        }
-
         ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ser_ctx, f);
-        bool has_ser = flecs_json_serialize_get_value_ctx(
-            world, it->ids[f], value_ctx);
-
-        flecs_json_accum_type_info(world, value_ctx->type, ser_ctx);
-
-        if (!has_ser) {
-            ecs_strbuf_list_appendlit(buf, "0");
-            continue;
-        }
-
-        void *ptr;
-        if (row_fields & field_bit) {
-            ptr = ecs_field_at_w_size(it, flecs_itosize(it->sizes[f]), f, i);
-        } else {
-            ecs_size_t size = it->sizes[f];
-            ptr = ecs_base_field_w_size(it, flecs_itosize(size), f);
-
-            if (!ptr) {
-                ecs_strbuf_list_appendlit(buf, "0");
-                continue;
+        void *ptr = NULL;
+        if (fields & field_bit) {
+            size_t size = flecs_itosize(it->sizes[f]);
+            if (flecs_json_serialize_get_value_ctx(
+                world, it->ids[f], value_ctx))
+            {
+                ptr = (row_fields & field_bit)
+                    ? ecs_field_at_w_size(it, size, f, i)
+                    : ecs_base_field_w_size(it, size, f);
+                if (ptr && !(row_fields & field_bit) && !it->sources[f]) {
+                    ptr = ECS_ELEM(ptr,
+                        flecs_uto(ecs_size_t, ecs_field_stride(it, f)), i);
+                }
             }
 
-            if (!it->sources[f]) {
-                ptr = ECS_ELEM(ptr, 
-                    flecs_uto(ecs_size_t, ecs_field_stride(it, f)), i);
-            }
+            flecs_json_accum_type_info(world, value_ctx->ti, ser_ctx);
         }
 
         flecs_json_next(buf);
-        if (flecs_json_ser_type(world, &value_ctx->ser->ops, ptr, buf) != 0) {
+        if (!ptr) {
+            ecs_strbuf_appendlit(buf, "0");
+        } else if (flecs_json_ser_ctx_value(
+            world, value_ctx, ptr, buf, it->count > 1))
+        {
             return -1;
         }
     }
@@ -55132,6 +55115,10 @@ int flecs_json_serialize_iter_result_query(
     const ecs_query_t *q = it->query;
     bool has_values = (!desc || desc->serialize_values) && it->field_count &&
         !(it->flags & EcsIterNoData) && (!q || q->data_fields);
+    for (i = 0; has_values && it->count > 1 && i < it->field_count; i ++) {
+        flecs_json_value_ctx(ser_ctx, i)->ptr = NULL;
+    }
+
     for (i = 0; i < count; i ++) {
         if (has_this) {
             if (!flecs_json_serialize_iter_this(
@@ -55378,7 +55365,7 @@ static int flecs_json_serialize_component_value(
     const ecs_iter_to_json_desc_t *desc,
     int32_t index)
 {
-    flecs_json_accum_type_info(world, ti->component, ser_ctx);
+    flecs_json_accum_type_info(world, ti, ser_ctx);
     if (!index) {
         flecs_json_memberl(buf, "components");
         flecs_json_object_push(buf);
@@ -55386,8 +55373,8 @@ static int flecs_json_serialize_component_value(
 
     ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(
         ser_ctx, ser_ctx->cached ? index % FLECS_TERM_COUNT_MAX : 0);
-    if (value_ctx->type != ti->component) {
-        *value_ctx = (ecs_json_value_ser_ctx_t){ .type = ti->component,
+    if (value_ctx->ti != ti) {
+        *value_ctx = (ecs_json_value_ser_ctx_t){ .ti = ti,
             .ser = ecs_get(world, ti->component, EcsTypeSerializer) };
     }
 
@@ -55395,15 +55382,13 @@ static int flecs_json_serialize_component_value(
     flecs_json_label(buf, world, id, desc, ser_ctx, &value_ctx->label);
     ecs_strbuf_appendch(buf, ':');
 
-    if (value_ctx->ser && (!desc || desc->serialize_values)) {
-        if (flecs_json_ser_type(world, &value_ctx->ser->ops, ptr, buf) != 0) {
-            return -1;
-        }
-    } else {
+    if (!value_ctx->ser || (desc && !desc->serialize_values)) {
         ecs_strbuf_appendlit(buf, "null");
+        return 0;
     }
 
-    return 0;
+    return flecs_json_ser_ctx_value(
+        world, value_ctx, ptr, buf, ser_ctx->cached);
 }
 
 static int flecs_json_serialize_table_components(
@@ -56086,45 +56071,39 @@ char* ecs_type_info_to_json(
 
 #ifdef FLECS_JSON
 
-int flecs_json_ser_type(
+static FLECS_NOINLINE int flecs_json_ser_repeated_value(
     const ecs_world_t *world,
-    const ecs_vec_t *ops,
+    ecs_json_value_ser_ctx_t *ctx,
     const void *ptr,
-    ecs_strbuf_t *str)
+    ecs_strbuf_t *buf)
 {
-    return flecs_meta_serialize(world, ops, ptr, str, EcsMetaJson);
-}
-
-static int flecs_array_to_json_buf_w_type_data(
-    const ecs_world_t *world,
-    const void *ptr,
-    int32_t count,
-    ecs_strbuf_t *buf,
-    const EcsComponent *comp,
-    const EcsTypeSerializer *ser)
-{
-    if (count) {
-        ecs_size_t size = comp->size;
-
-        flecs_json_array_push(buf);
-
-        do {
-            ecs_strbuf_list_next(buf);
-            if (flecs_json_ser_type(world, &ser->ops, ptr, buf)) {
-                return -1;
-            }
-
-            ptr = ECS_OFFSET(ptr, size);
-        } while (-- count);
-
-        flecs_json_array_pop(buf);
-    } else {
-        if (flecs_json_ser_type(world, &ser->ops, ptr, buf)) {
-            return -1;
-        }
+    if (ctx->ptr == ptr || (ctx->ptr && !ctx->ti->hooks.copy &&
+        !ecs_os_memcmp(ctx->ptr, ptr, ctx->ti->size)))
+    {
+        ctx->misses = 0;
+        flecs_strbuf_append_copy(buf, ctx->start, ctx->len);
+        return 0;
     }
 
-    return 0;
+    ctx->misses += ctx->ptr != NULL;
+    ctx->ptr = ptr;
+    ctx->start = ecs_strbuf_written(buf);
+    int result = flecs_meta_serialize(
+        world, &ctx->ser->ops, ptr, buf, EcsMetaJson);
+    ctx->len = ecs_strbuf_written(buf) - ctx->start;
+    return result;
+}
+
+int flecs_json_ser_ctx_value(
+    const ecs_world_t *world,
+    ecs_json_value_ser_ctx_t *ctx,
+    const void *ptr,
+    ecs_strbuf_t *buf,
+    bool repeat)
+{
+    return !repeat || ctx->misses > 3
+        ? flecs_meta_serialize(world, &ctx->ser->ops, ptr, buf, EcsMetaJson)
+        : flecs_json_ser_repeated_value(world, ctx, ptr, buf);
 }
 
 int ecs_array_to_json_buf(
@@ -56147,7 +56126,25 @@ int ecs_array_to_json_buf(
         return -1;
     }
 
-    return flecs_array_to_json_buf_w_type_data(world, ptr, count, buf, comp, ser);
+    if (!count) {
+        return flecs_meta_serialize(world, &ser->ops, ptr, buf, EcsMetaJson);
+    }
+
+    flecs_json_array_push(buf);
+
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_strbuf_list_next(buf);
+        if (flecs_meta_serialize(world, &ser->ops,
+            ECS_ELEM(ptr, comp->size, i), buf, EcsMetaJson))
+        {
+            return -1;
+        }
+    }
+
+    flecs_json_array_pop(buf);
+
+    return 0;
 }
 
 char* ecs_array_to_json(

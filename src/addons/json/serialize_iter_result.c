@@ -285,23 +285,12 @@ bool flecs_json_serialize_get_value_ctx(
     }
 
     if (ctx->label.id != id) {
-        *ctx = (ecs_json_value_ser_ctx_t){ .label.id = id };
-
-        ecs_entity_t type = ecs_get_typeid(world, id);
-        if (!type) {
-            return false;
-        }
-
-        ctx->type = type;
-        ctx->ser = ecs_get(world, type, EcsTypeSerializer);
-        if (!ctx->ser) {
-            return false;
-        }
-
-        return true;
-    } else {
-        return ctx->ser != NULL;
+        const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+        *ctx = (ecs_json_value_ser_ctx_t){ .label.id = id, .ti = ti, .ser =
+            ti ? ecs_get(world, ti->component, EcsTypeSerializer) : NULL };
     }
+
+    return ctx->ser != NULL;
 }
 
 bool flecs_json_serialize_iter_this(
