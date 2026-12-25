@@ -294,6 +294,23 @@ int flecs_script_eval_expr(
     ecs_expr_node_t **expr_ptr,
     ecs_value_t *value);
 
+typedef struct flecs_script_tmp_t {
+    void *ptr;
+    const ecs_type_info_t *ti;
+    int32_t sp;
+} flecs_script_tmp_t;
+
+void* flecs_script_tmp_eval(
+    ecs_script_eval_visitor_t *v,
+    ecs_expr_node_t *node,
+    const ecs_type_info_t *ti,
+    bool borrow,
+    flecs_script_tmp_t *tmp);
+
+void flecs_script_tmp_fini(
+    ecs_script_eval_visitor_t *v,
+    flecs_script_tmp_t *tmp);
+
 int flecs_script_assign_value(
     ecs_script_eval_visitor_t *v,
     ecs_script_assign_t *node,
@@ -623,7 +640,7 @@ ecs_script_computed_t* flecs_script_computed_get(
     ecs_script_eval_visitor_t *v,
     const ecs_script_var_node_t *node);
 
-bool flecs_script_computed_store(
+void flecs_script_computed_store(
     ecs_script_eval_visitor_t *v,
     ecs_script_computed_t *slot,
     int32_t index,

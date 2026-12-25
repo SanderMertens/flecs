@@ -30,17 +30,19 @@ typedef struct ecs_expr_value_t {
     bool owned; /* Is value owned by the runtime */
 } ecs_expr_value_t;
 
-typedef struct ecs_expr_stack_frame_t {
-    ecs_stack_page_t *page;
-    int32_t page_sp;
-    int32_t sp;
-} ecs_expr_stack_frame_t;
+typedef union ecs_expr_stack_storage_t {
+    ecs_expr_small_value_t value;
+    struct {
+        ecs_stack_page_t *page;
+        int32_t sp;
+    } cursor;
+} ecs_expr_stack_storage_t;
 
 typedef struct ecs_expr_stack_t {
     ecs_expr_value_t values[FLECS_EXPR_STACK_MAX];
-    ecs_expr_stack_frame_t frames[FLECS_EXPR_STACK_MAX];
+    ecs_expr_stack_storage_t storage[FLECS_EXPR_STACK_MAX];
     ecs_stack_t stack;
-    int32_t frame;
+    int32_t sp;
 } ecs_expr_stack_t;
 
 void flecs_expr_stack_init(
@@ -57,10 +59,8 @@ void flecs_expr_stack_storage(
     ecs_expr_stack_t *stack,
     ecs_expr_value_t *v);
 
-void flecs_expr_stack_push(
-    ecs_expr_stack_t *stack);
-
 void flecs_expr_stack_pop(
-    ecs_expr_stack_t *stack);
+    ecs_expr_stack_t *stack,
+    int32_t sp);
 
 #endif

@@ -1169,16 +1169,13 @@ static int flecs_script_type_constants_expr(
                 !ecs_os_strcmp(cfg_elems[c].member, "underlying_type"))
             {
                 ecs_value_t value = {
-                    .type = ecs_id(ecs_entity_t)
+                    .type = ecs_id(ecs_entity_t), .ptr = &underlying
                 };
                 if (flecs_script_eval_expr(
                     t->v, &cfg_elems[c].value, &value))
                 {
                     return -1;
                 }
-
-                underlying = *(ecs_entity_t*)value.ptr;
-                ecs_ptr_free(t->v->world, value.type, value.ptr);
             }
         }
     }

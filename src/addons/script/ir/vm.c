@@ -1046,29 +1046,12 @@ static int flecs_ir_const_end(
     }
 
     ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
+    ecs_assert(reg->value.type == type, ECS_INTERNAL_ERROR, NULL);
 
     if (op->b >= 0 && op->b < ecs_vec_count(&v->state->computed)) {
         ecs_script_computed_t *slot = ecs_vec_get_t(
             &v->state->computed, ecs_script_computed_t, op->b);
-        const void *src = reg->value.ptr;
-        void *tmp = NULL;
-        if (reg->value.type != type) {
-            tmp = flecs_ir_var_alloc(vm, ti);
-            if (flecs_ir_value_to(vm, reg, type, tmp)) {
-                frame->state = 0;
-                flecs_ir_expr_error(vm, node->expr,
-                    "failed to write to output");
-                return -1;
-            }
-
-            src = tmp;
-        }
-
-        flecs_script_computed_store(v, slot, op->b, ti, src);
-        if (tmp && ti->hooks.dtor) {
-            flecs_type_info_dtor(tmp, 1, ti);
-        }
-
+        flecs_script_computed_store(v, slot, op->b, ti, reg->value.ptr);
         frame->state = 0;
         flecs_script_const_var_init(
             flecs_ir_var_declare(vm), ti, type, slot->value.ptr, false);
@@ -1076,7 +1059,7 @@ static int flecs_ir_const_end(
     }
 
     void *ptr = flecs_ir_var_alloc(vm, ti);
-    if (reg->value.type == type && !ti->hooks.copy && !ti->hooks.move) {
+    if (!ti->hooks.copy && !ti->hooks.move) {
         if (ti->size == 8) {
             ecs_os_memcpy(ptr, reg->value.ptr, 8);
         } else if (ti->size == 4) {
@@ -1086,13 +1069,8 @@ static int flecs_ir_const_end(
         } else {
             ecs_os_memcpy(ptr, reg->value.ptr, ti->size);
         }
-    } else if (flecs_ir_value_to(vm, reg, type, ptr)) {
-        flecs_ir_expr_error(vm, node->expr, "failed to write to output");
-        if (ti->hooks.dtor) {
-            flecs_type_info_dtor(ptr, 1, ti);
-        }
-
-        return -1;
+    } else {
+        flecs_ir_value_to(vm, reg, type, ptr);
     }
 
     frame->state = 0;
@@ -1225,21 +1203,10 @@ static int flecs_ir_emit_event(
     }
 
     ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
-    if (reg->value.type == node->eval_type) {
-        flecs_script_event_emit(v->world, node->event, node->eval_type,
-            reg->value.ptr);
-        return 0;
-    }
-
-    const ecs_type_info_t *ti = ecs_get_type_info(v->world, node->eval_type);
-    void *tmp = ecs_ptr_new_w_type_info(v->world, ti);
-    int result = flecs_ir_value_to(vm, reg, node->eval_type, tmp);
-    if (!result) {
-        flecs_script_event_emit(v->world, node->event, node->eval_type, tmp);
-    }
-
-    ecs_ptr_free_w_type_info(v->world, ti, tmp);
-    return result;
+    ecs_assert(reg->value.type == node->eval_type, ECS_INTERNAL_ERROR, NULL);
+    flecs_script_event_emit(v->world, node->event, node->eval_type,
+        reg->value.ptr);
+    return 0;
 #else
     flecs_ir_error(vm, op->node, "emit requires FLECS_SCRIPT_ASYNC");
     return -1;
@@ -1590,6 +1557,11 @@ static int flecs_ir_match_cmp(
 {
     const ecs_expr_match_t *node = op->node;
     ecs_script_ir_reg_t *value = flecs_ir_reg(vm, op->a);
+    if (op->b == -1) {
+        vm->cond = *(bool*)value->value.ptr;
+        return 0;
+    }
+
     ecs_script_ir_reg_t *compare = flecs_ir_reg(vm, op->b);
     bool result = false;
     ecs_value_t out = { .type = ecs_id(ecs_bool_t), .ptr = &result };

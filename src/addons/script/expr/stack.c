@@ -8,59 +8,18 @@
 #ifdef FLECS_SCRIPT
 #include "../script.h"
 
-static void flecs_expr_value_free(
-    ecs_expr_value_t *v)
-{
-    const ecs_type_info_t *ti = v->type_info;
-
-    if (!v->owned || !v->value.ptr) {
-        return; /* Runtime doesn't own value, don't destruct */
-    }
-
-    if (ti) {
-        if (ti->hooks.dtor) {
-            flecs_type_info_dtor(v->value.ptr, 1, ti);
-        }
-
-        flecs_stack_free(v->value.ptr, ti->size);
-    }
-}
-
 void flecs_expr_stack_init(
     ecs_expr_stack_t *stack)
 {
-    stack->frame = 0;
+    stack->sp = 0;
     flecs_stack_init(&stack->stack);
 }
 
 void flecs_expr_stack_fini(
     ecs_expr_stack_t *stack)
 {
-    ecs_assert(stack->frame == 0, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(stack->sp == 0, ECS_INTERNAL_ERROR, NULL);
     flecs_stack_fini(&stack->stack);
-}
-
-/* Nodes that replace the result pointer with storage the runtime does not own.
- * Allocating and constructing a buffer for these results is wasted work, and
- * because the pointer is replaced the buffer is never reachable again: for a
- * large component that is a stack allocation plus a constructor over the whole
- * component per evaluation, and an allocation that is never freed. A node in
- * this list that does need storage on some path must obtain it with
- * flecs_expr_stack_storage. */
-static bool flecs_expr_node_borrows_result(
-    const ecs_expr_node_t *node)
-{
-    switch(node->kind) {
-    case EcsExprValue:
-    case EcsExprVariable:
-    case EcsExprGlobalVariable:
-    case EcsExprMember:
-    case EcsExprElement:
-    case EcsExprComponent:
-        return true;
-    default:
-        return false;
-    }
 }
 
 ecs_expr_value_t* flecs_expr_stack_result(
@@ -70,81 +29,81 @@ ecs_expr_value_t* flecs_expr_stack_result(
     ecs_assert(node != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(node->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_assert(stack->frame > 0, ECS_INTERNAL_ERROR, NULL);
-    if (stack->frame > FLECS_EXPR_STACK_MAX || 
-        stack->frames[stack->frame - 1].sp >= FLECS_EXPR_STACK_MAX)
-    {
+    if (stack->sp >= FLECS_EXPR_STACK_MAX) {
         ecs_err("expression is too large to evaluate");
         return NULL;
     }
 
-    int32_t sp = stack->frames[stack->frame - 1].sp ++;
-    ecs_expr_value_t *v = &stack->values[sp];
+    ecs_expr_value_t *v = &stack->values[stack->sp ++];
     *v = (ecs_expr_value_t){
         .type_info = node->type_info,
         .value.type = node->type
     };
-    if (!flecs_expr_node_borrows_result(node)) {
+    if (node->kind != EcsExprComponent) {
         flecs_expr_stack_storage(stack, v);
     }
 
     return v;
 }
 
+static FLECS_SCRIPT_NOINLINE void flecs_expr_stack_alloc(
+    ecs_expr_stack_t *stack,
+    ecs_expr_value_t *v,
+    ecs_expr_stack_storage_t *storage)
+{
+    const ecs_type_info_t *ti = v->type_info;
+    ecs_stack_page_t *page = stack->stack.tail_page;
+    storage->cursor.page = page;
+    storage->cursor.sp = page ? page->sp : 0;
+    v->value.ptr = flecs_stack_alloc(&stack->stack, ti->size, ti->alignment);
+    flecs_type_info_ctor(v->value.ptr, 1, ti);
+}
+
+static FLECS_SCRIPT_NOINLINE void flecs_expr_stack_free(
+    ecs_expr_stack_t *stack,
+    ecs_expr_value_t *v,
+    const ecs_expr_stack_storage_t *storage)
+{
+    flecs_type_info_dtor(v->value.ptr, 1, v->type_info);
+    flecs_stack_free(v->value.ptr, v->type_info->size);
+
+    ecs_stack_page_t *page = storage->cursor.page;
+    stack->stack.tail_page = page ? page : stack->stack.first;
+    if (stack->stack.tail_page) {
+        stack->stack.tail_page->sp = flecs_ito(int16_t, storage->cursor.sp);
+    }
+}
+
 void flecs_expr_stack_storage(
     ecs_expr_stack_t *stack,
     ecs_expr_value_t *v)
 {
-    if (v->value.ptr) {
-        return; /* Value already has storage */
-    }
-
-    ecs_assert(v->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-    v->value.ptr = flecs_stack_alloc(
-        &stack->stack, v->type_info->size, v->type_info->alignment);
+    ecs_type_info_t *ti = ECS_CONST_CAST(ecs_type_info_t*, v->type_info);
+    ecs_expr_stack_storage_t *storage = &stack->storage[v - stack->values];
     v->owned = true;
-    flecs_type_info_ctor(v->value.ptr, 1, v->type_info);
-}
-
-void flecs_expr_stack_push(
-    ecs_expr_stack_t *stack)
-{
-    int32_t frame = stack->frame ++;
-    if (frame >= FLECS_EXPR_STACK_MAX) {
+    if (ti->hooks.ctor != flecs_default_ctor || ti->hooks.dtor ||
+        ti->size > ECS_SIZEOF(storage->value) ||
+        ti->alignment > ECS_ALIGNOF(ecs_expr_small_value_t))
+    {
+        flecs_expr_stack_alloc(stack, v, storage);
         return;
     }
-    ecs_stack_page_t *page = stack->stack.tail_page;
-    stack->frames[frame].page = page;
-    stack->frames[frame].page_sp = page ? page->sp : 0;
-    if (frame) {
-        stack->frames[frame].sp = stack->frames[frame - 1].sp;
-    } else {
-        stack->frames[frame].sp = 0;
-    }
+
+    ti->hooks.flags |= ECS_TYPE_HOOK_IN_USE;
+    ecs_os_zeromem(&storage->value);
+    v->value.ptr = &storage->value;
 }
 
 void flecs_expr_stack_pop(
-    ecs_expr_stack_t *stack)
+    ecs_expr_stack_t *stack,
+    int32_t sp)
 {
-    int32_t frame = -- stack->frame;
-    ecs_assert(frame >= 0, ECS_INTERNAL_ERROR, NULL);
-    if (frame >= FLECS_EXPR_STACK_MAX) {
-        return;
-    }
-    int32_t sp, start = 0, end = stack->frames[frame].sp;
-    if (frame) {
-        start = stack->frames[frame - 1].sp;
-    }
-
-    for (sp = end - 1; sp >= start; sp --) {
-        flecs_expr_value_free(&stack->values[sp]);
-    }
-
-    ecs_stack_page_t *page = stack->frames[frame].page;
-    stack->stack.tail_page = page ? page : stack->stack.first;
-    if (stack->stack.tail_page) {
-        stack->stack.tail_page->sp = flecs_ito(
-            int16_t, stack->frames[frame].page_sp);
+    while (stack->sp > sp) {
+        int32_t i = -- stack->sp;
+        ecs_expr_value_t *v = &stack->values[i];
+        if (v->owned && v->value.ptr != &stack->storage[i].value) {
+            flecs_expr_stack_free(stack, v, &stack->storage[i]);
+        }
     }
 }
 

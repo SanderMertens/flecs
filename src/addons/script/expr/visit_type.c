@@ -1790,6 +1790,7 @@ static int flecs_expr_binary_visit_type(
     int32_t vector_elem_count = 0;
 
     node->concat = EcsExprConcatNone;
+    node->number_op = NULL;
 
     if (cur) {
         /* Provides a hint to the type visitor. The lvalue type will be used to
@@ -1879,6 +1880,14 @@ static int flecs_expr_binary_visit_type(
     }
 
     node->node.type = result_type;
+
+    if (!node->vector_count && node->operator != EcsTokDiv &&
+        node->operator != EcsTokMod &&
+        flecs_expr_is_type_number(node->left->type) &&
+        (result_type == node->left->type || result_type == ecs_id(ecs_bool_t)))
+    {
+        node->number_op = flecs_value_binary_handler(node->left->type);
+    }
 
     return 0;
 error:

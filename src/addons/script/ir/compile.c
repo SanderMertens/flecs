@@ -365,7 +365,8 @@ static void flecs_irc_compile_match(
     int32_t i, count = ecs_vec_count(&node->elements);
     ecs_expr_match_element_t *elems = ecs_vec_first(&node->elements);
     for (i = 0; i < count; i ++) {
-        int32_t compare = flecs_irc_compile_tmp(c, elems[i].compare);
+        int32_t compare = flecs_irc_compile_tmp(
+            c, node->is_conditional ? NULL : elems[i].compare);
         int32_t cmp = flecs_irc_emit(c, EcsIrMatchCmp, value, compare, 0, node);
         if (!elems[i].expr) {
             ecs_vec_append_t(NULL, &pattern_jumps, int32_t)[0] =
@@ -415,15 +416,9 @@ static void flecs_irc_compile_binary(
     int32_t op = flecs_irc_emit(c, EcsIrBinary, dst, left, right, node);
     flecs_irc_op(c, op)->flags = place;
 
-    if (!node->vector_count && node->operator != EcsTokDiv &&
-        node->operator != EcsTokMod &&
-        flecs_expr_is_type_number(node->left->type) &&
-        (node->node.type == node->left->type ||
-        node->node.type == ecs_id(ecs_bool_t)))
-    {
+    if (node->number_op) {
         flecs_irc_op(c, op)->kind = EcsIrBinaryNumber;
-        flecs_irc_op(c, op)->imm.binary = flecs_value_binary_handler(
-            node->left->type);
+        flecs_irc_op(c, op)->imm.binary = node->number_op;
     }
 
     if (skip != -1) {
