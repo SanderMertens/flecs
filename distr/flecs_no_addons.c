@@ -4602,7 +4602,7 @@ bool flecs_defer_bulk_new(
         return false;
     }
 
-    ecs_entity_t *ids = ecs_os_malloc(count * ECS_SIZEOF(ecs_entity_t));
+    ecs_entity_t *ids = ecs_os_malloc_n(ecs_entity_t, ECS_MAX(count, 1));
     bool lifecycle = flecs_lifecycle_observers_exist(world, EcsOnAdd);
     int32_t i;
     for (i = 0; i < count; i ++) {
