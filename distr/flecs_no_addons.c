@@ -11681,7 +11681,7 @@ bool ecs_page_next(
             if (it->count) {
                 goto yield;
             } else {
-                goto depleted;
+                continue;
             }
         }
 
