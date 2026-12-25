@@ -228,13 +228,7 @@ inline flecs::entity entity_view::lookup(const char *path, bool search_path) con
 }
 
 inline flecs::entity entity_view::clone(bool copy_value, flecs::entity_t dst_id) const {
-    if (!dst_id) {
-        dst_id = ecs_new(world_);
-    }
-
-    flecs::entity dst = flecs::entity(world_, dst_id);
-    ecs_clone(world_, dst_id, id_, copy_value);
-    return dst;
+    return flecs::entity(world_, ecs_clone(world_, dst_id, id_, copy_value));
 }
 
 // Entity mixin implementation

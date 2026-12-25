@@ -1517,8 +1517,8 @@ ecs_entity_t ecs_clone(
 
     if (!dst) {
         bool direct = dst_table->type.count && !(flags & (EcsTableHasOnAdd|
-            EcsTableHasSparse|EcsTableIsComplex|EcsTableHasIsA|
-            EcsTableHasChildOf|EcsTableIsDisabled));
+            EcsTableHasSparse|EcsTableHasAddHooks|EcsTableHasToggle|
+            EcsTableHasIsA|EcsTableHasChildOf|EcsTableIsDisabled));
         dst = direct
             ? flecs_new_entity(world, dst_table, &diff) : ecs_new(world);
     }
