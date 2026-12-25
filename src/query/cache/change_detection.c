@@ -548,7 +548,7 @@ void flecs_query_mark_fixed_fields_dirty(
 
         const ecs_table_record_t *tr = flecs_query_get_tr(
             world, it->ids[i], table);
-        if (!tr) {
+        if (!tr || (tr->column == -1)) {
             continue;
         }
 
