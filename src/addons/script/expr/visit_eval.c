@@ -942,7 +942,6 @@ static void* flecs_expr_iterate_append(
 }
 
 static int flecs_expr_iterate_step(
-    ecs_script_eval_ctx_t *ctx,
     ecs_expr_iterate_t *node,
     ecs_expr_value_t *val,
     void *elem,
@@ -953,7 +952,6 @@ static int flecs_expr_iterate_step(
     bool *has_value)
 {
     const ecs_type_info_t *result_ti = node->node.type_info;
-    ecs_value_t acc = { .type = node->node.type, .ptr = result };
 
     switch(node->kind) {
     case EcsExprIterateMap:
@@ -973,19 +971,13 @@ static int flecs_expr_iterate_step(
         }
         return 0;
     case EcsExprIterateSum:
-        return flecs_value_binary(ctx->script, &node->node, &acc,
-            &val->value, &acc, EcsTokAdd);
+        return node->op(result, val->value.ptr, result, EcsTokAdd);
     case EcsExprIterateMin:
     case EcsExprIterateMax: {
         bool replace = !*has_value;
         if (!replace) {
-            ecs_value_t cmp = { .type = ecs_id(ecs_bool_t), .ptr = &replace };
-            if (flecs_value_binary(ctx->script, &node->node, &val->value,
-                &acc, &cmp, node->kind == EcsExprIterateMin
-                    ? EcsTokLt : EcsTokGt))
-            {
-                return -1;
-            }
+            node->op(val->value.ptr, result, &replace,
+                node->kind == EcsExprIterateMin ? EcsTokLt : EcsTokGt);
         }
 
         if (replace) {
@@ -1325,8 +1317,6 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
             elem = ECS_ELEM(elems, elem_ti->size, index);
         }
 
-        flecs_expr_stack_push(ctx->stack);
-
         ecs_expr_value_t elem_val = {
             .value = { .type = node->elem_type, .ptr = elem },
             .type_info = elem_ti,
@@ -1336,6 +1326,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
         ecs_expr_value_t lambda_val = {0};
         ecs_expr_value_t *val = &elem_val;
         if (lambda) {
+            flecs_expr_stack_push(ctx->stack);
             params[node->elem_var].value.ptr = elem;
             val = flecs_expr_eval_result(
                 ctx, lambda->body, &lambda_val);
@@ -1346,10 +1337,12 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
                 val->value.ptr, 1);
         }
 
-        r = val ? flecs_expr_iterate_step(ctx, node, val, elem, elem_ti,
+        r = val ? flecs_expr_iterate_step(node, val, elem, elem_ti,
             key, result, to_map, &has_value) : -1;
 
-        flecs_expr_stack_pop(ctx->stack);
+        if (lambda) {
+            flecs_expr_stack_pop(ctx->stack);
+        }
 
         if (r) {
             break;

@@ -303,6 +303,7 @@ typedef struct ecs_expr_iterate_t {
     ecs_entity_t key_type;
     ecs_entity_t elem_type;
     const ecs_type_info_t *elem_ti;
+    flecs_value_binary_t op;
     int32_t array_count;
     int32_t sp;
     int8_t acc_var;

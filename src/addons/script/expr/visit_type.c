@@ -2976,6 +2976,7 @@ static int flecs_expr_iterate_visit_type(
     case EcsExprIterateMin:
     case EcsExprIterateMax:
         result_type = value_type;
+        node->op = flecs_value_binary_handler(value_type);
         break;
     case EcsExprIterateAny:
     case EcsExprIterateAll:
