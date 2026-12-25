@@ -26519,13 +26519,8 @@ static int flecs_query_finalize_terms(
         cacheable_terms += no_source_terms;
     }
 
-    /* Exclude queries with order_by from setting the IsCacheable flag. This 
-     * allows the routine that evaluates entirely cached queries to use more
-     * optimized logic as it doesn't have to deal with order_by edge cases */
     ECS_BIT_COND(q->flags, EcsQueryIsCacheable, 
-        cacheable && (cacheable_terms == term_count) &&
-            !desc->order_by_callback &&
-            !has_childof);
+        cacheable && (cacheable_terms == term_count) && !has_childof);
 
     ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter,
         has_childof || has_cached_dont_fragment);

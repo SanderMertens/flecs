@@ -36276,7 +36276,9 @@ static int flecs_query_set_caching_policy(
 #ifdef FLECS_CACHED_QUERIES
     /* Entire query must be cached */
     if (desc->cache_kind == EcsQueryCacheAll) {
-        if (impl->pub.flags & EcsQueryIsCacheable) {
+        if ((impl->pub.flags & EcsQueryIsCacheable) &&
+            !desc->order_by_callback)
+        {
             impl->pub.cache_kind = EcsQueryCacheAll;
             return 0;
         } else {
@@ -36771,7 +36773,6 @@ bool flecs_query_count_trivial_cache(
 
     if (!cache || !(q->flags & EcsQueryIsCacheable) ||
         (q->flags & (EcsQueryCacheWithFilter|EcsQueryHasChangeDetection)) ||
-        cache->order_by_callback ||
         !(cache->query->flags & EcsQueryTrivialCache))
     {
         return false;
@@ -39199,13 +39200,8 @@ static int flecs_query_finalize_terms(
         cacheable_terms += no_source_terms;
     }
 
-    /* Exclude queries with order_by from setting the IsCacheable flag. This 
-     * allows the routine that evaluates entirely cached queries to use more
-     * optimized logic as it doesn't have to deal with order_by edge cases */
     ECS_BIT_COND(q->flags, EcsQueryIsCacheable, 
-        cacheable && (cacheable_terms == term_count) &&
-            !desc->order_by_callback &&
-            !has_childof);
+        cacheable && (cacheable_terms == term_count) && !has_childof);
 
     ECS_BIT_COND(q->flags, EcsQueryCacheWithFilter,
         has_childof || has_cached_dont_fragment);
@@ -81400,7 +81396,7 @@ static int flecs_query_cache_order_by(
             
             /* Only And terms are supported */
             if (term->id == order_by && term->oper == EcsAnd &&
-                !(term->flags_ & EcsTermIsOr))
+                !(term->flags_ & EcsTermIsOr) && !ecs_term_match_0(term))
             {
                 order_by_term = i;
                 break;
@@ -88766,6 +88762,28 @@ static void flecs_query_iter_run_ctx_init(
     ctx->qit = qit;
 }
 
+#ifdef FLECS_CACHED_QUERIES
+static void flecs_query_iter_set_cached_mode(
+    ecs_iter_t *it,
+    const ecs_query_impl_t *query,
+    ecs_flags32_t mode)
+{
+    ecs_query_cache_t *cache = query->cache;
+    if ((cache->query->flags & EcsQueryTrivialCache) &&
+        !(query->pub.flags & EcsQueryHasChangeDetection))
+    {
+        it->flags |= mode|EcsIterTrivialCached|EcsIterTrivialChangeDetection;
+        it->ids = cache->query->ids;
+        it->sources = cache->sources;
+        it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
+    } else if (mode == EcsIterTrivialSearch && cache->order_by_callback) {
+        it->flags |= EcsIterCached;
+    } else {
+        it->flags |= mode|EcsIterCached;
+    }
+}
+#endif
+
 #ifdef FLECS_QUERY_PLANS
 
 void flecs_query_iter_constrain(
@@ -88811,9 +88829,6 @@ void flecs_query_iter_constrain(
      * improved performance. */
     ecs_flags32_t flags = q->flags;
     ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-#ifdef FLECS_CACHED_QUERIES
-    ecs_query_cache_t *cache = query->cache;
-#endif
 
     ecs_flags32_t trivial = EcsIterTrivialSearch;
     if (it_written) {
@@ -88844,18 +88859,7 @@ void flecs_query_iter_constrain(
 #ifdef FLECS_CACHED_QUERIES
     } else if (flags & EcsQueryIsCacheable) {
         if (!query->ops) {
-            if (!cache->order_by_callback &&
-                (cache->query->flags & EcsQueryTrivialCache &&
-                !(query->pub.flags & EcsQueryHasChangeDetection)))
-            {
-                it->flags |= trivial|EcsIterTrivialCached|
-                    EcsIterTrivialChangeDetection;
-                it->ids = cache->query->ids;
-                it->sources = cache->sources;
-                it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
-            } else {
-                it->flags |= trivial|EcsIterCached;
-            }
+            flecs_query_iter_set_cached_mode(it, query, trivial);
         }
     } else if (query->tree_cache_op != -1) {
         int32_t i, op_count = query->op_count;
@@ -88886,27 +88890,10 @@ void flecs_query_iter_constrain(
         EcsIterTrivialSearch|EcsIterTrivialSparse);
 
 #ifdef FLECS_CACHED_QUERIES
-    ecs_query_cache_t *cache = query->cache;
-    if (cache) {
+    if (query->cache) {
         ecs_assert(flags & EcsQueryIsCacheable, ECS_INTERNAL_ERROR, NULL);
-
-        if (!cache->order_by_callback &&
-            (cache->query->flags & EcsQueryTrivialCache) &&
-            !(q->flags & EcsQueryHasChangeDetection))
-        {
-            it->flags |= (constrained ? EcsIterTrivialTest :
-                EcsIterTrivialSearch)|EcsIterTrivialCached|
-                EcsIterTrivialChangeDetection;
-            it->ids = cache->query->ids;
-            it->sources = cache->sources;
-            it->set_fields = (ecs_termset_t)(
-                (1llu << it->field_count) - 1);
-        } else {
-            it->flags |= constrained ? EcsIterTrivialTest :
-                EcsIterTrivialSearch;
-            it->flags |= EcsIterCached;
-        }
-
+        flecs_query_iter_set_cached_mode(it, query,
+            constrained ? EcsIterTrivialTest : EcsIterTrivialSearch);
         return;
     }
 #endif
@@ -89239,6 +89226,13 @@ bool ecs_query_next(
             if (flecs_query_is_cache_test(&ctx, redo)) {
                 goto yield;
             }
+        } else if (flecs_query_is_cache_search(&ctx, redo)) {
+            const ecs_query_cache_match_t *qm = qit->elem;
+            it->table = qm->base.table;
+            it->offset = qm->_offset;
+            it->count = qm->_count ? qm->_count : ecs_table_count(it->table);
+            it->entities = &ecs_table_entities(it->table)[it->offset];
+            goto yield;
         }
 #ifdef FLECS_QUERY_PLANS
     } else if (it->flags & EcsIterTreeCached) {
