@@ -52317,7 +52317,7 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrEmit,
     EcsIrConstEnd,
     EcsIrConstCached,
-    EcsIrExprBegin,
+    EcsIrConstBegin,
     EcsIrExprEnd,
     EcsIrLoadConst,
     EcsIrLoadVar,
@@ -52476,9 +52476,16 @@ typedef enum ecs_script_ir_frame_kind_t {
     EcsIrFrameIf,
     EcsIrFrameFor,
     EcsIrFrameTry,
-    EcsIrFrameWhile,
-    EcsIrFrameExpr
+    EcsIrFrameWhile
 } ecs_script_ir_frame_kind_t;
+
+typedef struct ecs_script_ir_temps_t {
+    const ecs_script_var_node_t *const_node;
+    int32_t scratch_top;
+    int32_t owned_count;
+    int32_t heap_count;
+    int32_t strbuf_count;
+} ecs_script_ir_temps_t;
 
 typedef struct ecs_script_ir_frame_t {
     int16_t kind;
@@ -52499,16 +52506,12 @@ typedef struct ecs_script_ir_frame_t {
         } if_;
         struct {
             flecs_script_for_state_t state;
+            ecs_script_ir_temps_t temps;
             int32_t vscratch_top;
             int32_t vheap_count;
         } for_;
         struct {
-            int32_t scratch_top;
-            int32_t owned_count;
-            int32_t heap_count;
-            int32_t strbuf_count;
-        } expr;
-        struct {
+            ecs_script_ir_temps_t temps;
             int32_t reg_base;
             int32_t entry;
             int32_t var_count;
@@ -52538,6 +52541,7 @@ typedef struct ecs_script_ir_vm_t {
     int32_t reg_count;
     ecs_script_ir_arena_t scratch;
     ecs_script_ir_arena_t vscratch;
+    ecs_script_ir_temps_t temps;
     ecs_vec_t owned;
     ecs_script_ir_frame_t *frames[(ECS_SCRIPT_IR_MAX_FRAMES +
         ECS_SCRIPT_IR_FRAME_CHUNK_SIZE - 1) / ECS_SCRIPT_IR_FRAME_CHUNK_SIZE];
@@ -120463,25 +120467,6 @@ static bool flecs_irc_type_matches(
     return false;
 }
 
-static int32_t flecs_irc_expr_begin(
-    ecs_script_ir_compiler_t *c,
-    const void *node)
-{
-    return flecs_irc_emit(c, EcsIrExprBegin, c->reg_count, 0, 0, node);
-}
-
-static void flecs_irc_expr_end(
-    ecs_script_ir_compiler_t *c,
-    int32_t begin,
-    bool emit)
-{
-    ecs_script_ir_op_t *op = flecs_irc_op(c, begin);
-    op->b = c->reg_count - op->a;
-    if (emit) {
-        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, NULL);
-    }
-}
-
 static void flecs_irc_compile_body(
     ecs_script_ir_compiler_t *c,
     ecs_script_scope_t *scope,
@@ -120501,14 +120486,14 @@ static void flecs_irc_compile_id_op(
     int32_t component_slot,
     ecs_script_ir_op_kind_t kind)
 {
-    bool expr = flecs_irc_id_needs_expr(id);
-    int32_t begin = expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t index = flecs_irc_id(c, id, false, component_slot);
     int32_t op = flecs_irc_emit(c, kind, index, 0, 0, node);
-    if (expr) {
-        bool scope = kind == EcsIrPairScopeEnter;
-        flecs_irc_expr_end(c, begin, !scope);
-        flecs_irc_op(c, op)->flags = scope ? EcsIrEndsExpr : 0;
+    if (flecs_irc_id_needs_expr(id)) {
+        if (kind == EcsIrPairScopeEnter) {
+            flecs_irc_op(c, op)->flags = EcsIrEndsExpr;
+        } else {
+            flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
+        }
     }
 }
 
@@ -120526,8 +120511,6 @@ static void flecs_irc_compile_component(
     ecs_script_component_t *node,
     bool with)
 {
-    bool expr = node->expr || flecs_irc_id_needs_expr(&node->id);
-    int32_t begin = expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t id = flecs_irc_id(c, &node->id, true, node->component_slot);
     const ecs_script_ir_id_t *desc = ecs_vec_get_t(
         &c->ir->ids, ecs_script_ir_id_t, id);
@@ -120571,8 +120554,8 @@ static void flecs_irc_compile_component(
         flecs_irc_op(c, visitor)->b = flecs_irc_pc(c);
     }
 
-    if (expr) {
-        flecs_irc_expr_end(c, begin, true);
+    if (node->expr || flecs_irc_id_needs_expr(&node->id)) {
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
     }
 }
 
@@ -120580,14 +120563,13 @@ static void flecs_irc_compile_const(
     ecs_script_ir_compiler_t *c,
     ecs_script_var_node_t *node)
 {
-    int32_t begin = flecs_irc_expr_begin(c, node);
+    flecs_irc_emit(c, EcsIrConstBegin, 0, 0, 0, node);
     int32_t value = flecs_irc_compile_tmp(c, node->expr);
     int32_t op = flecs_irc_emit(c, EcsIrConstEnd, value,
         node->computed - 1, 0, node);
     flecs_irc_op(c, op)->imm.ptr = node->eval_type
         ? ECS_CONST_CAST(void*, ecs_get_type_info(c->world, node->eval_type))
         : NULL;
-    flecs_irc_expr_end(c, begin, true);
 }
 
 static void flecs_irc_compile_await(
@@ -120613,13 +120595,16 @@ static void flecs_irc_compile_await(
         flecs_irc_op(c, op)->flags = flags;
     } else {
         ecs_expr_function_t *call = (ecs_expr_function_t*)expr;
-        int32_t begin = flecs_irc_expr_begin(c, stmt);
+        if (flags) {
+            flecs_irc_emit(c, EcsIrConstBegin, 0, 0, 0, stmt);
+        }
+
         int32_t count, first = flecs_irc_compile_args(c, call, &count);
         int32_t launch = flecs_irc_emit(
             c, EcsIrAwaitLaunch, first, count, 0, stmt);
         flecs_irc_op(c, launch)->flags = flags;
         flecs_irc_op(c, launch)->imm.ptr = call;
-        flecs_irc_expr_end(c, begin, true);
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, stmt);
     }
 
     flecs_irc_op(c, check)->b = flecs_irc_pc(c);
@@ -120631,11 +120616,9 @@ static void flecs_irc_compile_entity(
     ecs_script_ir_compiler_t *c,
     ecs_script_entity_t *node)
 {
-    int32_t begin = node->name_expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t name = flecs_irc_compile_tmp(c, node->name_expr);
     int32_t op = flecs_irc_emit(c, EcsIrEntityEnter, name, 0, 0, node);
     if (name != -1) {
-        flecs_irc_expr_end(c, begin, false);
         flecs_irc_op(c, op)->flags = EcsIrEndsExpr;
     }
 
@@ -120687,10 +120670,8 @@ static void flecs_irc_compile_if(
     ecs_script_if_t *node)
 {
     int32_t cached = flecs_irc_emit(c, EcsIrIfCached, 0, 0, 0, node);
-    int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t cond = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrToBool, cond, 0, 0, node);
-    flecs_irc_expr_end(c, begin, true);
 
     int32_t enter = flecs_irc_emit(c, EcsIrIfEnter, 0, 0, 0, node);
     flecs_irc_op(c, cached)->a = enter;
@@ -120719,14 +120700,12 @@ static void flecs_irc_compile_for(
     ecs_script_ir_compiler_t *c,
     ecs_script_for_t *node)
 {
-    int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t from = -1, to = -1;
     if (!node->query) {
         from = flecs_irc_compile_tmp(
             c, node->expr ? node->expr : node->from);
         to = flecs_irc_compile_tmp(c, node->expr ? NULL : node->to);
     }
-    flecs_irc_expr_end(c, begin, false);
 
     flecs_irc_emit(c, EcsIrForEnter, from, to, 0, node);
     int32_t next = flecs_irc_emit(c, EcsIrForNext, 0, 0, 0, node);
@@ -120737,7 +120716,6 @@ static void flecs_irc_compile_for(
     flecs_irc_op(c, next)->a = flecs_irc_pc(c);
     flecs_irc_patch_breaks(c, next);
     flecs_irc_emit(c, EcsIrLeave, EcsIrFrameFor, 0, 0, node);
-    flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
 }
 
 static void flecs_irc_compile_try(
@@ -120782,10 +120760,8 @@ static void flecs_irc_compile_while(
     flecs_irc_emit(c, EcsIrWhileEnter, 0, 0, 0, node);
     int32_t cond_pc = flecs_irc_pc(c);
 
-    int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t cond = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrToBool, cond, 0, 0, node);
-    flecs_irc_expr_end(c, begin, true);
 
     int32_t next = flecs_irc_emit(c, EcsIrWhileNext, 0, 0, 0, node);
 
@@ -120803,7 +120779,6 @@ static void flecs_irc_compile_assign(
     ecs_script_ir_compiler_t *c,
     ecs_script_assign_t *node)
 {
-    int32_t begin = flecs_irc_expr_begin(c, node);
     if (node->entity) {
         node->entity_reg = flecs_irc_compile_tmp(c, node->entity);
     }
@@ -120819,7 +120794,6 @@ static void flecs_irc_compile_assign(
 
     int32_t value = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrAssign, value, 0, 0, node);
-    flecs_irc_expr_end(c, begin, true);
 }
 
 static void flecs_irc_compile_stmt(
@@ -120962,29 +120936,25 @@ static void flecs_irc_compile_stmt(
         break;
     case EcsAstEmit: {
         ecs_script_emit_t *n = (ecs_script_emit_t*)node;
-        int32_t begin = flecs_irc_expr_begin(c, node);
         int32_t value = n->has_payload
             ? flecs_irc_compile_tmp(c, n->expr) : -1;
         flecs_irc_emit(c, EcsIrEmit, value, 0, 0, node);
-        flecs_irc_expr_end(c, begin, true);
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
         break;
     }
     case EcsAstCall: {
         ecs_expr_node_t *expr = ((ecs_script_call_t*)node)->expr;
-        int32_t begin = flecs_irc_expr_begin(c, node);
         if (expr->type) {
             flecs_irc_compile_tmp(c, expr);
         } else {
             flecs_irc_compile_call(c, (ecs_expr_function_t*)expr, -1, false);
         }
-        flecs_irc_expr_end(c, begin, true);
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
         break;
     }
     case EcsAstReturn: {
-        int32_t begin = flecs_irc_expr_begin(c, node);
         int32_t value = flecs_irc_compile_tmp(
             c, ((ecs_script_return_t*)node)->expr);
-        flecs_irc_expr_end(c, begin, false);
         flecs_irc_emit(c, EcsIrReturn, value, 0, 0, node);
         break;
     }
@@ -121026,12 +120996,17 @@ static void flecs_irc_compile_scope(
     ecs_script_scope_t *scope,
     uint16_t flags)
 {
-    int32_t enter = flecs_irc_emit(c, EcsIrScopeEnter, scope->scope_slot,
-        flecs_irc_scope_var_count(scope), ecs_vec_count(&scope->components),
-        scope);
-    flecs_irc_op(c, enter)->flags = flags;
-
     ecs_script_scope_t *prev = c->scope;
+    int32_t var_count = flecs_irc_scope_var_count(scope);
+    int32_t id_count = ecs_vec_count(&scope->components);
+    bool frame = !prev || prev->scope_slot != scope->scope_slot || flags ||
+        var_count || id_count;
+    if (frame) {
+        int32_t enter = flecs_irc_emit(c, EcsIrScopeEnter, scope->scope_slot,
+            var_count, id_count, scope);
+        flecs_irc_op(c, enter)->flags = flags;
+    }
+
     c->scope = scope;
 
     int32_t i, count = ecs_vec_count(&scope->stmts);
@@ -121066,7 +121041,9 @@ static void flecs_irc_compile_scope(
     }
 
     c->scope = prev;
-    flecs_irc_emit(c, EcsIrLeave, EcsIrFrameScope, 0, 0, scope);
+    if (frame) {
+        flecs_irc_emit(c, EcsIrLeave, EcsIrFrameScope, 0, 0, scope);
+    }
 }
 
 static void flecs_irc_compile_function(
@@ -121240,7 +121217,7 @@ static const struct {
     [EcsIrEmit] = {"Emit", {"value"}},
     [EcsIrConstEnd] = {"ConstEnd", {"value"}},
     [EcsIrConstCached] = {"ConstCached", {"slot", "else"}},
-    [EcsIrExprBegin] = {"ExprBegin", {"first", "count"}},
+    [EcsIrConstBegin] = {"ConstBegin", {NULL}},
     [EcsIrExprEnd] = {"ExprEnd", {NULL}},
     [EcsIrLoadConst] = {"LoadConst", {"dst"}},
     [EcsIrLoadVar] = {"LoadVar", {"dst", "slot"}},
@@ -121717,15 +121694,28 @@ static ecs_script_ir_frame_t* flecs_ir_frame_top(
     return flecs_ir_frame_at(vm, vm->frame_count - 1);
 }
 
-static void flecs_ir_expr_release(
+static void flecs_ir_temps_push(
     ecs_script_ir_vm_t *vm,
-    ecs_script_ir_frame_t *frame)
+    ecs_script_ir_temps_t *prev)
 {
+    *prev = vm->temps;
+    vm->temps = (ecs_script_ir_temps_t){
+        .scratch_top = vm->scratch.top,
+        .owned_count = vm->owned.count,
+        .heap_count = vm->scratch.heap.count,
+        .strbuf_count = vm->strbufs.count
+    };
+}
+
+static void flecs_ir_temps_release(
+    ecs_script_ir_vm_t *vm)
+{
+    ecs_script_ir_temps_t *temps = &vm->temps;
     int32_t owned_count = vm->owned.count;
-    if (owned_count > frame->u.expr.owned_count) {
+    if (owned_count > temps->owned_count) {
         flecs_ir_owned_t *owned = ecs_vec_first(&vm->owned);
         int32_t i;
-        for (i = owned_count - 1; i >= frame->u.expr.owned_count; i --) {
+        for (i = owned_count - 1; i >= temps->owned_count; i --) {
             ecs_script_ir_reg_t *reg = &vm->regs[owned[i].reg];
             if (reg->owned && reg->storage == owned[i].ptr) {
                 flecs_type_info_dtor(owned[i].ptr, 1, owned[i].ti);
@@ -121734,45 +121724,18 @@ static void flecs_ir_expr_release(
         }
 
         ecs_vec_set_count_t(NULL, &vm->owned, flecs_ir_owned_t,
-            frame->u.expr.owned_count);
+            temps->owned_count);
     }
 
-    flecs_ir_arena_restore(&vm->scratch,
-        frame->u.expr.scratch_top, frame->u.expr.heap_count);
+    flecs_ir_arena_restore(
+        &vm->scratch, temps->scratch_top, temps->heap_count);
 
-    int32_t strbuf_count = vm->strbufs.count;
-    if (strbuf_count > frame->u.expr.strbuf_count) {
-        while (strbuf_count > frame->u.expr.strbuf_count) {
-            ecs_strbuf_reset(ecs_vec_get_t(
-                &vm->strbufs, ecs_strbuf_t, strbuf_count - 1));
-            strbuf_count --;
-        }
-        ecs_vec_set_count_t(NULL, &vm->strbufs, ecs_strbuf_t, strbuf_count);
+    while (vm->strbufs.count > temps->strbuf_count) {
+        ecs_strbuf_reset(ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t));
+        ecs_vec_remove_last(&vm->strbufs);
     }
-}
 
-static void flecs_ir_expr_begin(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op,
-    int32_t pc)
-{
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_push(vm, EcsIrFrameExpr, pc);
-    frame->u.expr.scratch_top = vm->scratch.top;
-    frame->u.expr.owned_count = vm->owned.count;
-    frame->u.expr.heap_count = vm->scratch.heap.count;
-    frame->u.expr.strbuf_count = vm->strbufs.count;
-    if (op->node && ((const ecs_script_node_t*)op->node)->kind == EcsAstConst) {
-        frame->state = 1;
-    }
-}
-
-static void flecs_ir_expr_end(
-    ecs_script_ir_vm_t *vm)
-{
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-    ecs_assert(frame->kind == EcsIrFrameExpr, ECS_INTERNAL_ERROR, NULL);
-    flecs_ir_expr_release(vm, frame);
-    vm->frame_count --;
+    temps->const_node = NULL;
 }
 
 static void flecs_ir_vars_truncate(
@@ -121824,6 +121787,8 @@ static void flecs_ir_for_leave(
     vm->v.for_slot = state->for_slot;
     vm->v.force = state->force;
     flecs_script_for_fini(&vm->v, state);
+    vm->temps = frame->u.for_.temps;
+    flecs_ir_temps_release(vm);
 }
 
 static void flecs_ir_block_leave(
@@ -121839,6 +121804,9 @@ static void flecs_ir_block_leave(
 
         frame->u.block.vars = false;
     }
+
+    flecs_ir_temps_release(vm);
+    vm->temps = frame->u.block.temps;
 }
 
 static void flecs_ir_frame_leave(
@@ -121870,16 +121838,6 @@ static void flecs_ir_frame_leave(
         break;
     case EcsIrFrameBlock:
         flecs_ir_block_leave(vm, frame);
-        break;
-    case EcsIrFrameExpr:
-        if (frame->state == 1) {
-            const ecs_script_ir_op_t *op = &vm->ops[frame->pc];
-            const ecs_script_var_node_t *node = op->node;
-            flecs_ir_error(vm, node,
-                "failed to evaluate expression for const variable '%s'",
-                node->name);
-        }
-        flecs_ir_expr_release(vm, frame);
         break;
     }
 }
@@ -122423,7 +122381,7 @@ static int flecs_ir_const_end(
 {
     ecs_script_eval_visitor_t *v = &vm->v;
     const ecs_script_var_node_t *node = op->node;
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
+    vm->temps.const_node = NULL;
 
     ecs_entity_t type = node->eval_type;
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
@@ -122433,7 +122391,6 @@ static int flecs_ir_const_end(
     }
 
     if (!ti) {
-        frame->state = 0;
         flecs_ir_error(vm, node,
             "invalid type %s for variable '%s'",
             flecs_errstr(ecs_get_path(v->world, type)), node->name);
@@ -122447,7 +122404,6 @@ static int flecs_ir_const_end(
         ecs_script_computed_t *slot = ecs_vec_get_t(
             &v->state->computed, ecs_script_computed_t, op->b);
         flecs_script_computed_store(v, slot, op->b, ti, reg->value.ptr);
-        frame->state = 0;
         flecs_script_const_var_init(
             flecs_ir_var_declare(vm), ti, type, slot->value.ptr, false);
         return 0;
@@ -122468,7 +122424,6 @@ static int flecs_ir_const_end(
         flecs_ir_value_to(vm, reg, type, ptr);
     }
 
-    frame->state = 0;
     flecs_script_const_var_init(flecs_ir_var_declare(vm), ti, type, ptr, true);
     return 0;
 }
@@ -123036,6 +122991,7 @@ static bool flecs_ir_try_catch(
         return false;
     }
 
+    flecs_ir_temps_release(vm);
     const ecs_script_ir_op_t *op = &vm->ops[frame->pc];
     int32_t i = flecs_script_catch(&vm->v, &vm->async, op->node);
     if (i == -1) {
@@ -123052,6 +123008,12 @@ static bool flecs_ir_unwind(
     ecs_script_ir_vm_t *vm,
     int32_t base)
 {
+    if (vm->temps.const_node) {
+        flecs_ir_error(vm, vm->temps.const_node,
+            "failed to evaluate expression for const variable '%s'",
+            vm->temps.const_node->name);
+    }
+
     while (vm->frame_count > base) {
         ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
 #ifdef FLECS_SCRIPT_ASYNC
@@ -123117,6 +123079,7 @@ static int flecs_ir_run_nested(
     frame->u.block.reg_base = vm->reg_base;
     frame->u.block.entry = vm->entry;
     frame->u.block.vars = false;
+    flecs_ir_temps_push(vm, &frame->u.block.temps);
 
     vm->reg_base += current->reg_count;
     flecs_ir_regs_ensure(vm, vm->reg_base + entry->reg_count);
@@ -123185,8 +123148,6 @@ static flecs_script_run_status_t flecs_ir_exec(
                         break;
                     }
                 }
-
-                flecs_ir_expr_end(vm);
             }
 
             while (vm->frame_count > base + 1) {
@@ -123323,7 +123284,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             }
 #endif
             if (op->flags & EcsIrEndsExpr) {
-                flecs_ir_expr_end(vm);
+                flecs_ir_temps_release(vm);
             }
 
             if (!res) {
@@ -123369,7 +123330,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                 flecs_ir_name(vm, desc->first_reg),
                 flecs_ir_name(vm, desc->second_reg), &state);
             if (op->flags & EcsIrEndsExpr) {
-                flecs_ir_expr_end(vm);
+                flecs_ir_temps_release(vm);
             }
 
             if (!res) {
@@ -123409,6 +123370,8 @@ static flecs_script_run_status_t flecs_ir_exec(
             res = flecs_ir_for_enter(vm, op, &frame->u.for_.state);
             if (res) {
                 vm->frame_count --;
+            } else {
+                flecs_ir_temps_push(vm, &frame->u.for_.temps);
             }
 
             break;
@@ -123449,6 +123412,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrAssign:
             res = flecs_ir_assign(vm, op);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrEmit:
             res = flecs_ir_emit_event(vm, op);
@@ -123539,6 +123503,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrConstEnd:
             res = flecs_ir_const_end(vm, op);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrConstCached: {
             ecs_script_computed_t *slot = op->a < ecs_vec_count(&v->state->computed)
@@ -123555,11 +123520,11 @@ static flecs_script_run_status_t flecs_ir_exec(
                 slot->value.ptr, false);
             break;
         }
-        case EcsIrExprBegin:
-            flecs_ir_expr_begin(vm, op, pc);
+        case EcsIrConstBegin:
+            vm->temps.const_node = op->node;
             break;
         case EcsIrExprEnd:
-            flecs_ir_expr_end(vm);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrLoadConst: {
             const ecs_expr_node_t *node = op->node;
@@ -123778,6 +123743,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                     v, op->node, &reg->value, &vm->cond);
             }
 
+            flecs_ir_temps_release(vm);
             break;
         }
         case EcsIrOpKindLast:
@@ -123806,13 +123772,6 @@ static void flecs_ir_vm_reset(
 {
     vm->ir = ir;
     vm->ops = ir ? ecs_vec_first(&ir->ops) : NULL;
-    vm->pc = 0;
-    vm->entry = 0;
-    vm->reg_base = 0;
-    vm->scratch.top = 0;
-    vm->vscratch.top = 0;
-    vm->frame_count = 0;
-    vm->last_entity = 0;
     vm->result = NULL;
     vm->cond = false;
     vm->dirty = false;
@@ -123828,7 +123787,9 @@ static void flecs_ir_vm_setup(
 {
     vm->regs = NULL;
     vm->reg_count = 0;
+    vm->frame_count = 0;
     ecs_os_memset(vm->frames, 0, sizeof(vm->frames));
+    ecs_os_zeromem(&vm->temps);
     flecs_ir_arena_init(&vm->scratch);
     flecs_ir_arena_init(&vm->vscratch);
     ecs_vec_init_t(NULL, &vm->owned, flecs_ir_owned_t, 0);
@@ -123837,34 +123798,14 @@ static void flecs_ir_vm_setup(
     flecs_ir_vm_reset(vm, ir);
 }
 
-static void flecs_ir_vm_abandon(
-    ecs_script_ir_vm_t *vm)
-{
-    while (vm->frame_count) {
-        ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-        if (frame->kind == EcsIrFrameExpr) {
-            frame->state = 0;
-        }
-
-        flecs_ir_frame_leave(vm, frame);
-        vm->frame_count --;
-    }
-}
-
 static void flecs_ir_vm_clear(
     ecs_script_ir_vm_t *vm)
 {
-    flecs_ir_vm_abandon(vm);
-    int32_t i, count = vm->strbufs.count;
-    for (i = 0; i < count; i ++) {
-        ecs_strbuf_reset(ecs_vec_get_t(&vm->strbufs, ecs_strbuf_t, i));
+    while (vm->frame_count) {
+        flecs_ir_frame_leave(vm, flecs_ir_frame_top(vm));
+        vm->frame_count --;
     }
 
-    vm->strbufs.count = 0;
-    vm->pending_marks.count = 0;
-    flecs_ir_arena_restore(&vm->scratch, 0, 0);
-    flecs_ir_arena_restore(&vm->vscratch, 0, 0);
-    vm->owned.count = 0;
 #ifdef FLECS_SCRIPT_ASYNC
     flecs_script_async_fini(&vm->async);
 #endif
@@ -123962,6 +123903,7 @@ flecs_script_run_status_t flecs_script_ir_vm_run(
         frame->u.block.entry = 0;
         frame->u.block.vars = true;
         frame->u.block.var_count = -1;
+        flecs_ir_temps_push(vm, &frame->u.block.temps);
         if (vm->v.vars) {
             frame->u.block.var_count = vm->v.vars->vars.count;
         } else {
