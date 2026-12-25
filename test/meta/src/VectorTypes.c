@@ -213,8 +213,6 @@ void VectorTypes_remove_component_of_element_type(void) {
 }
 
 void VectorTypes_append_to_moved_vector(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
