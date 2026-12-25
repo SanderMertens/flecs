@@ -11492,8 +11492,6 @@ void Template_template_inherits_queried_component(void) {
 }
 
 void Template_ast_to_str_after_template_updated(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
