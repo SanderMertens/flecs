@@ -6801,8 +6801,6 @@ void Toggle_this_written_or_first_owned_after_second_inherited(void) {
 }
 
 void Toggle_this_up_or_owned_after_skipped_duplicate(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
