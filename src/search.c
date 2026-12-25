@@ -80,18 +80,12 @@ static bool flecs_component_inherits_from(
 
     ecs_record_t *r = flecs_entities_get_any(world, component);
     ecs_table_t *table = r ? r->table : NULL;
-    if (!table || !(table->flags & EcsTableHasIsA)) {
+    if (!table) {
         return false;
     }
 
-    const ecs_table_record_t *tr_isa = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
-    ecs_assert(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_id_t *ids = table->type.array;
-    int32_t i = tr_isa->index, end = i + tr_isa->count;
-    for (; i < end; i ++) {
-        ecs_entity_t b = ECS_PAIR_SECOND(ids[i]);
+    for (int32_t i = table->isa_index; flecs_table_is_isa(table, i); i ++) {
+        ecs_entity_t b = ECS_PAIR_SECOND(table->type.array[i]);
         if (b == (uint32_t)base) {
             return true;
         }

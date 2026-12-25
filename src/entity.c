@@ -2153,12 +2153,9 @@ static bool flecs_inherits_id(
         return false;
     }
 
-    const ecs_table_record_t *tr = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
-    const ecs_id_t *isa = &table->type.array[tr->index];
-    for (int32_t i = 0; i < tr->count; i ++) {
+    for (int32_t i = table->isa_index; flecs_table_is_isa(table, i); i ++) {
         const ecs_table_t *base = flecs_entities_get_any(
-            world, ECS_PAIR_SECOND(isa[i]))->table;
+            world, ECS_PAIR_SECOND(table->type.array[i]))->table;
         if (flecs_component_get_table(cr, base) ||
             flecs_inherits_id(world, base, component, cr))
         {
@@ -2336,21 +2333,12 @@ ecs_entity_t ecs_get_target(
         return 0;
     }
 
-    if (table->flags & EcsTableHasIsA) {
-        const ecs_table_record_t *tr_isa = flecs_component_get_table(
-            world->cr_isa_wildcard, table);
-        ecs_assert(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
-        ecs_id_t *ids = table->type.array;
-        int32_t i = tr_isa->index, end = (i + tr_isa->count);
-        for (; i < end; i ++) {
-            ecs_id_t isa_pair = ids[i];
-            ecs_entity_t base = ecs_pair_second(world, isa_pair);
-            ecs_assert(base != 0, ECS_INTERNAL_ERROR, NULL);
-            ecs_entity_t t = ecs_get_target(world, base, rel, index);
-            if (t) {
-                return t;
-            }
+    for (int32_t i = table->isa_index; flecs_table_is_isa(table, i); i ++) {
+        ecs_entity_t base = ecs_pair_second(world, table->type.array[i]);
+        ecs_assert(base != 0, ECS_INTERNAL_ERROR, NULL);
+        ecs_entity_t t = ecs_get_target(world, base, rel, index);
+        if (t) {
+            return t;
         }
     }
 

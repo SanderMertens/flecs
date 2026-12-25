@@ -572,19 +572,12 @@ void* flecs_get_base_component(
         return NULL;
     }
 
-    /* Table should always be in the table index for (IsA, *), otherwise the
-     * HasBase flag should not have been set */
-    const ecs_table_record_t *tr_isa = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
-    ecs_check(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_type_t type = table->type;
-    ecs_id_t *ids = type.array;
-    int32_t i = tr_isa->index, end = tr_isa->count + tr_isa->index;
+    const ecs_table_t *src = table;
+    int32_t i = src->isa_index;
     void *ptr = NULL;
 
     do {
-        ecs_entity_t base = ECS_PAIR_SECOND(ids[i ++]);
+        ecs_entity_t base = ECS_PAIR_SECOND(src->type.array[i ++]);
         ecs_record_t *r = flecs_entities_get_any(world, base);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
@@ -609,7 +602,7 @@ void* flecs_get_base_component(
                 return flecs_table_get_component(table, tr->column, row).ptr;
             }
         }
-    } while (!ptr && (i < end));
+    } while (!ptr && flecs_table_is_isa(src, i));
 
     return ptr;
 error:
