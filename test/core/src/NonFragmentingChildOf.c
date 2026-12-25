@@ -10037,3 +10037,34 @@ void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child
 
     ecs_fini(world);
 }
+
+static int on_remove_parent_invoked = 0;
+static ecs_entity_t on_remove_parent = 0;
+
+static void OnRemoveGetParent(ecs_iter_t *it) {
+    test_int(1, it->count);
+    on_remove_parent_invoked ++;
+    test_bool(true, ecs_is_alive(it->world, on_remove_parent));
+    test_uint(on_remove_parent, ecs_get_parent(it->world, it->entities[0]));
+}
+
+void NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .on_remove = OnRemoveGetParent
+    });
+
+    ecs_entity_t parent = ecs_new_w(world, EcsParent);
+    ecs_entity_t child = ecs_new_w_parent(world, parent, NULL);
+    ecs_set(world, child, Position, {10, 20});
+    on_remove_parent = parent;
+
+    ecs_fini(world);
+
+    test_int(1, on_remove_parent_invoked);
+}

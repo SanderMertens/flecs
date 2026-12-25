@@ -1260,7 +1260,8 @@
                 "delete_after_new_w_parent_in_on_remove",
                 "bulk_init_w_parent_value",
                 "clone_child_w_value",
-                "prefab_get_target_w_childof_child_before_parent_child"
+                "prefab_get_target_w_childof_child_before_parent_child",
+                "fini_child_of_entity_w_parent_component_wo_value"
             ]
         }, {
             "id": "Hierarchies",
