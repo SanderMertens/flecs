@@ -67,14 +67,16 @@ typedef struct ecs_script_query_slot_t {
 /* Stores reference to entity in same script */
 typedef struct ecs_script_symbol_slot_t {
     ecs_entity_t entity;
+    uint64_t table_id;
     int32_t scope_slot;
 } ecs_script_symbol_slot_t;
 
 /* Stores reference to component in same script */
 typedef struct ecs_script_component_slot_t {
     int32_t entity_slot;
-    ecs_id_t component;
     int32_t scope_slot;
+    ecs_id_t component;
+    uint64_t table_id;
 } ecs_script_component_slot_t;
 
 /* Stores value of const variable so it can be diffed in reactive update */

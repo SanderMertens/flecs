@@ -680,8 +680,11 @@ static int flecs_ir_component_alloc(
     const ecs_script_ir_id_t *desc = flecs_ir_id_desc(vm, op->a);
     const ecs_script_component_t *node = op->node;
 
-    ecs_id_t id;
-    if (flecs_ir_component_begin(vm, op, &id)) {
+    ecs_id_t id = desc->eval;
+    if ((desc->dynamic ||
+        !flecs_script_component_known(v, node->component_slot, id)) &&
+        flecs_ir_component_begin(vm, op, &id))
+    {
         return -1;
     }
 
@@ -767,11 +770,12 @@ static int flecs_ir_component_end(
         return flecs_script_eval_component_add(v, node, id);
     }
 
-    if (flecs_ir_id_get(vm, desc, node, &id)) {
-        return -1;
-    }
-
-    if (flecs_script_eval_owner_check(v, node, id)) {
+    id = desc->eval;
+    if ((desc->dynamic ||
+        !flecs_script_component_known(v, node->component_slot, id)) &&
+        (flecs_ir_id_get(vm, desc, node, &id) ||
+            flecs_script_eval_owner_check(v, node, id)))
+    {
         return -1;
     }
 
