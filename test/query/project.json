@@ -2148,7 +2148,8 @@
                 "auto_override_term_match_new_table",
                 "up_w_child_order_different_from_table",
                 "remove_inherited_component_while_iterating",
-                "remove_parent_component_while_iterating"
+                "remove_parent_component_while_iterating",
+                "up_childof_new_table_after_delete_wildcard_event_observer"
             ]
         }, {
             "id": "ChangeDetection",
