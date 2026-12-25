@@ -8674,8 +8674,6 @@ void DontFragment_this_written_not_wildcard_exclusive_after_remove_last_pair(voi
 }
 
 void DontFragment_this_written_or_w_dont_fragment_after_table_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
