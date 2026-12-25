@@ -54,10 +54,7 @@ ecs_entity_t flecs_script_template_type_interface(
     ecs_entity_t type,
     bool *is_vector)
 {
-    if (is_vector) {
-        *is_vector = false;
-    }
-
+    *is_vector = false;
     if (!type) {
         return 0;
     }
@@ -68,9 +65,7 @@ ecs_entity_t flecs_script_template_type_interface(
 
     const EcsVector *vt = ecs_get(world, type, EcsVector);
     if (vt && flecs_type_is_value(world, vt->type)) {
-        if (is_vector) {
-            *is_vector = true;
-        }
+        *is_vector = true;
         return vt->type;
     }
 
@@ -110,7 +105,7 @@ static const ecs_script_template_member_t* flecs_script_template_member(
     return NULL;
 }
 
-static const ecs_script_template_member_t* flecs_script_template_member_by_sp(
+const ecs_script_template_member_t* flecs_script_template_member_by_sp(
     const ecs_script_template_t *template,
     int32_t sp)
 {
@@ -1879,24 +1874,6 @@ const char* flecs_script_template_interface_error(
     }
 
     return flecs_errstr_5(flecs_script_template_expected_str(world, interface));
-}
-
-ecs_entity_t flecs_script_template_member_interface(
-    const ecs_script_template_t *template,
-    int32_t sp)
-{
-    const ecs_script_template_member_t *m =
-        flecs_script_template_member_by_sp(template, sp);
-    return m ? m->interface : 0;
-}
-
-bool flecs_script_template_member_is_vector(
-    const ecs_script_template_t *template,
-    int32_t sp)
-{
-    const ecs_script_template_member_t *m =
-        flecs_script_template_member_by_sp(template, sp);
-    return m && m->is_vector;
 }
 
 static int flecs_script_template_preprocess(
