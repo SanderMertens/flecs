@@ -701,8 +701,6 @@ void Id_validate_set_value_checked_component(void) {
 }
 
 void Id_pair_from_str_from_stage(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
