@@ -2180,6 +2180,7 @@ void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_chang
 void ChangeDetection_query_changed_after_table_clear_entities(void);
 void ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target(void);
 void ChangeDetection_write_to_sparse_component_of_fixed_source(void);
+void ChangeDetection_query_changed_after_create_tables_while_iterating(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -11829,6 +11830,10 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "write_to_sparse_component_of_fixed_source",
         ChangeDetection_write_to_sparse_component_of_fixed_source
+    },
+    {
+        "query_changed_after_create_tables_while_iterating",
+        ChangeDetection_query_changed_after_create_tables_while_iterating
     }
 };
 
@@ -16264,7 +16269,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        90,
+        91,
         ChangeDetection_testcases
     },
     {
