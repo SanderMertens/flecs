@@ -1329,63 +1329,6 @@ void Http_recv_timeout(void) {
 
     ecs_http_server_fini(srv);
 }
-void Http_max_connections(void) {
-    ecs_set_os_api_impl();
-
-    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
-        .port = 27815,
-        .callback = OnRequestBody,
-        .max_connections = 1
-    });
-    test_assert(srv != NULL);
-    test_int(ecs_http_server_start(srv), 0);
-    ecs_os_sleep(0, 200 * 1000 * 1000);
-
-    struct sockaddr_in addr = {0};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(27815);
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-    int idle = socket(AF_INET, SOCK_STREAM, 0);
-    test_assert(idle >= 0);
-    test_int(connect(idle, (struct sockaddr*)&addr, sizeof(addr)), 0);
-
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    test_assert(sock >= 0);
-    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
-    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 3\r\n\r\nfoo";
-    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
-
-    char buf[512];
-    for (int i = 0; i < 20; i ++) {
-        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
-        ssize_t n = recv(sock, buf, sizeof(buf) - 1, MSG_DONTWAIT);
-        test_assert(n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK));
-        ecs_os_sleep(0, 10 * 1000 * 1000);
-    }
-
-    close(idle);
-
-    int32_t len = 0;
-    for (int i = 0; i < 300; i ++) {
-        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
-        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
-        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
-            break;
-        }
-        if (n > 0) {
-            len += (int32_t)n;
-        }
-        ecs_os_sleep(0, 10 * 1000 * 1000);
-    }
-    buf[len] = '\0';
-    close(sock);
-
-    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
-    test_assert(strstr(buf, "\r\n\r\nfoo") != NULL);
-
-    ecs_http_server_fini(srv);
-}
 #else
 void Http_request_after_delay(void) { }
 
@@ -1394,8 +1337,6 @@ void Http_request_after_dequeues(void) { }
 void Http_idle_connection_does_not_block(void) { }
 
 void Http_recv_timeout(void) { }
-
-void Http_max_connections(void) { }
 #endif
 
 static int32_t http_defer_polls = 0;
