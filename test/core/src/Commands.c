@@ -7097,8 +7097,6 @@ void Commands_new_w_parent_named_w_on_add_observer_that_deletes_child(void) {
 }
 
 void Commands_defer_bulk_new_count_0(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
