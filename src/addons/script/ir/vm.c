@@ -106,23 +106,7 @@ static void flecs_ir_arena_fini(
 static inline ecs_script_var_t* flecs_ir_var_declare(
     ecs_script_ir_vm_t *vm)
 {
-    ecs_script_vars_t *vars = vm->v.vars;
-    ecs_script_var_t *var;
-    if (vars->vars.count < vars->vars.size) {
-        var = &((ecs_script_var_t*)vars->vars.array)[vars->vars.count ++];
-    } else {
-        var = ecs_vec_append_t(vars->allocator, &vars->vars, ecs_script_var_t);
-    }
-
-    var->name = NULL;
-    var->value.ptr = NULL;
-    var->value.type = 0;
-    var->type_info = NULL;
-    var->sp = vars->vars.count + vars->sp - 1;
-    var->is_const = false;
-    var->is_local_mut = false;
-    var->owned = false;
-    return var;
+    return ecs_script_vars_declare(vm->v.vars, NULL);
 }
 
 static void* flecs_ir_var_alloc(
@@ -399,8 +383,12 @@ static void flecs_ir_block_leave(
     ecs_script_ir_frame_t *frame)
 {
     if (frame->u.block.vars) {
-        flecs_ir_vars_truncate(vm, 0, 0, 0);
-        vm->v.vars = ecs_script_vars_pop(vm->v.vars);
+        int32_t count = frame->u.block.var_count;
+        flecs_ir_vars_truncate(vm, ECS_MAX(count, 0), 0, 0);
+        if (count < 0) {
+            vm->v.vars = ecs_script_vars_pop(vm->v.vars);
+        }
+
         frame->u.block.vars = false;
     }
 }
@@ -1219,15 +1207,8 @@ static int flecs_ir_load_var(
 {
     const ecs_expr_variable_t *node = op->node;
     const ecs_script_vars_t *vars = vm->v.vars;
-    const ecs_script_var_t *var = NULL;
-    if (vars) {
-        int32_t sp = op->b;
-        if (sp >= vars->sp && (sp - vars->sp) < vars->vars.count) {
-            var = &((ecs_script_var_t*)vars->vars.array)[sp - vars->sp];
-        } else {
-            var = ecs_script_vars_from_sp(vars, sp);
-        }
-    }
+    const ecs_script_var_t *var = vars
+        ? ecs_script_vars_from_sp(vars, op->b) : NULL;
 
     var = flecs_expr_var_check(&vm->v.base.script->pub, node, var);
     if (!var) {
@@ -2608,8 +2589,14 @@ flecs_script_run_status_t flecs_script_ir_vm_run(
         frame->u.block.reg_base = 0;
         frame->u.block.entry = 0;
         frame->u.block.vars = true;
-        vm->v.vars = flecs_script_vars_push(
-            vm->v.vars, &vm->v.r->stack, vm->v.r->allocator);
+        frame->u.block.var_count = -1;
+        if (vm->v.vars) {
+            frame->u.block.var_count = vm->v.vars->vars.count;
+        } else {
+            vm->v.vars = flecs_script_vars_push(NULL, &vm->v.r->stack,
+                vm->v.r->allocator, FLECS_SCRIPT_SCOPE_VARS);
+        }
+
         vm->entry = (int32_t)(entry - entries);
         vm->reg_base = 0;
         vm->pc = entry->pc;
@@ -2658,46 +2645,31 @@ int flecs_script_ir_eval(
     return result;
 }
 
-void flecs_script_ir_call_function(
-    const ecs_function_ctx_t *ctx,
+int flecs_script_ir_call_function(
+    const ecs_script_eval_desc_t *desc,
     ecs_script_user_function_t *uf,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
-    ecs_world_t *world = ctx->world;
     ecs_script_impl_t *impl = flecs_script_impl(uf->script);
-    bool failed = false;
-
     ecs_script_ir_t *ir = flecs_script_ir_ensure(impl);
     const ecs_script_ir_entry_t *entry = flecs_script_ir_entry(ir, uf->node);
     if (!entry) {
         ecs_err("script function has no compiled body");
-        flecs_script_runtime_get(world)->error = true;
-        return;
+        return -1;
     }
 
-    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    ecs_script_eval_desc_t desc = {
-        .runtime = flecs_script_runtime_acquire_call(runtime)
-    };
-    ecs_script_ir_vm_t *vm = flecs_ir_vm_acquire(desc.runtime, ir);
-    flecs_script_eval_visit_init(impl, &vm->v, &desc);
+    ecs_script_ir_vm_t *vm = flecs_ir_vm_acquire(desc->runtime, ir);
+    flecs_script_eval_visit_init(impl, &vm->v, desc);
     ecs_script_eval_visitor_t *v = &vm->v;
     flecs_script_user_function_bind(v, uf, argc, argv);
 
     vm->result = result;
-    if (flecs_script_ir_vm_run(vm, entry) != FlecsScriptRunDone) {
-        failed = true;
-    }
-
+    int rc = flecs_script_ir_vm_run(vm, entry) == FlecsScriptRunDone ? 0 : -1;
     v->vars = ecs_script_vars_pop(v->vars);
-    flecs_ir_vm_release(desc.runtime, vm);
-    flecs_script_runtime_release_call(runtime, desc.runtime);
-
-    if (failed) {
-        flecs_script_runtime_get(world)->error = true;
-    }
+    flecs_ir_vm_release(desc->runtime, vm);
+    return rc;
 }
 
 #endif

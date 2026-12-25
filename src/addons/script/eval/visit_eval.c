@@ -810,7 +810,8 @@ static void flecs_script_eval_scope_enter(
         }
     }
 
-    v->vars = flecs_script_vars_push(v->vars, &v->r->stack, v->r->allocator);
+    v->vars = flecs_script_vars_push(
+        v->vars, &v->r->stack, v->r->allocator, node->var_count);
 }
 
 static void flecs_script_eval_scope_leave(
@@ -2129,7 +2130,8 @@ void flecs_script_user_function_bind(
         ecs_vec_append_t(a, &v->r->using, ecs_entity_t)[0] = using[i];
     }
 
-    v->vars = flecs_script_vars_push(v->vars, &v->r->stack, a);
+    v->vars = flecs_script_vars_push(
+        v->vars, &v->r->stack, a, uf->node->body->var_count);
 
     count = ecs_vec_count(&uf->node->params);
     for (i = 0; i < argc && i < count; i ++) {
@@ -2151,72 +2153,51 @@ void flecs_script_user_function_bind(
     }
 }
 
-static void flecs_script_function_eval(
-    ecs_world_t *world,
+static int flecs_script_function_eval(
+    const ecs_script_eval_desc_t *desc,
     const ecs_script_user_function_t *uf,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
-    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    ecs_script_eval_desc_t desc = {
-        .runtime = flecs_script_runtime_acquire_call(runtime)
-    };
-
     ecs_script_eval_visitor_t v;
-    flecs_script_eval_visit_init(flecs_script_impl(uf->script), &v, &desc);
+    flecs_script_eval_visit_init(flecs_script_impl(uf->script), &v, desc);
     flecs_script_user_function_bind(&v, uf, argc, argv);
     v.fn_result = result;
 
-    bool failed = false;
+    int rc = 0;
     ecs_script_scope_t *body = uf->node->body;
     int32_t i, count = ecs_vec_count(&body->stmts);
     ecs_script_node_t **stmts = ecs_vec_first(&body->stmts);
-    for (i = 0; i < count; i ++) {
-        if (flecs_script_eval_node((ecs_script_visit_t*)&v, stmts[i])) {
-            failed = true;
-            break;
-        }
+    for (i = 0; i < count && !rc; i ++) {
+        rc = flecs_script_eval_node(&v.base, stmts[i]);
     }
 
     v.vars = ecs_script_vars_pop(v.vars);
-    flecs_script_eval_visit_fini(&v, &desc);
-    flecs_script_runtime_release_call(runtime, desc.runtime);
-
-    if (failed) {
-        runtime->error = true;
-    }
+    flecs_script_eval_visit_fini(&v, desc);
+    return rc;
 }
 
-static void flecs_script_function_run(
-    ecs_world_t *world,
+static int flecs_script_function_run(
+    const ecs_script_eval_desc_t *desc,
     const ecs_script_user_function_t *uf,
     int32_t argc,
     const ecs_value_t *argv,
     ecs_value_t *result)
 {
-    ecs_script_runtime_t *runtime = flecs_script_runtime_get(world);
-    ecs_script_eval_desc_t desc = {
-        .runtime = flecs_script_runtime_acquire_call(runtime)
-    };
-
     ecs_script_runner_t runner;
-    flecs_script_eval_visit_init(flecs_script_impl(uf->script), &runner.v, &desc);
+    flecs_script_eval_visit_init(flecs_script_impl(uf->script), &runner.v, desc);
     flecs_script_user_function_bind(&runner.v, uf, argc, argv);
     runner.v.force = true;
     runner.v.fn_result = result;
     flecs_script_runner_init(&runner);
 
-    bool failed = flecs_script_runner_run_scope(
-        &runner, uf->node->body) != FlecsScriptRunDone;
+    int rc = flecs_script_runner_run_scope(
+        &runner, uf->node->body) == FlecsScriptRunDone ? 0 : -1;
 
     runner.v.vars = ecs_script_vars_pop(runner.v.vars);
-    flecs_script_runner_fini(&runner, &desc);
-    flecs_script_runtime_release_call(runtime, desc.runtime);
-
-    if (failed) {
-        runtime->error = true;
-    }
+    flecs_script_runner_fini(&runner, desc);
+    return rc;
 }
 
 void flecs_script_user_function_callback(
@@ -2251,13 +2232,23 @@ void flecs_script_user_function_callback(
     runtime->caller = ctx;
     runtime->fn_depth ++;
 
+    ecs_script_eval_desc_t desc = {
+        .runtime = flecs_script_runtime_acquire_call(runtime)
+    };
+
     ecs_script_impl_t *impl = flecs_script_impl(uf->script);
+    int rc;
     if (impl->ir_enabled && impl->compiled) {
-        flecs_script_ir_call_function(ctx, uf, argc, argv, result);
+        rc = flecs_script_ir_call_function(&desc, uf, argc, argv, result);
     } else if (node->is_simple) {
-        flecs_script_function_eval(world, uf, argc, argv, result);
+        rc = flecs_script_function_eval(&desc, uf, argc, argv, result);
     } else {
-        flecs_script_function_run(world, uf, argc, argv, result);
+        rc = flecs_script_function_run(&desc, uf, argc, argv, result);
+    }
+
+    flecs_script_runtime_release_call(runtime, desc.runtime);
+    if (rc) {
+        runtime->error = true;
     }
 
     runtime->fn_depth --;
@@ -3565,7 +3556,7 @@ int flecs_script_eval_entity(
         flecs_script_runner_frames_fini(&runner);
     } else {
         if (vars) {
-            flecs_script_eval_pop_vars(&runner.v);
+            runner.v.vars = ecs_script_vars_pop(runner.v.vars);
         }
 
         flecs_script_runner_fini(&runner, &desc);
@@ -3791,15 +3782,9 @@ void flecs_script_eval_push_vars(
     /* Safe const cast, evaluated code only contains an entity statement and
      * won't modify the variables. */
     v->vars = flecs_script_vars_push(
-        v->vars, &v->r->stack, v->r->allocator);
+        v->vars, &v->r->stack, v->r->allocator, FLECS_SCRIPT_SCOPE_VARS);
     v->vars->parent = ECS_CONST_CAST(ecs_script_vars_t*, vars);
     v->vars->sp = ecs_vec_count(&vars->vars);
-}
-
-void flecs_script_eval_pop_vars(
-    ecs_script_eval_visitor_t *v)
-{
-    v->vars = ecs_script_vars_pop(v->vars);
 }
 
 static int flecs_script_eval_body(

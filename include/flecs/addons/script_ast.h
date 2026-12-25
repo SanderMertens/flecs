@@ -74,6 +74,7 @@ struct ecs_script_scope_t {
     ecs_script_scope_t *alternative;
     const char *open;
     int32_t scope_slot;
+    int32_t var_count;
 
     /* Array with component ids that are added in scope. Used to limit
      * archetype moves. */
