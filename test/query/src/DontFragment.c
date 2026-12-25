@@ -8631,8 +8631,6 @@ void DontFragment_self_up_wildcard_pair_not_matched_after_cached_table_match(voi
 }
 
 void DontFragment_this_written_not_wildcard_exclusive_after_remove_last_pair(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
