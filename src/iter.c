@@ -257,11 +257,10 @@ error:
     return NULL;
 }
 
-void* ecs_field_at_w_size(
+const ecs_sparse_t* flecs_field_sparse(
     const ecs_iter_t *it,
     size_t size,
-    int8_t index,
-    int32_t row)
+    int8_t index)
 {
     ecs_check(it->flags & EcsIterIsValid, ECS_INVALID_PARAMETER,
         "operation invalid before calling next()");
@@ -280,16 +279,26 @@ void* ecs_field_at_w_size(
     ecs_check(it->row_fields & (1ull << index), ECS_INVALID_PARAMETER,
         "field %d has no data", index);
 
-    ecs_entity_t src = it->sources[index];
-    if (!src) {
-        src = it->entities[row];
-    }
-
-    const ecs_sparse_t *sparse = cr->sparse;
     (void)size;
-    return flecs_sparse_get(sparse, sparse->size, src);
+    return cr->sparse;
 error:
     return NULL;
+}
+
+void* ecs_field_at_w_size(
+    const ecs_iter_t *it,
+    size_t size,
+    int8_t index,
+    int32_t row)
+{
+    const ecs_sparse_t *sparse = flecs_field_sparse(it, size, index);
+    if (!sparse) {
+        return NULL;
+    }
+
+    ecs_entity_t src = it->sources[index];
+    return flecs_sparse_get(
+        sparse, sparse->size, src ? src : it->entities[row]);
 }
 
 bool ecs_field_is_readonly(
