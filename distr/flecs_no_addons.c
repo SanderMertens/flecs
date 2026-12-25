@@ -23041,15 +23041,14 @@ bool flecs_sparse_has(
 {
     ecs_assert(sparse != NULL, ECS_INVALID_PARAMETER, NULL);
     
-    uint64_t index = (uint32_t)id;
-    ecs_sparse_page_t *page = flecs_sparse_get_page(sparse, 
-        FLECS_SPARSE_PAGE(index));
-    if (!page || !page->sparse) {
+    int32_t page_index = FLECS_SPARSE_PAGE(id);
+    if (page_index >= ecs_vec_count(&sparse->pages)) {
         return false;
     }
 
-    int32_t offset = FLECS_SPARSE_OFFSET(id);
-    int32_t dense = page->sparse[offset];
+    const int32_t *indices = ecs_vec_get_t(
+        &sparse->pages, ecs_sparse_page_t, page_index)->sparse;
+    int32_t dense = indices ? indices[FLECS_SPARSE_OFFSET(id)] : 0;
     return dense && (dense < sparse->count);
 }
 

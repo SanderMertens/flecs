@@ -34626,15 +34626,14 @@ bool flecs_sparse_has(
 {
     ecs_assert(sparse != NULL, ECS_INVALID_PARAMETER, NULL);
     
-    uint64_t index = (uint32_t)id;
-    ecs_sparse_page_t *page = flecs_sparse_get_page(sparse, 
-        FLECS_SPARSE_PAGE(index));
-    if (!page || !page->sparse) {
+    int32_t page_index = FLECS_SPARSE_PAGE(id);
+    if (page_index >= ecs_vec_count(&sparse->pages)) {
         return false;
     }
 
-    int32_t offset = FLECS_SPARSE_OFFSET(id);
-    int32_t dense = page->sparse[offset];
+    const int32_t *indices = ecs_vec_get_t(
+        &sparse->pages, ecs_sparse_page_t, page_index)->sparse;
+    int32_t dense = indices ? indices[FLECS_SPARSE_OFFSET(id)] : 0;
     return dense && (dense < sparse->count);
 }
 
@@ -89566,7 +89565,7 @@ static bool flecs_query_sparse_init_range(
     return true;
 }
 
-static int32_t flecs_query_sparse_find_row(
+static FLECS_ALWAYS_INLINE int32_t flecs_query_sparse_find_row(
     const ecs_query_run_ctx_t *ctx,
     const ecs_query_sparse_ctx_t *op_ctx,
     int32_t cur,
@@ -89585,19 +89584,6 @@ static int32_t flecs_query_sparse_find_row(
     return end;
 }
 
-static FLECS_ALWAYS_INLINE bool flecs_query_sparse_has(
-    const ecs_sparse_t *sparse,
-    ecs_entity_t entity,
-    void **ptr_out)
-{
-    if (!ptr_out) {
-        return flecs_sparse_has(sparse, entity);
-    }
-
-    *ptr_out = flecs_sparse_get(sparse, sparse->size, entity);
-    return *ptr_out != NULL;
-}
-
 static bool flecs_query_sparse_next_entity(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
@@ -89610,14 +89596,13 @@ static bool flecs_query_sparse_next_entity(
     const ecs_entity_t *entities = ecs_table_entities(range.table);
     const ecs_sparse_t *sparse = op_ctx->sparse;
     int64_t count = flecs_sparse_count(sparse);
+    bool rare = count * count < range.count / 32;
 
-    if (!not && (count * count < range.count / 32)) {
+    if (!not && rare) {
         cur = flecs_query_sparse_find_row(ctx, op_ctx, cur, end);
     }
 
-    while (cur != end &&
-        flecs_query_sparse_has(sparse, entities[cur], ptr_out) == not)
-    {
+    while (cur != end && flecs_sparse_has(sparse, entities[cur]) == not) {
         cur ++;
     }
 
@@ -89627,17 +89612,22 @@ static bool flecs_query_sparse_next_entity(
         return false;
     }
 
-    if (!ptr_out && (op->flags & (EcsQueryIsVar << EcsQuerySrc)) &&
-        !op->src.var)
-    {
-        while ((op_ctx->cur + 1) != end &&
-            flecs_sparse_has(sparse, entities[op_ctx->cur + 1]) != not)
-        {
-            op_ctx->cur ++;
+    if (ptr_out) {
+        *ptr_out = flecs_sparse_get_w_check(
+            sparse, sparse->size, entities[cur], false);
+    } else if ((op->flags & (EcsQueryIsVar << EcsQuerySrc)) && !op->src.var) {
+        int32_t next = cur + 1;
+        if (not && rare) {
+            next = flecs_query_sparse_find_row(ctx, op_ctx, next, end);
         }
 
+        while (next != end && flecs_sparse_has(sparse, entities[next]) != not) {
+            next ++;
+        }
+
+        op_ctx->cur = next - 1;
         range.offset = cur;
-        range.count = op_ctx->cur - cur + 1;
+        range.count = next - cur;
         if (range.count != 1) {
             flecs_query_src_set_range(op, &range, ctx);
             return true;
