@@ -7419,7 +7419,7 @@ static ecs_table_t* flecs_insert_find_table(
         }
 
         ecs_table_t *next = ecs_table_add_id(world, table, values->type);
-        if (next->flags & (EcsTableHasOnAdd|EcsTableIsComplex)) {
+        if (next->flags & (EcsTableHasOnAdd|EcsTableHasAddHooks)) {
             break;
         }
 
