@@ -6853,8 +6853,6 @@ void Rest_put_component_parent_on_builtin_entity(void) {
 }
 
 void Rest_components_pair_is_tag(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_TAG(world, Rel);
