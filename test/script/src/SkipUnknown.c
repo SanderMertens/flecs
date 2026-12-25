@@ -1766,8 +1766,6 @@ void SkipUnknown_unknown_assign_expr_in_async(void) {
 }
 
 void SkipUnknown_unknown_assign_entity_in_async(void) {
-    test_quarantine("12 Nov 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
