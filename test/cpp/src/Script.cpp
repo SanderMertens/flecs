@@ -229,3 +229,63 @@ void Script_update(void) {
     test_assert(s.get<flecs::Script>().error == nullptr);
     test_assert(world.lookup("recovered") != 0);
 }
+
+void Script_template_set_mut(void) {
+    struct TreeState {
+        int32_t size;
+    };
+
+    flecs::world world;
+    auto s = world.script().code(
+        "using flecs.meta\n"
+        "struct Result(value: i32)\n"
+        "template Tree {\n"
+        "  mut size: i32 = 5\n"
+        "  child { Result: {size} }\n"
+        "}\n"
+        "e { Tree: {} }").run();
+    test_assert(s.get<flecs::Script>().error == nullptr);
+
+    auto mut = world.component<TreeState>("Tree::mut");
+    test_assert(mut == world.lookup("Tree::mut"));
+
+    auto e = world.lookup("e");
+    auto child = world.lookup("e::child");
+    auto result = world.lookup("Result");
+    test_assert(child != 0);
+    test_int(*static_cast<const int32_t*>(child.get(result)), 5);
+
+    int32_t observed_size = 0, observed_result = 0, count = 0;
+    world.observer<const TreeState>()
+        .event(flecs::OnSet)
+        .each([&](const TreeState& state) {
+            observed_size = state.size;
+            observed_result = *static_cast<const int32_t*>(child.get(result));
+            count ++;
+        });
+
+    e.set<TreeState>({10});
+    test_int(count, 1);
+    test_int(observed_size, 10);
+    test_int(observed_result, 5);
+    test_int(*static_cast<const int32_t*>(child.get(result)), 10);
+
+    e.assign<TreeState>({20});
+    test_int(count, 2);
+    test_int(observed_size, 20);
+    test_int(observed_result, 10);
+    test_int(*static_cast<const int32_t*>(child.get(result)), 20);
+
+    int32_t queued_size = 0;
+    world.system<const TreeState>()
+        .each([&](flecs::entity instance, const TreeState& state) {
+            instance.set<TreeState>({30});
+            queued_size = state.size;
+        });
+    world.progress();
+    test_int(queued_size, 20);
+    test_int(count, 3);
+    test_int(observed_size, 30);
+    test_int(observed_result, 20);
+    test_int(*static_cast<const int32_t*>(child.get(result)), 30);
+}

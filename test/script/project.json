@@ -2050,7 +2050,8 @@
                 "add_prop_to_template_used_by_other_template",
                 "change_type_of_prop_w_struct_add_member",
                 "struct_redefined_after_initializer",
-                "set_pair_w_mut_component"
+                "set_pair_w_mut_component",
+                "set_mut_w_value_rejected_by_on_validate"
             ]
         }, {
             "id": "Mut",

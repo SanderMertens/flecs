@@ -527,7 +527,7 @@ int flecs_script_step_for(
     }
 
     flecs_script_eval_for_leave(v, state);
-    flecs_script_frame_pop(r);
+    r->frame_count --;
     return 0;
 }
 
