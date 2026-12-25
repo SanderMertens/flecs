@@ -805,7 +805,8 @@
                 "dont_keep_alive_eq_deleted_entity",
                 "query_entity_as_own_term",
                 "auto_override_w_not",
-                "auto_override_only_term_id"
+                "auto_override_only_term_id",
+                "create_tables_while_iterating"
             ]
         }, {
             "id": "Combinations",
