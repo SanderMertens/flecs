@@ -3852,3 +3852,44 @@ void Pipeline_run_pipeline_after_all_systems_deleted(void) {
 
     ecs_fini(world);
 }
+
+void Pipeline_progress_w_stage_count(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, Position);
+
+    ecs_new_w(world, Position);
+
+    ecs_set_stage_count(world, 2);
+
+    ecs_progress(world, 0);
+    test_int(sys_a_invoked, 1);
+
+    ecs_fini(world);
+}
+
+void Pipeline_progress_w_stage_count_after_threads(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ECS_SYSTEM(world, SysA, EcsOnUpdate, Position);
+
+    ecs_new_w(world, Position);
+
+    ecs_set_threads(world, 2);
+    ecs_progress(world, 0);
+    test_int(sys_a_invoked, 1);
+
+    ecs_set_threads(world, 0);
+    ecs_set_stage_count(world, 2);
+
+    ecs_progress(world, 0);
+    test_int(sys_a_invoked, 2);
+
+    ecs_fini(world);
+}
