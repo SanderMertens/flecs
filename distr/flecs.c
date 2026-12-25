@@ -56987,7 +56987,7 @@ static FLECS_ALWAYS_INLINE int flecs_meta_assign_number(
     case EcsF64: {
         double value = number.f;
         switch (kind) {
-        case EcsOpBool: *(bool*)ptr = !ECS_EQZERO(value); break;
+        case EcsOpBool: *(bool*)ptr = !(value >= 0 && value <= 0); break;
         cases_T_signed(ptr, value, ecs_meta_bounds_float);
         cases_T_unsigned(ptr, value, ecs_meta_bounds_float);
         cases_T_float(ptr, value);
@@ -58238,7 +58238,8 @@ static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_to_number(
     }
     switch (to) {
     case EcsBool:
-        value.i = from == EcsF64 ? ECS_NEQZERO(value.f) : value.u != 0;
+        value.i = from == EcsF64
+            ? !(value.f >= 0 && value.f <= 0) : value.u != 0;
         break;
     case EcsChar:
     case EcsI64:
