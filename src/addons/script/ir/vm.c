@@ -371,7 +371,7 @@ static void flecs_ir_frame_leave(
         flecs_ir_scope_leave(vm, frame);
         break;
     case EcsIrFrameEntity:
-        flecs_script_eval_entity_leave(v, &frame->u.entity);
+        flecs_script_eval_entity_leave(v, &frame->u.entity, false);
         break;
     case EcsIrFrameWith:
         flecs_script_eval_with_leave(v, &frame->u.with);
@@ -1766,7 +1766,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             if (op->a >= 0 &&
                 op->a < ecs_vec_count(&v->state->scope_slots))
             {
-                ecs_vec_get_t(&v->state->scope_slots, int32_t, op->a)[0] = v->visit;
+                ecs_vec_get_t(&v->state->scope_slots, int64_t, op->a)[0] = v->visit;
             }
 
             if (op->b > 0) {
@@ -1792,7 +1792,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             ecs_assert(frame->kind == op->a, ECS_INTERNAL_ERROR, NULL);
             if (frame->kind == EcsIrFrameEntity) {
                 vm->last_entity = frame->u.entity.eval;
-                res = flecs_script_eval_entity_leave(v, &frame->u.entity);
+                res = flecs_script_eval_entity_leave(v, &frame->u.entity, true);
             } else {
                 flecs_ir_frame_leave(vm, frame);
             }
