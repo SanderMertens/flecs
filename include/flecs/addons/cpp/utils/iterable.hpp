@@ -277,7 +277,7 @@ iter_iterable<Components...> iterable<Components...>::iter(flecs::world_t *world
 template <typename ... Components>
 iter_iterable<Components...> iterable<Components...>::iter(flecs::iter& it) const
 {
-    return iter_iterable<Components...>(this, it.stage());
+    return iter_iterable<Components...>(this, it.c_ptr()->stage);
 }
 
 template <typename ... Components>
