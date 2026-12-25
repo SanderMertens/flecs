@@ -100,7 +100,7 @@ static ECS_DTOR(EcsScriptInputState, state, {
 static EcsScriptInputState* flecs_script_input_state(
     ecs_world_t *world)
 {
-    if (!ecs_id(EcsScriptInputState) || ecs_is_fini(world)) {
+    if (ecs_is_fini(world) || !ecs_is_valid(world, ecs_id(EcsScriptInputState))) {
         return NULL;
     }
 
