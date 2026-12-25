@@ -344,7 +344,7 @@ void* flecs_sparse_ensure_fast(
     return DATA(page->data, sparse->size, offset);
 }
 
-static bool flecs_sparse_remove_id(
+static FLECS_ALWAYS_INLINE bool flecs_sparse_remove_id(
     ecs_sparse_t *sparse,
     ecs_size_t size,
     uint64_t id,

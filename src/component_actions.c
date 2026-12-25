@@ -137,15 +137,13 @@ static void flecs_sparse_on_remove(
     int32_t count,
     const ecs_type_t *removed)
 {
-    int32_t i, j;
+    int32_t i;
     for (i = 0; i < removed->count; i ++) {
         ecs_id_t id = removed->array[i];
         ecs_component_record_t *cr = flecs_components_get(world, id);
         if (cr && cr->flags & EcsIdSparse) {
-            for (j = 0; j < count; j ++) {
-                flecs_component_sparse_remove(
-                    world, cr, table, other_table, row + j);
-            }
+            flecs_component_sparse_remove(
+                world, cr, table, other_table, row, count);
         }
     }
 }
@@ -186,7 +184,7 @@ FLECS_NOINLINE void flecs_entity_remove_non_fragmenting(
     ecs_component_record_t *cur;
     while ((cur = flecs_dont_fragment_next(world, e, &it))) {
         flecs_component_sparse_remove(
-            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row));
+            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row), 1);
     }
 
     r->row &= ~EcsEntityHasDontFragment;

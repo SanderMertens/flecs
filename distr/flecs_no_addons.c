@@ -1267,7 +1267,8 @@ void flecs_component_sparse_remove(
     ecs_component_record_t *cr,
     ecs_table_t *table,
     ecs_table_t *other_table,
-    int32_t row);
+    int32_t row,
+    int32_t count);
 
 void flecs_component_sparse_remove_all(
     ecs_world_t *world,
@@ -5755,15 +5756,13 @@ static void flecs_sparse_on_remove(
     int32_t count,
     const ecs_type_t *removed)
 {
-    int32_t i, j;
+    int32_t i;
     for (i = 0; i < removed->count; i ++) {
         ecs_id_t id = removed->array[i];
         ecs_component_record_t *cr = flecs_components_get(world, id);
         if (cr && cr->flags & EcsIdSparse) {
-            for (j = 0; j < count; j ++) {
-                flecs_component_sparse_remove(
-                    world, cr, table, other_table, row + j);
-            }
+            flecs_component_sparse_remove(
+                world, cr, table, other_table, row, count);
         }
     }
 }
@@ -5804,7 +5803,7 @@ FLECS_NOINLINE void flecs_entity_remove_non_fragmenting(
     ecs_component_record_t *cur;
     while ((cur = flecs_dont_fragment_next(world, e, &it))) {
         flecs_component_sparse_remove(
-            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row));
+            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row), 1);
     }
 
     r->row &= ~EcsEntityHasDontFragment;
@@ -22924,7 +22923,7 @@ void* flecs_sparse_ensure_fast(
     return DATA(page->data, sparse->size, offset);
 }
 
-static bool flecs_sparse_remove_id(
+static FLECS_ALWAYS_INLINE bool flecs_sparse_remove_id(
     ecs_sparse_t *sparse,
     ecs_size_t size,
     uint64_t id,
@@ -29189,7 +29188,7 @@ void* flecs_component_sparse_get(
     return flecs_sparse_get(sparse, sparse->size, entity);
 }
 
-static ecs_entity_t flecs_component_sparse_remove_intern(
+static FLECS_ALWAYS_INLINE ecs_entity_t flecs_component_sparse_remove_intern(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
@@ -29269,11 +29268,11 @@ void flecs_component_sparse_remove(
     ecs_component_record_t *cr,
     ecs_table_t *table,
     ecs_table_t *other_table,
-    int32_t row)
+    int32_t row,
+    int32_t count)
 {
     ecs_id_t id = cr->id;
-    ecs_flags32_t flags = cr->flags;
-    bool dont_fragment = flags & EcsIdDontFragment;
+    bool dont_fragment = cr->flags & EcsIdDontFragment;
 
     /* If id is a wildcard, remove entity from all matching ids. */
     if (dont_fragment && ecs_id_is_wildcard(cr->id)) {
@@ -29282,12 +29281,9 @@ void flecs_component_sparse_remove(
         ecs_assert(ECS_PAIR_SECOND(id) == EcsWildcard, 
             ECS_UNSUPPORTED,
             "remove(*, T) not supported for DontFragment targets");
+        ecs_assert(count == 1, ECS_INTERNAL_ERROR, NULL);
         ecs_entity_t entity = ecs_table_entities(table)[row];
         ecs_type_t tgts = flecs_component_get_targets(cr, entity);
-        if (!tgts.count) {
-            return;
-        }
-
         tgts = flecs_type_copy(world, &tgts);
 
         int32_t i;
@@ -29296,7 +29292,7 @@ void flecs_component_sparse_remove(
                 ecs_pair(ECS_PAIR_FIRST(id), tgts.array[i]));
             ecs_assert(cur != NULL, ECS_INTERNAL_ERROR, NULL);
 
-            flecs_component_sparse_remove(world, cur, table, NULL, row);
+            flecs_component_sparse_remove(world, cur, table, NULL, row, 1);
         }
 
         flecs_type_free(world, &tgts);
@@ -29304,16 +29300,18 @@ void flecs_component_sparse_remove(
         return;
     }
 
-    if (dont_fragment) {
-        flecs_dont_fragment_emit(
-            world, EcsOnRemove, cr, table, other_table, row);
-    }
+    for (int32_t end = row + count; row < end; row ++) {
+        if (dont_fragment) {
+            flecs_dont_fragment_emit(
+                world, EcsOnRemove, cr, table, other_table, row);
+        }
 
-    ecs_entity_t entity = 
-        flecs_component_sparse_remove_intern(world, cr, table, row);
+        ecs_entity_t entity =
+            flecs_component_sparse_remove_intern(world, cr, table, row);
 
-    if (entity && dont_fragment && ECS_IS_PAIR(id)) {
-        flecs_component_sparse_dont_fragment_pair_remove(world, cr, entity);
+        if (entity && dont_fragment && ECS_IS_PAIR(id)) {
+            flecs_component_sparse_dont_fragment_pair_remove(world, cr, entity);
+        }
     }
 }
 
