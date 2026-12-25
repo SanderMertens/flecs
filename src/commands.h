@@ -76,6 +76,10 @@ void flecs_commands_fini(
     ecs_stage_t *stage,
     ecs_commands_t *cmd);
 
+bool flecs_is_deferred(
+    const ecs_stage_t *stage,
+    bool deferred);
+
 /* Begin deferring, or return whether already deferred. */
 bool flecs_defer_cmd(
     ecs_stage_t *stage,

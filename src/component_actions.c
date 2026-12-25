@@ -70,7 +70,7 @@ void flecs_invoke_hook(
 
 }
 
-void flecs_invoke_replace_hook(
+FLECS_NOINLINE void flecs_invoke_replace_hook(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_entity_t entity,
@@ -79,38 +79,29 @@ void flecs_invoke_replace_hook(
     const void *new_ptr,
     const ecs_type_info_t *ti)
 {
-
-    ecs_iter_t it = { .field_count = 2 };
-    it.entities = &entity;
-
-    const ecs_table_record_t *trs[] = {NULL, NULL};
-    ecs_size_t sizes[] = {ti->size, ti->size};
-    ecs_id_t ids[] = {id, id};
-    ecs_entity_t srcs[] = {0, 0};
-    const void *ptrs[] = {old_ptr, new_ptr};
-
-    it.stage = ecs_get_stage(world, 0);
-    it.world = world;
-    it.table = table;
-    it.trs = trs;
-    it.row_fields = 0;
-    it.ref_fields = it.row_fields;
-    it.sizes = sizes;
-    it.ptrs = ECS_CONST_CAST(void**, ptrs);
-    it.ids = ids;
-    it.sources = srcs;
-    it.event = 0;
-    it.event_id = id;
-    it.ctx = ti->hooks.ctx;
-    it.callback_ctx = ti->hooks.binding_ctx;
-    it.count = 1;
-    it.offset = 0; /* Don't set row because we don't want to offset ptrs */
-    it.flags = EcsIterIsValid;
+    ecs_iter_t it = {
+        .world = world,
+        .stage = ecs_get_stage(world, 0),
+        .offset = 0, /* Don't set row because we don't want to offset ptrs */
+        .count = 1,
+        .entities = &entity,
+        .ptrs = (void*[]){
+            ECS_CONST_CAST(void*, old_ptr), ECS_CONST_CAST(void*, new_ptr) },
+        .trs = (const ecs_table_record_t*[]){ NULL, NULL },
+        .sizes = (ecs_size_t[]){ ti->size, ti->size },
+        .table = table,
+        .ids = (ecs_id_t[]){ id, id },
+        .sources = (ecs_entity_t[]){ 0, 0 },
+        .event_id = id,
+        .field_count = 2,
+        .flags = EcsIterIsValid,
+        .ctx = ti->hooks.ctx,
+        .callback_ctx = ti->hooks.binding_ctx
+    };
 
     ECS_TABLE_LOCK(world, table);
     ti->hooks.on_replace(&it);
     ECS_TABLE_UNLOCK(world, table);
-
 }
 
 bool flecs_sparse_on_add_cr(
@@ -571,7 +562,7 @@ void flecs_notify_on_set_ids(
     }
 }
 
-void flecs_notify_on_set(
+FLECS_NOINLINE void flecs_notify_on_set(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t row,
