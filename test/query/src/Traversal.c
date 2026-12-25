@@ -14484,8 +14484,6 @@ void Traversal_cached_wildcard_self_up_multiple_targets_w_child(void) {
 }
 
 void Traversal_this_written_up_inherited_from_2nd_base(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
