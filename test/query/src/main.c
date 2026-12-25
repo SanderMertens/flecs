@@ -1849,6 +1849,7 @@ void Traversal_up_childof_from_multiple_stages(void);
 void Traversal_cached_wildcard_self_up_multiple_targets_w_child(void);
 void Traversal_this_written_up_inherited_from_2nd_base(void);
 void Traversal_this_written_self_up_isa_any_tgt_inherited(void);
+void Traversal_this_self_up_isa_any_tgt_w_2_tgts(void);
 
 // Testsuite 'Cascade'
 void Cascade_parent_cascade(void);
@@ -10522,6 +10523,10 @@ bake_test_case Traversal_testcases[] = {
     {
         "this_written_self_up_isa_any_tgt_inherited",
         Traversal_this_written_self_up_isa_any_tgt_inherited
+    },
+    {
+        "this_self_up_isa_any_tgt_w_2_tgts",
+        Traversal_this_self_up_isa_any_tgt_w_2_tgts
     }
 };
 
@@ -16251,7 +16256,7 @@ static bake_test_suite suites[] = {
         "Traversal",
         Traversal_setup,
         NULL,
-        195,
+        196,
         Traversal_testcases,
         1,
         Traversal_params

@@ -1906,7 +1906,8 @@
                 "up_childof_from_multiple_stages",
                 "cached_wildcard_self_up_multiple_targets_w_child",
                 "this_written_up_inherited_from_2nd_base",
-                "this_written_self_up_isa_any_tgt_inherited"
+                "this_written_self_up_isa_any_tgt_inherited",
+                "this_self_up_isa_any_tgt_w_2_tgts"
             ]
         }, {
             "id": "Cascade",
