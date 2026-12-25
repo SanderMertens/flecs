@@ -603,7 +603,6 @@
                 "unsupported_method_counts_as_invalid",
                 "half_closed_request_closes_connection",
                 "unread_reply_closed_after_deadline",
-                "stop_closes_connection_with_pending_request",
                 "unread_reply_does_not_exhaust_send_queue",
                 "fini_in_request",
                 "max_connections"

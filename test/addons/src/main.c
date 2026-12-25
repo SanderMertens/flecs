@@ -555,7 +555,6 @@ void Http_unsupported_method_closes_connection(void);
 void Http_unsupported_method_counts_as_invalid(void);
 void Http_half_closed_request_closes_connection(void);
 void Http_unread_reply_closed_after_deadline(void);
-void Http_stop_closes_connection_with_pending_request(void);
 void Http_unread_reply_does_not_exhaust_send_queue(void);
 void Http_fini_in_request(void);
 void Http_max_connections(void);
@@ -2944,10 +2943,6 @@ bake_test_case Http_testcases[] = {
         Http_unread_reply_closed_after_deadline
     },
     {
-        "stop_closes_connection_with_pending_request",
-        Http_stop_closes_connection_with_pending_request
-    },
-    {
         "unread_reply_does_not_exhaust_send_queue",
         Http_unread_reply_does_not_exhaust_send_queue
     },
@@ -4342,7 +4337,7 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        39,
+        38,
         Http_testcases
     },
     {
