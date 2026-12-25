@@ -65,37 +65,49 @@ static int flecs_expr_interpolated_fragment_eval(
     return flecs_expr_value_to_buf(ctx->world, &val->value, buf);
 }
 
-static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
+static int flecs_expr_interpolated_string_to_buf(
     ecs_script_eval_ctx_t *ctx,
-    ecs_expr_interpolated_string_t *node,
-    ecs_expr_value_t *out)
+    const ecs_expr_interpolated_string_t *node,
+    ecs_strbuf_t *buf)
 {
-    ecs_assert(node->node.type == ecs_id(ecs_string_t), 
-        ECS_INTERNAL_ERROR, NULL);
-
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-
     int32_t i, count = ecs_vec_count(&node->fragments);
     ecs_expr_fragment_t *fragments = ecs_vec_first(&node->fragments);
     for (i = 0; i < count; i ++) {
         char *fragment = fragments[i].text;
         if (fragment) {
-            ecs_strbuf_appendstr(&buf, fragment);
+            ecs_strbuf_appendstr(buf, fragment);
         }
 
         if (fragments[i].expr) {
             int32_t sp = ctx->stack->sp;
             int result = flecs_expr_interpolated_fragment_eval(
                 ctx, flecs_expr_fragment_expr(&fragments[i]),
-                &fragments[i].format, &buf);
+                &fragments[i].format, buf);
 
             flecs_expr_stack_pop(ctx->stack, sp);
 
             if (result) {
-                ecs_strbuf_reset(&buf);
+                ecs_strbuf_reset(buf);
                 return -1;
             }
         }
+    }
+
+    return 0;
+}
+
+static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
+    ecs_script_eval_ctx_t *ctx,
+    ecs_expr_interpolated_string_t *node,
+    ecs_expr_value_t *out)
+{
+    ecs_assert(node->node.type == ecs_id(ecs_string_t),
+        ECS_INTERNAL_ERROR, NULL);
+
+    ecs_strbuf_t buf;
+    flecs_strbuf_init(&buf);
+    if (flecs_expr_interpolated_string_to_buf(ctx, node, &buf)) {
+        return -1;
     }
 
     *(char**)out->value.ptr = ecs_strbuf_get(&buf);
@@ -1868,6 +1880,28 @@ static int flecs_expr_visit_eval_w_stack(
 done:
     flecs_expr_stack_pop(stack, sp);
     return result;
+}
+
+int flecs_expr_visit_eval_to_buf(
+    const ecs_script_t *script,
+    const ecs_expr_node_t *node,
+    const ecs_expr_eval_desc_t *desc,
+    ecs_strbuf_t *buf)
+{
+    if (node->kind == EcsExprValue) {
+        ecs_value_t value = { node->type,
+            ((const ecs_expr_value_node_t*)node)->ptr };
+        return flecs_expr_value_to_buf(script->world, &value, buf);
+    }
+
+    ecs_assert(node->kind == EcsExprInterpolatedString,
+        ECS_INTERNAL_ERROR, NULL);
+    return flecs_expr_interpolated_string_to_buf(&(ecs_script_eval_ctx_t){
+        .script = script,
+        .world = script->world,
+        .stack = flecs_script_runtime_expr_stack(desc->runtime),
+        .desc = desc
+    }, (const ecs_expr_interpolated_string_t*)node, buf);
 }
 
 static FLECS_SCRIPT_NOINLINE int flecs_expr_visit_eval_w_local_stack(

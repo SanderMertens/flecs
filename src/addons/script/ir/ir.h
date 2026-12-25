@@ -104,7 +104,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrAwaitVar        (1u << 1)
 #define EcsIrAnnotNoTarget   (1u << 0)
 #define EcsIrAnnotBadTarget  (1u << 1)
-#define EcsIrComponentPartial   (1u << 2)
 #define EcsIrTemplateRefVar  (1u << 1)
 #define EcsIrElementMap      (1u << 0)
 #define EcsIrElementVector   (1u << 1)
@@ -167,7 +166,6 @@ typedef struct ecs_script_ir_id_t {
     bool cache_visitor;
     bool dynamic;
     bool has_second;
-    bool needs_set;
     bool visitor;
 } ecs_script_ir_id_t;
 

@@ -367,6 +367,23 @@ int flecs_script_eval_interface_id(
     const ecs_script_id_t *id,
     ecs_id_t *out);
 
+int flecs_script_value_init(
+    ecs_script_eval_visitor_t *v,
+    const ecs_type_info_t *ti,
+    const void *existing,
+    bool zero,
+    bool from_ref,
+    void *ptr);
+
+int flecs_script_set_component(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_component_t *node,
+    ecs_entity_t src,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    void *value,
+    bool *moved);
+
 int flecs_script_eval_owner_check(
     ecs_script_eval_visitor_t *v,
     const void *node,
