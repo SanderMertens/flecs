@@ -10092,8 +10092,6 @@ void Observer_row_flag_term_2(void) {
 }
 
 void Observer_not_term_w_cached_query(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
