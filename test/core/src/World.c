@@ -4993,8 +4993,6 @@ void World_range_make_alive_recycled_id_of_inactive_range(void) {
 }
 
 void World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     const ecs_entity_range_t *a = ecs_entity_range_new(world, 5000, 5999);
