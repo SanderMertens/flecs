@@ -31,6 +31,8 @@ int flecs_compare_string(
     const void *str_b,
     const ecs_type_info_t *ti);
 
+extern const ecs_equals_t flecs_primitive_equals[9][2];
+
 bool flecs_equals_string(
     const void *str_a,
     const void *str_b,
