@@ -3298,6 +3298,7 @@ void Prefab_add_inheritable_component_w_base_w_derived_tag(void);
 void Prefab_auto_override_dont_fragment_prefab_variant(void);
 void Prefab_add_isa_w_existing_dont_fragment_component(void);
 void Prefab_change_base_of_variant_in_on_add_observer_for_child(void);
+void Prefab_children_sparse_on_set_after_add_to_child(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -17073,6 +17074,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "change_base_of_variant_in_on_add_observer_for_child",
         Prefab_change_base_of_variant_in_on_add_observer_for_child
+    },
+    {
+        "children_sparse_on_set_after_add_to_child",
+        Prefab_children_sparse_on_set_after_add_to_child
     }
 };
 
@@ -20581,7 +20586,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        241,
+        242,
         Prefab_testcases
     },
     {
