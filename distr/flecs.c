@@ -81345,6 +81345,16 @@ void flecs_query_cache_fini(
     flecs_bfree(&stage->allocators.query_cache, cache);
 }
 
+static void flecs_query_cache_track_set(
+    ecs_world_t *world,
+    ecs_id_t id)
+{
+    flecs_components_ensure(world, id)->flags |= EcsIdHasOnSet;
+    if (id < FLECS_HI_COMPONENT_ID) {
+        world->non_trivial_set[id] = true;
+    }
+}
+
 /* Create new cache. */
 ecs_query_cache_t* flecs_query_cache_init(
     ecs_query_impl_t *impl,
@@ -81402,51 +81412,34 @@ ecs_query_cache_t* flecs_query_cache_init(
         !(const_desc->flags & EcsQueryDetectChanges);
 
     /* Trivial caches may only contain And/Not/Optional operators. */
-    bool self_trivial = true;
+    bool self_trivial = !(q->flags & (EcsQueryHasPred|EcsQueryHasScopes|
+        EcsQueryMatchNothing));
     for (int t = 0; t < q->term_count; t ++) {
-        int16_t oper = q->terms[t].oper;
-        trivial &= !(q->terms[t].src.id & EcsUp) &&
-            (oper == EcsAnd || oper == EcsNot || oper == EcsOptional);
+        const ecs_term_t *term = &q->terms[t];
+        bool simple = !(term->src.id & EcsUp) && (term->oper == EcsAnd ||
+            term->oper == EcsNot || term->oper == EcsOptional);
+        trivial &= simple;
+        self_trivial &= simple &&
+            !(term->flags_ & ~(EcsTermIsTrivial|EcsTermIsCacheable)) &&
+            !(term->id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
+            !ecs_id_is_wildcard(term->id);
 
-        ecs_id_t id = q->terms[t].id;
-        self_trivial &= !(id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
-            !ecs_id_is_wildcard(id);
+        if (const_desc->flags & EcsQueryDetectChanges) {
+            /* If query has change detection, flag this on the component record. 
+             * This allows code to skip calling modified() if there are no OnSet
+             * hooks/observers, and the component isn't used in any queries that use
+             * change detection. */
+            flecs_query_cache_track_set(world, term->id);
+        }
     }
 
     ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
     ECS_BIT_COND(impl->pub.flags, EcsQueryTrivialCache, trivial &&
         (impl->pub.flags & EcsQueryMatchThis));
-    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, trivial && self_trivial);
-
-    if (const_desc->flags & EcsQueryDetectChanges) {
-        for (int i = 0; i < q->term_count; i ++) {
-            ecs_term_t *term = &q->terms[i];
-
-            /* If query has change detection, flag this on the component record. 
-             * This allows code to skip calling modified() if there are no OnSet
-             * hooks/observers, and the component isn't used in any queries that use
-             * change detection. */
-            
-            ecs_component_record_t *cr = 
-                flecs_components_ensure(world, term->id);
-            cr->flags |= EcsIdHasOnSet;
-
-            if (term->id < FLECS_HI_COMPONENT_ID) {
-                world->non_trivial_set[term->id] = true;
-            }
-        }
-    }
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, self_trivial);
 
     if (const_desc->order_by) {
-        ecs_component_record_t *cr = 
-            flecs_components_ensure(world, const_desc->order_by);
-        if (cr) {
-            cr->flags |= EcsIdHasOnSet;
-
-            if (const_desc->order_by < FLECS_HI_COMPONENT_ID) {
-                world->non_trivial_set[const_desc->order_by] = true;
-            }
-        }
+        flecs_query_cache_track_set(world, const_desc->order_by);
     }
 
     if (q->term_count) {
@@ -83105,18 +83098,16 @@ void flecs_query_cache_match_fini(
 {
     flecs_query_cache_match_elem_fini(cache, qm);
 
-    if (!flecs_query_cache_is_trivial(cache)) {
-        if (qm->wildcard_matches) {
-            ecs_query_cache_match_t *elems = ecs_vec_first(qm->wildcard_matches);
-            int32_t i, count = ecs_vec_count(qm->wildcard_matches);
-            for (i = 0; i < count; i ++) {
-                flecs_query_cache_match_elem_fini(cache, &elems[i]);
-            }
-
-            ecs_allocator_t *a = &cache->query->world->allocator;
-            ecs_vec_fini_t(a, qm->wildcard_matches, ecs_query_cache_match_t);
-            flecs_free_t(a, ecs_vec_t, qm->wildcard_matches);
+    if (!flecs_query_cache_is_trivial(cache) && qm->wildcard_matches) {
+        ecs_query_cache_match_t *elems = ecs_vec_first(qm->wildcard_matches);
+        int32_t i, count = ecs_vec_count(qm->wildcard_matches);
+        for (i = 0; i < count; i ++) {
+            flecs_query_cache_match_elem_fini(cache, &elems[i]);
         }
+
+        ecs_allocator_t *a = &cache->query->world->allocator;
+        ecs_vec_fini_t(a, qm->wildcard_matches, ecs_query_cache_match_t);
+        flecs_free_t(a, ecs_vec_t, qm->wildcard_matches);
     }
 }
 
@@ -83150,7 +83141,6 @@ static void flecs_query_cache_match_set(
     ecs_query_cache_match_t *qm,
     ecs_iter_t *it)
 {
-    bool trivial_cache = flecs_query_cache_is_trivial(cache);
     ecs_query_t *query = cache->query;
     int8_t i, field_count = query->field_count;
     ecs_assert(field_count > 0, ECS_INTERNAL_ERROR, NULL);
@@ -83172,7 +83162,7 @@ static void flecs_query_cache_match_set(
 
     ecs_os_memcpy_n(qm->base.columns, it->columns, int16_t, field_count);
 
-    if (trivial_cache) {
+    if (flecs_query_cache_is_trivial(cache)) {
         return;
     }
 
@@ -83188,13 +83178,8 @@ static void flecs_query_cache_match_set(
     }
 
     for (i = 0; i < field_count; i ++) {
-        if (it->trs[i] && !it->sources[i] &&
-            !(it->up_fields & (1llu << i)))
-        {
-            qm->_trs[i] = it->trs[i];
-        } else {
-            qm->_trs[i] = NULL;
-        }
+        bool owned = !it->sources[i] && !(it->up_fields & (1llu << i));
+        qm->_trs[i] = owned ? it->trs[i] : NULL;
     }
 }
 
@@ -83241,6 +83226,20 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     } else {
         qm->base.columns = flecs_balloc(&cache->columns);
         ecs_os_memcpy_n(qm->base.columns, columns, int16_t, count);
+    }
+
+    if (!flecs_query_cache_is_trivial(cache)) {
+        qm->_trs = flecs_balloc(&cache->arrays);
+        for (i = 0; i < count; i ++) {
+            ecs_component_record_t *cr = flecs_components_get(
+                q->world, q->terms[i].id);
+            qm->_trs[i] = (set_fields & (1llu << i))
+                ? flecs_component_get_table(cr, table) : NULL;
+        }
+
+        qm->_ids = q->ids;
+        qm->_sources = ECS_CONST_CAST(
+            ecs_entity_t*, flecs_query_this_sources);
     }
 
     return true;
