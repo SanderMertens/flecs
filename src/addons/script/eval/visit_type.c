@@ -1935,26 +1935,22 @@ static int flecs_script_type_for(
 {
     flecs_script_for_state_t state = {0};
     ecs_value_t collection = {0};
-    int expr_result;
     node->query = flecs_script_type_for_query(t, node, &node->query_sp);
-    if (node->query) {
-    } else if (!node->expr) {
-        ecs_entity_t type = ecs_id(ecs_i32_t);
-        expr_result = flecs_script_type_check_expr(t, &node->from, &type);
-        if (expr_result) {
-            return expr_result == 1 ? 0 : -1;
+    bool range = !node->expr;
+    ecs_expr_node_t **exprs[] = {
+        range ? &node->from : &node->expr, &node->to };
+    int32_t i, expr_count = node->query ? 0 : range ? 2 : 1;
+    for (i = 0; i < expr_count; i ++) {
+        collection.type = range ? ecs_id(ecs_i32_t) : 0;
+        int result = flecs_script_type_check_expr(
+            t, exprs[i], &collection.type);
+        if (result) {
+            return result == 1 ? 0 : -1;
         }
 
-        type = ecs_id(ecs_i32_t);
-        expr_result = flecs_script_type_check_expr(t, &node->to, &type);
-        if (expr_result) {
-            return expr_result == 1 ? 0 : -1;
-        }
-    } else {
-        expr_result = flecs_script_type_check_expr(
-            t, &node->expr, &collection.type);
-        if (expr_result) {
-            return expr_result == 1 ? 0 : -1;
+        if (range) {
+            flecs_expr_convert_literal(
+                &t->v->base.script->pub, *exprs[i], ecs_id(ecs_i32_t));
         }
     }
 
@@ -1968,7 +1964,6 @@ static int flecs_script_type_for(
 
     flecs_script_for_fini(t->v, &state);
 
-    int32_t i;
     for (i = 0; i < node->loop_var_count; i ++) {
         node->loop_var_sp[i] = t->v->vars->sp + i;
     }

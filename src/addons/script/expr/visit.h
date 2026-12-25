@@ -33,6 +33,11 @@ int flecs_expr_visit_type(
     ecs_expr_node_t **node,
     const ecs_expr_eval_desc_t *desc);
 
+void flecs_expr_convert_literal(
+    ecs_script_t *script,
+    ecs_expr_node_t *node,
+    ecs_entity_t type);
+
 int flecs_expr_visit_fold(
     ecs_script_t *script,
     ecs_expr_node_t **node,
