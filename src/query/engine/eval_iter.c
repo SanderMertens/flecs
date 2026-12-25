@@ -95,7 +95,7 @@ void flecs_query_iter_constrain(
      * reset flags before setting them. */
     it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
         EcsIterTrivialSearch|EcsIterTrivialSparse|EcsIterTreeCached|
-        EcsIterCached);
+        EcsIterCached|EcsIterCachedPlan);
 
     /* Figure out whether this query can utilize specialized iterator modes for
      * improved performance. */
@@ -128,10 +128,10 @@ void flecs_query_iter_constrain(
 
             it->flags |= EcsIterTreeCached;
         }
-    } else if (!query->ops) {
-#else
-    } else {
+    } else if (query->ops) {
+        it->flags |= EcsIterCachedPlan;
 #endif
+    } else {
         flecs_query_iter_set_cached_mode(it, query, mode);
 #endif
     }
@@ -375,6 +375,39 @@ static void flecs_query_iter_alloc(
 
 #endif // FLECS_QUERY_PLANS
 
+#if defined(FLECS_CACHED_QUERIES) && defined(FLECS_QUERY_PLANS)
+static FLECS_NOINLINE bool flecs_query_cached_plan_search(
+    ecs_iter_t *it,
+    ecs_query_run_ctx_t *ctx,
+    bool redo)
+{
+    if (flecs_query_cache_search(ctx, ctx->written[0] & 1ull, redo)) {
+        flecs_query_set_iter_this(it, ctx);
+        return true;
+    }
+
+    if (!ctx->world->cr_non_fragmenting_head) {
+        return false;
+    }
+
+    it->flags &= ~EcsIterCachedPlan;
+    if (!redo) {
+        return false;
+    }
+
+    int32_t field_count = it->field_count;
+    ecs_os_memset_n(it->ids, 0, ecs_id_t, field_count);
+    ecs_os_memset_n(it->sources, 0, ecs_entity_t, field_count);
+    ecs_os_memset_n(ECS_CONST_CAST(void*, it->trs), 0, ecs_table_record_t*,
+        field_count);
+    ecs_os_memset_n(
+        ECS_CONST_CAST(int16_t*, it->columns), -1, int16_t, field_count);
+    it->set_fields = it->query->set_fields;
+    it->up_fields = 0;
+    return false;
+}
+#endif
+
 bool ecs_query_next(
     ecs_iter_t *it)
 {
@@ -500,6 +533,20 @@ bool ecs_query_next(
 #ifdef FLECS_QUERY_PLANS
             const ecs_query_op_t *ops = qit->ops;
 
+#ifdef FLECS_CACHED_QUERIES
+            if (it->flags & EcsIterCachedPlan) {
+                if (flecs_query_cached_plan_search(it, &ctx, redo)) {
+                    goto yield;
+                }
+
+                if (it->flags & EcsIterCachedPlan) {
+                    goto done;
+                }
+
+                redo = false;
+            }
+#endif
+
             /* Default iterator mode. This enters the query VM dispatch loop. */
             if (flecs_query_run_until(
                 redo, &ctx, ops, -1, qit->op, impl->op_count - 1))
@@ -521,6 +568,9 @@ bool ecs_query_next(
         }
     }
 
+#if defined(FLECS_CACHED_QUERIES) && defined(FLECS_QUERY_PLANS)
+done:
+#endif
     /* Done iterating */
 #ifdef FLECS_CACHED_QUERIES
     if (impl->pub.write_fields & impl->pub.fixed_fields) {

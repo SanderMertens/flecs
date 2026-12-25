@@ -34530,7 +34530,7 @@ void flecs_query_iter_constrain(
      * reset flags before setting them. */
     it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
         EcsIterTrivialSearch|EcsIterTrivialSparse|EcsIterTreeCached|
-        EcsIterCached);
+        EcsIterCached|EcsIterCachedPlan);
 
     /* Figure out whether this query can utilize specialized iterator modes for
      * improved performance. */

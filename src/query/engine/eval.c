@@ -526,7 +526,8 @@ static bool flecs_query_cache_dont_fragment(
 {
     ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, op, cache_df);
     if (!redo) {
-        op_ctx->dont_fragment = false;
+        op_ctx->dont_fragment =
+            (ctx->query->pub.flags & EcsQueryIsCacheable) != 0;
     }
 
     if (!op_ctx->dont_fragment) {
@@ -547,22 +548,6 @@ static bool flecs_query_cache_dont_fragment(
     flecs_query_it_set_tr(it, field_index, NULL);
     ECS_TERMSET_SET(it->set_fields, 1llu << field_index);
     return true;
-}
-
-static bool flecs_query_is_cache(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    (void)op;
-
-    uint64_t written = ctx->written[ctx->op_index];
-    ctx->written[ctx->op_index + 1] |= 1ull;
-    if (written & 1ull) {
-        return flecs_query_is_cache_test(ctx, redo);
-    } else {
-        return flecs_query_is_cache_search(ctx, redo);
-    }
 }
 
 #endif
@@ -1563,7 +1548,6 @@ static bool flecs_query_dispatch(
     case EcsQueryTriv: return flecs_query_triv(op, redo, ctx);
 #ifdef FLECS_CACHED_QUERIES
     case EcsQueryCache: return flecs_query_cache(op, redo, ctx);
-    case EcsQueryIsCache: return flecs_query_is_cache(op, redo, ctx);
     case EcsQueryCacheDontFragment: return flecs_query_cache_dont_fragment(op, redo, ctx);
 #endif
     case EcsQueryUp: return flecs_query_up(op, redo, ctx);

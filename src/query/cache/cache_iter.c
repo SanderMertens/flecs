@@ -304,27 +304,33 @@ static void flecs_query_cache_init_mapped_fields(
     ecs_query_cache_match_t *node)
 {
     ecs_iter_t *it = ctx->it;
-    const ecs_query_impl_t *impl = ctx->query;
-    ecs_query_cache_t *cache = impl->cache;
+    const ecs_query_cache_t *cache = ctx->query->cache;
     ecs_assert(!flecs_query_cache_is_trivial(cache), ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(node->_trs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     int32_t i, field_count = cache->query->field_count;
-    int8_t *field_map = cache->field_map;
+    const int8_t *field_map = cache->field_map;
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+
+    if (!field_map) {
+        it->set_fields = node->base.set_fields;
+        it->up_fields = node->_up_fields;
+    }
 
     for (i = 0; i < field_count; i ++) {
         int8_t field_index = field_map ? field_map[i] : flecs_ito(int8_t, i);
-        it->trs[field_index] = node->_trs ? node->_trs[i] : NULL;
+        it->trs[field_index] = node->_trs[i];
         columns[field_index] = node->base.columns[i];
-
         it->ids[field_index] = node->_ids[i];
         it->sources[field_index] = node->_sources[i];
 
-        ecs_termset_t bit = (ecs_termset_t)(1llu << i);
-        ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
-
-        ECS_TERMSET_COND(it->set_fields, field_bit, node->base.set_fields & bit);
-        ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
+        if (field_map) {
+            ecs_termset_t bit = (ecs_termset_t)(1llu << i);
+            ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
+            ECS_TERMSET_COND(it->set_fields, field_bit,
+                node->base.set_fields & bit);
+            ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
+        }
     }
 }
 
@@ -351,8 +357,10 @@ bool flecs_query_cache_search(
     ecs_query_iter_t *qit = ctx->qit;
     if (!test && !redo) {
         flecs_query_cache_iter_restart(qit, ctx->query->cache);
-        qit->trivial.rarest = qit->ops[ctx->op_index].kind == EcsQueryCache
-            ? flecs_query_cache_find_rarest(ctx) : -1;
+        qit->trivial.rarest =
+            !(ctx->query->pub.flags & EcsQueryIsCacheable) &&
+            qit->ops[ctx->op_index].kind == EcsQueryCache
+                ? flecs_query_cache_find_rarest(ctx) : -1;
     }
 
     if (!test && qit->trivial.rarest != -1 && qit->tables == qit->all_tables) {

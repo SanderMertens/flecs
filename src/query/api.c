@@ -230,7 +230,9 @@ static int flecs_query_create_cache(
         ecs_term_t *terms = q->terms;
         for (i = 0; i < count; i ++) {
             ecs_term_t *term = &terms[i];
-            if (term->flags_ & EcsTermIsCacheable) {
+            if ((q->flags & EcsQueryIsCacheable) ||
+                (term->flags_ & EcsTermIsCacheable))
+            {
                 cache_desc.terms[dst_count] = *term;
                 field_map[dst_field] = flecs_ito(int8_t, term->field_index);
                 dst_count ++;
@@ -247,10 +249,12 @@ static int flecs_query_create_cache(
                 goto error;
             }
 
-            impl->cache->field_map = flecs_alloc_n(&impl->stage->allocator,
-                int8_t, FLECS_TERM_COUNT_MAX);
-
-            ecs_os_memcpy_n(impl->cache->field_map, field_map, int8_t, dst_count);
+            if (dst_count != count) {
+                impl->cache->field_map = flecs_alloc_n(
+                    &impl->stage->allocator, int8_t, FLECS_TERM_COUNT_MAX);
+                ecs_os_memcpy_n(
+                    impl->cache->field_map, field_map, int8_t, dst_count);
+            }
         }
     }
 

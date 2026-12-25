@@ -1474,7 +1474,6 @@ typedef enum {
     EcsQueryAndWcTgt,       /* And operator for (*, T) queries */
     EcsQueryTriv,           /* Trivial search (batches multiple terms) */
     EcsQueryCache,          /* Cached search */
-    EcsQueryIsCache,        /* Cached search for queries that are entirely cached */
     EcsQueryCacheDontFragment, /* Cached search, then DontFragment pairs for (R, *) term */
     EcsQueryUp,             /* Up traversal */
     EcsQuerySelfUp,         /* Self|up traversal */
@@ -36222,7 +36221,9 @@ static int flecs_query_create_cache(
         ecs_term_t *terms = q->terms;
         for (i = 0; i < count; i ++) {
             ecs_term_t *term = &terms[i];
-            if (term->flags_ & EcsTermIsCacheable) {
+            if ((q->flags & EcsQueryIsCacheable) ||
+                (term->flags_ & EcsTermIsCacheable))
+            {
                 cache_desc.terms[dst_count] = *term;
                 field_map[dst_field] = flecs_ito(int8_t, term->field_index);
                 dst_count ++;
@@ -36239,10 +36240,12 @@ static int flecs_query_create_cache(
                 goto error;
             }
 
-            impl->cache->field_map = flecs_alloc_n(&impl->stage->allocator,
-                int8_t, FLECS_TERM_COUNT_MAX);
-
-            ecs_os_memcpy_n(impl->cache->field_map, field_map, int8_t, dst_count);
+            if (dst_count != count) {
+                impl->cache->field_map = flecs_alloc_n(
+                    &impl->stage->allocator, int8_t, FLECS_TERM_COUNT_MAX);
+                ecs_os_memcpy_n(
+                    impl->cache->field_map, field_map, int8_t, dst_count);
+            }
         }
     }
 
@@ -36846,7 +36849,6 @@ const char* flecs_query_op_str(
     case EcsQueryAndWcTgt:       return "and_wct     ";
     case EcsQueryTriv:           return "triv        ";
     case EcsQueryCache:          return "cache       ";
-    case EcsQueryIsCache:        return "xcache      ";
     case EcsQueryCacheDontFragment: return "cache_df    ";
     case EcsQueryUp:             return "up          ";
     case EcsQuerySelfUp:         return "selfup      ";
@@ -81621,27 +81623,33 @@ static void flecs_query_cache_init_mapped_fields(
     ecs_query_cache_match_t *node)
 {
     ecs_iter_t *it = ctx->it;
-    const ecs_query_impl_t *impl = ctx->query;
-    ecs_query_cache_t *cache = impl->cache;
+    const ecs_query_cache_t *cache = ctx->query->cache;
     ecs_assert(!flecs_query_cache_is_trivial(cache), ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(node->_trs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     int32_t i, field_count = cache->query->field_count;
-    int8_t *field_map = cache->field_map;
+    const int8_t *field_map = cache->field_map;
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+
+    if (!field_map) {
+        it->set_fields = node->base.set_fields;
+        it->up_fields = node->_up_fields;
+    }
 
     for (i = 0; i < field_count; i ++) {
         int8_t field_index = field_map ? field_map[i] : flecs_ito(int8_t, i);
-        it->trs[field_index] = node->_trs ? node->_trs[i] : NULL;
+        it->trs[field_index] = node->_trs[i];
         columns[field_index] = node->base.columns[i];
-
         it->ids[field_index] = node->_ids[i];
         it->sources[field_index] = node->_sources[i];
 
-        ecs_termset_t bit = (ecs_termset_t)(1llu << i);
-        ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
-
-        ECS_TERMSET_COND(it->set_fields, field_bit, node->base.set_fields & bit);
-        ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
+        if (field_map) {
+            ecs_termset_t bit = (ecs_termset_t)(1llu << i);
+            ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
+            ECS_TERMSET_COND(it->set_fields, field_bit,
+                node->base.set_fields & bit);
+            ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
+        }
     }
 }
 
@@ -81668,8 +81676,10 @@ bool flecs_query_cache_search(
     ecs_query_iter_t *qit = ctx->qit;
     if (!test && !redo) {
         flecs_query_cache_iter_restart(qit, ctx->query->cache);
-        qit->trivial.rarest = qit->ops[ctx->op_index].kind == EcsQueryCache
-            ? flecs_query_cache_find_rarest(ctx) : -1;
+        qit->trivial.rarest =
+            !(ctx->query->pub.flags & EcsQueryIsCacheable) &&
+            qit->ops[ctx->op_index].kind == EcsQueryCache
+                ? flecs_query_cache_find_rarest(ctx) : -1;
     }
 
     if (!test && qit->trivial.rarest != -1 && qit->tables == qit->all_tables) {
@@ -84139,9 +84149,8 @@ static void flecs_query_insert_cache_search(
         op = *ecs_vec_last_t(ctx->ops, ecs_query_op_t);
         ecs_vec_remove_last(ctx->ops);
         op.kind = EcsQueryCacheDontFragment;
-    } else if (q->flags & EcsQueryIsCacheable) {
-        op.kind = EcsQueryIsCache;
     } else {
+        ecs_assert(!(q->flags & EcsQueryIsCacheable), ECS_INTERNAL_ERROR, NULL);
         op.kind = EcsQueryCache;
     }
 
@@ -84465,16 +84474,8 @@ static int16_t flecs_query_find_tree_cache_op(
         return -1;
     }
 
-#if defined(FLECS_DEBUG) && defined(FLECS_CACHED_QUERIES)
-    {
-        ecs_query_cache_t *cache = query->cache;
-        int32_t f, field_count = cache->query->field_count;
-        ecs_assert(field_count == query->pub.field_count,
-            ECS_INTERNAL_ERROR, NULL);
-        for (f = 0; f < field_count; f ++) {
-            ecs_assert(cache->field_map[f] == f, ECS_INTERNAL_ERROR, NULL);
-        }
-    }
+#ifdef FLECS_CACHED_QUERIES
+    ecs_assert(query->cache->field_map == NULL, ECS_INTERNAL_ERROR, NULL);
 #endif
 
     return flecs_ito(int16_t, cache_op);
@@ -84504,7 +84505,6 @@ static ecs_size_t flecs_query_op_ctx_size(
     case EcsQueryIfDontFragment:
         return ECS_SIZEOF(ecs_query_optional_ctx_t);
     case EcsQueryCache:
-    case EcsQueryIsCache:
     case EcsQueryIds:
     case EcsQueryReset:
     case EcsQueryLookup:
@@ -86963,7 +86963,8 @@ static bool flecs_query_cache_dont_fragment(
 {
     ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, op, cache_df);
     if (!redo) {
-        op_ctx->dont_fragment = false;
+        op_ctx->dont_fragment =
+            (ctx->query->pub.flags & EcsQueryIsCacheable) != 0;
     }
 
     if (!op_ctx->dont_fragment) {
@@ -86984,22 +86985,6 @@ static bool flecs_query_cache_dont_fragment(
     flecs_query_it_set_tr(it, field_index, NULL);
     ECS_TERMSET_SET(it->set_fields, 1llu << field_index);
     return true;
-}
-
-static bool flecs_query_is_cache(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    (void)op;
-
-    uint64_t written = ctx->written[ctx->op_index];
-    ctx->written[ctx->op_index + 1] |= 1ull;
-    if (written & 1ull) {
-        return flecs_query_is_cache_test(ctx, redo);
-    } else {
-        return flecs_query_is_cache_search(ctx, redo);
-    }
 }
 
 #endif
@@ -88000,7 +87985,6 @@ static bool flecs_query_dispatch(
     case EcsQueryTriv: return flecs_query_triv(op, redo, ctx);
 #ifdef FLECS_CACHED_QUERIES
     case EcsQueryCache: return flecs_query_cache(op, redo, ctx);
-    case EcsQueryIsCache: return flecs_query_is_cache(op, redo, ctx);
     case EcsQueryCacheDontFragment: return flecs_query_cache_dont_fragment(op, redo, ctx);
 #endif
     case EcsQueryUp: return flecs_query_up(op, redo, ctx);
@@ -88218,7 +88202,7 @@ void flecs_query_iter_constrain(
      * reset flags before setting them. */
     it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
         EcsIterTrivialSearch|EcsIterTrivialSparse|EcsIterTreeCached|
-        EcsIterCached);
+        EcsIterCached|EcsIterCachedPlan);
 
     /* Figure out whether this query can utilize specialized iterator modes for
      * improved performance. */
@@ -88251,10 +88235,10 @@ void flecs_query_iter_constrain(
 
             it->flags |= EcsIterTreeCached;
         }
-    } else if (!query->ops) {
-#else
-    } else {
+    } else if (query->ops) {
+        it->flags |= EcsIterCachedPlan;
 #endif
+    } else {
         flecs_query_iter_set_cached_mode(it, query, mode);
 #endif
     }
@@ -88498,6 +88482,39 @@ static void flecs_query_iter_alloc(
 
 #endif // FLECS_QUERY_PLANS
 
+#if defined(FLECS_CACHED_QUERIES) && defined(FLECS_QUERY_PLANS)
+static FLECS_NOINLINE bool flecs_query_cached_plan_search(
+    ecs_iter_t *it,
+    ecs_query_run_ctx_t *ctx,
+    bool redo)
+{
+    if (flecs_query_cache_search(ctx, ctx->written[0] & 1ull, redo)) {
+        flecs_query_set_iter_this(it, ctx);
+        return true;
+    }
+
+    if (!ctx->world->cr_non_fragmenting_head) {
+        return false;
+    }
+
+    it->flags &= ~EcsIterCachedPlan;
+    if (!redo) {
+        return false;
+    }
+
+    int32_t field_count = it->field_count;
+    ecs_os_memset_n(it->ids, 0, ecs_id_t, field_count);
+    ecs_os_memset_n(it->sources, 0, ecs_entity_t, field_count);
+    ecs_os_memset_n(ECS_CONST_CAST(void*, it->trs), 0, ecs_table_record_t*,
+        field_count);
+    ecs_os_memset_n(
+        ECS_CONST_CAST(int16_t*, it->columns), -1, int16_t, field_count);
+    it->set_fields = it->query->set_fields;
+    it->up_fields = 0;
+    return false;
+}
+#endif
+
 bool ecs_query_next(
     ecs_iter_t *it)
 {
@@ -88623,6 +88640,20 @@ bool ecs_query_next(
 #ifdef FLECS_QUERY_PLANS
             const ecs_query_op_t *ops = qit->ops;
 
+#ifdef FLECS_CACHED_QUERIES
+            if (it->flags & EcsIterCachedPlan) {
+                if (flecs_query_cached_plan_search(it, &ctx, redo)) {
+                    goto yield;
+                }
+
+                if (it->flags & EcsIterCachedPlan) {
+                    goto done;
+                }
+
+                redo = false;
+            }
+#endif
+
             /* Default iterator mode. This enters the query VM dispatch loop. */
             if (flecs_query_run_until(
                 redo, &ctx, ops, -1, qit->op, impl->op_count - 1))
@@ -88644,6 +88675,9 @@ bool ecs_query_next(
         }
     }
 
+#if defined(FLECS_CACHED_QUERIES) && defined(FLECS_QUERY_PLANS)
+done:
+#endif
     /* Done iterating */
 #ifdef FLECS_CACHED_QUERIES
     if (impl->pub.write_fields & impl->pub.fixed_fields) {
