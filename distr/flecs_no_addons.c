@@ -22940,19 +22940,13 @@ void flecs_sparse_clear(
 {
     ecs_assert(sparse != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    int32_t i, count = ecs_vec_count(&sparse->pages);
-    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages, ecs_sparse_page_t);
-    for (i = 0; i < count; i ++) {
-        int32_t *indices = pages[i].sparse;
-        if (indices) {
-            ecs_os_memset_n(indices, 0, int32_t, FLECS_SPARSE_PAGE_SIZE);
-        }
+    ecs_size_t size = sparse->size;
+    int32_t i, count = flecs_sparse_count(sparse);
+    for (i = 0; size && i < count; i ++) {
+        ecs_os_memset(flecs_sparse_get_dense(sparse, size, i), 0, size);
     }
 
-    ecs_vec_set_count_t(sparse->allocator, &sparse->dense, uint64_t, 1);
-
     sparse->count = 1;
-    sparse->max_id = 0;
 }
 
 void flecs_sparse_fini(
@@ -28058,6 +28052,11 @@ void flecs_component_delete_sparse(
         !flecs_dont_fragment_should_emit(world, root, cr, EcsOnSet))
     {
         flecs_component_sparse_remove_all(world, cr);
+        if (flecs_sparse_count(cr->sparse) == count) {
+            flecs_sparse_clear(cr->sparse);
+            return;
+        }
+
         for (i = count - 1; i >= 0; i --) {
             flecs_sparse_remove(
                 cr->sparse, 0, flecs_sparse_ids(cr->sparse)[i]);
