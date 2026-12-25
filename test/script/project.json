@@ -1888,6 +1888,7 @@
                 "pair_component_w_entity_prop_target",
                 "child_name_from_string_prop",
                 "template_w_new_expr_in_const",
+                "template_w_new_expr_w_const_in_const",
                 "template_w_existing_observer",
                 "change_string_prop_in_observer_while_updating",
                 "computed_const_skips_dependents_when_unchanged",
