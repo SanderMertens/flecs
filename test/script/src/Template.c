@@ -5027,8 +5027,6 @@ void Template_remove_template_w_ordered_children(void) {
 }
 
 void Template_remove_template_after_delete_child_of_two_templates(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
