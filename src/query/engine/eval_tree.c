@@ -874,7 +874,7 @@ static bool flecs_query_tree_up_rows(
             return true;
         }
 
-        flecs_query_up_parent_begin(op, ctx, up_ctx, op_ctx->range);
+        flecs_query_up_parent_begin(up_ctx, op_ctx->range);
     } else {
         if (!op_ctx->cur) {
             return false;
