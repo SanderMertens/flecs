@@ -156,8 +156,12 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     flecs_query_validate_final_fields(q);
 #endif
 
-    ecs_os_linc(&q->world->info.queries_ran_total);
     for (i = 0; i < count; i ++) {
+        if (!(q->terms[i].flags_ & EcsTermIsTrivial)) {
+            columns[i] = -1;
+            continue;
+        }
+
         ecs_component_record_t *cr = flecs_components_get(
             q->world, q->terms[i].id);
         tr = cr ? flecs_component_get_table(cr, table) : NULL;
