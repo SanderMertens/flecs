@@ -31,12 +31,7 @@ static void flecs_query_cache_sort_table(
         ptr = column->data;
     }
 
-    if (sort) {
-        sort(world, table, entities, ptr, size, 0, count - 1, compare);
-    } else {
-        flecs_query_cache_sort_table_generic(
-            world, table, entities, ptr, size, 0, count - 1, compare);
-    }
+    sort(world, table, entities, ptr, size, 0, count - 1, compare);
 }
 
 /* Helper struct for building sorted table ranges */
@@ -47,7 +42,7 @@ typedef struct sort_helper_t {
     int32_t row;
     int32_t elem_size;
     int32_t count;
-    bool parent;
+    ecs_entity_t src;
 } sort_helper_t;
 
 static void flecs_query_cache_sort_helper_set_row(
@@ -60,7 +55,7 @@ static void flecs_query_cache_sort_helper_set_row(
     ecs_assert(helper->elem_size >= 0, ECS_INTERNAL_ERROR, NULL);
     helper->ptr = ECS_ELEM(helper->ptr, helper->elem_size, row - helper->row);
     helper->row = row;
-    if (helper->parent) {
+    if (helper->src == EcsWildcard) {
         /* Source is a non-fragmenting parent, which differs per entity */
         const ecs_world_t *world = cache->query->stage;
         ecs_entity_t src = 0;
@@ -106,6 +101,28 @@ static void flecs_query_cache_sort_helper_sift(
     }
 }
 
+static int32_t flecs_query_cache_sort_helper_find_end(
+    const ecs_query_cache_t *cache,
+    sort_helper_t *heap,
+    int32_t count)
+{
+    int32_t j = 1 + (count > 2 &&
+        flecs_query_cache_sort_helper_less(cache, &heap[2], &heap[1]));
+    int32_t lo = heap->row, hi = heap->count, step = 1;
+    while (lo + 1 < hi) {
+        int32_t row = lo + step < hi ? lo + step : (lo + hi) / 2;
+        flecs_query_cache_sort_helper_set_row(cache, heap, row);
+        if (flecs_query_cache_sort_helper_less(cache, heap, &heap[j])) {
+            lo = row;
+            step *= 2;
+        } else {
+            hi = row;
+        }
+    }
+
+    return hi;
+}
+
 static void flecs_query_cache_build_sorted_table_range(
     ecs_query_cache_t *cache,
     ecs_query_cache_group_t *group)
@@ -143,10 +160,8 @@ static void flecs_query_cache_build_sorted_table_range(
         };
 
         if (id) {
-            const ecs_term_t *term = &cache->query->terms[order_by_term];
-            int32_t field = term->field_index;
-            ecs_entity_t src = qm->_sources[field];
-            helper[to_sort].parent = src == EcsWildcard;
+            int32_t field = cache->query->terms[order_by_term].field_index;
+            ecs_entity_t src = helper[to_sort].src = qm->_sources[field];
             if (src == 0) {
                 int32_t column_index = qm->base.columns[field];
                 ecs_assert(column_index >= 0, ECS_INTERNAL_ERROR, NULL);
@@ -154,21 +169,7 @@ static void flecs_query_cache_build_sorted_table_range(
                 helper[to_sort].ptr = column->data;
                 helper[to_sort].elem_size = cache->query->sizes[field];
             } else if (src != EcsWildcard) {
-                ecs_record_t *r = flecs_entities_get(world, src);
-                ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-
-                if (term->src.id & EcsUp) {
-                    ecs_entity_t base = 0;
-                    ecs_search_relation(world, r->table, 0, id, 
-                        EcsIsA, term->src.id & EcsTraverseFlags, &base, 0, 0);
-                    if (base && base != src) { /* Component could be inherited */
-                        r = flecs_entities_get(world, base);
-                    }
-                }
-
-                helper[to_sort].ptr = ecs_table_get_id(
-                    world, r->table, id, ECS_RECORD_TO_ROW(r->row));
+                helper[to_sort].ptr = ecs_get_id(world, src, id);
             }
 
             ecs_assert(helper[to_sort].ptr != NULL || src == EcsWildcard, 
@@ -184,14 +185,17 @@ static void flecs_query_cache_build_sorted_table_range(
 
     ecs_query_cache_match_t *cur = NULL;
     while (to_sort) {
+        int32_t row = to_sort == 1 ? helper->count : helper->row + 1;
         if (!cur || cur->base.columns != helper->match->base.columns) {
             cur = ecs_vec_append_t(NULL, &cache->table_slices, 
                 ecs_query_cache_match_t);
             *cur = *(helper->match);
             cur->_offset = helper->row;
+        } else if (cur->_count >= 8 && to_sort > 1 && !helper->src) {
+            row = flecs_query_cache_sort_helper_find_end(
+                cache, helper, to_sort);
         }
 
-        int32_t row = to_sort == 1 ? helper->count : helper->row + 1;
         cur->_count = row - cur->_offset;
         if (row == helper->count) {
             *helper = helper[-- to_sort];
@@ -205,7 +209,7 @@ static void flecs_query_cache_build_sorted_table_range(
     flecs_free_n(&world->allocator, sort_helper_t, table_count, helper);
 }
 
-void flecs_query_cache_build_sorted_tables(
+static void flecs_query_cache_build_sorted_tables(
     ecs_query_cache_t *cache)
 {
     ecs_vec_clear(&cache->table_slices);
@@ -230,7 +234,8 @@ void flecs_query_cache_sort_tables(
         return;
     }
 
-    ecs_sort_table_action_t sort = cache->order_by_table_callback;
+    ecs_sort_table_action_t sort = cache->order_by_table_callback
+        ? cache->order_by_table_callback : flecs_query_cache_sort_table_generic;
     int32_t field = order_by
         ? cache->query->terms[cache->order_by_term].field_index : -1;
     ecs_component_record_t *cr = flecs_components_get(world, order_by);
