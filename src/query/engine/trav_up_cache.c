@@ -175,6 +175,7 @@ static void flecs_trav_table_up_w(
 
         if (!is_a && (cr_with->flags & EcsIdOnInstantiateInherit)) {
             cr_trav = world->cr_isa_wildcard;
+            rel = cr_trav->id;
             r_column = flecs_trav_type_search(
                     &up_pair, table, cr_trav, &type);
 
