@@ -7732,3 +7732,71 @@ void Prefab_add_isa_w_existing_dont_fragment_component(void) {
 
     ecs_fini(world);
 }
+
+typedef struct {
+    ecs_entity_t base;
+    ecs_entity_t other_prefab;
+    ecs_entity_t other_instance;
+} ChangeBaseCtx;
+
+static void ChangeBaseOnAdd(ecs_iter_t *it) {
+    ChangeBaseCtx *ctx = it->ctx;
+    ecs_entity_t tag = ecs_field_id(it, 1);
+    ecs_add_id(it->world, ctx->base, tag);
+    ecs_add_pair(it->world, ctx->other_instance, EcsIsA, ctx->other_prefab);
+}
+
+static void CountOnSet(ecs_iter_t *it) {
+    int32_t *count = it->ctx;
+    *count += it->count;
+}
+
+void Prefab_change_base_of_variant_in_on_add_observer_for_child(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Hello);
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t variant = ecs_new_w_id(world, EcsPrefab);
+    ecs_add_pair(world, variant, EcsIsA, base);
+    ecs_set(world, variant, Position, {10, 20});
+    ecs_entity_t variant_child = ecs_new_w_pair(world, EcsChildOf, variant);
+    ecs_add(world, variant_child, Foo);
+
+    ecs_entity_t other_prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_add(world, other_prefab, Hello);
+    ecs_entity_t other_instance = ecs_new(world);
+
+    ChangeBaseCtx ctx = { base, other_prefab, other_instance };
+    ecs_observer(world, {
+        .query.terms = {{ Foo }, { Bar, .oper = EcsNot }},
+        .events = { EcsOnAdd },
+        .callback = ChangeBaseOnAdd,
+        .ctx = &ctx
+    });
+
+    int32_t count = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = CountOnSet,
+        .ctx = &count
+    });
+
+    ecs_entity_t instance = ecs_new_w_pair(world, EcsIsA, variant);
+    test_assert(ecs_has(world, base, Bar));
+    test_assert(ecs_has(world, other_instance, Hello));
+
+    const Position *p = ecs_get(world, instance, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_int(count, 1);
+
+    ecs_fini(world);
+}
