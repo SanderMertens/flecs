@@ -26577,7 +26577,7 @@ bool flecs_query_finalize_simple(
 
         if (ECS_IS_PAIR(id) && !ECS_IS_VALUE_PAIR(id)) {
             if (first == EcsChildOf) {
-                if (term->oper == EcsAnd) {
+                if (ECS_PAIR_SECOND(id)) {
                     term->flags_ |= EcsTermNonFragmentingChildOf;
                 }
 
