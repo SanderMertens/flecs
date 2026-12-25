@@ -10032,3 +10032,39 @@ void DeserializeFromJson_entity_parent_component_child(void) {
 
     ecs_fini(world);
 }
+
+void DeserializeFromJson_struct_w_shorter_vector(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_vec_t v;
+    } T;
+
+    ecs_entity_t ints = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Ints" }),
+        .type = ecs_id(ecs_i32_t)
+    });
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {{ .name = "v", .type = ints }}
+    });
+
+    T value = {0};
+    test_assert(ecs_ptr_from_json(
+        world, t, &value, "{\"v\":[1, 2, 3]}", NULL) != NULL);
+    test_int(ecs_vec_count(&value.v), 3);
+
+    test_assert(ecs_ptr_from_json(
+        world, t, &value, "{\"v\":[7]}", NULL) != NULL);
+    test_int(ecs_vec_count(&value.v), 1);
+    test_int(ecs_vec_get_t(&value.v, ecs_i32_t, 0)[0], 7);
+
+    test_assert(ecs_ptr_from_json(
+        world, t, &value, "{\"v\":[]}", NULL) != NULL);
+    test_int(ecs_vec_count(&value.v), 0);
+
+    ecs_vec_fini_t(NULL, &value.v, ecs_i32_t);
+    ecs_fini(world);
+}

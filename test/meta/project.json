@@ -1084,7 +1084,8 @@
                 "entity_component_w_on_replace_hook",
                 "entity_vector_type_kind_w_invalid_element_type",
                 "entity_parent_component_self",
-                "entity_parent_component_child"
+                "entity_parent_component_child",
+                "struct_w_shorter_vector"
             ]
         }, {
             "id": "SerializeToJson",

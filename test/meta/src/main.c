@@ -1056,6 +1056,7 @@ void DeserializeFromJson_entity_component_w_on_replace_hook(void);
 void DeserializeFromJson_entity_vector_type_kind_w_invalid_element_type(void);
 void DeserializeFromJson_entity_parent_component_self(void);
 void DeserializeFromJson_entity_parent_component_child(void);
+void DeserializeFromJson_struct_w_shorter_vector(void);
 
 // Testsuite 'SerializeToJson'
 void SerializeToJson_struct_string_w_control_char(void);
@@ -6004,6 +6005,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "entity_parent_component_child",
         DeserializeFromJson_entity_parent_component_child
+    },
+    {
+        "struct_w_shorter_vector",
+        DeserializeFromJson_struct_w_shorter_vector
     }
 };
 
@@ -9302,7 +9307,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        274,
+        275,
         DeserializeFromJson_testcases
     },
     {
