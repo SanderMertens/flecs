@@ -134894,7 +134894,7 @@ static void flecs_script_template_for_slot_release(
             &entry->components);
         int32_t c, count = ecs_vec_count(&entry->components);
         for (c = 0; c < count; c ++) {
-            if (!flecs_script_template_claims(
+            if (ecs_is_alive(stage, entity) && !flecs_script_template_claims(
                 claims, entity, comps[c].component))
             {
                 ecs_remove_id(stage, entity, comps[c].component);
