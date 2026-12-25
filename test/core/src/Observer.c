@@ -10392,8 +10392,6 @@ void Observer_on_add_only_optional_w_other_component(void) {
 }
 
 void Observer_on_add_only_optional_w_fixed_source_first(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
