@@ -4239,8 +4239,6 @@ void Template_template_w_new_expr_in_const(void) {
 }
 
 void Template_template_w_new_expr_w_const_in_const(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
