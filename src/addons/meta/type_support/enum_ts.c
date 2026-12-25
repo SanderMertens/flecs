@@ -296,7 +296,17 @@ static void flecs_add_enum(ecs_iter_t *it) {
             continue;
         }
 
-        if (flecs_init_type(it->stage, e, EcsEnumType, ti->size, ti->alignment)) {
+        const EcsConstants *constants = ecs_get(world, e, EcsConstants);
+        const EcsTypeSerializer *ser = ecs_has(world, e, EcsType)
+            ? ecs_get(world, e, EcsTypeSerializer) : NULL;
+        const ecs_meta_op_t *op = ser ? ecs_vec_first(&ser->ops) : NULL;
+        bool is_init = op && op->kind == EcsOpEnum && constants &&
+            op->is.constants == constants->constants && op->underlying_kind ==
+            flecs_meta_primitive_to_op_kind(
+                ecs_get(world, underlying_type, EcsPrimitive)->kind);
+        if (!is_init && flecs_init_type(
+            it->stage, e, EcsEnumType, ti->size, ti->alignment))
+        {
             continue;
         }
 
@@ -401,30 +411,20 @@ ecs_entity_t ecs_enum_init(
             ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
             ecs_meta_cursor_t cur = ecs_meta_cursor(world, underlying, ptr);
 
-            int ret;
-            if (m_desc->value) {
-                if (ut_is_unsigned) {
-                    char *path = ecs_get_path(world, c);
-                    ecs_err("use desc::value_unsigned for constant '%s' which "
-                        "has an unsigned underlying type", path);
-                    ecs_os_free(path);
-                    return 0;
-                }
-
-                ret = ecs_meta_set_int(&cur, m_desc->value);
-            } else {
-                if (!ut_is_unsigned) {
-                    char *path = ecs_get_path(world, c);
-                    ecs_err("use desc::value for constant '%s' which "
-                        "has a signed underlying type", path);
-                    ecs_os_free(path);
-                    return 0;
-                }
-
-                ret = ecs_meta_set_uint(&cur, m_desc->value_unsigned);
+            if (ut_is_unsigned == (m_desc->value != 0)) {
+                char *path = ecs_get_path(world, c);
+                ecs_err("use desc::%s for constant '%s' which has %s "
+                    "underlying type", ut_is_unsigned
+                        ? "value_unsigned" : "value", path, ut_is_unsigned
+                        ? "an unsigned" : "a signed");
+                ecs_os_free(path);
+                return 0;
             }
 
-            if (ret) {
+            if (ut_is_unsigned
+                ? ecs_meta_set_uint(&cur, m_desc->value_unsigned)
+                : ecs_meta_set_int(&cur, m_desc->value))
+            {
                 char *type_str = ecs_get_path(world, t);
                 char *utype_str = ecs_get_path(world, underlying);
                 ecs_err("value for constant '%s' for enum '%s' is not valid "
