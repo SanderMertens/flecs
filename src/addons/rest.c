@@ -27,6 +27,14 @@ typedef struct {
     ecs_vec_t syncs;
 } ecs_rest_cmd_capture_t;
 
+#define FLECS_REST_CMD_ID_CACHE (16)
+
+typedef struct {
+    ecs_id_t id;
+    int32_t start;
+    int32_t len;
+} ecs_rest_cmd_id_t;
+
 static void flecs_rest_release(
     EcsRest *ptr)
 {
@@ -2144,45 +2152,28 @@ static bool flecs_rest_get_tables(
     return true;
 }
 
-static const char* flecs_rest_cmd_kind_to_str(
-    ecs_cmd_kind_t kind)
-{
-    switch(kind) {
-    case EcsCmdClone: return "Clone";
-    case EcsCmdBulkNew: return "BulkNew";
-    case EcsCmdAdd: return "Add";
-    case EcsCmdRemove: return "Remove";
-    case EcsCmdSet: return "Set";
-    case EcsCmdEmplace: return "Emplace";
-    case EcsCmdEnsure: return "Ensure";
-    case EcsCmdModified: return "Modified";
-    case EcsCmdPath: return "Path";
-    case EcsCmdDelete: return "Delete";
-    case EcsCmdClear: return "Clear";
-    case EcsCmdOnDeleteAction: return "OnDeleteAction";
-    case EcsCmdEnable: return "Enable";
-    case EcsCmdDisable: return "Disable";
-    case EcsCmdEvent: return "Event";
-    case EcsCmdScriptUpdate: return "ScriptUpdate";
-    case EcsCmdSkip: return "Skip";
-    default: return "Unknown";
-    }
-}
-
-static bool flecs_rest_cmd_has_id(
-    const ecs_cmd_t *cmd)
-{
-    switch(cmd->kind) {
-    case EcsCmdClear:
-    case EcsCmdDelete:
-    case EcsCmdClone:
-    case EcsCmdDisable:
-    case EcsCmdPath:
-        return false;
-    default:
-        return true;
-    }
-}
+static const struct {
+    const char *name;
+    bool has_id;
+} flecs_rest_cmd_kinds[] = {
+    [EcsCmdClone] = {"Clone", false},
+    [EcsCmdBulkNew] = {"BulkNew", true},
+    [EcsCmdAdd] = {"Add", true},
+    [EcsCmdRemove] = {"Remove", true},
+    [EcsCmdSet] = {"Set", true},
+    [EcsCmdEmplace] = {"Emplace", true},
+    [EcsCmdEnsure] = {"Ensure", true},
+    [EcsCmdModified] = {"Modified", true},
+    [EcsCmdPath] = {"Path", false},
+    [EcsCmdDelete] = {"Delete", false},
+    [EcsCmdClear] = {"Clear", false},
+    [EcsCmdOnDeleteAction] = {"OnDeleteAction", true},
+    [EcsCmdEnable] = {"Enable", true},
+    [EcsCmdDisable] = {"Disable", false},
+    [EcsCmdEvent] = {"Event", true},
+    [EcsCmdScriptUpdate] = {"ScriptUpdate", true},
+    [EcsCmdSkip] = {"Skip", true}
+};
 
 static void flecs_rest_cmd_capture_free(
     ecs_rest_cmd_capture_t *capture)
@@ -2246,49 +2237,57 @@ static void flecs_rest_server_garbage_collect(
     }
 }
 
+static void flecs_rest_cmd_id_to_json(
+    const ecs_world_t *world,
+    ecs_strbuf_t *buf,
+    ecs_id_t id,
+    void (*to_json)(ecs_strbuf_t*, const ecs_world_t*, ecs_id_t),
+    ecs_rest_cmd_id_t *cache)
+{
+    ecs_rest_cmd_id_t *text = &cache[id % FLECS_REST_CMD_ID_CACHE];
+    if (text->id == id && text->len && text->len < buf->size - buf->length) {
+        ecs_strbuf_appendstrn(buf, &buf->content[text->start], text->len);
+    } else {
+        text->id = id;
+        text->start = ecs_strbuf_written(buf);
+        to_json(buf, world, id);
+        text->len = ecs_strbuf_written(buf) - text->start;
+    }
+}
+
 static void flecs_rest_cmd_to_json(
     ecs_world_t *world,
     ecs_strbuf_t *buf,
-    ecs_cmd_t *cmd,
-    int32_t next_for_entity)
+    const ecs_cmd_t *cmd,
+    int32_t next_for_entity,
+    ecs_rest_cmd_id_t cache[][FLECS_REST_CMD_ID_CACHE])
 {
     ecs_strbuf_list_push(buf, "{", ",");
-
     ecs_strbuf_list_appendlit(buf, "\"kind\":\"");
-        ecs_strbuf_appendstr(buf, flecs_rest_cmd_kind_to_str(cmd->kind));
-        ecs_strbuf_appendlit(buf, "\"");
+    ecs_strbuf_appendstr(buf, flecs_rest_cmd_kinds[cmd->kind].name);
+    ecs_strbuf_appendlit(buf, "\"");
 
-    if (flecs_rest_cmd_has_id(cmd)) {
+    if (flecs_rest_cmd_kinds[cmd->kind].has_id) {
         ecs_strbuf_list_appendlit(buf, "\"id\":");
-            flecs_json_id_str(buf, world, cmd->id);
+        flecs_rest_cmd_id_to_json(
+            world, buf, cmd->id, flecs_json_id_str, cache[0]);
     }
 
     if (cmd->system) {
         ecs_strbuf_list_appendlit(buf, "\"system\":");
-            flecs_json_id_str(buf, world, cmd->system);
+        flecs_rest_cmd_id_to_json(
+            world, buf, cmd->system, flecs_json_id_str, cache[1]);
     }
 
-    if (cmd->kind == EcsCmdBulkNew) {
-        /* Todo */
-    } else if (cmd->kind == EcsCmdEvent) {
-        /* Todo */
-    } else {
-        if (cmd->entity) {
-            ecs_strbuf_list_appendlit(buf, "\"entity\":");
-                flecs_json_path(buf, world, cmd->entity);
-
-            ecs_strbuf_list_appendlit(buf, "\"is_alive\":\"");
-                if (ecs_is_alive(world, cmd->entity)) {
-                    ecs_strbuf_appendlit(buf, "true");
-                } else {
-                    ecs_strbuf_appendlit(buf, "false");
-                }
-
-                ecs_strbuf_appendlit(buf, "\"");
-
-            ecs_strbuf_list_appendlit(buf, "\"next_for_entity\":");
-                ecs_strbuf_appendint(buf, next_for_entity);
-        }
+    if (cmd->kind != EcsCmdBulkNew && cmd->kind != EcsCmdEvent && cmd->entity) {
+        ecs_strbuf_list_appendlit(buf, "\"entity\":");
+        flecs_rest_cmd_id_to_json(
+            world, buf, cmd->entity, flecs_json_path, cache[2]);
+        ecs_strbuf_list_appendlit(buf, "\"is_alive\":\"");
+        ecs_strbuf_appendbool(buf, ecs_is_alive(world, cmd->entity));
+        ecs_strbuf_appendlit(buf, "\"");
+        ecs_strbuf_list_appendlit(buf, "\"next_for_entity\":");
+        ecs_strbuf_appendint(buf, next_for_entity);
     }
 
     ecs_strbuf_list_pop(buf, "}");
@@ -2310,6 +2309,7 @@ static void flecs_rest_on_commands(
 
         int32_t i, count = ecs_vec_count(commands);
         ecs_cmd_t *cmds = ecs_vec_first(commands);
+        ecs_rest_cmd_id_t cache[3][FLECS_REST_CMD_ID_CACHE] = {{{0}}};
         sync->buf = ecs_os_calloc_t(ecs_strbuf_t);
         ecs_strbuf_list_push(sync->buf, "{", ",");
         ecs_strbuf_list_appendlit(sync->buf, "\"commands\":");
@@ -2319,7 +2319,7 @@ static void flecs_rest_on_commands(
                 bool has_next = (i + 1) < count &&
                     cmds[i + 1].entity == cmds[i].entity;
                 flecs_rest_cmd_to_json(
-                    world, sync->buf, &cmds[i], has_next ? i + 1 : 0);
+                    world, sync->buf, &cmds[i], has_next ? i + 1 : 0, cache);
             }
 
             ecs_strbuf_list_pop(sync->buf, "]");
