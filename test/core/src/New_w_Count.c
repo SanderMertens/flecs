@@ -944,8 +944,6 @@ void New_w_Count_bulk_new_dont_fragment_tag(void) {
 }
 
 void New_w_Count_bulk_init_dont_fragment_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
