@@ -516,6 +516,7 @@ void New_w_Count_bulk_init_dont_fragment_component(void);
 void New_w_Count_bulk_new_count_0(void);
 void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void);
 void New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook(void);
+void New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -6124,6 +6125,10 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_init_dont_fragment_remove_from_next_in_on_set_hook",
         New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook
+    },
+    {
+        "bulk_init_create_entities_in_on_set_hook_w_on_validate_hook",
+        New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook
     }
 };
 
@@ -20430,7 +20435,7 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-        35,
+        36,
         New_w_Count_testcases
     },
     {
