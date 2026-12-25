@@ -9541,3 +9541,43 @@ void Cached_remove_inherited_component_while_iterating(void) {
 
     ecs_fini(world);
 }
+
+void Cached_remove_parent_component_while_iterating(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { Bar, .src.id = EcsUp, .trav = EcsChildOf }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t parent_1 = ecs_new_w(world, Bar);
+    ecs_entity_t parent_2 = ecs_new_w(world, Bar);
+    ecs_entity_t e1 = ecs_new_w_pair(world, EcsChildOf, parent_1);
+    ecs_entity_t e2 = ecs_new_w_pair(world, EcsChildOf, parent_2);
+    ecs_add(world, e1, Foo);
+    ecs_add(world, e2, Foo);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(parent_1, ecs_field_src(&it, 1));
+
+    ecs_remove(world, parent_1, Bar);
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(parent_2, ecs_field_src(&it, 1));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
