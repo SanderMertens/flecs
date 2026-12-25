@@ -1224,8 +1224,6 @@ void OpaqueTypes_opaque_wo_serialize_or_reflection(void) {
 }
 
 void OpaqueTypes_remove_opaque_unregisters_type(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Int32);
