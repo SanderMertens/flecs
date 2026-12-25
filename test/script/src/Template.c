@@ -11668,6 +11668,44 @@ void Template_change_prop_after_delete_type(void) {
     ecs_fini(world);
 }
 
+void Template_change_mut_after_delete_type_of_const(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct S(x: i32)"
+    LINE "struct Out(x: i32)"
+    LINE "template T {"
+    LINE "  mut v: i32 = 1"
+    LINE "  const s: S = {v}"
+    LINE "  out { Out: {s.x} }"
+    LINE "}"
+    LINE "T e()";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t out = ecs_lookup(world, "Out");
+    test_assert(out != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t e_out = ecs_lookup(world, "e.out");
+    test_assert(e_out != 0);
+    ecs_entity_t mut = ecs_lookup(world, "T.mut");
+    test_assert(mut != 0);
+
+    ecs_delete(world, ecs_lookup(world, "S"));
+
+    ecs_log_set_level(-4);
+    ecs_set_id(world, e, mut, sizeof(int32_t), &(int32_t){ 2 });
+
+    const int32_t *v = ecs_get_id(world, e_out, out);
+    test_assert(v != NULL);
+    test_int(*v, 1);
+
+    ecs_fini(world);
+}
+
 void Template_redefine_w_other_mut_order_and_type(void) {
     ecs_world_t *world = ecs_init();
 

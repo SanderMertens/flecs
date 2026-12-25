@@ -1994,6 +1994,7 @@ void Template_error_prop_default_value_out_of_range_int(void);
 void Template_error_prop_value_out_of_range_int(void);
 void Template_delete_type_of_prop(void);
 void Template_change_prop_after_delete_type(void);
+void Template_change_mut_after_delete_type_of_const(void);
 void Template_redefine_w_other_mut_order_and_type(void);
 void Template_redefine_w_other_prop_order_and_smaller_type(void);
 void Template_redefine_w_other_prop_order(void);
@@ -13457,6 +13458,10 @@ bake_test_case Template_testcases[] = {
     {
         "change_prop_after_delete_type",
         Template_change_prop_after_delete_type
+    },
+    {
+        "change_mut_after_delete_type_of_const",
+        Template_change_mut_after_delete_type_of_const
     },
     {
         "redefine_w_other_mut_order_and_type",
@@ -27776,7 +27781,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        266,
+        267,
         Template_testcases,
         1,
         Template_params

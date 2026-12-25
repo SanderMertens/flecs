@@ -2036,6 +2036,7 @@
                 "error_prop_value_out_of_range_int",
                 "delete_type_of_prop",
                 "change_prop_after_delete_type",
+                "change_mut_after_delete_type_of_const",
                 "redefine_w_other_mut_order_and_type",
                 "redefine_w_other_prop_order_and_smaller_type",
                 "redefine_w_other_prop_order",
