@@ -6,13 +6,18 @@
 #ifndef FLECS_OBSERVABLE_H
 #define FLECS_OBSERVABLE_H
 
+typedef struct ecs_id_observers_t {
+    int32_t count;
+    ecs_map_t observers;             /* map<observer_id, observer_t> */
+    ecs_map_t sources;               /* map<entity, map<observer_id, observer_t>> */
+} ecs_id_observers_t;
+
 /** All observers for a specific (component) id */
 typedef struct ecs_event_id_record_t {
-    /* Observers for Self */
-    ecs_map_t self;                  /* map<observer_id, observer_t> */
-    ecs_map_t self_up;               /* map<observer_id, observer_t> */
-    ecs_map_t up;                    /* map<observer_id, observer_t> */
-    ecs_map_t up_notify;             /* map<observer_id, observer_t> */
+    ecs_id_observers_t self;
+    ecs_id_observers_t self_up;
+    ecs_id_observers_t up;
+    ecs_id_observers_t up_notify;
 
     /* Number of active observers for (component) id */
     int32_t observer_count;
@@ -132,12 +137,25 @@ bool flecs_default_next_callback(
     ecs_iter_t *it);
 
 /* Invoke observers. */
-void flecs_observers_invoke(
+void flecs_observers_invoke_intern(
     ecs_world_t *world,
-    ecs_map_t *observers,
+    const ecs_id_observers_t *observers,
     ecs_iter_t *it,
     ecs_table_t *table,
     ecs_entity_t trav);
+
+static inline
+void flecs_observers_invoke(
+    ecs_world_t *world,
+    const ecs_id_observers_t *observers,
+    ecs_iter_t *it,
+    ecs_table_t *table,
+    ecs_entity_t trav)
+{
+    if (observers->count) {
+        flecs_observers_invoke_intern(world, observers, it, table, trav);
+    }
+}
 
 /* Invalidate reachable cache. */
 const ecs_vec_t* flecs_reachable_cache_get(

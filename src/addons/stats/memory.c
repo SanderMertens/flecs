@@ -748,9 +748,9 @@ static ecs_size_t flecs_event_id_record_memory_get(
     }
 
     ecs_size_t result = ECS_SIZEOF(ecs_event_id_record_t);
-    result += flecs_map_memory_get(&eir->self, 0);
-    result += flecs_map_memory_get(&eir->self_up, 0);
-    result += flecs_map_memory_get(&eir->up, 0);
+    result += flecs_map_memory_get(&eir->self.observers, 0);
+    result += flecs_map_memory_get(&eir->self_up.observers, 0);
+    result += flecs_map_memory_get(&eir->up.observers, 0);
     return result;
 }
 
