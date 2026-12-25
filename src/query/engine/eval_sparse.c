@@ -132,7 +132,7 @@ static bool flecs_query_sparse_select_id(
     ecs_flags32_t table_mask,
     ecs_id_t id)
 {
-    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
     ecs_iter_t *it = ctx->it;
     int8_t field_index = op->field_index;
 
@@ -196,7 +196,7 @@ static bool flecs_query_sparse_with_id(
     ecs_component_record_t *cr,
     void **ptr_out)
 {
-    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
 
     if (!redo) {
         if (!flecs_query_sparse_init_sparse(op_ctx, cr) ||
@@ -220,7 +220,7 @@ static bool flecs_query_sparse_with_exclusive(
     bool not,
     ecs_id_t id)
 {
-    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
 
     if (!redo) {
         if (!flecs_query_sparse_init_sparse(op_ctx, op_ctx->cr)) {
@@ -257,7 +257,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     bool not,
     ecs_flags32_t table_mask)
 {
-    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
     bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
     if (!redo) {
         ecs_component_record_t *cr = flecs_components_get(ctx->world, id);
@@ -321,7 +321,7 @@ bool flecs_query_sparse_select(
     const ecs_query_run_ctx_t *ctx,
     ecs_flags32_t table_mask)
 {
-    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
     ecs_id_t id = redo ? op_ctx->id
         : (op_ctx->id = flecs_query_op_get_id(op, ctx));
     if (ecs_id_is_wildcard(id)) {
@@ -338,7 +338,7 @@ bool flecs_query_sparse_with(
     const ecs_query_run_ctx_t *ctx,
     bool not)
 {
-    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+    ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
     ecs_id_t id = redo ? op_ctx->id
         : (op_ctx->id = flecs_query_op_get_id(op, ctx));
     if (ecs_id_is_wildcard(id)) {
@@ -377,8 +377,8 @@ bool flecs_query_sparse_self_up(
 {
     uint64_t written = ctx->written[ctx->op_index];
     if (flecs_ref_is_written(op, &op->src, EcsQuerySrc, written)) {
-        ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
-        ecs_query_up_ctx_t *up_ctx = flecs_op_ctx(ctx, up);
+        ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
+        ecs_query_up_ctx_t *up_ctx = flecs_op_ctx(ctx, op, up);
         ecs_iter_t *it = ctx->it;
 
         if (!redo) {
@@ -424,7 +424,7 @@ next_up:
         flecs_query_sparse_init_range(op, ctx, op_ctx);
         return flecs_query_sparse_next_entity(op, ctx, op_ctx, true, NULL);
     } else {
-        ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, sparse);
+        ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
 
         if (!redo) {
             op_ctx->self = true;
@@ -494,7 +494,7 @@ bool flecs_query_trivial_sparse_search(
 {
     ecs_iter_t *it = ctx->it;
     const ecs_query_t *q = &ctx->query->pub;
-    ecs_query_sparse_trivial_ctx_t *op_ctx = &ctx->op_ctx[0].is.sparse_trivial;
+    ecs_query_sparse_trivial_ctx_t *op_ctx = &ctx->op_ctx->is.sparse_trivial;
     int8_t i, field_count = q->field_count;
 
     if (!redo) {

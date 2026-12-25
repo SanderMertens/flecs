@@ -26,7 +26,7 @@ static bool flecs_query_member_cmp(
         return false;
     }
 
-    ecs_query_membereq_ctx_t *op_ctx = flecs_op_ctx(ctx, membereq);
+    ecs_query_membereq_ctx_t *op_ctx = flecs_op_ctx(ctx, op, membereq);
     ecs_iter_t *it = ctx->it;
     int8_t field_index = op->field_index;
 

@@ -50,7 +50,7 @@ static bool flecs_query_tree_select_tgt(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
+    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
 
 next:
     if (redo) {
@@ -83,7 +83,7 @@ static bool flecs_query_tree_with_children(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
+    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_table_range_t range = op_ctx->range;
 
     if (redo) {
@@ -119,7 +119,7 @@ static bool flecs_query_tree_with_parent(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
+    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_table_range_t range = op_ctx->range;
 
     ecs_entity_t tgt = op_ctx->tgt;
@@ -152,7 +152,7 @@ static bool flecs_query_tree_select(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
+    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
 
     if (!redo) {
         ecs_id_t id = flecs_query_op_get_id(op, ctx);
@@ -193,7 +193,8 @@ static bool flecs_query_tree_select_any(
     const ecs_query_run_ctx_t *ctx,
     ecs_id_t pair)
 {
-    ecs_query_tree_wildcard_ctx_t *op_ctx = flecs_op_ctx(ctx, tree_wildcard);
+    ecs_query_tree_wildcard_ctx_t *op_ctx = flecs_op_ctx(
+        ctx, op, tree_wildcard);
     ecs_iter_t *it = ctx->it;
     int8_t field_index = op->field_index;
     ecs_assert(field_index >= 0, ECS_INTERNAL_ERROR, NULL);
@@ -263,7 +264,8 @@ static bool flecs_query_tree_select_wildcard(
         }
     }
 
-    ecs_query_tree_wildcard_ctx_t *op_ctx = flecs_op_ctx(ctx, tree_wildcard);
+    ecs_query_tree_wildcard_ctx_t *op_ctx = flecs_op_ctx(
+        ctx, op, tree_wildcard);
 
     if (!redo) {
         op_ctx->cr = ctx->world->cr_childof_wildcard;
@@ -375,7 +377,7 @@ bool flecs_query_tree_with(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
+    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
 
     if (redo) {
         if (op_ctx->tgt) {
@@ -545,7 +547,7 @@ static bool flecs_query_children_select(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, tree);
+    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_assert(op_ctx->tgt == 0, ECS_INTERNAL_ERROR, NULL);
     ecs_iter_t *it = ctx->it;
 
@@ -781,7 +783,7 @@ bool flecs_query_tree_up_pre(
             return flecs_query_up(op, redo, ctx);
         }
     } else {
-        ecs_query_tree_pre_ctx_t *op_ctx = flecs_op_ctx(ctx, tree_pre);
+        ecs_query_tree_pre_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree_pre);
         if (!redo) {
             op_ctx->state = EcsQueryTreeIterTables;
         }
@@ -848,7 +850,7 @@ static bool flecs_query_tree_up_rows(
     bool not_oper,
     bool yield_not)
 {
-    ecs_query_tree_up_ctx_t *op_ctx = flecs_op_ctx(ctx, tree_up);
+    ecs_query_tree_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree_up);
     ecs_query_up_ctx_t *up_ctx = &op_ctx->is.up_;
     ecs_iter_t *it = ctx->it;
     uint64_t field_bit = 1llu << op->field_index;
@@ -913,7 +915,7 @@ bool flecs_query_tree_up_post(
     const ecs_query_run_ctx_t *ctx,
     bool self)
 {
-    ecs_query_tree_up_ctx_t *op_ctx = flecs_op_ctx(ctx, tree_up);
+    ecs_query_tree_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree_up);
 
     /* Source should have been written as this instruction can only be inserted
      * after a cache instruction has been evaluated. */
