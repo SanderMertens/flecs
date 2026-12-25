@@ -4518,3 +4518,43 @@ void ChangeDetection_write_to_sparse_component_of_fixed_source(void) {
 
     ecs_fini(world);
 }
+
+void ChangeDetection_query_changed_after_create_tables_while_iterating(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position), .inout = EcsIn }},
+        .cache_kind = EcsQueryCacheAuto,
+        .flags = EcsQueryDetectChanges
+    });
+    test_assert(q != NULL);
+    test_bool(true, ecs_query_changed(q));
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    int32_t i, count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_int(1, it.count);
+        if (!count) {
+            test_uint(e, it.entities[0]);
+            for (i = 0; i < 8; i ++) {
+                ecs_entity_t tag = ecs_new(world);
+                ecs_entity_t e2 = ecs_new_w_id(world, tag);
+                ecs_set(world, e2, Position, {30, 40});
+            }
+        }
+        count ++;
+    }
+    test_int(9, count);
+
+    test_bool(false, ecs_query_changed(q));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

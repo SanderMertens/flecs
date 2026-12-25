@@ -2243,7 +2243,8 @@
                 "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
                 "query_changed_after_table_clear_entities",
                 "iter_changed_after_test_other_entity_w_dont_fragment_target",
-                "write_to_sparse_component_of_fixed_source"
+                "write_to_sparse_component_of_fixed_source",
+                "query_changed_after_create_tables_while_iterating"
             ]
         }, {
             "id": "GroupBy",
