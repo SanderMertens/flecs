@@ -18087,3 +18087,45 @@ void Observer_run_iter_fini_2_terms(void) {
 
     ecs_fini(world);
 }
+
+void Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_entity_t Rel = ecs_new_w_id(world, EcsTraversable);
+
+    ecs_entity_t tgt = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+
+    Probe rel_ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_pair(Rel, EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &rel_ctx
+    });
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{
+            .id = ecs_id(Position), .src.id = EcsUp, .trav = EcsChildOf
+        }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, parent, Rel, tgt);
+    test_int(rel_ctx.invoked, 1);
+    test_int(ctx.invoked, 0);
+
+    ecs_add(world, parent, Position);
+    test_int(ctx.invoked, 1);
+    test_uint(ctx.e[0], child);
+    test_uint(ctx.s[0][0], parent);
+
+    ecs_fini(world);
+}
