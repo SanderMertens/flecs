@@ -11629,8 +11629,6 @@ void Template_error_prop_value_out_of_range_int(void) {
 }
 
 void Template_delete_type_of_prop(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
