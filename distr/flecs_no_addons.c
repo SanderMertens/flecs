@@ -1673,18 +1673,10 @@ void flecs_notify_on_set_w_cr(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t row,
-    ecs_id_t id,
+    int32_t count,
     ecs_component_record_t *cr,
     bool invoke_hook,
     void *ptr);
-
-/* Same as flecs_notify_on_set but for multiple component ids. */
-void flecs_notify_on_set_ids(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    int32_t row,
-    int32_t count,
-    ecs_type_t *ids);
 
 #endif
 
@@ -6073,131 +6065,6 @@ error:
     return;
 }
 
-void flecs_notify_on_set_ids(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    int32_t row,
-    int32_t count,
-    ecs_type_t *ids)
-{
-    ecs_assert(ids != NULL, ECS_INTERNAL_ERROR, NULL);
-    const ecs_entity_t *entities = &ecs_table_entities(table)[row];
-    ecs_assert(entities != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert((row + count) <= ecs_table_count(table), 
-        ECS_INTERNAL_ERROR, NULL);
-
-    bool emit_on_set = false;
-    bool any_validate = false;
-
-    int i;
-    for (i = 0; i < ids->count; i ++) {
-        ecs_id_t id = ids->array[i];
-        ecs_component_record_t *cr = flecs_components_get(world, id);
-        emit_on_set |= (cr->flags & EcsIdDontFragment) != 0;
-        emit_on_set |= id == ecs_id(EcsParent) &&
-            flecs_emit_up_notify(world, table, row, count, table->flags);
-        ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-        const ecs_type_info_t *ti = cr->type_info;
-        ecs_iter_action_t on_set = ti->hooks.on_set;
-        ecs_on_validate_t on_validate = ti->hooks.on_validate;
-
-        if (on_validate) {
-            any_validate = true;
-        }
-
-        if (!on_set && !on_validate) {
-            continue;
-        }
-
-        int16_t column = -1;
-        if (!(cr->flags & EcsIdSparse)) {
-            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-            ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
-            column = tr->column;
-        }
-
-        if (on_validate) {
-            bool emit = ((cr->flags & EcsIdDontFragment) != 0) ||
-                (table->flags & EcsTableHasOnSet);
-            int32_t j;
-            for (j = 0; j < count; j ++) {
-                ecs_entity_t e = entities[j];
-                void *ptr = flecs_get_component(world, table, row + j, cr);
-                if (!on_validate(world, e, ptr)) {
-                    continue;
-                }
-
-                if (on_set) {
-                    int32_t hook_row = (cr->flags & EcsIdSparse) ? row : row + j;
-                    flecs_invoke_hook(world, table, NULL, cr, column, 1,
-                        hook_row, &entities[j], id, ti, EcsOnSet, on_set, ptr);
-                }
-
-                if (emit) {
-                    ecs_type_t single = { .array = &id, .count = 1 };
-                    flecs_emit(world, world, &(ecs_event_desc_t) {
-                        .event = EcsOnSet,
-                        .ids = &single,
-                        .table = table,
-                        .offset = row + j,
-                        .count = 1,
-                        .observable = world,
-                        .set_ptr = ptr
-                    });
-                }
-            }
-
-            continue;
-        }
-
-        if (cr->flags & EcsIdSparse) {
-            int32_t j;
-            for (j = 0; j < count; j ++) {
-                flecs_invoke_hook(world, table, NULL, cr, -1, 1, row,
-                    &entities[j], id, ti, EcsOnSet, on_set, NULL);
-            }
-        } else {
-            flecs_invoke_hook(world, table, NULL, cr, column, count, row,
-                entities, id, ti, EcsOnSet, on_set, NULL);
-        }
-    }
-
-    /* Run OnSet notifications */
-    if (!any_validate) {
-        if ((emit_on_set || table->flags & EcsTableHasOnSet) && ids->count) {
-            flecs_emit(world, world, &(ecs_event_desc_t) {
-                .event = EcsOnSet,
-                .ids = ids,
-                .table = table,
-                .offset = row,
-                .count = count,
-                .observable = world
-            });
-        }
-    } else if (emit_on_set || table->flags & EcsTableHasOnSet) {
-        for (i = 0; i < ids->count; i ++) {
-            ecs_id_t id = ids->array[i];
-            ecs_component_record_t *cr = flecs_components_get(world, id);
-            if (cr->type_info->hooks.on_validate) {
-                continue;
-            }
-
-            ecs_type_t single = { .array = &id, .count = 1 };
-            flecs_emit(world, world, &(ecs_event_desc_t) {
-                .event = EcsOnSet,
-                .ids = &single,
-                .table = table,
-                .offset = row,
-                .count = count,
-                .observable = world
-            });
-        }
-    }
-}
-
 FLECS_NOINLINE void flecs_notify_on_set(
     ecs_world_t *world,
     ecs_table_t *table,
@@ -6206,7 +6073,7 @@ FLECS_NOINLINE void flecs_notify_on_set(
     bool invoke_hook,
     void *ptr)
 {
-    flecs_notify_on_set_w_cr(world, table, row, id,
+    flecs_notify_on_set_w_cr(world, table, row, 1,
         flecs_components_get(world, id), invoke_hook, ptr);
 }
 
@@ -6214,22 +6081,22 @@ void flecs_notify_on_set_w_cr(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t row,
-    ecs_id_t id,
+    int32_t count,
     ecs_component_record_t *cr,
     bool invoke_hook,
     void *ptr)
 {
-    ecs_assert(id != 0, ECS_INTERNAL_ERROR, NULL);
     const ecs_entity_t *entities = &ecs_table_entities(table)[row];
     ecs_assert(entities != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(row <= ecs_table_count(table), ECS_INTERNAL_ERROR, NULL);
 
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(cr->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_id_t id = cr->id;
     bool emit_on_set = (cr->flags & EcsIdDontFragment) &&
         flecs_dont_fragment_should_emit(world, table, cr, EcsOnSet);
     emit_on_set |= id == ecs_id(EcsParent) &&
-        flecs_emit_up_notify(world, table, row, 1, table->flags);
+        flecs_emit_up_notify(world, table, row, count, table->flags);
     const ecs_type_info_t *ti = cr->type_info;
 
     ecs_on_validate_t on_validate = ti->hooks.on_validate;
@@ -6248,15 +6115,13 @@ void flecs_notify_on_set_w_cr(
         if (on_set) {
             int16_t column = -1;
             if (!(cr->flags & EcsIdSparse)) {
-                const ecs_table_record_t *tr =
-                    flecs_component_get_table(cr, table);
-                ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
-                column = tr->column;
+                column = id < FLECS_HI_COMPONENT_ID
+                    ? flecs_ito(int16_t, table->component_map[id] - 1)
+                    : flecs_component_get_table(cr, table)->column;
+                ecs_assert(column >= 0, ECS_INTERNAL_ERROR, NULL);
             }
 
-            flecs_invoke_hook(world, table, NULL, cr, column, 1, row,
+            flecs_invoke_hook(world, table, NULL, cr, column, count, row,
                 entities, id, ti, EcsOnSet, on_set, ptr);
             ptr = NULL;
         }
@@ -6269,7 +6134,7 @@ void flecs_notify_on_set_w_cr(
             .ids = &ids,
             .table = table,
             .offset = row,
-            .count = 1,
+            .count = count,
             .observable = world,
             .set_ptr = ptr
         });
@@ -6888,13 +6753,23 @@ error:
 
         int32_t j, storage_count = table->column_count;
         for (j = 0; j < storage_count; j ++) {
-            ecs_id_t component = flecs_column_id(table, j);
-            ecs_type_t set_type = {
-                .array = &component,
-                .count = 1
-            };
+            ecs_assert((row + count) <= ecs_table_count(table),
+                ECS_INTERNAL_ERROR, NULL);
+            ecs_id_t id = flecs_column_id(table, j);
+            if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+                continue;
+            }
 
-            flecs_notify_on_set_ids(world, table, row, count, &set_type);
+            int32_t index = ecs_table_column_to_type_index(table, j);
+            ecs_component_record_t *cr = table->_->records[index].hdr.cr;
+            const ecs_type_info_t *ti = cr->type_info;
+            bool validate = ti->hooks.on_validate != NULL;
+            int32_t r, step = validate ? 1 : count;
+            for (r = row; r < row + count; r += step) {
+                flecs_notify_on_set_w_cr(world, table, r, step, cr, true,
+                    validate ? ECS_ELEM(table->data.columns[j].data,
+                        ti->size, r) : NULL);
+            }
         }
     }
 
@@ -8058,7 +7933,7 @@ ecs_entity_t ecs_clone(
 
             if (id >= FLECS_HI_COMPONENT_ID || world->non_trivial_set[id]) {
                 int32_t index = ecs_table_column_to_type_index(dst_table, i);
-                flecs_notify_on_set_w_cr(world, dst_table, row, id,
+                flecs_notify_on_set_w_cr(world, dst_table, row, 1,
                     dst_table->_->records[index].hdr.cr, true, p.ptr);
             }
         }

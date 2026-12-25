@@ -115,17 +115,9 @@ void flecs_notify_on_set_w_cr(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t row,
-    ecs_id_t id,
+    int32_t count,
     ecs_component_record_t *cr,
     bool invoke_hook,
     void *ptr);
-
-/* Same as flecs_notify_on_set but for multiple component ids. */
-void flecs_notify_on_set_ids(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    int32_t row,
-    int32_t count,
-    ecs_type_t *ids);
 
 #endif
