@@ -107,7 +107,7 @@ static bool flecs_query_toggle_cmp(
     ecs_flags64_t not_fields)
 {
     ecs_iter_t *it = ctx->it;
-    ecs_query_toggle_ctx_t *op_ctx = flecs_op_ctx(ctx, toggle);
+    ecs_query_toggle_ctx_t *op_ctx = flecs_op_ctx(ctx, op, toggle);
     ecs_table_range_t range = flecs_query_get_range(
         op, &op->src, EcsQuerySrc, ctx);
     ecs_table_t *table = range.table;
@@ -278,7 +278,7 @@ bool flecs_query_toggle(
     ecs_query_run_ctx_t *ctx)
 {
     ecs_iter_t *it = ctx->it;
-    ecs_query_toggle_ctx_t *op_ctx = flecs_op_ctx(ctx, toggle);
+    ecs_query_toggle_ctx_t *op_ctx = flecs_op_ctx(ctx, op, toggle);
     if (!redo) {
         op_ctx->prev_set_fields = it->set_fields;
     }
@@ -296,7 +296,7 @@ bool flecs_query_toggle_option(
     ecs_query_run_ctx_t *ctx)
 {
     ecs_iter_t *it = ctx->it;
-    ecs_query_toggle_ctx_t *op_ctx = flecs_op_ctx(ctx, toggle);
+    ecs_query_toggle_ctx_t *op_ctx = flecs_op_ctx(ctx, op, toggle);
     if (!redo) {
         op_ctx->prev_set_fields = it->set_fields;
         op_ctx->optional_not = false;

@@ -56,7 +56,7 @@ bool flecs_query_select_w_id(
     ecs_id_t id,
     ecs_flags32_t filter_mask)
 {
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     ecs_component_record_t *cr = op_ctx->cr;
     ecs_table_t *table = NULL;
 
@@ -156,7 +156,7 @@ bool flecs_query_with(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     ecs_component_record_t *cr = op_ctx->cr;
 
     ecs_table_t *table = flecs_query_get_table(op, &op->src, EcsQuerySrc, ctx);
@@ -272,7 +272,7 @@ static bool flecs_query_all(
 
         return !redo;
     } else {
-        ecs_query_all_ctx_t *op_ctx = flecs_op_ctx(ctx, all);
+        ecs_query_all_ctx_t *op_ctx = flecs_op_ctx(ctx, op, all);
         ecs_world_t *world = ctx->world;
         ecs_sparse_t *tables = &world->store.tables;
         bool match_empty = ctx->query->pub.flags & EcsQueryMatchEmptyTables;
@@ -325,7 +325,7 @@ static bool flecs_query_select_dont_fragment(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     ecs_world_t *world = ctx->world;
     ecs_iter_t *it = ctx->it;
     int8_t field_index = op->field_index;
@@ -383,7 +383,7 @@ bool flecs_query_and(
     if (written & (1ull << op->src.var)) {
         return flecs_query_with(op, redo, ctx);
     } else {
-        ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+        ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
         if (!redo) {
             op_ctx->non_fragmenting = false;
         }
@@ -422,7 +422,7 @@ bool flecs_query_and_any(
     }
 
     uint64_t written = ctx->written[ctx->op_index];
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     const ecs_table_record_t *tr;
     int32_t remaining = 1;
     bool result;
@@ -454,7 +454,7 @@ static bool flecs_query_and_wctgt(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     if (!redo) {
         op_ctx->non_fragmenting = false;
     }
@@ -491,7 +491,7 @@ static bool flecs_query_with_wctgt(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     if (!redo) {
         op_ctx->non_fragmenting = false;
     }
@@ -526,7 +526,7 @@ static bool flecs_query_triv(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_trivial_ctx_t *op_ctx = flecs_op_ctx(ctx, trivial);
+    ecs_query_trivial_ctx_t *op_ctx = flecs_op_ctx(ctx, op, trivial);
     ecs_flags64_t termset = op->src.entity;
     uint64_t written = ctx->written[ctx->op_index];
     ctx->written[ctx->op_index + 1] |= 1ull;
@@ -560,7 +560,7 @@ static bool flecs_query_cache_dont_fragment(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, cache_df);
+    ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, op, cache_df);
     if (!redo) {
         op_ctx->dont_fragment = false;
     }
@@ -624,7 +624,7 @@ static bool flecs_query_x_from(
     const ecs_query_run_ctx_t *ctx,
     ecs_oper_kind_t oper)
 {
-    ecs_query_xfrom_ctx_t *op_ctx = flecs_op_ctx(ctx, xfrom);
+    ecs_query_xfrom_ctx_t *op_ctx = flecs_op_ctx(ctx, op, xfrom);
     ecs_world_t *world = ctx->world;
     ecs_table_t *table;
     ecs_entity_t type_id;
@@ -843,7 +843,7 @@ static bool flecs_query_idsright(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, ids);
+    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ids);
     ecs_component_record_t *cur;
     ecs_iter_t *it = ctx->it;
 
@@ -908,7 +908,7 @@ static bool flecs_query_idsleft(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, ids);
+    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ids);
     ecs_component_record_t *cur;
 
     if (!redo) {
@@ -986,7 +986,7 @@ static bool flecs_query_idsall(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, ids);
+    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ids);
     ecs_iter_t *it = ctx->it;
     ecs_component_record_t *cur;
 
@@ -1026,7 +1026,7 @@ static bool flecs_query_each(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_each_ctx_t *op_ctx = flecs_op_ctx(ctx, each);
+    ecs_query_each_ctx_t *op_ctx = flecs_op_ctx(ctx, op, each);
     int32_t row;
 
     ecs_table_range_t range = flecs_query_var_get_range(op->first.var, ctx);
@@ -1138,7 +1138,7 @@ static bool flecs_query_setthis(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_setthis_ctx_t *op_ctx = flecs_op_ctx(ctx, setthis);
+    ecs_query_setthis_ctx_t *op_ctx = flecs_op_ctx(ctx, op, setthis);
     ecs_var_t *vars = ctx->vars;
     ecs_var_t *this_var = &vars[op->first.var];
 
@@ -1382,7 +1382,7 @@ static bool flecs_query_select_or(
 {
     ecs_iter_t *it = ctx->it;
     ecs_query_iter_t *qit = &it->priv_.iter.query;
-    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
 
     ecs_query_lbl_t first = flecs_itolbl(ctx->op_index + 1);
     if (!redo) {
@@ -1451,8 +1451,8 @@ static bool flecs_query_select_or(
             ctx->written[prev] = ctx->written[last];
 
             if (!op_ctx->test_ctx) {
-                op_ctx->test_ctx = flecs_calloc_n(flecs_query_get_allocator(it),
-                    ecs_query_op_ctx_t, last);
+                op_ctx->test_ctx = flecs_calloc(
+                    flecs_query_get_allocator(it), last_op->ctx_offset);
                 it->flags |= EcsIterOpCtxFini;
             }
 
@@ -1462,9 +1462,11 @@ static bool flecs_query_select_or(
                 prev, cur);
 
             for (int32_t i = first; i < cur; i ++) {
-                flecs_query_op_ctx_fini(it, &ops[i], &ctx->op_ctx[i]);
-                ecs_os_zeromem(&ctx->op_ctx[i]);
+                flecs_query_op_ctx_fini(it, &ops[i], ctx->op_ctx);
             }
+
+            ecs_os_memset(ECS_OFFSET(ctx->op_ctx, ops[first].ctx_offset), 0,
+                ops[cur].ctx_offset - ops[first].ctx_offset);
 
             ctx->op_ctx = prev_op_ctx;
 
@@ -1503,7 +1505,7 @@ static bool flecs_query_with_or(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
 
     bool result = flecs_query_run_block(redo, ctx, op_ctx);
     if (result) {
@@ -1534,7 +1536,7 @@ static bool flecs_query_run_block_w_reset(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
 
     bool result = flecs_query_run_block(redo, ctx, op_ctx);
     flecs_query_reset_after_block(op, ctx, op_ctx, result);
@@ -1560,7 +1562,7 @@ static bool flecs_query_optional(
 {   
     bool result = flecs_query_run_block_w_reset(op, redo, ctx);
 
-    ecs_query_optional_ctx_t *op_ctx = flecs_op_ctx(ctx, optional);
+    ecs_query_optional_ctx_t *op_ctx = flecs_op_ctx(ctx, op, optional);
     
     if (!redo) {
         op_ctx->range = flecs_query_get_range(op, &op->src, EcsQuerySrc, ctx);
@@ -1589,7 +1591,7 @@ static bool flecs_query_eval_if(
     bool result = true;
     if (flecs_query_ref_flags(op->flags, ref_kind) == EcsQueryIsVar) {
         result = ctx->vars[ref->var].entity != EcsWildcard;
-        ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+        ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
         flecs_query_reset_after_block(op, ctx, op_ctx, result);
         return result;
     }
@@ -1611,7 +1613,7 @@ static bool flecs_query_if_var(
         }
     }
 
-    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
     return flecs_query_run_block(redo, ctx, op_ctx);
 }
 
@@ -1623,7 +1625,7 @@ static bool flecs_query_if_set(
     ecs_iter_t *it = ctx->it;
     int8_t field_index = flecs_ito(int8_t, op->other);
 
-    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
     if (!redo) {
         op_ctx->is_set = ecs_field_is_set(it, field_index);
     }
@@ -1641,12 +1643,12 @@ static bool flecs_query_if_dont_fragment(
     ecs_query_run_ctx_t *ctx)
 {
     const ecs_query_cache_df_ctx_t *cache_ctx =
-        &ctx->op_ctx[op->other].is.cache_df;
+        flecs_op_ctx(ctx, &ctx->qit->ops[op->other], cache_df);
     if (!cache_ctx->dont_fragment) {
         return !redo;
     }
 
-    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, ctrl);
+    ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
     return flecs_query_run_block(redo, ctx, op_ctx);
 }
 

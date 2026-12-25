@@ -18,10 +18,8 @@ void flecs_query_set_iter_this(
     ecs_iter_t *it,
     const ecs_query_run_ctx_t *ctx);
 
-ecs_query_op_ctx_t* flecs_op_ctx_(
-    const ecs_query_run_ctx_t *ctx);
-
-#define flecs_op_ctx(ctx, op_kind) (&flecs_op_ctx_(ctx)->is.op_kind)
+#define flecs_op_ctx(ctx, op, op_kind) (&((ecs_query_op_ctx_t*)\
+    ECS_OFFSET((ctx)->op_ctx, (op)->ctx_offset))->is.op_kind)
 
 void flecs_query_op_ctx_fini(
     ecs_iter_t *it,

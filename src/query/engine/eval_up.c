@@ -15,7 +15,7 @@ static bool flecs_query_up_select_table(
     ecs_query_up_select_trav_kind_t trav_kind,
     ecs_query_up_select_kind_t kind)
 {
-    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, up);
+    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, up);
     ecs_query_up_impl_t *impl = op_ctx->impl;
     ecs_assert(impl != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_iter_t *it = ctx->it;
@@ -73,7 +73,7 @@ static ecs_trav_down_t* flecs_query_up_find_next_traversable(
     const ecs_query_run_ctx_t *ctx,
     ecs_query_up_select_trav_kind_t trav_kind)
 {
-    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, up);
+    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, up);
     ecs_query_up_impl_t *impl = op_ctx->impl;
     ecs_assert(impl != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_world_t *world = ctx->world;
@@ -121,7 +121,7 @@ bool flecs_query_up_select(
     ecs_query_up_select_trav_kind_t trav_kind,
     ecs_query_up_select_kind_t kind)
 {
-    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, up);
+    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, up);
     ecs_query_up_impl_t *impl = op_ctx->impl;
     
     if (!impl) {
@@ -448,7 +448,7 @@ bool flecs_query_up_with(
     const ecs_query_run_ctx_t *ctx)
 {
     const ecs_query_t *q = &ctx->query->pub;
-    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, up);
+    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, up);
     ecs_iter_t *it = ctx->it;
     ecs_trav_up_t up;
     bool found;
@@ -541,7 +541,7 @@ bool flecs_query_self_up_with(
     bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, up);
+    ecs_query_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, up);
     ecs_iter_t *it = ctx->it;
 
     if (!redo) {
