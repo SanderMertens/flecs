@@ -514,18 +514,10 @@ void flecs_instantiate(
             ecs_entity_t *children = ecs_vec_first(children_vec);
             ecs_table_range_t range;
             for (i = 0; i < count; i += range.count) {
-                range = flecs_range_from_entity(world, children[i]);
+                range = flecs_range_from_entities(
+                    world, &children[i], count - i);
                 if (!(range.table->flags & EcsTableHasChildOf)) {
                     continue;
-                }
-
-                const ecs_entity_t *entities = ecs_table_entities(range.table);
-                int32_t end = ecs_table_count(range.table) - range.offset;
-                end = ECS_MIN(end, count - i);
-                while (range.count < end && children[i + range.count] ==
-                    entities[range.offset + range.count])
-                {
-                    range.count ++;
                 }
 
                 flecs_instantiate_children(
