@@ -25677,8 +25677,6 @@ void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void
 }
 
 void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
