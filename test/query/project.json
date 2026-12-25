@@ -3123,6 +3123,8 @@
                 "up_query_cache_stale_table_after_shrink",
                 "not_up_cached_rematch_after_remove_from_parent",
                 "not_up_uncached_mixed_parents",
+                "this_up_not_can_toggle_parents_in_same_table",
+                "this_up_not_dont_fragment_parents_in_same_table",
                 "this_src_childof_var_doesnt_match_root",
                 "var_src_childof_var_direct_parent",
                 "var_src_childof_var_filter_parent_multi_child",
