@@ -30864,7 +30864,7 @@ static void flecs_rest_append_component_traits(
     FLECS_REST_TRAIT(EcsIdOnInstantiateDontInherit, "(OnInstantiate,DontInherit)")
     FLECS_REST_TRAIT(EcsIdExclusive, "Exclusive")
     FLECS_REST_TRAIT(EcsIdTraversable, "Traversable")
-    FLECS_REST_TRAIT(EcsPairIsTag, "PairIsTag")
+    FLECS_REST_TRAIT(EcsIdPairIsTag, "PairIsTag")
     FLECS_REST_TRAIT(EcsIdWith, "With")
     FLECS_REST_TRAIT(EcsIdCanToggle, "CanToggle")
     FLECS_REST_TRAIT(EcsIdIsTransitive, "IsTransitive")
