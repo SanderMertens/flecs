@@ -688,13 +688,14 @@ bool flecs_json_mark_serialized(
 
 void flecs_json_accum_type_info(
     const ecs_world_t *world,
-    ecs_entity_t typeid,
+    const ecs_type_info_t *ti,
     ecs_json_ser_ctx_t *ser_ctx)
 {
-    if (!typeid || !ser_ctx || !ser_ctx->type_info_buf) {
+    if (!ti || !ser_ctx || !ser_ctx->type_info_buf) {
         return;
     }
 
+    ecs_entity_t typeid = ti->component;
     if (ecs_map_get(&ser_ctx->type_info_seen, typeid) != NULL) {
         return;
     }

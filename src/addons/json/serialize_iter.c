@@ -217,10 +217,8 @@ static void flecs_json_accum_query_term_type_info(
             continue;
         }
 
-        ecs_entity_t typeid = ecs_get_typeid(world, term->id);
-        if (typeid) {
-            flecs_json_accum_type_info(world, typeid, ser_ctx);
-        }
+        flecs_json_accum_type_info(
+            world, ecs_get_type_info(world, term->id), ser_ctx);
     }
 }
 
