@@ -130,7 +130,7 @@ struct ecs_script_impl_t {
     ecs_script_ir_t *ir;
 #ifdef FLECS_SCRIPT_EDIT
     ecs_map_t entity_index;
-    int32_t entity_index_visit;
+    int64_t entity_index_visit;
     bool entity_index_valid;
 #endif
     ecs_vec_t line_index; /* vec<int32_t> with the offset of each line start */

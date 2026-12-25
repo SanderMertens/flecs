@@ -32,8 +32,8 @@ typedef struct ecs_script_eval_visitor_t {
     uint64_t input;
     ecs_script_state_t *state;
     ecs_vec_t *run_refs;
+    int64_t visit;
     int32_t symbol_offset;
-    int32_t visit;
     int32_t scope_slot;
     ecs_script_for_slot_t *for_slot;
     ecs_script_for_slot_t *for_row;
@@ -70,7 +70,7 @@ struct flecs_script_entity_state_t {
     bool prev_is_with_scope;
     int32_t symbol;
     int32_t id_count;
-    ecs_script_for_slot_t *for_slot;
+    ecs_script_for_entry_t *for_entry;
     ecs_script_for_slot_t *prev_for_row;
     bool created;
     bool owned_by_other;
@@ -94,7 +94,8 @@ int flecs_script_eval_entity_enter_w_name(
 
 int flecs_script_eval_entity_leave(
     ecs_script_eval_visitor_t *v,
-    flecs_script_entity_state_t *state);
+    flecs_script_entity_state_t *state,
+    bool completed);
 
 typedef struct flecs_script_with_state_t {
     ecs_stack_cursor_t *cursor;
@@ -537,7 +538,7 @@ void flecs_script_eval_visit_fini(
 void flecs_script_eval_begin(
     ecs_script_eval_visitor_t *v,
     uint64_t input,
-    int32_t visit);
+    int64_t visit);
 
 void flecs_script_eval_cleanup(
     ecs_script_eval_visitor_t *v,

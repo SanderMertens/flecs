@@ -470,7 +470,7 @@ static void flecs_script_template_root_clear(
             ecs_script_symbol_slot_t, root_symbol)->scope_slot = -1;
     }
 
-    flecs_script_slots_reset_t(&state.scope_slots, int32_t,
+    flecs_script_slots_reset_t(&state.scope_slots, int64_t,
         ecs_vec_count(&state.scope_slots));
 
     ecs_script_eval_visitor_t v = {
@@ -800,7 +800,7 @@ static int flecs_script_template_run(
         .symbol = root_symbol
     };
 
-    int32_t visit = flecs_script_state_next(&root->state);
+    int64_t visit = flecs_script_state_next(&root->state);
     ecs_script_state_t state = root->state;
     ecs_script_symbol_slot_t *root_slot = ecs_vec_get_t(
         &state.symbol_slots, ecs_script_symbol_slot_t, root_symbol);

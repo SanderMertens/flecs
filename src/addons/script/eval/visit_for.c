@@ -26,6 +26,7 @@ void flecs_script_for_prepare(
         state->slot->scope_slot = node->scope->scope_slot;
         state->slot->outer = v->for_slot;
         state->slot->visit = v->visit;
+        state->slot->tail = &state->slot->head;
     }
 }
 
