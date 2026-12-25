@@ -252,15 +252,28 @@ static ecs_script_ir_frame_t* flecs_ir_frame_top(
     return flecs_ir_frame_at(vm, vm->frame_count - 1);
 }
 
-static void flecs_ir_expr_release(
+static void flecs_ir_temps_push(
     ecs_script_ir_vm_t *vm,
-    ecs_script_ir_frame_t *frame)
+    ecs_script_ir_temps_t *prev)
 {
+    *prev = vm->temps;
+    vm->temps = (ecs_script_ir_temps_t){
+        .scratch_top = vm->scratch.top,
+        .owned_count = vm->owned.count,
+        .heap_count = vm->scratch.heap.count,
+        .strbuf_count = vm->strbufs.count
+    };
+}
+
+static void flecs_ir_temps_release(
+    ecs_script_ir_vm_t *vm)
+{
+    ecs_script_ir_temps_t *temps = &vm->temps;
     int32_t owned_count = vm->owned.count;
-    if (owned_count > frame->u.expr.owned_count) {
+    if (owned_count > temps->owned_count) {
         flecs_ir_owned_t *owned = ecs_vec_first(&vm->owned);
         int32_t i;
-        for (i = owned_count - 1; i >= frame->u.expr.owned_count; i --) {
+        for (i = owned_count - 1; i >= temps->owned_count; i --) {
             ecs_script_ir_reg_t *reg = &vm->regs[owned[i].reg];
             if (reg->owned && reg->storage == owned[i].ptr) {
                 flecs_type_info_dtor(owned[i].ptr, 1, owned[i].ti);
@@ -269,45 +282,18 @@ static void flecs_ir_expr_release(
         }
 
         ecs_vec_set_count_t(NULL, &vm->owned, flecs_ir_owned_t,
-            frame->u.expr.owned_count);
+            temps->owned_count);
     }
 
-    flecs_ir_arena_restore(&vm->scratch,
-        frame->u.expr.scratch_top, frame->u.expr.heap_count);
+    flecs_ir_arena_restore(
+        &vm->scratch, temps->scratch_top, temps->heap_count);
 
-    int32_t strbuf_count = vm->strbufs.count;
-    if (strbuf_count > frame->u.expr.strbuf_count) {
-        while (strbuf_count > frame->u.expr.strbuf_count) {
-            ecs_strbuf_reset(ecs_vec_get_t(
-                &vm->strbufs, ecs_strbuf_t, strbuf_count - 1));
-            strbuf_count --;
-        }
-        ecs_vec_set_count_t(NULL, &vm->strbufs, ecs_strbuf_t, strbuf_count);
+    while (vm->strbufs.count > temps->strbuf_count) {
+        ecs_strbuf_reset(ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t));
+        ecs_vec_remove_last(&vm->strbufs);
     }
-}
 
-static void flecs_ir_expr_begin(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op,
-    int32_t pc)
-{
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_push(vm, EcsIrFrameExpr, pc);
-    frame->u.expr.scratch_top = vm->scratch.top;
-    frame->u.expr.owned_count = vm->owned.count;
-    frame->u.expr.heap_count = vm->scratch.heap.count;
-    frame->u.expr.strbuf_count = vm->strbufs.count;
-    if (op->node && ((const ecs_script_node_t*)op->node)->kind == EcsAstConst) {
-        frame->state = 1;
-    }
-}
-
-static void flecs_ir_expr_end(
-    ecs_script_ir_vm_t *vm)
-{
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-    ecs_assert(frame->kind == EcsIrFrameExpr, ECS_INTERNAL_ERROR, NULL);
-    flecs_ir_expr_release(vm, frame);
-    vm->frame_count --;
+    temps->const_node = NULL;
 }
 
 static void flecs_ir_vars_truncate(
@@ -359,6 +345,8 @@ static void flecs_ir_for_leave(
     vm->v.for_slot = state->for_slot;
     vm->v.force = state->force;
     flecs_script_for_fini(&vm->v, state);
+    vm->temps = frame->u.for_.temps;
+    flecs_ir_temps_release(vm);
 }
 
 static void flecs_ir_block_leave(
@@ -374,6 +362,9 @@ static void flecs_ir_block_leave(
 
         frame->u.block.vars = false;
     }
+
+    flecs_ir_temps_release(vm);
+    vm->temps = frame->u.block.temps;
 }
 
 static void flecs_ir_frame_leave(
@@ -405,16 +396,6 @@ static void flecs_ir_frame_leave(
         break;
     case EcsIrFrameBlock:
         flecs_ir_block_leave(vm, frame);
-        break;
-    case EcsIrFrameExpr:
-        if (frame->state == 1) {
-            const ecs_script_ir_op_t *op = &vm->ops[frame->pc];
-            const ecs_script_var_node_t *node = op->node;
-            flecs_ir_error(vm, node,
-                "failed to evaluate expression for const variable '%s'",
-                node->name);
-        }
-        flecs_ir_expr_release(vm, frame);
         break;
     }
 }
@@ -958,7 +939,7 @@ static int flecs_ir_const_end(
 {
     ecs_script_eval_visitor_t *v = &vm->v;
     const ecs_script_var_node_t *node = op->node;
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
+    vm->temps.const_node = NULL;
 
     ecs_entity_t type = node->eval_type;
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
@@ -968,7 +949,6 @@ static int flecs_ir_const_end(
     }
 
     if (!ti) {
-        frame->state = 0;
         flecs_ir_error(vm, node,
             "invalid type %s for variable '%s'",
             flecs_errstr(ecs_get_path(v->world, type)), node->name);
@@ -982,7 +962,6 @@ static int flecs_ir_const_end(
         ecs_script_computed_t *slot = ecs_vec_get_t(
             &v->state->computed, ecs_script_computed_t, op->b);
         flecs_script_computed_store(v, slot, op->b, ti, reg->value.ptr);
-        frame->state = 0;
         flecs_script_const_var_init(
             flecs_ir_var_declare(vm), ti, type, slot->value.ptr, false);
         return 0;
@@ -1003,7 +982,6 @@ static int flecs_ir_const_end(
         flecs_ir_value_to(vm, reg, type, ptr);
     }
 
-    frame->state = 0;
     flecs_script_const_var_init(flecs_ir_var_declare(vm), ti, type, ptr, true);
     return 0;
 }
@@ -1571,6 +1549,7 @@ static bool flecs_ir_try_catch(
         return false;
     }
 
+    flecs_ir_temps_release(vm);
     const ecs_script_ir_op_t *op = &vm->ops[frame->pc];
     int32_t i = flecs_script_catch(&vm->v, &vm->async, op->node);
     if (i == -1) {
@@ -1587,6 +1566,12 @@ static bool flecs_ir_unwind(
     ecs_script_ir_vm_t *vm,
     int32_t base)
 {
+    if (vm->temps.const_node) {
+        flecs_ir_error(vm, vm->temps.const_node,
+            "failed to evaluate expression for const variable '%s'",
+            vm->temps.const_node->name);
+    }
+
     while (vm->frame_count > base) {
         ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
 #ifdef FLECS_SCRIPT_ASYNC
@@ -1652,6 +1637,7 @@ static int flecs_ir_run_nested(
     frame->u.block.reg_base = vm->reg_base;
     frame->u.block.entry = vm->entry;
     frame->u.block.vars = false;
+    flecs_ir_temps_push(vm, &frame->u.block.temps);
 
     vm->reg_base += current->reg_count;
     flecs_ir_regs_ensure(vm, vm->reg_base + entry->reg_count);
@@ -1720,8 +1706,6 @@ static flecs_script_run_status_t flecs_ir_exec(
                         break;
                     }
                 }
-
-                flecs_ir_expr_end(vm);
             }
 
             while (vm->frame_count > base + 1) {
@@ -1858,7 +1842,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             }
 #endif
             if (op->flags & EcsIrEndsExpr) {
-                flecs_ir_expr_end(vm);
+                flecs_ir_temps_release(vm);
             }
 
             if (!res) {
@@ -1904,7 +1888,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                 flecs_ir_name(vm, desc->first_reg),
                 flecs_ir_name(vm, desc->second_reg), &state);
             if (op->flags & EcsIrEndsExpr) {
-                flecs_ir_expr_end(vm);
+                flecs_ir_temps_release(vm);
             }
 
             if (!res) {
@@ -1944,6 +1928,8 @@ static flecs_script_run_status_t flecs_ir_exec(
             res = flecs_ir_for_enter(vm, op, &frame->u.for_.state);
             if (res) {
                 vm->frame_count --;
+            } else {
+                flecs_ir_temps_push(vm, &frame->u.for_.temps);
             }
 
             break;
@@ -1984,6 +1970,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrAssign:
             res = flecs_ir_assign(vm, op);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrEmit:
             res = flecs_ir_emit_event(vm, op);
@@ -2074,6 +2061,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrConstEnd:
             res = flecs_ir_const_end(vm, op);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrConstCached: {
             ecs_script_computed_t *slot = op->a < ecs_vec_count(&v->state->computed)
@@ -2090,11 +2078,11 @@ static flecs_script_run_status_t flecs_ir_exec(
                 slot->value.ptr, false);
             break;
         }
-        case EcsIrExprBegin:
-            flecs_ir_expr_begin(vm, op, pc);
+        case EcsIrConstBegin:
+            vm->temps.const_node = op->node;
             break;
         case EcsIrExprEnd:
-            flecs_ir_expr_end(vm);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrLoadConst: {
             const ecs_expr_node_t *node = op->node;
@@ -2313,6 +2301,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                     v, op->node, &reg->value, &vm->cond);
             }
 
+            flecs_ir_temps_release(vm);
             break;
         }
         case EcsIrOpKindLast:
@@ -2341,13 +2330,6 @@ static void flecs_ir_vm_reset(
 {
     vm->ir = ir;
     vm->ops = ir ? ecs_vec_first(&ir->ops) : NULL;
-    vm->pc = 0;
-    vm->entry = 0;
-    vm->reg_base = 0;
-    vm->scratch.top = 0;
-    vm->vscratch.top = 0;
-    vm->frame_count = 0;
-    vm->last_entity = 0;
     vm->result = NULL;
     vm->cond = false;
     vm->dirty = false;
@@ -2363,7 +2345,9 @@ static void flecs_ir_vm_setup(
 {
     vm->regs = NULL;
     vm->reg_count = 0;
+    vm->frame_count = 0;
     ecs_os_memset(vm->frames, 0, sizeof(vm->frames));
+    ecs_os_zeromem(&vm->temps);
     flecs_ir_arena_init(&vm->scratch);
     flecs_ir_arena_init(&vm->vscratch);
     ecs_vec_init_t(NULL, &vm->owned, flecs_ir_owned_t, 0);
@@ -2372,34 +2356,14 @@ static void flecs_ir_vm_setup(
     flecs_ir_vm_reset(vm, ir);
 }
 
-static void flecs_ir_vm_abandon(
-    ecs_script_ir_vm_t *vm)
-{
-    while (vm->frame_count) {
-        ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-        if (frame->kind == EcsIrFrameExpr) {
-            frame->state = 0;
-        }
-
-        flecs_ir_frame_leave(vm, frame);
-        vm->frame_count --;
-    }
-}
-
 static void flecs_ir_vm_clear(
     ecs_script_ir_vm_t *vm)
 {
-    flecs_ir_vm_abandon(vm);
-    int32_t i, count = vm->strbufs.count;
-    for (i = 0; i < count; i ++) {
-        ecs_strbuf_reset(ecs_vec_get_t(&vm->strbufs, ecs_strbuf_t, i));
+    while (vm->frame_count) {
+        flecs_ir_frame_leave(vm, flecs_ir_frame_top(vm));
+        vm->frame_count --;
     }
 
-    vm->strbufs.count = 0;
-    vm->pending_marks.count = 0;
-    flecs_ir_arena_restore(&vm->scratch, 0, 0);
-    flecs_ir_arena_restore(&vm->vscratch, 0, 0);
-    vm->owned.count = 0;
 #ifdef FLECS_SCRIPT_ASYNC
     flecs_script_async_fini(&vm->async);
 #endif
@@ -2497,6 +2461,7 @@ flecs_script_run_status_t flecs_script_ir_vm_run(
         frame->u.block.entry = 0;
         frame->u.block.vars = true;
         frame->u.block.var_count = -1;
+        flecs_ir_temps_push(vm, &frame->u.block.temps);
         if (vm->v.vars) {
             frame->u.block.var_count = vm->v.vars->vars.count;
         } else {
