@@ -15583,11 +15583,9 @@ static void flecs_observer_update_id(
 
     for (int32_t i = 0; i < o->event_count; i ++) {
         ecs_entity_t event = flecs_get_observer_event(term, o->events[i]);
-        int32_t j;
-        for (j = 0; j < i; j ++) {
-            if (event == flecs_get_observer_event(term, o->events[j])) {
-                break;
-            }
+        int32_t j = 0;
+        while (event != flecs_get_observer_event(term, o->events[j])) {
+            j ++;
         }
 
         if (i != j) {
@@ -15608,7 +15606,9 @@ static void flecs_observer_update_id(
         }
 
         flecs_inc_observer_count(world, event, er, id, delta, up_notify);
-        if (trav && id != ecs_id(EcsParent)) {
+        if (trav && id != ecs_id(EcsParent) &&
+            (event != EcsOnSet || (trav != EcsIsA && trav != EcsChildOf)))
+        {
             flecs_inc_observer_count(world, event, er,
                 ecs_pair(trav, EcsWildcard), delta, up_notify);
         }
