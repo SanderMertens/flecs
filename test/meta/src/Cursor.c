@@ -10336,8 +10336,6 @@ void Cursor_array_next_out_of_bounds_no_ptr(void) {
 }
 
 void Cursor_set_negative_zero_to_bool(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_bool_t value = true;
