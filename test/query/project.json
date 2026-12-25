@@ -2789,7 +2789,8 @@
                 "this_written_wildcard_inherited_entity_owns_other_pair",
                 "this_up_childof_nearest_ancestor",
                 "this_up_childof_2_parents_in_same_table",
-                "this_rel_wildcard_w_dont_fragment_component_tgt_w_childof"
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_childof",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof"
             ]
         }, {
             "id": "NonFragmentingChildOf",
