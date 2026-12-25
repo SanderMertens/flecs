@@ -9985,8 +9985,6 @@ void NonFragmentingChildOf_bulk_init_w_parent_value(void) {
 }
 
 void NonFragmentingChildOf_clone_child_w_value(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t parent = ecs_new(world);
