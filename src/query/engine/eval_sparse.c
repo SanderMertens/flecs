@@ -274,7 +274,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
         }
     }
 
-    if (!select && !all && op_ctx->cr &&
+    if (!select && (ECS_PAIR_FIRST(id) != EcsWildcard) && op_ctx->cr &&
         ((op_ctx->cr->flags & (EcsIdExclusive|EcsIdDontFragment)) ==
             (EcsIdExclusive|EcsIdDontFragment)))
     {
