@@ -17898,8 +17898,6 @@ void Observer_get_this_var_2_terms(void) {
 }
 
 void Observer_childof_0_src_table_only(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t parent = ecs_new(world);
