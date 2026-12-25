@@ -15848,6 +15848,7 @@ static void flecs_observer_invoke(
         }
 
         o->run(it);
+        ECS_BIT_SET(it->flags, EcsIterIsValid);
         ECS_BIT_CLEAR(it->flags, EcsIterNoData);
     } else {
         it->callback = o->callback;
