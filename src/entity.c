@@ -1543,14 +1543,10 @@ ecs_entity_t ecs_clone(
                 dst_table, i, row);
             flecs_check_valid_w_code(flecs_validate_clone_value(world, p.ti),
                 ECS_INVALID_OPERATION);
-            ECS_TABLE_LOCK(world, dst_table);
-            flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
-            ECS_TABLE_UNLOCK(world, dst_table);
-
-            if (id >= FLECS_HI_COMPONENT_ID || world->non_trivial_set[id]) {
-                int32_t index = ecs_table_column_to_type_index(dst_table, i);
-                flecs_notify_on_set_w_cr(world, dst_table, row, 1,
-                    dst_table->_->records[index].hdr.cr, true, p.ptr);
+            if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+                flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
+            } else {
+                flecs_copy_id(world, dst, dst_r, id, p.ptr, src_ptr, p.ti);
             }
         }
 
