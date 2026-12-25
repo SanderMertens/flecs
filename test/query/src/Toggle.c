@@ -6757,8 +6757,6 @@ void Toggle_this_toggle_inheritable(void) {
 }
 
 void Toggle_this_written_or_first_owned_after_second_inherited(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
