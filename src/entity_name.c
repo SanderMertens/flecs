@@ -339,8 +339,8 @@ static ecs_entity_t flecs_get_parent_from_path(
         const char *next = flecs_path_elem_n(
             path, sep, ecs_os_strlen(sep), &len);
         if (!flecs_name_to_id(path, len, &parent) || parent >= UINT32_MAX ||
-            (parent && flecs_entities_exists(world, parent) &&
-                !(parent = flecs_entities_get_alive(world, parent))))
+            (parent && ecs_exists(world, parent) &&
+                !(parent = ecs_get_alive(world, parent))))
         {
             *error = true;
             return 0;

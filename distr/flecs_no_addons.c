@@ -9690,8 +9690,8 @@ static ecs_entity_t flecs_get_parent_from_path(
         const char *next = flecs_path_elem_n(
             path, sep, ecs_os_strlen(sep), &len);
         if (!flecs_name_to_id(path, len, &parent) || parent >= UINT32_MAX ||
-            (parent && flecs_entities_exists(world, parent) &&
-                !(parent = flecs_entities_get_alive(world, parent))))
+            (parent && ecs_exists(world, parent) &&
+                !(parent = ecs_get_alive(world, parent))))
         {
             *error = true;
             return 0;
@@ -31006,9 +31006,7 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
     ecs_vec_t entities = ecs_vec_from_entities(table);
     ecs_vec_grow_t(NULL, &entities, ecs_entity_t, to_add);
     ecs_entity_t *e = ECS_ELEM_T(entities.array, ecs_entity_t, count);
-    if (to_add) {
-        ecs_os_memcpy_n(e, ids, ecs_entity_t, to_add);
-    }
+    ecs_os_memcpy_n(e, ids, ecs_entity_t, to_add);
     table->data.entities = entities.array;
 
     if (!count && to_add) {
