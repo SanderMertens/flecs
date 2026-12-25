@@ -17833,3 +17833,27 @@ void Observer_get_this_var_2_terms(void) {
 
     ecs_fini(world);
 }
+
+void Observer_childof_0_src_table_only(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ .id = ecs_childof(parent), .src.id = EcsIsEntity }},
+        .query.flags = EcsQueryTableOnly,
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+    test_assert(o != 0);
+
+    ecs_entity_t child = ecs_new_w_parent(world, parent, NULL);
+    test_assert(child != 0);
+    test_int(ctx.invoked, 0);
+
+    ecs_fini(world);
+}
