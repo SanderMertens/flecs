@@ -116,6 +116,7 @@ void EnumTypes_delete_scope_w_enum_used_in_struct(void);
 void EnumTypes_redefine_same_in_use(void);
 void EnumTypes_unsigned_value_w_signed_type_keeps_scope(void);
 void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void);
+void EnumTypes_delete_constant(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -2300,6 +2301,10 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "signed_value_w_unsigned_type_keeps_scope",
         EnumTypes_signed_value_w_unsigned_type_keeps_scope
+    },
+    {
+        "delete_constant",
+        EnumTypes_delete_constant
     }
 };
 
@@ -9230,7 +9235,7 @@ static bake_test_suite suites[] = {
         "EnumTypes",
         NULL,
         NULL,
-        44,
+        45,
         EnumTypes_testcases
     },
     {
