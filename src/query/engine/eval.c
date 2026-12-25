@@ -75,11 +75,11 @@ bool flecs_query_select_w_id(
             return false;
         }
 
+        int32_t count = flecs_ito(int32_t, op_ctx->it.end - op_ctx->it.elems);
         bool can_skip = filter_mask && !op->src.var &&
             op->kind != EcsQueryAndWcTgt &&
-            op_ctx->it.remaining >= FLECS_QUERY_RARE_TERM_MIN_TABLES;
-        op_ctx->rarest = can_skip
-            ? flecs_query_find_rarest(ctx, op_ctx->it.remaining) : -1;
+            count >= FLECS_QUERY_RARE_TERM_MIN_TABLES;
+        op_ctx->rarest = can_skip ? flecs_query_find_rarest(ctx, count) : -1;
     }
 
 repeat: {
@@ -110,8 +110,8 @@ repeat: {
 
     if (next_table) {
         if (op_ctx->rarest != -1) {
-            flecs_query_skip_tables(
-                ctx, &cr->cache, op_ctx->rarest, &op_ctx->it);
+            op_ctx->it.elems = flecs_query_skip_tables(ctx, &cr->cache,
+                op_ctx->rarest, op_ctx->it.elems, op_ctx->it.end);
         }
 
         const ecs_table_cache_elem_t *elem = flecs_table_cache_next(

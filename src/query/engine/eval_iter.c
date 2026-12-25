@@ -45,17 +45,17 @@ static void flecs_query_iter_set_cached_mode(
 }
 #endif
 
-#ifdef FLECS_QUERY_PLANS
-
 void flecs_query_iter_constrain(
     ecs_iter_t *it)
 {
     ecs_query_run_ctx_t ctx;
     flecs_query_iter_run_ctx_init(it, &ctx);
-    ecs_assert(ctx.written != NULL, ECS_INTERNAL_ERROR, NULL);
 
     const ecs_query_impl_t *query = ctx.query;
     const ecs_query_t *q = &query->pub;
+
+#ifdef FLECS_QUERY_PLANS
+    ecs_assert(ctx.written != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_flags64_t it_written = it->constrained_vars;
     ctx.written[0] = it_written;
     if (it_written && ctx.query->src_vars) {
@@ -80,6 +80,17 @@ void flecs_query_iter_constrain(
         }
     }
 
+    bool constrained = it_written != 0;
+    if (constrained) {
+        /* When we're testing against an entity or table, set the $this
+         * variable in advance since it won't change later on. This
+         * initializes it.count, it.entities and it.table. */
+        flecs_query_set_iter_this(it, &ctx);
+    }
+#else
+    bool constrained = ctx.qit->constrained_this;
+#endif
+
     /* This function can be called multiple times when setting variables, so
      * reset flags before setting them. */
     it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
@@ -89,27 +100,16 @@ void flecs_query_iter_constrain(
     /* Figure out whether this query can utilize specialized iterator modes for
      * improved performance. */
     ecs_flags32_t flags = q->flags;
-    ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-
-    ecs_flags32_t trivial = EcsIterTrivialSearch;
-    if (it_written) {
-        /* When we're testing against an entity or table, set the $this
-         * variable in advance since it won't change later on. This
-         * initializes it.count, it.entities and it.table. */
-        flecs_query_set_iter_this(it, &ctx);
-        trivial = EcsIterTrivialTest;
-    }
+    ecs_flags32_t mode = constrained
+        ? EcsIterTrivialTest : EcsIterTrivialSearch;
 
     if (!query->cache) {
-        if ((flags & (trivial_flags)) == trivial_flags) {
-            if (!(flags & EcsQueryMatchWildcards)) {
-                it->flags |= trivial;
-                if (!it_written) {
-                    it->flags |= EcsIterTrivialChangeDetection;
-                }
-                flecs_query_trivial_set_ids(&ctx);
-            }
-        } else if (!it_written && (flags & EcsQueryTrivialSparse)) {
+        if (query->trivial_iter &&
+            (!constrained || (flags & EcsQueryIsTrivial)))
+        {
+            it->flags |= mode|EcsIterTrivialChangeDetection;
+            flecs_query_trivial_set_ids(&ctx);
+        } else if (!constrained && (flags & EcsQueryTrivialSparse)) {
             it->flags |= EcsIterTrivialSparse|EcsIterTrivialChangeDetection;
             flecs_query_trivial_set_ids(&ctx);
         } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
@@ -118,57 +118,24 @@ void flecs_query_iter_constrain(
             it->flags |= EcsIterTrivialChangeDetection;
         }
 #ifdef FLECS_CACHED_QUERIES
-    } else if (flags & EcsQueryIsCacheable) {
-        if (!query->ops) {
-            flecs_query_iter_set_cached_mode(it, query, trivial);
-        }
-    } else if (query->tree_cache_op != -1) {
-        int32_t i, op_count = query->op_count;
-        for (i = query->tree_cache_op + 1; i < op_count; i ++) {
-            ctx.written[i] |= 1ull;
-        }
+#ifdef FLECS_QUERY_PLANS
+    } else if (!(flags & EcsQueryIsCacheable)) {
+        if (query->tree_cache_op != -1) {
+            int32_t i, op_count = query->op_count;
+            for (i = query->tree_cache_op + 1; i < op_count; i ++) {
+                ctx.written[i] |= 1ull;
+            }
 
-        it->flags |= EcsIterTreeCached;
-#endif
-    }
-}
-
+            it->flags |= EcsIterTreeCached;
+        }
+    } else if (!query->ops) {
 #else
-
-void flecs_query_iter_constrain(
-    ecs_iter_t *it)
-{
-    ecs_query_run_ctx_t ctx;
-    flecs_query_iter_run_ctx_init(it, &ctx);
-
-    const ecs_query_impl_t *query = ctx.query;
-    const ecs_query_t *q = &query->pub;
-    ecs_flags32_t flags = q->flags;
-    (void)flags;
-    bool constrained = ctx.qit->constrained_this;
-
-    it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
-        EcsIterTrivialSearch|EcsIterTrivialSparse);
-
-#ifdef FLECS_CACHED_QUERIES
-    if (query->cache) {
-        ecs_assert(flags & EcsQueryIsCacheable, ECS_INTERNAL_ERROR, NULL);
-        flecs_query_iter_set_cached_mode(it, query,
-            constrained ? EcsIterTrivialTest : EcsIterTrivialSearch);
-        return;
-    }
+    } else {
 #endif
-
-    ecs_assert(flags & EcsQueryIsTrivial, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(flags & EcsQueryMatchOnlySelf, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(!(flags & EcsQueryMatchWildcards), ECS_INTERNAL_ERROR, NULL);
-
-    it->flags |= constrained ? EcsIterTrivialTest :
-        (EcsIterTrivialSearch|EcsIterTrivialChangeDetection);
-    flecs_query_trivial_set_ids(&ctx);
+        flecs_query_iter_set_cached_mode(it, query, mode);
+#endif
+    }
 }
-
-#endif // FLECS_QUERY_PLANS
 
 #ifdef FLECS_CACHED_QUERIES
 static void flecs_query_change_detection(

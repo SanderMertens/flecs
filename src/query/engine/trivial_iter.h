@@ -17,11 +17,12 @@ int8_t flecs_query_find_rarest(
     const ecs_query_run_ctx_t *ctx,
     int32_t table_count);
 
-void flecs_query_skip_tables(
+const ecs_table_cache_elem_t* flecs_query_skip_tables(
     const ecs_query_run_ctx_t *ctx,
     const ecs_table_cache_t *cache,
     int32_t rarest,
-    ecs_table_cache_iter_t *it);
+    const ecs_table_cache_elem_t *cur,
+    const ecs_table_cache_elem_t *end);
 
 /* Iterator for queries with only trivial terms. */
 bool flecs_query_is_trivial_search(

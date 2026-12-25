@@ -85,40 +85,38 @@ int8_t flecs_query_find_rarest(
     return result;
 }
 
-void flecs_query_skip_tables(
+const ecs_table_cache_elem_t* flecs_query_skip_tables(
     const ecs_query_run_ctx_t *ctx,
     const ecs_table_cache_t *cache,
     int32_t rarest,
-    ecs_table_cache_iter_t *it)
+    const ecs_table_cache_elem_t *cur,
+    const ecs_table_cache_elem_t *end)
 {
     const ecs_component_record_t *cr =
         ctx->qit->cr_cache[ctx->query->pub.terms[rarest].field_index];
     const ecs_table_cache_elem_t *elems = cache->records.array;
-    const ecs_table_cache_elem_t *end = &it->elems[it->remaining];
-    if (it->elems >= elems &&
-        end <= &elems[ecs_vec_count(&cache->records)])
-    {
-        const ecs_entity_t *entities;
-        int32_t i, count = flecs_query_record_entities(cr, &entities);
-        int32_t cur = flecs_ito(int32_t, it->elems - elems);
-        int32_t last = cur + it->remaining, next = last;
-        for (i = 0; i < count; i ++) {
-            const ecs_table_record_t *tr = ecs_table_cache_get(
-                cache, entities
-                    ? flecs_entities_get(ctx->world, entities[i])->table
-                    : ecs_vec_get_t(&cr->cache.records,
-                        ecs_table_cache_elem_t, i)->table);
-            if (tr) {
-                int32_t index = flecs_table_cache_index(cache, tr);
-                if (index >= cur && index < next) {
-                    next = index;
-                }
+    if (cur < elems || end > &elems[ecs_vec_count(&cache->records)]) {
+        return cur;
+    }
+
+    const ecs_entity_t *entities;
+    int32_t i, count = flecs_query_record_entities(cr, &entities);
+    for (i = 0; i < count; i ++) {
+        const ecs_table_record_t *tr = ecs_table_cache_get(
+            cache, entities
+                ? flecs_entities_get(ctx->world, entities[i])->table
+                : ecs_vec_get_t(&cr->cache.records,
+                    ecs_table_cache_elem_t, i)->table);
+        if (tr) {
+            const ecs_table_cache_elem_t *elem =
+                &elems[flecs_table_cache_index(cache, tr)];
+            if (elem >= cur && elem < end) {
+                end = elem;
             }
         }
-
-        it->elems = &elems[next];
-        it->remaining = last - next;
     }
+
+    return end;
 }
 
 static bool flecs_query_trivial_search_init(
@@ -128,28 +126,38 @@ static bool flecs_query_trivial_search_init(
 {
     const ecs_query_t *q = &ctx->query->pub;
     ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
-    int32_t t, start_from = term_set ? flecs_ctz64(term_set) : 0;
-    ecs_assert(start_from != q->term_count, ECS_INTERNAL_ERROR, NULL);
+    int32_t t, start_from = -1;
 
-    for (t = start_from; t < q->term_count; t ++) {
+    for (t = 0; t < q->term_count; t ++) {
         if (term_set && !(term_set & (1llu << t))) {
             continue;
         }
 
         ecs_component_record_t *cr = cr_cache[q->terms[t].field_index] =
             flecs_components_get(ctx->world, q->terms[t].id);
+        if (q->terms[t].oper != EcsAnd) {
+            continue;
+        }
+
         if (!cr) {
             return false;
         }
+
+        if (start_from == -1) {
+            start_from = t;
+        }
     }
+
+    ecs_assert(start_from != -1, ECS_INTERNAL_ERROR, NULL);
 
     bool result = flecs_table_cache_queryable_iter(
         &cr_cache[q->terms[start_from].field_index]->cache, &op_ctx->it,
         (q->flags & EcsQueryMatchEmptyTables)
             ? EcsTableEmpty|EcsTableNotEmpty : EcsTableNotEmpty);
     op_ctx->start_from = start_from;
-    op_ctx->rarest = op_ctx->it.remaining >= FLECS_QUERY_RARE_TERM_MIN_TABLES
-        ? flecs_query_find_rarest(ctx, op_ctx->it.remaining) : -1;
+    int32_t count = flecs_ito(int32_t, op_ctx->it.end - op_ctx->it.elems);
+    op_ctx->rarest = count >= FLECS_QUERY_RARE_TERM_MIN_TABLES
+        ? flecs_query_find_rarest(ctx, count) : -1;
     return result;
 }
 
@@ -158,6 +166,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_trivial_next(
     ecs_query_trivial_ctx_t *op_ctx,
     bool skip,
     bool has_term_set,
+    bool cond_set,
     ecs_flags64_t term_set)
 {
     const ecs_query_t *q = &ctx->query->pub;
@@ -166,16 +175,17 @@ static FLECS_ALWAYS_INLINE bool flecs_query_trivial_next(
     int32_t t, term_count = q->term_count;
     uint64_t q_filter = q->bloom_filter;
     ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
-    int32_t first = has_term_set ? op_ctx->start_from : 0;
-    int32_t field = has_term_set ? terms[first].field_index : 0;
+    int32_t first = (has_term_set || cond_set) ? op_ctx->start_from : 0;
+    int32_t field = has_term_set ? terms[first].field_index : first;
+    ecs_table_cache_iter_t table_it = op_ctx->it;
 
 next:
     if (skip) {
-        flecs_query_skip_tables(
-            ctx, &cr_cache[field]->cache, op_ctx->rarest, &op_ctx->it);
+        table_it.elems = flecs_query_skip_tables(ctx, &cr_cache[field]->cache,
+            op_ctx->rarest, table_it.elems, table_it.end);
     }
 
-    const ecs_table_cache_elem_t *elem = flecs_table_cache_next(&op_ctx->it);
+    const ecs_table_cache_elem_t *elem = flecs_table_cache_next(&table_it);
     if (!elem) {
         return false;
     }
@@ -186,24 +196,36 @@ next:
     }
 
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
-    for (t = first + 1; t < term_count; t ++) {
-        if (has_term_set && !(term_set & (1llu << t))) {
+    for (t = cond_set ? 0 : (first + 1); t < term_count; t ++) {
+        if ((has_term_set && !(term_set & (1llu << t))) ||
+            (cond_set && t == first))
+        {
             continue;
         }
 
         int32_t f = has_term_set ? terms[t].field_index : t;
         ecs_component_record_t *cr = cr_cache[f];
-        ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
+        if (cond_set && !cr) {
+            cr = cr_cache[f] = flecs_components_get(ctx->world, terms[t].id);
+        }
 
-        const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-        if (!tr) {
+        ecs_assert(cr || cond_set, ECS_INTERNAL_ERROR, NULL);
+
+        const ecs_table_record_t *tr = (cond_set && !cr)
+            ? NULL : flecs_component_get_table(cr, table);
+        if (cond_set ? terms[t].oper == (tr ? EcsNot : EcsAnd) : !tr) {
             goto next;
         }
 
+        if (cond_set) {
+            ECS_TERMSET_COND(it->set_fields, 1llu << f, tr);
+        }
+
         it->trs[f] = tr;
-        columns[f] = tr->column;
+        columns[f] = tr ? tr->column : -1;
     }
 
+    op_ctx->it = table_it;
     it->trs[field] = elem->tr;
     columns[field] = elem->column;
 
@@ -225,7 +247,9 @@ FLECS_NOINLINE bool flecs_query_trivial_next_generic(
     ecs_query_trivial_ctx_t *op_ctx,
     ecs_flags64_t term_set)
 {
-    return flecs_query_trivial_next(ctx, op_ctx, true, term_set != 0, term_set);
+    return flecs_query_trivial_next(ctx, op_ctx, op_ctx->rarest != -1,
+        term_set != 0,
+        !term_set && (ctx->query->pub.flags & EcsQueryHasCondSet), term_set);
 }
 
 bool flecs_query_is_trivial_search(
@@ -238,13 +262,15 @@ bool flecs_query_is_trivial_search(
             return false;
         }
 
-        if (op_ctx->rarest != -1) {
+        if (op_ctx->rarest != -1 ||
+            (ctx->query->pub.flags & EcsQueryHasCondSet))
+        {
             ctx->it->flags ^= EcsIterTrivialSearch|EcsIterTrivialGeneric;
             return flecs_query_trivial_next_generic(ctx, op_ctx, 0);
         }
     }
 
-    return flecs_query_trivial_next(ctx, op_ctx, false, false, 0);
+    return flecs_query_trivial_next(ctx, op_ctx, false, false, false, 0);
 }
 
 bool flecs_query_trivial_test(
@@ -312,7 +338,7 @@ bool flecs_query_trivial_search(
     }
 
     return op_ctx->rarest == -1
-        ? flecs_query_trivial_next(ctx, op_ctx, false, true, term_set)
+        ? flecs_query_trivial_next(ctx, op_ctx, false, true, false, term_set)
         : flecs_query_trivial_next_generic(ctx, op_ctx, term_set);
 }
 

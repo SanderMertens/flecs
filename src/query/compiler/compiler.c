@@ -11,21 +11,11 @@ static bool flecs_query_needs_plan(
     ecs_flags32_t flags = query->pub.flags;
 
     if (query->cache) {
-        if (flags & EcsQueryIsCacheable) {
-            if (!(flags & EcsQueryCacheWithFilter)) {
-                return false;
-            }
-        }
-    } else {
-        ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-        if ((flags & trivial_flags) == trivial_flags) {
-            if (!(flags & EcsQueryMatchWildcards)) {
-                return false;
-            }
-        }
+        return !(flags & EcsQueryIsCacheable) ||
+            (flags & EcsQueryCacheWithFilter);
     }
 
-    return true;
+    return !query->trivial_iter || !(flags & EcsQueryIsTrivial);
 }
 
 #ifdef FLECS_QUERY_PLANS
