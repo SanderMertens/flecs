@@ -30452,60 +30452,57 @@ static bool flecs_rest_get_query(
 
 #ifdef FLECS_STATS
 
-static void flecs_rest_array_append_(
+static void flecs_rest_array_append(
     ecs_strbuf_t *reply,
-    const char *field,
-    int32_t field_len,
     const ecs_float_t *values,
     int32_t t)
 {
-    ecs_strbuf_list_appendch(reply, '"');
-    ecs_strbuf_appendstrn(reply, field, field_len);
-    ecs_strbuf_appendlit(reply, "\":");
-    ecs_strbuf_list_push(reply, "[", ",");
+    ecs_strbuf_appendch(reply, '[');
 
-    int32_t i;
-    for (i = t + 1; i <= (t + ECS_STAT_WINDOW); i ++) {
-        int32_t index = i % ECS_STAT_WINDOW;
-        ecs_strbuf_list_next(reply);
-        ecs_strbuf_appendflt(reply, (double)values[index], '"');
+    int32_t i, count;
+    ecs_float_t value = values[(t + 1) % ECS_STAT_WINDOW], next = 0;
+    for (i = 1; i <= ECS_STAT_WINDOW; i += count, value = next) {
+        for (count = 1; i + count <= ECS_STAT_WINDOW; count ++) {
+            next = values[(t + i + count) % ECS_STAT_WINDOW];
+            if (ECS_NEQ(next, value)) {
+                break;
+            }
+        }
+
+        int32_t start = reply->length;
+        ecs_strbuf_appendflt(reply, (double)value, '"');
+        ecs_strbuf_appendch(reply, ',');
+
+        int32_t len = reply->length - start, size = len * count;
+        for (; len < size; len = reply->length - start) {
+            flecs_strbuf_append_copy(reply, start, ECS_MIN(len, size - len));
+        }
     }
 
-    ecs_strbuf_list_pop(reply, "]");
+    reply->content[reply->length - 1] = ']';
 }
-
-#define flecs_rest_array_append(reply, field, values, t)\
-    flecs_rest_array_append_(reply, field, sizeof(field) - 1, values, t)
 
 static void flecs_rest_gauge_append(
     ecs_strbuf_t *reply,
     const ecs_metric_t *m,
-    const char *field,
-    int32_t field_len,
     int32_t t,
     const char *brief,
     int32_t brief_len)
 {
-    ecs_strbuf_list_appendch(reply, '"');
-    ecs_strbuf_appendstrn(reply, field, field_len);
-    ecs_strbuf_appendlit(reply, "\":");
-    ecs_strbuf_list_push(reply, "{", ",");
-
-    flecs_rest_array_append(reply, "avg", m->gauge.avg, t);
-    flecs_rest_array_append(reply, "min", m->gauge.min, t);
-    flecs_rest_array_append(reply, "max", m->gauge.max, t);
-
-    if (brief) {
-        ecs_strbuf_list_appendlit(reply, "\"brief\":\"");
-        ecs_strbuf_appendstrn(reply, brief, brief_len);
-        ecs_strbuf_appendch(reply, '"');
-    }
-
-    ecs_strbuf_list_pop(reply, "}");
+    ecs_strbuf_appendlit(reply, "{\"avg\":");
+    flecs_rest_array_append(reply, m->gauge.avg, t);
+    ecs_strbuf_appendlit(reply, ",\"min\":");
+    flecs_rest_array_append(reply, m->gauge.min, t);
+    ecs_strbuf_appendlit(reply, ",\"max\":");
+    flecs_rest_array_append(reply, m->gauge.max, t);
+    ecs_strbuf_appendlit(reply, ",\"brief\":\"");
+    ecs_strbuf_appendstrn(reply, brief, brief_len);
+    ecs_strbuf_appendlit(reply, "\"}");
 }
 
 #define ECS_GAUGE_APPEND_T(reply, s, field, t, brief)\
-    flecs_rest_gauge_append(reply, &(s)->field, #field, sizeof(#field) - 1, t, brief, sizeof(brief) - 1)
+    (ecs_strbuf_list_appendlit(reply, "\"" #field "\":"),\
+        flecs_rest_gauge_append(reply, &(s)->field, t, brief, sizeof(brief) - 1))
 
 #define ECS_GAUGE_APPEND(reply, s, field, brief)\
     ECS_GAUGE_APPEND_T(reply, s, field, (s)->t, brief)
