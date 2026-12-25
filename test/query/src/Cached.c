@@ -9587,8 +9587,6 @@ static void Cached_on_wildcard_event(ecs_iter_t *it) {
 }
 
 void Cached_up_childof_new_table_after_delete_wildcard_event_observer(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
