@@ -378,8 +378,6 @@ void Remove_remove_all_dont_fragment_pair(void) {
 }
 
 void Remove_remove_all_dont_fragment_component_tgt(void) {
-    test_quarantine("1 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
