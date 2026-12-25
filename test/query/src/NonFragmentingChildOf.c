@@ -25640,8 +25640,6 @@ void NonFragmentingChildOf_this_self_up_childof_wildcard(void) {
 }
 
 void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
