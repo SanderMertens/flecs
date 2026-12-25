@@ -292,7 +292,7 @@ static FLECS_ALWAYS_INLINE void flecs_emit_propagate(
     ecs_event_id_record_t **iders,
     int32_t ider_count);
 
-static void flecs_emit_propagate_id_for_range(
+static FLECS_ALWAYS_INLINE void flecs_emit_propagate_id_for_range(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -357,7 +357,7 @@ static void flecs_emit_propagate_id_for_range(
     }
 }
 
-static void flecs_emit_propagate_id(
+static FLECS_NOINLINE void flecs_emit_propagate_id(
     ecs_world_t *world,
     ecs_iter_t *it,
     ecs_component_record_t *cr,
@@ -386,18 +386,13 @@ static void flecs_emit_propagate_id(
 
         int32_t count = ecs_vec_count(&cur->pair->ordered_children);
         const ecs_entity_t *children = ecs_vec_first(&cur->pair->ordered_children);
-        for (int32_t i = 0; i < count; i ++) {
-            ecs_record_t *r = flecs_entities_get(world, children[i]);
-            ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_table_t *table = r->table;
-
+        ecs_table_range_t range;
+        for (int32_t i = 0; i < count; i += range.count) {
+            range = flecs_range_from_entities(
+                world, &children[i], notify ? 1 : count - i);
             flecs_emit_propagate_id_for_range(
-                world, it, cr, trav, iders, ider_count,
-                    &(ecs_table_range_t){
-                        .table = table,
-                        .offset = ECS_RECORD_TO_ROW(r->row),
-                        .count = 1
-                    }, notify || !(table->flags & EcsTableHasParent));
+                world, it, cr, trav, iders, ider_count, &range,
+                    notify || !(range.table->flags & EcsTableHasParent));
         }
     } else {
         ecs_table_cache_iter_t idt;
