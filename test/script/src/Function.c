@@ -4170,8 +4170,6 @@ void Function_error_for_range_out_of_i32_range(void) {
 }
 
 void Function_component_operand_before_call_that_creates_entities(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
