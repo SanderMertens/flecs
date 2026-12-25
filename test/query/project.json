@@ -2143,7 +2143,8 @@
                 "cache_query_init_error_fini",
                 "cache_wildcard_up_then_wildcard_pair",
                 "cache_or_chain_id_flag_vars",
-                "auto_override_term_match_new_table"
+                "auto_override_term_match_new_table",
+                "up_w_child_order_different_from_table"
             ]
         }, {
             "id": "ChangeDetection",
