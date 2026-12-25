@@ -1028,3 +1028,45 @@ void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void) {
 
     ecs_fini(world);
 }
+
+static void RemoveFromOtherOnSet(ecs_iter_t *it) {
+    ecs_entity_t *other = it->ctx;
+    if (it->entities[0] != *other) {
+        ecs_remove_id(it->world, *other, it->event_id);
+    }
+}
+
+void New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t entities[] = {5000, 5001};
+    ecs_set_hooks(world, Position, {
+        .on_set = RemoveFromOtherOnSet,
+        .ctx = &entities[1]
+    });
+
+    Position values[] = {{10, 20}, {30, 40}};
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .entities = entities,
+        .count = 2,
+        .ids = { ecs_id(Position) },
+        .data = (void*[]){ values }
+    });
+    test_assert(ids != NULL);
+
+    const Position *p = ecs_get(world, entities[0], Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    test_assert(ecs_is_alive(world, entities[1]));
+    test_assert(!ecs_has(world, entities[1], Position));
+
+    ecs_fini(world);
+}

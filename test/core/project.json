@@ -535,7 +535,8 @@
                 "bulk_new_dont_fragment_tag",
                 "bulk_init_dont_fragment_component",
                 "bulk_new_count_0",
-                "bulk_init_sparse_create_entities_in_on_set_hook"
+                "bulk_init_sparse_create_entities_in_on_set_hook",
+                "bulk_init_dont_fragment_remove_from_next_in_on_set_hook"
             ]
         }, {
             "id": "Add",
