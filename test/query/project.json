@@ -3163,7 +3163,8 @@
                 "optional_this_childof_wildcard_pair_child_field_id",
                 "add_children_while_iterating_parent_wildcard",
                 "add_children_while_iterating_parent_filtered",
-                "childof_pair_and_childof_wildcard_other_parent"
+                "childof_pair_and_childof_wildcard_other_parent",
+                "this_written_up_childof_wildcard"
             ]
         }, {
             "id": "OrderBy",
