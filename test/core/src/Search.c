@@ -586,3 +586,35 @@ void Search_search_relation_exclusive(void) {
 
     ecs_fini(world);
 }
+
+void Search_search_relation_at_offset_component_from_base(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t tag = ecs_new(world);
+    ecs_entity_t foo = ecs_new(world);
+    ecs_add_pair(world, foo, EcsOnInstantiate, EcsInherit);
+    ecs_entity_t rel = ecs_new(world);
+    ecs_add_id(world, rel, EcsTraversable);
+
+    ecs_entity_t base = ecs_new_w_id(world, foo);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add_id(world, e, tag);
+
+    ecs_table_t *table = ecs_get_table(world, e);
+
+    ecs_entity_t tgt = 0;
+    int32_t column = ecs_search_relation(
+        world, table, 0, foo, rel, EcsSelf|EcsUp, &tgt, NULL, NULL);
+    test_int(column, 1);
+    test_uint(tgt, base);
+
+    tgt = 0;
+    column = ecs_search_relation(
+        world, table, 1, foo, rel, EcsSelf|EcsUp, &tgt, NULL, NULL);
+    test_int(column, 1);
+    test_uint(tgt, base);
+
+    ecs_fini(world);
+}
