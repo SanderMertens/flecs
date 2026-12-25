@@ -158,39 +158,32 @@ static void flecs_trav_entity_down_iter_children(
     int32_t i, count = ecs_vec_count(children);
     ecs_entity_t *elems = ecs_vec_first(children);
     ecs_trav_down_elem_t *prev = NULL;
+    ecs_table_range_t range = {0};
+    bool leaf = false;
 
-    for (i = 0; i < count; i ++) {
-        ecs_entity_t e = elems[i];
-        ecs_record_t *r = flecs_entities_get(world, e);
-        bool leaf = false;
+    for (i = 0; i < count; i += range.count) {
+        ecs_table_t *table = range.table;
+        range = flecs_range_from_entities(world, &elems[i], count - i);
 
         /* Check if table has the component */
-        if (self || r->table->_->traversable_count) {
-            if (flecs_component_get_table(cr_with, r->table) != NULL) {
-                if (self) {
-                    continue;
-                }
-
-                leaf = true;
-            }
+        if (range.table != table) {
+            leaf = (self || range.table->_->traversable_count) &&
+                flecs_component_get_table(cr_with, range.table) != NULL;
         }
 
-        int32_t row = ECS_RECORD_TO_ROW(r->row);
-        if (prev && prev->range.table == r->table &&
-            prev->leaf == leaf && (prev->range.offset + prev->range.count) == row)
-        {
-            prev->range.count ++;
+        if (self && leaf) {
             continue;
         }
 
-        /* Add element to the cache for a single child */
-        ecs_trav_down_elem_t *elem = ecs_vec_append_t(
-            a, &dst->elems, ecs_trav_down_elem_t);
-        elem->range.table = r->table;
-        elem->range.offset = row;
-        elem->range.count = 1;
-        elem->leaf = leaf;
-        prev = elem;
+        if (prev && prev->range.table == range.table &&
+            (prev->range.offset + prev->range.count) == range.offset)
+        {
+            prev->range.count += range.count;
+        } else {
+            prev = ecs_vec_append_t(a, &dst->elems, ecs_trav_down_elem_t);
+            prev->range = range;
+            prev->leaf = leaf;
+        }
     }
 }
 
@@ -221,16 +214,10 @@ static void flecs_trav_entity_down_iter_tables(
             ecs_table_record_t *tr = celem->tr;
             ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
             ecs_table_t *table = celem->table;
-            bool leaf = false;
-
-            if (self || table->_->traversable_count) {
-                if (flecs_component_get_table(cr_with, table) != NULL) {
-                    if (self) {
-                        continue;
-                    }
-
-                    leaf = true;
-                }
+            bool leaf = (self || table->_->traversable_count) &&
+                flecs_component_get_table(cr_with, table) != NULL;
+            if (self && leaf) {
+                continue;
             }
 
             /* If record is not the first instance of (trav, *), don't add it
