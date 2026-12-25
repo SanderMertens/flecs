@@ -7044,8 +7044,6 @@ static void OnSetPosition(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
