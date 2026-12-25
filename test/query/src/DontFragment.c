@@ -8475,8 +8475,6 @@ void DontFragment_wildcard_entity_src_after_dont_fragment_pair(void) {
 }
 
 void DontFragment_1_sparse_self_up_childof_all_children_own_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
