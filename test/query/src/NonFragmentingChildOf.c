@@ -26005,8 +26005,6 @@ void NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment(void) {
 }
 
 void NonFragmentingChildOf_this_src_childof_0_w_sparse(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
