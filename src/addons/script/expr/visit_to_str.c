@@ -35,7 +35,7 @@ static void flecs_expr_value_to_str(
     
     int ret = 0;
     ecs_entity_t type = node->node.type;
-    if (ecs_has(v->world, type, EcsTypeSerializer)) {
+    if (ecs_is_alive(v->world, type) && ecs_has(v->world, type, EcsTypeSerializer)) {
         ret = ecs_ptr_to_str_buf(v->world, type, node->ptr, v->buf);
     } else {
         ecs_strbuf_appendstr(v->buf, "{}");
