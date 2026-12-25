@@ -2128,6 +2128,7 @@ void ComponentLifecycle_validate_set_size_of_tag_in_use_as_pair_target(void);
 void ComponentLifecycle_validate_redefine_tag_in_use_as_pair_target(void);
 void ComponentLifecycle_validate_redefine_base_struct_in_use(void);
 void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void);
+void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void);
 
 // Testsuite 'Pairs'
 void Pairs_disable_toggle_component_and_toggle_pair(void);
@@ -12447,6 +12448,10 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "add_hook_while_in_use_as_pair_target",
         ComponentLifecycle_add_hook_while_in_use_as_pair_target
+    },
+    {
+        "on_add_dont_fragment_remove_from_other_entity",
+        ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity
     }
 };
 
@@ -20523,7 +20528,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        213,
+        214,
         ComponentLifecycle_testcases
     },
     {
