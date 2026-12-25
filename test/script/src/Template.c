@@ -11648,8 +11648,6 @@ void Template_delete_type_of_prop(void) {
 }
 
 void Template_change_prop_after_delete_type(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
