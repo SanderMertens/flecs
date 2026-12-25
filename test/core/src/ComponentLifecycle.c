@@ -2538,6 +2538,30 @@ void ComponentLifecycle_on_remove_after_delete(void) {
     ecs_fini(world);
 }
 
+void ComponentLifecycle_on_remove_after_remove_all(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .on_remove = ecs_on_remove(Position)
+    });
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e3 = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_remove_all(world, ecs_id(Position));
+    test_assert(!ecs_has(world, e1, Position));
+    test_assert(!ecs_has(world, e2, Position));
+    test_assert(!ecs_has(world, e3, Position));
+    test_int(on_remove_position, 3);
+
+    ecs_fini(world);
+}
+
 static int on_remove_tag_set_position_invoked = 0;
 
 static void on_remove_tag_set_position(ecs_iter_t *it) {

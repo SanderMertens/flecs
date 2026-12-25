@@ -1989,6 +1989,7 @@ void ComponentLifecycle_on_add_after_set(void);
 void ComponentLifecycle_on_remove_after_remove(void);
 void ComponentLifecycle_on_remove_after_clear(void);
 void ComponentLifecycle_on_remove_after_delete(void);
+void ComponentLifecycle_on_remove_after_remove_all(void);
 void ComponentLifecycle_free_component_new_id_while_fini(void);
 void ComponentLifecycle_dtor_component_new_id_while_fini(void);
 void ComponentLifecycle_free_component_new_pair_id_while_fini(void);
@@ -11911,6 +11912,10 @@ bake_test_case ComponentLifecycle_testcases[] = {
         ComponentLifecycle_on_remove_after_delete
     },
     {
+        "on_remove_after_remove_all",
+        ComponentLifecycle_on_remove_after_remove_all
+    },
+    {
         "free_component_new_id_while_fini",
         ComponentLifecycle_free_component_new_id_while_fini
     },
@@ -20613,7 +20618,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        219,
+        220,
         ComponentLifecycle_testcases
     },
     {
