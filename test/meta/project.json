@@ -273,7 +273,8 @@
                 "set_member_w_type_that_contains_parent",
                 "set_member_w_type_of_parent_deferred",
                 "set_member_ranges_w_type_of_parent_deferred",
-                "remove_member_updates_layout"
+                "remove_member_updates_layout",
+                "change_struct_used_in_struct"
             ]
         }, {
             "id": "NestedStructTypes",
@@ -350,7 +351,8 @@
                 "vector_wo_element_type",
                 "type_kind_vector_wo_element_type",
                 "remove_component_of_element_type",
-                "append_to_moved_vector"
+                "append_to_moved_vector",
+                "change_struct_used_in_vector"
             ]
         }, {
             "id": "MapTypes",
@@ -1690,7 +1692,8 @@
                 "cursor_set_value_unrelated_fails",
                 "empty_base",
                 "empty_base_empty_derived",
-                "empty_base_add_member"
+                "empty_base_add_member",
+                "change_base_member"
             ]
         }, {
             "id": "Misc",

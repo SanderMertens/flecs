@@ -1377,3 +1377,28 @@ void StructInheritance_empty_base_add_member(void) {
 
     ecs_fini(world);
 }
+
+void StructInheritance_change_base_member(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t base = create_base1(world);
+    test_assert(base != 0);
+
+    ecs_entity_t derived = create_derived(world, base, "Derived", "y");
+    test_assert(derived != 0);
+
+    ecs_struct_add_member(world, base, &(ecs_member_t){
+        .name = "x", .type = ecs_id(ecs_i64_t)
+    });
+
+    const ecs_member_t *base_member = ecs_struct_get_member(world, base, "x");
+    const ecs_member_t *member = ecs_struct_get_member(world, derived, "x");
+    test_assert(base_member != NULL);
+    test_assert(member != NULL);
+    test_uint(member->type, base_member->type);
+    test_int(member->size, base_member->size);
+
+    ecs_fini(world);
+}
