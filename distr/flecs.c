@@ -50390,6 +50390,11 @@ int flecs_expr_visit_type(
     ecs_expr_node_t **node,
     const ecs_expr_eval_desc_t *desc);
 
+void flecs_expr_convert_literal(
+    ecs_script_t *script,
+    ecs_expr_node_t *node,
+    ecs_entity_t type);
+
 int flecs_expr_visit_fold(
     ecs_script_t *script,
     ecs_expr_node_t **node,
@@ -106617,26 +106622,22 @@ static int flecs_script_type_for(
 {
     flecs_script_for_state_t state = {0};
     ecs_value_t collection = {0};
-    int expr_result;
     node->query = flecs_script_type_for_query(t, node, &node->query_sp);
-    if (node->query) {
-    } else if (!node->expr) {
-        ecs_entity_t type = ecs_id(ecs_i32_t);
-        expr_result = flecs_script_type_check_expr(t, &node->from, &type);
-        if (expr_result) {
-            return expr_result == 1 ? 0 : -1;
+    bool range = !node->expr;
+    ecs_expr_node_t **exprs[] = {
+        range ? &node->from : &node->expr, &node->to };
+    int32_t i, expr_count = node->query ? 0 : range ? 2 : 1;
+    for (i = 0; i < expr_count; i ++) {
+        collection.type = range ? ecs_id(ecs_i32_t) : 0;
+        int result = flecs_script_type_check_expr(
+            t, exprs[i], &collection.type);
+        if (result) {
+            return result == 1 ? 0 : -1;
         }
 
-        type = ecs_id(ecs_i32_t);
-        expr_result = flecs_script_type_check_expr(t, &node->to, &type);
-        if (expr_result) {
-            return expr_result == 1 ? 0 : -1;
-        }
-    } else {
-        expr_result = flecs_script_type_check_expr(
-            t, &node->expr, &collection.type);
-        if (expr_result) {
-            return expr_result == 1 ? 0 : -1;
+        if (range) {
+            flecs_expr_convert_literal(
+                &t->v->base.script->pub, *exprs[i], ecs_id(ecs_i32_t));
         }
     }
 
@@ -106650,7 +106651,6 @@ static int flecs_script_type_for(
 
     flecs_script_for_fini(t->v, &state);
 
-    int32_t i;
     for (i = 0; i < node->loop_var_count; i ++) {
         node->loop_var_sp[i] = t->v->vars->sp + i;
     }
@@ -111149,6 +111149,12 @@ int flecs_value_copy_to(
         ecs_assert(src->type_info != NULL, ECS_INTERNAL_ERROR, NULL);
         ecs_ptr_copy_w_type_info(
             world, src->type_info, dst->ptr, src->value.ptr);
+    } else if ((src->value.type == ecs_id(ecs_bool_t) ||
+        flecs_expr_is_type_number(src->value.type)) &&
+        flecs_expr_is_type_number(dst->type))
+    {
+        flecs_expr_cast_handler(src->value.type, dst->type)(
+            dst->ptr, src->value.ptr);
     } else if (flecs_type_is_value(world, src->value.type) &&
         ecs_has(world, dst->type, EcsStruct) &&
         flecs_expr_value_is_struct(world, src->value.ptr, dst->type))
@@ -111171,12 +111177,6 @@ int flecs_value_copy_to(
         const ecs_value_t *ref = src->value.ptr;
         ecs_os_free(*(char**)dst->ptr);
         *(char**)dst->ptr = ecs_get_path(world, ref->type);
-    } else if ((src->value.type == ecs_id(ecs_bool_t) ||
-        flecs_expr_is_type_number(src->value.type)) &&
-        flecs_expr_is_type_number(dst->type))
-    {
-        flecs_expr_cast_handler(src->value.type, dst->type)(
-            dst->ptr, src->value.ptr);
     } else if (flecs_expr_is_type_collection(world, src->value.type) &&
         flecs_expr_is_type_collection(world, dst->type))
     {
@@ -115568,7 +115568,7 @@ static ecs_entity_t flecs_expr_narrow_type(
     return ecs_id(ecs_u64_t);
 }
 
-static void flecs_expr_convert_literal(
+void flecs_expr_convert_literal(
     ecs_script_t *script,
     ecs_expr_node_t *node,
     ecs_entity_t type)

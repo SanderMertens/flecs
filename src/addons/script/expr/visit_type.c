@@ -369,7 +369,7 @@ static ecs_entity_t flecs_expr_narrow_type(
     return ecs_id(ecs_u64_t);
 }
 
-static void flecs_expr_convert_literal(
+void flecs_expr_convert_literal(
     ecs_script_t *script,
     ecs_expr_node_t *node,
     ecs_entity_t type)
