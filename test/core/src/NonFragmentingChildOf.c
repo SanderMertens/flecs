@@ -9876,3 +9876,43 @@ void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_bulk_init_w_parent_value(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p = ecs_new(world);
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 3,
+        .ids = { ecs_id(EcsParent), Foo },
+        .data = (void*[]){
+            (EcsParent[]){{ p }, { p }, { p }},
+            NULL
+        }
+    });
+    test_assert(ids != NULL);
+
+    ecs_entity_t children[3];
+    for (int32_t i = 0; i < 3; i ++) {
+        children[i] = ids[i];
+        test_uint(p, ecs_get_parent(world, children[i]));
+    }
+
+    ecs_iter_t it = ecs_children(world, p);
+    test_bool(true, ecs_children_next(&it));
+    test_int(3, it.count);
+    test_uint(children[0], it.entities[0]);
+    test_uint(children[1], it.entities[1]);
+    test_uint(children[2], it.entities[2]);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_delete(world, p);
+    test_bool(false, ecs_is_alive(world, children[0]));
+    test_bool(false, ecs_is_alive(world, children[1]));
+    test_bool(false, ecs_is_alive(world, children[2]));
+
+    ecs_fini(world);
+}
