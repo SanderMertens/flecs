@@ -7885,6 +7885,7 @@ void flecs_notify_on_set_w_cr(
 
             flecs_invoke_hook(world, table, NULL, cr, column, 1, row,
                 entities, id, ti, EcsOnSet, on_set, ptr);
+            ptr = NULL;
         }
     }
 
