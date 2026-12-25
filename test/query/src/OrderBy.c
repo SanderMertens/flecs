@@ -2544,8 +2544,6 @@ void OrderBy_order_by_up_non_fragmenting_parent(void) {
 }
 
 void OrderBy_order_by_up_parent_override(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
