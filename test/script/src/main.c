@@ -5585,6 +5585,7 @@ void Reconcile_update_assign_member_of_inherited_component(void);
 void Reconcile_update_add_component_to_prefab_and_assign_member_of_instance(void);
 void Reconcile_update_own_struct_used_by_vector_const(void);
 void Reconcile_update_own_nested_struct_used_by_const(void);
+void Reconcile_delete_undeclared_prefab(void);
 
 // Testsuite 'Ast'
 void Ast_setup(void);
@@ -27552,6 +27553,10 @@ bake_test_case Reconcile_testcases[] = {
     {
         "update_own_nested_struct_used_by_const",
         Reconcile_update_own_nested_struct_used_by_const
+    },
+    {
+        "delete_undeclared_prefab",
+        Reconcile_delete_undeclared_prefab
     }
 };
 
@@ -28087,7 +28092,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        56,
+        57,
         Reconcile_testcases,
         1,
         Reconcile_params
