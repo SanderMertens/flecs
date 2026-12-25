@@ -88007,6 +88007,7 @@ static bool flecs_query_select_or(
                 ctx->vars[first_op->src.var] = old_table_var;
             }
 
+            it->up_fields = prev_up_fields;
             if (ctx->op_index == last) {
                 /* Duplicate match was found, find next result */
                 redo = true;
@@ -88017,7 +88018,6 @@ static bool flecs_query_select_or(
             it->ids[field_index] = prev_id;
             it->trs[field_index] = prev_tr;
             ECS_CONST_CAST(int16_t*, it->columns)[field_index] = prev_column;
-            it->up_fields = prev_up_fields;
             break;
         }
 
