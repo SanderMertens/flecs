@@ -5767,7 +5767,8 @@
                 "update_assign_member_of_inherited_component",
                 "update_add_component_to_prefab_and_assign_member_of_instance",
                 "update_own_struct_used_by_vector_const",
-                "update_own_nested_struct_used_by_const"
+                "update_own_nested_struct_used_by_const",
+                "delete_undeclared_prefab"
             ]
         }, {
             "id": "Ast",
