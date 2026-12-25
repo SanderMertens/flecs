@@ -25528,3 +25528,33 @@ void NonFragmentingChildOf_this_written_up_childof_wildcard(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_this_self_up_childof_wildcard(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t root = ecs_new(world);
+    ecs_entity_t parent = ecs_insert(world, ecs_value(EcsParent, {root}));
+    ecs_entity_t child = ecs_insert(world, ecs_value(EcsParent, {parent}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_childof(EcsWildcard), .src.id = EcsSelf|EcsUp }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t child_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int i = 0; i < it.count; i ++) {
+            child_count += it.entities[i] == child;
+        }
+    }
+
+    test_int(1, child_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
