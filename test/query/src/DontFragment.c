@@ -8963,8 +8963,6 @@ void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_childof(void
 }
 
 void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
