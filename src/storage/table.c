@@ -175,12 +175,12 @@ static void flecs_table_init_columns(
         cur ++;
     }
 
-    /* For debug visualization */
-#ifdef FLECS_DEBUG_INFO
-    if (table->_->name_column != -1) {
-        table->_->name_column = table->column_map[table->_->name_column];
+    if (table->name_column != -1) {
+        table->name_column = table->column_map[table->name_column];
     }
 
+    /* For debug visualization */
+#ifdef FLECS_DEBUG_INFO
     if (table->_->doc_name_column != -1) {
         table->_->doc_name_column = table->column_map[table->_->doc_name_column];
     }
@@ -217,13 +217,13 @@ static void flecs_table_init_flags(
 
 #ifdef FLECS_DEBUG_INFO
     /* For debug visualization */
-    table->_->name_column = -1;
     table->_->doc_name_column = -1;
     table->_->parent.world = world;
     table->_->parent.id = 0;
 #endif
 
     table->childof_index = -1;
+    table->name_column = -1;
     table->isa_index = flecs_ito(int16_t, count);
 
     int32_t i;
@@ -344,9 +344,7 @@ static void flecs_table_init_flags(
 #endif
             } else if (id == ecs_pair_t(EcsIdentifier, EcsName)) {
                 table->flags |= EcsTableHasName;
-#ifdef FLECS_DEBUG_INFO
-                table->_->name_column = flecs_ito(int16_t, i);  
-#endif
+                table->name_column = flecs_ito(int16_t, i);
             } else if (r == ecs_id(EcsPoly)) {
                 table->flags |= EcsTableHasModule;
             }

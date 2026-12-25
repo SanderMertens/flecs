@@ -447,11 +447,8 @@ int flecs_json_serialize_iter_result(
 
             /* Get path to parent once for entire table */
             if (table->flags & EcsTableHasChildOf) {
-                const ecs_table_record_t *tr = flecs_component_get_table(
-                    world->cr_childof_wildcard, table);
-                ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
                 ecs_entity_t parent = ecs_pair_second(
-                    world, table->type.array[tr->index]);
+                    world, table->type.array[table->childof_index]);
                 this_data.parent = parent;
 
                 /* If matching a query check if we need to serialize the parent
@@ -471,8 +468,8 @@ int flecs_json_serialize_iter_result(
 
             /* Fetch name column once vs. calling ecs_get_name for each row */
             if (table->flags & EcsTableHasName) {
-                this_data.names = ecs_table_get_id(it->stage, it->table,
-                    ecs_pair_t(EcsIdentifier, EcsName), it->offset);
+                this_data.names = ecs_table_get_column(
+                    table, table->name_column, it->offset);
             }
 
             /* Same for Parent column */
