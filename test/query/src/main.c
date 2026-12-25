@@ -789,6 +789,7 @@ void Basic_dont_keep_alive_eq_deleted_entity(void);
 void Basic_query_entity_as_own_term(void);
 void Basic_auto_override_w_not(void);
 void Basic_auto_override_only_term_id(void);
+void Basic_create_tables_while_iterating(void);
 
 // Testsuite 'Combinations'
 void Combinations_setup(void);
@@ -6344,6 +6345,10 @@ bake_test_case Basic_testcases[] = {
     {
         "auto_override_only_term_id",
         Basic_auto_override_only_term_id
+    },
+    {
+        "create_tables_while_iterating",
+        Basic_create_tables_while_iterating
     }
 };
 
@@ -16119,7 +16124,7 @@ static bake_test_suite suites[] = {
         "Basic",
         Basic_setup,
         NULL,
-        262,
+        263,
         Basic_testcases,
         1,
         Basic_params
