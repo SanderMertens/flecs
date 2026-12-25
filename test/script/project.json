@@ -2046,7 +2046,8 @@
                 "derive_from_template_redefined_w_other_prop_order",
                 "add_prop_to_template_used_by_other_template",
                 "change_type_of_prop_w_struct_add_member",
-                "struct_redefined_after_initializer"
+                "struct_redefined_after_initializer",
+                "set_pair_w_mut_component"
             ]
         }, {
             "id": "Mut",

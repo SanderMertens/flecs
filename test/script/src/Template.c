@@ -12149,3 +12149,30 @@ void Template_struct_redefined_after_initializer(void) {
 
     ecs_fini(world);
 }
+
+void Template_set_pair_w_mut_component(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Tree {"
+    LINE "  mut size: i32 = 5"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t mut = ecs_lookup(world, "Tree.mut");
+    test_assert(mut != 0);
+
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    int32_t size = 10;
+    ecs_set_id(world, e, ecs_pair(mut, tgt), sizeof(int32_t), &size);
+
+    const int32_t *ptr = ecs_get_id(world, e, ecs_pair(mut, tgt));
+    test_assert(ptr != NULL);
+    test_int(*ptr, 10);
+
+    ecs_fini(world);
+}
