@@ -3726,8 +3726,6 @@ void NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash(v
 }
 
 void NonFragmentingChildOf_instantiate_tree_w_on_add_childof_observer(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
