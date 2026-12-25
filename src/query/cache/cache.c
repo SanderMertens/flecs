@@ -444,7 +444,7 @@ static int flecs_query_cache_order_by(
             
             /* Only And terms are supported */
             if (term->id == order_by && term->oper == EcsAnd &&
-                !(term->flags_ & EcsTermIsOr))
+                !(term->flags_ & EcsTermIsOr) && !ecs_term_match_0(term))
             {
                 order_by_term = i;
                 break;
