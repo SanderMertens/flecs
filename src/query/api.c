@@ -87,7 +87,7 @@ static int flecs_query_set_caching_policy(
 
     /* If the query has a Cascade term it'll use group_by */
     int32_t i, term_count = impl->pub.term_count;
-    const ecs_term_t *terms = impl->pub.terms;
+    ecs_term_t *terms = impl->pub.terms;
     for (i = 0; i < term_count; i ++) {
         const ecs_term_t *term = &terms[i];
         if (term->src.id & EcsCascade) {
@@ -166,23 +166,32 @@ static int flecs_query_set_caching_policy(
              * if the cacheable part of the query contains more than just
              * Not/Optional terms, as this would build a cache that contains
              * all tables. */
-            int32_t not_optional_terms = 0, cacheable_terms = 0;
-            if (!require_caching) {
-                for (i = 0; i < term_count; i ++) {
-                    const ecs_term_t *term = &terms[i];
-                    if (term->flags_ & EcsTermIsCacheable) {
-                        cacheable_terms ++;
-                        if (term->oper == EcsNot || term->oper == EcsOptional) {
-                            not_optional_terms ++;
-                        }
-                    }
+            bool cache_all = !desc->order_by_callback &&
+                !(desc->flags & EcsQueryDetectChanges) &&
+                !(impl->pub.flags & EcsQueryCacheWithFilter);
+            for (i = 0; i < term_count; i ++) {
+                if (terms[i].flags_ & EcsTermIsCacheable) {
+                    require_caching |= terms[i].oper != EcsNot &&
+                        terms[i].oper != EcsOptional;
+                    cache_all &= !(terms[i].flags_ &
+                        (EcsTermIsToggle|EcsTermNonFragmentingChildOf));
+                } else {
+                    cache_all &= ecs_term_match_this(&terms[i]) &&
+                        flecs_term_is_simple_sparse(&terms[i], 0);
                 }
             }
 
-            if (require_caching || cacheable_terms != not_optional_terms) {
-                impl->pub.cache_kind = EcsQueryCacheAuto;
-            } else {
+            if (!require_caching) {
                 impl->pub.cache_kind = EcsQueryCacheNone;
+            } else if (cache_all) {
+                for (i = 0; i < term_count; i ++) {
+                    terms[i].flags_ |= EcsTermIsCacheable;
+                }
+
+                impl->pub.flags |= EcsQueryIsCacheable;
+                impl->pub.cache_kind = EcsQueryCacheAll;
+            } else {
+                impl->pub.cache_kind = EcsQueryCacheAuto;
             }
         }
     }

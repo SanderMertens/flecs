@@ -668,9 +668,10 @@ ecs_query_cache_t* flecs_query_cache_init(
         const ecs_term_t *term = &q->terms[t];
         bool simple = !(term->src.id & EcsUp) && (term->oper == EcsAnd ||
             term->oper == EcsNot || term->oper == EcsOptional);
-        trivial &= simple;
+        trivial &= simple && !(term->flags_ & EcsTermIsSparse);
         self_trivial &= simple &&
-            !(term->flags_ & ~(EcsTermIsTrivial|EcsTermIsCacheable)) &&
+            !(term->flags_ & ~(EcsTermIsTrivial|EcsTermIsCacheable|
+                EcsTermIsSparse)) &&
             !(term->id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
             !ecs_id_is_wildcard(term->id);
 

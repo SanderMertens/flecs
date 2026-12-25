@@ -2888,6 +2888,10 @@ int flecs_query_finalize_query(
     ecs_query_t *q,
     const ecs_query_desc_t *desc);
 
+bool flecs_term_is_simple_sparse(
+    const ecs_term_t *term,
+    ecs_flags16_t flags);
+
 /* Copy terms, sizes and ids arrays from stack to heap */
 void flecs_query_copy_arrays(
     ecs_query_t *q);
@@ -36200,7 +36204,7 @@ static int flecs_query_set_caching_policy(
 
     /* If the query has a Cascade term it'll use group_by */
     int32_t i, term_count = impl->pub.term_count;
-    const ecs_term_t *terms = impl->pub.terms;
+    ecs_term_t *terms = impl->pub.terms;
     for (i = 0; i < term_count; i ++) {
         const ecs_term_t *term = &terms[i];
         if (term->src.id & EcsCascade) {
@@ -36279,23 +36283,32 @@ static int flecs_query_set_caching_policy(
              * if the cacheable part of the query contains more than just
              * Not/Optional terms, as this would build a cache that contains
              * all tables. */
-            int32_t not_optional_terms = 0, cacheable_terms = 0;
-            if (!require_caching) {
-                for (i = 0; i < term_count; i ++) {
-                    const ecs_term_t *term = &terms[i];
-                    if (term->flags_ & EcsTermIsCacheable) {
-                        cacheable_terms ++;
-                        if (term->oper == EcsNot || term->oper == EcsOptional) {
-                            not_optional_terms ++;
-                        }
-                    }
+            bool cache_all = !desc->order_by_callback &&
+                !(desc->flags & EcsQueryDetectChanges) &&
+                !(impl->pub.flags & EcsQueryCacheWithFilter);
+            for (i = 0; i < term_count; i ++) {
+                if (terms[i].flags_ & EcsTermIsCacheable) {
+                    require_caching |= terms[i].oper != EcsNot &&
+                        terms[i].oper != EcsOptional;
+                    cache_all &= !(terms[i].flags_ &
+                        (EcsTermIsToggle|EcsTermNonFragmentingChildOf));
+                } else {
+                    cache_all &= ecs_term_match_this(&terms[i]) &&
+                        flecs_term_is_simple_sparse(&terms[i], 0);
                 }
             }
 
-            if (require_caching || cacheable_terms != not_optional_terms) {
-                impl->pub.cache_kind = EcsQueryCacheAuto;
-            } else {
+            if (!require_caching) {
                 impl->pub.cache_kind = EcsQueryCacheNone;
+            } else if (cache_all) {
+                for (i = 0; i < term_count; i ++) {
+                    terms[i].flags_ |= EcsTermIsCacheable;
+                }
+
+                impl->pub.flags |= EcsQueryIsCacheable;
+                impl->pub.cache_kind = EcsQueryCacheAll;
+            } else {
+                impl->pub.cache_kind = EcsQueryCacheAuto;
             }
         }
     }
@@ -39614,6 +39627,14 @@ static void flecs_query_populate_tokens(
     }
 }
 
+bool flecs_term_is_simple_sparse(
+    const ecs_term_t *term,
+    ecs_flags16_t flags)
+{
+    return term->flags_ == (EcsTermIsSparse|flags) &&
+        !(term->src.id & EcsUp) && !ecs_id_is_wildcard(term->id);
+}
+
 int flecs_query_finalize_query(
     ecs_world_t *world,
     ecs_query_t *q,
@@ -39709,33 +39730,10 @@ done:
         bool trivial_sparse = true;
         int8_t i;
 
-        for (i = 0; i < q->term_count; i ++) {
-            ecs_term_t *term = &q->terms[i];
-
-            if (term->oper != EcsAnd) {
-                trivial_sparse = false;
-                break;
-            }
-
-            if (!(term->flags_ & EcsTermIsSparse) ||
-                !(term->flags_ & EcsTermDontFragment))
-            {
-                trivial_sparse = false;
-                break;
-            }
-
-            if (term->flags_ & (EcsTermMatchAny|EcsTermMatchAnySrc|
-                EcsTermTransitive|EcsTermReflexive|EcsTermIdInherited|
-                EcsTermIsScope|EcsTermIsMember|EcsTermIsToggle|EcsTermIsOr))
-            {
-                trivial_sparse = false;
-                break;
-            }
-
-            if (ecs_id_is_wildcard(term->id)) {
-                trivial_sparse = false;
-                break;
-            }
+        for (i = 0; trivial_sparse && i < q->term_count; i ++) {
+            trivial_sparse = q->terms[i].oper == EcsAnd &&
+                flecs_term_is_simple_sparse(
+                    &q->terms[i], EcsTermDontFragment);
         }
 
         ECS_BIT_COND(q->flags, EcsQueryTrivialSparse, trivial_sparse);
@@ -81418,9 +81416,10 @@ ecs_query_cache_t* flecs_query_cache_init(
         const ecs_term_t *term = &q->terms[t];
         bool simple = !(term->src.id & EcsUp) && (term->oper == EcsAnd ||
             term->oper == EcsNot || term->oper == EcsOptional);
-        trivial &= simple;
+        trivial &= simple && !(term->flags_ & EcsTermIsSparse);
         self_trivial &= simple &&
-            !(term->flags_ & ~(EcsTermIsTrivial|EcsTermIsCacheable)) &&
+            !(term->flags_ & ~(EcsTermIsTrivial|EcsTermIsCacheable|
+                EcsTermIsSparse)) &&
             !(term->id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
             !ecs_id_is_wildcard(term->id);
 
