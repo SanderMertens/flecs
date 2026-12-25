@@ -2965,7 +2965,8 @@
                 "on_remove_dont_fragment_pair_after_delete_target",
                 "get_this_var_1_term",
                 "get_this_var_2_terms",
-                "childof_0_src_table_only"
+                "childof_0_src_table_only",
+                "on_table_create_add_to_entity_that_creates_table"
             ]
         }, {
             "id": "ObserverOnSet",

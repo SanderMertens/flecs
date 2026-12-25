@@ -17891,3 +17891,33 @@ void Observer_childof_0_src_table_only(void) {
 
     ecs_fini(world);
 }
+
+static void AddTagOnTableCreate(ecs_iter_t *it) {
+    ecs_entity_t *ids = it->ctx;
+    ecs_add_id(it->stage, ids[0], ids[1]);
+}
+
+void Observer_on_table_create_add_to_entity_that_creates_table(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_entity_t ids[] = { e, Bar };
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnTableCreate },
+        .callback = AddTagOnTableCreate,
+        .ctx = ids
+    });
+
+    ecs_add(world, e, Foo);
+    test_assert(ecs_has(world, e, Foo));
+    test_assert(ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
