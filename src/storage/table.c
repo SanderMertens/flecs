@@ -224,6 +224,7 @@ static void flecs_table_init_flags(
 #endif
 
     table->childof_index = -1;
+    table->isa_index = flecs_ito(int16_t, count);
 
     int32_t i;
     for (i = 0; i < count; i ++) {
@@ -317,6 +318,8 @@ static void flecs_table_init_flags(
 
             if (r == EcsIsA) {
                 table->flags |= EcsTableHasIsA;
+                table->isa_index = flecs_ito(
+                    int16_t, ECS_MIN(table->isa_index, i));
                 table->trait_flags |= EcsIdHasBases;
             } else if (r == EcsChildOf) {
                 table->flags |= EcsTableHasChildOf;
@@ -552,18 +555,12 @@ static void flecs_table_add_inherited_records(
 {
     ecs_record_t *r = flecs_entities_get(world, rel);
     ecs_table_t *src = r ? r->table : NULL;
-    if (!src || !(src->flags & EcsTableHasIsA)) {
+    if (!src) {
         return;
     }
 
-    const ecs_table_record_t *tr_isa = flecs_component_get_table(
-        world->cr_isa_wildcard, src);
-    ecs_assert(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_id_t *ids = src->type.array;
-    int32_t i = tr_isa->index, end = i + tr_isa->count;
-    for (; i < end; i ++) {
-        ecs_entity_t base = ecs_pair_second(world, ids[i]);
+    for (int32_t i = src->isa_index; flecs_table_is_isa(src, i); i ++) {
+        ecs_entity_t base = ecs_pair_second(world, src->type.array[i]);
         if (!base) {
             continue;
         }

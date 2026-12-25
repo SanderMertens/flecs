@@ -759,14 +759,9 @@ static void flecs_add_overrides_for_base(
         }
     }
 
-    if (flags & EcsTableHasIsA) {
-        const ecs_table_record_t *tr = flecs_component_get_table(
-            world->cr_isa_wildcard, base_table);
-        ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-        int32_t i = tr->index, end = i + tr->count;
-        for (; i != end; i ++) {
-            flecs_add_overrides_for_base(world, dst_type, ids[i]);
-        }
+    int32_t i = base_table->isa_index;
+    for (; flecs_table_is_isa(base_table, i); i ++) {
+        flecs_add_overrides_for_base(world, dst_type, ids[i]);
     }
 }
 
