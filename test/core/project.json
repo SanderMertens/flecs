@@ -1050,6 +1050,7 @@
                 "instantiate_tree_2_children",
                 "instantiate_tree_3_children",
                 "instantiate_tree_w_on_set_up_childof_observer_crash",
+                "instantiate_tree_w_on_add_childof_observer",
                 "instantiate_w_dont_inherit",
                 "instantiate_w_inherit",
                 "instantiate_w_inherit_on_set_hook",

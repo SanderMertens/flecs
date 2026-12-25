@@ -3725,6 +3725,46 @@ void NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash(v
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_instantiate_tree_w_on_add_childof_observer(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    static Probe foo_ctx = {0}, childof_ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnAdd },
+        .callback = probe_iter,
+        .ctx = &foo_ctx
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_childof(EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = probe_iter,
+        .ctx = &childof_ctx
+    });
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, { Foo }, ecs_value(EcsParent, { p }));
+    test_assert(p_c != 0);
+
+    ecs_os_zeromem(&foo_ctx);
+    ecs_os_zeromem(&childof_ctx);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i);
+    test_int(entities.count, 1);
+
+    test_int(foo_ctx.invoked, 1);
+    test_int(childof_ctx.invoked, 1);
+    test_uint(childof_ctx.e[0], entities.ids[0]);
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_instantiate_w_dont_inherit(void) {
     ecs_world_t *world = ecs_mini();
 
