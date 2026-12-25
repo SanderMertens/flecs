@@ -105,7 +105,7 @@ static int flecs_query_set_caching_policy(
     /* If caching policy is default, try to pick a policy that does the right
      * thing in most cases. */
     if (kind == EcsQueryCacheDefault) {
-        if (desc->entity || require_caching) {
+        if ((desc->entity && term_count) || require_caching) {
             /* If the query is created with an entity handle (typically 
              * indicating that the query is named or belongs to a system) the
              * chance is very high that the query will be reused, so enable
@@ -628,42 +628,24 @@ bool flecs_query_count_trivial_cache(
     const ecs_query_t *q,
     ecs_query_count_t *out)
 {
-    ecs_query_impl_t *impl = flecs_query_impl(q);
-    ecs_query_cache_t *cache = impl->cache;
-
-    if (!cache || !(q->flags & EcsQueryIsCacheable) ||
-        (q->flags & (EcsQueryCacheWithFilter|EcsQueryHasChangeDetection)) ||
-        !(cache->query->flags & EcsQueryTrivialCache))
-    {
+    if (!(q->flags & EcsQueryTrivialCache) || !flecs_query_impl(q)->cache) {
         return false;
     }
-
-#ifdef FLECS_QUERY_PLANS
-    if (impl->ops) {
-        return false;
-    }
-#endif
 
     bool match_empty = (q->flags & EcsQueryMatchEmptyTables) != 0;
-    ecs_query_cache_group_t *group = cache->first_group;
+    ecs_vec_t *tables = &flecs_query_impl(q)->cache->default_group.tables;
+    int32_t i, count = ecs_vec_count(tables);
+    ecs_query_triv_cache_match_t *elems = ecs_vec_first_t(
+        tables, ecs_query_triv_cache_match_t);
 
-    while (group) {
-        ecs_vec_t *tables = &group->tables;
-        int32_t i, count = ecs_vec_count(tables);
-        ecs_query_triv_cache_match_t *elems = ecs_vec_first_t(
-            tables, ecs_query_triv_cache_match_t);
-
-        for (i = 0; i < count; i ++) {
-            int32_t entities = ecs_table_count(elems[i].table);
-            if (!entities && !match_empty) {
-                continue;
-            }
-
-            out->results ++;
-            out->entities += entities;
+    for (i = 0; i < count; i ++) {
+        int32_t entities = ecs_table_count(elems[i].table);
+        if (!entities && !match_empty) {
+            continue;
         }
 
-        group = group->next;
+        out->results ++;
+        out->entities += entities;
     }
 
     return true;

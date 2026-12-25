@@ -664,6 +664,8 @@ ecs_query_cache_t* flecs_query_cache_init(
     }
 
     ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
+    ECS_BIT_COND(impl->pub.flags, EcsQueryTrivialCache, trivial &&
+        (impl->pub.flags & EcsQueryMatchThis));
     ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, trivial && self_trivial);
 
     if (const_desc->flags & EcsQueryDetectChanges) {
