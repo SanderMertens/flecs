@@ -4591,6 +4591,7 @@ struct ecs_pipeline_state_t {
     int32_t match_count;        /* Used to track if rebuild is necessary */
     int32_t system_count;       /* Number of systems matched by pipeline query */
     int32_t rebuild_count;      /* Number of times pipeline was rebuilt */
+    int32_t cleared_stages;
 
     /* Members for continuing pipeline iteration after pipeline rebuild */
     ecs_pipeline_op_t *cur_op;  /* Current pipeline op */
@@ -31939,10 +31940,6 @@ ecs_entity_t flecs_run_system(
     ecs_ftime_t delta_time,
     void *param,
     ecs_time_t *time);
-
-void flecs_system_reset_time_spent(
-    const ecs_world_t *world,
-    ecs_system_t *system_data);
 
 #endif
 
@@ -64929,6 +64926,7 @@ static bool flecs_pipeline_build(
 
     world->info.pipeline_build_count_total ++;
     pq->rebuild_count ++;
+    pq->cleared_stages = 0;
 
     ecs_allocator_t *a = &world->allocator;
     ecs_pipeline_op_t *op = NULL;
@@ -65269,10 +65267,16 @@ void flecs_run_pipeline(
     // Update the pipeline before waking the workers.
     flecs_pipeline_update(world, pq, true);
 
-    int32_t sys_i, sys_count = ecs_vec_count(&pq->systems);
-    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
-    for (sys_i = 0; sys_i < sys_count; sys_i ++) {
-        flecs_system_reset_time_spent(world, systems[sys_i]);
+    if (pq->cleared_stages != stage_count) {
+        int32_t sys_i, sys_count = ecs_vec_count(&pq->systems);
+        ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+        for (sys_i = 0; sys_i < sys_count; sys_i ++) {
+            ecs_vec_t *time_spent = &systems[sys_i]->time_spent;
+            ecs_vec_clear(time_spent);
+            ecs_vec_set_min_count_zeromem_t(
+                NULL, time_spent, ecs_ftime_t, stage_count);
+        }
+        pq->cleared_stages = stage_count;
     }
 
     // If there are no operations to execute in the pipeline bail early,
@@ -65302,6 +65306,7 @@ void flecs_run_pipeline(
         ecs_time_t st = { 0 };
         bool measure_time = world->flags & EcsWorldMeasureSystemTime;
         if (measure_time) {
+            pq->cleared_stages = 0;
             ecs_time_measure(&st);
         }
 
@@ -80613,16 +80618,6 @@ ecs_entity_t flecs_run_system(
     return it->interrupted_by;
 }
 
-void flecs_system_reset_time_spent(
-    const ecs_world_t *world,
-    ecs_system_t *system_data)
-{
-    int32_t count = world->stage_count;
-    ecs_vec_set_count_t(NULL, &system_data->time_spent, ecs_ftime_t, count);
-    ecs_os_memset_n(ecs_vec_first(&system_data->time_spent), 0, 
-        ecs_ftime_t, count);
-}
-
 /* -- Public API -- */
 
 ecs_entity_t ecs_run_worker(
@@ -80802,7 +80797,8 @@ ecs_entity_t ecs_system_init(
     system->name = ecs_get_path(world, entity);
 
     ecs_vec_init_t(NULL, &system->time_spent, ecs_ftime_t, 0);
-    flecs_system_reset_time_spent(world, system);
+    ecs_vec_set_min_count_zeromem_t(
+        NULL, &system->time_spent, ecs_ftime_t, world->stage_count);
 
     if (flecs_system_init_timer(world, entity, desc)) {
         ecs_delete(world, entity);
