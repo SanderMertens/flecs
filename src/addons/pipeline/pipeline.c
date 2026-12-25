@@ -488,6 +488,11 @@ int32_t flecs_run_pipeline_ops(
     ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
     int32_t end = op->offset + op->count;
     ecs_stage_t *s = op->immediate ? NULL : stage;
+    ecs_time_t start, *time = NULL;
+    if (world->flags & EcsWorldMeasureSystemTime) {
+        time = &start;
+        ecs_os_get_time(time);
+    }
 
     for (; i < end; i++) {
         ecs_system_t* sys = systems[i];
@@ -499,8 +504,8 @@ int32_t flecs_run_pipeline_ops(
             sys->last_frame = world->info.frame_count_total + 1;
         }
 
-        flecs_run_system(world, s, sys->query->entity, sys, stage_index,
-            stage_count, delta_time, NULL);
+        flecs_run_system(world, s, sys, stage_index,
+            stage_count, delta_time, NULL, time);
 
         ecs_os_linc(&world->info.systems_ran_total);
     }
@@ -581,11 +586,6 @@ void flecs_run_pipeline(
         }
 
         if (!immediate) {
-            ecs_time_t mt = { 0 };
-            if (measure_time) {
-                ecs_time_measure(&mt);
-            }
-
             int32_t si;
             for (si = 0; si < stage_count; si ++) {
                 ecs_stage_t *s = world->stages[si];
@@ -594,7 +594,7 @@ void flecs_run_pipeline(
 
             ecs_readonly_end(world);
             if (measure_time) {
-                pq->cur_op->time_spent += ecs_time_measure(&mt);
+                pq->cur_op->time_spent += ecs_time_measure(&st);
             }
         } else {
             flecs_commands_end(world, stage);
