@@ -2188,7 +2188,8 @@
                 "validate_set_size_of_tag_in_use_as_pair_target",
                 "validate_redefine_tag_in_use_as_pair_target",
                 "validate_redefine_base_struct_in_use",
-                "add_hook_while_in_use_as_pair_target"
+                "add_hook_while_in_use_as_pair_target",
+                "on_add_dont_fragment_remove_from_other_entity"
             ]
         }, {
             "id": "Pairs",

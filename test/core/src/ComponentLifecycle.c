@@ -6903,3 +6903,42 @@ void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void) {
 
     ecs_fini(world);
 }
+
+static void RemoveFromOtherOnAdd(ecs_iter_t *it) {
+    ecs_entity_t *owner = it->ctx;
+    if (*owner) {
+        ecs_remove_id(it->world, *owner, it->event_id);
+    }
+    *owner = it->entities[0];
+}
+
+void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t owner = 0;
+    ecs_set_hooks(world, Position, {
+        .on_add = RemoveFromOtherOnAdd,
+        .ctx = &owner
+    });
+
+    ecs_entity_t e1 = ecs_new_w(world, Position);
+    test_assert(owner == e1);
+    test_int(ecs_count(world, Position), 1);
+
+    ecs_entity_t e2 = ecs_new_w(world, Position);
+    test_assert(owner == e2);
+    test_assert(!ecs_has(world, e1, Position));
+    test_assert(ecs_has(world, e2, Position));
+    test_int(ecs_count(world, Position), 1);
+
+    ecs_delete(world, e2);
+    test_int(ecs_count(world, Position), 0);
+
+    ecs_fini(world);
+}
