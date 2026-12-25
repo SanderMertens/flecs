@@ -6801,7 +6801,7 @@ const ecs_entity_t* flecs_bulk_new(
 
     int32_t row = flecs_table_appendn(world, table, count, entities);
 
-    if (!table->type.count && !component_data) {
+    if (!table->type.count && !diff->added.count && !component_data) {
         flecs_commands_end(world, world->stages[0]);
         return entities;        
     }
