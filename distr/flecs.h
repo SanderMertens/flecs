@@ -32346,7 +32346,7 @@ struct field_ptr {
     void *ptr = nullptr;
     const ecs_sparse_t *sparse = nullptr;
     const ecs_entity_t *entities = nullptr;
-    int32_t stride = 0;
+    size_t stride = 0;
     bool is_ref = false;
 };
 
@@ -32354,18 +32354,18 @@ template <typename ... Components>
 struct field_ptrs {
     using array = flecs::array<_::field_ptr, sizeof...(Components)>;
 
-    template <bool Ref, size_t... Is>
+    template <bool Ref, bool Sparse, size_t... Is>
     FLECS_ALWAYS_INLINE void populate(
         const ecs_iter_t *iter, std::index_sequence<Is...>)
     {
         (void)iter;
-        (populate_field<Components, Ref>(iter, Is), ...);
+        (populate_field<Components, Ref, Sparse>(iter, Is), ...);
     }
 
     array fields_;
 
 private:
-    template <typename T, bool Ref>
+    template <typename T, bool Ref, bool Sparse>
     void populate_field(const ecs_iter_t *iter, size_t index) {
         (void)iter; (void)index;
 
@@ -32377,7 +32377,7 @@ private:
                 field.ptr = ecs_field_w_size(iter, sizeof(A), i);
             } else {
                 field.is_ref = iter->sources[index] != 0;
-                if (iter->row_fields & (1llu << index)) {
+                if (Sparse && (iter->row_fields & (1llu << index))) {
                     /* Values are looked up in the sparse set for each row */
                     field.sparse = flecs_field_sparse(iter, sizeof(A), i);
                     field.entities = field.is_ref
@@ -32386,22 +32386,21 @@ private:
                     /* Use base field, as the matched (derived) component can be
                      * larger than A when matched through component inheritance. */
                     field.ptr = ecs_base_field_w_size(iter, sizeof(A), i);
-                    field.stride = static_cast<int32_t>(
-                        ecs_field_stride(iter, i));
+                    field.stride = field.is_ref || !field.ptr
+                        ? 0 : ecs_field_stride(iter, i);
                 }
             }
         }
     }
 };
 
-template <typename T, bool Ref = false>
+template <typename T, bool Ref = false, bool Sparse = false>
 struct each_field {
-    const flecs::iter_t *iter_;
     _::field_ptr& field_;
     size_t row_;
 
-    each_field(const flecs::iter_t *iter, _::field_ptr& field, size_t row)
-        : iter_(iter), field_(field), row_(row) { }
+    each_field(_::field_ptr& field, size_t row)
+        : field_(field), row_(row) { }
 
     decltype(auto) get_row() {
         using A = actual_type_t<T>;
@@ -32413,14 +32412,14 @@ struct each_field {
             if constexpr (Ref) {
                 /* Fields matched through component inheritance store a derived
                  * component, which has its own (larger) stride. */
-                size_t row = field_.is_ref ? 0 : row_;
-                if (field_.sparse) {
+                size_t row = Sparse && field_.is_ref ? 0 : row_;
+                if (Sparse && field_.sparse) {
                     elem = static_cast<E*>(flecs_sparse_get_w_check(
                         field_.sparse, field_.sparse->size,
                         field_.entities[row], true));
-                } else if (!is_pointer<T>::value || elem) {
-                    elem = static_cast<E*>(ECS_OFFSET(elem,
-                        row * static_cast<size_t>(field_.stride)));
+                } else if (Sparse || field_.stride) {
+                    elem = static_cast<E*>(
+                        ECS_OFFSET(elem, row * field_.stride));
                 }
             } else if (!is_pointer<T>::value || elem) {
                 elem = &elem[row_];
@@ -32440,8 +32439,6 @@ struct each_field {
 // Type that handles passing components to each callbacks.
 template <typename Func, typename ... Components>
 struct each_delegate {
-    using Terms = typename field_ptrs<Components ...>::array;
-
     template < if_not_t< is_same< decay_t<Func>, decay_t<Func>& >::value > = 0>
     explicit each_delegate(Func&& func) noexcept 
         : func_(FLECS_MOV(func)) { }
@@ -32496,18 +32493,16 @@ struct each_delegate {
 protected:
     template <bool Find, bool Shared = true>
     flecs::entity invoke_until(ecs_iter_t *iter) const {
-        field_ptrs<Components...> terms;
         std::index_sequence_for<Components...> seq;
         iter->flags |= EcsIterCppEach;
         if (Shared && (iter->ref_fields | iter->up_fields |
             (iter->flags & EcsIterComponentInheritance)))
         {
-            terms.template populate<true>(iter, seq);
-            return invoke_rows<Find, true>(iter, terms.fields_, seq);
-        } else {
-            terms.template populate<false>(iter, seq);
-            return invoke_rows<Find, false>(iter, terms.fields_, seq);
+            return iter->row_fields
+                ? invoke_rows<Find, true, true>(iter, seq)
+                : invoke_rows<Find, true, false>(iter, seq);
         }
+        return invoke_rows<Find, false, false>(iter, seq);
     }
 
 private:
@@ -32530,10 +32525,12 @@ private:
         }
     }
 
-    template <bool Find, bool Ref, size_t... I>
-    flecs::entity invoke_rows(ecs_iter_t *iter, Terms& terms,
-        std::index_sequence<I...>) const
+    template <bool Find, bool Ref, bool Sparse, size_t... I>
+    flecs::entity invoke_rows(ecs_iter_t *iter,
+        std::index_sequence<I...> seq) const
     {
+        field_ptrs<Components...> terms;
+        terms.template populate<Ref, Sparse>(iter, seq);
         ECS_TABLE_LOCK(iter->stage, iter->table);
         size_t count = static_cast<size_t>(iter->count);
         if constexpr (Find) {
@@ -32553,16 +32550,16 @@ private:
         for (size_t i = 0; i < count; i ++) {
             if constexpr (Find) {
                 if (invoke_callback(iter, func_, i,
-                    each_field<remove_reference_t<Components>, Ref>(
-                        iter, terms[I], i).get_row()...))
+                    each_field<remove_reference_t<Components>, Ref, Sparse>(
+                        terms.fields_[I], i).get_row()...))
                 {
                     result = flecs::entity(iter->stage, iter->entities[i]);
                     break;
                 }
             } else {
                 invoke_callback(iter, func_, i,
-                    each_field<remove_reference_t<Components>, Ref>(
-                        iter, terms[I], i).get_row()...);
+                    each_field<remove_reference_t<Components>, Ref, Sparse>(
+                        terms.fields_[I], i).get_row()...);
             }
         }
         ECS_TABLE_UNLOCK(iter->stage, iter->table);
