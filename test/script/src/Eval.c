@@ -29065,3 +29065,38 @@ void Eval_assign_member_after_delete_type(void) {
 
     ecs_fini(world);
 }
+
+static void Eval_delete_entity(ecs_iter_t *it) {
+    for (int i = 0; i < it->count; i ++) {
+        ecs_delete(it->stage, it->entities[i]);
+    }
+}
+
+void Eval_child_of_entity_deleted_by_observer(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Foo);
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = Foo }},
+        .events = { EcsOnAdd },
+        .callback = Eval_delete_entity
+    });
+
+    const char *expr =
+        "parent {\n"
+        "  Foo\n"
+        "  child {}\n"
+        "}\n";
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    test_assert(ecs_lookup(world, "parent") == 0);
+    test_assert(ecs_lookup(world, "child") == 0);
+
+    ecs_fini(world);
+}
