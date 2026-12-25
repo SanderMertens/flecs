@@ -457,9 +457,7 @@ static inline void flecs_ir_stmt_skip(
 {
     flecs_ir_prof(EcsIrProfileStmtSkipped);
     if (op->c != -1) {
-        const ecs_script_region_t *region = ecs_vec_get_t(
-            &vm->v.base.script->regions, ecs_script_region_t, op->c);
-        if (vm->dirty || region->for_count) {
+        if (vm->dirty) {
             flecs_ir_mark(vm, op->c);
         } else {
             ecs_vec_append_t(NULL, &vm->pending_marks, int32_t)[0] = op->c;

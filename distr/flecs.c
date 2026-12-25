@@ -49520,8 +49520,6 @@ typedef struct ecs_script_unresolved_component_ref_t {
 typedef struct ecs_script_region_t {
     int32_t scope_first;
     int32_t scope_count;
-    int32_t for_first;
-    int32_t for_count;
 } ecs_script_region_t;
 
 #ifndef FLECS_SCRIPT_STATE_H
@@ -49553,6 +49551,7 @@ typedef struct ecs_script_for_entry_t {
     int32_t repeat_count;
     uint64_t key;
     ecs_vec_t components; /* vec<ecs_script_for_component_t> */
+    struct ecs_script_for_entry_t *next;
 } ecs_script_for_entry_t;
 
 typedef struct ecs_script_for_slot_t {
@@ -49564,7 +49563,8 @@ typedef struct ecs_script_for_slot_t {
     uint64_t iter;
     uint64_t key;
     int32_t scope_slot;
-    int32_t skipped_visit;
+    int32_t visit;
+    int32_t failed_visit;
 } ecs_script_for_slot_t;
 
 typedef struct EcsScriptQuery {
@@ -49660,6 +49660,7 @@ uint64_t flecs_script_for_key(
 uint64_t flecs_script_for_slot_key(
     const ecs_script_for_slot_t *slot,
     const ecs_script_for_slot_t *row,
+    ecs_entity_t parent,
     uint64_t key);
 
 ecs_entity_t flecs_script_for_slot_find(
@@ -100737,16 +100738,17 @@ static int flecs_script_self_template_check(
 
 static void flecs_script_child_order(
     const ecs_script_eval_visitor_t *v,
+    ecs_entity_t parent,
     ecs_entity_t entity)
 {
-    if (!v->order || !v->parent || !entity ||
-        !ecs_has_id(v->world, v->parent, EcsOrderedChildren))
+    if (!v->order || !parent || !entity ||
+        !ecs_has_id(v->world, parent, EcsOrderedChildren))
     {
         return;
     }
 
     ecs_map_init_if(v->order, NULL);
-    ecs_vec_t *children = ecs_map_ensure_alloc_t(v->order, ecs_vec_t, v->parent);
+    ecs_vec_t *children = ecs_map_ensure_alloc_t(v->order, ecs_vec_t, parent);
     ecs_vec_init_if_t(children, ecs_entity_t);
     ecs_vec_append_t(NULL, children, ecs_entity_t)[0] = entity;
 }
@@ -100830,10 +100832,7 @@ int flecs_script_eval_entity_enter_w_name(
     if (!state->eval) {
         if (!name && v->for_slot) {
             for_key = flecs_script_for_slot_key(
-                v->for_slot, v->for_row, (uintptr_t)node);
-            if (v->for_row) {
-                for_key = flecs_script_for_key(v->parent, for_key);
-            }
+                v->for_slot, v->for_row, v->parent, (uintptr_t)node);
             state->eval = flecs_script_for_slot_find(
                 v->world, v->for_slot, &for_key, v->parent, v->visit);
         } else if ((v->for_slot || node->name_expr) && !v->force) {
@@ -100905,7 +100904,7 @@ int flecs_script_eval_entity_enter_w_name(
         state->for_slot = v->for_slot;
     }
 
-    flecs_script_child_order(v, state->eval);
+    flecs_script_child_order(v, v->parent, state->eval);
     v->entity = state;
 
     if (state->eval_kind && flecs_script_eval_force(
@@ -102740,39 +102739,94 @@ void flecs_script_set_dirty(
     if (!v->dirty && node->region) {
         const ecs_script_region_t *region = ecs_vec_get_t(
             &v->base.script->regions, ecs_script_region_t, node->region - 1);
-        flecs_script_state_mark(v->state, &(ecs_script_region_t){
-            .scope_count = region->scope_first,
-            .for_count = region->for_first
-        }, v->visit);
+        flecs_script_state_mark(v->state,
+            &(ecs_script_region_t){ 0, region->scope_first }, v->visit);
     }
 
     v->dirty = true;
+}
+
+static bool flecs_script_for_keep(
+    const ecs_script_eval_visitor_t *v,
+    ecs_script_for_slot_t *slot,
+    const ecs_script_node_t *node,
+    ecs_entity_t parent,
+    ecs_script_for_entry_t **kept)
+{
+    if (node->kind != EcsAstEntity) {
+        const ecs_script_id_t *id = &((const ecs_script_tag_t*)node)->id;
+        if (!id->eval || id->dynamic || !ecs_owns_id(v->world, parent, id->eval)) {
+            return false;
+        }
+
+        flecs_script_for_slot_track_component(slot, parent, id->eval, v->visit);
+        return true;
+    }
+
+    const ecs_script_entity_t *e = (const ecs_script_entity_t*)node;
+    uint64_t key = flecs_script_for_slot_key(
+        slot, v->for_row, parent, (uintptr_t)e);
+    ecs_entity_t entity = flecs_script_for_slot_find(
+        v->world, slot, &key, parent, 0);
+    ecs_script_for_entry_t *entry = slot->cache;
+    if (!entity || entry->visit == v->visit ||
+        !flecs_script_owns_entity(v, entity) ||
+        flecs_script_owned_by_other(v, entity) ||
+        ecs_has(v->world, entity, EcsType))
+    {
+        return false;
+    }
+
+    ecs_script_node_t **stmts = ecs_vec_first(&e->scope->stmts);
+    for (int32_t i = ecs_vec_count(&e->scope->stmts) - 1; i >= 0; i --) {
+        if (!flecs_script_for_keep(v, slot, stmts[i], entity, kept)) {
+            return false;
+        }
+    }
+
+    entry->next = *kept;
+    *kept = entry;
+    return true;
 }
 
 bool flecs_script_revisit(
     const ecs_script_eval_visitor_t *v,
     const ecs_script_node_t *node)
 {
+    const ecs_script_entity_t *e = node->kind == EcsAstEntity
+        ? (const ecs_script_entity_t*)node : NULL;
     if (!v->for_slot) {
-        if (node->kind == EcsAstEntity && v->order && v->parent) {
-            const ecs_script_entity_t *e = (const ecs_script_entity_t*)node;
-            if (e->symbol != -1) {
-                flecs_script_child_order(v, flecs_script_symbol_entity(v, e->symbol));
-            }
+        if (e && e->symbol != -1) {
+            flecs_script_child_order(
+                v, v->parent, flecs_script_symbol_entity(v, e->symbol));
         }
         return false;
     }
 
-    if (node->kind != EcsAstComponent || !v->entity || !v->entity->for_slot) {
+    if (e ? !e->is_static || v->for_slot->failed_visit == v->visit ||
+        (v->entity && v->entity->created) || ecs_vec_count(&v->r->annot) :
+        node->kind != EcsAstComponent || !v->entity || !v->entity->for_slot)
+    {
         return true;
     }
-    const ecs_script_component_t *component = (const ecs_script_component_t*)node;
-    ecs_id_t id = component->id.eval;
-    if (!id || component->id.dynamic || !ecs_owns_id(v->world, v->entity->eval, id)) {
+
+    ecs_script_for_entry_t *entry = NULL;
+    if (!flecs_script_for_keep(v, e ? v->for_slot : v->entity->for_slot,
+        node, e ? v->parent : v->entity->eval, &entry))
+    {
+        if (e) {
+            v->for_slot->failed_visit = v->visit;
+        }
         return true;
     }
-    flecs_script_for_slot_track_component(
-        v->entity->for_slot, v->entity->eval, id, v->visit);
+
+    for (; entry; entry = entry->next) {
+        entry->visit = v->visit;
+        entry->repeat_count = 0;
+        flecs_script_child_order(
+            v, ecs_get_parent(v->world, entry->entity), entry->entity);
+    }
+
     return false;
 }
 
@@ -102786,7 +102840,7 @@ bool flecs_script_for_cond(
         return false;
     }
     uint64_t key = flecs_script_for_slot_key(
-        v->for_slot, NULL, (uintptr_t)node);
+        v->for_slot, NULL, 0, (uintptr_t)node);
     uint64_t *value = ecs_map_ensure(&v->for_slot->conditions, key);
     if (!store) {
         if (!*value || flecs_script_eval_force(v, node, v->force)) {
@@ -103675,6 +103729,7 @@ void flecs_script_for_prepare(
         ecs_map_init_if(&state->slot->conditions, NULL);
         state->slot->scope_slot = node->scope->scope_slot;
         state->slot->outer = v->for_slot;
+        state->slot->visit = v->visit;
     }
 }
 
@@ -122030,9 +122085,7 @@ static inline void flecs_ir_stmt_skip(
 {
     flecs_ir_prof(EcsIrProfileStmtSkipped);
     if (op->c != -1) {
-        const ecs_script_region_t *region = ecs_vec_get_t(
-            &vm->v.base.script->regions, ecs_script_region_t, op->c);
-        if (vm->dirty || region->for_count) {
+        if (vm->dirty) {
             flecs_ir_mark(vm, op->c);
         } else {
             ecs_vec_append_t(NULL, &vm->pending_marks, int32_t)[0] = op->c;
@@ -132390,6 +132443,16 @@ static int flecs_script_dep_node_impl(
         if (result) {
             return -1;
         }
+
+        n->is_static = n->symbol == -1 && !n->kind && !n->name && !n->name_expr;
+        ecs_script_node_t **stmts = ecs_vec_first(&n->scope->stmts);
+        for (int32_t i = 0; i < ecs_vec_count(&n->scope->stmts); i ++) {
+            n->is_static &= !stmts[i]->skip && (stmts[i]->kind == EcsAstEntity
+                ? ((ecs_script_entity_t*)stmts[i])->is_static
+                : (stmts[i]->kind == EcsAstComponent ||
+                    stmts[i]->kind == EcsAstTag) &&
+                    !((ecs_script_tag_t*)stmts[i])->id.dynamic);
+        }
         break;
     }
     case EcsAstPairScope: {
@@ -132600,17 +132663,16 @@ static int flecs_script_dep_node(
     flecs_script_dep_ctx_t *ctx,
     ecs_script_node_t *node)
 {
-    int32_t scope_first = ctx->slots.scope_count, for_first = ctx->slots.for_count;
+    int32_t scope_first = ctx->slots.scope_count;
     if (flecs_script_dep_node_impl(ctx, node)) {
         return -1;
     }
 
     node->region = 0;
     ecs_script_region_t region = {
-        scope_first, ctx->slots.scope_count - scope_first,
-        for_first, ctx->slots.for_count - for_first
+        scope_first, ctx->slots.scope_count - scope_first
     };
-    if (!region.scope_count && !region.for_count) {
+    if (!region.scope_count) {
         return 0;
     }
 
@@ -134423,7 +134485,7 @@ int32_t flecs_script_state_next(
         ecs_script_for_slot_t *for_slots = ecs_vec_first(&state->for_slots);
         int32_t i, for_count = ecs_vec_count(&state->for_slots);
         for (i = 0; i < for_count; i ++) {
-            for_slots[i].skipped_visit = 0;
+            for_slots[i].visit = 0;
         }
 
         state->visit = 0;
@@ -134441,22 +134503,11 @@ void flecs_script_state_mark(
     const ecs_script_region_t *region,
     int32_t visit)
 {
-    int32_t scope_count = ecs_vec_count(&state->scope_slots);
     int32_t *scopes = ecs_vec_first(&state->scope_slots);
-    for (int32_t i = 0; i < region->scope_count; i ++) {
-        int32_t slot = region->scope_first + i;
-        if (slot >= 0 && slot < scope_count) {
-            scopes[slot] = visit;
-        }
-    }
-
-    int32_t for_count = ecs_vec_count(&state->for_slots);
-    for (int32_t i = 0; i < region->for_count; i ++) {
-        int32_t slot = region->for_first + i;
-        if (slot >= 0 && slot < for_count) {
-            ecs_vec_get_t(&state->for_slots, ecs_script_for_slot_t,
-                slot)->skipped_visit = visit;
-        }
+    int32_t end = ECS_MIN(region->scope_first + region->scope_count,
+        ecs_vec_count(&state->scope_slots));
+    for (int32_t i = region->scope_first; i < end; i ++) {
+        scopes[i] = visit;
     }
 }
 
@@ -134475,7 +134526,7 @@ void flecs_script_for_slot_purge(
     ecs_script_for_slot_t *slot,
     int32_t visit)
 {
-    if (slot->skipped_visit == visit) {
+    if (visit != -1 && slot->visit != visit) {
         return;
     }
 
@@ -134526,13 +134577,14 @@ uint64_t flecs_script_for_key(
 uint64_t flecs_script_for_slot_key(
     const ecs_script_for_slot_t *slot,
     const ecs_script_for_slot_t *row,
+    ecs_entity_t parent,
     uint64_t key)
 {
     for (; row && slot != row; slot = slot->outer) {
         key = flecs_script_for_key(slot->iter, key);
     }
 
-    return row ? key : flecs_script_for_key(slot->key, key);
+    return flecs_script_for_key(row ? parent : slot->key, key);
 }
 
 ecs_entity_t flecs_script_for_slot_find(
@@ -134880,8 +134932,7 @@ static bool flecs_script_template_base_in_use(
 }
 
 typedef struct ecs_script_template_claims_t {
-    ecs_map_t entities;
-    ecs_map_t components;
+    ecs_map_t keys;
     ecs_vec_t states;
 } ecs_script_template_claims_t;
 
@@ -134894,7 +134945,8 @@ static void flecs_script_template_claims_add(
     int32_t i, count = ecs_vec_count(&state->symbol_slots);
     for (i = 0; i < count; i ++) {
         if (syms[i].entity) {
-            ecs_map_ensure(&claims->entities, syms[i].entity);
+            ecs_map_ensure(&claims->keys,
+                flecs_script_component_key(syms[i].entity, 0));
         }
     }
 
@@ -134902,46 +134954,28 @@ static void flecs_script_template_claims_add(
         &state->component_slots);
     count = ecs_vec_count(&state->component_slots);
     for (i = 0; i < count; i ++) {
-        if (!comps[i].component) {
-            continue;
+        if (comps[i].component) {
+            ecs_map_ensure(&claims->keys, flecs_script_component_key(
+                flecs_script_state_component_src(world, state, &comps[i]),
+                comps[i].component));
         }
-
-        ecs_entity_t src = flecs_script_state_component_src(
-            world, state, &comps[i]);
-        if (!src) {
-            continue;
-        }
-
-        ecs_vec_t *ids = ecs_map_ensure_alloc_t(
-            &claims->components, ecs_vec_t, src);
-        ecs_vec_init_if_t(ids, ecs_id_t);
-        ecs_vec_append_t(NULL, ids, ecs_id_t)[0] = comps[i].component;
     }
 
     ecs_vec_append_t(NULL, &claims->states,
         const ecs_script_state_t*)[0] = state;
 }
 
-static void flecs_script_template_claims_fini(
-    ecs_script_template_claims_t *claims)
-{
-    ecs_map_iter_t it = ecs_map_iter(&claims->components);
-    while (ecs_map_next(&it)) {
-        ecs_vec_t *ids = ecs_map_ptr(&it);
-        ecs_vec_fini_t(NULL, ids, ecs_id_t);
-        ecs_os_free(ids);
-    }
-
-    ecs_map_fini(&claims->components);
-    ecs_map_fini(&claims->entities);
-    ecs_vec_fini_t(NULL, &claims->states, const ecs_script_state_t*);
-}
-
-static bool flecs_script_template_claims_for(
+static bool flecs_script_template_claims(
     const ecs_script_template_claims_t *claims,
     ecs_entity_t entity,
     ecs_id_t component)
 {
+    if (ecs_map_get(
+        &claims->keys, flecs_script_component_key(entity, component)))
+    {
+        return true;
+    }
+
     const ecs_script_state_t **states = ecs_vec_first(&claims->states);
     int32_t s, state_count = ecs_vec_count(&claims->states);
     for (s = 0; s < state_count; s ++) {
@@ -134974,37 +135008,6 @@ static bool flecs_script_template_claims_for(
     return false;
 }
 
-static bool flecs_script_template_claims_entity(
-    const ecs_script_template_claims_t *claims,
-    ecs_entity_t entity)
-{
-    if (ecs_map_get(&claims->entities, entity)) {
-        return true;
-    }
-
-    return flecs_script_template_claims_for(claims, entity, 0);
-}
-
-static bool flecs_script_template_claims_component(
-    const ecs_script_template_claims_t *claims,
-    ecs_entity_t src,
-    ecs_id_t component)
-{
-    ecs_vec_t *ids = ecs_map_get_deref(
-        &claims->components, ecs_vec_t, src);
-    if (ids) {
-        const ecs_id_t *array = ecs_vec_first(ids);
-        int32_t i, count = ecs_vec_count(ids);
-        for (i = 0; i < count; i ++) {
-            if (array[i] == component) {
-                return true;
-            }
-        }
-    }
-
-    return flecs_script_template_claims_for(claims, src, component);
-}
-
 static void flecs_script_template_for_slot_release(
     ecs_world_t *stage,
     ecs_script_for_slot_t *slot,
@@ -135013,7 +135016,7 @@ static void flecs_script_template_for_slot_release(
     ecs_map_iter_t it = ecs_map_iter(&slot->entries);
     while (ecs_map_next(&it)) {
         ecs_entity_t entity = ecs_map_key(&it);
-        if (!flecs_script_template_claims_entity(claims, entity)) {
+        if (!flecs_script_template_claims(claims, entity, 0)) {
             continue;
         }
 
@@ -135022,7 +135025,7 @@ static void flecs_script_template_for_slot_release(
             &entry->components);
         int32_t c, count = ecs_vec_count(&entry->components);
         for (c = 0; c < count; c ++) {
-            if (!flecs_script_template_claims_component(
+            if (!flecs_script_template_claims(
                 claims, entity, comps[c].component))
             {
                 ecs_remove_id(stage, entity, comps[c].component);
@@ -135047,8 +135050,7 @@ static void flecs_script_template_root_release_shared(
     ecs_table_t *table = ecs_get_table(world, instance);
     ecs_entity_t other;
     int32_t col = -1;
-    bool has_claims = false;
-    ecs_script_template_claims_t claims;
+    ecs_script_template_claims_t claims = {0};
 
     while (flecs_script_template_root_next(world, table, &col, &other)) {
         if (!other) {
@@ -135067,17 +135069,12 @@ static void flecs_script_template_root_release_shared(
             continue;
         }
 
-        if (!has_claims) {
-            ecs_map_init(&claims.entities, NULL);
-            ecs_map_init(&claims.components, NULL);
-            ecs_vec_init_t(NULL, &claims.states, const ecs_script_state_t*, 0);
-            has_claims = true;
-        }
-
+        ecs_map_init_if(&claims.keys, NULL);
+        ecs_vec_init_if_t(&claims.states, const ecs_script_state_t*);
         flecs_script_template_claims_add(world, &claims, &sib->state);
     }
 
-    if (!has_claims) {
+    if (!ecs_map_is_init(&claims.keys)) {
         return;
     }
 
@@ -135085,7 +135082,7 @@ static void flecs_script_template_root_release_shared(
     int32_t i, count = ecs_vec_count(&root->state.symbol_slots);
     for (i = 0; i < count; i ++) {
         if (syms[i].entity &&
-            flecs_script_template_claims_entity(&claims, syms[i].entity))
+            flecs_script_template_claims(&claims, syms[i].entity, 0))
         {
             syms[i].scope_slot = -1;
         }
@@ -135101,7 +135098,7 @@ static void flecs_script_template_root_release_shared(
 
         ecs_entity_t src = flecs_script_state_component_src(
             world, &root->state, &comps[i]);
-        if (src && flecs_script_template_claims_component(
+        if (src && flecs_script_template_claims(
             &claims, src, comps[i].component))
         {
             comps[i].scope_slot = -1;
@@ -135114,7 +135111,8 @@ static void flecs_script_template_root_release_shared(
         flecs_script_template_for_slot_release(stage, &for_slots[i], &claims);
     }
 
-    flecs_script_template_claims_fini(&claims);
+    ecs_map_fini(&claims.keys);
+    ecs_vec_fini_t(NULL, &claims.states, const ecs_script_state_t*);
 }
 
 static void flecs_script_template_root_clear(
