@@ -2552,7 +2552,8 @@
                 "not_toggle_cascade_table_delete",
                 "not_toggle_cascade_table_create",
                 "not_toggle_pair_var_used_as_src",
-                "this_toggle_inheritable"
+                "this_toggle_inheritable",
+                "this_written_or_first_owned_after_second_inherited"
             ]
         }, {
             "id": "Sparse",
