@@ -4899,8 +4899,6 @@ void Rest_delete_dont_fragment_wildcard_pair_from_builtin_entity(void) {
 }
 
 void Rest_delete_component_from_builtin_entity(void) {
-    test_quarantine("9 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
