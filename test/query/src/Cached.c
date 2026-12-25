@@ -9119,8 +9119,6 @@ void Cached_not_only_match_new_table(void) {
 }
 
 void Cached_not_only_unmatch_deleted_table(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Tog);
