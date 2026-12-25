@@ -3085,6 +3085,13 @@ void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void
 void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair(void);
 void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(void);
 void NonFragmentingChildOf_this_up_optional_first_parent_wo_component(void);
+void NonFragmentingChildOf_this_written_children_w_other_parent_between(void);
+void NonFragmentingChildOf_this_written_childof_wildcard_w_other_parent_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_tag_other_parent_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_tag_child_wo_tag_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_toggle_disabled_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_optional_dont_fragment(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment(void);
 
 // Testsuite 'OrderBy'
 void OrderBy_sort_by_component(void);
@@ -15383,6 +15390,34 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "this_up_optional_first_parent_wo_component",
         NonFragmentingChildOf_this_up_optional_first_parent_wo_component
+    },
+    {
+        "this_written_children_w_other_parent_between",
+        NonFragmentingChildOf_this_written_children_w_other_parent_between
+    },
+    {
+        "this_written_childof_wildcard_w_other_parent_between",
+        NonFragmentingChildOf_this_written_childof_wildcard_w_other_parent_between
+    },
+    {
+        "this_src_childof_parent_w_tag_other_parent_between",
+        NonFragmentingChildOf_this_src_childof_parent_w_tag_other_parent_between
+    },
+    {
+        "this_src_childof_parent_w_tag_child_wo_tag_between",
+        NonFragmentingChildOf_this_src_childof_parent_w_tag_child_wo_tag_between
+    },
+    {
+        "this_src_childof_parent_w_toggle_disabled_between",
+        NonFragmentingChildOf_this_src_childof_parent_w_toggle_disabled_between
+    },
+    {
+        "this_src_childof_parent_w_optional_dont_fragment",
+        NonFragmentingChildOf_this_src_childof_parent_w_optional_dont_fragment
+    },
+    {
+        "this_src_childof_parent_w_or_dont_fragment",
+        NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment
     }
 };
 
@@ -16234,7 +16269,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        385,
+        392,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

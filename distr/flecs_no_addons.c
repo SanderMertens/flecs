@@ -26439,6 +26439,17 @@ static int flecs_query_finalize_terms(
                 continue;
             }
 
+            bool conditional = term->oper == EcsOptional ||
+                (term->flags_ & (EcsTermIsOr|EcsTermIsScope));
+            bool per_entity = conditional
+                ? (term->flags_ & (EcsTermIsCacheable|EcsTermIsToggle)) !=
+                    EcsTermIsCacheable
+                : term->oper != EcsNot && (term->flags_ &
+                    (EcsTermDontFragment|EcsTermMatchDontFragment));
+            if (per_entity && ecs_term_match_this(term)) {
+                q->flags |= EcsQueryMatchSingleChildren;
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;

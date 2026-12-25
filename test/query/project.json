@@ -3175,7 +3175,14 @@
                 "this_written_childof_wildcard_after_childof_pair",
                 "this_written_childof_wildcard_after_delete_childof_pair",
                 "this_childof_wildcard_3_parents_2nd_w_disabled_child",
-                "this_up_optional_first_parent_wo_component"
+                "this_up_optional_first_parent_wo_component",
+                "this_written_children_w_other_parent_between",
+                "this_written_childof_wildcard_w_other_parent_between",
+                "this_src_childof_parent_w_tag_other_parent_between",
+                "this_src_childof_parent_w_tag_child_wo_tag_between",
+                "this_src_childof_parent_w_toggle_disabled_between",
+                "this_src_childof_parent_w_optional_dont_fragment",
+                "this_src_childof_parent_w_or_dont_fragment"
             ]
         }, {
             "id": "OrderBy",
