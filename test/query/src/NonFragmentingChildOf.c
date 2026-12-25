@@ -25643,3 +25643,45 @@ void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pa
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t p3 = ecs_new(world);
+
+    ecs_entity_t c1 = ecs_new_w_parent(world, p1, NULL);
+    ecs_entity_t c2 = ecs_new_w_parent(world, p2, NULL);
+    ecs_entity_t c2_disabled = ecs_new_w_parent(world, p2, NULL);
+    ecs_entity_t c3 = ecs_new_w_parent(world, p3, NULL);
+    ecs_enable(world, c2_disabled, false);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_childof(EcsWildcard) }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t c1_count = 0, c2_count = 0, c3_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            test_assert(it.entities[i] != EcsWildcard);
+            test_assert(it.entities[i] != c2_disabled);
+            c1_count += it.entities[i] == c1;
+            c2_count += it.entities[i] == c2;
+            c3_count += it.entities[i] == c3;
+        }
+    }
+
+    test_int(1, c1_count);
+    test_int(1, c2_count);
+    test_int(1, c3_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

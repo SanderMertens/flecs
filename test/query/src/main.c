@@ -3077,6 +3077,7 @@ void NonFragmentingChildOf_this_written_up_childof_wildcard(void);
 void NonFragmentingChildOf_this_self_up_childof_wildcard(void);
 void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void);
 void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair(void);
+void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(void);
 
 // Testsuite 'OrderBy'
 void OrderBy_sort_by_component(void);
@@ -15342,6 +15343,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "this_written_childof_wildcard_after_delete_childof_pair",
         NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair
+    },
+    {
+        "this_childof_wildcard_3_parents_2nd_w_disabled_child",
+        NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child
     }
 };
 
@@ -16189,7 +16194,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        381,
+        382,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params
