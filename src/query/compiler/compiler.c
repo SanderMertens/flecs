@@ -1226,7 +1226,9 @@ int flecs_query_compile(
     int32_t start_term = 0;
     for (; start_term < term_count; start_term ++) {
         if (terms[start_term].oper != EcsOptional &&
-            !flecs_query_term_is_postponable_not(&terms[start_term]))
+            !flecs_query_term_is_postponable_not(&terms[start_term]) &&
+            (!ecs_term_match_0(&terms[start_term]) ||
+                (terms[start_term].flags_ & EcsTermIsScope)))
         {
             break;
         }

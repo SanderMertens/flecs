@@ -72,90 +72,56 @@ void flecs_query_iter_constrain(
     ecs_query_cache_t *cache = query->cache;
 #endif
 
+    ecs_flags32_t trivial = EcsIterTrivialSearch;
     if (it_written) {
         /* When we're testing against an entity or table, set the $this
          * variable in advance since it won't change later on. This
          * initializes it.count, it.entities and it.table. */
         flecs_query_set_iter_this(it, &ctx);
+        trivial = EcsIterTrivialTest;
+    }
 
-        if (!query->cache) {
-            if ((flags & (trivial_flags)) == trivial_flags) {
-                if (!(flags & EcsQueryMatchWildcards)) {
-                    it->flags |= EcsIterTrivialTest;
-                    flecs_query_trivial_set_ids(&ctx);
+    if (!query->cache) {
+        if ((flags & (trivial_flags)) == trivial_flags) {
+            if (!(flags & EcsQueryMatchWildcards)) {
+                it->flags |= trivial;
+                if (!it_written) {
+                    it->flags |= EcsIterTrivialChangeDetection;
                 }
-            } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-                == (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-            {
-                it->flags |= EcsIterTrivialChangeDetection;
-            }
-#ifdef FLECS_CACHED_QUERIES
-        } else if (flags & EcsQueryIsCacheable) {
-            if (!query->ops) {
-                if (!cache->order_by_callback &&
-                    (cache->query->flags & EcsQueryTrivialCache &&
-                    !(query->pub.flags & EcsQueryHasChangeDetection)))
-                {
-                    it->flags |= EcsIterTrivialTest|EcsIterTrivialCached|
-                        EcsIterTrivialChangeDetection;
-                    it->ids = cache->query->ids;
-                    it->sources = cache->sources;
-                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
-                } else {
-                    it->flags |= EcsIterTrivialTest|EcsIterCached;
-                }
-            }
-        } else if (query->tree_cache_op != -1) {
-            int32_t i, op_count = query->op_count;
-            for (i = query->tree_cache_op + 1; i < op_count; i ++) {
-                ctx.written[i] |= 1ull;
-            }
-
-            it->flags |= EcsIterTreeCached;
-#endif
-        }
-    } else {
-        if (!query->cache) {
-            if ((flags & (trivial_flags)) == trivial_flags) {
-                if (!(flags & EcsQueryMatchWildcards)) {
-                    it->flags |= EcsIterTrivialSearch|
-                        EcsIterTrivialChangeDetection;
-                    flecs_query_trivial_set_ids(&ctx);
-                }
-            } else if (flags & EcsQueryTrivialSparse) {
-                it->flags |= EcsIterTrivialSparse|
-                    EcsIterTrivialChangeDetection;
                 flecs_query_trivial_set_ids(&ctx);
-            } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-                == (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-            {
-                it->flags |= EcsIterTrivialChangeDetection;
             }
-#ifdef FLECS_CACHED_QUERIES
-        } else if (flags & EcsQueryIsCacheable) {
-            if (!query->ops) {
-                if (!cache->order_by_callback &&
-                    (cache->query->flags & EcsQueryTrivialCache &&
-                    !(query->pub.flags & EcsQueryHasChangeDetection)))
-                {
-                    it->flags |= EcsIterTrivialSearch|EcsIterTrivialCached|
-                        EcsIterTrivialChangeDetection;
-                    it->ids = cache->query->ids;
-                    it->sources = cache->sources;
-                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
-                } else {
-                    it->flags |= EcsIterTrivialSearch|EcsIterCached;
-                }
-            }
-        } else if (query->tree_cache_op != -1) {
-            int32_t i, op_count = query->op_count;
-            for (i = query->tree_cache_op + 1; i < op_count; i ++) {
-                ctx.written[i] |= 1ull;
-            }
-
-            it->flags |= EcsIterTreeCached;
-#endif
+        } else if (!it_written && (flags & EcsQueryTrivialSparse)) {
+            it->flags |= EcsIterTrivialSparse|EcsIterTrivialChangeDetection;
+            flecs_query_trivial_set_ids(&ctx);
+        } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
+            == (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
+        {
+            it->flags |= EcsIterTrivialChangeDetection;
         }
+#ifdef FLECS_CACHED_QUERIES
+    } else if (flags & EcsQueryIsCacheable) {
+        if (!query->ops) {
+            if (!cache->order_by_callback &&
+                (cache->query->flags & EcsQueryTrivialCache &&
+                !(query->pub.flags & EcsQueryHasChangeDetection)))
+            {
+                it->flags |= trivial|EcsIterTrivialCached|
+                    EcsIterTrivialChangeDetection;
+                it->ids = cache->query->ids;
+                it->sources = cache->sources;
+                it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
+            } else {
+                it->flags |= trivial|EcsIterCached;
+            }
+        }
+    } else if (query->tree_cache_op != -1) {
+        int32_t i, op_count = query->op_count;
+        for (i = query->tree_cache_op + 1; i < op_count; i ++) {
+            ctx.written[i] |= 1ull;
+        }
+
+        it->flags |= EcsIterTreeCached;
+#endif
     }
 }
 

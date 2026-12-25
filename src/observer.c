@@ -1172,7 +1172,9 @@ static int flecs_multi_observer_init(
         child_desc.term_index_ = flecs_ito(int8_t, i);
 
         /* Don't create observers for non-$this terms */
-        if (!ecs_term_match_this(term) && term->src.id & EcsIsVariable) {
+        if (!ecs_term_match_this(term) && ((term->src.id & EcsIsVariable) ||
+            (only_table_events && ecs_term_match_0(term))))
+        {
             continue;
         }
 
@@ -1419,6 +1421,13 @@ ecs_observer_t* flecs_observer_init(
         terms = query->terms;
         term_count = query->term_count;
         query_flags = query->flags;
+        if ((query_flags & EcsQueryTrivialCache) && query->bloom_filter) {
+            while (!(terms->flags_ & EcsTermIsTrivial)) {
+                terms ++;
+            }
+
+            term_count = 1;
+        }
     }
 
     ecs_check(term_count > 0, ECS_INVALID_PARAMETER,

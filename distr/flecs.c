@@ -16694,7 +16694,9 @@ static int flecs_multi_observer_init(
         child_desc.term_index_ = flecs_ito(int8_t, i);
 
         /* Don't create observers for non-$this terms */
-        if (!ecs_term_match_this(term) && term->src.id & EcsIsVariable) {
+        if (!ecs_term_match_this(term) && ((term->src.id & EcsIsVariable) ||
+            (only_table_events && ecs_term_match_0(term))))
+        {
             continue;
         }
 
@@ -16941,6 +16943,13 @@ ecs_observer_t* flecs_observer_init(
         terms = query->terms;
         term_count = query->term_count;
         query_flags = query->flags;
+        if ((query_flags & EcsQueryTrivialCache) && query->bloom_filter) {
+            while (!(terms->flags_ & EcsTermIsTrivial)) {
+                terms ++;
+            }
+
+            term_count = 1;
+        }
     }
 
     ecs_check(term_count > 0, ECS_INVALID_PARAMETER,
@@ -38726,7 +38735,7 @@ static int flecs_query_finalize_terms(
 {
     int8_t i, term_count = q->term_count, field_count = 0;
     ecs_term_t *terms = q->terms;
-    int32_t scope_nesting = 0, cacheable_terms = 0;
+    int32_t scope_nesting = 0, cacheable_terms = 0, no_source_terms = 0;
     bool cond_set = false;
 
     ecs_query_validator_ctx_t ctx = {0};
@@ -38936,22 +38945,19 @@ static int flecs_query_finalize_terms(
         }
 #endif
 
-        /* If this is a static field, we need to assume that we might have
-         * to do change detection. */
-        if (term->src.id & EcsIsEntity) {
-            if (term->id < FLECS_HI_COMPONENT_ID) {
-                world->non_trivial_set[term->id] = true;
-            }
-        }
-
         if (ecs_term_match_this(term)) {
             ECS_BIT_SET(q->flags, EcsQueryMatchThis);
         } else {
             ECS_BIT_CLEAR(q->flags, EcsQueryMatchOnlyThis);
         }
 
+        /* If this is a static field, we need to assume that we might have
+         * to do change detection. */
         if (ECS_TERM_REF_ID(&term->src) && (term->src.id & EcsIsEntity)) {
             ECS_TERMSET_SET(q->fixed_fields, 1llu << term->field_index);
+            if (term->id < FLECS_HI_COMPONENT_ID) {
+                world->non_trivial_set[term->id] = true;
+            }
         }
 
 #ifdef FLECS_QUERY_PLANS
@@ -39113,6 +39119,13 @@ static int flecs_query_finalize_terms(
                 }
             }
 
+            if (ecs_term_match_0(term) &&
+                !(term->flags_ & (EcsTermIsOr|EcsTermIsScope)))
+            {
+                no_source_terms ++;
+                continue;
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;
@@ -39140,10 +39153,11 @@ static int flecs_query_finalize_terms(
 
     ECS_BIT_COND(q->flags, EcsQueryHasCondSet, cond_set);
 
-    if ((q->flags & EcsQueryMatchOnlyThis) && !(q->flags &
+    if (!(q->flags &
         (EcsQueryHasPred|EcsQueryMatchDisabled|EcsQueryMatchPrefab)))
     {
-        ECS_BIT_COND(q->flags, EcsQueryMatchOnlySelf, match_only_self);
+        ECS_BIT_COND(q->flags, EcsQueryMatchOnlySelf, match_only_self &&
+            (q->flags & EcsQueryMatchOnlyThis));
         if (is_trivial) {
             q->flags |= EcsQueryIsTrivial;
         }
@@ -39152,6 +39166,9 @@ static int flecs_query_finalize_terms(
     /* Set cacheable flags */
     ECS_BIT_COND(q->flags, EcsQueryHasCacheable, 
         cacheable_terms != 0);
+    if (q->bloom_filter) {
+        cacheable_terms += no_source_terms;
+    }
 
     /* Exclude queries with order_by from setting the IsCacheable flag. This 
      * allows the routine that evaluates entirely cached queries to use more
@@ -39259,6 +39276,7 @@ bool flecs_query_finalize_simple(
     }
 
     int8_t i, term_count;
+    ecs_termset_t no_source_fields = 0;
     for (i = 0; i < FLECS_TERM_COUNT_MAX; i ++) {
         const ecs_term_t *term = &desc->terms[i];
         if (!ecs_term_is_initialized(&desc->terms[i])) {
@@ -39304,8 +39322,11 @@ bool flecs_query_finalize_simple(
         }
 #endif
 
-        if (term->src.id != 0 && term->src.id != EcsSelf &&
-            term->src.id != (EcsThis|EcsSelf|EcsIsVariable))
+        if (term->src.id == EcsIsEntity && (desc->flags & EcsQueryNested)) {
+            no_source_fields |= (ecs_termset_t)(1llu << i);
+        } else if (term->inout || (term->src.id != 0 &&
+            term->src.id != EcsSelf &&
+            term->src.id != (EcsThis|EcsSelf|EcsIsVariable)))
         {
             return false;
         }
@@ -39316,7 +39337,7 @@ bool flecs_query_finalize_simple(
             return false;
         }
 
-        if (term->second.id || term->trav || term->inout || term->oper) {
+        if (term->second.id || term->trav || term->oper) {
             return false;
         }
 
@@ -39325,11 +39346,13 @@ bool flecs_query_finalize_simple(
         }
     }
 
-    if (!i) {
-        return false; /* No terms */
+    term_count = i;
+    q->static_id_fields = (ecs_termset_t)((1llu << i) - 1);
+    q->set_fields = q->static_id_fields & (ecs_termset_t)~no_source_fields;
+    if (!q->set_fields) {
+        return false; /* No terms that can match */
     }
 
-    term_count = i;
     ecs_os_memcpy_n(q->terms, desc->terms, ecs_term_t, term_count);
 
     /* Simple query that only queries for component ids */
@@ -39357,7 +39380,6 @@ bool flecs_query_finalize_simple(
 
         term->field_index = i;
         term->first.id = first | EcsIsEntity | EcsSelf;
-        term->src.id = EcsThis | EcsIsVariable | EcsSelf;
 
         q->ids[i] = id;
 
@@ -39381,6 +39403,16 @@ bool flecs_query_finalize_simple(
         }
 
         bool cacheable = true, trivial = true;
+
+        if (term->src.id == EcsIsEntity) {
+            q->sizes[i] = type_info ? type_info->size : 0;
+            has_only_this = false;
+            cacheable_count ++;
+            trivial_count ++;
+            continue;
+        }
+
+        term->src.id = EcsThis | EcsIsVariable | EcsSelf;
 
         if (type_info) {
             q->sizes[i] = type_info->size;
@@ -39495,20 +39527,14 @@ bool flecs_query_finalize_simple(
     /* Initialize static data */
     q->term_count = term_count;
     q->field_count = term_count;
-    q->set_fields = (ecs_termset_t)((1llu << i) - 1);
-    q->static_id_fields = (ecs_termset_t)((1llu << i) - 1);
 
     if (has_this) {
         q->flags |= EcsQueryHasTableThisVar|EcsQueryMatchThis;
     }
 
-    if (has_only_this) {
-        q->flags |= EcsQueryMatchOnlyThis;
-    }
-
-    if (cacheable_count) {
-        q->flags |= EcsQueryHasCacheable;
-    }
+    ECS_BIT_COND(q->flags, EcsQueryMatchOnlyThis, has_only_this);
+    ECS_BIT_COND(q->flags, EcsQueryMatchOnlySelf, has_only_this && !up_count);
+    ECS_BIT_COND(q->flags, EcsQueryHasCacheable, cacheable_count != 0);
 
     if (cacheable_count == term_count) {
         if ((trivial_count + inherited_count) == term_count) {
@@ -39518,10 +39544,6 @@ bool flecs_query_finalize_simple(
         if (trivial_count == term_count) {
             q->flags |= EcsQueryIsTrivial;
         }
-    }
-
-    if (!up_count) {
-        q->flags |= EcsQueryMatchOnlySelf;
     }
 
     flecs_query_set_self_trivial(q);
@@ -81016,7 +81038,31 @@ static void flecs_query_cache_match_tables(
     ecs_world_t *world,
     ecs_query_cache_t *cache)
 {
-    ecs_iter_t it = ecs_query_iter(world, cache->query);
+    const ecs_query_t *q = cache->query;
+    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        const ecs_term_t *term = q->terms;
+        while (!(term->flags_ & EcsTermIsTrivial)) {
+            term ++;
+        }
+
+        ecs_os_linc(&world->info.queries_ran_total);
+        ecs_component_record_t *cr = flecs_components_get(world, term->id);
+        ecs_table_cache_iter_t it;
+        if (cr && flecs_table_cache_queryable_iter(
+            &cr->cache, &it, EcsTableEmpty|EcsTableNotEmpty))
+        {
+            const ecs_table_cache_elem_t *elem;
+            while ((elem = flecs_table_cache_next(&it))) {
+                if (flecs_table_bloom_filter_test(elem->table, q->bloom_filter)) {
+                    flecs_query_cache_match_trivial(cache, elem->table);
+                }
+            }
+        }
+
+        return;
+    }
+
+    ecs_iter_t it = ecs_query_iter(world, q);
     ECS_BIT_SET(it.flags, EcsIterNoData);
 
     if (!ecs_query_next(&it)) {
@@ -81049,6 +81095,7 @@ static bool flecs_query_cache_match_table(
     }
 
     if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        ecs_os_linc(&world->info.queries_ran_total);
         return flecs_query_cache_match_trivial(cache, table);
     }
 
@@ -81490,30 +81537,22 @@ ecs_query_cache_t* flecs_query_cache_init(
     impl->cache = result;
 
     /* Set flag for trivial caches which allows for faster iteration */
-    if (impl->pub.flags & EcsQueryIsCacheable) {
-        /* Trivial caches may only contain And/Not/Optional operators. */
-        int32_t t, count = q->term_count;
-        for (t = 0; t < count; t ++) {
-            if (q->terms[t].oper != EcsAnd && q->terms[t].oper != EcsNot && q->terms[t].oper != EcsOptional) {
-                break;
-            }
-        }
+    bool trivial = (impl->pub.flags & EcsQueryIsCacheable) &&
+        !(q->flags & (EcsQueryMatchWildcards|EcsQueryHasComponentInheritance|
+            EcsQueryCacheWithFilter|EcsQueryHasPred|EcsQueryMatchDisabled|
+            EcsQueryMatchPrefab)) &&
+        !const_desc->order_by && !const_desc->order_by_callback &&
+        !const_desc->group_by && !const_desc->group_by_callback &&
+        !(const_desc->flags & EcsQueryDetectChanges);
 
-        if ((t == count) && (q->flags & EcsQueryMatchOnlySelf) &&
-           !(q->flags & EcsQueryMatchWildcards) &&
-           !(q->flags & EcsQueryHasComponentInheritance) &&
-           !(q->flags & EcsQueryCacheWithFilter))
-        {
-            if (!const_desc->order_by && !const_desc->group_by && 
-                !const_desc->order_by_callback && 
-                !const_desc->group_by_callback &&
-                !(const_desc->flags & EcsQueryDetectChanges))
-            {
-                
-                q->flags |= EcsQueryTrivialCache;
-            }
-        }
+    /* Trivial caches may only contain And/Not/Optional operators. */
+    for (int t = 0; t < q->term_count; t ++) {
+        int16_t oper = q->terms[t].oper;
+        trivial &= !(q->terms[t].src.id & EcsUp) &&
+            (oper == EcsAnd || oper == EcsNot || oper == EcsOptional);
     }
+
+    ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
 
     if (const_desc->flags & EcsQueryDetectChanges) {
         for (int i = 0; i < q->term_count; i ++) {
@@ -83312,8 +83351,12 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     flecs_query_validate_final_fields(q);
 #endif
 
-    ecs_os_linc(&q->world->info.queries_ran_total);
     for (i = 0; i < count; i ++) {
+        if (!(q->terms[i].flags_ & EcsTermIsTrivial)) {
+            columns[i] = -1;
+            continue;
+        }
+
         ecs_component_record_t *cr = flecs_components_get(
             q->world, q->terms[i].id);
         tr = cr ? flecs_component_get_table(cr, table) : NULL;
@@ -85012,7 +85055,9 @@ int flecs_query_compile(
     int32_t start_term = 0;
     for (; start_term < term_count; start_term ++) {
         if (terms[start_term].oper != EcsOptional &&
-            !flecs_query_term_is_postponable_not(&terms[start_term]))
+            !flecs_query_term_is_postponable_not(&terms[start_term]) &&
+            (!ecs_term_match_0(&terms[start_term]) ||
+                (terms[start_term].flags_ & EcsTermIsScope)))
         {
             break;
         }
@@ -88645,90 +88690,56 @@ void flecs_query_iter_constrain(
     ecs_query_cache_t *cache = query->cache;
 #endif
 
+    ecs_flags32_t trivial = EcsIterTrivialSearch;
     if (it_written) {
         /* When we're testing against an entity or table, set the $this
          * variable in advance since it won't change later on. This
          * initializes it.count, it.entities and it.table. */
         flecs_query_set_iter_this(it, &ctx);
+        trivial = EcsIterTrivialTest;
+    }
 
-        if (!query->cache) {
-            if ((flags & (trivial_flags)) == trivial_flags) {
-                if (!(flags & EcsQueryMatchWildcards)) {
-                    it->flags |= EcsIterTrivialTest;
-                    flecs_query_trivial_set_ids(&ctx);
+    if (!query->cache) {
+        if ((flags & (trivial_flags)) == trivial_flags) {
+            if (!(flags & EcsQueryMatchWildcards)) {
+                it->flags |= trivial;
+                if (!it_written) {
+                    it->flags |= EcsIterTrivialChangeDetection;
                 }
-            } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-                == (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-            {
-                it->flags |= EcsIterTrivialChangeDetection;
-            }
-#ifdef FLECS_CACHED_QUERIES
-        } else if (flags & EcsQueryIsCacheable) {
-            if (!query->ops) {
-                if (!cache->order_by_callback &&
-                    (cache->query->flags & EcsQueryTrivialCache &&
-                    !(query->pub.flags & EcsQueryHasChangeDetection)))
-                {
-                    it->flags |= EcsIterTrivialTest|EcsIterTrivialCached|
-                        EcsIterTrivialChangeDetection;
-                    it->ids = cache->query->ids;
-                    it->sources = cache->sources;
-                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
-                } else {
-                    it->flags |= EcsIterTrivialTest|EcsIterCached;
-                }
-            }
-        } else if (query->tree_cache_op != -1) {
-            int32_t i, op_count = query->op_count;
-            for (i = query->tree_cache_op + 1; i < op_count; i ++) {
-                ctx.written[i] |= 1ull;
-            }
-
-            it->flags |= EcsIterTreeCached;
-#endif
-        }
-    } else {
-        if (!query->cache) {
-            if ((flags & (trivial_flags)) == trivial_flags) {
-                if (!(flags & EcsQueryMatchWildcards)) {
-                    it->flags |= EcsIterTrivialSearch|
-                        EcsIterTrivialChangeDetection;
-                    flecs_query_trivial_set_ids(&ctx);
-                }
-            } else if (flags & EcsQueryTrivialSparse) {
-                it->flags |= EcsIterTrivialSparse|
-                    EcsIterTrivialChangeDetection;
                 flecs_query_trivial_set_ids(&ctx);
-            } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-                == (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
-            {
-                it->flags |= EcsIterTrivialChangeDetection;
             }
-#ifdef FLECS_CACHED_QUERIES
-        } else if (flags & EcsQueryIsCacheable) {
-            if (!query->ops) {
-                if (!cache->order_by_callback &&
-                    (cache->query->flags & EcsQueryTrivialCache &&
-                    !(query->pub.flags & EcsQueryHasChangeDetection)))
-                {
-                    it->flags |= EcsIterTrivialSearch|EcsIterTrivialCached|
-                        EcsIterTrivialChangeDetection;
-                    it->ids = cache->query->ids;
-                    it->sources = cache->sources;
-                    it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
-                } else {
-                    it->flags |= EcsIterTrivialSearch|EcsIterCached;
-                }
-            }
-        } else if (query->tree_cache_op != -1) {
-            int32_t i, op_count = query->op_count;
-            for (i = query->tree_cache_op + 1; i < op_count; i ++) {
-                ctx.written[i] |= 1ull;
-            }
-
-            it->flags |= EcsIterTreeCached;
-#endif
+        } else if (!it_written && (flags & EcsQueryTrivialSparse)) {
+            it->flags |= EcsIterTrivialSparse|EcsIterTrivialChangeDetection;
+            flecs_query_trivial_set_ids(&ctx);
+        } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
+            == (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
+        {
+            it->flags |= EcsIterTrivialChangeDetection;
         }
+#ifdef FLECS_CACHED_QUERIES
+    } else if (flags & EcsQueryIsCacheable) {
+        if (!query->ops) {
+            if (!cache->order_by_callback &&
+                (cache->query->flags & EcsQueryTrivialCache &&
+                !(query->pub.flags & EcsQueryHasChangeDetection)))
+            {
+                it->flags |= trivial|EcsIterTrivialCached|
+                    EcsIterTrivialChangeDetection;
+                it->ids = cache->query->ids;
+                it->sources = cache->sources;
+                it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
+            } else {
+                it->flags |= trivial|EcsIterCached;
+            }
+        }
+    } else if (query->tree_cache_op != -1) {
+        int32_t i, op_count = query->op_count;
+        for (i = query->tree_cache_op + 1; i < op_count; i ++) {
+            ctx.written[i] |= 1ull;
+        }
+
+        it->flags |= EcsIterTreeCached;
+#endif
     }
 }
 
@@ -94241,15 +94252,7 @@ static bool flecs_query_trivial_search_init(
 {
     if (!redo) {
         /* Find first trivial term */
-        int32_t t = 0;
-        if (term_set) {
-            for (; t < query->term_count; t ++) {
-                if (term_set & (1llu << t)) {
-                    break;
-                }
-            }
-        }
-
+        int32_t t = term_set ? flecs_ctz64(term_set) : 0;
         ecs_assert(t != query->term_count, ECS_INTERNAL_ERROR, NULL);
         op_ctx->start_from = t;
 
@@ -94259,28 +94262,20 @@ static bool flecs_query_trivial_search_init(
             return false;
         }
 
+        ecs_flags32_t table_flags = EcsTableNotEmpty;
         if (query->flags & EcsQueryMatchEmptyTables) {
-            if (!flecs_table_cache_queryable_iter(&cr->cache, &op_ctx->it, 
-                EcsTableEmpty|EcsTableNotEmpty))
-            {
-                return false;
-            }
-        } else {
-            if (!flecs_table_cache_queryable_iter(&cr->cache, &op_ctx->it, 
-                EcsTableNotEmpty)) 
-            {
-                return false;
-            }
+            table_flags |= EcsTableEmpty;
+        }
+
+        if (!flecs_table_cache_queryable_iter(
+            &cr->cache, &op_ctx->it, table_flags))
+        {
+            return false;
         }
 
         /* Find next term to evaluate once */
-        for (t = t + 1; t < query->term_count; t ++) {
-            if (term_set & (1llu << t)) {
-                break;
-            }
-        }
-
-        op_ctx->first_to_eval = t;
+        ecs_flags64_t next = term_set & ~(1llu << t);
+        op_ctx->first_to_eval = next ? flecs_ctz64(next) : query->term_count;
 
         for (t = 0; t < query->term_count; t++) {
             if (term_set && !(term_set & (1llu << t))) {

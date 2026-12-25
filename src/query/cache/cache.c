@@ -196,7 +196,31 @@ static void flecs_query_cache_match_tables(
     ecs_world_t *world,
     ecs_query_cache_t *cache)
 {
-    ecs_iter_t it = ecs_query_iter(world, cache->query);
+    const ecs_query_t *q = cache->query;
+    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        const ecs_term_t *term = q->terms;
+        while (!(term->flags_ & EcsTermIsTrivial)) {
+            term ++;
+        }
+
+        ecs_os_linc(&world->info.queries_ran_total);
+        ecs_component_record_t *cr = flecs_components_get(world, term->id);
+        ecs_table_cache_iter_t it;
+        if (cr && flecs_table_cache_queryable_iter(
+            &cr->cache, &it, EcsTableEmpty|EcsTableNotEmpty))
+        {
+            const ecs_table_cache_elem_t *elem;
+            while ((elem = flecs_table_cache_next(&it))) {
+                if (flecs_table_bloom_filter_test(elem->table, q->bloom_filter)) {
+                    flecs_query_cache_match_trivial(cache, elem->table);
+                }
+            }
+        }
+
+        return;
+    }
+
+    ecs_iter_t it = ecs_query_iter(world, q);
     ECS_BIT_SET(it.flags, EcsIterNoData);
 
     if (!ecs_query_next(&it)) {
@@ -229,6 +253,7 @@ static bool flecs_query_cache_match_table(
     }
 
     if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        ecs_os_linc(&world->info.queries_ran_total);
         return flecs_query_cache_match_trivial(cache, table);
     }
 
@@ -670,30 +695,22 @@ ecs_query_cache_t* flecs_query_cache_init(
     impl->cache = result;
 
     /* Set flag for trivial caches which allows for faster iteration */
-    if (impl->pub.flags & EcsQueryIsCacheable) {
-        /* Trivial caches may only contain And/Not/Optional operators. */
-        int32_t t, count = q->term_count;
-        for (t = 0; t < count; t ++) {
-            if (q->terms[t].oper != EcsAnd && q->terms[t].oper != EcsNot && q->terms[t].oper != EcsOptional) {
-                break;
-            }
-        }
+    bool trivial = (impl->pub.flags & EcsQueryIsCacheable) &&
+        !(q->flags & (EcsQueryMatchWildcards|EcsQueryHasComponentInheritance|
+            EcsQueryCacheWithFilter|EcsQueryHasPred|EcsQueryMatchDisabled|
+            EcsQueryMatchPrefab)) &&
+        !const_desc->order_by && !const_desc->order_by_callback &&
+        !const_desc->group_by && !const_desc->group_by_callback &&
+        !(const_desc->flags & EcsQueryDetectChanges);
 
-        if ((t == count) && (q->flags & EcsQueryMatchOnlySelf) &&
-           !(q->flags & EcsQueryMatchWildcards) &&
-           !(q->flags & EcsQueryHasComponentInheritance) &&
-           !(q->flags & EcsQueryCacheWithFilter))
-        {
-            if (!const_desc->order_by && !const_desc->group_by && 
-                !const_desc->order_by_callback && 
-                !const_desc->group_by_callback &&
-                !(const_desc->flags & EcsQueryDetectChanges))
-            {
-                
-                q->flags |= EcsQueryTrivialCache;
-            }
-        }
+    /* Trivial caches may only contain And/Not/Optional operators. */
+    for (int t = 0; t < q->term_count; t ++) {
+        int16_t oper = q->terms[t].oper;
+        trivial &= !(q->terms[t].src.id & EcsUp) &&
+            (oper == EcsAnd || oper == EcsNot || oper == EcsOptional);
     }
+
+    ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
 
     if (const_desc->flags & EcsQueryDetectChanges) {
         for (int i = 0; i < q->term_count; i ++) {
