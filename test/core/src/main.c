@@ -3307,6 +3307,7 @@ void Prefab_auto_override_dont_fragment_prefab_variant(void);
 void Prefab_add_isa_w_existing_dont_fragment_component(void);
 void Prefab_change_base_of_variant_in_on_add_observer_for_child(void);
 void Prefab_children_sparse_on_set_after_add_to_child(void);
+void Prefab_clone_instance_w_child(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -17119,6 +17120,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "children_sparse_on_set_after_add_to_child",
         Prefab_children_sparse_on_set_after_add_to_child
+    },
+    {
+        "clone_instance_w_child",
+        Prefab_clone_instance_w_child
     }
 };
 
@@ -20631,7 +20636,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        242,
+        243,
         Prefab_testcases
     },
     {

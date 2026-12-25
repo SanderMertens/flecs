@@ -3385,7 +3385,8 @@
                 "auto_override_dont_fragment_prefab_variant",
                 "add_isa_w_existing_dont_fragment_component",
                 "change_base_of_variant_in_on_add_observer_for_child",
-                "children_sparse_on_set_after_add_to_child"
+                "children_sparse_on_set_after_add_to_child",
+                "clone_instance_w_child"
             ]
         }, {
             "id": "World",

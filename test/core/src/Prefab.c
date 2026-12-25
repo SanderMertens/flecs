@@ -7862,3 +7862,30 @@ void Prefab_children_sparse_on_set_after_add_to_child(void) {
 
     ecs_fini(world);
 }
+
+void Prefab_clone_instance_w_child(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_new_w_pair(world, EcsChildOf, base);
+
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_iter_t it = ecs_children(world, inst);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    ecs_entity_t inst_child = it.entities[0];
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_entity_t clone = ecs_clone(world, 0, inst, false);
+    test_assert(ecs_has_pair(world, clone, EcsIsA, base));
+
+    it = ecs_children(world, clone);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_assert(it.entities[0] != inst_child);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}
