@@ -147,6 +147,7 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
 {
     const ecs_query_t *q = cache->query;
     const ecs_table_record_t *tr = NULL;
+    ecs_termset_t set_fields = q->set_fields;
     int16_t columns[FLECS_TERM_COUNT_MAX];
     int32_t i, count = q->term_count;
 
@@ -155,16 +156,20 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
 #endif
 
     for (i = 0; i < count; i ++) {
-        if (!(q->terms[i].flags_ & EcsTermIsTrivial)) {
-            columns[i] = -1;
-            continue;
-        }
-
-        ecs_component_record_t *cr = flecs_components_get(
-            q->world, q->terms[i].id);
+        const ecs_term_t *term = &q->terms[i];
+        ecs_component_record_t *cr = flecs_components_get(q->world, term->id);
         tr = cr ? flecs_component_get_table(cr, table) : NULL;
-        if (!tr) {
-            return false;
+        if (!tr || !(term->flags_ & EcsTermIsTrivial)) {
+            bool no_source = ecs_term_match_0(term);
+            if (!no_source && term->oper == (tr ? EcsNot : EcsAnd)) {
+                return false;
+            }
+
+            if (!tr || no_source) {
+                ECS_TERMSET_CLEAR(set_fields, 1llu << i);
+                columns[i] = -1;
+                continue;
+            }
         }
 
         columns[i] = tr->column;
@@ -173,7 +178,7 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     ecs_assert(flecs_table_bloom_filter_test(table, q->bloom_filter),
         ECS_INTERNAL_ERROR, NULL);
     ecs_query_cache_match_t *qm = flecs_query_cache_add_table(cache, table);
-    qm->base.set_fields = q->set_fields;
+    qm->base.set_fields = set_fields;
     if (flecs_query_cache_borrows_columns(cache)) {
         qm->base.columns = ECS_CONST_CAST(int16_t*, &tr->column);
     } else {

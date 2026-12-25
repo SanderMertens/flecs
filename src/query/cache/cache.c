@@ -252,7 +252,7 @@ static bool flecs_query_cache_match_table(
         return false;
     }
 
-    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+    if (q->flags & EcsQuerySelfTrivial) {
         ecs_os_linc(&world->info.queries_ran_total);
         return flecs_query_cache_match_trivial(cache, table);
     }
@@ -528,24 +528,12 @@ static void flecs_query_cache_on_event(
 
     if (event == EcsOnTableCreate) {
         /* Creation of new table */
-        if (flecs_query_cache_match_table(world, cache, table)) {
-            if (ecs_should_log_3()) {
-                char *table_str = ecs_table_str(world, table);
-                ecs_dbg_3("query cache event: %s for [%s]",
-                    ecs_get_name(world, event),
-                    table_str);
-                ecs_os_free(table_str);
-            }
+        if (!flecs_query_cache_match_table(world, cache, table)) {
+            return;
         }
-
-        return;
-    }
-
-    ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    /* The observer isn't doing the matching because the query can do it more
-     * efficiently by checking the table with the query cache. */
-    if (ecs_map_get(&cache->tables, table->id) == NULL) {
+    } else if (ecs_map_get(&cache->tables, table->id) == NULL) {
+        /* The observer isn't doing the matching because the query can do it
+         * more efficiently by checking the table with the query cache. */
         return;
     }
 
@@ -669,13 +657,19 @@ ecs_query_cache_t* flecs_query_cache_init(
         !(const_desc->flags & EcsQueryDetectChanges);
 
     /* Trivial caches may only contain And/Not/Optional operators. */
+    bool self_trivial = true;
     for (int t = 0; t < q->term_count; t ++) {
         int16_t oper = q->terms[t].oper;
         trivial &= !(q->terms[t].src.id & EcsUp) &&
             (oper == EcsAnd || oper == EcsNot || oper == EcsOptional);
+
+        ecs_id_t id = q->terms[t].id;
+        self_trivial &= !(id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
+            !ecs_id_is_wildcard(id);
     }
 
     ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, trivial && self_trivial);
 
     if (const_desc->flags & EcsQueryDetectChanges) {
         for (int i = 0; i < q->term_count; i ++) {
