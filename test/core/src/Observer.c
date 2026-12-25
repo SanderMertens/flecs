@@ -18019,3 +18019,38 @@ void Observer_on_remove_replaced_childof_after_replacing(void) {
 
     ecs_fini(world);
 }
+
+static void Observer_run_next_callback_fini(ecs_iter_t *it) {
+    test_bool(ecs_iter_next(it), true);
+    it->callback(it);
+    ecs_iter_fini(it);
+}
+
+void Observer_run_iter_fini_2_terms(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }, { ecs_id(Velocity) }},
+        .events = { EcsOnSet },
+        .callback = Observer,
+        .run = Observer_run_next_callback_fini,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Velocity, {1, 2}));
+    ecs_set(world, e, Position, {10, 20});
+
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.event_id, ecs_id(Position));
+
+    ecs_fini(world);
+}

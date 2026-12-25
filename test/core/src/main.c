@@ -2904,6 +2904,7 @@ void Observer_on_table_create_add_to_entity_that_creates_table(void);
 void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void);
 void Observer_on_remove_replaced_exclusive_pair_after_replacing(void);
 void Observer_on_remove_replaced_childof_after_replacing(void);
+void Observer_run_iter_fini_2_terms(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -15529,6 +15530,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_remove_replaced_childof_after_replacing",
         Observer_on_remove_replaced_childof_after_replacing
+    },
+    {
+        "run_iter_fini_2_terms",
+        Observer_run_iter_fini_2_terms
     }
 };
 
@@ -20509,7 +20514,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        476,
+        477,
         Observer_testcases
     },
     {
