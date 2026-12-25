@@ -78,7 +78,7 @@ inline flecs::entity entity_view::stage(const flecs::world& stage) const {
 inline flecs::entity entity_view::stage(const flecs::iter& it) const {
     ecs_assert(!it.stage().is_readonly(), ECS_INVALID_PARAMETER,
         "cannot use iterator created for read-only world/stage to create mutable handle");
-    return flecs::entity(id_).set_stage(it.stage().c_ptr());
+    return flecs::entity(it.c_ptr()->stage, id_);
 }
 
 inline flecs::entity entity_view::stage(const flecs::entity_view& e) const {
@@ -88,10 +88,8 @@ inline flecs::entity entity_view::stage(const flecs::entity_view& e) const {
 }
 
 inline flecs::entity entity_view::stage() const {
-    if (ecs_is_stage(world_)) {
-        return flecs::entity(id_).set_stage(world_);
-    }
-    return flecs::entity(id_).set_stage(ecs_get_stage(world_, 0));
+    return flecs::entity(
+        ecs_is_stage(world_) ? world_ : ecs_get_stage(world_, 0), id_);
 }
 
 inline flecs::entity entity_view::set_stage(world_t *stage) {
