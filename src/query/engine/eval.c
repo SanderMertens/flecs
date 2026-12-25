@@ -514,13 +514,9 @@ static bool flecs_query_cache(
 {
     (void)op;
 
-    uint64_t written = ctx->written[ctx->op_index];
+    bool test = ctx->written[ctx->op_index] & 1ull;
     ctx->written[ctx->op_index + 1] |= 1ull;
-    if (written & 1ull) {
-        return flecs_query_cache_test(ctx, redo);
-    } else {
-        return flecs_query_cache_search(ctx, redo);
-    }
+    return flecs_query_cache_search(ctx, test, redo);
 }
 
 static bool flecs_query_cache_dont_fragment(

@@ -18,22 +18,6 @@ void flecs_query_trivial_set_ids(
     }
 }
 
-static int32_t flecs_query_record_entities(
-    const ecs_component_record_t *cr,
-    const ecs_entity_t **entities)
-{
-    if (cr->flags & EcsIdOrderedChildren) {
-        *entities = cr->pair->ordered_children.array;
-        return ecs_vec_count(&cr->pair->ordered_children);
-    } else if (cr->flags & EcsIdDontFragment) {
-        *entities = flecs_sparse_ids(cr->sparse);
-        return flecs_sparse_count(cr->sparse);
-    }
-
-    *entities = NULL;
-    return flecs_table_cache_count(&cr->cache);
-}
-
 int8_t flecs_query_find_rarest(
     const ecs_query_run_ctx_t *ctx,
     int32_t table_count)
@@ -92,31 +76,13 @@ const ecs_table_cache_elem_t* flecs_query_skip_tables(
     const ecs_table_cache_elem_t *cur,
     const ecs_table_cache_elem_t *end)
 {
-    const ecs_component_record_t *cr =
-        ctx->qit->cr_cache[ctx->query->pub.terms[rarest].field_index];
     const ecs_table_cache_elem_t *elems = cache->records.array;
     if (cur < elems || end > &elems[ecs_vec_count(&cache->records)]) {
         return cur;
     }
 
-    const ecs_entity_t *entities;
-    int32_t i, count = flecs_query_record_entities(cr, &entities);
-    for (i = 0; i < count; i ++) {
-        const ecs_table_record_t *tr = ecs_table_cache_get(
-            cache, entities
-                ? flecs_entities_get(ctx->world, entities[i])->table
-                : ecs_vec_get_t(&cr->cache.records,
-                    ecs_table_cache_elem_t, i)->table);
-        if (tr) {
-            const ecs_table_cache_elem_t *elem =
-                &elems[flecs_table_cache_index(cache, tr)];
-            if (elem >= cur && elem < end) {
-                end = elem;
-            }
-        }
-    }
-
-    return end;
+    return &elems[flecs_query_find_rare_table(ctx, cache, rarest,
+        flecs_ito(int32_t, cur - elems), flecs_ito(int32_t, end - elems))];
 }
 
 static bool flecs_query_trivial_search_init(

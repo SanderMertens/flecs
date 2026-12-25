@@ -7,6 +7,28 @@
 
 #ifdef FLECS_CACHED_QUERIES
 
+/* Reset the cache iteration cursor to the start of the iteration. This is
+ * called when the cache operation is entered fresh (redo == false), which
+ * happens when a preceding operation in the plan yields a new result. */
+static void flecs_query_cache_iter_restart(
+    ecs_query_iter_t *qit,
+    ecs_query_cache_t *cache)
+{
+    if (qit->iter_single_group) {
+        qit->tables = qit->all_tables;
+    } else if (cache->order_by_callback) {
+        /* Iterate the array with ordered table slices. */
+        qit->tables = qit->all_tables = &cache->table_slices;
+        qit->group = NULL;
+    } else {
+        qit->group = cache->first_group
+            ? cache->first_group : &cache->default_group;
+        qit->tables = qit->all_tables = &qit->group->tables;
+    }
+
+    qit->cur = 0;
+}
+
 /* Initialize cached query iterator. */
 void flecs_query_cache_iter_init(
     ecs_iter_t *it,
@@ -18,20 +40,12 @@ void flecs_query_cache_iter_init(
         return;
     }
 
-    qit->group = cache->first_group
-        ? cache->first_group : &cache->default_group;
-    qit->tables = &qit->group->tables;
-    qit->all_tables = qit->tables;
-    qit->cur = 0;
-
-    /* If query uses order_by, iterate the array with ordered table slices. */
     if (cache->order_by_callback) {
         /* Check if query needs sorting. */
         flecs_query_cache_sort_tables(it->world, impl);
-        qit->tables = &cache->table_slices;
-        qit->all_tables = qit->tables;
-        qit->group = NULL;
     }
+
+    flecs_query_cache_iter_restart(qit, cache);
 
     /* Only change detection and sorting read prev_match_count. Don't write it
      * otherwise, so the query can be iterated from multiple threads. */
@@ -45,8 +59,7 @@ void flecs_query_cache_iter_init(
 /* Find next match in cache. This function is called for non-trivial caches and
  * handles features like wildcards, up traversal and grouping. */
 static ecs_query_cache_match_t* flecs_query_cache_next(
-    const ecs_query_run_ctx_t *ctx,
-    bool always_match_empty)
+    const ecs_query_run_ctx_t *ctx)
 {
     ecs_iter_t *it = ctx->it;
     ecs_query_iter_t *qit = &it->priv_.iter.query;
@@ -86,7 +99,7 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
         /* Check if table is empty and whether we need to skip it */
         ecs_table_t *table = qm->base.table;
         if (!ecs_table_count(table)) {
-            if (!(always_match_empty || (it->flags & EcsIterMatchEmptyTables))) {
+            if (!(it->flags & EcsIterMatchEmptyTables)) {
                 if (ctx->query->pub.flags & EcsQueryHasChangeDetection) {
                     ecs_query_impl_t *impl = flecs_query_impl(it->query);
                     flecs_query_sync_match_monitor(impl, qm);
@@ -120,6 +133,8 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
 
 #ifdef FLECS_QUERY_PLANS
         ctx->vars[0].range.table = table;
+        ctx->vars[0].range.count = qm->_count;
+        ctx->vars[0].range.offset = qm->_offset;
 #else
         it->table = table;
 #endif
@@ -128,76 +143,49 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
     }
 }
 
+static ecs_query_cache_table_t* flecs_query_cache_get_this(
+    const ecs_query_run_ctx_t *ctx)
+{
+#ifdef FLECS_QUERY_PLANS
+    ecs_table_t *table = ctx->vars[0].range.table;
+#else
+    ecs_table_t *table = ctx->it->table;
+#endif
+    ecs_assert(table != NULL, ECS_INVALID_OPERATION,
+        "the iterator constraint is missing a table");
+    return flecs_query_cache_get_table(ctx->query->cache, table);
+}
+
 static ecs_query_cache_match_t* flecs_query_test(
     const ecs_query_run_ctx_t *ctx,
     bool redo)
 {
-    ecs_iter_t *it = ctx->it;
-    if (!redo) {
-#ifdef FLECS_QUERY_PLANS
-        ecs_table_t *table = ctx->vars[0].range.table;
-#else
-        ecs_table_t *table = it->table;
-#endif
-        ecs_assert(table != NULL, ECS_INVALID_OPERATION, 
-            "the iterator constraint is missing a table");
-
-        ecs_query_cache_table_t *qt = flecs_query_cache_get_table(
-            ctx->query->cache, table);
-        if (!qt) {
-            return NULL;
-        }
-
-        ecs_query_iter_t *qit = &it->priv_.iter.query;
-        ecs_assert(qt->group != NULL, ECS_INTERNAL_ERROR, NULL);
-        qit->group = qt->group;
-        qit->all_tables = qit->tables = &qt->group->tables;
-        qit->cur = qt->index;
-    }
-
+    ecs_query_iter_t *qit = ctx->qit;
     if (redo) {
-        ecs_query_iter_t *qit = &it->priv_.iter.query;
-        if (qit->tables == qit->all_tables && !qit->elem->wildcard_matches) {
+        if (qit->tables == qit->all_tables ||
+            qit->cur >= ecs_vec_count(qit->tables))
+        {
             return NULL;
         }
+
+        return qit->elem = ecs_vec_get_t(
+            qit->tables, ecs_query_cache_match_t, qit->cur ++);
     }
 
-    ecs_query_cache_match_t *qm = flecs_query_cache_next(ctx, true /* always match empty */);
-    if (redo && qm) {
-        if (qm->base.table != it->table) {
-#ifdef FLECS_QUERY_PLANS
-            ctx->vars[0].range.table = it->table;
-#endif
-            return NULL;
-        }
+    ecs_query_cache_table_t *qt = flecs_query_cache_get_this(ctx);
+    if (!qt) {
+        return NULL;
     }
 
-    return qm;
-}
-
-/* Reset the cache iteration cursor to the start of the iteration. This is
- * called when the cache operation is entered fresh (redo == false), which
- * happens when a preceding operation in the plan yields a new result. */
-static void flecs_query_cache_iter_restart(
-    const ecs_query_run_ctx_t *ctx)
-{
-    ecs_iter_t *it = ctx->it;
-    ecs_query_iter_t *qit = &it->priv_.iter.query;
-    ecs_query_cache_t *cache = ctx->query->cache;
-
-    if (qit->iter_single_group) {
-        qit->tables = qit->all_tables;
-        qit->cur = 0;
-    } else if (cache->order_by_callback) {
-        qit->tables = qit->all_tables = &cache->table_slices;
-        qit->group = NULL;
-        qit->cur = 0;
-    } else {
-        qit->group = cache->first_group
-            ? cache->first_group : &cache->default_group;
-        qit->tables = qit->all_tables = &qit->group->tables;
-        qit->cur = 0;
-    }
+    ecs_assert(qt->group != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_query_cache_match_t *qm = ecs_vec_get_t(
+        &qt->group->tables, ecs_query_cache_match_t, qt->index);
+    qit->group = qt->group;
+    qit->all_tables = &qt->group->tables;
+    qit->tables = qm->wildcard_matches
+        ? qm->wildcard_matches : qit->all_tables;
+    qit->cur = 0;
+    return qit->elem = qm;
 }
 
 static void flecs_query_cache_iter_set_node(
@@ -225,19 +213,15 @@ bool flecs_query_is_cache_search(
         ECS_INTERNAL_ERROR, NULL);
 
     if (!redo) {
-        flecs_query_cache_iter_restart(ctx);
+        flecs_query_cache_iter_restart(ctx->qit, ctx->query->cache);
     }
 
-    ecs_query_cache_match_t *node = flecs_query_cache_next(ctx, false);
+    ecs_query_cache_match_t *node = flecs_query_cache_next(ctx);
     if (!node) {
         return false;
     }
 
     flecs_query_cache_iter_set_node(ctx->it, node);
-#ifdef FLECS_QUERY_PLANS
-    ctx->vars[0].range.count = node->_count;
-    ctx->vars[0].range.offset = node->_offset;
-#endif
 
     return true;
 }
@@ -301,30 +285,16 @@ bool flecs_query_is_trivial_cache_test(
     ecs_assert(flecs_query_cache_is_trivial(ctx->query->cache), 
         ECS_INTERNAL_ERROR, NULL);
 
-    ecs_iter_t *it = ctx->it;
-    if (!redo) {
-#ifdef FLECS_QUERY_PLANS
-        ecs_table_t *table = ctx->vars[0].range.table;
-#else
-        ecs_table_t *table = it->table;
-#endif
-        ecs_assert(table != NULL, ECS_INVALID_OPERATION, 
-            "the iterator constraint is missing a table");
-
-        ecs_query_cache_t *cache = ctx->query->cache;
-        ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
-        if (!qt) {
-            return false;
-        }
-
-        ecs_query_cache_match_t *qm =
-            flecs_query_cache_match_from_table(cache, qt);
-        it->columns = qm->base.columns;
-        it->set_fields = qm->base.set_fields;
-        return true;
+    ecs_query_cache_table_t *qt = redo ? NULL : flecs_query_cache_get_this(ctx);
+    if (!qt) {
+        return false;
     }
 
-    return false;
+    ecs_query_cache_match_t *qm = flecs_query_cache_match_from_table(
+        ctx->query->cache, qt);
+    ctx->it->columns = qm->base.columns;
+    ctx->it->set_fields = qm->base.set_fields;
+    return true;
 }
 
 #ifdef FLECS_QUERY_PLANS
@@ -358,37 +328,40 @@ static void flecs_query_cache_init_mapped_fields(
     }
 }
 
-/* Iterate cache for query that's partially cached */
+static int8_t flecs_query_cache_find_rarest(
+    const ecs_query_run_ctx_t *ctx)
+{
+    const ecs_query_cache_t *cache = ctx->query->cache;
+    int32_t count = ecs_vec_count(&cache->default_group.tables);
+    bool can_skip = count >= FLECS_QUERY_RARE_TERM_MIN_TABLES &&
+        !cache->group_by_callback && !cache->order_by_callback &&
+        !(ctx->query->pub.flags & EcsQueryHasChangeDetection);
+    return can_skip ? flecs_query_find_rarest(ctx, count) : -1;
+}
+
+/* Iterate or test cache for query that's partially cached */
 bool flecs_query_cache_search(
     const ecs_query_run_ctx_t *ctx,
+    bool test,
     bool redo)
 {
     ecs_assert(!flecs_query_cache_is_trivial(ctx->query->cache),
         ECS_INTERNAL_ERROR, NULL);
 
-    if (!redo) {
-        flecs_query_cache_iter_restart(ctx);
+    ecs_query_iter_t *qit = ctx->qit;
+    if (!test && !redo) {
+        flecs_query_cache_iter_restart(qit, ctx->query->cache);
+        qit->trivial.rarest = qit->ops[ctx->op_index].kind == EcsQueryCache
+            ? flecs_query_cache_find_rarest(ctx) : -1;
     }
 
-    ecs_query_cache_match_t *node = flecs_query_cache_next(ctx, false);
-    if (!node) {
-        return false;
+    if (!test && qit->trivial.rarest != -1 && qit->tables == qit->all_tables) {
+        qit->cur = flecs_query_find_rare_table(ctx, NULL,
+            qit->trivial.rarest, qit->cur, ecs_vec_count(qit->tables));
     }
 
-    flecs_query_cache_init_mapped_fields(ctx, node);
-    ctx->vars[0].range.table = node->base.table;
-    ctx->vars[0].range.count = node->_count;
-    ctx->vars[0].range.offset = node->_offset;
-
-    return true;
-}
-
-/* Test if query that is partially cached matches constrained $this */
-bool flecs_query_cache_test(
-    const ecs_query_run_ctx_t *ctx,
-    bool redo)
-{
-    ecs_query_cache_match_t *node = flecs_query_test(ctx, redo);
+    ecs_query_cache_match_t *node = test
+        ? flecs_query_test(ctx, redo) : flecs_query_cache_next(ctx);
     if (!node) {
         return false;
     }
@@ -413,7 +386,12 @@ bool flecs_query_tree_cache_search(
 
     if (!redo) {
         if (!test) {
-            flecs_query_cache_iter_restart(ctx);
+            if (flecs_query_cache_find_rarest(ctx) != -1) {
+                it->flags &= ~(EcsIterTreeCached|EcsIterIsValid);
+                return false;
+            }
+
+            flecs_query_cache_iter_restart(qit, impl->cache);
         }
 
         qit->op = -1;
@@ -427,57 +405,20 @@ bool flecs_query_tree_cache_search(
         qit->op = -1;
     }
 
-    if (test && !redo) {
-        ecs_table_t *table = ctx->vars[0].range.table;
-        ecs_assert(table != NULL, ECS_INVALID_OPERATION,
-            "the iterator constraint is missing a table");
-        ecs_query_cache_table_t *qt = flecs_query_cache_get_table(
-            impl->cache, table);
-        if (!qt) {
-            return false;
-        }
-
-        ecs_query_cache_group_t *group = qt->group;
-        ecs_query_cache_match_t *node = ecs_vec_get_t(
-            &group->tables, ecs_query_cache_match_t, qt->index);
-        ecs_assert(node->base.table == table, ECS_INTERNAL_ERROR, NULL);
-        if (!node->wildcard_matches && !(table->flags & EcsTableHasParent)) {
-            qit->group = group;
-            qit->tables = qit->all_tables = &group->tables;
-            qit->cur = qt->index + 1;
-            qit->elem = node;
-            if (node->_trs) {
-                flecs_query_cache_iter_set_node(it, node);
-            } else {
-                flecs_query_cache_init_mapped_fields(ctx, node);
-            }
-            flecs_query_set_iter_this(it, ctx);
-            return true;
-        }
+    ecs_query_cache_match_t *node = test
+        ? flecs_query_test(ctx, redo) : flecs_query_cache_next(ctx);
+    if (test && !redo && node && !node->wildcard_matches &&
+        !(node->base.table->flags & EcsTableHasParent))
+    {
+        flecs_query_cache_iter_set_node(it, node);
+        flecs_query_set_iter_this(it, ctx);
+        return true;
     }
 
-    do {
-        ecs_query_cache_match_t *node;
-        if (test) {
-            node = flecs_query_test(ctx, redo);
-            redo = true;
-        } else {
-            node = flecs_query_cache_next(ctx, false);
-        }
-
-        if (!node) {
-            return false;
-        }
-
-        ecs_table_t *table = node->base.table;
+    while (node) {
         flecs_query_cache_init_mapped_fields(ctx, node);
-        if (!test) {
-            ctx->vars[0].range.table = table;
-            ctx->vars[0].range.count = node->_count;
-            ctx->vars[0].range.offset = node->_offset;
-        }
 
-        if (!(table->flags & EcsTableHasParent)) {
+        if (!(node->base.table->flags & EcsTableHasParent)) {
             flecs_query_set_iter_this(it, ctx);
             return true;
         }
@@ -489,7 +430,12 @@ bool flecs_query_tree_cache_search(
             flecs_query_set_iter_this(it, ctx);
             return true;
         }
-    } while (true);
+
+        node = test
+            ? flecs_query_test(ctx, true) : flecs_query_cache_next(ctx);
+    }
+
+    return false;
 }
 
 #endif // FLECS_QUERY_PLANS

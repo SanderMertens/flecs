@@ -35,11 +35,7 @@ bool flecs_query_is_trivial_cache_test(
 /* Cache search used by query plan operations. */
 bool flecs_query_cache_search(
     const ecs_query_run_ctx_t *ctx,
-    bool redo);
-
-/* Cache test used by query plan operations. */
-bool flecs_query_cache_test(
-    const ecs_query_run_ctx_t *ctx,
+    bool test,
     bool redo);
 
 bool flecs_query_tree_cache_search(
