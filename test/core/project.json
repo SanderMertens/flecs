@@ -2084,6 +2084,7 @@
                 "on_set_hook_check_offset",
                 "on_set_hook_on_override",
                 "on_set_hook_on_auto_override",
+                "on_set_hook_on_override_pair",
                 "batched_set_new_component_w_lifecycle",
                 "batched_ensure_new_component_w_lifecycle",
                 "on_nested_prefab_copy_test_invokes_copy_count",
