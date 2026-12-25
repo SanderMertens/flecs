@@ -16720,8 +16720,6 @@ void Expr_null_string_member_eq_matches_type_hooks(void) {
 }
 
 void Expr_new_w_vars_in_nested_scope(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t ecs_id(Position) = ecs_struct(world, {
