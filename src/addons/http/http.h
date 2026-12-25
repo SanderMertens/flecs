@@ -120,13 +120,13 @@ struct ecs_http_server_t {
 };
 
 typedef struct {
-    ecs_strbuf_t buf;
     ecs_http_method_t method;
     int32_t body_offset;
     int32_t line_offset;
     int32_t scan;
     int32_t content_length;
     bool invalid;
+    ecs_strbuf_t buf;
 } ecs_http_fragment_t;
 
 typedef struct {

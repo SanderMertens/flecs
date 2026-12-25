@@ -240,7 +240,6 @@ static void http_connection_free(ecs_http_connection_impl_t *conn) {
         conn->pub.server->dispatch_depth --;
     }
 
-    ecs_os_free(conn->request.res);
     ecs_strbuf_reset(&conn->frag.buf);
     flecs_sparse_remove_t(&conn->pub.server->connections, 
         ecs_http_connection_impl_t, conn_id);
@@ -263,20 +262,13 @@ static void http_decode_url_str(
     char ch, *ptr, *dst = str;
     for (ptr = str; (ch = *ptr); ptr++) {
         if (ch == '%' && ptr[1]) {
-            dst[0] = http_hex_2_int(ptr[1], ptr[2]);
-            dst ++;
-            if (!ptr[2]) {
-                break;
-            }
-
-            ptr += 2;
+            ch = http_hex_2_int(ptr[1], ptr[2]);
+            ptr += ptr[2] ? 2 : 1;
         } else if (ch == '+') {
-            dst[0] = ' ';
-            dst ++;
-        } else {
-            dst[0] = ptr[0];
-            dst ++;
+            ch = ' ';
         }
+
+        *dst ++ = ch;
     }
 
     dst[0] = '\0';
@@ -325,28 +317,29 @@ static int http_request_key_compare(const void *ptr_1, const void *ptr_2) {
     return ecs_os_memcmp(type_1->array, type_2->array, count_1);
 }
 
+static double http_time(void)
+{
+    ecs_time_t t = {0, 0};
+    return ecs_time_measure(&t);
+}
+
 static ecs_http_request_entry_t* http_find_request_entry(
     ecs_http_server_t *srv,
     const char *array,
-    int32_t count)
+    int32_t count,
+    double time)
 {
     if (ECS_EQZERO(srv->cache_timeout)) {
         return NULL;
     }
 
     ecs_http_request_key_t key = { .array = array, .count = count };
-    ecs_time_t t = {0, 0};
     ecs_http_request_entry_t *entry = flecs_hashmap_get(
         &srv->request_cache, &key, ecs_http_request_entry_t);
 
-    if (entry) {
-        double age = ecs_time_measure(&t) - entry->time;
-        if (age < srv->cache_timeout && age <= srv->cache_purge_timeout) {
-            return entry;
-        }
-    }
-
-    return NULL;
+    double age = entry ? time - entry->time : 0;
+    return entry && age < srv->cache_timeout &&
+        age <= srv->cache_purge_timeout ? entry : NULL;
 }
 
 static void http_request_entry_fini(
@@ -365,7 +358,7 @@ static void http_reply_from_entry(
     reply->code = entry->code;
     reply->status = "OK";
     reply->content_type = "application/json";
-    reply->headers = ECS_STRBUF_INIT;
+    flecs_strbuf_init(&reply->headers);
 }
 
 static void http_insert_request_entry(
@@ -378,9 +371,7 @@ static void http_insert_request_entry(
         return;
     }
 
-    ecs_http_request_key_t key;
-    key.array = req->res;
-    key.count = req->req_len;
+    ecs_http_request_key_t key = { .array = req->res, .count = req->req_len };
     flecs_hashmap_result_t elem = flecs_hashmap_ensure(
         &srv->request_cache, &key, ecs_http_request_entry_t);
     ecs_http_request_entry_t *entry = elem.value;
@@ -390,21 +381,24 @@ static void http_insert_request_entry(
     }
 
     http_request_entry_fini(entry);
-    ecs_time_t t = {0, 0};
-    entry->time = ecs_time_measure(&t);
-    entry->content_length = ecs_strbuf_written(&reply->body);
+    entry->time = http_time();
+    entry->content_length = content_length;
     entry->content = ecs_strbuf_get(&reply->body);
     entry->code = reply->code;
     ecs_strbuf_appendstrn(&reply->body, 
             entry->content, entry->content_length);
 }
 
-static char* http_decode_request(
+static void http_decode_request(
     ecs_http_request_impl_t *req,
     ecs_http_fragment_t *frag)
 {
-    ecs_os_zeromem(req);
-    char *res = ecs_strbuf_get(&frag->buf);
+    req->pub.id = 0;
+    req->pub.body = NULL;
+    ecs_os_memset(&req->pub.header_count, 0, ECS_SIZEOF(*req) -
+        offsetof(ecs_http_request_impl_t, pub.header_count));
+    ecs_strbuf_appendch(&frag->buf, '\0');
+    char *res = frag->buf.content;
     char *target = strchr(res, ' ') + 1;
     char *end = strchr(target, ' ');
     char *line = strstr(end, "\r\n") + 2;
@@ -464,8 +458,6 @@ static char* http_decode_request(
         req->pub.body = res + frag->body_offset;
         req->pub.body[frag->content_length] = '\0';
     }
-
-    return res;
 }
 
 static bool http_parse_request(
@@ -735,24 +727,22 @@ static void http_send_reply(
 static bool http_enqueue_request(
     ecs_http_connection_impl_t *conn)
 {
-    ecs_http_request_impl_t req;
-    char *res = http_decode_request(&req, &conn->frag);
-    req.pub.conn = (ecs_http_connection_t*)conn;
+    ecs_http_request_impl_t *req = &conn->request;
+    http_decode_request(req, &conn->frag);
+    req->pub.id = conn->pub.id;
+    req->pub.conn = (ecs_http_connection_t*)conn;
 
-    if (req.pub.method == EcsHttpGet) {
-        ecs_http_request_entry_t *entry = 
-            http_find_request_entry(conn->pub.server, res, req.req_len);
+    if (req->pub.method == EcsHttpGet) {
+        ecs_http_request_entry_t *entry = http_find_request_entry(
+            conn->pub.server, req->res, req->req_len, http_time());
         if (entry) {
             ecs_http_reply_t reply;
             http_reply_from_entry(&reply, entry);
             http_send_reply(conn, &reply, false);
-            ecs_os_free(res);
             return false;
         }
     }
 
-    req.pub.id = conn->pub.id;
-    conn->request = req;
     ecs_os_linc(&ecs_http_request_received_count);
     return true;
 }
@@ -807,8 +797,7 @@ static void http_init_connection(
     conn->pub.id = flecs_sparse_last_id(&srv->connections);
     conn->pub.server = srv;
     conn->sock = sock_conn;
-    ecs_time_t now = {0};
-    conn->deadline = ecs_time_measure(&now) + srv->recv_timeout;
+    conn->deadline = http_time() + srv->recv_timeout;
     ecs_os_mutex_unlock(srv->lock);
 
     char *remote_host = conn->pub.host;
@@ -962,8 +951,7 @@ static int http_accept_connections(
 
         int ready = http_poll(fd, fd_count, 20);
         ecs_os_mutex_lock(srv->lock);
-        ecs_time_t now = {0};
-        double time = ecs_time_measure(&now);
+        double time = http_time();
         for (i = 1; i < fd_count; i ++) {
             ecs_http_connection_impl_t *conn = flecs_sparse_get_t(
                 &srv->connections, ecs_http_connection_impl_t, id[i]);
@@ -1143,10 +1131,9 @@ static void http_handle_request(
 
 static void http_purge_request_cache(
     ecs_http_server_t *srv,
+    double time,
     bool fini)
 {
-    ecs_time_t t = {0, 0};
-    double time = ecs_time_measure(&t);
     if (!fini && (time - srv->purge_time) < srv->cache_timeout) {
         return;
     }
@@ -1188,7 +1175,7 @@ static int32_t http_dequeue_requests(
         }
     }
 
-    http_purge_request_cache(srv, false);
+    http_purge_request_cache(srv, http_time(), false);
     ecs_os_mutex_unlock(srv->lock);
 
     return request_count;
@@ -1212,7 +1199,8 @@ const char* ecs_http_get_param(
     const char* name) 
 {
     for (ecs_size_t i = 0; i < req->param_count; i++) {
-        if (!ecs_os_strcmp(req->params[i].key, name)) {
+        const char *key = req->params[i].key;
+        if (key[0] == name[0] && !ecs_os_strcmp(key, name)) {
             return req->params[i].value;
         }
     }
@@ -1294,7 +1282,7 @@ void ecs_http_server_fini(
         ecs_os_mutex_free(srv->lock);
     }
 
-    http_purge_request_cache(srv, true);
+    http_purge_request_cache(srv, 0, true);
     flecs_sparse_fini(&srv->connections);
     ecs_os_free(srv);
 }
@@ -1408,7 +1396,9 @@ int ecs_http_server_http_request(
         len = ecs_os_strlen(req);
     }
 
-    ecs_http_fragment_t frag = {0};
+    ecs_http_fragment_t frag;
+    ecs_os_memset(&frag, 0, offsetof(ecs_http_fragment_t, buf));
+    flecs_strbuf_init(&frag.buf);
     if (!http_parse_request(&frag, req, len)) {
         ecs_strbuf_reset(&frag.buf);
         reply_out->code = 400;
@@ -1416,23 +1406,23 @@ int ecs_http_server_http_request(
     }
 
     ecs_http_request_impl_t request;
-    char *res = http_decode_request(&request, &frag);
+    http_decode_request(&request, &frag);
     bool lock = srv->lock && !srv->dispatch_depth;
     if (lock) {
         ecs_os_mutex_lock(srv->lock);
     }
 
-    http_purge_request_cache(srv, false);
-
-    ecs_http_request_entry_t *entry = 
-        http_find_request_entry(srv, request.res, request.req_len);
+    double time = ECS_EQZERO(srv->cache_timeout) ? 0 : http_time();
+    http_purge_request_cache(srv, time, false);
+    ecs_http_request_entry_t *entry = http_find_request_entry(
+        srv, request.res, request.req_len, time);
     if (entry) {
         http_reply_from_entry(reply_out, entry);
     } else {
         http_dispatch(srv, &request, reply_out);
     }
 
-    ecs_os_free(res);
+    ecs_strbuf_reset(&frag.buf);
 
     if (lock) {
         ecs_os_mutex_unlock(srv->lock);
