@@ -467,6 +467,10 @@ bool ecs_query_next(
         if (flecs_query_tree_cache_search(&ctx, redo)) {
             goto yield;
         }
+
+        if (!(it->flags & EcsIterTreeCached)) {
+            return ecs_query_next(it);
+        }
 #endif
     } else
 #endif
