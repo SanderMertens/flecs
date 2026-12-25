@@ -810,8 +810,6 @@ void Lookup_lookup_custom_search_path_from_stage(void) {
 }
 
 void Lookup_lookup_id_from_stage(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_make_alive(world, 1000);
