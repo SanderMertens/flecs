@@ -335,7 +335,7 @@ uint64_t* flecs_entity_index_new_ids(
     }
 
     index->alive_count = new_count;
-    return ecs_vec_get_t(&index->dense, uint64_t, alive_count);
+    return &ecs_vec_first_t(&index->dense, uint64_t)[alive_count];
 }
 
 void flecs_entity_index_set_size(

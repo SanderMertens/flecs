@@ -28612,7 +28612,7 @@ uint64_t* flecs_entity_index_new_ids(
     }
 
     index->alive_count = new_count;
-    return ecs_vec_get_t(&index->dense, uint64_t, alive_count);
+    return &ecs_vec_first_t(&index->dense, uint64_t)[alive_count];
 }
 
 void flecs_entity_index_set_size(
@@ -31123,7 +31123,9 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
     ecs_vec_t entities = ecs_vec_from_entities(table);
     ecs_vec_grow_t(NULL, &entities, ecs_entity_t, to_add);
     ecs_entity_t *e = ECS_ELEM_T(entities.array, ecs_entity_t, count);
-    ecs_os_memcpy_n(e, ids, ecs_entity_t, to_add);
+    if (to_add) {
+        ecs_os_memcpy_n(e, ids, ecs_entity_t, to_add);
+    }
     table->data.entities = entities.array;
 
     if (!count && to_add) {
