@@ -4837,8 +4837,6 @@ void Rest_delete_component_childof_from_core_module(void) {
 }
 
 void Rest_delete_dont_fragment_component_from_builtin_entity(void) {
-    test_quarantine("9 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Position);
