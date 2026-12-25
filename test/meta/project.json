@@ -833,6 +833,7 @@
                 "struct_string_w_unicode_escape",
                 "struct_string_w_unicode_escape_utf8",
                 "struct_string_w_unicode_escape_large",
+                "struct_string_w_escaped_solidus",
                 "struct_entity",
                 "struct_id",
                 "struct_enum",

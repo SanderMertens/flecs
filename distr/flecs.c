@@ -64196,6 +64196,9 @@ const char* flecs_chrparse(
         case '`':
             ch = '`';
             break;
+        case '/':
+            ch = '/';
+            break;
         case '0':
             ch = '\0';
             break;

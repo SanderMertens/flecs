@@ -804,6 +804,7 @@ void DeserializeFromJson_struct_string(void);
 void DeserializeFromJson_struct_string_w_unicode_escape(void);
 void DeserializeFromJson_struct_string_w_unicode_escape_utf8(void);
 void DeserializeFromJson_struct_string_w_unicode_escape_large(void);
+void DeserializeFromJson_struct_string_w_escaped_solidus(void);
 void DeserializeFromJson_struct_entity(void);
 void DeserializeFromJson_struct_id(void);
 void DeserializeFromJson_struct_enum(void);
@@ -4986,6 +4987,10 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "struct_string_w_unicode_escape_large",
         DeserializeFromJson_struct_string_w_unicode_escape_large
+    },
+    {
+        "struct_string_w_escaped_solidus",
+        DeserializeFromJson_struct_string_w_escaped_solidus
     },
     {
         "struct_entity",
@@ -9252,7 +9257,7 @@ static bake_test_suite suites[] = {
         "DeserializeFromJson",
         NULL,
         NULL,
-        274,
+        275,
         DeserializeFromJson_testcases
     },
     {
