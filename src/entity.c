@@ -1389,7 +1389,10 @@ void ecs_delete(
             "cannot delete '%s' as it is still in use by queries",
                 flecs_errstr(ecs_id_str(world, entity)));
 
-        flecs_entities_remove(world, entity);
+        if (r->row & EcsEntityIsId) {
+            flecs_component_ids_remove(world, entity);
+        }
+        flecs_entities_remove_w_record(world, entity, r);
 
         flecs_journal_end();
     }
@@ -2817,6 +2820,9 @@ void ecs_set_version(
         if (r && r->table) {
             int32_t row = ECS_RECORD_TO_ROW(r->row);
             ecs_entity_t *entities = r->table->data.entities;
+            if (r->row & EcsEntityIsId) {
+                flecs_component_ids_remove(world, entities[row]);
+            }
             entities[row] = entity_with_generation;
         }
     }

@@ -61,11 +61,6 @@ ecs_record_t* flecs_entity_index_ensure(
     ecs_entity_index_t *index,
     uint64_t entity);
 
-/* Remove entity */
-void flecs_entity_index_remove(
-    ecs_entity_index_t *index,
-    uint64_t entity);
-
 /* Remove entity with its record */
 void flecs_entity_index_remove_w_record(
     ecs_entity_index_t *index,
@@ -160,7 +155,6 @@ const uint64_t* flecs_entity_index_ids(
 #define flecs_entities_try(world, entity) flecs_entity_index_try_get(ecs_eis(world), entity)
 #define flecs_entities_get_any(world, entity) flecs_entity_index_get_any(ecs_eis(world), entity)
 #define flecs_entities_ensure(world, entity) flecs_entity_index_ensure(ecs_eis(world), entity)
-#define flecs_entities_remove(world, entity) flecs_entity_index_remove(ecs_eis(world), entity)
 #define flecs_entities_remove_w_record(world, entity, r) flecs_entity_index_remove_w_record(ecs_eis(world), entity, r)
 #define flecs_entities_make_alive(world, entity) flecs_entity_index_make_alive(ecs_eis(world), entity)
 #define flecs_entities_get_alive(world, entity) flecs_entity_index_get_alive(ecs_eis(world), entity)

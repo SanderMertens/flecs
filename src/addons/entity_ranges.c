@@ -78,10 +78,9 @@ void flecs_entity_ranges_on_delete(
     uint64_t entity,
     ecs_record_t *r)
 {
-    ecs_entity_range_t *active = index->active_range;
     uint32_t id = (uint32_t)entity;
-    if (!active || flecs_entity_range_contains(active, id)) {
-        /* No active range or id falls within it, nothing to be done. */
+    if (flecs_entity_range_contains(index->active_range, id)) {
+        /* Id falls within the active range, nothing to be done. */
         return;
     }
 

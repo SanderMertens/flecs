@@ -344,9 +344,14 @@ void flecs_multi_world_init(
 
 void flecs_multi_world_fini(
     ecs_world_t *world);
+
+void flecs_component_ids_remove(
+    ecs_world_t *world,
+    ecs_entity_t component);
 #else
 #define flecs_multi_world_init(world) (void)world
 #define flecs_multi_world_fini(world) (void)world
+#define flecs_component_ids_remove(world, component) (void)world
 #endif
 
 #endif

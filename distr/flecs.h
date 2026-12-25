@@ -5435,19 +5435,6 @@ ecs_entity_t flecs_component_ids_get(
     const ecs_world_t *world, 
     int32_t index);
 
-/** Get an alive world-local component ID.
- * Same as flecs_component_ids_get(), but returns 0 if the component is no
- * longer alive.
- *
- * @param world The world.
- * @param index Component ID array index.
- * @return The component ID.
- */
-FLECS_API
-ecs_entity_t flecs_component_ids_get_alive(
-    const ecs_world_t *world, 
-    int32_t index);
-
 /** Set a world-local component ID.
  *
  * @param world The world.
@@ -27667,7 +27654,9 @@ void write_component(world_t *world, flecs::entity_t entity, T&& value, flecs::i
     using A = std::remove_const_t<remove_reference_t<T>>;
     ecs_assert(_::type<A>::size() != 0, ECS_INVALID_PARAMETER,
         "operation invalid for empty type");
-    auto res = Write(world, entity, id, &value, sizeof(A));
+    constexpr bool copy = std::is_trivially_copy_constructible_v<A> && sizeof(A) <= 16;
+    const std::conditional_t<copy, A, remove_reference_t<T>&> new_value = value;
+    auto res = Write(world, entity, id, &new_value, sizeof(A));
     A& dst = *static_cast<A*>(res.ptr);
     if constexpr (std::is_copy_assignable_v<T> || std::is_const_v<remove_reference_t<T>>) {
         dst = FLECS_FWD(value);
@@ -33114,7 +33103,7 @@ struct type_impl {
             type_name<T>());
 #else
 #ifdef FLECS_MULTI_WORLD
-        flecs::entity_t c = flecs_component_ids_get_alive(world, index());
+        flecs::entity_t c = flecs_component_ids_get(world, index());
 #else
         flecs::entity_t c = s_id;
         if (c && !ecs_is_alive(world, c)) {

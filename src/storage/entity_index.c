@@ -215,18 +215,10 @@ void flecs_entity_index_remove_w_record(
         ECS_INTERNAL_ERROR, NULL);
 
 #ifdef FLECS_ENTITY_RANGES
-    flecs_entity_ranges_on_delete(index, entity, r);
-#endif
-}
-
-void flecs_entity_index_remove(
-    ecs_entity_index_t *index,
-    uint64_t entity)
-{
-    ecs_record_t *r = flecs_entity_index_try_get_any(index, entity);
-    if (r) {
-        flecs_entity_index_remove_w_record(index, entity, r);
+    if (index->active_range) {
+        flecs_entity_ranges_on_delete(index, entity, r);
     }
+#endif
 }
 
 void flecs_entity_index_make_alive(

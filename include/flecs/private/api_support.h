@@ -334,19 +334,6 @@ ecs_entity_t flecs_component_ids_get(
     const ecs_world_t *world, 
     int32_t index);
 
-/** Get an alive world-local component ID.
- * Same as flecs_component_ids_get(), but returns 0 if the component is no
- * longer alive.
- *
- * @param world The world.
- * @param index Component ID array index.
- * @return The component ID.
- */
-FLECS_API
-ecs_entity_t flecs_component_ids_get_alive(
-    const ecs_world_t *world, 
-    int32_t index);
-
 /** Set a world-local component ID.
  *
  * @param world The world.
