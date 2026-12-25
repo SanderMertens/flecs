@@ -10391,6 +10391,41 @@ void Observer_on_add_only_optional_w_other_component(void) {
     ecs_fini(world);
 }
 
+void Observer_on_add_only_optional_w_fixed_source_first(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t src = ecs_new_w(world, Position);
+
+    Probe ctx = {0};
+
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = ecs_id(Position), .oper = EcsOptional, .src.id = src },
+            { .id = ecs_id(Velocity), .oper = EcsOptional }
+        },
+        .callback = Observer,
+        .events = { EcsOnAdd },
+        .ctx = &ctx
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_os_zeromem(&ctx);
+
+    ecs_add(world, e, Velocity);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.s[0][0], src);
+    test_uint(ctx.s[0][1], 0);
+
+    ecs_fini(world);
+}
+
 void Observer_on_remove_multi_only_optional(void) {
     ecs_world_t *world = ecs_mini();
 
