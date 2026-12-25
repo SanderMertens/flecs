@@ -101,11 +101,7 @@ static void flecs_rest_bool_param(
 {
     const char *value = ecs_http_get_param(req, name);
     if (value) {
-        if (!ecs_os_strcmp(value, "true")) {
-            value_out[0] = true;
-        } else {
-            value_out[0] = false;
-        }
+        value_out[0] = !ecs_os_strcmp(value, "true");
     }
 }
 
