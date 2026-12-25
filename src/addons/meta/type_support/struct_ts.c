@@ -405,28 +405,35 @@ static int flecs_struct_layout(
     return 0;
 }
 
-bool flecs_struct_begin_members(
+void flecs_struct_begin_members(
     ecs_world_t *world,
     ecs_entity_t struct_type)
 {
+    if (ecs_is_stage(world) || world->struct_batch == struct_type) {
+        return;
+    }
+
+    flecs_struct_end_members(world);
+
     const EcsStruct *s = ecs_get(world, struct_type, EcsStruct);
     const EcsType *type = ecs_get(world, struct_type, EcsType);
     const EcsComponent *comp = ecs_get(world, struct_type, EcsComponent);
-    if (ecs_is_stage(world) || (type ? type->existing : comp && comp->size) ||
-        (s && ecs_vec_count(&s->members) >
+    if (!(type ? type->existing : comp && comp->size) &&
+        (!s || ecs_vec_count(&s->members) <=
             flecs_struct_inherited_count(world, struct_type, s)))
     {
-        return false;
+        world->struct_batch = struct_type;
     }
-
-    world->struct_batch = struct_type;
-    return true;
 }
 
 void flecs_struct_end_members(
-    ecs_world_t *world,
-    ecs_entity_t struct_type)
+    ecs_world_t *world)
 {
+    if (ecs_is_stage(world) || !world->struct_batch) {
+        return;
+    }
+
+    ecs_entity_t struct_type = world->struct_batch;
     world->struct_batch = 0;
     EcsStruct *s = ecs_get_mut(world, struct_type, EcsStruct);
     if (s) {
@@ -639,12 +646,6 @@ ecs_entity_t ecs_struct_init(
 #ifdef FLECS_CREATE_MEMBER_ENTITIES
     create_member_entity = true;
 #endif
-    bool batch = create_member_entity;
-    for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE && desc->members[i].name; i ++) {
-        batch = batch && !desc->members[i].offset && !desc->members[i].use_offset;
-    }
-
-    batch = batch && flecs_struct_begin_members(world, type);
     for (i = 0; i < ECS_MEMBER_DESC_CACHE_SIZE && desc->members[i].name; i ++) {
         const ecs_member_t *m_desc = &desc->members[i];
         if (!m_desc->type) {
@@ -671,15 +672,19 @@ ecs_entity_t ecs_struct_init(
                 goto error;
             }
         } else {
+            if (member.offset || member.use_offset) {
+                flecs_struct_end_members(world);
+            } else {
+                flecs_struct_begin_members(world, type);
+            }
+
             flecs_struct_create_member_entity(world, type, &member, ranges_set);
         }
     }
 
     ecs_set_scope(world, old_scope);
 
-    if (batch) {
-        flecs_struct_end_members(world, type);
-    }
+    flecs_struct_end_members(world);
 
     if (i == 0) {
         EcsStruct *s = ecs_ensure(world, type, EcsStruct);
@@ -699,7 +704,7 @@ ecs_entity_t ecs_struct_init(
 
     return type;
 error:
-    world->struct_batch = 0;
+    flecs_struct_end_members(world);
     flecs_resume_readonly(world, &rs);
     if (type) {
         ecs_delete(world, type);
@@ -771,7 +776,9 @@ int ecs_struct_add_member(
 #ifdef FLECS_CREATE_MEMBER_ENTITIES
     flecs_struct_create_member_entity(world, type, member, ranges_set);
 #else
-    if (flecs_add_member_to_struct(world, type, 0, member, true, false)) {
+    if (flecs_add_member_to_struct(
+        world, type, 0, member, world->struct_batch != type, false))
+    {
         goto error;
     }
 #endif

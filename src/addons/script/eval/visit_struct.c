@@ -63,14 +63,6 @@ int flecs_script_struct_visit(
 
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
     int32_t i, count = ecs_vec_count(&node->elements);
-    bool batch = true;
-    for (i = 0; i < count && batch; i ++) {
-        batch = elems[i].value && (elems[i].value->kind == EcsExprValue ||
-            elems[i].value->kind == EcsExprIdentifier);
-    }
-
-    batch = batch && flecs_struct_begin_members(world, ctx->entity);
-
     for (i = 0; i < count; i ++) {
         ecs_expr_initializer_element_t *elem = &elems[i];
 
@@ -84,6 +76,14 @@ int flecs_script_struct_visit(
             flecs_expr_visit_error(script, NULL,
                 "missing type for struct member '%s'", elem->member);
             break;
+        }
+
+        if (elem->value->kind == EcsExprValue ||
+            elem->value->kind == EcsExprIdentifier)
+        {
+            flecs_struct_begin_members(world, ctx->entity);
+        } else {
+            flecs_struct_end_members(world);
         }
 
         if (flecs_script_struct_member_is_inherited(
@@ -151,9 +151,7 @@ int flecs_script_struct_visit(
         ecs_set_ptr(world, m, EcsMember, &member);
     }
 
-    if (batch) {
-        flecs_struct_end_members(world, ctx->entity);
-    }
+    flecs_struct_end_members(world);
 
     if (i != count) {
         return -1;
