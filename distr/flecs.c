@@ -102233,14 +102233,14 @@ int flecs_script_assign_apply(
         ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
         void *dst = flecs_script_assign_target(
             v, node, var->value.ptr, indices);
-        if (!dst) {
-            return -1;
-        }
-
-        return action(v, node, dst, ctx);
+        return dst ? action(v, node, dst, ctx) : -1;
     }
 
-    if (node->global) {
+    ecs_entity_t owner = node->global;
+    ecs_id_t component = ecs_id(EcsScriptMutVar);
+    const ecs_type_info_t *copy_ti = NULL;
+    void *root = NULL;
+    if (owner) {
         EcsScriptMutVar *mv = NULL;
         if (ecs_is_alive(world, node->global)) {
             mv = ecs_get_mut(world, node->global, EcsScriptMutVar);
@@ -102253,61 +102253,60 @@ int flecs_script_assign_apply(
             return -1;
         }
 
-        void *dst = flecs_script_assign_target(
-            v, node, mv->value.ptr, indices);
-        if (!dst) {
-            return -1;
+        root = mv->value.ptr;
+    } else {
+        owner = v->template_instance;
+        component = node->component;
+        if (node->entity) {
+            owner = entity;
+            if (flecs_script_invalid(v, node,
+                flecs_validate_get(world, owner, component)))
+            {
+                return -1;
+            }
+        } else if (node->parent && owner && ecs_is_alive(world, owner)) {
+            owner = ecs_get_parent(world, owner);
         }
 
-        if (action(v, node, dst, ctx)) {
-            return -1;
-        }
-
-        ecs_modified(world, node->global, EcsScriptMutVar);
-        return 0;
-    }
-
-    ecs_entity_t instance = v->template_instance;
-    if (node->entity) {
-        instance = entity;
-        if (flecs_script_invalid(v, node,
-            flecs_validate_get(world, instance, node->component)))
+        if (!owner || !ecs_is_alive(world, owner) ||
+            !ecs_has_id(world, owner, component))
         {
+            flecs_script_eval_error(v, node,
+                "cannot assign to '%s': template instance is no longer alive",
+                node->name);
             return -1;
         }
-    } else if (node->parent && instance && ecs_is_alive(world, instance)) {
-        instance = ecs_get_parent(world, instance);
+
+        ecs_search(world, ecs_get_table(world, owner), component, &component);
+        const ecs_type_info_t *ti = ecs_get_type_info(world, component);
+        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+
+        if (!ti->hooks.on_replace && !ecs_stage_is_readonly(world)) {
+            root = ecs_get_mut_id(world, owner, component);
+        }
+
+        if (!root) {
+            const void *cur = ecs_get_id(world, owner, component);
+            ecs_assert(cur != NULL, ECS_INTERNAL_ERROR, NULL);
+            copy_ti = ti;
+            root = ecs_ptr_new_w_type_info(world, ti);
+            ecs_ptr_copy_w_type_info(world, ti, root, cur);
+        }
     }
 
-    if (!instance || !ecs_is_alive(world, instance) ||
-        !ecs_has_id(world, instance, node->component))
-    {
-        flecs_script_eval_error(v, node,
-            "cannot assign to '%s': template instance is no longer alive",
-            node->name);
-        return -1;
+    void *dst = flecs_script_assign_target(v, node, root, indices);
+    int result = dst ? action(v, node, dst, ctx) : -1;
+    if (!result && copy_ti) {
+        ecs_set_id(world, owner, component,
+            flecs_ito(size_t, copy_ti->size), root);
+    } else if (!result) {
+        ecs_modified_id(world, owner, component);
     }
 
-    ecs_id_t component = node->component;
-    ecs_search(world, ecs_get_table(world, instance), component, &component);
-
-    const ecs_type_info_t *comp_ti = ecs_get_type_info(world, component);
-    ecs_assert(comp_ti != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    const void *cur = ecs_get_id(world, instance, component);
-    ecs_assert(cur != NULL, ECS_INTERNAL_ERROR, NULL);
-    void *copy = ecs_ptr_new_w_type_info(world, comp_ti);
-    ecs_ptr_copy_w_type_info(world, comp_ti, copy, cur);
-
-    int result = -1;
-    void *dst = flecs_script_assign_target(v, node, copy, indices);
-    if (dst && !action(v, node, dst, ctx)) {
-        ecs_set_id(world, instance, component,
-            flecs_ito(size_t, comp_ti->size), copy);
-        result = 0;
+    if (copy_ti) {
+        ecs_ptr_free_w_type_info(world, copy_ti, root);
     }
 
-    ecs_ptr_free_w_type_info(world, comp_ti, copy);
     return result;
 }
 
