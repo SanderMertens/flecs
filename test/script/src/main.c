@@ -2001,6 +2001,7 @@ void Template_redefine_w_other_prop_order_w_string(void);
 void Template_derive_from_template_redefined_w_other_prop_order(void);
 void Template_add_prop_to_template_used_by_other_template(void);
 void Template_change_type_of_prop_w_struct_add_member(void);
+void Template_struct_redefined_after_initializer(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13483,6 +13484,10 @@ bake_test_case Template_testcases[] = {
     {
         "change_type_of_prop_w_struct_add_member",
         Template_change_type_of_prop_w_struct_add_member
+    },
+    {
+        "struct_redefined_after_initializer",
+        Template_struct_redefined_after_initializer
     }
 };
 
@@ -27766,7 +27771,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        265,
+        266,
         Template_testcases,
         1,
         Template_params

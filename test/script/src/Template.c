@@ -12047,3 +12047,37 @@ void Template_change_type_of_prop_w_struct_add_member(void) {
 
     ecs_fini(world);
 }
+
+void Template_struct_redefined_after_initializer(void) {
+    test_quarantine("25 Dec 2026");
+
+    typedef struct {
+        int64_t a;
+        int32_t b;
+    } Foo;
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr_1 =
+    HEAD "struct Foo(a: i32, b: i32)"
+    LINE "template Bar {"
+    LINE "  prop v: i32 = 5"
+    LINE "  child { Foo: {a: v, b: v} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", "struct Foo(a: i64, b: i32)", &ir_desc, NULL) == 0);
+    test_assert(ecs_script_run_w_desc(
+        world, "s3", "Bar inst", &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Foo *value = ecs_get_id(world, child, ecs_lookup(world, "Foo"));
+    test_assert(value != NULL);
+    test_int(value->a, 5);
+    test_int(value->b, 5);
+
+    ecs_fini(world);
+}
