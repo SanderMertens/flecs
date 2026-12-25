@@ -1256,7 +1256,8 @@
                 "delete_tree_w_on_delete_target_pairs_to_child",
                 "delete_with_pair_to_child_of_matched_entity",
                 "delete_after_new_w_parent_in_on_remove",
-                "bulk_init_w_parent_value"
+                "bulk_init_w_parent_value",
+                "clone_child_w_value"
             ]
         }, {
             "id": "Hierarchies",
