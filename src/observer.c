@@ -1277,6 +1277,7 @@ static int flecs_multi_observer_init(
     if (has_not) {
         ecs_query_desc_t not_desc = desc->query;
         not_desc.expr = NULL;
+        not_desc.cache_kind = EcsQueryCacheNone;
 
         ecs_os_memcpy_n(not_desc.terms, o->query->terms, 
             ecs_term_t, term_count); /* cast suppresses warning */
