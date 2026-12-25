@@ -149,11 +149,15 @@ int flecs_script_value_init(
     ecs_script_eval_visitor_t *v,
     const ecs_type_info_t *ti,
     const void *existing,
-    bool zero,
+    int32_t set_prop_count,
     bool from_ref,
     void *ptr)
 {
-    if (zero || !flecs_type_info_ctor(ptr, 1, ti)) {
+    const EcsStruct *st = set_prop_count
+        ? ecs_get(v->world, ti->component, EcsStruct) : NULL;
+    if ((st && ecs_vec_count(&st->members) == set_prop_count) ||
+        !flecs_type_info_ctor(ptr, 1, ti))
+    {
         ecs_os_memset(ptr, 0, ti->size);
     }
 
@@ -1416,7 +1420,7 @@ static int flecs_script_set_template_ref(
     }
 
     void *value = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
-    int result = flecs_script_value_init(v, ti, NULL, false, true, value);
+    int result = flecs_script_value_init(v, ti, NULL, 0, true, value);
     if (!result) {
         ecs_set_id(v->world, src, id, flecs_itosize(ti->size), value);
     }
@@ -1735,7 +1739,7 @@ static int flecs_script_eval_component(
         bool moved = false;
         int result = flecs_script_value_init(v, ti, node->is_partial
                     ? ecs_get_id(v->world, src, node->id.eval) : NULL,
-                node->sets_all_props, node->id.interface != 0, value.ptr) ||
+                node->set_prop_count, node->id.interface != 0, value.ptr) ||
             flecs_script_eval_expr(v, &node->expr, &value) ||
             flecs_script_set_component(
                 v, node, src, node->id.eval, ti, value.ptr, &moved);
@@ -1768,7 +1772,7 @@ int flecs_script_eval_with_tag_id(
         ecs_value_t *value = flecs_script_with_append(v, ti);
         value->type = id;
         value->ptr = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
-        return flecs_script_value_init(v, ti, NULL, false, true, value->ptr);
+        return flecs_script_value_init(v, ti, NULL, 0, true, value->ptr);
     }
 
     ecs_value_t *value = flecs_script_with_append(v, NULL);
@@ -1805,7 +1809,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_with_component(
     ecs_value_t *value = flecs_script_with_append(v, ti);
     value->ptr = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
     value->type = ti->component; // Expression parser needs actual type
-    if (flecs_script_value_init(v, ti, NULL, false,
+    if (flecs_script_value_init(v, ti, NULL, 0,
             node->id.interface != 0, value->ptr) ||
         flecs_script_eval_expr(v, &node->expr, value))
     {
