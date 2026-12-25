@@ -817,6 +817,10 @@ void flecs_component_init_sparse(
     ecs_world_t *world,
     ecs_component_record_t *cr);
 
+ecs_flags32_t flecs_component_event_flags(
+    const ecs_world_t *world,
+    ecs_id_t id);
+
 /* Return flags for matching component records */
 ecs_flags32_t flecs_id_flags_get(
     ecs_world_t *world,
@@ -13595,6 +13599,7 @@ static void flecs_inc_observer_count(
             }
         } else if (cr) {
             cr->flags &= ~flags;
+            cr->flags |= flecs_component_event_flags(world, id);
         }
     }
 
@@ -27110,7 +27115,7 @@ static void flecs_component_fini_sparse(
     }
 }
 
-static ecs_flags32_t flecs_component_event_flags(
+ecs_flags32_t flecs_component_event_flags(
     const ecs_world_t *world,
     ecs_id_t id)
 {

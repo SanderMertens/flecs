@@ -154,6 +154,7 @@ static void flecs_inc_observer_count(
             }
         } else if (cr) {
             cr->flags &= ~flags;
+            cr->flags |= flecs_component_event_flags(world, id);
         }
     }
 
