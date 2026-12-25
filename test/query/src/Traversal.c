@@ -14522,3 +14522,40 @@ void Traversal_this_written_up_inherited_from_2nd_base(void) {
 
     ecs_fini(world);
 }
+
+void Traversal_this_written_self_up_isa_any_tgt_inherited(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Foo);
+
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_pair(world, Rel, Tgt);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add(world, e, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ Foo }, { ecs_pair(Rel, EcsAny) }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(Foo, ecs_field_id(&it, 0));
+    test_uint(ecs_pair(Rel, EcsWildcard), ecs_field_id(&it, 1));
+    test_uint(0, ecs_field_src(&it, 0));
+    test_uint(base, ecs_field_src(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
