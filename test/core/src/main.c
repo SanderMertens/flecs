@@ -2135,6 +2135,7 @@ void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void);
 void ComponentLifecycle_on_add_dont_fragment_new_entity(void);
 void ComponentLifecycle_on_remove_dont_fragment_new_entity(void);
 void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void);
+void ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer(void);
 
 // Testsuite 'Pairs'
 void Pairs_disable_toggle_component_and_toggle_pair(void);
@@ -12483,6 +12484,10 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "on_add_hook_new_entity_from_empty_entity",
         ComponentLifecycle_on_add_hook_new_entity_from_empty_entity
+    },
+    {
+        "on_set_hook_create_entities_in_table_w_on_set_observer",
+        ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer
     }
 };
 
@@ -20563,7 +20568,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        217,
+        218,
         ComponentLifecycle_testcases
     },
     {

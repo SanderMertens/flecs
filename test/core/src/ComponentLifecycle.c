@@ -7028,3 +7028,43 @@ void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void) {
 
     ecs_fini(world);
 }
+
+static void CreateEntitiesInTableOnSet(ecs_iter_t *it) {
+    if (ecs_count_id(it->world, it->event_id) == 1) {
+        ecs_bulk_new_w_id(it->world, it->event_id, 1000);
+    }
+}
+
+static void OnSetPosition(ecs_iter_t *it) {
+    Position *p = ecs_field(it, Position, 0);
+    test_int(it->count, 1);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    (*(int32_t*)it->ctx) ++;
+}
+
+void ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .on_set = CreateEntitiesInTableOnSet
+    });
+
+    int32_t invoked = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = OnSetPosition,
+        .ctx = &invoked
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {10, 20});
+    test_int(invoked, 1);
+
+    ecs_fini(world);
+}
