@@ -4236,6 +4236,8 @@
                 "for_entity_vector_duplicate_entities",
                 "for_entity_vector_null_element_uses_index",
                 "for_vector_insert_keys_by_index",
+                "for_vector_remove_keeps_children_of_named_parent",
+                "for_vector_remove_keeps_first_child_of_repeated_named_parent",
                 "for_struct_w_entity_vector_insert_keys_by_index",
                 "template_for_entity_vector_insert_keeps_items",
                 "template_of_other_script_runs_once_per_update",

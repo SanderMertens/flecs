@@ -35,7 +35,7 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t visit;
     int32_t scope_slot;
     ecs_script_for_slot_t *for_slot;
-    uint64_t for_key;
+    ecs_script_for_slot_t *for_row;
     ecs_map_t *order;
     bool force;
     bool dirty;
@@ -70,6 +70,7 @@ struct flecs_script_entity_state_t {
     int32_t symbol;
     int32_t id_count;
     ecs_script_for_slot_t *for_slot;
+    ecs_script_for_slot_t *prev_for_row;
     bool created;
     bool owned_by_other;
 };
@@ -163,8 +164,6 @@ typedef struct flecs_script_for_state_t {
     ecs_map_iter_t map_it;
     ecs_script_for_slot_t *for_slot;
     ecs_script_for_slot_t *slot;
-    uint64_t outer_key;
-    uint64_t key;
     bool force;
 } flecs_script_for_state_t;
 

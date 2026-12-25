@@ -1995,6 +1995,9 @@ static int flecs_script_type_for(
         node->loop_var_sp[i] = t->v->vars->sp + i;
     }
 
+    node->by_index = state.kind < FlecsScriptForMap &&
+        state.var_types[state.elem_var] != ecs_id(ecs_entity_t);
+
     int32_t interface_var_count = ecs_vec_count(&t->interface_vars);
     int32_t query_var_count = ecs_vec_count(&t->query_vars);
     ecs_entity_t elem_interface = node->query ? 0 :

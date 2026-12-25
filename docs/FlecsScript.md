@@ -2475,11 +2475,11 @@ An anonymous entity is identified by the statement that creates it and by the it
 | **Loop**                 | **Iteration key**             |
 |--------------------------|-------------------------------|
 | `for i in from..to`      | The value of `i`              |
-| Array or vector          | The element index             |
+| Array or vector          | The element index, or the element if it is an entity |
 | Map                      | The map key                   |
 | Query                    | The matched entity            |
 
-In nested loops the key of an iteration includes the keys of the enclosing loops. If a query returns the same entity more than once, each result gets its own entity. A named entity is identified by its name instead:
+In nested loops the key of an iteration includes the keys of the enclosing loops. If a query returns the same entity more than once, each result gets its own entity. A named entity is identified by its name instead. If the name uses the loop variable of a range, array or vector, the anonymous entities in its scope are identified by the named entity and not by the iteration:
 
 ```cpp
 for i in 0..count {

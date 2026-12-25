@@ -4134,6 +4134,8 @@ void Reactivity_for_entity_vector_replace_deletes_item(void);
 void Reactivity_for_entity_vector_duplicate_entities(void);
 void Reactivity_for_entity_vector_null_element_uses_index(void);
 void Reactivity_for_vector_insert_keys_by_index(void);
+void Reactivity_for_vector_remove_keeps_children_of_named_parent(void);
+void Reactivity_for_vector_remove_keeps_first_child_of_repeated_named_parent(void);
 void Reactivity_for_struct_w_entity_vector_insert_keys_by_index(void);
 void Reactivity_template_for_entity_vector_insert_keeps_items(void);
 void Reactivity_template_of_other_script_runs_once_per_update(void);
@@ -21897,6 +21899,14 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_vector_insert_keys_by_index
     },
     {
+        "for_vector_remove_keeps_children_of_named_parent",
+        Reactivity_for_vector_remove_keeps_children_of_named_parent
+    },
+    {
+        "for_vector_remove_keeps_first_child_of_repeated_named_parent",
+        Reactivity_for_vector_remove_keeps_first_child_of_repeated_named_parent
+    },
+    {
         "for_struct_w_entity_vector_insert_keys_by_index",
         Reactivity_for_struct_w_entity_vector_insert_keys_by_index
     },
@@ -27824,7 +27834,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        331,
+        333,
         Reactivity_testcases,
         1,
         Reactivity_params

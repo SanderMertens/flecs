@@ -330,8 +330,9 @@ static bool flecs_script_template_claims_for(
             &states[s]->for_slots);
         int32_t f, for_count = ecs_vec_count(&states[s]->for_slots);
         for (f = 0; f < for_count; f ++) {
-            ecs_script_for_entry_t *entry = ecs_map_get_deref(
-                &slots[f].entries, ecs_script_for_entry_t, entity);
+            const ecs_map_t *entries = &slots[f].entries;
+            ecs_script_for_entry_t *entry = !ecs_map_is_init(entries) ? NULL :
+                ecs_map_get_deref(entries, ecs_script_for_entry_t, entity);
             if (!entry) {
                 continue;
             }
@@ -409,11 +410,7 @@ static void flecs_script_template_for_slot_release(
             }
         }
 
-        flecs_script_for_slot_remove_key(slot, entity, entry->key);
-        ecs_vec_fini_t(NULL, &entry->components, ecs_script_for_component_t);
-        ecs_map_remove_free(&slot->entries, entity);
-        slot->cache_entity = 0;
-        slot->cache_entry = NULL;
+        flecs_script_for_slot_remove(slot, entry);
     }
 }
 

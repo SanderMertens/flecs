@@ -143,6 +143,7 @@ struct ecs_script_entity_t {
     bool kind_w_expr;
     bool non_fragmenting_parent;
     bool tree_annot;
+    bool is_for_row;
     int32_t type_index;
     int32_t base_count;
     ecs_script_scope_t *scope;
@@ -373,6 +374,7 @@ typedef struct ecs_script_for_t {
     ecs_expr_node_t *expr;
     ecs_script_scope_t *scope;
     int32_t for_slot;
+    bool by_index;
 } ecs_script_for_t;
 
 typedef struct ecs_script_include_t {

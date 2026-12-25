@@ -1080,6 +1080,7 @@ int flecs_script_eval_entity_enter_w_name(
         .prev_is_with_scope = v->is_with_scope,
         .prev_template_entity = v->template_entity,
         .prev_force = v->force,
+        .prev_for_row = v->for_row,
         .symbol = -1
     };
 
@@ -1145,7 +1146,11 @@ int flecs_script_eval_entity_enter_w_name(
 
     if (!state->eval) {
         if (!name && v->for_slot) {
-            for_key = flecs_script_for_key(v->for_key, (uintptr_t)node);
+            for_key = flecs_script_for_slot_key(
+                v->for_slot, v->for_row, (uintptr_t)node);
+            if (v->for_row) {
+                for_key = flecs_script_for_key(v->parent, for_key);
+            }
             state->eval = flecs_script_for_slot_find(
                 v->world, v->for_slot, &for_key, v->parent, v->visit);
         } else if ((v->for_slot || node->name_expr) && !v->force) {
@@ -1267,6 +1272,10 @@ int flecs_script_eval_entity_enter_w_name(
         ecs_vec_clear(&v->r->annot);
     }
 
+    if (node->is_for_row) {
+        v->for_row = v->for_slot;
+    }
+
     v->is_with_scope = false;
     v->template_entity = 0;
     v->force = v->for_slot
@@ -1317,6 +1326,7 @@ int flecs_script_eval_entity_leave(
     v->template_entity = state->prev_template_entity;
     v->is_with_scope = state->prev_is_with_scope;
     v->force = state->prev_force;
+    v->for_row = state->prev_for_row;
 
     if (state->eval_kind && !node->kind_w_expr) {
         /* The scope of a new type can put the type in use before the type is
@@ -3093,7 +3103,8 @@ bool flecs_script_for_cond(
     if (!v->for_slot) {
         return false;
     }
-    uint64_t key = flecs_script_for_key(v->for_key, (uintptr_t)node);
+    uint64_t key = flecs_script_for_slot_key(
+        v->for_slot, NULL, (uintptr_t)node);
     uint64_t *value = ecs_map_ensure(&v->for_slot->conditions, key);
     if (!store) {
         if (!*value || flecs_script_eval_force(v, node, v->force)) {
