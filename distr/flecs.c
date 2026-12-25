@@ -39463,7 +39463,7 @@ bool flecs_query_finalize_simple(
         {
             term->flags_ |= EcsTermIdInherited;
             q->flags |= EcsQueryHasComponentInheritance;
-            trivial = false; inherited_count ++;
+            inherited_count = (int8_t)(inherited_count + trivial); trivial = false;
         }
 
         if (cacheable) {
