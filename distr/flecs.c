@@ -51696,6 +51696,7 @@ static inline FLECS_ALWAYS_INLINE int flecs_script_eval_pair_scope_enter(
 
 typedef struct ecs_script_type_table_t {
     int32_t parent;
+    bool has_names;
     ecs_script_entity_t *owner;
 } ecs_script_type_table_t;
 
@@ -104843,7 +104844,8 @@ static void flecs_script_type_init(
         ecs_script_type_interface_var_t, 0);
     ecs_vec_init_t(NULL, &t->query_vars, ecs_script_type_query_var_t, 0);
     flecs_hashmap_init(&t->names, flecs_script_type_name_t, int32_t,
-        flecs_script_type_name_hash, flecs_script_type_name_compare, NULL);
+        flecs_script_type_name_hash, flecs_script_type_name_compare,
+        t->v->r->allocator);
     flecs_script_type_table_new(t, -1, NULL);
 }
 
@@ -104868,6 +104870,7 @@ int32_t flecs_script_type_table_new(
         NULL, &t->tables, ecs_script_type_table_t);
     table->parent = parent;
     table->owner = owner;
+    table->has_names = false;
     return ecs_vec_count(&t->tables) - 1;
 }
 
@@ -104944,7 +104947,7 @@ static ecs_script_type_entity_t* flecs_script_type_find_in(
     flecs_script_type_name_t key = {name, scope, length, table};
     const int32_t *index = flecs_hashmap_get(&t->names, &key, int32_t);
     return index ? ecs_vec_get_t(
-        &t->entities, ecs_script_type_entity_t, *index) : NULL;
+        &t->entities, ecs_script_type_entity_t, *index - 1) : NULL;
 }
 
 static ecs_script_type_entity_t* flecs_script_type_find(
@@ -104956,10 +104959,14 @@ static ecs_script_type_entity_t* flecs_script_type_find(
     int32_t table = t->table;
     ecs_script_type_entity_t *entity = NULL;
     while (!entity && table != -1) {
-        entity = flecs_script_type_find_in(
-            t, (uint64_t)table, true, name, length);
-        table = ecs_vec_get_t(
-            &t->tables, ecs_script_type_table_t, table)->parent;
+        const ecs_script_type_table_t *scope = ecs_vec_get_t(
+            &t->tables, ecs_script_type_table_t, table);
+        if (scope->has_names) {
+            entity = flecs_script_type_find_in(
+                t, (uint64_t)table, true, name, length);
+        }
+
+        table = scope->parent;
     }
 
     while (entity && sep) {
@@ -105012,64 +105019,56 @@ static ecs_script_type_entity_t* flecs_script_type_declare(
     int32_t *slot,
     bool has_scope)
 {
-    ecs_size_t length = ecs_os_strlen(name);
-    ecs_script_type_entity_t *entity = flecs_script_type_find_in(
-        t, (uint64_t)t->table, true, name, length);
-    if (entity) {
-        *slot = entity->slot;
+    flecs_script_type_name_t key = {
+        name, (uint64_t)t->table, ecs_os_strlen(name), true
+    };
+    int32_t *elem = flecs_hashmap_ensure(&t->names, &key, int32_t).value;
+    int32_t index = *elem;
+    ecs_script_type_entity_t *entity;
+    if (index) {
+        entity = ecs_vec_get_t(
+            &t->entities, ecs_script_type_entity_t, index - 1);
         if (node && !entity->node) {
             entity->node = node;
             ecs_os_zeromem(&t->ensured);
         }
+    } else {
+        ecs_script_type_table_t *table = ecs_vec_get_t(
+            &t->tables, ecs_script_type_table_t, t->table);
+        table->has_names = true;
 
-        if (node) {
-            node->type_index = (int32_t)(entity -
-                (ecs_script_type_entity_t*)ecs_vec_first(&t->entities)) + 1;
+        entity = ecs_vec_append_t(
+            NULL, &t->entities, ecs_script_type_entity_t);
+        entity->node = node;
+        entity->parent_node = table->owner;
+        entity->parent = t->v->parent;
+        entity->child_table = -1;
+        entity->slot = flecs_script_type_slot_new(t, *slot);
+        entity->in_template = t->template_scope;
+        entity->in_for = t->for_depth != 0;
+        *elem = index = ecs_vec_count(&t->entities);
+        if (!entity->parent_node && entity->parent) {
+            key.scope = entity->parent;
+            key.table = false;
+            *(int32_t*)flecs_hashmap_ensure(
+                &t->names, &key, int32_t).value = index;
         }
-
-        if (has_scope && entity->child_table == -1) {
-            entity->child_table = flecs_script_type_table_new(
-                t, t->table, node);
-        } else if (node && entity->child_table != -1) {
-            ecs_script_type_table_t *child_table = ecs_vec_get_t(
-                &t->tables, ecs_script_type_table_t, entity->child_table);
-            if (!child_table->owner) {
-                child_table->owner = node;
-            }
-        }
-
-        return entity;
-    }
-
-    entity = ecs_vec_append_t(
-        NULL, &t->entities, ecs_script_type_entity_t);
-    entity->node = node;
-    entity->parent_node = flecs_script_type_owner(t);
-    entity->parent = t->v->parent;
-    entity->child_table = -1;
-    entity->slot = flecs_script_type_slot_new(t, *slot);
-    entity->in_template = t->template_scope;
-    entity->in_for = t->for_depth != 0;
-    int32_t index = ecs_vec_count(&t->entities) - 1;
-    flecs_script_type_name_t key = {name, (uint64_t)t->table, length, true};
-    flecs_hashmap_result_t result = flecs_hashmap_ensure(
-        &t->names, &key, int32_t);
-    *(int32_t*)result.value = index;
-    if (!entity->parent_node) {
-        key.scope = entity->parent;
-        key.table = false;
-        result = flecs_hashmap_ensure(&t->names, &key, int32_t);
-        *(int32_t*)result.value = index;
-    }
-
-    if (node) {
-        node->type_index = index + 1;
     }
 
     *slot = entity->slot;
-    if (has_scope) {
+    if (node) {
+        node->type_index = index;
+    }
+
+    if (has_scope && entity->child_table == -1) {
         entity->child_table = flecs_script_type_table_new(
             t, t->table, node);
+    } else if (node && entity->child_table != -1) {
+        ecs_script_type_table_t *child_table = ecs_vec_get_t(
+            &t->tables, ecs_script_type_table_t, entity->child_table);
+        if (!child_table->owner) {
+            child_table->owner = node;
+        }
     }
 
     return entity;

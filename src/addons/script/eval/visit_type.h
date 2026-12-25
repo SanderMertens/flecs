@@ -8,6 +8,7 @@
 
 typedef struct ecs_script_type_table_t {
     int32_t parent;
+    bool has_names;
     ecs_script_entity_t *owner;
 } ecs_script_type_table_t;
 
