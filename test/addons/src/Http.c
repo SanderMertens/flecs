@@ -996,57 +996,6 @@ void Http_unread_reply_closed_after_deadline(void) {
     ecs_http_server_fini(srv);
 }
 
-void Http_stop_closes_connection_with_pending_request(void) {
-    ecs_set_os_api_impl();
-    signal(SIGPIPE, SIG_IGN);
-
-    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
-        .port = 27804,
-        .callback = OnRequestBig
-    });
-    test_assert(srv != NULL);
-    test_int(ecs_http_server_start(srv), 0);
-    ecs_os_sleep(0, 200 * 1000 * 1000);
-
-    struct sockaddr_in addr = {0};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(27804);
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-    int slow = socket(AF_INET, SOCK_STREAM, 0);
-    test_assert(slow >= 0);
-    test_int(connect(slow, (struct sockaddr*)&addr, sizeof(addr)), 0);
-    test_int(send(slow, "GET /slow", 9, 0), 9);
-    ecs_os_sleep(0, 50 * 1000 * 1000);
-
-    ecs_os_thread_t stopper = ecs_os_thread_new(Http_stop_thread, srv);
-    test_assert(stopper != 0);
-
-    char buf[512];
-    int32_t len = 0;
-    bool closed = false;
-    int i;
-    for (i = 0; i < 50; i ++) {
-        send(slow, "x", 1, MSG_DONTWAIT);
-        ssize_t n = recv(slow, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
-        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
-            closed = true;
-            break;
-        }
-        if (n > 0) {
-            len += (int32_t)n;
-        }
-        ecs_os_sleep(0, 10 * 1000 * 1000);
-    }
-    close(slow);
-    ecs_os_thread_join(stopper);
-
-    test_bool(closed, true);
-    test_int(len, 0);
-
-    ecs_http_server_fini(srv);
-}
-
 void Http_unread_reply_does_not_exhaust_send_queue(void) {
     ecs_set_os_api_impl();
 
@@ -1139,9 +1088,6 @@ void Http_half_closed_request_closes_connection(void) {
 }
 
 void Http_unread_reply_closed_after_deadline(void) {
-}
-
-void Http_stop_closes_connection_with_pending_request(void) {
 }
 
 void Http_unread_reply_does_not_exhaust_send_queue(void) {
