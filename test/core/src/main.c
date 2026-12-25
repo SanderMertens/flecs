@@ -413,6 +413,7 @@ void Search_search_relation_inherit_from_parent(void);
 void Search_search_relation_dont_inherit(void);
 void Search_search_relation_dont_inherit_from_parent(void);
 void Search_search_relation_exclusive(void);
+void Search_search_relation_at_offset_component_from_base(void);
 
 // Testsuite 'Event'
 void Event_table_1_id_w_trigger(void);
@@ -5718,6 +5719,10 @@ bake_test_case Search_testcases[] = {
     {
         "search_relation_exclusive",
         Search_search_relation_exclusive
+    },
+    {
+        "search_relation_at_offset_component_from_base",
+        Search_search_relation_at_offset_component_from_base
     }
 };
 
@@ -20344,7 +20349,7 @@ static bake_test_suite suites[] = {
         "Search",
         NULL,
         NULL,
-        19,
+        20,
         Search_testcases
     },
     {
