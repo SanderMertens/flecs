@@ -19466,7 +19466,7 @@ static int32_t flecs_table_search_relation_pairs(
     int32_t column;
     ecs_id_t id_r;
     if (offset) {
-        column = flecs_table_offset_search(table, offset, rel, &id_r);
+        column = flecs_table_offset_search(table, offset, cr_r->id, &id_r);
     } else {
         column = flecs_table_search(table, cr_r, &id_r, 0);
     }
@@ -19485,7 +19485,7 @@ static int32_t flecs_table_search_relation_pairs(
             break;
         }
 
-        column = flecs_table_offset_search(table, column + 1, rel, &id_r);
+        column = flecs_table_offset_search(table, column + 1, cr_r->id, &id_r);
     }
 
     return -1;
