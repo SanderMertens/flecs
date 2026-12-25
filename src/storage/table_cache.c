@@ -130,6 +130,22 @@ void* ecs_table_cache_get(
     return NULL;
 }
 
+int32_t flecs_table_cache_index(
+    const ecs_table_cache_t *cache,
+    const ecs_table_record_t *tr)
+{
+    const ecs_table_cache_elem_t *records = cache->records.array;
+    int32_t index = tr->cache_index, count = ecs_vec_count(&cache->records);
+    while (count > UINT16_MAX + 1 && records[index].tr != tr) {
+        index += UINT16_MAX + 1;
+        ecs_assert(index < count, ECS_INTERNAL_ERROR, NULL);
+    }
+
+    ecs_assert(records[index].tr == tr, ECS_INTERNAL_ERROR, NULL);
+
+    return index;
+}
+
 void* ecs_table_cache_remove(
     ecs_table_cache_t *cache,
     uint64_t table_id,
@@ -147,14 +163,7 @@ void* ecs_table_cache_remove(
     ecs_table_cache_elem_t *records = ecs_vec_first_t(
         &cache->records, ecs_table_cache_elem_t);
 
-    const ecs_table_record_t *tr = (ecs_table_record_t*)elem;
-    int32_t index = tr->cache_index;
-    while (last > UINT16_MAX && records[index].tr != tr) {
-        index += UINT16_MAX + 1;
-        ecs_assert(index <= last, ECS_INTERNAL_ERROR, NULL);
-    }
-
-    ecs_assert(records[index].tr == tr, ECS_INTERNAL_ERROR, NULL);
+    int32_t index = flecs_table_cache_index(cache, (ecs_table_record_t*)elem);
 
     if (ecs_map_is_init(&cache->index)) {
         ecs_map_remove(&cache->index, table_id);

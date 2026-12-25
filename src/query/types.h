@@ -165,6 +165,7 @@ typedef struct {
     int16_t column;
     int16_t remaining;
     bool non_fragmenting;
+    int8_t rarest;
     ecs_table_t *prev_table;
     const ecs_table_record_t *prev_tr;
 } ecs_query_table_iter_ctx_t;
@@ -176,6 +177,7 @@ typedef struct {
     int16_t column;
     int16_t remaining;
     bool non_fragmenting;
+    int8_t rarest;
     ecs_table_t *prev_table;
     const ecs_table_record_t *prev_tr;
 
