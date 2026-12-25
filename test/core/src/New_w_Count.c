@@ -992,8 +992,6 @@ static void CreateEntitiesOnSet(ecs_iter_t *it) {
 }
 
 void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
