@@ -218,16 +218,10 @@ static bool flecs_query_pred_match(
 
         op_ctx->range = l;
         op_ctx->index = l.offset;
-        op_ctx->name_col = flecs_ito(int16_t,   
-            ecs_table_get_type_index(ctx->world, l.table, 
-                ecs_pair(ecs_id(EcsIdentifier), EcsName)));
+        op_ctx->name_col = l.table->name_column;
         if (op_ctx->name_col == -1) {
             return is_neq;
         }
-
-        op_ctx->name_col = flecs_ito(int16_t, 
-            l.table->column_map[op_ctx->name_col]);
-        ecs_assert(op_ctx->name_col != -1, ECS_INTERNAL_ERROR, NULL);
     } else {
         if (op_ctx->name_col == -1) {
             /* Table has no name */

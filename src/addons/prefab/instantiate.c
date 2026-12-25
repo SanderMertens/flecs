@@ -153,8 +153,7 @@ static void flecs_instantiate_children_inherit(
     const ecs_entity_t *children = ecs_table_entities(child_table);
 
     ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
-    int32_t name_column = ecs_table_get_column_index(
-        world, child_table, name_id);
+    int32_t name_column = child_table->name_column;
 
     EcsIdentifier *names = NULL;
     if (name_column != -1) {
@@ -187,10 +186,8 @@ static void flecs_instantiate_children_inherit(
             int32_t type_count = i_table->type.count;
             component_data = ecs_os_alloca_n(void*, type_count);
             ecs_os_memset_n(component_data, 0, void*, type_count);
-            int32_t name_index = ecs_table_get_type_index(
-                world, i_table, name_id);
-            ecs_assert(name_index != -1, ECS_INTERNAL_ERROR, NULL);
-            component_data[name_index] = &names[j];
+            component_data[ecs_table_column_to_type_index(
+                i_table, i_table->name_column)] = &names[j];
         }
 
         ecs_entity_t child_id = flecs_instantiate_alloc_child_id(

@@ -1029,7 +1029,6 @@ typedef struct ecs_table__t {
         ecs_entity_t id;
     } parent;                        /* Parent. Include world so it can be cast
                                       * to a flecs::entity. */
-    int16_t name_column;             /* Column with entity name */
     int16_t doc_name_column;         /* Column with entity doc name */
 #endif
 } ecs_table__t;
@@ -1059,6 +1058,7 @@ struct ecs_table_t {
     int16_t column_count;            /* Number of components (excluding tags) */
     int16_t isa_index;               /* Index of first IsA pair in table. */
     uint32_t version;                /* Version of table */
+    int16_t name_column;             /* Column with entity name, or -1. */
 
     uint64_t bloom_filter;           /* For quick matching with queries */
 
@@ -2633,7 +2633,6 @@ struct ecs_world_t {
     ecs_component_record_t *cr_isa_wildcard;
     ecs_component_record_t *cr_childof_0;
     ecs_component_record_t *cr_childof_wildcard;
-    ecs_component_record_t *cr_identifier_name;
 
     /* Head of list that points to all non-fragmenting component ids */
     ecs_component_record_t *cr_non_fragmenting_head;
@@ -3852,8 +3851,6 @@ static ecs_table_t* flecs_bootstrap_component_table(
     ecs_component_record_t *cr = flecs_components_ensure(
         world, ecs_pair_t(EcsIdentifier, EcsWildcard));
     cr->flags |= EcsIdOnInstantiateDontInherit;
-    world->cr_identifier_name =
-        flecs_components_ensure(world, ecs_pair_t(EcsIdentifier, EcsName));
     world->cr_childof_0 = flecs_components_ensure(world, 
         ecs_pair(EcsChildOf, 0));
 
@@ -9478,7 +9475,6 @@ ecs_table_range_t flecs_range_from_entity(
 #define ECS_NAME_BUFFER_LENGTH (64)
 
 static const EcsIdentifier* flecs_record_get_name(
-    const ecs_world_t *world,
     const ecs_record_t *r)
 {
     ecs_table_t *table = r->table;
@@ -9486,10 +9482,8 @@ static const EcsIdentifier* flecs_record_get_name(
         return NULL;
     }
 
-    const ecs_table_record_t *tr = flecs_component_get_table(
-        world->cr_identifier_name, table);
-    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-    return ecs_table_get_column(table, tr->column, ECS_RECORD_TO_ROW(r->row));
+    return ecs_table_get_column(
+        table, table->name_column, ECS_RECORD_TO_ROW(r->row));
 }
 
 static ecs_entity_t flecs_record_get_parent(
@@ -9536,7 +9530,7 @@ static bool flecs_path_append(
     ecs_record_t *r = child ? flecs_entities_try(world, child) : NULL;
     if (r) {
         ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-        const EcsIdentifier *id = flecs_record_get_name(world, r);
+        const EcsIdentifier *id = flecs_record_get_name(r);
 
         if (id) {
             cur = flecs_record_get_parent(world, r);
@@ -10017,8 +10011,8 @@ void flecs_reparent_name_index(
         return;
     }
 
-    EcsIdentifier *names = ecs_table_get_pair(world, 
-        dst, EcsIdentifier, EcsName, offset);
+    EcsIdentifier *names = ecs_table_get_column(
+        dst, dst->name_column, offset);
     ecs_assert(names != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_reparent_name_index_intern(&ecs_table_entities(dst)[offset],
@@ -10048,8 +10042,8 @@ void flecs_unparent_name_index(
     ecs_hashmap_t *dst_index = dst ? flecs_table_get_name_index(world, dst) : NULL;
     ecs_assert(src_index != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    EcsIdentifier *names = ecs_table_get_pair(world, 
-        src, EcsIdentifier, EcsName, offset);
+    EcsIdentifier *names = ecs_table_get_column(
+        src, src->name_column, offset);
     ecs_assert(names != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_reparent_name_index_intern(&ecs_table_entities(src)[offset],
@@ -10532,7 +10526,7 @@ const char* ecs_get_name(
     flecs_check_exclusive_world_access_read(world);
 
     const EcsIdentifier *ptr = flecs_record_get_name(
-        world, flecs_entities_get(world, entity));
+        flecs_entities_get(world, entity));
     return ptr ? ptr->value : NULL;
 error:
     return NULL;
@@ -28850,8 +28844,8 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
             world, new_parent, e, cr_parent, r);
 
         if (r->table->flags & EcsTableHasName) {
-            flecs_on_reparent_update_name(world, e, ecs_table_get_pair(
-                world, r->table, EcsIdentifier, EcsName,
+            flecs_on_reparent_update_name(world, e, ecs_table_get_column(
+                r->table, r->table->name_column,
                     ECS_RECORD_TO_ROW(r->row)), old_parent, cr_parent);
         }
 
@@ -28910,7 +28904,7 @@ void flecs_non_fragmenting_childof_move(
     EcsIdentifier *names = NULL;
     ecs_component_record_t *cr_name_dst = NULL;
     if (!keep_parent && (src->flags & EcsTableHasName)) {
-        names = ecs_table_get_pair(world, src, EcsIdentifier, EcsName, 0);
+        names = ecs_table_get_column(src, src->name_column, 0);
         if ((dst_flags & EcsTableHasName) && !dst_childof) {
             cr_name_dst = world->cr_childof_0;
         }
@@ -29800,12 +29794,12 @@ static void flecs_table_init_columns(
         cur ++;
     }
 
-    /* For debug visualization */
-#ifdef FLECS_DEBUG_INFO
-    if (table->_->name_column != -1) {
-        table->_->name_column = table->column_map[table->_->name_column];
+    if (table->name_column != -1) {
+        table->name_column = table->column_map[table->name_column];
     }
 
+    /* For debug visualization */
+#ifdef FLECS_DEBUG_INFO
     if (table->_->doc_name_column != -1) {
         table->_->doc_name_column = table->column_map[table->_->doc_name_column];
     }
@@ -29842,13 +29836,13 @@ static void flecs_table_init_flags(
 
 #ifdef FLECS_DEBUG_INFO
     /* For debug visualization */
-    table->_->name_column = -1;
     table->_->doc_name_column = -1;
     table->_->parent.world = world;
     table->_->parent.id = 0;
 #endif
 
     table->childof_index = -1;
+    table->name_column = -1;
     table->isa_index = flecs_ito(int16_t, count);
 
     int32_t i;
@@ -29953,9 +29947,7 @@ static void flecs_table_init_flags(
 #endif
             } else if (id == ecs_pair_t(EcsIdentifier, EcsName)) {
                 table->flags |= EcsTableHasName;
-#ifdef FLECS_DEBUG_INFO
-                table->_->name_column = flecs_ito(int16_t, i);  
-#endif
+                table->name_column = flecs_ito(int16_t, i);
             } else if (r == ecs_id(EcsPoly)) {
                 table->flags |= EcsTableHasModule;
             }

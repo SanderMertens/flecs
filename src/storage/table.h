@@ -55,7 +55,6 @@ typedef struct ecs_table__t {
         ecs_entity_t id;
     } parent;                        /* Parent. Include world so it can be cast
                                       * to a flecs::entity. */
-    int16_t name_column;             /* Column with entity name */
     int16_t doc_name_column;         /* Column with entity doc name */
 #endif
 } ecs_table__t;
@@ -85,6 +84,7 @@ struct ecs_table_t {
     int16_t column_count;            /* Number of components (excluding tags) */
     int16_t isa_index;               /* Index of first IsA pair in table. */
     uint32_t version;                /* Version of table */
+    int16_t name_column;             /* Column with entity name, or -1. */
 
     uint64_t bloom_filter;           /* For quick matching with queries */
 

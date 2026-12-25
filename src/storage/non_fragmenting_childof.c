@@ -168,8 +168,8 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
             world, new_parent, e, cr_parent, r);
 
         if (r->table->flags & EcsTableHasName) {
-            flecs_on_reparent_update_name(world, e, ecs_table_get_pair(
-                world, r->table, EcsIdentifier, EcsName,
+            flecs_on_reparent_update_name(world, e, ecs_table_get_column(
+                r->table, r->table->name_column,
                     ECS_RECORD_TO_ROW(r->row)), old_parent, cr_parent);
         }
 
@@ -228,7 +228,7 @@ void flecs_non_fragmenting_childof_move(
     EcsIdentifier *names = NULL;
     ecs_component_record_t *cr_name_dst = NULL;
     if (!keep_parent && (src->flags & EcsTableHasName)) {
-        names = ecs_table_get_pair(world, src, EcsIdentifier, EcsName, 0);
+        names = ecs_table_get_column(src, src->name_column, 0);
         if ((dst_flags & EcsTableHasName) && !dst_childof) {
             cr_name_dst = world->cr_childof_0;
         }
