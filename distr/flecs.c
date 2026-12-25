@@ -83193,58 +83193,39 @@ static void flecs_query_cache_sort_helper_set_row(
     }
 }
 
-static bool flecs_query_cache_sort_helper_less(
+static sort_helper_t* flecs_query_cache_sort_helper_min(
     const ecs_query_cache_t *cache,
     sort_helper_t *a,
     sort_helper_t *b)
 {
+    if (!a || !b) {
+        return a ? a : b;
+    }
+
     int result = cache->order_by_callback(
         a->entities[a->row], a->ptr, b->entities[b->row], b->ptr);
-    return result < 0 || (!result && a->match < b->match);
-}
-
-static void flecs_query_cache_sort_helper_sift(
-    const ecs_query_cache_t *cache,
-    sort_helper_t *heap,
-    int32_t count,
-    int32_t i)
-{
-    int32_t j;
-    while ((j = 2 * i + 1) < count) {
-        if (j + 1 < count && flecs_query_cache_sort_helper_less(
-            cache, &heap[j + 1], &heap[j]))
-        {
-            j ++;
-        }
-
-        if (!flecs_query_cache_sort_helper_less(cache, &heap[j], &heap[i])) {
-            return;
-        }
-
-        sort_helper_t tmp = heap[i];
-        heap[i] = heap[j];
-        heap[j] = tmp;
-        i = j;
-    }
+    return (result ? result < 0 : a->match < b->match) ? a : b;
 }
 
 static int32_t flecs_query_cache_sort_helper_find_end(
     const ecs_query_cache_t *cache,
-    sort_helper_t *heap,
-    int32_t count)
+    sort_helper_t *cur,
+    sort_helper_t *next)
 {
-    int32_t j = 1 + (count > 2 &&
-        flecs_query_cache_sort_helper_less(cache, &heap[2], &heap[1]));
-    int32_t lo = heap->row, hi = heap->count, step = 1;
-    while (lo + 1 < hi) {
+    int32_t lo = cur->row, hi = cur->count, step = 1;
+    while (next && lo + 1 < hi) {
         int32_t row = lo + step < hi ? lo + step : (lo + hi) / 2;
-        flecs_query_cache_sort_helper_set_row(cache, heap, row);
-        if (flecs_query_cache_sort_helper_less(cache, heap, &heap[j])) {
+        flecs_query_cache_sort_helper_set_row(cache, cur, row);
+        if (flecs_query_cache_sort_helper_min(cache, cur, next) == cur) {
             lo = row;
-            step *= 2;
+            step *= cur->src ? 1 : 2;
         } else {
             hi = row;
         }
+    }
+
+    if (hi != cur->row && hi != cur->count) {
+        flecs_query_cache_sort_helper_set_row(cache, cur, hi);
     }
 
     return hi;
@@ -83269,8 +83250,10 @@ static void flecs_query_cache_build_sorted_table_range(
     int32_t to_sort = 0;
     int32_t order_by_term = cache->order_by_term;
 
-    sort_helper_t *helper = flecs_alloc_n(
-        &world->allocator, sort_helper_t, table_count);
+    ecs_size_t size = table_count *
+        (ECS_SIZEOF(sort_helper_t) + 2 * ECS_SIZEOF(sort_helper_t*));
+    sort_helper_t *helper = flecs_alloc(&world->allocator, size);
+    sort_helper_t **tree = (sort_helper_t**)(void*)&helper[table_count];
     for (i = 0; i < table_count; i ++) {
         ecs_query_cache_match_t *qm = 
             ecs_vec_get_t(&group->tables, ecs_query_cache_match_t, i);
@@ -83306,34 +83289,51 @@ static void flecs_query_cache_build_sorted_table_range(
         flecs_query_cache_sort_helper_set_row(cache, &helper[to_sort ++], 0);
     }
 
-    for (i = to_sort / 2 - 1; i >= 0; i --) {
-        flecs_query_cache_sort_helper_sift(cache, helper, to_sort, i);
+    tree[1] = NULL;
+    for (i = 2 * to_sort - 1; i > 0; i --) {
+        tree[i] = i >= to_sort ? &helper[i - to_sort] :
+            flecs_query_cache_sort_helper_min(
+                cache, tree[2 * i], tree[2 * i + 1]);
     }
 
     ecs_query_cache_match_t *cur = NULL;
-    while (to_sort) {
-        int32_t row = to_sort == 1 ? helper->count : helper->row + 1;
-        if (!cur || cur->base.columns != helper->match->base.columns) {
+    sort_helper_t *min;
+    while ((min = tree[1])) {
+        int32_t leaf = to_sort + flecs_ito(int32_t, min - helper);
+        int32_t row = to_sort == 1 ? min->count : min->row + 1;
+        bool same = cur && cur->base.columns == min->match->base.columns;
+        if (!same) {
             cur = ecs_vec_append_t(NULL, &cache->table_slices, 
                 ecs_query_cache_match_t);
-            *cur = *(helper->match);
-            cur->_offset = helper->row;
-        } else if (cur->_count >= 8 && to_sort > 1 && !helper->src) {
-            row = flecs_query_cache_sort_helper_find_end(
-                cache, helper, to_sort);
+            *cur = *(min->match);
+            cur->_offset = min->row;
+        }
+
+        tree[leaf] = NULL;
+        if (!same && row != min->count) {
+            flecs_query_cache_sort_helper_set_row(cache, min, row);
+            tree[leaf] = min;
+        }
+
+        sort_helper_t *next = tree[leaf];
+        for (i = leaf; i > 1; i /= 2) {
+            next = flecs_query_cache_sort_helper_min(cache, next, tree[i ^ 1]);
+            tree[i / 2] = next;
+        }
+
+        if (same) {
+            row = flecs_query_cache_sort_helper_find_end(cache, min, next);
+            for (i = leaf; row != min->count && i && min ==
+                flecs_query_cache_sort_helper_min(cache, min, tree[i]); i /= 2)
+            {
+                tree[i] = min;
+            }
         }
 
         cur->_count = row - cur->_offset;
-        if (row == helper->count) {
-            *helper = helper[-- to_sort];
-        } else {
-            flecs_query_cache_sort_helper_set_row(cache, helper, row);
-        }
-
-        flecs_query_cache_sort_helper_sift(cache, helper, to_sort, 0);
     }
 
-    flecs_free_n(&world->allocator, sort_helper_t, table_count, helper);
+    flecs_free(&world->allocator, size, helper);
 }
 
 static void flecs_query_cache_build_sorted_tables(
