@@ -2064,13 +2064,10 @@ typedef struct ecs_query_cache_table_t {
     int32_t index;                    /* Index into group->tables. */
 } ecs_query_cache_table_t;
 
-/* Query level block allocators have sizes that depend on query field count */
-typedef struct ecs_query_cache_allocators_t {
-    ecs_block_allocator_t pointers;
-    ecs_block_allocator_t ids;
-    ecs_block_allocator_t monitors;
-    ecs_block_allocator_t columns;
-} ecs_query_cache_allocators_t;
+/* Zeroed-out sources array that's used for results that only match $this.
+ * This reduces the amount of memory used by the cache, and improves CPU
+ * cache locality during iteration when doing source checks. */
+extern const ecs_entity_t flecs_query_this_sources[FLECS_TERM_COUNT_MAX];
 
 /** Query that is automatically matched against tables */
 struct ecs_query_cache_t {
@@ -2115,14 +2112,12 @@ struct ecs_query_cache_t {
     
     ecs_entity_t entity;             /* Entity associated with query */
 
-    /* Zeroed-out sources array, used for results that only match on $this */
-    ecs_entity_t *sources;
-
     /* Map field indices from cache query to actual query */
     int8_t *field_map;
 
-    /* Query-level allocators */
-    ecs_query_cache_allocators_t allocators;
+    /* Query level block allocators have sizes that depend on query field count */
+    ecs_block_allocator_t arrays;
+    ecs_block_allocator_t columns;
 };
 
 ecs_query_cache_t* flecs_query_cache_init(
@@ -78008,7 +78003,7 @@ static ecs_size_t flecs_query_cache_match_memory_get(
         result += field_count * ECS_SIZEOF(ecs_id_t);
     }
 
-    if (match->_sources && (match->_sources != cache->sources)) {
+    if (match->_sources && (match->_sources != flecs_query_this_sources)) {
         result += field_count * ECS_SIZEOF(ecs_id_t);
     }
 
@@ -78127,23 +78122,12 @@ void ecs_query_memory_get(
             ecs_vec_size(&cache->table_slices) *
                 ECS_SIZEOF(ecs_table_range_t);
 
-        if (cache->sources) {
-            result->bytes_cache +=
-                cache->query->field_count * ECS_SIZEOF(ecs_id_t);
-        }
-
         if (cache->field_map) {
             result->bytes_cache += FLECS_TERM_COUNT_MAX * ECS_SIZEOF(int8_t);
         }
 
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.pointers);
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.ids);
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.monitors);
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.columns);
+        result->bytes_cache += flecs_ballocator_memory_get(&cache->arrays);
+        result->bytes_cache += flecs_ballocator_memory_get(&cache->columns);
 
         ecs_query_memory_get(cache->query, result);
         result->count --; /* Don't double count query */
@@ -81516,38 +81500,6 @@ static void flecs_query_cache_on_event(
     }
 }
 
-/* Create query-specific allocators. The reason these allocators are 
- * specific to the query is because they depend on the number of terms the
- * query has. */
-static void flecs_query_cache_allocators_init(
-    ecs_query_cache_t *cache)
-{
-    int32_t field_count = cache->query->field_count;
-    if (field_count) {
-        flecs_ballocator_init(&cache->allocators.pointers,
-            field_count * ECS_SIZEOF(ecs_table_record_t*));
-        flecs_ballocator_init(&cache->allocators.ids,
-            field_count * ECS_SIZEOF(ecs_id_t));
-        flecs_ballocator_init(&cache->allocators.monitors,
-            (1 + field_count) * ECS_SIZEOF(int32_t));
-        flecs_ballocator_init(&cache->allocators.columns,
-            field_count * ECS_SIZEOF(int16_t));
-    }
-}
-
-/* Free query-specific allocators. */
-static void flecs_query_cache_allocators_fini(
-    ecs_query_cache_t *cache)
-{
-    int32_t field_count = cache->query->field_count;
-    if (field_count) {
-        flecs_ballocator_fini(&cache->allocators.pointers);
-        flecs_ballocator_fini(&cache->allocators.ids);
-        flecs_ballocator_fini(&cache->allocators.monitors);
-        flecs_ballocator_fini(&cache->allocators.columns);
-    }
-}
-
 /* Free cache. */
 void flecs_query_cache_fini(
     ecs_query_impl_t *impl)
@@ -81589,11 +81541,8 @@ void flecs_query_cache_fini(
     ecs_map_fini(&cache->groups);
     ecs_vec_fini_t(NULL, &cache->table_slices, ecs_query_cache_match_t);
     
-    if (cache->query->term_count) {
-        flecs_bfree(&cache->allocators.ids, cache->sources);
-    }
-
-    flecs_query_cache_allocators_fini(cache);
+    flecs_ballocator_fini(&cache->arrays);
+    flecs_ballocator_fini(&cache->columns);
     ecs_query_fini(cache->query);
 
     flecs_bfree(&stage->allocators.query_cache, cache);
@@ -81695,16 +81644,12 @@ ecs_query_cache_t* flecs_query_cache_init(
         }
     }
 
-    flecs_query_cache_allocators_init(result);
-
-    /* Zeroed-out sources array that's used for results that only match $this. 
-     * This reduces the amount of memory used by the cache, and improves CPU
-     * cache locality during iteration when doing source checks. */
-    if (result->query->term_count) {
-        result->sources = flecs_bcalloc(&result->allocators.ids);
-    }
-
     if (q->term_count) {
+        flecs_ballocator_init(&result->arrays,
+            q->field_count * ECS_SIZEOF(ecs_id_t));
+        flecs_ballocator_init(&result->columns,
+            q->field_count * ECS_SIZEOF(int16_t));
+
         result->observer = flecs_observer_init(
             world, entity, q, &(ecs_observer_desc_t){
                 .events = { EcsOnTableCreate, EcsOnTableDelete },
@@ -82357,7 +82302,9 @@ static bool flecs_query_get_match_monitor(
         return false;
     }
 
-    int32_t *monitor = flecs_balloc(&cache->allocators.monitors);
+    ecs_assert(cache->arrays.data_size >= ECS_SIZEOF(int32_t) *
+        (cache->query->field_count + 1), ECS_INTERNAL_ERROR, NULL);
+    int32_t *monitor = flecs_balloc(&cache->arrays);
     monitor[0] = 0;
 
     /* Mark terms that don't need to be monitored. This saves time when reading
@@ -83312,6 +83259,8 @@ void flecs_query_cache_remove_all_tables(
 
 #ifdef FLECS_CACHED_QUERIES
 
+const ecs_entity_t flecs_query_this_sources[FLECS_TERM_COUNT_MAX];
+
 bool flecs_query_cache_borrows_columns(
     const ecs_query_cache_t *cache)
 {
@@ -83326,26 +83275,21 @@ static void flecs_query_cache_match_elem_fini(
     ecs_query_cache_match_t *qm)
 {
     if (qm->base.columns && !flecs_query_cache_borrows_columns(cache)) {
-        flecs_bfree(&cache->allocators.columns, qm->base.columns);
+        flecs_bfree(&cache->columns, qm->base.columns);
     }
 
     if (!flecs_query_cache_is_trivial(cache)) {
-        if (qm->_trs) {
-            flecs_bfree(&cache->allocators.pointers,
-                ECS_CONST_CAST(void*, qm->_trs));
-        }
+        flecs_bfree(&cache->arrays, ECS_CONST_CAST(void*, qm->_trs));
 
         if (qm->_ids != cache->query->ids) {
-            flecs_bfree(&cache->allocators.ids, qm->_ids);
+            flecs_bfree(&cache->arrays, qm->_ids);
         }
 
-        if (qm->_sources != cache->sources) {
-            flecs_bfree(&cache->allocators.ids, qm->_sources);
+        if (qm->_sources != flecs_query_this_sources) {
+            flecs_bfree(&cache->arrays, qm->_sources);
         }
 
-        if (qm->_monitor) {
-            flecs_bfree(&cache->allocators.monitors, qm->_monitor);
-        }
+        flecs_bfree(&cache->arrays, qm->_monitor);
     }
 }
 
@@ -83381,14 +83325,14 @@ static ecs_id_t* flecs_query_cache_match_set_ids(
     ecs_size_t size = ECS_SIZEOF(ecs_id_t) * cache->query->field_count;
     if (!ecs_os_memcmp(src, shared, size)) {
         if (dst != shared) {
-            flecs_bfree(&cache->allocators.ids, dst);
+            flecs_bfree(&cache->arrays, dst);
         }
 
         return shared;
     }
 
     if (dst == shared || !dst) {
-        dst = flecs_balloc(&cache->allocators.ids);
+        dst = flecs_balloc(&cache->arrays);
     }
 
     ecs_os_memcpy(dst, src, size);
@@ -83418,7 +83362,7 @@ static void flecs_query_cache_match_set(
     }
 
     if (!qm->base.columns) {
-        qm->base.columns = flecs_balloc(&cache->allocators.columns);
+        qm->base.columns = flecs_balloc(&cache->columns);
     }
 
     ecs_os_memcpy_n(qm->base.columns, it->columns, int16_t, field_count);
@@ -83430,11 +83374,12 @@ static void flecs_query_cache_match_set(
     qm->_ids = flecs_query_cache_match_set_ids(
         cache, qm->_ids, query->ids, it->ids);
     qm->_sources = flecs_query_cache_match_set_ids(
-        cache, qm->_sources, cache->sources, it->sources);
+        cache, qm->_sources, ECS_CONST_CAST(
+            ecs_entity_t*, flecs_query_this_sources), it->sources);
     qm->_up_fields = it->up_fields;
 
     if (!qm->_trs) {
-        qm->_trs = flecs_balloc(&cache->allocators.pointers);
+        qm->_trs = flecs_balloc(&cache->arrays);
     }
 
     for (i = 0; i < field_count; i ++) {
@@ -83484,7 +83429,7 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     if (flecs_query_cache_borrows_columns(cache)) {
         qm->base.columns = ECS_CONST_CAST(int16_t*, &tr->column);
     } else {
-        qm->base.columns = flecs_balloc(&cache->allocators.columns);
+        qm->base.columns = flecs_balloc(&cache->columns);
         ecs_os_memcpy_n(qm->base.columns, columns, int16_t, count);
     }
 
@@ -88774,7 +88719,7 @@ static void flecs_query_iter_set_cached_mode(
     {
         it->flags |= mode|EcsIterTrivialCached|EcsIterTrivialChangeDetection;
         it->ids = cache->query->ids;
-        it->sources = cache->sources;
+        it->sources = ECS_CONST_CAST(ecs_entity_t*, flecs_query_this_sources);
         it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
     } else if (mode == EcsIterTrivialSearch && cache->order_by_callback) {
         it->flags |= EcsIterCached;

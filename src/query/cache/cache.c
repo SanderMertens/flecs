@@ -564,38 +564,6 @@ static void flecs_query_cache_on_event(
     }
 }
 
-/* Create query-specific allocators. The reason these allocators are 
- * specific to the query is because they depend on the number of terms the
- * query has. */
-static void flecs_query_cache_allocators_init(
-    ecs_query_cache_t *cache)
-{
-    int32_t field_count = cache->query->field_count;
-    if (field_count) {
-        flecs_ballocator_init(&cache->allocators.pointers,
-            field_count * ECS_SIZEOF(ecs_table_record_t*));
-        flecs_ballocator_init(&cache->allocators.ids,
-            field_count * ECS_SIZEOF(ecs_id_t));
-        flecs_ballocator_init(&cache->allocators.monitors,
-            (1 + field_count) * ECS_SIZEOF(int32_t));
-        flecs_ballocator_init(&cache->allocators.columns,
-            field_count * ECS_SIZEOF(int16_t));
-    }
-}
-
-/* Free query-specific allocators. */
-static void flecs_query_cache_allocators_fini(
-    ecs_query_cache_t *cache)
-{
-    int32_t field_count = cache->query->field_count;
-    if (field_count) {
-        flecs_ballocator_fini(&cache->allocators.pointers);
-        flecs_ballocator_fini(&cache->allocators.ids);
-        flecs_ballocator_fini(&cache->allocators.monitors);
-        flecs_ballocator_fini(&cache->allocators.columns);
-    }
-}
-
 /* Free cache. */
 void flecs_query_cache_fini(
     ecs_query_impl_t *impl)
@@ -637,11 +605,8 @@ void flecs_query_cache_fini(
     ecs_map_fini(&cache->groups);
     ecs_vec_fini_t(NULL, &cache->table_slices, ecs_query_cache_match_t);
     
-    if (cache->query->term_count) {
-        flecs_bfree(&cache->allocators.ids, cache->sources);
-    }
-
-    flecs_query_cache_allocators_fini(cache);
+    flecs_ballocator_fini(&cache->arrays);
+    flecs_ballocator_fini(&cache->columns);
     ecs_query_fini(cache->query);
 
     flecs_bfree(&stage->allocators.query_cache, cache);
@@ -743,16 +708,12 @@ ecs_query_cache_t* flecs_query_cache_init(
         }
     }
 
-    flecs_query_cache_allocators_init(result);
-
-    /* Zeroed-out sources array that's used for results that only match $this. 
-     * This reduces the amount of memory used by the cache, and improves CPU
-     * cache locality during iteration when doing source checks. */
-    if (result->query->term_count) {
-        result->sources = flecs_bcalloc(&result->allocators.ids);
-    }
-
     if (q->term_count) {
+        flecs_ballocator_init(&result->arrays,
+            q->field_count * ECS_SIZEOF(ecs_id_t));
+        flecs_ballocator_init(&result->columns,
+            q->field_count * ECS_SIZEOF(int16_t));
+
         result->observer = flecs_observer_init(
             world, entity, q, &(ecs_observer_desc_t){
                 .events = { EcsOnTableCreate, EcsOnTableDelete },

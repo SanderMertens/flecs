@@ -332,7 +332,7 @@ static ecs_size_t flecs_query_cache_match_memory_get(
         result += field_count * ECS_SIZEOF(ecs_id_t);
     }
 
-    if (match->_sources && (match->_sources != cache->sources)) {
+    if (match->_sources && (match->_sources != flecs_query_this_sources)) {
         result += field_count * ECS_SIZEOF(ecs_id_t);
     }
 
@@ -451,23 +451,12 @@ void ecs_query_memory_get(
             ecs_vec_size(&cache->table_slices) *
                 ECS_SIZEOF(ecs_table_range_t);
 
-        if (cache->sources) {
-            result->bytes_cache +=
-                cache->query->field_count * ECS_SIZEOF(ecs_id_t);
-        }
-
         if (cache->field_map) {
             result->bytes_cache += FLECS_TERM_COUNT_MAX * ECS_SIZEOF(int8_t);
         }
 
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.pointers);
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.ids);
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.monitors);
-        result->bytes_cache += flecs_ballocator_memory_get(
-            &cache->allocators.columns);
+        result->bytes_cache += flecs_ballocator_memory_get(&cache->arrays);
+        result->bytes_cache += flecs_ballocator_memory_get(&cache->columns);
 
         ecs_query_memory_get(cache->query, result);
         result->count --; /* Don't double count query */

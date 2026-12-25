@@ -35,7 +35,7 @@ static void flecs_query_iter_set_cached_mode(
     {
         it->flags |= mode|EcsIterTrivialCached|EcsIterTrivialChangeDetection;
         it->ids = cache->query->ids;
-        it->sources = cache->sources;
+        it->sources = ECS_CONST_CAST(ecs_entity_t*, flecs_query_this_sources);
         it->set_fields = (ecs_termset_t)((1llu << it->field_count) - 1);
     } else if (mode == EcsIterTrivialSearch && cache->order_by_callback) {
         it->flags |= EcsIterCached;

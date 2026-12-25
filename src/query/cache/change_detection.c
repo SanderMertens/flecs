@@ -91,7 +91,9 @@ static bool flecs_query_get_match_monitor(
         return false;
     }
 
-    int32_t *monitor = flecs_balloc(&cache->allocators.monitors);
+    ecs_assert(cache->arrays.data_size >= ECS_SIZEOF(int32_t) *
+        (cache->query->field_count + 1), ECS_INTERNAL_ERROR, NULL);
+    int32_t *monitor = flecs_balloc(&cache->arrays);
     monitor[0] = 0;
 
     /* Mark terms that don't need to be monitored. This saves time when reading
