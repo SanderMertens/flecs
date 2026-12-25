@@ -741,7 +741,8 @@ static void flecs_query_insert_cache_search(
 
             if (filter) {
                 ecs_oper_kind_t oper = term->oper;
-                if (!is_or) {
+                ECS_BIT_COND16(term->flags_, EcsTermIsCacheable, df_term == -1);
+                if (!is_or && df_term == -1) {
                     term->oper = EcsAnd;
                 }
                 flecs_query_compile_term(q->stage, query, term, ctx);
