@@ -11671,3 +11671,379 @@ void Template_change_prop_after_delete_type(void) {
 
     ecs_fini(world);
 }
+
+void Template_redefine_w_other_mut_order_and_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  mut a: i32 = 1"
+    LINE "  mut b: i32 = 2"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  mut b: i32 = 2"
+    LINE "  mut a: i64 = 1"
+    LINE "  child { Position: {a, b} }"
+    LINE "}"
+    LINE "Foo inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 1);
+    test_int(child_pos->y, 2);
+
+    ecs_fini(world);
+}
+
+void Template_redefine_w_other_prop_order_and_smaller_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i64 = 1"
+    LINE "  prop b: i32 = 2"
+    LINE "  child { Position: {b, 0} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  prop b: i32 = 2"
+    LINE "  prop a: i32 = 1"
+    LINE "  child { Position: {b, 0} }"
+    LINE "}"
+    LINE "Foo inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 2);
+    test_int(child_pos->y, 0);
+
+    ecs_fini(world);
+}
+
+void Template_redefine_w_other_prop_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  prop b: i32 = 2"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  prop b: i32 = 2"
+    LINE "  prop a: i32 = 1"
+    LINE "  child { Position: {a, b} }"
+    LINE "}"
+    LINE "Foo inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 1);
+    test_int(child_pos->y, 2);
+
+    ecs_fini(world);
+}
+
+void Template_redefine_w_other_prop_order_set_props(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  prop b: i32 = 2"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  prop b: i32 = 2"
+    LINE "  prop a: i32 = 1"
+    LINE "  child { Position: {a, b} }"
+    LINE "}"
+    LINE "Foo inst(a: 10, b: 20)";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 10);
+    test_int(child_pos->y, 20);
+
+    ecs_fini(world);
+}
+
+void Template_redefine_w_other_prop_order_w_string(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  prop b: string = \"x\""
+    LINE "  child { Position: {a, b == \"y\" ? 2 : 0} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  prop b: string = \"y\""
+    LINE "  prop a: i32 = 1"
+    LINE "  child { Position: {a, b == \"y\" ? 2 : 0} }"
+    LINE "}"
+    LINE "Foo inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 1);
+    test_int(child_pos->y, 2);
+
+    ecs_fini(world);
+}
+
+void Template_derive_from_template_redefined_w_other_prop_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  prop b: i32 = 2"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  prop b: i32 = 2"
+    LINE "  prop a: i32 = 1"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    const char *expr_3 =
+    HEAD "template Bar : Foo {"
+    LINE "  derived { Position: {a, b} }"
+    LINE "}"
+    LINE "Bar inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s3", expr_3, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 1);
+    test_int(child_pos->y, 2);
+
+    ecs_entity_t derived = ecs_lookup(world, "inst.derived");
+    test_assert(derived != 0);
+    const Position *derived_pos = ecs_get(world, derived, Position);
+    test_assert(derived_pos != NULL);
+    test_int(derived_pos->x, 1);
+    test_int(derived_pos->y, 2);
+
+    ecs_fini(world);
+}
+
+void Template_add_prop_to_template_used_by_other_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  child { Position: {a, 0} }"
+    LINE "}"
+    LINE "template Bar {"
+    LINE "  prop x: i32 = 5"
+    LINE "  Foo foo(a: x)"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  prop b: i32 = 2"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    const char *expr_3 =
+    HEAD "Bar inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s3", expr_3, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.foo.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 5);
+    test_int(child_pos->y, 2);
+
+    ecs_fini(world);
+}
+
+void Template_change_type_of_prop_w_struct_add_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  prop a: i32 = 1"
+    LINE "  prop b: i32 = 2"
+    LINE "  child { Position: {a, b} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "Foo");
+    test_assert(foo != 0);
+    test_assert(ecs_struct_add_member(world, foo, &(ecs_member_t){
+        .name = "a", .type = ecs_id(ecs_i64_t)
+    }) == 0);
+
+    const char *expr_2 =
+    HEAD "Foo inst(a: 10, b: 20)";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *child_pos = ecs_get(world, child, Position);
+    test_assert(child_pos != NULL);
+    test_int(child_pos->x, 10);
+    test_int(child_pos->y, 20);
+
+    ecs_fini(world);
+}

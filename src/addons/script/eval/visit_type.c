@@ -1331,7 +1331,7 @@ static int flecs_script_type_with_component(
     return flecs_script_type_check_component_expr(t, node, &type);
 }
 
-static bool flecs_script_type_sets_all_props(
+static int32_t flecs_script_type_set_prop_count(
     ecs_world_t *world,
     const ecs_script_component_t *node,
     ecs_entity_t type)
@@ -1342,7 +1342,7 @@ static bool flecs_script_type_sets_all_props(
         init->node.kind != EcsExprInitializer || init->node.type != type ||
         init->is_dynamic || !flecs_script_template_get(world, type))
     {
-        return false;
+        return 0;
     }
 
     const ecs_vec_t *members = &ecs_get(world, type, EcsStruct)->members;
@@ -1352,7 +1352,7 @@ static bool flecs_script_type_sets_all_props(
     for (i = 0; i < count && i < ecs_vec_count(members) &&
         elems[i].value->kind != EcsExprInitializer &&
         elems[i].offset == (uintptr_t)m[i].offset; i ++) { }
-    return i == ecs_vec_count(members);
+    return i == ecs_vec_count(members) ? i : 0;
 }
 
 static void flecs_script_type_check_overwrite(
@@ -1461,7 +1461,7 @@ static int flecs_script_type_component(
     }
 
     result = flecs_script_type_check_component_expr(t, node, &component_type);
-    node->sets_all_props = !result && flecs_script_type_sets_all_props(
+    node->set_prop_count = result ? 0 : flecs_script_type_set_prop_count(
         t->v->world, node, component_type);
     return result;
 }

@@ -1433,6 +1433,7 @@ void AsyncBlock_query_loop_type_deleted_while_suspended(void);
 void AsyncBlock_error_await_var_in_query_loop(void);
 void AsyncBlock_error_await_in_nested_loop_in_query_loop(void);
 void AsyncBlock_update_script_w_queued_event_of_deleted_type(void);
+void AsyncBlock_assign_mut_of_template_redefined_w_other_mut_order(void);
 
 // Testsuite 'Input'
 void Input_setup(void);
@@ -1992,6 +1993,14 @@ void Template_error_prop_default_value_out_of_range_int(void);
 void Template_error_prop_value_out_of_range_int(void);
 void Template_delete_type_of_prop(void);
 void Template_change_prop_after_delete_type(void);
+void Template_redefine_w_other_mut_order_and_type(void);
+void Template_redefine_w_other_prop_order_and_smaller_type(void);
+void Template_redefine_w_other_prop_order(void);
+void Template_redefine_w_other_prop_order_set_props(void);
+void Template_redefine_w_other_prop_order_w_string(void);
+void Template_derive_from_template_redefined_w_other_prop_order(void);
+void Template_add_prop_to_template_used_by_other_template(void);
+void Template_change_type_of_prop_w_struct_add_member(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -11238,6 +11247,10 @@ bake_test_case AsyncBlock_testcases[] = {
     {
         "update_script_w_queued_event_of_deleted_type",
         AsyncBlock_update_script_w_queued_event_of_deleted_type
+    },
+    {
+        "assign_mut_of_template_redefined_w_other_mut_order",
+        AsyncBlock_assign_mut_of_template_redefined_w_other_mut_order
     }
 };
 
@@ -13438,6 +13451,38 @@ bake_test_case Template_testcases[] = {
     {
         "change_prop_after_delete_type",
         Template_change_prop_after_delete_type
+    },
+    {
+        "redefine_w_other_mut_order_and_type",
+        Template_redefine_w_other_mut_order_and_type
+    },
+    {
+        "redefine_w_other_prop_order_and_smaller_type",
+        Template_redefine_w_other_prop_order_and_smaller_type
+    },
+    {
+        "redefine_w_other_prop_order",
+        Template_redefine_w_other_prop_order
+    },
+    {
+        "redefine_w_other_prop_order_set_props",
+        Template_redefine_w_other_prop_order_set_props
+    },
+    {
+        "redefine_w_other_prop_order_w_string",
+        Template_redefine_w_other_prop_order_w_string
+    },
+    {
+        "derive_from_template_redefined_w_other_prop_order",
+        Template_derive_from_template_redefined_w_other_prop_order
+    },
+    {
+        "add_prop_to_template_used_by_other_template",
+        Template_add_prop_to_template_used_by_other_template
+    },
+    {
+        "change_type_of_prop_w_struct_add_member",
+        Template_change_type_of_prop_w_struct_add_member
     }
 };
 
@@ -27685,7 +27730,7 @@ static bake_test_suite suites[] = {
         "AsyncBlock",
         AsyncBlock_setup,
         NULL,
-        234,
+        235,
         AsyncBlock_testcases,
         1,
         AsyncBlock_params
@@ -27721,7 +27766,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        257,
+        265,
         Template_testcases,
         1,
         Template_params
