@@ -766,6 +766,7 @@ void Rest_put_entity_path_exceeds_max_depth(void);
 void Rest_put_script_clear_child_of_instantiated_prefab(void);
 void Rest_get_world_component_build_info_null_lists(void);
 void Rest_put_component_parent_on_builtin_entity(void);
+void Rest_components_pair_is_tag(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -3776,6 +3777,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_parent_on_builtin_entity",
         Rest_put_component_parent_on_builtin_entity
+    },
+    {
+        "components_pair_is_tag",
+        Rest_components_pair_is_tag
     }
 };
 
@@ -4344,7 +4349,7 @@ static bake_test_suite suites[] = {
         "Rest",
         Rest_setup,
         NULL,
-        205,
+        206,
         Rest_testcases
     },
     {

@@ -815,7 +815,8 @@
                 "put_entity_path_exceeds_max_depth",
                 "put_script_clear_child_of_instantiated_prefab",
                 "get_world_component_build_info_null_lists",
-                "put_component_parent_on_builtin_entity"
+                "put_component_parent_on_builtin_entity",
+                "components_pair_is_tag"
             ]
         }, {
             "id": "Metrics",
