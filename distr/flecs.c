@@ -91640,6 +91640,7 @@ bool flecs_query_tree_with(
 
     /* Non-fragmenting childof */
     const EcsParent *parents = flecs_query_tree_get_parents(range);
+    flecs_query_it_set_tr(it, op->field_index, NULL);
 
     /* Evaluating a single entity */
     if (range.count == 1) {
