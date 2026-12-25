@@ -2042,7 +2042,8 @@
                 "redefine_w_other_prop_order_w_string",
                 "derive_from_template_redefined_w_other_prop_order",
                 "add_prop_to_template_used_by_other_template",
-                "change_type_of_prop_w_struct_add_member"
+                "change_type_of_prop_w_struct_add_member",
+                "struct_redefined_after_initializer"
             ]
         }, {
             "id": "Mut",
