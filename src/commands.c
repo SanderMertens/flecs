@@ -302,22 +302,6 @@ bool flecs_defer_on_delete_action(
     return false;
 }
 
-bool flecs_defer_enable(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id,
-    bool enable)
-{
-    if (flecs_is_deferred(stage, deferred)) {
-        flecs_cmd_new(stage, enable ? EcsCmdEnable : EcsCmdDisable, entity, id);
-        return true;
-    }
-
-    return false;
-}
-
-
 bool flecs_defer_bulk_new(
     ecs_world_t *world,
     ecs_stage_t *stage,
@@ -862,6 +846,15 @@ static ecs_table_t* flecs_cmd_run_add(
     }
 
     flecs_table_diff_build_append_table(world, &run->diff, &diff);
+
+    const EcsParent *p = id == ecs_id(EcsParent) ? cmd->is._1.value : NULL;
+    if (p && !(run->src->flags & EcsTableHasChildOf)) {
+        run->parent = ecs_value_pair(EcsParentDepth, flecs_components_ensure(
+            world, ecs_childof(p->value))->pair->depth);
+        ecs_vec_append_t(
+            &world->allocator, &run->diff.added, ecs_id_t)[0] = run->parent;
+    }
+
     return result;
 }
 

@@ -2021,7 +2021,9 @@ void ecs_enable_id(
             component | ECS_TOGGLE);
     }
 
-    if (flecs_defer_enable(stage, deferred, entity, component, enable)) {
+    if (flecs_is_deferred(stage, deferred)) {
+        flecs_defer_id(stage, true, enable ? EcsCmdEnable : EcsCmdDisable,
+            entity, component);
         return;
     }
 
