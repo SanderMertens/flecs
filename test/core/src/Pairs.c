@@ -4631,8 +4631,6 @@ void Pairs_add_childof_value_pair(void) {
 }
 
 void Pairs_get_target_for_id_from_2nd_base_of_target(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
