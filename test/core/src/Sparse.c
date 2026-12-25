@@ -8348,8 +8348,6 @@ void Sparse_field_at_no_data_field(void) {
 }
 
 void Sparse_instantiate_parent_child_w_inherited(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
