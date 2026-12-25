@@ -4168,3 +4168,33 @@ void Function_error_for_range_out_of_i32_range(void) {
 
     ecs_fini(world);
 }
+
+void Function_component_operand_before_call_that_creates_entities(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: i64)"
+    LINE "const a = new { Result: {10} }"
+    LINE "fn spawn() -> i64 {"
+    LINE "  for i in 0..40 {"
+    LINE "    const e = new { Result: {1} }"
+    LINE "  }"
+    LINE "  2"
+    LINE "}"
+    LINE "r { Result: {a[Result].value + spawn()} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t r = ecs_lookup(world, "r");
+    test_assert(result != 0);
+    test_assert(r != 0);
+
+    const int64_t *value = ecs_get_id(world, r, result);
+    test_assert(value != NULL);
+    test_int(*value, 12);
+
+    ecs_fini(world);
+}

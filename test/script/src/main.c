@@ -1729,6 +1729,7 @@ void Function_call_result_component_assigned_in_function(void);
 void Function_component_assigned_in_function_called_from_system(void);
 void Function_call_result_nested_struct_assigned_in_function(void);
 void Function_error_for_range_out_of_i32_range(void);
+void Function_component_operand_before_call_that_creates_entities(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -12386,6 +12387,10 @@ bake_test_case Function_testcases[] = {
     {
         "error_for_range_out_of_i32_range",
         Function_error_for_range_out_of_i32_range
+    },
+    {
+        "component_operand_before_call_that_creates_entities",
+        Function_component_operand_before_call_that_creates_entities
     }
 };
 
@@ -27667,7 +27672,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        151,
+        152,
         Function_testcases,
         1,
         Function_params
