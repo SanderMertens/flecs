@@ -2781,7 +2781,8 @@
                 "this_written_any_entity_w_2_targets",
                 "this_written_not_wildcard_rel_other_entity_has_pair",
                 "this_written_wildcard_inherited_entity_owns_other_pair",
-                "this_up_childof_nearest_ancestor"
+                "this_up_childof_nearest_ancestor",
+                "this_up_childof_2_parents_in_same_table"
             ]
         }, {
             "id": "NonFragmentingChildOf",
