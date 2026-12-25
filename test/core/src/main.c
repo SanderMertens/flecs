@@ -1020,6 +1020,7 @@ void NonFragmentingChildOf_instantiate_tree_w_on_add_childof_observer(void);
 void NonFragmentingChildOf_instantiate_w_dont_inherit(void);
 void NonFragmentingChildOf_instantiate_w_inherit(void);
 void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void);
+void NonFragmentingChildOf_instantiate_w_override_on_set_hook(void);
 void NonFragmentingChildOf_instantiate_w_auto_override(void);
 void NonFragmentingChildOf_instantiate_w_isa(void);
 void NonFragmentingChildOf_instantiate_tree_twice(void);
@@ -8118,6 +8119,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_w_inherit_on_set_hook",
         NonFragmentingChildOf_instantiate_w_inherit_on_set_hook
+    },
+    {
+        "instantiate_w_override_on_set_hook",
+        NonFragmentingChildOf_instantiate_w_override_on_set_hook
     },
     {
         "instantiate_w_auto_override",
@@ -20502,7 +20507,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        363,
+        364,
         NonFragmentingChildOf_testcases
     },
     {

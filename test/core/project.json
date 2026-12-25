@@ -1054,6 +1054,7 @@
                 "instantiate_w_dont_inherit",
                 "instantiate_w_inherit",
                 "instantiate_w_inherit_on_set_hook",
+                "instantiate_w_override_on_set_hook",
                 "instantiate_w_auto_override",
                 "instantiate_w_isa",
                 "instantiate_tree_twice",
