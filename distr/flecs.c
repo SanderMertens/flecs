@@ -2197,7 +2197,7 @@ ecs_query_cache_match_t* flecs_query_cache_ensure_table(
     ecs_query_cache_table_t *qt,
     ecs_table_t *table);
 
-void flecs_query_cache_remove_table(
+bool flecs_query_cache_remove_table(
     ecs_query_cache_t *cache,
     ecs_table_t *table);
 
@@ -33575,14 +33575,10 @@ static ecs_map_val_t flecs_map_bucket_remove(
     ecs_bucket_t *bucket,
     ecs_map_key_t key)
 {
-    ecs_bucket_entry_t *entry;
-    for (entry = bucket->first; entry; entry = entry->next) {
+    ecs_bucket_entry_t *entry, **next_holder = &bucket->first;
+    for (; (entry = *next_holder); next_holder = &entry->next) {
         if (entry->key == key) {
             ecs_map_val_t value = entry->value;
-            ecs_bucket_entry_t **next_holder = &bucket->first;
-            while(*next_holder != entry) {
-                next_holder = &(*next_holder)->next;
-            }
             *next_holder = entry->next;
             ECS_MAP_FREE(map->allocator, ecs_bucket_entry_t, entry);
             map->count --;
@@ -80757,7 +80753,7 @@ static void flecs_query_cache_match_tables(
 }
 
 /* Match new table with cache. */
-static bool flecs_query_cache_match_table(
+static FLECS_NOINLINE bool flecs_query_cache_match_table(
     ecs_world_t *world,
     ecs_query_cache_t *cache,
     ecs_table_t *table)
@@ -80767,12 +80763,6 @@ static bool flecs_query_cache_match_table(
     }
 
     ecs_query_t *q = cache->query;
-
-#ifndef FLECS_SANITIZE
-    if (!flecs_table_bloom_filter_test(table, q->bloom_filter)) {
-        return false;
-    }
-#endif
 
     if (table->flags & EcsTableNotQueryable) {
         return false;
@@ -81039,37 +81029,30 @@ static void flecs_query_cache_on_event(
         o_impl->last_event_id[0] = it->event_cur;
     }
 
-    ecs_query_impl_t *impl = o->ctx;
-    flecs_poly_assert(impl, ecs_query_t);
-    ecs_query_cache_t *cache = impl->cache;
+    ecs_query_cache_t *cache = o->ctx;
     ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_table_t *table = it->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_entity_t event = it->event;
 
-    if (event == EcsOnTableCreate) {
-        /* Creation of new table */
-        if (!flecs_query_cache_match_table(world, cache, table)) {
-            return;
-        }
-    } else if (ecs_map_get(&cache->tables, table->id) == NULL) {
-        /* The observer isn't doing the matching because the query can do it
-         * more efficiently by checking the table with the query cache. */
+#ifndef FLECS_SANITIZE
+    if (!flecs_table_bloom_filter_test(table, cache->query->bloom_filter)) {
         return;
     }
+#endif
 
-    if (ecs_should_log_3()) {
+    /* The observer isn't doing the matching because the query can do it
+     * more efficiently by checking the table with the query cache. */
+    bool changed = event == EcsOnTableCreate
+        ? flecs_query_cache_match_table(world, cache, table)
+        : flecs_query_cache_remove_table(cache, table);
+
+    if (changed && ecs_should_log_3()) {
         char *table_str = ecs_table_str(world, table);
         ecs_dbg_3("query cache event: %s for [%s]", 
             ecs_get_name(world, event),
             table_str);
         ecs_os_free(table_str);
-    }
-
-    if (event == EcsOnTableDelete) {
-        /* Deletion of table */
-        flecs_query_cache_remove_table(cache, table);
-        return;
     }
 }
 
@@ -81229,7 +81212,7 @@ ecs_query_cache_t* flecs_query_cache_init(
             world, entity, q, &(ecs_observer_desc_t){
                 .events = { EcsOnTableCreate, EcsOnTableDelete },
                 .run = flecs_query_cache_on_event,
-                .ctx = impl,
+                .ctx = result,
                 .flags_ = EcsObserverBypassQuery
             });
         if (!result->observer) {
@@ -82713,9 +82696,8 @@ ecs_query_cache_match_t* flecs_query_cache_add_table(
         cache, group_id);
     ecs_assert(group != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_allocator_t *a = &cache->query->world->allocator;
-
-    ecs_query_cache_table_t *qt = flecs_alloc_t(a, ecs_query_cache_table_t);
+    ecs_query_cache_table_t *qt = flecs_alloc_t(
+        cache->tables.allocator, ecs_query_cache_table_t);
     ecs_map_insert_ptr(&cache->tables, table->id, qt);
 
     ecs_query_cache_match_t *result = flecs_query_cache_add_table_to_group(
@@ -82782,13 +82764,13 @@ ecs_query_cache_match_t* flecs_query_cache_ensure_table(
 }
 
 /* Remove matched table from cache. */
-void flecs_query_cache_remove_table(
+bool flecs_query_cache_remove_table(
     ecs_query_cache_t *cache,
     ecs_table_t *table)
 {
     ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
     if (!qt) {
-        return;
+        return false;
     }
 
     ecs_query_cache_match_t *match = flecs_query_cache_match_from_table(
@@ -82802,10 +82784,10 @@ void flecs_query_cache_remove_table(
 
     flecs_query_cache_remove_table_from_group(cache, qt->group, qt->index);
 
-    ecs_allocator_t *a = &cache->query->world->allocator;
-    flecs_free_t(a, ecs_query_cache_table_t, qt);
+    flecs_free_t(cache->tables.allocator, ecs_query_cache_table_t, qt);
 
     ecs_map_remove(&cache->tables, table->id);
+    return true;
 }
 
 void flecs_query_cache_remove_all_tables(
