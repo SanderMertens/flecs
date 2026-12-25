@@ -340,6 +340,7 @@ static void flecs_rtt_vector_move(
         *dst_vec = *src_vec;
         src_vec->array = NULL;
         src_vec->count = 0;
+        src_vec->size = 0;
     }
 }
 
