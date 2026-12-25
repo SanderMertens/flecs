@@ -247,6 +247,7 @@ typedef struct ecs_script_ir_frame_t {
         struct {
             int32_t reg_base;
             int32_t entry;
+            int32_t var_count;
             bool vars;
         } block;
     } u;
@@ -324,8 +325,8 @@ int flecs_script_ir_eval(
     ecs_script_impl_t *script,
     const ecs_script_node_t *node);
 
-void flecs_script_ir_call_function(
-    const ecs_function_ctx_t *ctx,
+int flecs_script_ir_call_function(
+    const ecs_script_eval_desc_t *desc,
     ecs_script_user_function_t *uf,
     int32_t argc,
     const ecs_value_t *argv,

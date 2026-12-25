@@ -269,10 +269,13 @@ int flecs_script_visit_free_node(
     ecs_script_t *script,
     ecs_script_node_t *node);
 
+#define FLECS_SCRIPT_SCOPE_VARS (8)
+
 ecs_script_vars_t* flecs_script_vars_push(
     ecs_script_vars_t *parent,
     ecs_stack_t *stack,
-    ecs_allocator_t *allocator);
+    ecs_allocator_t *allocator,
+    int32_t count);
 
 void flecs_script_register_builtin_functions(
     ecs_world_t *world);

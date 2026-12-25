@@ -258,8 +258,8 @@ int flecs_script_for_declare_vars(
     flecs_script_for_state_t *state,
     bool alloc_elem)
 {
-    v->vars = flecs_script_vars_push(v->vars, &v->r->stack, v->r->allocator);
-    ecs_script_vars_set_size(v->vars, node->loop_var_count);
+    v->vars = flecs_script_vars_push(
+        v->vars, &v->r->stack, v->r->allocator, node->loop_var_count);
     state->vars = v->vars;
     state->var_base = 0;
 

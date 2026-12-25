@@ -2173,8 +2173,8 @@ static int flecs_script_type_function(
     bool keep = false;
     int result = -1;
     ecs_script_vars_t *outer_vars = t->v->vars;
-    t->v->vars = flecs_script_vars_push(
-        NULL, &t->v->r->stack, t->v->r->allocator);
+    t->v->vars = flecs_script_vars_push(NULL, &t->v->r->stack,
+        t->v->r->allocator, FLECS_SCRIPT_SCOPE_VARS);
     for (i = 0; i < param_count; i ++) {
         if (flecs_script_type_resolve_type(
             t, params[i].type, &params[i].eval_type))
@@ -2679,8 +2679,8 @@ static int flecs_script_type_async(
     }
 
     if (in_template) {
-        v->vars = flecs_script_vars_push(
-            v->vars, &v->r->stack, v->r->allocator);
+        v->vars = flecs_script_vars_push(v->vars, &v->r->stack,
+            v->r->allocator, FLECS_SCRIPT_SCOPE_VARS);
         ecs_script_var_t *this_var = ecs_script_vars_declare(v->vars, "this");
         this_var->value.type = ecs_id(ecs_entity_t);
     }
@@ -3493,8 +3493,9 @@ int flecs_script_type_scope(
     int32_t old_skipped_vars = ecs_vec_count(&t->skipped_vars);
     t->table = table;
     if (push_vars) {
-        v->vars = flecs_script_vars_push(
-            v->vars, &v->r->stack, v->r->allocator);
+        v->vars = flecs_script_vars_push(v->vars, &v->r->stack,
+            v->r->allocator, ECS_MIN(
+                ecs_vec_count(&scope->stmts), FLECS_SCRIPT_SCOPE_VARS));
     }
 
     ecs_vec_clear(&scope->components);
@@ -3556,6 +3557,7 @@ int flecs_script_type_scope(
     }
 
     v->base.depth = old_depth;
+    scope->var_count = ecs_vec_count(&v->vars->vars);
     if (push_vars) {
         v->vars = ecs_script_vars_pop(v->vars);
     }
@@ -3620,7 +3622,7 @@ int flecs_script_visit_type_entity_expr(
     visitor.type_visitor = NULL;
     flecs_script_type_fini(&t);
     if (desc && desc->vars) {
-        flecs_script_eval_pop_vars(&visitor);
+        visitor.vars = ecs_script_vars_pop(visitor.vars);
     }
 
     flecs_script_eval_visit_fini(&visitor, &eval_desc);

@@ -905,12 +905,10 @@ static int flecs_script_template_run(
     }
 
     ecs_script_vars_t *vars = flecs_script_vars_push(
-        NULL, &v->r->stack, v->r->allocator);
+        NULL, &v->r->stack, v->r->allocator,
+        2 + template->inherited_count + scope->var_count);
     vars->parent = template->vars;
     vars->sp = ecs_vec_count(&template->vars->vars);
-
-    ecs_script_vars_set_size(vars,
-        ecs_vec_count(&template->members) + 1 + (template->parent_type != 0));
 
     ecs_script_var_t *this_var = ecs_script_vars_declare(vars, NULL);
     this_var->value.type = ecs_id(ecs_entity_t);
@@ -2040,7 +2038,8 @@ static int flecs_script_template_preprocess(
     t->template_scope = true;
 
     ecs_script_vars_t *outer_vars = v->vars;
-    v->vars = flecs_script_vars_push(NULL, &v->r->stack, v->r->allocator);
+    v->vars = flecs_script_vars_push(
+        NULL, &v->r->stack, v->r->allocator, FLECS_SCRIPT_SCOPE_VARS);
     v->vars->world = v->world;
     v->vars->parent = template->vars;
     v->vars->sp = ecs_vec_count(&template->vars->vars);
