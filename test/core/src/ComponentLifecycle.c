@@ -3661,8 +3661,6 @@ static void on_set_pair_hook(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_set_hook_on_override_pair(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
