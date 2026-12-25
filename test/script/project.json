@@ -1767,7 +1767,8 @@
                 "call_result_nested_struct_assigned_in_function",
                 "error_for_range_out_of_i32_range",
                 "component_operand_before_call_that_creates_entities",
-                "element_operand_before_call_that_replaces_vector"
+                "element_operand_before_call_that_replaces_vector",
+                "slice_to_call_that_replaces_vector"
             ]
         }, {
             "id": "Template",
