@@ -38355,6 +38355,7 @@ int flecs_term_finalize(
         return -1;
     }
 
+    world = ecs_get_world(world);
     if (ctx->query && ECS_IS_VALUE_PAIR(term->id) &&
         (second->id & EcsIsVariable))
     {
