@@ -16,6 +16,7 @@ typedef struct flecs_script_component_owner_t {
 typedef struct flecs_script_dep_var_t {
     uint64_t input;
     uint64_t internal;
+    uint64_t loops;
     bool positive;
 } flecs_script_dep_var_t;
 
@@ -40,6 +41,8 @@ typedef struct flecs_script_dep_ctx_t {
     bool reactive;
     bool no_deps;
     int32_t conditional;
+    uint64_t loops;
+    uint64_t enclosing_loops;
     uint64_t enclosing_input;
     uint64_t enclosing_internal;
     uint64_t async_enclosing_input;
@@ -915,6 +918,7 @@ static void flecs_script_dep_var_get(
         &ctx->vars, flecs_script_dep_var_t, sp);
     *input |= var->input;
     *internal = flecs_script_dep_union(ctx, *internal, var->internal);
+    ctx->loops |= var->loops;
 }
 
 static void flecs_script_dep_var_set(
@@ -930,7 +934,7 @@ static void flecs_script_dep_var_set(
     ecs_vec_set_min_count_zeromem_t(NULL, &ctx->vars,
         flecs_script_dep_var_t, sp + 1);
     ecs_vec_get_t(&ctx->vars, flecs_script_dep_var_t, sp)[0] =
-        (flecs_script_dep_var_t){input, internal, false};
+        (flecs_script_dep_var_t){input, internal, ctx->loops, false};
 }
 
 typedef struct flecs_script_dep_expr_ctx_t {
@@ -1171,6 +1175,7 @@ static int flecs_script_dep_node_impl(
     node->direct_input = 0;
     node->internal = 0;
     node->direct_internal = 0;
+    ctx->loops = 0;
     if (node->skip) {
         return 0;
     }
@@ -1324,6 +1329,8 @@ static int flecs_script_dep_node_impl(
             return -1;
         }
 
+        uint64_t loops = ctx->enclosing_loops;
+        n->is_for_row = !(loops & ~ctx->loops);
         flecs_script_dep_var_get(ctx, n->kind_sp,
             &node->direct_input, &node->direct_internal);
         if (n->name_expr) {
@@ -1338,8 +1345,10 @@ static int flecs_script_dep_node_impl(
         ctx->entity_symbol = n->symbol;
         ctx->entity = n;
         ctx->entity_template_first = template_count;
+        ctx->enclosing_loops = n->is_for_row ? 0 : loops;
         flecs_script_dep_entity_templates_push(ctx, n, n->scope);
         int result = flecs_script_dep_child(ctx, node, n->scope, false);
+        ctx->enclosing_loops = loops;
         ctx->entity_symbol = entity_symbol;
         ctx->entity = entity;
         ctx->entity_template_first = template_first;
@@ -1388,6 +1397,9 @@ static int flecs_script_dep_node_impl(
             return -1;
         }
 
+        uint64_t loops = ctx->enclosing_loops;
+        uint64_t loop = UINT64_C(1) << (ctx->conditional & 63);
+        ctx->loops |= n->by_index ? loop : 0;
         n->for_slot = ctx->slots.for_count ++;
         int32_t i;
         for (i = 0; i < n->loop_var_count; i ++) {
@@ -1402,9 +1414,12 @@ static int flecs_script_dep_node_impl(
                 n->loop_var_sp[0])->positive = true;
         }
 
+        ctx->enclosing_loops |= loop;
         if (flecs_script_dep_child(ctx, node, n->scope, true)) {
             return -1;
         }
+
+        ctx->enclosing_loops = loops;
 
         for (i = 0; i < n->loop_var_count; i ++) {
             if (n->loop_var_sp[i] >= 0 &&

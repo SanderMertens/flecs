@@ -357,7 +357,6 @@ static void flecs_ir_for_leave(
     flecs_ir_vars_truncate(vm, state->var_base,
         frame->u.for_.vscratch_top, frame->u.for_.vheap_count);
     vm->v.for_slot = state->for_slot;
-    vm->v.for_key = state->outer_key;
     vm->v.force = state->force;
     flecs_script_for_fini(&vm->v, state);
 }
@@ -1954,22 +1953,8 @@ static flecs_script_run_status_t flecs_ir_exec(
         case EcsIrForNext: {
             ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
             ecs_assert(frame->kind == EcsIrFrameFor, ECS_INTERNAL_ERROR, NULL);
-            flecs_script_for_state_t *fs = &frame->u.for_.state;
-            if (fs->kind == FlecsScriptForRange && fs->index_var == -1) {
-                int32_t value = fs->from + fs->index;
-                if (value >= fs->count) {
-                    vm->pc = op->a;
-                } else {
-                    *(int32_t*)((ecs_script_var_t*)fs->vars->vars.array)
-                        [fs->var_base + fs->elem_var].value.ptr = value;
-                    fs->index ++;
-                    vm->v.for_key = flecs_script_for_key(
-                        fs->outer_key, (uint64_t)(int64_t)value);
-                }
-            } else if (!flecs_script_for_next(fs)) {
+            if (!flecs_script_for_next(&frame->u.for_.state)) {
                 vm->pc = op->a;
-            } else {
-                vm->v.for_key = fs->key;
             }
 
             break;
