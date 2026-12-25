@@ -357,13 +357,23 @@ error:
 
         int32_t j, storage_count = table->column_count;
         for (j = 0; j < storage_count; j ++) {
-            ecs_id_t component = flecs_column_id(table, j);
-            ecs_type_t set_type = {
-                .array = &component,
-                .count = 1
-            };
+            ecs_assert((row + count) <= ecs_table_count(table),
+                ECS_INTERNAL_ERROR, NULL);
+            ecs_id_t id = flecs_column_id(table, j);
+            if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+                continue;
+            }
 
-            flecs_notify_on_set_ids(world, table, row, count, &set_type);
+            int32_t index = ecs_table_column_to_type_index(table, j);
+            ecs_component_record_t *cr = table->_->records[index].hdr.cr;
+            const ecs_type_info_t *ti = cr->type_info;
+            bool validate = ti->hooks.on_validate != NULL;
+            int32_t r, step = validate ? 1 : count;
+            for (r = row; r < row + count; r += step) {
+                flecs_notify_on_set_w_cr(world, table, r, step, cr, true,
+                    validate ? ECS_ELEM(table->data.columns[j].data,
+                        ti->size, r) : NULL);
+            }
         }
     }
 
@@ -1527,7 +1537,7 @@ ecs_entity_t ecs_clone(
 
             if (id >= FLECS_HI_COMPONENT_ID || world->non_trivial_set[id]) {
                 int32_t index = ecs_table_column_to_type_index(dst_table, i);
-                flecs_notify_on_set_w_cr(world, dst_table, row, id,
+                flecs_notify_on_set_w_cr(world, dst_table, row, 1,
                     dst_table->_->records[index].hdr.cr, true, p.ptr);
             }
         }
