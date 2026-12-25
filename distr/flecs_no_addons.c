@@ -9600,15 +9600,29 @@ static bool flecs_path_append(
     if (name) {
         /* Check if we need to escape separator character */
         const char *sep_in_name = NULL;
-        if (!sep[1]) {
+        ecs_size_t sep_len = ecs_os_strlen(sep);
+        if (sep_len == 1) {
             sep_in_name = strchr(name, sep[0]);
+        } else {
+            sep_in_name = strstr(name, sep);
         }
 
         if (sep_in_name || escape) {
             const char *name_ptr;
             char ch;
+            int32_t template_nesting = 0;
             for (name_ptr = name; (ch = name_ptr[0]); name_ptr ++) {
-                if (ch != sep[0]) {
+                if (sep_len > 1) {
+                    if (ch == '<') {
+                        template_nesting ++;
+                    } else if (ch == '>' && template_nesting) {
+                        template_nesting --;
+                    }
+                }
+
+                if (ch != sep[0] || (sep_len > 1 && (template_nesting ||
+                    ecs_os_strncmp(name_ptr, sep, sep_len))))
+                {
                     if (escape) {
                         flecs_json_append_escaped_ch(buf, ch);
                     } else {

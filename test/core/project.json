@@ -1272,6 +1272,7 @@
                 "rel_path_depth_2",
                 "rel_path_no_match",
                 "path_custom_sep",
+                "path_custom_sep_w_sep_in_name",
                 "path_custom_prefix",
                 "path_prefix_rel_match",
                 "path_prefix_rel_no_match",
