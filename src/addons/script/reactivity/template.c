@@ -261,8 +261,7 @@ static bool flecs_script_template_base_in_use(
 }
 
 typedef struct ecs_script_template_claims_t {
-    ecs_map_t entities;
-    ecs_map_t components;
+    ecs_map_t keys;
     ecs_vec_t states;
 } ecs_script_template_claims_t;
 
@@ -275,7 +274,8 @@ static void flecs_script_template_claims_add(
     int32_t i, count = ecs_vec_count(&state->symbol_slots);
     for (i = 0; i < count; i ++) {
         if (syms[i].entity) {
-            ecs_map_ensure(&claims->entities, syms[i].entity);
+            ecs_map_ensure(&claims->keys,
+                flecs_script_component_key(syms[i].entity, 0));
         }
     }
 
@@ -283,46 +283,28 @@ static void flecs_script_template_claims_add(
         &state->component_slots);
     count = ecs_vec_count(&state->component_slots);
     for (i = 0; i < count; i ++) {
-        if (!comps[i].component) {
-            continue;
+        if (comps[i].component) {
+            ecs_map_ensure(&claims->keys, flecs_script_component_key(
+                flecs_script_state_component_src(world, state, &comps[i]),
+                comps[i].component));
         }
-
-        ecs_entity_t src = flecs_script_state_component_src(
-            world, state, &comps[i]);
-        if (!src) {
-            continue;
-        }
-
-        ecs_vec_t *ids = ecs_map_ensure_alloc_t(
-            &claims->components, ecs_vec_t, src);
-        ecs_vec_init_if_t(ids, ecs_id_t);
-        ecs_vec_append_t(NULL, ids, ecs_id_t)[0] = comps[i].component;
     }
 
     ecs_vec_append_t(NULL, &claims->states,
         const ecs_script_state_t*)[0] = state;
 }
 
-static void flecs_script_template_claims_fini(
-    ecs_script_template_claims_t *claims)
-{
-    ecs_map_iter_t it = ecs_map_iter(&claims->components);
-    while (ecs_map_next(&it)) {
-        ecs_vec_t *ids = ecs_map_ptr(&it);
-        ecs_vec_fini_t(NULL, ids, ecs_id_t);
-        ecs_os_free(ids);
-    }
-
-    ecs_map_fini(&claims->components);
-    ecs_map_fini(&claims->entities);
-    ecs_vec_fini_t(NULL, &claims->states, const ecs_script_state_t*);
-}
-
-static bool flecs_script_template_claims_for(
+static bool flecs_script_template_claims(
     const ecs_script_template_claims_t *claims,
     ecs_entity_t entity,
     ecs_id_t component)
 {
+    if (ecs_map_get(
+        &claims->keys, flecs_script_component_key(entity, component)))
+    {
+        return true;
+    }
+
     const ecs_script_state_t **states = ecs_vec_first(&claims->states);
     int32_t s, state_count = ecs_vec_count(&claims->states);
     for (s = 0; s < state_count; s ++) {
@@ -355,37 +337,6 @@ static bool flecs_script_template_claims_for(
     return false;
 }
 
-static bool flecs_script_template_claims_entity(
-    const ecs_script_template_claims_t *claims,
-    ecs_entity_t entity)
-{
-    if (ecs_map_get(&claims->entities, entity)) {
-        return true;
-    }
-
-    return flecs_script_template_claims_for(claims, entity, 0);
-}
-
-static bool flecs_script_template_claims_component(
-    const ecs_script_template_claims_t *claims,
-    ecs_entity_t src,
-    ecs_id_t component)
-{
-    ecs_vec_t *ids = ecs_map_get_deref(
-        &claims->components, ecs_vec_t, src);
-    if (ids) {
-        const ecs_id_t *array = ecs_vec_first(ids);
-        int32_t i, count = ecs_vec_count(ids);
-        for (i = 0; i < count; i ++) {
-            if (array[i] == component) {
-                return true;
-            }
-        }
-    }
-
-    return flecs_script_template_claims_for(claims, src, component);
-}
-
 static void flecs_script_template_for_slot_release(
     ecs_world_t *stage,
     ecs_script_for_slot_t *slot,
@@ -394,7 +345,7 @@ static void flecs_script_template_for_slot_release(
     ecs_map_iter_t it = ecs_map_iter(&slot->entries);
     while (ecs_map_next(&it)) {
         ecs_entity_t entity = ecs_map_key(&it);
-        if (!flecs_script_template_claims_entity(claims, entity)) {
+        if (!flecs_script_template_claims(claims, entity, 0)) {
             continue;
         }
 
@@ -403,7 +354,7 @@ static void flecs_script_template_for_slot_release(
             &entry->components);
         int32_t c, count = ecs_vec_count(&entry->components);
         for (c = 0; c < count; c ++) {
-            if (!flecs_script_template_claims_component(
+            if (!flecs_script_template_claims(
                 claims, entity, comps[c].component))
             {
                 ecs_remove_id(stage, entity, comps[c].component);
@@ -428,8 +379,7 @@ static void flecs_script_template_root_release_shared(
     ecs_table_t *table = ecs_get_table(world, instance);
     ecs_entity_t other;
     int32_t col = -1;
-    bool has_claims = false;
-    ecs_script_template_claims_t claims;
+    ecs_script_template_claims_t claims = {0};
 
     while (flecs_script_template_root_next(world, table, &col, &other)) {
         if (!other) {
@@ -448,17 +398,12 @@ static void flecs_script_template_root_release_shared(
             continue;
         }
 
-        if (!has_claims) {
-            ecs_map_init(&claims.entities, NULL);
-            ecs_map_init(&claims.components, NULL);
-            ecs_vec_init_t(NULL, &claims.states, const ecs_script_state_t*, 0);
-            has_claims = true;
-        }
-
+        ecs_map_init_if(&claims.keys, NULL);
+        ecs_vec_init_if_t(&claims.states, const ecs_script_state_t*);
         flecs_script_template_claims_add(world, &claims, &sib->state);
     }
 
-    if (!has_claims) {
+    if (!ecs_map_is_init(&claims.keys)) {
         return;
     }
 
@@ -466,7 +411,7 @@ static void flecs_script_template_root_release_shared(
     int32_t i, count = ecs_vec_count(&root->state.symbol_slots);
     for (i = 0; i < count; i ++) {
         if (syms[i].entity &&
-            flecs_script_template_claims_entity(&claims, syms[i].entity))
+            flecs_script_template_claims(&claims, syms[i].entity, 0))
         {
             syms[i].scope_slot = -1;
         }
@@ -482,7 +427,7 @@ static void flecs_script_template_root_release_shared(
 
         ecs_entity_t src = flecs_script_state_component_src(
             world, &root->state, &comps[i]);
-        if (src && flecs_script_template_claims_component(
+        if (src && flecs_script_template_claims(
             &claims, src, comps[i].component))
         {
             comps[i].scope_slot = -1;
@@ -495,7 +440,8 @@ static void flecs_script_template_root_release_shared(
         flecs_script_template_for_slot_release(stage, &for_slots[i], &claims);
     }
 
-    flecs_script_template_claims_fini(&claims);
+    ecs_map_fini(&claims.keys);
+    ecs_vec_fini_t(NULL, &claims.states, const ecs_script_state_t*);
 }
 
 static void flecs_script_template_root_clear(

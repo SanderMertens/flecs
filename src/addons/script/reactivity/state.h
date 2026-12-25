@@ -32,6 +32,7 @@ typedef struct ecs_script_for_entry_t {
     int32_t repeat_count;
     uint64_t key;
     ecs_vec_t components; /* vec<ecs_script_for_component_t> */
+    struct ecs_script_for_entry_t *next;
 } ecs_script_for_entry_t;
 
 typedef struct ecs_script_for_slot_t {
@@ -43,7 +44,8 @@ typedef struct ecs_script_for_slot_t {
     uint64_t iter;
     uint64_t key;
     int32_t scope_slot;
-    int32_t skipped_visit;
+    int32_t visit;
+    int32_t failed_visit;
 } ecs_script_for_slot_t;
 
 typedef struct EcsScriptQuery {
@@ -139,6 +141,7 @@ uint64_t flecs_script_for_key(
 uint64_t flecs_script_for_slot_key(
     const ecs_script_for_slot_t *slot,
     const ecs_script_for_slot_t *row,
+    ecs_entity_t parent,
     uint64_t key);
 
 ecs_entity_t flecs_script_for_slot_find(

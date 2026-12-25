@@ -144,6 +144,7 @@ struct ecs_script_entity_t {
     bool non_fragmenting_parent;
     bool tree_annot;
     bool is_for_row;
+    bool is_static;
     int32_t type_index;
     int32_t base_count;
     ecs_script_scope_t *scope;

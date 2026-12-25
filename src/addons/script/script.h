@@ -97,8 +97,6 @@ typedef struct ecs_script_unresolved_component_ref_t {
 typedef struct ecs_script_region_t {
     int32_t scope_first;
     int32_t scope_count;
-    int32_t for_first;
-    int32_t for_count;
 } ecs_script_region_t;
 
 #include "reactivity/state.h"
