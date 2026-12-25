@@ -854,20 +854,6 @@ ecs_expr_eval_desc_t flecs_script_expr_desc(
     };
 }
 
-int flecs_script_eval_expr(
-    ecs_script_eval_visitor_t *v,
-    ecs_expr_node_t **expr_ptr,
-    ecs_value_t *value)
-{
-    ecs_assert(*expr_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert((*expr_ptr)->type_info != NULL || !(*expr_ptr)->type,
-        ECS_INTERNAL_ERROR, NULL);
-
-    ecs_expr_eval_desc_t desc = flecs_script_expr_desc(v, value->type);
-    return flecs_expr_visit_eval(
-        &v->base.script->pub, *expr_ptr, &desc, value);
-}
-
 static void flecs_script_eval_scope_leave(
     ecs_script_eval_visitor_t *v,
     const flecs_script_scope_state_t *state)
@@ -1299,11 +1285,7 @@ int flecs_script_eval_entity_enter(
     ecs_strbuf_t name;
     flecs_strbuf_init(&name);
     if (node->name_expr) {
-        ecs_expr_eval_desc_t desc = flecs_script_expr_desc(
-            v, ecs_id(ecs_string_t));
-        if (flecs_expr_visit_eval_to_buf(
-            &v->base.script->pub, node->name_expr, &desc, &name))
-        {
+        if (flecs_script_eval_expr_to_buf(v, node->name_expr, &name)) {
             return -1;
         }
 
@@ -3672,6 +3654,7 @@ void flecs_script_eval_visit_init(
         v->r = ecs_script_runtime_new();
     }
 
+    v->expr_stack = flecs_script_runtime_expr_stack(v->r);
     ecs_id_t tag = flecs_script_runtime_get(v->world)->current_tag;
     if (tag) {
         v->script_tag = tag;

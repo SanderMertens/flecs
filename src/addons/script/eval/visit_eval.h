@@ -12,6 +12,7 @@ typedef struct ecs_script_eval_visitor_t {
     ecs_script_visit_t base;
     ecs_world_t *world;
     ecs_script_runtime_t *r;
+    ecs_expr_stack_t *expr_stack;
     ecs_script_template_t *template; /* Set when creating template */
     ecs_script_template_t *instance_template;
     ecs_entity_t template_entity; /* Set when creating template instance */
@@ -294,10 +295,21 @@ int flecs_script_eval_expr(
     ecs_expr_node_t **expr_ptr,
     ecs_value_t *value);
 
+int flecs_script_eval_number(
+    ecs_script_eval_visitor_t *v,
+    ecs_expr_node_t *node,
+    void *out);
+
+int flecs_script_eval_expr_to_buf(
+    ecs_script_eval_visitor_t *v,
+    const ecs_expr_node_t *node,
+    ecs_strbuf_t *buf);
+
 typedef struct flecs_script_tmp_t {
     void *ptr;
     const ecs_type_info_t *ti;
     int32_t sp;
+    uint64_t number;
 } flecs_script_tmp_t;
 
 void* flecs_script_tmp_eval(
