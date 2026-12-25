@@ -1846,6 +1846,7 @@ void Template_template_w_nested_template_w_with_kind_value(void);
 void Template_pair_component_w_entity_prop_target(void);
 void Template_child_name_from_string_prop(void);
 void Template_template_w_new_expr_in_const(void);
+void Template_template_w_new_expr_w_const_in_const(void);
 void Template_template_w_existing_observer(void);
 void Template_change_string_prop_in_observer_while_updating(void);
 void Template_computed_const_skips_dependents_when_unchanged(void);
@@ -12866,6 +12867,10 @@ bake_test_case Template_testcases[] = {
     {
         "template_w_new_expr_in_const",
         Template_template_w_new_expr_in_const
+    },
+    {
+        "template_w_new_expr_w_const_in_const",
+        Template_template_w_new_expr_w_const_in_const
     },
     {
         "template_w_existing_observer",
@@ -27781,7 +27786,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        267,
+        268,
         Template_testcases,
         1,
         Template_params
