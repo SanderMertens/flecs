@@ -1096,6 +1096,9 @@ static void flecs_table_dtor_all(
         if (r->row & EcsEntityHasDontFragment) {
             flecs_entity_remove_non_fragmenting(world, e, r);
         }
+        if (r->row & EcsEntityIsId) {
+            flecs_component_ids_remove(world, e);
+        }
         flecs_entities_remove_w_record(world, e, r);
         ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);
     }

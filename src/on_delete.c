@@ -197,6 +197,9 @@ static void flecs_simple_delete(
         "cannot delete '%s' as it is still in use by queries",
             flecs_errstr(ecs_id_str(world, entity)));
 
+    if (r->row & EcsEntityIsId) {
+        flecs_component_ids_remove(world, entity);
+    }
     flecs_entities_remove_w_record(world, entity, r);
 
     flecs_journal_end();
