@@ -234,14 +234,15 @@ error:
     return false;
 }
 
-bool flecs_defer_modified(
+bool flecs_defer_id(
     ecs_stage_t *stage,
     bool deferred,
+    ecs_cmd_kind_t kind,
     ecs_entity_t entity,
     ecs_id_t id)
 {
     if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdModified, entity, id);
+        flecs_cmd_new(stage, kind, entity, id);
         return true;
     }
 
@@ -272,32 +273,6 @@ void flecs_defer_path(
 {
     ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdPath, entity, parent);
     cmd->is._path = (ecs_cmd_path_t){ ecs_os_strdup(name), {-1, -1} };
-}
-
-bool flecs_defer_delete(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdDelete, entity, 0);
-        return true;
-    }
-
-    return false;
-}
-
-bool flecs_defer_clear(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdClear, entity, 0);
-        return true;
-    }
-
-    return false;
 }
 
 bool flecs_defer_on_delete_action(
@@ -363,34 +338,6 @@ bool flecs_defer_bulk_new(
     cmd->is._n.count = count;
     *ids_out = ids;
     return true;
-}
-
-bool flecs_defer_add(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdAdd, entity, id);
-        return true;
-    }
-
-    return false;
-}
-
-bool flecs_defer_remove(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdRemove, entity, id);
-        return true;
-    }
-
-    return false;
 }
 
 static const ecs_type_info_t* flecs_defer_get_type_info(
@@ -705,50 +652,33 @@ static bool flecs_remove_invalid(
     ecs_id_t id,
     ecs_id_t *id_out)
 {
-    if (ECS_HAS_ID_FLAG(id, PAIR)) {
-        ecs_entity_t rel = ECS_PAIR_FIRST(id);
-        if (!flecs_entities_is_valid(world, rel)) {
-            /* After relationship is deleted we can no longer see what its
-             * delete action was, so pretend this never happened */
-            *id_out = 0;
-            return true;
-        } else {
-            ecs_entity_t tgt = ECS_PAIR_SECOND(id);
-            if (!flecs_entities_is_valid(world, tgt)) {
-                /* Check the relationship's policy for deleted targets */
-                ecs_component_record_t *cr = flecs_components_get(world, 
-                    ecs_pair(rel, EcsWildcard));
-                if (cr) {
-                    ecs_entity_t action = ECS_ID_ON_DELETE_TARGET(cr->flags);
-                    if (action == EcsDelete) {
-                        /* Entity should be deleted, don't bother checking
-                         * other ids */
-                        return false;
-                    } else if (action == EcsPanic) {
-                        /* If policy is Panic, this target should not have
-                         * been deleted */
-                        flecs_throw_invalid_delete(world, id);
-                    } else {
-                        *id_out = 0;
-                        return true;
-                    }
-                } else {
-                    *id_out = 0;
-                    return true;
-                }
-            }
-        }
-    } else {
-        id &= ECS_COMPONENT_MASK;
-        if (!flecs_entities_is_valid(world, id)) {
+    if (!ECS_HAS_ID_FLAG(id, PAIR)) {
+        if (!flecs_entities_is_valid(world, id & ECS_COMPONENT_MASK)) {
             /* After component is deleted we can no longer see what its
              * delete action was, so pretend this never happened */
             *id_out = 0;
-            return true;
         }
+        return true;
     }
 
-    return true;
+    ecs_entity_t rel = ECS_PAIR_FIRST(id);
+    bool rel_valid = flecs_entities_is_valid(world, rel);
+    if (rel_valid && flecs_entities_is_valid(world, ECS_PAIR_SECOND(id))) {
+        return true;
+    }
+
+    /* Check the relationship's policy for deleted targets */
+    ecs_component_record_t *cr = rel_valid
+        ? flecs_components_get(world, ecs_pair(rel, EcsWildcard)) : NULL;
+    ecs_entity_t action = cr ? ECS_ID_ON_DELETE_TARGET(cr->flags) : 0;
+    if (action == EcsPanic) {
+        /* If policy is Panic, this target should not have been deleted */
+        flecs_throw_invalid_delete(world, id);
+    } else {
+        *id_out = 0;
+    }
+
+    return action != EcsDelete;
 }
 
 
@@ -766,6 +696,7 @@ static bool flecs_cmd_parent_is_alive(
 
 typedef struct ecs_cmd_run_t {
     ecs_table_t *src;
+    ecs_id_t parent;
     ecs_table_diff_builder_t diff;
     ecs_vec_t assigned;
     uint64_t assigned_mask[4];
@@ -798,24 +729,77 @@ static bool flecs_cmd_run_is_reverted(
     const ecs_cmd_run_t *run,
     const ecs_table_diff_t *diff)
 {
-    int32_t i;
-    if (ecs_vec_count(&run->diff.removed)) {
-        for (i = 0; i < diff->added.count; i ++) {
-            if (ecs_table_has_id(world, run->src, diff->added.array[i])) {
-                return true;
-            }
+    int32_t i, added = ecs_vec_count(&run->diff.added);
+    int32_t removed = ecs_vec_count(&run->diff.removed);
+    for (i = 0; removed && i < diff->added.count; i ++) {
+        if (ecs_table_has_id(world, run->src, diff->added.array[i])) {
+            return true;
         }
     }
 
-    if (ecs_vec_count(&run->diff.added)) {
-        for (i = 0; i < diff->removed.count; i ++) {
-            if (!ecs_table_has_id(world, run->src, diff->removed.array[i])) {
-                return true;
-            }
+    for (i = 0; added && i < diff->removed.count; i ++) {
+        if (!ecs_table_has_id(world, run->src, diff->removed.array[i])) {
+            return true;
         }
     }
 
     return false;
+}
+
+static FLECS_NOINLINE bool flecs_cmd_run_defer_parent(
+    ecs_world_t *world,
+    ecs_cmd_run_t *run,
+    ecs_cmd_t *cmds,
+    int32_t count)
+{
+    ecs_id_t parent = cmds[0].id;
+    if (cmds[0].kind != EcsCmdAdd || run->src != &world->store.root ||
+        !flecs_entities_is_valid(world, ECS_PAIR_SECOND(parent)))
+    {
+        return false;
+    }
+
+    int32_t i;
+    for (i = 1; i < count && cmds[i].entity == cmds[0].entity; i ++) {
+        ecs_id_t id = cmds[i].id;
+        const ecs_component_record_t *cr = flecs_components_get(world, id);
+        if (!cr || (cr->flags & EcsIdWith) || ECS_IS_PAIR(id) ||
+#ifdef FLECS_PREFAB
+            id == EcsPrefab ||
+#endif
+            id == ecs_id(EcsParent))
+        {
+            return false;
+        }
+    }
+
+    ecs_vec_append_t(
+        &world->allocator, &run->diff.added, ecs_id_t)[0] = parent;
+    run->parent = parent;
+    cmds[0].kind = EcsCmdSkip;
+    return true;
+}
+
+static FLECS_NOINLINE ecs_table_t* flecs_cmd_run_add_parent(
+    ecs_world_t *world,
+    ecs_cmd_run_t *run,
+    ecs_table_t *table)
+{
+    ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
+    table = flecs_table_traverse_add(world, table, &run->parent, &diff);
+
+    ecs_vec_t *vec = &run->diff.added;
+    int32_t count = ecs_vec_count(vec), insert = diff.added.count - 1;
+    if (insert) {
+        ecs_vec_set_count_t(&world->allocator, vec, ecs_id_t, count + insert);
+        ecs_id_t *ids = ecs_vec_first(vec);
+        ecs_os_memmove_n(&ids[insert + 1], &ids[1], ecs_id_t, count - 1);
+        ecs_os_memcpy_n(ids, diff.added.array, ecs_id_t, insert + 1);
+    }
+
+    diff.added.count = 0;
+    flecs_table_diff_build_append_table(world, &run->diff, &diff);
+    return table;
 }
 
 static ecs_table_t* flecs_cmd_run_add(
@@ -1026,6 +1010,12 @@ static bool flecs_cmd_run_merge(
     ecs_vec_clear(&run->assigned);
     ecs_os_memset_n(run->assigned_mask, 0, uint64_t, 4);
     run->src = src;
+    run->parent = 0;
+
+    if (ECS_HAS_RELATION(cmds[first].id, EcsChildOf)) {
+        first += flecs_cmd_run_defer_parent(
+            world, run, &cmds[first], count - first);
+    }
 
     for (cur = first; cur < count; cur ++) {
         ecs_cmd_t *cmd = &cmds[cur];
@@ -1066,13 +1056,15 @@ static bool flecs_cmd_run_merge(
         }
     }
 
-    if (cur == first) {
+    if (run->parent) {
+        dst = flecs_cmd_run_add_parent(world, run, dst);
+    } else if (cur == first) {
         return false;
     }
 
     commands->merged = cur;
     world->info.cmd.batched_entity_count ++;
-    world->info.cmd.batched_command_count += cur - first;
+    world->info.cmd.batched_command_count += cur - commands->cursor;
 
     if (has_value && dst == src) {
         notify |= flecs_cmd_run_assign(world, entity, r, cmds, first, cur);
@@ -1086,7 +1078,7 @@ static bool flecs_cmd_run_merge(
     }
 
     if (!notify) {
-        world->info.cmd.discard_count += cur - first;
+        world->info.cmd.discard_count += cur - commands->cursor;
         commands->cursor = cur;
     }
 
@@ -1151,14 +1143,11 @@ static void flecs_cmd_exec(
         break;
     }
     case EcsCmdSet:
-        flecs_set_id_move(world, e, id, flecs_itosize(cmd->is._1.size),
-            cmd->is._1.value, kind);
-        world->info.cmd.set_count ++;
-        break;
     case EcsCmdEnsure:
         flecs_set_id_move(world, e, id, flecs_itosize(cmd->is._1.size),
             cmd->is._1.value, kind);
-        world->info.cmd.ensure_count ++;
+        world->info.cmd.set_count += kind == EcsCmdSet;
+        world->info.cmd.ensure_count += kind == EcsCmdEnsure;
         break;
     case EcsCmdModified:
         flecs_modified_id_if(world, e, id);

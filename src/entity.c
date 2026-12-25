@@ -434,7 +434,7 @@ void flecs_add_id(
 {
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_add(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdAdd, entity, component)) {
         return;
     }
 
@@ -1275,7 +1275,7 @@ void ecs_clear(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_clear(stage, deferred, entity)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdClear, entity, 0)) {
         return;
     }
 
@@ -1315,7 +1315,7 @@ void ecs_delete(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_delete(stage, deferred, entity)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdDelete, entity, 0)) {
         return;
     }
 
@@ -1420,7 +1420,7 @@ void ecs_remove_id(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_remove(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdRemove, entity, component)) {
         return;
     }
 
@@ -1881,7 +1881,7 @@ void ecs_modified_id(
 
     deferred |= (world->flags & (EcsWorldReadonly | EcsWorldMultiThreaded))
         == EcsWorldReadonly;
-    if (flecs_defer_modified(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdModified, entity, component)) {
         return;
     }
 
