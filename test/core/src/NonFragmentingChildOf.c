@@ -10012,6 +10012,35 @@ void NonFragmentingChildOf_clone_child_w_value(void) {
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_set(world, prefab, Position, {10, 20});
+    ecs_new_w_parent(world, prefab, NULL);
+
+    ecs_entity_t instance = ecs_new_w_pair(world, EcsIsA, prefab);
+    test_assert(instance != 0);
+
+    ecs_entity_t clone = ecs_clone(world, 0, prefab, true);
+    test_assert(clone != 0);
+    test_assert(ecs_has_id(world, clone, EcsPrefab));
+
+    const Position *p = ecs_get(world, clone, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_iter_t it = ecs_children(world, clone);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void) {
     test_quarantine("25 Dec 2026");
 

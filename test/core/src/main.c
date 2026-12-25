@@ -1226,6 +1226,7 @@ void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void);
 void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void);
 void NonFragmentingChildOf_bulk_init_w_parent_value(void);
 void NonFragmentingChildOf_clone_child_w_value(void);
+void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void);
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void);
 void NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value(void);
 
@@ -8945,6 +8946,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "clone_child_w_value",
         NonFragmentingChildOf_clone_child_w_value
+    },
+    {
+        "clone_prefab_w_child_after_instantiate",
+        NonFragmentingChildOf_clone_prefab_w_child_after_instantiate
     },
     {
         "prefab_get_target_w_childof_child_before_parent_child",
@@ -20517,7 +20522,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        365,
+        366,
         NonFragmentingChildOf_testcases
     },
     {
