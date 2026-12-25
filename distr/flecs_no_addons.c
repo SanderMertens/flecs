@@ -6564,7 +6564,7 @@ static const ecs_table_record_t* flecs_get_derived_record(
     if (!(table->flags & EcsTableHasDerived) ||
         !flecs_table_record_is_inherited(table, tr))
     {
-        return NULL;
+        return tr;
     }
 
     ecs_component_record_t *cr = flecs_components_get(
@@ -6604,10 +6604,6 @@ static flecs_component_ptr_t flecs_get_component_ptr(
 
     if ((tr->column == -1) || (cr->flags & EcsIdSparse)) {
         tr = flecs_get_derived_record(world, table, tr, &cr);
-        if (!tr) {
-            return (flecs_component_ptr_t){0};
-        }
-
         if (cr->flags & EcsIdSparse) {
             ecs_entity_t entity = ecs_table_entities(table)[row];
             return (flecs_component_ptr_t){
@@ -8096,8 +8092,8 @@ const void* ecs_get_id(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (component < FLECS_HI_COMPONENT_ID) {
+        ecs_get_low_id(table, r, component);
         if (!world->non_trivial_lookup[component]) {
-            ecs_get_low_id(table, r, component);
             return NULL;
         }
     }
@@ -8119,11 +8115,7 @@ const void* ecs_get_id(
         return flecs_get_base_component(world, table, component, cr, 0);
     } else {
         if ((tr->column == -1) || (cr->flags & EcsIdSparse)) {
-            const ecs_table_record_t *derived_tr = flecs_get_derived_record(
-                world, table, tr, &cr);
-            if (derived_tr) {
-                tr = derived_tr;
-            }
+            tr = flecs_get_derived_record(world, table, tr, &cr);
         }
 
         if (cr->flags & EcsIdSparse) {
@@ -8174,9 +8166,12 @@ void* ecs_get_mut_id(
     ecs_assert(r != NULL, ECS_INVALID_PARAMETER, NULL);
 
     if (component < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_lookup[component]) {
+        ecs_flags8_t flags = world->non_trivial_lookup[component];
+        if (!(flags & EcsNonTrivialIdSparse)) {
             ecs_get_low_id(r->table, r, component);
-            return NULL;
+            if (!flags) {
+                return NULL;
+            }
         }
     }
 
@@ -8702,8 +8697,8 @@ bool ecs_has_id(
     ecs_table_t *table = r->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (component < FLECS_HI_COMPONENT_ID &&
-        !world->non_trivial_lookup[component])
+    if (component < FLECS_HI_COMPONENT_ID && (table->component_map[component] ||
+        !world->non_trivial_lookup[component]))
     {
         return table->component_map[component] != 0;
     }
@@ -29321,7 +29316,7 @@ void* flecs_component_sparse_get(
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(entity != 0, ECS_INTERNAL_ERROR, NULL);
 
-    if (!ecs_id_is_wildcard(cr->id)) {
+    if (!cr->pair || !ecs_id_is_wildcard(cr->id)) {
         ecs_sparse_t *sparse = cr->sparse;
         return flecs_sparse_get(sparse, sparse->size, entity);
     }
