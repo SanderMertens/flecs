@@ -53,7 +53,6 @@ static const struct {
     [EcsIrAssign] = {"Assign", {"value"}},
     [EcsIrEmit] = {"Emit", {"value"}},
     [EcsIrConstEnd] = {"ConstEnd", {"value"}},
-    [EcsIrConstCached] = {"ConstCached", {"slot", "else"}},
     [EcsIrConstBegin] = {"ConstBegin", {NULL}},
     [EcsIrExprEnd] = {"ExprEnd", {NULL}},
     [EcsIrLoadConst] = {"LoadConst", {"dst"}},

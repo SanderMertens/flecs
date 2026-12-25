@@ -1049,17 +1049,15 @@ static void flecs_irc_compile_stmt(
             break;
         }
 
-        flecs_irc_compile_const(c, n);
         if (n->computed && stmt != -1) {
-            int32_t jump = flecs_irc_emit(c, EcsIrJump, 0, 0, 0, node);
-            flecs_irc_op(c, stmt)->b = flecs_irc_pc(c);
-            flecs_irc_op(c, stmt)->flags |= EcsIrStmtCached;
-            flecs_irc_emit(c, EcsIrConstCached,
-                n->computed - 1, stmt + 1, 0, node);
-            flecs_irc_op(c, jump)->a = flecs_irc_pc(c);
-            stmt = -1;
+            flecs_irc_op(c, stmt)->flags |= n->expr->is_number
+                ? EcsIrStmtCached | EcsIrStmtNumber : EcsIrStmtCached;
+            if (n->expr->is_number) {
+                break;
+            }
         }
 
+        flecs_irc_compile_const(c, n);
         break;
     }
     case EcsAstExportConst:

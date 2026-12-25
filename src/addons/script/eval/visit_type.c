@@ -479,8 +479,8 @@ static int flecs_script_type_check_expr(
                 }
 
                 t->skip_count ++;
-                if (v->base.depth) {
-                    v->base.nodes[v->base.depth - 1]->skip = true;
+                if (v->base.node) {
+                    v->base.node->skip = true;
                 }
 
                 return 1;
@@ -1705,7 +1705,7 @@ static int flecs_script_type_const(
         }
 
         t->v->parent = parent;
-        int result = flecs_script_eval_const(t->v, node, true);
+        int result = flecs_script_eval_export(t->v, node);
         t->v->parent = old_parent;
         if (result || !flecs_script_symbol_entity(t->v, node->symbol)) {
             return -1;
@@ -2683,9 +2683,7 @@ static int flecs_script_type_async(
         return -1;
     }
 
-    ecs_script_scope_t *parent = v->base.depth >= 2
-        ? (ecs_script_scope_t*)v->base.nodes[v->base.depth - 2]
-        : NULL;
+    ecs_script_scope_t *parent = v->base.scope;
     bool in_root = parent == v->base.script->root;
     bool in_template = v->template && !t->function_scope &&
         (parent == v->template->node->scope ||
@@ -3502,7 +3500,7 @@ int flecs_script_type_scope(
 {
     ecs_script_eval_visitor_t *v = t->v;
     int32_t old_table = t->table;
-    int32_t old_depth = v->base.depth;
+    ecs_script_visit_t old_base = v->base;
     int32_t old_skipped_vars = ecs_vec_count(&t->skipped_vars);
     t->table = table;
     if (push_vars) {
@@ -3513,9 +3511,7 @@ int flecs_script_type_scope(
 
     ecs_vec_clear(&scope->components);
     ecs_vec_clear(&scope->set_components);
-    ecs_assert(v->base.depth < ECS_SCRIPT_VISIT_MAX_DEPTH,
-        ECS_INTERNAL_ERROR, NULL);
-    v->base.nodes[v->base.depth ++] = (ecs_script_node_t*)scope;
+    v->base.scope = scope;
 
     int32_t i, count = ecs_vec_count(&scope->stmts);
     int result = 0;
@@ -3528,16 +3524,13 @@ int flecs_script_type_scope(
         }
         v->base.prev = i ? stmts[i - 1] : NULL;
         v->base.next = i + 1 < count ? stmts[i + 1] : NULL;
-        ecs_assert(v->base.depth < ECS_SCRIPT_VISIT_MAX_DEPTH,
-            ECS_INTERNAL_ERROR, NULL);
-        v->base.nodes[v->base.depth ++] = node;
+        v->base.node = node;
         node->skip = false;
         if (node->kind != EcsAstProp && node->kind != EcsAstMut) {
             flecs_struct_end_members(v->world);
         }
 
         result = flecs_script_type_node(t, node, allow_type) == -1 ? -1 : 0;
-        v->base.depth --;
         if (result) {
             ecs_vec_clear(&scope->components);
             ecs_vec_clear(&scope->set_components);
@@ -3574,7 +3567,7 @@ int flecs_script_type_scope(
     }
 
     flecs_struct_end_members(v->world);
-    v->base.depth = old_depth;
+    v->base = old_base;
     scope->var_count = ecs_vec_count(&v->vars->vars);
     if (push_vars) {
         v->vars = ecs_script_vars_pop(v->vars);

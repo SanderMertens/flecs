@@ -48,7 +48,6 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrAssign,
     EcsIrEmit,
     EcsIrConstEnd,
-    EcsIrConstCached,
     EcsIrConstBegin,
     EcsIrExprEnd,
     EcsIrLoadConst,
@@ -93,6 +92,7 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrStmtAlways      (1u << 0)
 #define EcsIrStmtSkip        (1u << 1)
 #define EcsIrStmtCached      (1u << 2)
+#define EcsIrStmtNumber      (1u << 3)
 #define EcsIrScopeEntity     (1u << 0)
 #define EcsIrIdDirect        (1u << 1)
 #define EcsIrInPlace         (1u << 0)

@@ -2004,13 +2004,13 @@ int flecs_script_eval_expr(
     return flecs_expr_visit_eval_w_ctx(&ctx, *expr_ptr, value);
 }
 
-int flecs_script_eval_number(
+const void* flecs_script_eval_number(
     ecs_script_eval_visitor_t *v,
     ecs_expr_node_t *node,
     void *out)
 {
     ecs_script_eval_ctx_t ctx = flecs_script_expr_ctx(v);
-    return flecs_expr_number_visit_eval(&ctx, node, out) ? 0 : -1;
+    return flecs_expr_number_visit_eval(&ctx, node, out);
 }
 
 int flecs_script_eval_expr_to_buf(

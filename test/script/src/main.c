@@ -2009,6 +2009,7 @@ void Template_add_prop_to_template_used_by_other_template(void);
 void Template_change_type_of_prop_w_struct_add_member(void);
 void Template_struct_redefined_after_initializer(void);
 void Template_set_pair_w_mut_component(void);
+void Template_set_mut_w_value_rejected_by_on_validate(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -13523,6 +13524,10 @@ bake_test_case Template_testcases[] = {
     {
         "set_pair_w_mut_component",
         Template_set_pair_w_mut_component
+    },
+    {
+        "set_mut_w_value_rejected_by_on_validate",
+        Template_set_mut_w_value_rejected_by_on_validate
     }
 };
 
@@ -27806,7 +27811,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        269,
+        270,
         Template_testcases,
         1,
         Template_params

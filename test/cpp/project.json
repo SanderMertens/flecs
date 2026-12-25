@@ -30,7 +30,8 @@
                 "parse_error",
                 "eval_error",
                 "parse_move",
-                "update"
+                "update",
+                "template_set_mut"
             ]
         }, {
             "id": "PrettyFunction",
