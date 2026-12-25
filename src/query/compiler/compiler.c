@@ -718,6 +718,7 @@ static void flecs_query_insert_cache_search(
     ecs_query_lbl_t cache_op = flecs_query_op_insert(&op, ctx);
 
     if (childof_term != -1) {
+        ECS_BIT_COND16(terms[childof_term].flags_, EcsTermIsCacheable, df_term == -1);
         flecs_query_compile_term(
             q->stage, query, &q->terms[childof_term], ctx);
     }
