@@ -9092,8 +9092,6 @@ void Cached_or_w_uncacheable_term(void) {
 }
 
 void Cached_not_only_match_new_table(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Tog);
