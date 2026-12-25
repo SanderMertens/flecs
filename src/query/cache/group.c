@@ -228,9 +228,8 @@ ecs_query_cache_match_t* flecs_query_cache_add_table(
         cache, group_id);
     ecs_assert(group != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_allocator_t *a = &cache->query->world->allocator;
-
-    ecs_query_cache_table_t *qt = flecs_alloc_t(a, ecs_query_cache_table_t);
+    ecs_query_cache_table_t *qt = flecs_alloc_t(
+        cache->tables.allocator, ecs_query_cache_table_t);
     ecs_map_insert_ptr(&cache->tables, table->id, qt);
 
     ecs_query_cache_match_t *result = flecs_query_cache_add_table_to_group(
@@ -297,13 +296,13 @@ ecs_query_cache_match_t* flecs_query_cache_ensure_table(
 }
 
 /* Remove matched table from cache. */
-void flecs_query_cache_remove_table(
+bool flecs_query_cache_remove_table(
     ecs_query_cache_t *cache,
     ecs_table_t *table)
 {
     ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
     if (!qt) {
-        return;
+        return false;
     }
 
     ecs_query_cache_match_t *match = flecs_query_cache_match_from_table(
@@ -317,10 +316,10 @@ void flecs_query_cache_remove_table(
 
     flecs_query_cache_remove_table_from_group(cache, qt->group, qt->index);
 
-    ecs_allocator_t *a = &cache->query->world->allocator;
-    flecs_free_t(a, ecs_query_cache_table_t, qt);
+    flecs_free_t(cache->tables.allocator, ecs_query_cache_table_t, qt);
 
     ecs_map_remove(&cache->tables, table->id);
+    return true;
 }
 
 void flecs_query_cache_remove_all_tables(
