@@ -25725,8 +25725,6 @@ void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pa
 }
 
 void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t p1 = ecs_new(world);
