@@ -9414,6 +9414,35 @@ void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_instantiate_w_override_on_set_hook(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_set_hooks(world, Velocity, {
+        .on_set = Velocity_on_set
+    });
+
+    velocity_on_set_invoked = 0;
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+    ecs_set(world, p_c, Velocity, {1, 2});
+
+    test_int(velocity_on_set_invoked, 1);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i);
+    test_int(entities.count, 1);
+
+    test_assert(ecs_owns(world, entities.ids[0], Velocity));
+    test_int(velocity_on_set_invoked, 2);
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void) {
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_get_api();
