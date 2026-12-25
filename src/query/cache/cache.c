@@ -464,12 +464,7 @@ static int flecs_query_cache_order_by(
     cache->order_by_term = order_by_term;
     cache->order_by_table_callback = action;
 
-    ecs_vec_fini_t(NULL, &cache->table_slices, ecs_query_cache_match_t);
     flecs_query_cache_sort_tables(world, impl);
-
-    if (!cache->table_slices.array) {
-        flecs_query_cache_build_sorted_tables(cache);
-    }
 
     return 0;
 error:

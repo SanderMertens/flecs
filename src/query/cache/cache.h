@@ -122,9 +122,6 @@ void flecs_query_cache_sort_tables(
     ecs_world_t *world,
     ecs_query_impl_t *impl);
 
-void flecs_query_cache_build_sorted_tables(
-    ecs_query_cache_t *cache);
-
 bool flecs_query_cache_is_trivial(
     const ecs_query_cache_t *cache);
 
