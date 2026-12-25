@@ -1842,14 +1842,6 @@ bool flecs_defer_on_delete_action(
     ecs_entity_t action,
     bool force_delete);
 
-/* Insert enable command (component toggling). */
-bool flecs_defer_enable(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_entity_t component,
-    bool enable);    
-
 void* flecs_defer_emplace(
     ecs_world_t *world,
     ecs_stage_t *stage,
@@ -4601,21 +4593,6 @@ bool flecs_defer_on_delete_action(
     return false;
 }
 
-bool flecs_defer_enable(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id,
-    bool enable)
-{
-    if (flecs_is_deferred(stage, deferred)) {
-        flecs_cmd_new(stage, enable ? EcsCmdEnable : EcsCmdDisable, entity, id);
-        return true;
-    }
-
-    return false;
-}
-
 bool flecs_defer_bulk_new(
     ecs_world_t *world,
     ecs_stage_t *stage,
@@ -5151,6 +5128,15 @@ static ecs_table_t* flecs_cmd_run_add(
     }
 
     flecs_table_diff_build_append_table(world, &run->diff, &diff);
+
+    const EcsParent *p = id == ecs_id(EcsParent) ? cmd->is._1.value : NULL;
+    if (p && !(run->src->flags & EcsTableHasChildOf)) {
+        run->parent = ecs_value_pair(EcsParentDepth, flecs_components_ensure(
+            world, ecs_childof(p->value))->pair->depth);
+        ecs_vec_append_t(
+            &world->allocator, &run->diff.added, ecs_id_t)[0] = run->parent;
+    }
+
     return result;
 }
 
@@ -8558,7 +8544,9 @@ void ecs_enable_id(
             component | ECS_TOGGLE);
     }
 
-    if (flecs_defer_enable(stage, deferred, entity, component, enable)) {
+    if (flecs_is_deferred(stage, deferred)) {
+        flecs_defer_id(stage, true, enable ? EcsCmdEnable : EcsCmdDisable,
+            entity, component);
         return;
     }
 
@@ -28905,7 +28893,10 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
          * is the same, the pair doesn't have to be updated and neither do the
          * cached depths for the entity's children. */
         if (!cr_old || cr_old->pair->depth != depth) {
-            ecs_add_id(it->stage, e, ecs_value_pair(EcsParentDepth, depth));
+            ecs_id_t depth_pair = ecs_value_pair(EcsParentDepth, depth);
+            if (cr_old || !ecs_table_has_id(world, r->table, depth_pair)) {
+                ecs_add_id(it->stage, e, depth_pair);
+            }
 
             ecs_component_record_t *cr = flecs_components_get(
                 world, ecs_childof(e));
