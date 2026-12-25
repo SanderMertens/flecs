@@ -7896,6 +7896,7 @@ ecs_entity_t ecs_clone(
     ecs_table_diff_t diff = {
         .added = dst_table->type,
         .added_flags = (flags & EcsTableAddEdgeFlags) |
+            ((flags & EcsTableHasIsA) ? EcsTableHasOnAdd : 0) |
             ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
     };
 
