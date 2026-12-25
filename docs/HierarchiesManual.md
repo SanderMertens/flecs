@@ -644,7 +644,7 @@ This query will perform _worse_ for `Parent` hierarchies. The reason is that thi
 ```
 (ChildOf, *), Position
 ```
-This query will perform _worse_ for `Parent` hierarchies. The reason for this is that this query will first find all tables with either a `ChildOf` pair or a `Parent` component, and then check if the resulting table has `Position`. For tables with the `Parent` component, the query then has to return each individual entity, because it needs to return the actual pair matched by the wildcard. This is to support code that uses `ecs_field_id`, `it.id()` or `it.pair()`:
+This query will perform _worse_ for `Parent` hierarchies. The reason for this is that this query will first find all tables with either a `ChildOf` pair or a `Parent` component, and then check if the resulting table has `Position`. For tables with the `Parent` component, the query then has to return a separate result for each parent, because it needs to return the actual pair matched by the wildcard. Consecutive entities with the same parent are returned as a single result. This is to support code that uses `ecs_field_id`, `it.id()` or `it.pair()`:
 
 ```cpp
 auto q = world.query_builder<Position>()
@@ -668,7 +668,7 @@ If the table only contains a single child for `my_parent`, the query uses a fast
 ```
 Position, (ChildOf, *)
 ```
-This query will perform _worse_ for `Parent` hierarchies. This query will first find all tables with `Position`, and then check if the table has the `Parent` component. If so, the query now knows that each entity in the table matches the query. However, it has to return entities one by one because the matched parent needs to be communicated to the application (see above).
+This query will perform _worse_ for `Parent` hierarchies. This query will first find all tables with `Position`, and then check if the table has the `Parent` component. If so, the query now knows that each entity in the table matches the query. However, it has to return a separate result for each parent because the matched parent needs to be communicated to the application (see above).
 
 For a more efficient way to do this with `Parent` hierarchies, see the next query:
 
