@@ -9916,3 +9916,29 @@ void NonFragmentingChildOf_bulk_init_w_parent_value(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_clone_child_w_value(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, parent, NULL);
+
+    ecs_entity_t clone = ecs_clone(world, 0, child, true);
+    test_assert(clone != 0);
+    test_uint(parent, ecs_get_parent(world, clone));
+
+    ecs_iter_t it = ecs_children(world, parent);
+    test_bool(true, ecs_children_next(&it));
+    test_int(2, it.count);
+    test_uint(child, it.entities[0]);
+    test_uint(clone, it.entities[1]);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_delete(world, parent);
+    test_bool(false, ecs_is_alive(world, child));
+    test_bool(false, ecs_is_alive(world, clone));
+
+    ecs_fini(world);
+}
