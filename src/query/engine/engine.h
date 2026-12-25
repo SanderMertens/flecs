@@ -377,8 +377,6 @@ bool flecs_query_up_init(
     ecs_query_up_ctx_t *op_ctx);
 
 void flecs_query_up_parent_begin(
-    const ecs_query_op_t *op,
-    const ecs_query_run_ctx_t *ctx,
     ecs_query_up_ctx_t *op_ctx,
     ecs_table_range_t range);
 

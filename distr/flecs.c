@@ -2737,8 +2737,6 @@ bool flecs_query_up_init(
     ecs_query_up_ctx_t *op_ctx);
 
 void flecs_query_up_parent_begin(
-    const ecs_query_op_t *op,
-    const ecs_query_run_ctx_t *ctx,
     ecs_query_up_ctx_t *op_ctx,
     ecs_table_range_t range);
 
@@ -92187,7 +92185,7 @@ static bool flecs_query_tree_up_rows(
             return true;
         }
 
-        flecs_query_up_parent_begin(op, ctx, up_ctx, op_ctx->range);
+        flecs_query_up_parent_begin(up_ctx, op_ctx->range);
     } else {
         if (!op_ctx->cur) {
             return false;
@@ -92686,18 +92684,9 @@ bool flecs_query_up_init(
 }
 
 void flecs_query_up_parent_begin(
-    const ecs_query_op_t *op,
-    const ecs_query_run_ctx_t *ctx,
     ecs_query_up_ctx_t *op_ctx,
     ecs_table_range_t range)
 {
-    (void)op;
-    (void)ctx;
-
-    if (!range.count) {
-        range.count = ecs_table_count(range.table);
-    }
-
     op_ctx->range = range;
     op_ctx->parents = flecs_query_tree_get_parents(range);
     op_ctx->cur = 0;
@@ -92712,30 +92701,34 @@ bool flecs_query_up_parent_next(
     bool *found)
 {
     int32_t cur = op_ctx->cur + op_ctx->cur_count;
-    int32_t count = op_ctx->range.count;
-    if (cur >= count) {
-        op_ctx->cur = cur;
-        op_ctx->cur_count = 0;
+    op_ctx->cur = cur;
+    op_ctx->cur_count = 0;
+    if (cur >= op_ctx->range.count) {
         return false;
     }
 
-    const EcsParent *parents = op_ctx->parents;
-    ecs_entity_t parent = parents[cur].value;
-    int32_t run = 1;
+    const EcsParent *first = &op_ctx->parents[cur], *last = first + 1;
+    const EcsParent *end = &op_ctx->parents[op_ctx->range.count];
+    ecs_entity_t parent = first->value;
 
     if (op->kind != EcsQuerySparseUp && op->kind != EcsQuerySparseSelfUp) {
-        while ((cur + run) < count && parents[cur + run].value == parent) {
-            run ++;
+        while (last != end && last->value == parent) {
+            last ++;
+            while (end - last > 3 && last[0].value == parent &&
+                last[1].value == parent && last[2].value == parent &&
+                last[3].value == parent)
+            {
+                last += 4;
+            }
         }
     }
 
-    op_ctx->cur = cur;
-    op_ctx->cur_count = run;
+    op_ctx->cur_count = flecs_ito(int32_t, last - first);
 
     ecs_table_range_t range = {
         .table = op_ctx->range.table,
         .offset = op_ctx->range.offset + cur,
-        .count = run
+        .count = op_ctx->cur_count
     };
 
     flecs_query_src_set_range(op, &range, ctx);
@@ -92811,7 +92804,7 @@ bool flecs_query_up_with(
                 return false;
             }
 
-            flecs_query_up_parent_begin(op, ctx, op_ctx, op_ctx->range);
+            flecs_query_up_parent_begin(op_ctx, op_ctx->range);
             goto next_row;
         }
 
