@@ -12060,6 +12060,40 @@ void Observer_on_add_this_w_fixed_src_set_after_this(void) {
     ecs_fini(world);
 }
 
+void Observer_on_add_this_w_fixed_src_batched(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+
+    ecs_entity_t e1 = ecs_new_w(world, TagA);
+    ecs_entity_t e2 = ecs_new(world);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ TagA }, { TagB, .src.id = e2 }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_readonly_begin(world, false);
+    ecs_add(stage, e2, TagA);
+    ecs_add(stage, e2, TagB);
+    test_int(ctx.invoked, 0);
+    ecs_readonly_end(world);
+
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
+    test_uint(ctx.e[0], e1);
+    test_uint(ctx.e[1], e2);
+
+    ecs_fini(world);
+}
+
 void Observer_on_set_this_w_singleton_set_after_2_entities(void) {
     ecs_world_t *world = ecs_mini();
 

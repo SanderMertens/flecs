@@ -2801,6 +2801,7 @@
                 "on_add_this_w_singleton_set_after_this",
                 "on_add_this_w_singleton_set_before_this",
                 "on_add_this_w_fixed_src_set_after_this",
+                "on_add_this_w_fixed_src_batched",
                 "on_set_this_w_singleton_set_after_2_entities",
                 "on_remove_this_w_singleton_remove_singleton",
                 "1_term_field_size",
