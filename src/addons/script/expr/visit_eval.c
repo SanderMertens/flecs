@@ -94,17 +94,7 @@ static int flecs_expr_interpolated_fragment_eval(
             format, width, precision, buf);
     }
 
-    if (val->value.type != ecs_id(ecs_string_t)) {
-        return ecs_ptr_to_expr_buf(
-            ctx->world, val->value.type, val->value.ptr, buf);
-    }
-
-    const char *str = *(char**)val->value.ptr;
-    if (str) {
-        ecs_strbuf_appendstr(buf, str);
-    }
-
-    return 0;
+    return flecs_expr_value_to_buf(ctx->world, &val->value, buf);
 }
 
 static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
@@ -129,7 +119,8 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_interpolated_string_visit_eval(
             flecs_expr_stack_push(ctx->stack);
 
             int result = flecs_expr_interpolated_fragment_eval(
-                ctx, fragments[i].expr, &fragments[i].format, &buf);
+                ctx, flecs_expr_fragment_expr(&fragments[i]),
+                &fragments[i].format, &buf);
 
             flecs_expr_stack_pop(ctx->stack);
 
@@ -474,23 +465,18 @@ static int flecs_expr_identifier_visit_eval(
         return flecs_expr_visit_eval_priv(ctx, node->expr, out);
     }
 
-    ecs_entity_t entity = 0;
+    flecs_script_symbol_t symbol;
+    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
     if (node->symbol != -1) {
-        ecs_script_eval_visitor_t *v = ctx->desc
-            ? ctx->desc->script_visitor : NULL;
         ecs_assert(v != NULL, ECS_INTERNAL_ERROR, NULL);
-        entity = flecs_script_symbol_entity(v, node->symbol);
+        symbol.entity = flecs_script_symbol_entity(v, node->symbol);
     } else {
-        flecs_script_symbol_t symbol;
-        if (!flecs_script_symbol_lookup(ctx->script, ctx->desc, 0,
-            node->value, FlecsScriptLookupEntity | FlecsScriptLookupDynamic,
-            &symbol))
-        {
-            entity = symbol.entity;
-        }
+        flecs_script_symbol_lookup(ctx->script, ctx->desc, 0, node->value,
+            FlecsScriptLookupEntity | FlecsScriptLookupDynamic, &symbol);
     }
 
-    return flecs_expr_identifier_set(ctx->script, node, entity, &out->value);
+    return flecs_expr_identifier_set(
+        ctx->script, node, symbol.entity, &out->value);
 }
 
 static int flecs_expr_variable_visit_eval(

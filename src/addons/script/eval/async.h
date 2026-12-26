@@ -19,9 +19,16 @@ struct ecs_script_future_t {
     ecs_function_ctx_t function_ctx;
     ecs_os_mutex_t mutex;
     ecs_script_task_t *waiter;
+    ecs_script_future_t *next;
+    ecs_entity_t target;
     int32_t refs;
     ecs_script_future_status_t status;
 };
+
+typedef struct flecs_script_time_waiter_t {
+    ecs_script_future_t *future;
+    double wake_time;
+} flecs_script_time_waiter_t;
 
 #ifndef FLECS_SCRIPT_EVENT_QUEUE_MAX
 #define FLECS_SCRIPT_EVENT_QUEUE_MAX (1024)
@@ -40,7 +47,8 @@ ecs_script_future_t* flecs_script_future_launch(
     ecs_entity_t type,
     ecs_entity_t entity,
     int32_t argc,
-    const ecs_value_t *argv);
+    const ecs_value_t *argv,
+    bool is_local);
 
 void flecs_script_await_launch(
     ecs_world_t *world,

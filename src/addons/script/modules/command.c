@@ -399,41 +399,6 @@ int32_t flecs_command_line_count(
     return count + (len && code[len - 1] != '\n');
 }
 
-void flecs_command_lines_append(
-    ecs_vec_t *lines,
-    const char *code,
-    int32_t first,
-    int32_t last)
-{
-    if (!code) {
-        return;
-    }
-
-    const char *ptr = code;
-    int32_t line = 1;
-    while (ptr[0] && (last < 0 || line <= last)) {
-        const char *end = strchr(ptr, '\n');
-        if (!end) {
-            end = ptr + ecs_os_strlen(ptr);
-        }
-
-        if (line >= first) {
-            ecs_shell_script_line_t *l = ecs_vec_append_t(
-                NULL, lines, ecs_shell_script_line_t);
-            l->line = line;
-            l->text = flecs_asprintf("%.*s",
-                flecs_ito(int32_t, end - ptr), ptr);
-        }
-
-        if (!end[0]) {
-            break;
-        }
-
-        ptr = end + 1;
-        line ++;
-    }
-}
-
 static const char* flecs_command_skip_string(
     const char *ptr)
 {

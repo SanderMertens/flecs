@@ -18,18 +18,8 @@ static bool flecs_query_sparse_init_sparse(
     ecs_assert(cr->flags & EcsIdDontFragment, ECS_INTERNAL_ERROR, NULL);
 
     op_ctx->sparse = cr->sparse;
-    if (!op_ctx->sparse) {
-        return false;
-    }
-
-    int32_t count = flecs_sparse_count(op_ctx->sparse);
-    if (!count) {
-        return false;
-    }
-
-    op_ctx->cur = count;
-
-    return true;
+    op_ctx->cur = flecs_sparse_count(cr->sparse);
+    return op_ctx->cur != 0;
 }
 
 static bool flecs_query_sparse_init_range(
@@ -52,6 +42,38 @@ static bool flecs_query_sparse_init_range(
     return true;
 }
 
+static int32_t flecs_query_sparse_find_row(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_query_sparse_ctx_t *op_ctx,
+    int32_t cur,
+    int32_t end)
+{
+    const uint64_t *ids = flecs_sparse_ids(op_ctx->sparse);
+    int32_t i, count = flecs_sparse_count(op_ctx->sparse);
+    for (i = 0; i < count; i ++) {
+        ecs_record_t *r = flecs_entities_get(ctx->world, ids[i]);
+        int32_t row = ECS_RECORD_TO_ROW(r->row);
+        if (r->table == op_ctx->range.table && row >= cur && row < end) {
+            end = row;
+        }
+    }
+
+    return end;
+}
+
+static FLECS_ALWAYS_INLINE bool flecs_query_sparse_has(
+    const ecs_sparse_t *sparse,
+    ecs_entity_t entity,
+    void **ptr_out)
+{
+    if (!ptr_out) {
+        return flecs_sparse_has(sparse, entity);
+    }
+
+    *ptr_out = flecs_sparse_get(sparse, sparse->size, entity);
+    return *ptr_out != NULL;
+}
+
 static bool flecs_query_sparse_next_entity(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
@@ -59,66 +81,46 @@ static bool flecs_query_sparse_next_entity(
     bool not,
     void **ptr_out)
 {
-    int32_t end = op_ctx->range.count + op_ctx->range.offset;
-    const ecs_entity_t *entities = ecs_table_entities(op_ctx->range.table);
+    ecs_table_range_t range = op_ctx->range;
+    int32_t cur = op_ctx->cur + 1, end = range.count + range.offset;
+    const ecs_entity_t *entities = ecs_table_entities(range.table);
+    const ecs_sparse_t *sparse = op_ctx->sparse;
+    int64_t count = flecs_sparse_count(sparse);
 
-next:
-    op_ctx->cur ++;
+    if (!not && (count * count < range.count / 32)) {
+        cur = flecs_query_sparse_find_row(ctx, op_ctx, cur, end);
+    }
 
-    if (op_ctx->cur == end) {
-        flecs_query_src_set_range(op, &op_ctx->range, ctx);
+    while (cur != end &&
+        flecs_query_sparse_has(sparse, entities[cur], ptr_out) == not)
+    {
+        cur ++;
+    }
+
+    op_ctx->cur = cur;
+    if (cur == end) {
+        flecs_query_src_set_range(op, &range, ctx);
         return false;
-    }
-
-    ecs_entity_t e = entities[op_ctx->cur];
-    bool result;
-
-    if (ptr_out) {
-        void *ptr = flecs_sparse_get(
-            op_ctx->sparse, op_ctx->sparse->size, e);
-        result = ptr != NULL;
-        *ptr_out = ptr;
-    } else {
-        result = flecs_sparse_has(op_ctx->sparse, e);
-    }
-
-    if (not) {
-        result = !result;
-    }
-
-    if (!result) {
-        goto next;
     }
 
     if (!ptr_out && (op->flags & (EcsQueryIsVar << EcsQuerySrc)) &&
         !op->src.var)
     {
-        int32_t start = op_ctx->cur;
-        while ((op_ctx->cur + 1) < end) {
-            result = flecs_sparse_has(op_ctx->sparse, entities[op_ctx->cur + 1]);
-            if (not) {
-                result = !result;
-            }
-
-            if (!result) {
-                break;
-            }
-
+        while ((op_ctx->cur + 1) != end &&
+            flecs_sparse_has(sparse, entities[op_ctx->cur + 1]) != not)
+        {
             op_ctx->cur ++;
         }
 
-        if (op_ctx->cur != start) {
-            ecs_table_range_t range = {
-                .table = op_ctx->range.table,
-                .offset = start,
-                .count = op_ctx->cur - start + 1
-            };
+        range.offset = cur;
+        range.count = op_ctx->cur - cur + 1;
+        if (range.count != 1) {
             flecs_query_src_set_range(op, &range, ctx);
             return true;
         }
     }
 
-    flecs_query_src_set_single(op, op_ctx->cur, ctx);
+    flecs_query_src_set_single(op, cur, ctx);
 
     return true;
 }
@@ -200,21 +202,15 @@ static bool flecs_query_sparse_with_id(
         if (!flecs_query_sparse_init_sparse(op_ctx, cr) ||
             !flecs_query_sparse_init_range(op, ctx, op_ctx))
         {
-            goto no_sparse;
+            op_ctx->sparse = NULL;
+            op_ctx->range = (ecs_table_range_t){0};
+            return not;
         }
-    } else {
-        if (!op_ctx->range.table) {
-            return false;
-        }
+    } else if (!op_ctx->range.table) {
+        return false;
     }
 
     return flecs_query_sparse_next_entity(op, ctx, op_ctx, not, ptr_out);
-no_sparse:
-    op_ctx->sparse = NULL;
-    op_ctx->range.table = NULL;
-    op_ctx->range.offset = 0;
-    op_ctx->range.count = 0;
-    return not;
 }
 
 static bool flecs_query_sparse_with_exclusive(

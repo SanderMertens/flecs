@@ -1128,7 +1128,7 @@ int ecs_fini(
 
     /* Purge deferred operations from the queue. This discards operations but
      * makes sure that any resources in the queue are freed */
-    flecs_defer_purge(world, world->stages[0]);
+    flecs_defer_purge(world->stages[0]);
     ecs_log_pop_1();
 
     /* Cleanup world ctx and binding_ctx */

@@ -169,6 +169,44 @@ flecs_expr_cast_t flecs_expr_cast_handler(
 #undef FLECS_EXPR_CAST_ENTRY
 #undef FLECS_EXPR_CAST_TARGETS
 
+int flecs_expr_value_to_buf(
+    const ecs_world_t *world,
+    const ecs_value_t *value,
+    ecs_strbuf_t *buf)
+{
+    ecs_entity_t type = value->type;
+    const void *ptr = value->ptr;
+    if (type == ecs_id(ecs_string_t)) {
+        const char *str = *(char* const*)ptr;
+        ecs_strbuf_appendstr(buf, str ? str : "");
+        return 0;
+    }
+
+    int32_t size;
+    switch(flecs_expr_num_class(type, &size)) {
+    case EcsExprNumSigned:
+        ecs_strbuf_appendint(buf,
+            size == 1 ? *(const int8_t*)ptr :
+            size == 2 ? *(const int16_t*)ptr :
+            size == 4 ? *(const int32_t*)ptr : *(const int64_t*)ptr);
+        return 0;
+    case EcsExprNumUnsigned:
+        ecs_strbuf_append(buf, "%" PRIu64,
+            size == 1 ? *(const uint8_t*)ptr :
+            size == 2 ? *(const uint16_t*)ptr :
+            size == 4 ? *(const uint32_t*)ptr : *(const uint64_t*)ptr);
+        return 0;
+    case EcsExprNumFloat:
+        flecs_strbuf_ftoa(buf, size == 4 ? (double)*(const float*)ptr :
+            *(const double*)ptr, size == 4, 0);
+        return 0;
+    case EcsExprNumNone:
+        break;
+    }
+
+    return ecs_ptr_to_expr_buf(world, type, ptr, buf);
+}
+
 bool flecs_expr_is_type_collection(
     const ecs_world_t *world,
     ecs_entity_t type)
@@ -726,6 +764,11 @@ int flecs_expr_identifier_set(
         flecs_expr_visit_error(script, node,
             "unresolved identifier '%s'", node->value);
         return -1;
+    }
+
+    if (out->type == ecs_id(ecs_entity_t)) {
+        *(ecs_entity_t*)out->ptr = entity;
+        return 0;
     }
 
     ecs_meta_cursor_t cur = ecs_meta_cursor(

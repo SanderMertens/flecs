@@ -205,12 +205,8 @@ repeat:
                 } else {
                     tr = NULL;
                 }
-                op_ctx->it.cur = NULL;
             } else {
-                const ecs_table_cache_elem_t *elem = 
-                    flecs_table_cache_get_elem(&cr->cache, table);
-                tr = elem ? elem->tr : NULL;
-                op_ctx->it.cur = elem;
+                tr = flecs_component_get_table(cr, table);
             }
 
             op_ctx->prev_table = table;
@@ -426,16 +422,18 @@ bool flecs_query_and_any(
     }
 
     uint64_t written = ctx->written[ctx->op_index];
+    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
+    const ecs_table_record_t *tr;
     int32_t remaining = 1;
     bool result;
     if (flecs_ref_is_written(op, &op->src, EcsQuerySrc, written)) {
         result = flecs_query_with(op, redo, ctx);
+        tr = op_ctx->prev_tr;
     } else {
         result = flecs_query_select(op, redo, ctx);
+        tr = op_ctx->it.cur ? op_ctx->it.cur->tr : NULL;
         remaining = 0;
     }
-
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, and_);
 
     if (match_flags & EcsTermMatchAny && op_ctx->remaining) {
         op_ctx->remaining = flecs_ito(int16_t, remaining);
@@ -446,8 +444,7 @@ bool flecs_query_and_any(
         ctx->it->ids[field] = flecs_query_op_get_id(op, ctx);
     }
 
-    flecs_query_it_set_tr(ctx->it, field,
-        op_ctx->it.cur ? op_ctx->it.cur->tr : ctx->it->trs[field]);
+    flecs_query_it_set_tr(ctx->it, field, tr ? tr : ctx->it->trs[field]);
 
     return result;
 }
@@ -964,36 +961,24 @@ static bool flecs_query_idsall_match(
 {
     ecs_id_t id = cur->id;
 
-    if (!flecs_query_ids_in_use(cur)) {
-        return false;
-    }
-
     if (ECS_IS_PAIR(id) != want_pair) {
-        return false;
-    }
-
-    if (!want_pair) {
-        return !(id & ECS_ID_FLAGS_MASK) && !ecs_id_is_wildcard(id);
-    }
-
-    if (id == ecs_pair(EcsChildOf, 0)) {
         return false;
     }
 
     /* An Any element (_) is collapsed to the (R, *) or (*, T) wildcard record,
      * a variable or wildcard element is enumerated as a concrete id. */
-    bool first_wildcard = ECS_PAIR_FIRST(id) == EcsWildcard;
-    bool second_wildcard = ECS_PAIR_SECOND(id) == EcsWildcard;
-
-    if (collapse_first != first_wildcard) {
+    if (want_pair) {
+        if (id == ecs_pair(EcsChildOf, 0) ||
+            collapse_first != (ECS_PAIR_FIRST(id) == EcsWildcard) ||
+            collapse_second != (ECS_PAIR_SECOND(id) == EcsWildcard))
+        {
+            return false;
+        }
+    } else if ((id & ECS_ID_FLAGS_MASK) || ecs_id_is_wildcard(id)) {
         return false;
     }
 
-    if (collapse_second != second_wildcard) {
-        return false;
-    }
-
-    return true;
+    return flecs_query_ids_in_use(cur);
 }
 
 static bool flecs_query_idsall(

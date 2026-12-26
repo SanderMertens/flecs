@@ -416,21 +416,13 @@ void flecs_instantiate_dont_fragment(
         }
 
         if (is_new) {
-            ecs_type_t added = { .array = &cur->id, .count = 1 };
-            flecs_emit(world, world, &(ecs_event_desc_t){
-                .event = EcsOnAdd,
-                .ids = &added,
-                .table = r->table,
-                .offset = ECS_RECORD_TO_ROW(r->row),
-                .count = 1,
-                .observable = world,
-                .flags = EcsEventNoOnSet
-            });
+            flecs_dont_fragment_emit(world, EcsOnAdd,
+                cur, r->table, NULL, ECS_RECORD_TO_ROW(r->row));
         }
 
         if (ti) {
-            flecs_notify_on_set(world, r->table, ECS_RECORD_TO_ROW(r->row),
-                cur->id, true, ptr);
+            flecs_notify_on_set_w_cr(world, r->table,
+                ECS_RECORD_TO_ROW(r->row), cur->id, cur, true, ptr);
         }
     }
 }

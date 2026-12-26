@@ -44,12 +44,12 @@ void flecs_table_hashmap_init(
 }
 
 /* Find location of first id in type that is not smaller than id */
-static int32_t flecs_type_lower_bound(
-    const ecs_type_t *type,
+int32_t flecs_type_lower_bound(
+    const ecs_id_t *array,
+    int32_t count,
     ecs_id_t id)
 {
-    ecs_id_t *array = type->array;
-    int32_t i = 0, count = type->count;
+    int32_t i = 0;
 
     while (i + 16 < count && array[i + 16] < id) {
         i += 16;
@@ -90,7 +90,7 @@ static int flecs_type_new_with(
     const ecs_type_t *src,
     ecs_id_t with)
 {
-    int32_t at = flecs_type_lower_bound(src, with);
+    int32_t at = flecs_type_lower_bound(src->array, src->count, with);
     if (at < src->count && src->array[at] == with) {
         return -1;
     }
@@ -221,33 +221,15 @@ static void flecs_type_remove(
     }
 }
 
-void flecs_type_remove_ignoring_generation(
-    ecs_world_t *world,
-    ecs_type_t *type,
-    ecs_id_t remove)
-{
-    ecs_assert(!ecs_id_is_wildcard(remove), ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(!ECS_IS_PAIR(remove), ECS_INVALID_PARAMETER, NULL);
-    int32_t i = flecs_type_lower_bound(type, (uint32_t)remove);
-    for (; i < type->count; i ++) {
-        if ((uint32_t)type->array[i] == (uint32_t)remove) {
-            flecs_type_remove(world, type, i);
-            return;
-        }
-    }
-}
-
 /* Graph edge utilities */
 
 void flecs_table_diff_builder_init(
     ecs_world_t *world,
     ecs_table_diff_builder_t *builder)
 {
-    ecs_allocator_t *a = &world->allocator;
-    ecs_vec_init_t(a, &builder->added, ecs_id_t, 32);
-    ecs_vec_init_t(a, &builder->removed, ecs_id_t, 32);
-    builder->added_flags = 0;
-    builder->removed_flags = 0;
+    *builder = (ecs_table_diff_builder_t){0};
+    ecs_vec_init_t(&world->allocator, &builder->added, ecs_id_t, 0);
+    ecs_vec_init_t(&world->allocator, &builder->removed, ecs_id_t, 0);
 }
 
 void flecs_table_diff_builder_fini(
@@ -283,19 +265,23 @@ static void flecs_table_diff_build_add_type_to_vec(
     ecs_vec_t *vec,
     ecs_type_t *add)
 {
-    if (!add || !add->count) {
+    if (!add->count) {
         return;
     }
 
+    int32_t offset = vec->count, count = offset + add->count;
+    if (count > vec->size) {
+        ecs_vec_set_size_t(&world->allocator, vec, ecs_id_t,
+            ECS_MAX(count, 32));
+    }
+
+    vec->count = count;
+    ecs_id_t *ids = ecs_vec_get_t(vec, ecs_id_t, offset);
     if (add->count == 1) {
-        ecs_vec_append_t(&world->allocator, vec, ecs_id_t)[0] = add->array[0];
-        return;
+        ids[0] = add->array[0];
+    } else {
+        ecs_os_memcpy_n(ids, add->array, ecs_id_t, add->count);
     }
-
-    int32_t offset = vec->count;
-    ecs_vec_grow_t(&world->allocator, vec, ecs_id_t, add->count);
-    ecs_os_memcpy_n(ecs_vec_get_t(vec, ecs_id_t, offset),
-        add->array, ecs_id_t, add->count);
 }
 
 void flecs_table_diff_build_append_table(

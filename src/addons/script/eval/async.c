@@ -20,16 +20,13 @@ typedef EcsScriptTask EcsScriptAsyncTasks;
 
 static ECS_COMPONENT_DECLARE(EcsScriptAsyncTasks);
 
-typedef struct flecs_script_event_value_t {
-    void *ptr;
-    uint64_t pass;
-} flecs_script_event_value_t;
-
 typedef struct flecs_script_event_sub_t {
     ecs_entity_t event;
     ecs_entity_t type;
     ecs_script_future_t *future;
-    ecs_vec_t queue; /* vec<flecs_script_event_value_t> */
+    ecs_vec_t queue; /* vec<void*> */
+    int32_t first;
+    int32_t ready;
 } flecs_script_event_sub_t;
 
 struct ecs_script_task_t {
@@ -67,35 +64,19 @@ struct ecs_script_task_t {
     bool disabled;
 };
 
-static void flecs_script_future_lock(
-    ecs_script_future_t *future)
+static void flecs_script_lock(
+    ecs_os_mutex_t mutex)
 {
-    if (future->mutex) {
-        ecs_os_mutex_lock(future->mutex);
+    if (mutex) {
+        ecs_os_mutex_lock(mutex);
     }
 }
 
-static void flecs_script_future_unlock(
-    ecs_script_future_t *future)
+static void flecs_script_unlock(
+    ecs_os_mutex_t mutex)
 {
-    if (future->mutex) {
-        ecs_os_mutex_unlock(future->mutex);
-    }
-}
-
-static void flecs_script_sched_lock(
-    ecs_script_runtime_t *rt)
-{
-    if (rt->async_lock) {
-        ecs_os_mutex_lock(rt->async_lock);
-    }
-}
-
-static void flecs_script_sched_unlock(
-    ecs_script_runtime_t *rt)
-{
-    if (rt->async_lock) {
-        ecs_os_mutex_unlock(rt->async_lock);
+    if (mutex) {
+        ecs_os_mutex_unlock(mutex);
     }
 }
 
@@ -132,11 +113,11 @@ static void flecs_script_task_wake(
     ecs_script_task_t *task)
 {
     ecs_script_runtime_t *rt = flecs_script_runtime_get(task->script->world);
-    flecs_script_sched_lock(rt);
+    flecs_script_lock(rt->async_lock);
     if (task->sched_index >= 0) {
         flecs_script_sched_set_ready(rt, task->sched_index, true);
     }
-    flecs_script_sched_unlock(rt);
+    flecs_script_unlock(rt->async_lock);
 }
 
 static void flecs_script_future_wake(
@@ -153,9 +134,9 @@ static void flecs_script_future_unwait(
     ecs_script_future_t *future)
 {
     if (future) {
-        flecs_script_future_lock(future);
+        flecs_script_lock(future->mutex);
         future->waiter = NULL;
-        flecs_script_future_unlock(future);
+        flecs_script_unlock(future->mutex);
     }
 }
 
@@ -182,7 +163,8 @@ ecs_script_future_t* flecs_script_future_launch(
     ecs_entity_t type,
     ecs_entity_t entity,
     int32_t argc,
-    const ecs_value_t *argv)
+    const ecs_value_t *argv,
+    bool is_local)
 {
     ecs_script_future_t *future = ecs_os_calloc_t(ecs_script_future_t);
     future->type = type;
@@ -194,7 +176,7 @@ ecs_script_future_t* flecs_script_future_launch(
         .ctx = calldata->ctx
     };
     future->refs = 2;
-    if (ecs_os_has_threading()) {
+    if (!is_local && ecs_os_has_threading()) {
         future->mutex = ecs_os_mutex_new();
     }
 
@@ -202,25 +184,14 @@ ecs_script_future_t* flecs_script_future_launch(
     return future;
 }
 
-void flecs_script_await_launch(
-    ecs_world_t *world,
-    flecs_script_async_state_t *async,
-    const ecs_expr_function_t *call,
-    ecs_value_t *argv)
-{
-    async->future = flecs_script_future_launch(world, &call->calldata,
-        call->node.type, async->entity,
-        ecs_vec_count(&call->args->elements), argv);
-}
-
 ecs_script_future_status_t ecs_script_future_status(
     const ecs_script_future_t *future)
 {
     ecs_check(future != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_script_future_t *ptr = ECS_CONST_CAST(ecs_script_future_t*, future);
-    flecs_script_future_lock(ptr);
+    flecs_script_lock(ptr->mutex);
     ecs_script_future_status_t status = ptr->status;
-    flecs_script_future_unlock(ptr);
+    flecs_script_unlock(ptr->mutex);
     return status;
 error:
     return EcsScriptFutureCancelled;
@@ -260,14 +231,14 @@ void ecs_script_future_cancel(
     ecs_script_future_t *future)
 {
     ecs_check(future != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_script_future_lock(future);
+    flecs_script_lock(future->mutex);
     bool cancel = future->status == EcsScriptFuturePending;
     if (cancel) {
         future->status = EcsScriptFutureCancelled;
         flecs_script_future_wake(future);
     }
 
-    flecs_script_future_unlock(future);
+    flecs_script_unlock(future->mutex);
     if (cancel && future->cancel) {
         future->cancel(&future->function_ctx, future);
     }
@@ -279,9 +250,9 @@ ecs_script_future_t* ecs_script_future_retain(
     ecs_script_future_t *future)
 {
     ecs_check(future != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_script_future_lock(future);
+    flecs_script_lock(future->mutex);
     future->refs ++;
-    flecs_script_future_unlock(future);
+    flecs_script_unlock(future->mutex);
     return future;
 error:
     return NULL;
@@ -294,9 +265,9 @@ void ecs_script_future_release(
         return;
     }
 
-    flecs_script_future_lock(future);
+    flecs_script_lock(future->mutex);
     int32_t refs = -- future->refs;
-    flecs_script_future_unlock(future);
+    flecs_script_unlock(future->mutex);
     if (refs) {
         return;
     }
@@ -326,9 +297,9 @@ int ecs_script_future_resolve(
     ecs_check(value->type == future->type, ECS_INVALID_PARAMETER, NULL);
     ecs_check(value->ptr != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    flecs_script_future_lock(future);
+    flecs_script_lock(future->mutex);
     if (future->status != EcsScriptFuturePending) {
-        flecs_script_future_unlock(future);
+        flecs_script_unlock(future->mutex);
         goto error;
     }
 
@@ -337,7 +308,7 @@ int ecs_script_future_resolve(
         future->value.ptr, value->ptr);
     future->status = EcsScriptFutureResolved;
     flecs_script_future_wake(future);
-    flecs_script_future_unlock(future);
+    flecs_script_unlock(future->mutex);
     return 0;
 error:
     return -1;
@@ -361,9 +332,9 @@ int ecs_script_future_reject_id(
     ecs_check(future != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(error || msg, ECS_INVALID_PARAMETER, NULL);
 
-    flecs_script_future_lock(future);
+    flecs_script_lock(future->mutex);
     if (future->status != EcsScriptFuturePending) {
-        flecs_script_future_unlock(future);
+        flecs_script_unlock(future->mutex);
         goto error;
     }
 
@@ -371,7 +342,7 @@ int ecs_script_future_reject_id(
     future->error_id = error;
     future->status = EcsScriptFutureRejected;
     flecs_script_future_wake(future);
-    flecs_script_future_unlock(future);
+    flecs_script_unlock(future->mutex);
     return 0;
 error:
     return -1;
@@ -383,11 +354,11 @@ void ecs_script_future_set_ctx(
     ecs_ctx_free_t ctx_free)
 {
     ecs_check(future != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_script_future_lock(future);
+    flecs_script_lock(future->mutex);
     ecs_assert(future->ctx == NULL, ECS_INVALID_OPERATION, NULL);
     future->ctx = ctx;
     future->ctx_free = ctx_free;
-    flecs_script_future_unlock(future);
+    flecs_script_unlock(future->mutex);
 error:
     return;
 }
@@ -633,11 +604,12 @@ bool flecs_script_try_catch(
 static void flecs_script_task_push_this(
     ecs_script_eval_visitor_t *v,
     ecs_script_runtime_t *runtime,
-    ecs_entity_t entity)
+    ecs_entity_t entity,
+    const char *name)
 {
     v->vars = flecs_script_vars_push(
         v->vars, &runtime->stack, runtime->allocator);
-    ecs_script_var_t *var = ecs_script_vars_declare(v->vars, "this");
+    ecs_script_var_t *var = ecs_script_vars_declare(v->vars, name);
     var->value.type = ecs_id(ecs_entity_t);
     var->value.ptr = flecs_stack_alloc(&runtime->stack,
         ECS_SIZEOF(ecs_entity_t), ECS_ALIGNOF(ecs_entity_t));
@@ -777,14 +749,13 @@ static void flecs_script_task_event_subs_fini(
         }
 
         const ecs_type_info_t *ti = ecs_get_type_info(world, sub->type);
-        flecs_script_event_value_t *values = ecs_vec_first(&sub->queue);
-        int32_t v, value_count = ecs_vec_count(&sub->queue);
-        for (v = 0; v < value_count; v ++) {
-            ecs_ptr_free_w_type_info(world, ti, values[v].ptr);
+        void **values = ecs_vec_first(&sub->queue);
+        for (; sub->first < ecs_vec_count(&sub->queue); sub->first ++) {
+            ecs_ptr_free_w_type_info(world, ti, values[sub->first]);
+            rt->event_queued --;
         }
 
-        rt->event_queued -= value_count;
-        ecs_vec_fini_t(NULL, &sub->queue, flecs_script_event_value_t);
+        ecs_vec_fini_t(NULL, &sub->queue, void*);
     }
 
     ecs_vec_fini_t(NULL, &task->event_subs, flecs_script_event_sub_t);
@@ -871,7 +842,7 @@ ecs_script_task_t* ecs_script_task_new(
 
     if (result->entity) {
         flecs_script_task_push_this(
-            result->v, result->eval_desc.runtime, result->entity);
+            result->v, result->eval_desc.runtime, result->entity, "this");
     }
 
     result->scope = impl->root;
@@ -1133,23 +1104,51 @@ static void flecs_script_task_sched_add(
         rt->async_lock = ecs_os_mutex_new();
     }
 
-    flecs_script_sched_lock(rt);
+    flecs_script_lock(rt->async_lock);
     task->sched_index = ecs_vec_count(&rt->async_tasks);
     ecs_vec_append_t(NULL, &rt->async_tasks, ecs_script_task_t*)[0] = task;
     flecs_script_sched_set_ready(rt, task->sched_index, true);
-    flecs_script_sched_unlock(rt);
+    flecs_script_unlock(rt->async_lock);
+}
+
+static void flecs_script_sched_compact(
+    ecs_script_runtime_t *rt)
+{
+    flecs_script_lock(rt->async_lock);
+    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
+    int32_t i, count = ecs_vec_count(&rt->async_tasks), dst = 0;
+    for (i = 0; i < count; i ++) {
+        ecs_script_task_t *task = tasks[i];
+        if (!task) {
+            continue;
+        }
+
+        bool ready = flecs_script_sched_is_ready(rt, i);
+        flecs_script_sched_set_ready(rt, i, false);
+        flecs_script_sched_set_ready(rt, dst, ready);
+        task->sched_index = dst;
+        tasks[dst ++] = task;
+    }
+
+    ecs_vec_set_count_t(NULL, &rt->async_tasks, ecs_script_task_t*, dst);
+    rt->async_holes = 0;
+    flecs_script_unlock(rt->async_lock);
 }
 
 static void flecs_script_task_sched_remove(
     ecs_script_task_t *task)
 {
-    int32_t index = task->sched_index;
-    if (index < 0) {
+    if (task->sched_index < 0) {
         return;
     }
 
     ecs_script_runtime_t *rt = flecs_script_runtime_get(task->script->world);
-    flecs_script_sched_lock(rt);
+    if (rt->async_holes && !rt->async_progressing) {
+        flecs_script_sched_compact(rt);
+    }
+
+    flecs_script_lock(rt->async_lock);
+    int32_t index = task->sched_index;
     task->sched_index = -1;
 
     ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
@@ -1159,7 +1158,7 @@ static void flecs_script_task_sched_remove(
     flecs_script_sched_set_ready(rt, index, false);
     if (rt->async_progressing) {
         tasks[index] = NULL;
-        rt->async_holes = true;
+        rt->async_holes ++;
     } else {
         if (index != last) {
             tasks[index] = tasks[last];
@@ -1173,7 +1172,7 @@ static void flecs_script_task_sched_remove(
         ecs_vec_remove_last(&rt->async_tasks);
     }
 
-    flecs_script_sched_unlock(rt);
+    flecs_script_unlock(rt->async_lock);
 }
 
 static ecs_script_vars_t* flecs_script_vars_snapshot(
@@ -1195,14 +1194,10 @@ static ecs_script_vars_t* flecs_script_vars_snapshot(
 
     int32_t i, count = ecs_vec_count(&src->vars);
     ecs_script_var_t *vars = ecs_vec_first(&src->vars);
+    ecs_script_vars_set_size(dst, count);
     for (i = 0; i < count; i ++) {
         ecs_script_var_t *src_var = &vars[i];
-        ecs_script_var_t *var = ecs_script_vars_declare(dst, src_var->name);
-        if (!var) {
-            var = ecs_script_vars_declare(dst, NULL);
-        }
-
-        ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
+        ecs_script_var_t *var = ecs_script_vars_declare(dst, NULL);
         ecs_assert(var->sp == src_var->sp, ECS_INTERNAL_ERROR, NULL);
 
         const ecs_type_info_t *ti = src_var->type_info;
@@ -1231,9 +1226,8 @@ static ecs_script_vars_t* flecs_script_vars_snapshot(
 
         if (src_var->value.ptr && ti) {
             var->value.ptr = flecs_stack_alloc(stack, ti->size, ti->alignment);
-            flecs_type_info_ctor(var->value.ptr, 1, ti);
-            ecs_ptr_copy_w_type_info(world, ti, var->value.ptr,
-                src_var->value.ptr);
+            flecs_type_info_copy_ctor(
+                var->value.ptr, src_var->value.ptr, 1, ti);
             var->owned = true;
         }
     }
@@ -1323,7 +1317,7 @@ int flecs_script_async_spawn(
     }
 
     if (owner_instance) {
-        flecs_script_task_push_this(tv, rt, entity);
+        flecs_script_task_push_this(tv, rt, entity, NULL);
     }
 
     flecs_script_task_state_init(task, v->state);
@@ -1527,7 +1521,7 @@ static flecs_script_event_sub_t* flecs_script_task_event_subscribe(
     ecs_os_zeromem(sub);
     sub->event = event;
     sub->type = f->return_type;
-    ecs_vec_init_t(NULL, &sub->queue, flecs_script_event_value_t, 0);
+    ecs_vec_init_t(NULL, &sub->queue, void*, 0);
     return sub;
 }
 
@@ -1537,16 +1531,23 @@ static void flecs_script_event_sub_resolve_next(
     ecs_script_future_t *future)
 {
     ecs_world_t *world = future->function_ctx.world;
-    flecs_script_event_value_t value = ecs_vec_first_t(
-        &sub->queue, flecs_script_event_value_t)[0];
-    ecs_vec_remove_ordered_t(&sub->queue, flecs_script_event_value_t, 0);
+    void **values = ecs_vec_first(&sub->queue);
+    void *value = values[sub->first ++];
+    int32_t remaining = ecs_vec_count(&sub->queue) - sub->first;
+    if (remaining <= sub->first) {
+        ecs_os_memmove_n(values, &values[sub->first], void*, remaining);
+        ecs_vec_set_count_t(NULL, &sub->queue, void*, remaining);
+        sub->ready -= sub->first;
+        sub->first = 0;
+    }
+
     rt->event_queued --;
 
-    ecs_value_t result = { .type = sub->type, .ptr = value.ptr };
+    ecs_value_t result = { .type = sub->type, .ptr = value };
     ecs_script_future_resolve(future, &result);
     ecs_script_future_release(future);
     ecs_ptr_free_w_type_info(world,
-        ecs_get_type_info(world, sub->type), value.ptr);
+        ecs_get_type_info(world, sub->type), value);
 }
 
 static void flecs_script_event_wait(
@@ -1571,9 +1572,7 @@ static void flecs_script_event_wait(
 
     /* Events emitted during this pass are delivered in the next one, which
      * prevents a block that emits the event it awaits from never yielding. */
-    if (ecs_vec_count(&sub->queue) && ecs_vec_first_t(&sub->queue,
-        flecs_script_event_value_t)->pass != rt->event_pass)
-    {
+    if (sub->first < sub->ready) {
         flecs_script_event_sub_resolve_next(rt, sub, future);
     } else {
         sub->future = future;
@@ -1622,7 +1621,8 @@ static void flecs_script_event_deliver(
             continue;
         }
 
-        if (ecs_vec_count(&sub->queue) >= FLECS_SCRIPT_EVENT_QUEUE_MAX) {
+        int32_t queued = ecs_vec_count(&sub->queue) - sub->first;
+        if (queued >= FLECS_SCRIPT_EVENT_QUEUE_MAX) {
             ecs_err("event '%s' dropped: queue of async block is full (%d events)",
                 ecs_get_name(world, event), FLECS_SCRIPT_EVENT_QUEUE_MAX);
             continue;
@@ -1630,8 +1630,7 @@ static void flecs_script_event_deliver(
 
         void *copy = ecs_ptr_new_w_type_info(world, ti);
         ecs_ptr_copy_w_type_info(world, ti, copy, value);
-        ecs_vec_append_t(NULL, &sub->queue, flecs_script_event_value_t)[0] =
-            (flecs_script_event_value_t){ .ptr = copy, .pass = rt->event_pass };
+        ecs_vec_append_t(NULL, &sub->queue, void*)[0] = copy;
         rt->event_queued ++;
     }
 }
@@ -1748,7 +1747,8 @@ static void flecs_script_events_flush(
         int32_t s, sub_count = ecs_vec_count(&tasks[t]->event_subs);
         for (s = 0; s < sub_count; s ++) {
             flecs_script_event_sub_t *sub = &subs[s];
-            if (sub->future && ecs_vec_count(&sub->queue)) {
+            sub->ready = ecs_vec_count(&sub->queue);
+            if (sub->future && sub->ready) {
                 ecs_script_future_t *future = sub->future;
                 sub->future = NULL;
                 flecs_script_event_sub_resolve_next(rt, sub, future);
@@ -1762,7 +1762,7 @@ static ecs_script_task_t* flecs_script_sched_next(
     int32_t *cursor)
 {
     ecs_script_task_t *result = NULL;
-    flecs_script_sched_lock(rt);
+    flecs_script_lock(rt->async_lock);
 
     uint64_t *words = ecs_vec_first_t(&rt->async_ready, uint64_t);
     int32_t w, word_count = ecs_vec_count(&rt->async_ready);
@@ -1780,7 +1780,7 @@ static ecs_script_task_t* flecs_script_sched_next(
         }
     }
 
-    flecs_script_sched_unlock(rt);
+    flecs_script_unlock(rt->async_lock);
     return result;
 }
 
@@ -1789,47 +1789,19 @@ static void flecs_script_task_sched_wait(
 {
     ecs_script_future_t *future = task->async->future;
     if (future) {
-        flecs_script_future_lock(future);
+        flecs_script_lock(future->mutex);
         bool pending = future->status == EcsScriptFuturePending;
         if (pending) {
             future->waiter = task;
         }
 
-        flecs_script_future_unlock(future);
+        flecs_script_unlock(future->mutex);
         if (pending) {
             return;
         }
     }
 
     flecs_script_task_wake(task);
-}
-
-static void flecs_script_sched_compact(
-    ecs_script_runtime_t *rt)
-{
-    flecs_script_sched_lock(rt);
-    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
-    int32_t i, count = ecs_vec_count(&rt->async_tasks), dst = 0;
-    for (i = 0; i < count; i ++) {
-        ecs_script_task_t *task = tasks[i];
-        if (!task) {
-            continue;
-        }
-
-        if (dst != i) {
-            bool ready = flecs_script_sched_is_ready(rt, i);
-            flecs_script_sched_set_ready(rt, i, false);
-            flecs_script_sched_set_ready(rt, dst, ready);
-            task->sched_index = dst;
-            tasks[dst] = task;
-        }
-
-        dst ++;
-    }
-
-    ecs_vec_set_count_t(NULL, &rt->async_tasks, ecs_script_task_t*, dst);
-    rt->async_holes = false;
-    flecs_script_sched_unlock(rt);
 }
 
 int32_t ecs_script_tasks_progress(
@@ -1852,7 +1824,6 @@ int32_t ecs_script_tasks_progress(
     }
 
     rt->async_progressing = true;
-    rt->event_pass ++;
     if (rt->event_queued) {
         flecs_script_events_flush(rt);
     }
@@ -1884,7 +1855,7 @@ int32_t ecs_script_tasks_progress(
         ecs_script_free(&impl->pub);
     }
 
-    if (rt->async_holes) {
+    if (rt->async_holes > ecs_vec_count(&rt->async_tasks) / 2) {
         flecs_script_sched_compact(rt);
     }
 
@@ -1934,48 +1905,36 @@ static void flecs_script_on_disable(
 }
 
 #ifdef FLECS_PIPELINE
-typedef struct flecs_script_time_waiter_t {
-    ecs_script_future_t *future;
-    double wake_time;
-    uint64_t wake_frame;
-} flecs_script_time_waiter_t;
-
-typedef struct EcsScriptTimeState {
-    ecs_vec_t waiters; /* vec<flecs_script_time_waiter_t> */
-    double time;
-    uint64_t frame;
-} EcsScriptTimeState;
-
-static ECS_COMPONENT_DECLARE(EcsScriptTimeState);
-
-static ECS_CTOR(EcsScriptTimeState, state, {
-    ecs_os_zeromem(state);
-    ecs_vec_init_t(NULL, &state->waiters, flecs_script_time_waiter_t, 0);
-})
-
-static ECS_MOVE(EcsScriptTimeState, dst, src, {
-    ecs_vec_fini_t(NULL, &dst->waiters, flecs_script_time_waiter_t);
-    *dst = *src;
-    ecs_os_zeromem(src);
-})
-
-static ECS_DTOR(EcsScriptTimeState, state, {
-    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t w = 0; w < ecs_vec_count(&state->waiters); w ++) {
-        ecs_script_future_release(waiters[w].future);
-    }
-
-    ecs_vec_fini_t(NULL, &state->waiters, flecs_script_time_waiter_t);
-})
-
-static EcsScriptTimeState* flecs_script_time_state(
-    ecs_world_t *world)
+static void flecs_script_time_waiter_set(
+    ecs_vec_t *heap,
+    int32_t i,
+    flecs_script_time_waiter_t waiter)
 {
-    if (!ecs_id(EcsScriptTimeState) || ecs_is_fini(world)) {
-        return NULL;
+    flecs_script_time_waiter_t *waiters = ecs_vec_first(heap);
+    int32_t count = ecs_vec_count(heap);
+
+    while (true) {
+        int32_t next = (i - 1) / 2;
+        if (!i || waiters[next].wake_time <= waiter.wake_time) {
+            next = 2 * i + 1;
+            if (next + 1 < count &&
+                waiters[next + 1].wake_time < waiters[next].wake_time)
+            {
+                next ++;
+            }
+
+            if (next >= count || waiters[next].wake_time >= waiter.wake_time) {
+                break;
+            }
+        }
+
+        waiters[i] = waiters[next];
+        waiters[i].future->ctx = (void*)(intptr_t)i;
+        i = next;
     }
 
-    return ecs_singleton_get_mut(world, EcsScriptTimeState);
+    waiters[i] = waiter;
+    waiter.future->ctx = (void*)(intptr_t)i;
 }
 
 static void flecs_script_time_wait(
@@ -1984,89 +1943,101 @@ static void flecs_script_time_wait(
     const ecs_value_t *argv,
     ecs_script_future_t *future)
 {
-    EcsScriptTimeState *state = flecs_script_time_state(ctx->world);
-    if (!state) {
+    ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(ctx->world));
+    if (ecs_is_fini(world)) {
         ecs_script_future_reject(future, "world is shutting down");
         ecs_script_future_release(future);
         return;
     }
 
+    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
     double seconds = argc ? *(double*)argv[0].ptr : 0;
-    ecs_vec_append_t(NULL, &state->waiters, flecs_script_time_waiter_t)[0] =
+    ecs_vec_t *heap = &rt->time_waiters[seconds > 0];
+    ecs_vec_init_if_t(heap, flecs_script_time_waiter_t);
+    ecs_vec_append_t(NULL, heap, flecs_script_time_waiter_t);
+    flecs_script_time_waiter_set(heap, ecs_vec_count(heap) - 1,
         (flecs_script_time_waiter_t){
             .future = future,
-            .wake_time = state->time + (seconds > 0 ? seconds : 0),
-            .wake_frame = state->frame + 1
-        };
+            .wake_time = rt->time + (seconds > 0 ? seconds : 0)
+        });
+}
+
+static void flecs_script_time_waiter_remove(
+    ecs_vec_t *heap,
+    ecs_script_future_t *future)
+{
+    flecs_script_time_waiter_t last = *ecs_vec_last_t(
+        heap, flecs_script_time_waiter_t);
+    ecs_vec_remove_last(heap);
+    if (last.future != future) {
+        flecs_script_time_waiter_set(
+            heap, (int32_t)(intptr_t)future->ctx, last);
+    }
+
+    ecs_script_future_release(future);
 }
 
 static void flecs_script_time_cancel(
     const ecs_function_ctx_t *ctx,
     ecs_script_future_t *future)
 {
-    EcsScriptTimeState *state = flecs_script_time_state(ctx->world);
-    if (!state) {
-        return;
-    }
-
-    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    for (int32_t i = 0; i < ecs_vec_count(&state->waiters); i ++) {
-        if (waiters[i].future == future) {
-            ecs_script_future_release(future);
-            ecs_vec_remove_ordered_t(
-                &state->waiters, flecs_script_time_waiter_t, i);
-            return;
-        }
-    }
+    ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(ctx->world));
+    ecs_vec_t *heap = flecs_script_runtime_get(world)->time_waiters;
+    int32_t i = (int32_t)(intptr_t)future->ctx;
+    heap += i >= ecs_vec_count(heap) || ecs_vec_get_t(
+        heap, flecs_script_time_waiter_t, i)->future != future;
+    flecs_script_time_waiter_remove(heap, future);
 }
 
 static void flecs_script_time_update(
-    ecs_world_t *world,
+    ecs_script_runtime_t *rt,
     ecs_ftime_t delta_time)
 {
-    EcsScriptTimeState *state = flecs_script_time_state(world);
-    if (!state) {
-        return;
-    }
+    rt->time += (double)delta_time;
 
-    state->time += (double)delta_time;
-    state->frame ++;
-
-    flecs_script_time_waiter_t *waiters = ecs_vec_first(&state->waiters);
-    int32_t i, kept = 0, count = ecs_vec_count(&state->waiters);
-    for (i = 0; i < count; i ++) {
-        flecs_script_time_waiter_t *waiter = &waiters[i];
-        if (state->frame < waiter->wake_frame ||
-            state->time < waiter->wake_time)
-        {
-            waiters[kept ++] = *waiter;
-            continue;
+    for (int32_t i = 0; i < 2; i ++) {
+        ecs_vec_t *heap = &rt->time_waiters[i];
+        flecs_script_time_waiter_t *first = ecs_vec_first(heap);
+        while (ecs_vec_count(heap) && rt->time >= first->wake_time) {
+            ecs_script_future_t *future = first->future;
+            ecs_value_t result = ecs_value(ecs_bool_t, {true});
+            ecs_script_future_resolve(future, &result);
+            flecs_script_time_waiter_remove(heap, future);
         }
-
-        ecs_script_future_t *future = waiter->future;
-        ecs_value_t result = ecs_value(ecs_bool_t, {true});
-        ecs_script_future_resolve(future, &result);
-        ecs_script_future_release(future);
     }
-
-    ecs_vec_set_count_t(
-        NULL, &state->waiters, flecs_script_time_waiter_t, kept);
 }
 
 static void flecs_script_progress_tasks_system(
     ecs_iter_t *it)
 {
     ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(it->world));
-    flecs_script_time_update(world, it->delta_time);
-
     ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_vec_count(&rt->async_tasks)) {
+    if (!rt) {
         return;
     }
 
-    ecs_script_tasks_progress(world);
+    flecs_script_time_update(rt, it->delta_time);
+    if (ecs_vec_count(&rt->async_tasks)) {
+        ecs_script_tasks_progress(world);
+    }
 }
 #endif
+
+void flecs_script_await_launch(
+    ecs_world_t *world,
+    flecs_script_async_state_t *async,
+    const ecs_expr_function_t *call,
+    ecs_value_t *argv)
+{
+    bool is_local = call->calldata.async_callback == flecs_script_event_wait;
+#ifdef FLECS_PIPELINE
+    is_local |= call->calldata.async_callback == flecs_script_time_wait;
+#endif
+    is_local &= flecs_script_runtime_get(world)->current_task->is_async_block;
+    async->future = flecs_script_future_launch(world, &call->calldata,
+        call->node.type, async->entity,
+        ecs_vec_count(&call->args->elements), argv, is_local);
+}
 
 void flecs_script_async_import(
     ecs_world_t *world)
@@ -2098,15 +2069,6 @@ void flecs_script_async_import(
         .callback = flecs_script_progress_tasks_system,
         .immediate = true
     });
-
-    ECS_COMPONENT_DEFINE(world, EcsScriptTimeState);
-    ecs_set_hooks(world, EcsScriptTimeState, {
-        .ctor = ecs_ctor(EcsScriptTimeState),
-        .move = ecs_move(EcsScriptTimeState),
-        .dtor = ecs_dtor(EcsScriptTimeState),
-        .flags = ECS_TYPE_HOOK_COPY_ILLEGAL
-    });
-    ecs_singleton_add(world, EcsScriptTimeState);
 
     ecs_async_function(world, {
         .name = "next_frame",

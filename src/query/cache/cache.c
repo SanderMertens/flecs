@@ -280,8 +280,7 @@ static void flecs_query_cache_on_rematch_event(
     }
 
     if (it->table->flags & EcsTableHasParent) {
-        const ecs_term_t *term = &o->query->terms[it->term_index];
-        if (term->trav == EcsChildOf) {
+        if (flecs_observer_impl(o)->term->trav == EcsChildOf) {
             return;
         }
     }
@@ -338,100 +337,24 @@ void flecs_query_cache_bootstrap(
     });
 }
 
-static int flecs_query_cache_rematch_observers_init(
-    ecs_world_t *world,
-    ecs_query_impl_t *impl,
-    ecs_query_cache_t *cache)
-{
-    ecs_entity_t entity = cache->entity;
-    ecs_term_t *terms = cache->query->terms;
-    int32_t i, count = cache->query->term_count;
-
-    ecs_observer_desc_t desc = {0};
-    int32_t term_count = 0;
-
-    ecs_observer_desc_t ancestry_desc = {0};
-    int32_t ancestry_term_count = 0;
-
-    for (i = 0; i < count; i ++) {
-        ecs_term_t *term = &terms[i];
-        ecs_term_ref_t *src = &term->src;
-
-        if (!(src->id & EcsUp)) {
-            continue;
-        }
-
-        ecs_assert(term_count < FLECS_TERM_COUNT_MAX,
-            ECS_INTERNAL_ERROR, NULL);
-
-        ecs_assert(ecs_term_match_this(term), ECS_INTERNAL_ERROR, NULL);
-
-        ecs_term_t *ot = &desc.query.terms[term_count ++];
-        *ot = *term;
-        ot->oper = EcsAnd;
-        ot->inout = EcsInOutNone;
-        ot->src.id = EcsThis|EcsIsVariable|EcsUp;
-
-        int32_t t;
-        for (t = 0; t < ancestry_term_count; t ++) {
-            if (ancestry_desc.query.terms[t].trav == term->trav) {
-                break;
-            }
-        }
-
-        if (t != ancestry_term_count) {
-            continue;
-        }
-
-        ecs_term_t *at = &ancestry_desc.query.terms[ancestry_term_count ++];
-        at->id = ecs_pair(term->trav, EcsWildcard);
-        at->src.id = EcsThis|EcsIsVariable|EcsUp;
-        at->trav = term->trav;
-        at->inout = EcsInOutNone;
-    }
-
-    if (!term_count) {
-        return 0;
-    }
-
-    desc.run = flecs_query_cache_on_rematch_event;
-    desc.ctx = impl;
-    desc.events[0] = EcsOnAdd;
-    desc.events[1] = EcsOnRemove;
-    desc.flags_ = EcsObserverBypassQuery|EcsObserverIsUpNotify;
-    desc.query.flags = EcsQueryNested|(cache->query->flags &
-        (EcsQueryMatchPrefab|EcsQueryMatchDisabled|EcsQueryDontKeepAlive));
-
-    cache->rematch_observer = flecs_observer_init(world, entity, &desc);
-    if (!cache->rematch_observer) {
-        return -1;
-    }
-
-    ancestry_desc.run = flecs_query_cache_on_rematch_event;
-    ancestry_desc.ctx = impl;
-    ancestry_desc.events[0] = EcsOnAdd;
-    ancestry_desc.events[1] = EcsOnRemove;
-    ancestry_desc.flags_ = EcsObserverBypassQuery|EcsObserverIsUpNotify;
-    ancestry_desc.query.flags = desc.query.flags;
-
-    cache->ancestry_observer = flecs_observer_init(
-        world, entity, &ancestry_desc);
-    if (!cache->ancestry_observer) {
-        return -1;
-    }
-
-    return 0;
-}
-
 /* Iterate over terms in query to initialize necessary bookkeeping. */
-static int flecs_query_cache_process_query(
+static void flecs_query_cache_process_query(
     ecs_world_t *world,
     ecs_query_impl_t *impl,
     ecs_query_cache_t *cache)
 {
     ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_term_t *terms = cache->query->terms;
-    int32_t i, count = cache->query->term_count;
+    int32_t i, t, count = cache->query->term_count;
+
+    ecs_observer_desc_t desc = {
+        .events = { EcsOnAdd, EcsOnRemove },
+        .run = flecs_query_cache_on_rematch_event,
+        .ctx = impl,
+        .flags_ = EcsObserverBypassQuery|EcsObserverIsUpNotify|
+            (cache->query->flags & (EcsQueryMatchPrefab|
+                EcsQueryMatchDisabled|EcsQueryDontKeepAlive))
+    };
 
     for (i = 0; i < count; i ++) {
         ecs_term_t *term = &terms[i];
@@ -444,14 +367,29 @@ static int flecs_query_cache_process_query(
             cache->cascade_by = i + 1;
         }
 
+        if (!(src->id & EcsUp)) {
+            continue;
+        }
+
+        ecs_assert(ecs_term_match_this(term), ECS_INTERNAL_ERROR, NULL);
+
         /* Set the EcsQueryHasRefs flag. Ref fields are fields that can be
          * matched on another entity, and can require rematching. */
-        if (src->id & EcsUp) {
-            impl->pub.flags |= EcsQueryHasRefs;
+        impl->pub.flags |= EcsQueryHasRefs;
+        flecs_observer_add_child(
+            world, cache->observer, &desc, term, term->id);
+
+        for (t = 0; t < i; t ++) {
+            if ((terms[t].src.id & EcsUp) && terms[t].trav == term->trav) {
+                break;
+            }
+        }
+
+        if (t == i) {
+            flecs_observer_add_child(world, cache->observer, &desc, term,
+                ecs_pair(term->trav, EcsWildcard));
         }
     }
-
-    return flecs_query_cache_rematch_observers_init(world, impl, cache);
 }
 
 /* -- Private API -- */
@@ -665,14 +603,6 @@ void flecs_query_cache_fini(
         }
     }
 
-    if (cache->rematch_observer) {
-        flecs_observer_fini(cache->rematch_observer);
-    }
-
-    if (cache->ancestry_observer) {
-        flecs_observer_fini(cache->ancestry_observer);
-    }
-
     flecs_query_cache_remove_all_tables(cache);
 
     ecs_assert(ecs_map_count(&cache->tables) == 0, ECS_INTERNAL_ERROR, NULL);
@@ -726,9 +656,6 @@ ecs_query_cache_t* flecs_query_cache_init(
     desc.binding_ctx = NULL;
     desc.ctx_free = NULL;
     desc.binding_ctx_free = NULL;
-
-    ecs_observer_desc_t observer_desc = { .query = desc };
-    observer_desc.query.flags |= EcsQueryNested;
 
     desc.flags |= EcsQueryMatchEmptyTables | EcsQueryTableOnly | EcsQueryNested;
 
@@ -809,34 +736,13 @@ ecs_query_cache_t* flecs_query_cache_init(
     }
 
     if (q->term_count) {
-        observer_desc.run = flecs_query_cache_on_event;
-        observer_desc.ctx = impl;
-
-        int32_t event_index = 0;
-        observer_desc.events[event_index ++] = EcsOnTableCreate;
-        observer_desc.events[event_index ++] = EcsOnTableDelete;
-        observer_desc.flags_ = EcsObserverBypassQuery;
-
-        /* ecs_query_init could have moved away resources from the terms array
-         * in the descriptor, so use the terms array from the query. */
-        ecs_os_memcpy_n(observer_desc.query.terms, q->terms, 
-            ecs_term_t, q->term_count);
-        for (int32_t i = 0; i < q->term_count; i ++) {
-            ecs_term_t *term = &observer_desc.query.terms[i];
-            /* The cache matches tables itself. Observe Not terms as Optional,
-             * so the observer doesn't miss tables the query can match (any
-             * table for queries with only Not terms). */
-            if (term->oper == EcsNot) {
-                term->oper = EcsOptional;
-            }
-
-            /* Cache matches ids without flags, so observe ids without flags */
-            term->id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
-        }
-        observer_desc.query.expr = NULL; /* Already parsed */
-        observer_desc.query.flags |= EcsQueryTableOnly;
-
-        result->observer = flecs_observer_init(world, entity, &observer_desc);
+        result->observer = flecs_observer_init(
+            world, entity, q, &(ecs_observer_desc_t){
+                .events = { EcsOnTableCreate, EcsOnTableDelete },
+                .run = flecs_query_cache_on_event,
+                .ctx = impl,
+                .flags_ = EcsObserverBypassQuery
+            });
         if (!result->observer) {
             goto error;
         }
@@ -853,9 +759,7 @@ ecs_query_cache_t* flecs_query_cache_init(
 
     ecs_log_push_1();
 
-    if (flecs_query_cache_process_query(world, impl, result)) {
-        goto error;
-    }
+    flecs_query_cache_process_query(world, impl, result);
 
     /* Group before matching so we won't have to move tables around later */
     int32_t cascade_by = result->cascade_by;

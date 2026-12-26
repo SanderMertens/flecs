@@ -63,49 +63,7 @@ const char* ecs_ptr_from_json(
         open = token_kind == JsonObjectOpen || token_kind == JsonArrayOpen;
         sep = !open && token_kind != JsonComma;
 
-        if (token_kind == JsonObjectOpen) {
-            depth ++;
-            if (ecs_meta_push(&cur) != 0) {
-                goto error;
-            }
-
-            if (ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected '['");
-                return NULL;
-            }
-        } else if (token_kind == JsonObjectClose) {
-            depth --;
-
-            if (ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected ']'");
-                return NULL;
-            }
-
-            if (ecs_meta_pop(&cur) != 0) {
-                goto error;
-            }
-        } else if (token_kind == JsonArrayOpen) {
-            depth ++;
-            if (ecs_meta_push(&cur) != 0) {
-                goto error;
-            }
-
-            if (!ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected '{'");
-                return NULL;
-            }
-        } else if (token_kind == JsonArrayClose) {
-            depth --;
-
-            if (!ecs_meta_is_collection(&cur)) {
-                ecs_parser_error(name, expr, json - expr, "expected '}'");
-                return NULL;
-            }
-
-            if (ecs_meta_pop(&cur) != 0) {
-                goto error;
-            }
-        } else if (token_kind == JsonComma) {
+        if (token_kind == JsonComma) {
             if (ecs_meta_next(&cur) != 0) {
                 goto error;
             }
@@ -155,6 +113,24 @@ const char* ecs_ptr_from_json(
             if (ecs_meta_set_bool(&cur, token_kind == JsonTrue) != 0) {
                 goto error;
             }
+        } else if (open || close) {
+            bool array = token_kind == JsonArrayOpen ||
+                token_kind == JsonArrayClose;
+            if (open && ecs_meta_push(&cur) != 0) {
+                goto error;
+            }
+
+            if (ecs_meta_is_collection(&cur) != array) {
+                ecs_parser_error(name, expr, json - expr, "expected '%s'",
+                    open ? array ? "{" : "[" : array ? "}" : "]");
+                return NULL;
+            }
+
+            if (close && ecs_meta_pop(&cur) != 0) {
+                goto error;
+            }
+
+            depth += open ? 1 : -1;
         } else {
             goto error;
         }

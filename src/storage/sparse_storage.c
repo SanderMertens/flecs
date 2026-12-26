@@ -12,52 +12,25 @@ bool flecs_component_sparse_has(
     ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(entity != 0, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_id_t id = cr->id;
-    if (ecs_id_is_wildcard(id)) {
-        if (ECS_IS_PAIR(id)) {
-            if ((ECS_PAIR_SECOND(id) == EcsWildcard) &&
-                (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)))
-            {
-                if (cr->sparse) {
-                    return flecs_sparse_has(cr->sparse, entity);
-                }
-
-                ecs_component_record_t *cur = cr;
-                while ((cur = flecs_component_first_next(cur))) {
-                    if (!cur->sparse) {
-                        continue;
-                    }
-
-                    if (flecs_sparse_has(cur->sparse, entity)) {
-                        return true;
-                    }
-                }
-            }
-
-            if ((ECS_PAIR_FIRST(id) == EcsWildcard) && 
-                (cr->flags & EcsIdMatchDontFragment)) 
-            {
-                ecs_component_record_t *cur = cr;
-                while ((cur = flecs_component_second_next(cur))) {
-                    if (!cur->sparse) {
-                        continue;
-                    }
-
-                    if (flecs_sparse_has(cur->sparse, entity)) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        return false;
-    } else {
-        ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(cr->sparse != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (cr->sparse) {
         return flecs_sparse_has(cr->sparse, entity);
     }
+
+    if (!(cr->flags & EcsIdMatchDontFragment)) {
+        return false;
+    }
+
+    bool any_target = ECS_PAIR_SECOND(cr->id) == EcsWildcard;
+    ecs_component_record_t *cur = cr;
+    while ((cur = any_target ? flecs_component_first_next(cur) :
+        flecs_component_second_next(cur)))
+    {
+        if (cur->sparse && flecs_sparse_has(cur->sparse, entity)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void* flecs_component_sparse_get(
@@ -161,20 +134,22 @@ static void flecs_component_sparse_dont_fragment_pair_remove(
         return;
     }
 
-    ecs_type_t *type = flecs_sparse_get_t(
-        parent->sparse, ecs_type_t, entity);
-    if (!type) {
+    ecs_vec_t *tgts = flecs_sparse_get_t(parent->sparse, ecs_vec_t, entity);
+    if (!tgts) {
         return;
     }
 
-    ecs_assert(type->count > 0, ECS_INTERNAL_ERROR, NULL);
+    ecs_entity_t *array = ecs_vec_first(tgts);
+    uint32_t tgt = (uint32_t)ECS_PAIR_SECOND(cr->id);
+    int32_t count = ecs_vec_count(tgts);
+    int32_t i = flecs_type_lower_bound(array, count, tgt);
+    while (i < count && (uint32_t)array[i] != tgt) {
+        i ++;
+    }
 
-    int32_t old_type_count = type->count;
-    flecs_type_remove_ignoring_generation(world, type, ECS_PAIR_SECOND(cr->id));
-    ecs_assert(type->count != old_type_count, ECS_INTERNAL_ERROR, NULL);
-    (void)old_type_count;
-
-    if (!type->count) {
+    ecs_vec_remove_ordered_t(tgts, ecs_entity_t, i);
+    if (count == 1) {
+        ecs_vec_fini_t(&world->allocator, tgts, ecs_entity_t);
         flecs_sparse_remove(parent->sparse, 0, entity);
     }
 }
@@ -195,6 +170,7 @@ void flecs_component_sparse_remove(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     int32_t row)
 {
     ecs_id_t id = cr->id;
@@ -222,13 +198,17 @@ void flecs_component_sparse_remove(
                 ecs_pair(ECS_PAIR_FIRST(id), tgts.array[i]));
             ecs_assert(cur != NULL, ECS_INTERNAL_ERROR, NULL);
 
-            flecs_dont_fragment_emit_remove(world, cur, table, NULL, row);
-            flecs_component_sparse_remove(world, cur, table, row);
+            flecs_component_sparse_remove(world, cur, table, NULL, row);
         }
 
         flecs_type_free(world, &tgts);
 
         return;
+    }
+
+    if (dont_fragment) {
+        flecs_dont_fragment_emit(
+            world, EcsOnRemove, cr, table, other_table, row);
     }
 
     ecs_entity_t entity = 
@@ -314,8 +294,8 @@ static void flecs_component_sparse_remove_all_wildcard(
     ecs_sparse_t *sparse = cr->sparse;
     int32_t i, count = flecs_sparse_count(sparse);
     for (i = 0; i < count; i ++) {
-        ecs_type_t *type = flecs_sparse_get_dense_t(sparse, ecs_type_t, i);
-        flecs_type_free(world, type);
+        ecs_vec_t *tgts = flecs_sparse_get_dense_t(sparse, ecs_vec_t, i);
+        ecs_vec_fini_t(&world->allocator, tgts, ecs_entity_t);
     }
 }
 
@@ -347,9 +327,18 @@ static void flecs_component_sparse_dont_fragment_pair_insert(
         return;
     }
 
-    ecs_type_t *type = flecs_sparse_ensure_t(
-        parent->sparse, ecs_type_t, entity, NULL);
-    flecs_type_add(world, type, ecs_pair_second(world, cr->id));
+    ecs_vec_t *tgts = flecs_sparse_ensure_t(
+        parent->sparse, ecs_vec_t, entity, NULL);
+    ecs_vec_init_if_t(tgts, ecs_entity_t);
+
+    ecs_entity_t *array = ecs_vec_first(tgts);
+    ecs_entity_t tgt = ecs_pair_second(world, cr->id);
+    int32_t count = ecs_vec_count(tgts);
+    int32_t i = flecs_type_lower_bound(array, count, tgt);
+    ecs_vec_append_t(&world->allocator, tgts, ecs_entity_t);
+    array = ecs_vec_first(tgts);
+    ecs_os_memmove_n(&array[i + 1], &array[i], ecs_entity_t, count - i);
+    array[i] = tgt;
 }
 
 static void flecs_component_sparse_dont_fragment_exclusive_insert(
@@ -376,7 +365,8 @@ static void flecs_component_sparse_dont_fragment_exclusive_insert(
             ecs_pair(ECS_PAIR_FIRST(component_id), tgt));
         ecs_assert(other != NULL, ECS_INTERNAL_ERROR, NULL);
         if (other != cr) {
-            flecs_dont_fragment_emit_remove(world, other, table, NULL, row);
+            flecs_dont_fragment_emit(world, EcsOnRemove,
+                other, table, NULL, row);
             flecs_component_sparse_remove_intern(world, other, table, row);
         }
     }
@@ -387,23 +377,48 @@ static void flecs_component_sparse_dont_fragment_exclusive_insert(
     *tgt_ptr = flecs_entities_get_alive(world, ECS_PAIR_SECOND(component_id));
 }
 
-static void flecs_component_sparse_override(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    ecs_id_t component_id,
-    void *ptr,
-    const ecs_type_info_t *ti)
+static const void* flecs_component_sparse_get_base(
+    const ecs_world_t *world,
+    const ecs_table_t *table,
+    ecs_component_record_t *cr)
 {
-    const void *override_ptr = NULL;
-    if (table->flags & EcsTableHasIsA) {
-        ecs_entity_t base = 0;
-        if (ecs_search_relation(world, table, 0, component_id, EcsIsA, EcsUp, 
-            &base, NULL, NULL) != -1) 
+    if (!table || !(table->flags & EcsTableHasIsA) ||
+        !flecs_type_can_inherit_id(world, table, cr, cr->id))
+    {
+        return NULL;
+    }
+
+    const ecs_table_record_t *tr = flecs_component_get_table(
+        world->cr_isa_wildcard, table);
+    const void *result = NULL;
+    for (int32_t i = 0; i < tr->count && !result; i ++) {
+        ecs_entity_t base = ECS_PAIR_SECOND(table->type.array[tr->index + i]);
+        ecs_table_t *t = flecs_entities_get_any(world, base)->table;
+        if (t && (t->flags & EcsTableHasDerived) &&
+            !(cr->flags & EcsIdDontFragment) &&
+            flecs_component_get_table(cr, t))
         {
-            override_ptr = ecs_get_id(world, base, component_id);
-            ecs_assert(override_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+            result = ecs_get_id(world, ecs_get_alive(world, base), cr->id);
+        } else {
+            result = flecs_sparse_get(cr->sparse, cr->type_info->size, base);
+            if (!result) {
+                result = flecs_component_sparse_get_base(world, t, cr);
+            }
         }
     }
+
+    return result;
+}
+
+static void flecs_component_sparse_override(
+    ecs_world_t *world,
+    ecs_component_record_t *cr,
+    ecs_table_t *table,
+    void *ptr)
+{
+    const ecs_type_info_t *ti = cr->type_info;
+    const void *override_ptr = flecs_component_sparse_get_base(
+        world, table, cr);
 
     if (!override_ptr) {
         flecs_type_info_ctor(ptr, 1, ti);
@@ -439,7 +454,7 @@ void* flecs_component_sparse_insert(
             if (flags & EcsIdExclusive) {
                 flecs_component_sparse_dont_fragment_exclusive_insert(
                     world, cr, table, row, entity);
-            } else {
+            } else if (is_new) {
                 flecs_component_sparse_dont_fragment_pair_insert(
                     world, cr, entity);
             }
@@ -456,7 +471,7 @@ void* flecs_component_sparse_insert(
     }
 
     if (construct) {
-        flecs_component_sparse_override(world, table, component_id, ptr, ti);
+        flecs_component_sparse_override(world, cr, table, ptr);
     }
 
     ecs_iter_action_t on_add = ti->hooks.on_add;

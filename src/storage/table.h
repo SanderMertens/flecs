@@ -23,16 +23,12 @@
 }
 #endif
 
-typedef struct ecs_table_override_base_t {
-    ecs_component_record_t *cr;
-    int32_t generation;
-} ecs_table_override_base_t;
-
 typedef struct ecs_table_overrides_t {
-    ecs_ref_t *refs;
+    const ecs_table_record_t *bases;
     int32_t count;
+    int32_t generation;
     ecs_size_t size;
-    ecs_table_override_base_t bases[1];
+    ecs_ref_t refs[1];
 } ecs_table_overrides_t;
 
 /** Infrequently accessed data not stored inline in ecs_table_t */

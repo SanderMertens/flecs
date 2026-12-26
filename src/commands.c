@@ -269,7 +269,7 @@ void flecs_defer_path(
     const char *name)
 {
     ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdPath, entity, parent);
-    cmd->is._1.value = ecs_os_strdup(name);
+    cmd->is._path = (ecs_cmd_path_t){ ecs_os_strdup(name), {-1, -1} };
 }
 
 bool flecs_defer_delete(
@@ -338,25 +338,29 @@ bool flecs_defer_bulk_new(
     ecs_id_t id,
     const ecs_entity_t **ids_out)
 {
-    if (flecs_defer_cmd(stage, deferred)) {
-        ecs_entity_t *ids = ecs_os_malloc(count * ECS_SIZEOF(ecs_entity_t));
-
-        /* Use ecs_new as this is thread safe */
-        int i;
-        for (i = 0; i < count; i ++) {
-            ids[i] = ecs_new(world);
-        }
-
-        *ids_out = ids;
-
-        /* Store data in cmd */
-        ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdBulkNew, 0, id);
-        cmd->is._n.entities = ids;
-        cmd->is._n.count = count;
-        return true;
+    if (!flecs_defer_cmd(stage, deferred)) {
+        return false;
     }
 
-    return false;
+    ecs_entity_t *ids = ecs_os_malloc(count * ECS_SIZEOF(ecs_entity_t));
+    bool lifecycle = flecs_lifecycle_observers_exist(world, EcsOnAdd);
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ids[i] = lifecycle ? ecs_new(world) : flecs_new_id(world);
+    }
+
+    if (!lifecycle) {
+        flecs_table_appendn(world, &world->store.root, count, ids);
+        for (i = 0; i < count; i ++) {
+            flecs_journal(world, EcsJournalNew, ids[i], 0, 0);
+        }
+    }
+
+    ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdBulkNew, 0, id);
+    cmd->is._n.entities = ids;
+    cmd->is._n.count = count;
+    *ids_out = ids;
+    return true;
 }
 
 bool flecs_defer_add(
@@ -604,44 +608,36 @@ static void flecs_flush_bulk_new(
     ecs_entity_t *entities = cmd->is._n.entities;
 
     if (cmd->id) {
-        int32_t i, count = cmd->is._n.count, batch_count = 0;
+        int32_t i, first = cmd->is._n.count, count = first;
         ecs_table_t *root = &world->store.root;
         ecs_id_t id = cmd->id;
         ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
         ecs_table_t *table = flecs_table_traverse_add(world, root, &id, &diff);
 
-        if (table != root) {
-            for (i = 0; i < count; i ++) {
-                ecs_entity_t e = entities[i];
-                ecs_record_t *r = flecs_entities_get(world, e);
-                if (r && r->table == root &&
-                    !(r->row & ECS_ROW_FLAGS_MASK))
-                {
-                    entities[i] = entities[batch_count];
-                    entities[batch_count ++] = e;
-                }
+        for (i = count - 1; table != root && i >= 0; i --) {
+            ecs_entity_t e = entities[i];
+            ecs_record_t *r = flecs_entities_get(world, e);
+            if (r && r->table == root && !(r->row & ECS_ROW_FLAGS_MASK)) {
+                flecs_table_delete(
+                    world, root, ECS_RECORD_TO_ROW(r->row), false);
+                entities[i] = entities[-- first];
+                entities[first] = e;
             }
         }
 
-        if (batch_count) {
+        if (first != count) {
             ecs_stage_t *stage = world->stages[0];
             flecs_commands_begin(world, stage);
 
-            for (i = batch_count - 1; i >= 0; i --) {
-                ecs_record_t *r = flecs_entities_get(world, entities[i]);
-                flecs_table_delete(
-                    world, root, ECS_RECORD_TO_ROW(r->row), false);
-            }
-
             int32_t row = flecs_table_appendn(
-                world, table, batch_count, entities);
+                world, table, count - first, &entities[first]);
             flecs_actions_move_add(
-                world, table, root, row, batch_count, &diff, 0, true, 0);
+                world, table, root, row, count - first, &diff, 0, true, 0);
 
             flecs_commands_end(world, stage);
         }
 
-        for (i = batch_count; i < count; i ++) {
+        for (i = 0; i < first; i ++) {
             ecs_record_t *r = flecs_entities_ensure(world, entities[i]);
             if (!r->table) {
                 flecs_add_to_root_table(world, entities[i]);
@@ -1184,20 +1180,18 @@ static void flecs_cmd_exec(
         world->info.cmd.other_count ++;
         return;
     case EcsCmdPath: {
-        bool keep_alive = true;
+        const char *name = cmd->is._1.value;
         ecs_make_alive(world, e);
-        if (cmd->id) {
-            if (ecs_is_alive(world, cmd->id)) {
-                if (ecs_get_parent(world, e) != cmd->id) {
-                    ecs_add_pair(world, e, EcsChildOf, cmd->id);
-                }
-            } else {
-                ecs_delete(world, e);
-                keep_alive = false;
+        if (cmd->id && !ecs_is_alive(world, cmd->id)) {
+            ecs_delete(world, e);
+        } else {
+            if (cmd->id && ecs_get_parent(world, e) != cmd->id) {
+                ecs_add_pair(world, e, EcsChildOf, cmd->id);
             }
-        }
-        if (keep_alive) {
-            ecs_set_name(world, e, cmd->is._1.value);
+            const char *cur = ecs_get_name(world, e);
+            if (!cmd->id || !cur || ecs_os_strcmp(cur, name)) {
+                ecs_set_name(world, e, name);
+            }
         }
         ecs_os_free(cmd->is._1.value);
         cmd->is._1.value = NULL;
@@ -1238,8 +1232,7 @@ bool flecs_commands_flush(
     ecs_stage_t *dst_stage = world->stages[0];
     ecs_commands_t *root = commands;
     ecs_cmd_run_t run = {0};
-    ecs_vec_init_t(&world->allocator, &run.diff.added, ecs_id_t, 0);
-    ecs_vec_init_t(&world->allocator, &run.diff.removed, ecs_id_t, 0);
+    flecs_table_diff_builder_init(world, &run.diff);
     ecs_vec_init_t(&world->allocator, &run.assigned, ecs_id_t, 0);
 
 enter:
@@ -1287,6 +1280,7 @@ resume:;
     ecs_vec_clear(&commands->queue);
     commands->indexed = 0;
     commands->last_on_delete = -1;
+    commands->first_path = -1;
 
     if (world->on_commands_active) {
         world->on_commands_active(stage, NULL, world->on_commands_ctx_active);
@@ -1325,31 +1319,23 @@ void flecs_commands_end(
     stage->cmd = cmd->prev;
 }
 
-bool flecs_defer_purge(
-    ecs_world_t *world,
+void flecs_defer_purge(
     ecs_stage_t *stage)
 {
-    (void)world;
-    ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_check(stage != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(stage != NULL, ECS_INVALID_PARAMETER, NULL);
 
     ecs_commands_t *commands = stage->cmd;
+    ecs_cmd_t *cmds = ecs_vec_first(&commands->queue);
     int32_t i, count = ecs_vec_count(&commands->queue);
-    if (count) {
-        ecs_cmd_t *cmds = ecs_vec_first(&commands->queue);
-        for (i = 0; i < count; i ++) {
-            flecs_discard_cmd(&cmds[i]);
-        }
-
-        ecs_vec_fini_t(&stage->allocator, &commands->queue, ecs_cmd_t);
-        flecs_stack_reset(&commands->stack);
-        commands->indexed = 0;
-        commands->last_on_delete = -1;
+    for (i = 0; i < count; i ++) {
+        flecs_discard_cmd(&cmds[i]);
     }
 
-    return true;
-error:
-    return false;
+    ecs_vec_fini_t(&stage->allocator, &commands->queue, ecs_cmd_t);
+    flecs_stack_reset(&commands->stack);
+    commands->indexed = 0;
+    commands->last_on_delete = -1;
+    commands->first_path = -1;
 }
 
 void flecs_commands_init(
@@ -1358,6 +1344,7 @@ void flecs_commands_init(
 {
     cmd->indexed = 0;
     cmd->last_on_delete = -1;
+    cmd->first_path = -1;
     flecs_stack_init(&cmd->stack);
     ecs_vec_init_t(&stage->allocator, &cmd->queue, ecs_cmd_t, 0);
     flecs_sparse_init_t(&cmd->entries, &stage->allocator,

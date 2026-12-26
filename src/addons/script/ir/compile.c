@@ -307,30 +307,8 @@ static void flecs_irc_compile_interpolated_string(
             continue;
         }
 
-        ecs_expr_node_t *expr = fragments[i].expr;
+        ecs_expr_node_t *expr = flecs_expr_fragment_expr(&fragments[i]);
         ecs_expr_format_t *format = &fragments[i].format;
-
-        if (!format->is_present && expr->kind == EcsExprCast &&
-            expr->type == ecs_id(ecs_string_t))
-        {
-            ecs_expr_node_t *inner = ((ecs_expr_cast_t*)expr)->expr;
-            int32_t size;
-            flecs_expr_num_class_t cls = inner->type == ecs_id(ecs_char_t)
-                ? EcsExprNumChar : flecs_expr_num_class(inner->type, &size);
-            if (cls) {
-                int32_t src = flecs_irc_compile_tmp(c, inner);
-                int32_t op = flecs_irc_emit(c, EcsIrStrCast, src, 0, 0, inner);
-                flecs_irc_op(c, op)->flags = (uint16_t)cls;
-                if (cls != EcsExprNumChar) {
-                    flecs_irc_op(c, op)->imm.cast = flecs_expr_cast_handler(
-                        inner->type, cls == EcsExprNumSigned ? ecs_id(ecs_i64_t)
-                            : cls == EcsExprNumUnsigned ? ecs_id(ecs_u64_t)
-                            : ecs_id(ecs_f64_t));
-                }
-
-                continue;
-            }
-        }
 
         int32_t value = flecs_irc_compile_tmp(c, expr);
         if (format->is_present) {

@@ -90,7 +90,6 @@ static const struct {
     [EcsIrStrBegin] = {"StrBegin", {NULL}},
     [EcsIrStrFrag] = {"StrFrag", {NULL}},
     [EcsIrStrValue] = {"StrValue", {"value"}},
-    [EcsIrStrCast] = {"StrCast", {"value"}},
     [EcsIrStrFormat] = {"StrFormat", {"value", "width", "precision"}},
     [EcsIrStrEnd] = {"StrEnd", {"dst"}},
     [EcsIrMatchCmp] = {"MatchCmp", {"value", "compare", "else"}},

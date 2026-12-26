@@ -57,6 +57,30 @@ static void flecs_command_split(
     }
 }
 
+void flecs_command_lines_append(
+    ecs_vec_t *out,
+    const char *code,
+    const int32_t *selected,
+    int32_t count)
+{
+    ecs_vec_t lines;
+    flecs_command_split(code, &lines);
+    const flecs_command_line_t *l = ecs_vec_first(&lines);
+    int32_t i, line_count = ecs_vec_count(&lines);
+    for (i = 0; i < (count < 0 ? line_count : count); i ++) {
+        int32_t line = selected ? selected[i] : i + 1;
+        if (line > 0 && line <= line_count) {
+            char *text = ecs_os_malloc(l[line - 1].len + 1);
+            ecs_os_memcpy(text, l[line - 1].ptr, l[line - 1].len);
+            text[l[line - 1].len] = '\0';
+            ecs_vec_append_t(NULL, out, ecs_shell_script_line_t)[0] =
+                (ecs_shell_script_line_t){ line, text };
+        }
+    }
+
+    ecs_vec_fini_t(NULL, &lines, flecs_command_line_t);
+}
+
 static bool flecs_command_line_eq(
     const flecs_command_line_t *a,
     const flecs_command_line_t *b)
@@ -109,38 +133,38 @@ static void flecs_command_diff_ops(
         }
     } else if (n || m) {
         int32_t *lcs = ecs_os_calloc_n(int32_t, (n + 1) * (m + 1));
-        for (i = n - 1; i >= 0; i --) {
-            for (j = m - 1; j >= 0; j --) {
-                if (flecs_command_line_eq(&ma[i], &mb[j])) {
-                    lcs[i * (m + 1) + j] = lcs[(i + 1) * (m + 1) + j + 1] + 1;
-                } else {
-                    int32_t down = lcs[(i + 1) * (m + 1) + j];
-                    int32_t right = lcs[i * (m + 1) + j + 1];
-                    lcs[i * (m + 1) + j] = down > right ? down : right;
+        for (int32_t band = (n + m) / 32; ; band = n + m) {
+            for (i = n - 1; i >= 0; i --) {
+                for (j = ECS_MIN(m - 1, i + band);
+                    j >= ECS_MAX(0, i - band); j --)
+                {
+                    const int32_t *down = &lcs[(i + 1) * (m + 1) + j];
+                    lcs[i * (m + 1) + j] = flecs_command_line_eq(&ma[i], &mb[j])
+                        ? down[1] + 1
+                        : ECS_MAX(down[0], lcs[i * (m + 1) + j + 1]);
                 }
+            }
+
+            if (n + m - 2 * lcs[0] <= band) {
+                break;
             }
         }
 
         i = 0; j = 0;
         while (i < n || j < m) {
+            flecs_command_diff_kind_t kind = FlecsDiffAdd;
             if (i < n && j < m && flecs_command_line_eq(&ma[i], &mb[j])) {
-                ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
-                    (flecs_command_diff_op_t){ FlecsDiffKeep,
-                        prefix + i, prefix + j };
-                i ++; j ++;
+                kind = FlecsDiffKeep;
             } else if (i < n && (j == m || lcs[(i + 1) * (m + 1) + j] >=
                 lcs[i * (m + 1) + j + 1]))
             {
-                ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
-                    (flecs_command_diff_op_t){ FlecsDiffRemove,
-                        prefix + i, prefix + j };
-                i ++;
-            } else {
-                ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
-                    (flecs_command_diff_op_t){ FlecsDiffAdd,
-                        prefix + i, prefix + j };
-                j ++;
+                kind = FlecsDiffRemove;
             }
+
+            ecs_vec_append_t(NULL, ops, flecs_command_diff_op_t)[0] =
+                (flecs_command_diff_op_t){ kind, prefix + i, prefix + j };
+            i += kind != FlecsDiffAdd;
+            j += kind != FlecsDiffRemove;
         }
 
         ecs_os_free(lcs);

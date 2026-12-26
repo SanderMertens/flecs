@@ -36,14 +36,9 @@ static const char *flecs_script_input_names[] = {
     "key_down", "key_up", "focus", "blur", "activate"
 };
 
-typedef struct {
-    ecs_script_future_t *future;
-    ecs_entity_t target;
-} flecs_script_input_waiter_t;
-
 /* Singleton with the pending listeners and the state of the last event */
 typedef struct EcsScriptInputState {
-    ecs_vec_t waiters[FlecsScriptInputKindCount];
+    ecs_map_t waiters[FlecsScriptInputKindCount];
     EcsScriptMouseEvent last;   /* Last event, with the deltas it was given */
     ecs_entity_t click_target;
     double click_time;
@@ -87,21 +82,18 @@ static ECS_MOVE(EcsScriptKeyboardEvent, dst, src, {
     src->key = NULL;
 })
 
-static ECS_CTOR(EcsScriptInputState, state, {
-    ecs_os_zeromem(state);
-    for (int32_t k = 0; k < FlecsScriptInputKindCount; k ++) {
-        ecs_vec_init_t(NULL, &state->waiters[k], flecs_script_input_waiter_t, 0);
-    }
-})
-
 static ECS_DTOR(EcsScriptInputState, state, {
     for (int32_t k = 0; k < FlecsScriptInputKindCount; k ++) {
-        flecs_script_input_waiter_t *waiters = ecs_vec_first(&state->waiters[k]);
-        for (int32_t w = 0; w < ecs_vec_count(&state->waiters[k]); w ++) {
-            ecs_script_future_release(waiters[w].future);
+        ecs_map_iter_t it = ecs_map_iter(&state->waiters[k]);
+        while (ecs_map_next(&it)) {
+            ecs_script_future_t *future = ecs_map_ptr(&it), *next;
+            for (; future; future = next) {
+                next = future->next;
+                ecs_script_future_release(future);
+            }
         }
 
-        ecs_vec_fini_t(NULL, &state->waiters[k], flecs_script_input_waiter_t);
+        ecs_map_fini(&state->waiters[k]);
     }
 })
 
@@ -137,8 +129,13 @@ static void flecs_script_input_wait(
         return;
     }
 
-    ecs_vec_append_t(NULL, &state->waiters[kind], flecs_script_input_waiter_t)[0] =
-        (flecs_script_input_waiter_t){ future, target };
+    ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*, ecs_get_world(ctx->world));
+    ecs_map_init_if(&state->waiters[kind], &world->allocator);
+    ecs_script_future_t **first = ecs_map_ensure_ref(
+        &state->waiters[kind], ecs_script_future_t, target);
+    future->target = target;
+    future->next = *first;
+    *first = future;
 }
 
 static void flecs_script_input_cancel(
@@ -150,15 +147,24 @@ static void flecs_script_input_cancel(
         return;
     }
 
-    ecs_vec_t *vec = &state->waiters[(uintptr_t)ctx->ctx];
-    flecs_script_input_waiter_t *waiters = ecs_vec_first(vec);
-    for (int32_t i = 0; i < ecs_vec_count(vec); i ++) {
-        if (waiters[i].future == future) {
-            ecs_script_future_release(future);
-            ecs_vec_remove_ordered_t(vec, flecs_script_input_waiter_t, i);
-            return;
-        }
+    ecs_map_t *waiters = &state->waiters[(uintptr_t)ctx->ctx];
+    ecs_script_future_t **cur = ecs_map_count(waiters)
+        ? ecs_map_get_ref(waiters, ecs_script_future_t, future->target)
+        : NULL;
+    while (cur && *cur != future) {
+        cur = *cur ? &(*cur)->next : NULL;
     }
+
+    if (!cur) {
+        return;
+    }
+
+    *cur = future->next;
+    if (!ecs_map_get_ptr(waiters, future->target)) {
+        ecs_map_remove(waiters, future->target);
+    }
+
+    ecs_script_future_release(future);
 }
 
 /* Resolve the listeners for an event kind on a single entity */
@@ -170,17 +176,12 @@ static int32_t flecs_script_input_deliver_one(
     void *value)
 {
     int32_t resolved = 0;
-    ecs_vec_t *waiters = &state->waiters[kind];
-    for (int32_t i = 0; i < ecs_vec_count(waiters); ) {
-        flecs_script_input_waiter_t *w = ecs_vec_get_t(
-            waiters, flecs_script_input_waiter_t, i);
-        if (w->target != target) {
-            i ++;
-            continue;
-        }
-
-        ecs_script_future_t *future = w->future;
-        ecs_vec_remove_ordered_t(waiters, flecs_script_input_waiter_t, i);
+    ecs_map_t *waiters = &state->waiters[kind];
+    ecs_script_future_t *next, *future = ecs_map_count(waiters)
+        ? ecs_map_remove_ptr(waiters, target)
+        : NULL;
+    for (; future; future = next) {
+        next = future->next;
         ecs_script_future_resolve(future,
             &(ecs_value_t){ .type = type, .ptr = value });
         ecs_script_future_release(future);
@@ -193,9 +194,9 @@ static int32_t flecs_script_input_deliver_one(
 }
 
 static EcsScriptInputState* flecs_script_input_progress(
-    ecs_world_t *world)
+    ecs_world_t *world,
+    EcsScriptInputState *state)
 {
-    EcsScriptInputState *state = flecs_script_input_state(world);
     if (flecs_script_runtime_get(world)->async_progressing) {
         return state;
     }
@@ -239,7 +240,7 @@ static EcsScriptInputState* flecs_script_input_bubble(
         }
 
         if (resolved) {
-            state = flecs_script_input_progress(world);
+            state = flecs_script_input_progress(world, state);
         }
 
         cur = parent;
@@ -351,11 +352,10 @@ void flecs_script_input_to_screen(
 }
 
 static ecs_script_event_result_t flecs_script_input_result(
-    ecs_world_t *world,
+    EcsScriptInputState *state,
     int32_t prev_resolved,
     bool stopped)
 {
-    EcsScriptInputState *state = flecs_script_input_state(world);
     ecs_script_event_result_t result = {
         .resolved = state->resolved_total,
         .stopped = stopped
@@ -448,7 +448,7 @@ ecs_script_event_result_t ecs_script_mouse_event(
     state->current = e.id;
     state->stopped = false;
 
-    bool entered = true;
+    bool entered = true, captured = false;
     int32_t resolved = 0;
     ecs_entity_t cur = e.target;
     while (cur && ecs_is_alive(world, cur)) {
@@ -464,12 +464,9 @@ ecs_script_event_result_t ecs_script_mouse_event(
             flecs_script_input_to_local(world, state, cur, &level);
         }
 
-        EcsScriptMouseEvent enter = level;
-        enter.id = 0;
-
         bool bubble = !state->stopped;
-        bool captured = flecs_script_input_is_ancestor_or_self(
-            world, cur, pressed);
+        captured = (captured && !resolved) ||
+            flecs_script_input_is_ancestor_or_self(world, cur, pressed);
         bool released = released_mask && captured;
         bool deliver[] = {
             [FlecsScriptInputPress] = bubble && pressed_mask != 0,
@@ -483,9 +480,9 @@ ecs_script_event_result_t ecs_script_mouse_event(
 
         for (int32_t k = FlecsScriptInputPress; k <= FlecsScriptInputEnter; k ++) {
             if (deliver[k]) {
+                level.id = k == FlecsScriptInputEnter ? 0 : e.id;
                 flecs_script_input_deliver_one(
-                    state, (flecs_script_input_kind_t)k, cur, type,
-                    k == FlecsScriptInputEnter ? &enter : &level);
+                    state, (flecs_script_input_kind_t)k, cur, type, &level);
             }
         }
 
@@ -501,15 +498,15 @@ ecs_script_event_result_t ecs_script_mouse_event(
         }
 
         resolved = state->resolved;
-        state = flecs_script_input_progress(world);
+        state = flecs_script_input_progress(world, state);
         cur = parent;
     }
 
-    state = flecs_script_input_progress(world);
+    state = flecs_script_input_progress(world, state);
     bool result_stopped = state->stopped;
     state->current = current;
     state->stopped = stopped;
-    return flecs_script_input_result(world, prev_resolved, result_stopped);
+    return flecs_script_input_result(state, prev_resolved, result_stopped);
 error:
     return (ecs_script_event_result_t){0};
 }
@@ -555,10 +552,10 @@ ecs_script_event_result_t ecs_script_keyboard_event(
     };
 
     bool result_stopped = false;
-    flecs_script_input_bubble(world, kind, focus,
+    state = flecs_script_input_bubble(world, kind, focus,
         ecs_id(EcsScriptKeyboardEvent), &e, e.id,
         activate && focus ? &act : NULL, &result_stopped);
-    return flecs_script_input_result(world, prev_resolved, result_stopped);
+    return flecs_script_input_result(state, prev_resolved, result_stopped);
 error:
     return (ecs_script_event_result_t){0};
 }
@@ -592,7 +589,7 @@ ecs_entity_t ecs_script_set_focus(
     ecs_check(flecs_script_input_state(world) != NULL, ECS_INVALID_OPERATION,
         "script input module is not imported");
     entity = flecs_script_input_set_focus(world, entity, EcsScriptFocusSet);
-    flecs_script_input_progress(world);
+    flecs_script_input_progress(world, flecs_script_input_state(world));
     return entity;
 error:
     return 0;
@@ -657,18 +654,14 @@ int32_t ecs_script_event_listeners(
     ecs_check(state != NULL, ECS_INVALID_OPERATION,
         "script input module is not imported");
 
-    int32_t i, w, result = 0;
+    int32_t i, result = 0;
     for (i = 0; i < FlecsScriptInputKindCount; i ++) {
-        const flecs_script_input_waiter_t *waiters =
-            ecs_vec_first(&state->waiters[i]);
-        for (w = 0; w < ecs_vec_count(&state->waiters[i]); w ++) {
-            if (waiters[w].target == entity) {
-                if (result < count) {
-                    kinds_out[result] = flecs_script_input_names[i];
-                }
-                result ++;
-                break;
+        const ecs_map_t *waiters = &state->waiters[i];
+        if (ecs_map_count(waiters) && ecs_map_get(waiters, entity)) {
+            if (result < count) {
+                kinds_out[result] = flecs_script_input_names[i];
             }
+            result ++;
         }
     }
 
@@ -742,7 +735,6 @@ void FlecsScriptInputImport(
     });
 
     ecs_set_hooks(world, EcsScriptInputState, {
-        .ctor = ecs_ctor(EcsScriptInputState),
         .dtor = ecs_dtor(EcsScriptInputState),
         .flags = ECS_TYPE_HOOK_COPY_ILLEGAL | ECS_TYPE_HOOK_MOVE_ILLEGAL
     });

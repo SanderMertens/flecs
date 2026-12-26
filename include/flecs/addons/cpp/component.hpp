@@ -301,14 +301,11 @@ struct type_impl {
         ecs_assert(world != nullptr, ECS_INVALID_PARAMETER, nullptr);
 
 #ifdef FLECS_MULTI_WORLD
-        if (!flecs_component_ids_get(world, index())) {
+        flecs::entity_t c = flecs_component_ids_get(world, index());
 #else
-        if (!s_id) {
+        flecs::entity_t c = s_id;
 #endif
-            return false;
-        }
-
-        return true;
+        return c && ecs_is_alive(world, c);
     }
 
     // This function is only used to test cross-translation-unit features. No

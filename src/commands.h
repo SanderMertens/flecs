@@ -39,6 +39,11 @@ typedef struct ecs_cmd_n_t {
     int32_t count;
 } ecs_cmd_n_t;
 
+typedef struct ecs_cmd_path_t {
+    char *name;
+    int32_t next[2];
+} ecs_cmd_path_t;
+
 typedef struct ecs_cmd_t {
     ecs_cmd_kind_t kind;             /* Command kind */
     int32_t prev_for_entity;
@@ -48,6 +53,7 @@ typedef struct ecs_cmd_t {
     union {
         ecs_cmd_1_t _1;              /* Data for single entity operation */
         ecs_cmd_n_t _n;              /* Data for multi entity operation */
+        ecs_cmd_path_t _path;
     } is;
 
     ecs_entity_t system;             /* System that enqueued the command */
@@ -82,8 +88,7 @@ bool flecs_commands_flush(
     ecs_stage_t *stage);
 
 /* Purge command queue without executing commands. */
-bool flecs_defer_purge(
-    ecs_world_t *world,
+void flecs_defer_purge(
     ecs_stage_t *stage);
 
 /* Insert modified command. */

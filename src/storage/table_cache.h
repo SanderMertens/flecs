@@ -8,10 +8,9 @@
 
 /** Table cache.
  * Stores table records in a dense array for cache-friendly iteration. The map
- * tracks the index of each table record into the array so that insertion and
- * removal remain O(1) amortized. */
+ * tracks the table record of each table. */
 typedef struct ecs_table_cache_t {
-    ecs_map_t index;  /* <table_id, int32_t array index> */
+    ecs_map_t index;  /* <table_id, ecs_table_record_t*> */
     ecs_vec_t records; /* vec<ecs_table_cache_elem_t> */
     int32_t queryable_count; /* Number of queryable tables, stored at front */
 } ecs_table_cache_t;
@@ -34,10 +33,6 @@ void* ecs_table_cache_remove(
     ecs_table_cache_hdr_t *elem);
 
 void* ecs_table_cache_get(
-    const ecs_table_cache_t *cache,
-    const ecs_table_t *table);
-
-const ecs_table_cache_elem_t* flecs_table_cache_get_elem(
     const ecs_table_cache_t *cache,
     const ecs_table_t *table);
 

@@ -89,7 +89,7 @@ const char* flecs_query_op_str(
 
 /* Does term use builtin predicates (eq, neq, ...) */
 bool flecs_term_is_builtin_pred(
-    ecs_term_t *term);
+    const ecs_term_t *term);
 
 bool flecs_query_is_builtin_pred(
     ecs_entity_t e);

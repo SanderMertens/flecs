@@ -9,6 +9,8 @@
 
 #ifdef FLECS_JSON
 
+#define FLECS_JSON_SORT_IDS_MIN (16)
+
 typedef struct {
     ecs_allocator_t *a;
     ecs_vec_t ids;
@@ -181,13 +183,15 @@ static bool flecs_json_has_id(
     const ecs_from_json_ctx_t *ctx,
     ecs_id_t id)
 {
-    if (!ecs_vec_count(&ctx->ids)) {
-        return false;
+    const ecs_id_t *ids = ecs_vec_first(&ctx->ids);
+    int32_t i, count = ecs_vec_count(&ctx->ids);
+    if (count > FLECS_JSON_SORT_IDS_MIN) {
+        return bsearch(&id, ids, flecs_itosize(count), sizeof(ecs_id_t),
+            flecs_id_qsort_cmp) != NULL;
     }
 
-    return bsearch(&id, ecs_vec_first(&ctx->ids),
-        flecs_itosize(ecs_vec_count(&ctx->ids)), sizeof(ecs_id_t),
-        flecs_id_qsort_cmp) != NULL;
+    for (i = 0; i < count && ids[i] != id; i ++) { }
+    return i != count;
 }
 
 static const char* flecs_json_deser_ids(
@@ -200,13 +204,13 @@ static const char* flecs_json_deser_ids(
 {
     char token[ECS_MAX_TOKEN_SIZE];
     ecs_json_token_t kind;
-    const char *next = flecs_json_parse(json, &kind, token);
-    bool array = kind == JsonArrayOpen;
+    const char *next = flecs_parse_ws_eol(json);
+    bool array = next[0] == '[';
     if (array) {
-        json = next;
-        next = flecs_json_parse(json, &kind, token);
-        if (kind == JsonArrayClose) {
-            return next;
+        json = next + 1;
+        next = flecs_parse_ws_eol(json);
+        if (next[0] == ']') {
+            return next + 1;
         }
     } else if (!rel) {
         return flecs_json_expect(json, JsonArrayOpen, token, desc);
@@ -262,9 +266,9 @@ static const char* flecs_json_deser_pairs(
         return NULL;
     }
 
-    const char *next = flecs_json_parse(json, &kind, token);
-    if (kind == JsonObjectClose) {
-        return next;
+    const char *next = flecs_parse_ws_eol(json);
+    if (next[0] == '}') {
+        return next + 1;
     }
 
     json = flecs_json_expect_member(json, token, desc);
@@ -301,19 +305,18 @@ static const char* flecs_json_deser_components(
 
     json = flecs_json_expect(json, JsonObjectOpen, token, desc);
     if (!json) {
-        goto error;
+        return NULL;
     }
 
-    lah = flecs_json_parse(json, &token_kind, token);
-    if (token_kind == JsonObjectClose) {
-        json = lah;
-        goto end;
+    lah = flecs_parse_ws_eol(json);
+    if (lah[0] == '}') {
+        return lah + 1;
     }
 
     do {
         json = flecs_json_expect_member(json, token, desc);
         if (!json) {
-            goto error;
+            return NULL;
         }
 
         ecs_id_t id = 0;
@@ -321,7 +324,7 @@ static const char* flecs_json_deser_components(
         if (token[0] != '(') {
             id = flecs_json_lookup(world, 0, token, desc);
             if (!id) {
-                goto error;
+                return NULL;
             }
         } else {
             char token_buffer[ECS_MAX_TOKEN_SIZE * 2];
@@ -329,14 +332,14 @@ static const char* flecs_json_deser_components(
             if (!flecs_term_parse(world, NULL, token, token_buffer,
                 ECS_SIZEOF(token_buffer), &term))
             {
-                goto error;
+                return NULL;
             }
 
             ecs_assert(term.first.name != NULL, ECS_INTERNAL_ERROR, NULL);
             if (!term.second.name) {
                 ecs_parser_error(desc->name, desc->expr, 0,
                     "expected name for pair target in '%s'", token);
-                goto error;
+                return NULL;
             }
 
             ecs_entity_t rel = flecs_json_lookup(
@@ -344,7 +347,7 @@ static const char* flecs_json_deser_components(
             ecs_entity_t tgt = flecs_json_lookup(
                 world, 0, term.second.name, desc);
             if (!rel || !tgt) {
-                goto error;
+                return NULL;
             }
 
             id = ecs_pair(rel, tgt);
@@ -353,7 +356,7 @@ static const char* flecs_json_deser_components(
         if (flecs_json_invalid(desc, json,
             flecs_validate_add(world, e, id)))
         {
-            goto error;
+            return NULL;
         }
 
         lah = flecs_json_parse(json, &token_kind, token);
@@ -386,7 +389,7 @@ static const char* flecs_json_deser_components(
                     char *err = flecs_validate_set(world, e, id, v.ptr);
                     ecs_value_fini(world, &v);
                     if (flecs_json_invalid(desc, json, err)) {
-                        goto error;
+                        return NULL;
                     }
                 }
                 next = ecs_ptr_from_json(world, ti->component, ptr, json, desc);
@@ -397,7 +400,7 @@ static const char* flecs_json_deser_components(
                 if (!skip) {
                     flecs_json_missing_reflection(world, id, json, ctx, desc);
                     if (desc->strict) {
-                        goto error;
+                        return NULL;
                     }
                 }
 
@@ -405,7 +408,7 @@ static const char* flecs_json_deser_components(
                 if (!next) {
                     ecs_parser_error(desc->name, expr, json - expr,
                         "invalid json");
-                    goto error;
+                    return NULL;
                 }
 
                 if (!ti) {
@@ -427,13 +430,10 @@ static const char* flecs_json_deser_components(
 
     if (token_kind != JsonObjectClose) {
         ecs_parser_error(NULL, expr, json - expr, "expected }");
-        goto error;
+        return NULL;
     }
 
-end:
     return json;
-error:
-    return NULL;
 }
 
 static const char* flecs_entity_from_json(
@@ -456,12 +456,12 @@ static const char* flecs_entity_from_json(
     ecs_vec_clear(&ctx->ids);
     json = flecs_json_expect(json, JsonObjectOpen, token, desc);
     if (!json) {
-        goto error;
+        return NULL;
     }
 
-    const char *next = flecs_json_parse(json, &token_kind, token);
-    if (token_kind == JsonObjectClose) {
-        json = next;
+    const char *next = flecs_parse_ws_eol(json);
+    if (next[0] == '}') {
+        json = next + 1;
         goto end;
     }
 
@@ -479,7 +479,7 @@ static const char* flecs_entity_from_json(
         {
             ecs_parser_error(desc->name, expr, json - expr,
                 "unexpected entity member '%s'", token);
-            goto error;
+            return NULL;
         }
 
         if (!e && has_id && field > Version) {
@@ -488,7 +488,7 @@ static const char* flecs_entity_from_json(
 
         if (!e && field > Version) {
             ecs_parser_error(desc->name, expr, json - expr, "failed to create entity");
-            goto error;
+            return NULL;
         }
 
         switch (field) {
@@ -496,14 +496,14 @@ static const char* flecs_entity_from_json(
         case Name: {
             char *str = NULL;
             json = flecs_json_expect_string(json, token, &str, desc);
-            if (!json) goto error;
+            if (!json) return NULL;
             if (field == Parent) {
                 parent = flecs_json_lookup(world, 0, str, desc);
                 if (!parent || (e && flecs_json_invalid(desc, json,
                     flecs_validate_add(world, e, ecs_childof(parent)))))
                 {
                     if (str != token) ecs_os_free(str);
-                    goto error;
+                    return NULL;
                 }
 
                 if (e) ecs_add_pair(world, e, EcsChildOf, parent);
@@ -530,7 +530,7 @@ static const char* flecs_entity_from_json(
                         flecs_validate_rename(world, e)))
                     {
                         if (str != token) ecs_os_free(str);
-                        goto error;
+                        return NULL;
                     }
 
                     ecs_set_name(world, e, str);
@@ -544,10 +544,10 @@ static const char* flecs_entity_from_json(
         case Id:
         case Version:
             json = flecs_json_parse(json, &token_kind, token);
-            if (!json) goto error;
+            if (!json) return NULL;
             if (token_kind != JsonNumber && token_kind != JsonLargeInt) {
                 ecs_parser_error(desc->name, expr, json - expr, "expected %s", fields[field]);
-                goto error;
+                return NULL;
             }
 
             uint64_t id_value = strtoull(token, NULL, 10);
@@ -556,7 +556,7 @@ static const char* flecs_entity_from_json(
             {
                 ecs_parser_error(desc->name, expr, json - expr,
                     "invalid value for %s", fields[field]);
-                goto error;
+                return NULL;
             }
 
             serialized_id |= id_value << (field == Version ? 32 : 0);
@@ -576,10 +576,10 @@ static const char* flecs_entity_from_json(
             replace_table = true;
             break;
         }
-        if (!json) goto error;
+        if (!json) return NULL;
         previous = field;
         json = flecs_json_parse_next_member(json, token, &token_kind, desc);
-        if (!json) goto error;
+        if (!json) return NULL;
         if (token_kind == JsonObjectClose) {
             break;
         }
@@ -591,7 +591,7 @@ static const char* flecs_entity_from_json(
 end:
     if (e) {
         int32_t count = ecs_vec_count(&ctx->ids);
-        if (count > 1) {
+        if (count > FLECS_JSON_SORT_IDS_MIN) {
             qsort(ecs_vec_first(&ctx->ids), flecs_itosize(count),
                 sizeof(ecs_id_t), flecs_id_qsort_cmp);
         }
@@ -629,8 +629,6 @@ end:
     }
 
     return json;
-error:
-    return NULL;
 }
 
 const char* ecs_entity_from_json(

@@ -119,14 +119,13 @@ next:
             ecs_component_record_t *cr = cr_cache[t];
             ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-            const ecs_table_cache_elem_t *elem_with = flecs_table_cache_get_elem(
-                &cr->cache, table);
-            if (!elem_with) {
+            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+            if (!tr) {
                 goto next;
             }
 
-            it->trs[t] = elem_with->tr;
-            columns[t] = elem_with->column;
+            it->trs[t] = tr;
+            columns[t] = tr->column;
         }
 
         it->table = table;
@@ -233,14 +232,13 @@ bool flecs_query_trivial_search(
             ecs_component_record_t *cr = ctx->qit->cr_cache[term->field_index];
             ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-            const ecs_table_cache_elem_t *elem_with = flecs_table_cache_get_elem(
-                &cr->cache, table);
-            if (!elem_with) {
+            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+            if (!tr) {
                 break;
             }
 
-            it->trs[term->field_index] = elem_with->tr;
-            columns[term->field_index] = elem_with->column;
+            it->trs[term->field_index] = tr;
+            columns[term->field_index] = tr->column;
         }
 
         if (t == term_count) {

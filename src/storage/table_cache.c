@@ -11,80 +11,32 @@
  * administration. Cached queries store a table cache with matched tables.
  *
  * Records are stored in a dense array of pointers for fast, cache-friendly
- * iteration. A map tracks the index of each record in the array so that
- * insertion and removal remain O(1) amortized.
+ * iteration. A map tracks the record of each table, and each record stores the
+ * lower 16 bits of its index in the array so that insertion and removal remain
+ * O(1) amortized.
  */
 
 #include "../private_api.h"
 
 #define FLECS_TABLE_CACHE_INDEX_THRESHOLD (4)
 
+static void flecs_table_cache_set(
+    ecs_table_cache_elem_t *records,
+    int32_t index,
+    ecs_table_cache_elem_t elem)
+{
+    records[index] = elem;
+    elem.tr->cache_index = (uint16_t)index;
+}
+
 static void flecs_table_cache_move(
-    ecs_table_cache_t *cache,
     ecs_table_cache_elem_t *records,
     int32_t dst,
     int32_t src)
 {
-    if (dst == src) {
-        return;
+    if (dst != src) {
+        flecs_table_cache_set(records, dst, records[src]);
     }
-
-    records[dst] = records[src];
-
-    if (ecs_map_is_init(&cache->index)) {
-        ecs_map_val_t *idx = ecs_map_get(&cache->index, records[dst].table->id);
-        ecs_assert(idx != NULL, ECS_INTERNAL_ERROR, NULL);
-        *idx = flecs_ito(uint64_t, dst);
-    }
-}
-
-static void flecs_table_cache_swap(
-    ecs_table_cache_t *cache,
-    ecs_table_cache_elem_t *records,
-    int32_t a,
-    int32_t b)
-{
-    if (a == b) {
-        return;
-    }
-
-    ecs_table_cache_elem_t tmp = records[a];
-    records[a] = records[b];
-    records[b] = tmp;
-
-    if (ecs_map_is_init(&cache->index)) {
-        ecs_map_val_t *a_idx = ecs_map_get(&cache->index, records[a].table->id);
-        ecs_map_val_t *b_idx = ecs_map_get(&cache->index, records[b].table->id);
-        ecs_assert(a_idx != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(b_idx != NULL, ECS_INTERNAL_ERROR, NULL);
-        *a_idx = flecs_ito(uint64_t, a);
-        *b_idx = flecs_ito(uint64_t, b);
-    }
-}
-
-static int32_t flecs_table_cache_find(
-    const ecs_table_cache_t *cache,
-    const ecs_table_t *table)
-{
-    if (ecs_map_is_init(&cache->index)) {
-        ecs_map_val_t *r = ecs_map_get(&cache->index, table->id);
-        if (!r) {
-            return -1;
-        }
-
-        return flecs_uto(int32_t, *r);
-    }
-
-    int32_t i, count = ecs_vec_count(&cache->records);
-    const ecs_table_cache_elem_t *records = ecs_vec_first_t(
-        ECS_CONST_CAST(ecs_vec_t*, &cache->records), ecs_table_cache_elem_t);
-    for (i = 0; i < count; i ++) {
-        if (records[i].table == table) {
-            return i;
-        }
-    }
-
-    return -1;
 }
 
 void ecs_table_cache_init(
@@ -123,66 +75,59 @@ void ecs_table_cache_insert(
     result->cr = (ecs_component_record_t*)cache;
     result->table = ECS_CONST_CAST(ecs_table_t*, table);
 
-    int32_t index = ecs_vec_count(&cache->records);
-    ecs_table_cache_elem_t *slot = ecs_vec_append_t(
+    int32_t index = ecs_vec_count(&cache->records), count = index + 1;
+    ecs_vec_append_t(
         cache->index.allocator, &cache->records, ecs_table_cache_elem_t);
-    slot->table = ECS_CONST_CAST(ecs_table_t*, table);
-    slot->tr = (ecs_table_record_t*)result;
-    slot->column = ((ecs_table_record_t*)result)->column;
-    slot->index = ((ecs_table_record_t*)result)->index;
-    slot->count = ((ecs_table_record_t*)result)->count;
-
-    if (ecs_map_is_init(&cache->index)) {
-        ecs_map_insert(&cache->index, table->id, flecs_ito(uint64_t, index));
-    } else if ((index + 1) > FLECS_TABLE_CACHE_INDEX_THRESHOLD) {
-        ecs_map_init(&cache->index, cache->index.allocator);
-        ecs_table_cache_elem_t *records = ecs_vec_first_t(
-            &cache->records, ecs_table_cache_elem_t);
-        int32_t i;
-        for (i = 0; i <= index; i ++) {
-            ecs_map_insert(&cache->index, records[i].table->id,
-                flecs_ito(uint64_t, i));
-        }
-    }
+    ecs_table_cache_elem_t *records = ecs_vec_first_t(
+        &cache->records, ecs_table_cache_elem_t);
 
     if (!(table->flags & (EcsTableNotQueryable|EcsTableIsPrefab|EcsTableIsDisabled))) {
-        ecs_table_cache_elem_t *records = ecs_vec_first_t(
-            &cache->records, ecs_table_cache_elem_t);
-        flecs_table_cache_swap(cache, records, cache->queryable_count, index);
-        cache->queryable_count ++;
-    }
-}
-
-static FLECS_ALWAYS_INLINE ecs_table_cache_elem_t* flecs_table_cache_get_slot(
-    const ecs_table_cache_t *cache,
-    const ecs_table_t *table)
-{
-    ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    int32_t index = flecs_table_cache_find(cache, table);
-    if (index == -1) {
-        return NULL;
+        flecs_table_cache_move(records, index, cache->queryable_count);
+        index = cache->queryable_count ++;
     }
 
-    return ecs_vec_get_t(
-        ECS_CONST_CAST(ecs_vec_t*, &cache->records),
-        ecs_table_cache_elem_t, index);
+    ecs_table_record_t *tr = (ecs_table_record_t*)result;
+    flecs_table_cache_set(records, index, (ecs_table_cache_elem_t){
+        .table = ECS_CONST_CAST(ecs_table_t*, table),
+        .tr = tr,
+        .column = tr->column,
+        .index = tr->index,
+        .count = tr->count
+    });
+
+    if (ecs_map_is_init(&cache->index)) {
+        ecs_map_insert_ptr(&cache->index, table->id, tr);
+    } else if (count > FLECS_TABLE_CACHE_INDEX_THRESHOLD) {
+        ecs_map_init(&cache->index, cache->index.allocator);
+        int32_t i;
+        for (i = 0; i < count; i ++) {
+            ecs_map_insert_ptr(
+                &cache->index, records[i].table->id, records[i].tr);
+        }
+    }
 }
 
 void* ecs_table_cache_get(
     const ecs_table_cache_t *cache,
     const ecs_table_t *table)
 {
-    ecs_table_cache_elem_t *slot = flecs_table_cache_get_slot(cache, table);
-    return slot ? slot->tr : NULL;
-}
+    ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-const ecs_table_cache_elem_t* flecs_table_cache_get_elem(
-    const ecs_table_cache_t *cache,
-    const ecs_table_t *table)
-{
-    return flecs_table_cache_get_slot(cache, table);
+    if (ecs_map_is_init(&cache->index)) {
+        return ecs_map_get_ptr(&cache->index, table->id);
+    }
+
+    int32_t i, count = ecs_vec_count(&cache->records);
+    const ecs_table_cache_elem_t *records = ecs_vec_first_t(
+        ECS_CONST_CAST(ecs_vec_t*, &cache->records), ecs_table_cache_elem_t);
+    for (i = 0; i < count; i ++) {
+        if (records[i].table == table) {
+            return records[i].tr;
+        }
+    }
+
+    return NULL;
 }
 
 void* ecs_table_cache_remove(
@@ -202,34 +147,26 @@ void* ecs_table_cache_remove(
     ecs_table_cache_elem_t *records = ecs_vec_first_t(
         &cache->records, ecs_table_cache_elem_t);
 
-    int32_t index;
-    if (ecs_map_is_init(&cache->index)) {
-        ecs_assert(ecs_map_get(&cache->index, table_id) != NULL,
-            ECS_INTERNAL_ERROR, NULL);
-        ecs_map_val_t v = ecs_map_remove(&cache->index, table_id);
-        index = flecs_uto(int32_t, v);
-    } else {
-        for (index = 0; index <= last; index ++) {
-            if (records[index].tr == (ecs_table_record_t*)elem) {
-                break;
-            }
-        }
-
+    const ecs_table_record_t *tr = (ecs_table_record_t*)elem;
+    int32_t index = tr->cache_index;
+    while (last > UINT16_MAX && records[index].tr != tr) {
+        index += UINT16_MAX + 1;
         ecs_assert(index <= last, ECS_INTERNAL_ERROR, NULL);
     }
 
-    ecs_assert(records[index].tr == (ecs_table_record_t*)elem,
-        ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(records[index].tr == tr, ECS_INTERNAL_ERROR, NULL);
 
-    if (index < cache->queryable_count) {
-        int32_t last_queryable = cache->queryable_count - 1;
-        flecs_table_cache_move(cache, records, index, last_queryable);
-        flecs_table_cache_move(cache, records, last_queryable, last);
-        cache->queryable_count --;
-    } else {
-        flecs_table_cache_move(cache, records, index, last);
+    if (ecs_map_is_init(&cache->index)) {
+        ecs_map_remove(&cache->index, table_id);
     }
 
+    if (index < cache->queryable_count) {
+        cache->queryable_count --;
+        flecs_table_cache_move(records, index, cache->queryable_count);
+        index = cache->queryable_count;
+    }
+
+    flecs_table_cache_move(records, index, last);
     ecs_vec_remove_last(&cache->records);
 
     return elem;

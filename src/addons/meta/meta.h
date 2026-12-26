@@ -155,7 +155,7 @@ ecs_entity_t flecs_value_type_constraint(
 
 char* flecs_validate_value_type(
     const ecs_world_t *world,
-    ecs_entity_t value_type,
+    ecs_entity_t constraint,
     ecs_entity_t type);
 
 void flecs_meta_value_type_str(

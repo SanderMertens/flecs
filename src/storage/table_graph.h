@@ -45,11 +45,11 @@ void flecs_type_add(
     ecs_type_t *type,
     ecs_id_t add);
 
-/* Remove from existing type, matching entity ids by raw id only. */
-void flecs_type_remove_ignoring_generation(
-    ecs_world_t *world,
-    ecs_type_t *type,
-    ecs_id_t remove);
+/* Find location of first id in type that is not smaller than id */
+int32_t flecs_type_lower_bound(
+    const ecs_id_t *array,
+    int32_t count,
+    ecs_id_t id);
 
 ecs_type_t flecs_type_copy(
     ecs_world_t *world,

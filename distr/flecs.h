@@ -890,6 +890,7 @@ extern "C" {
 #define EcsObserverYieldOnDelete       (1u << 9u)  /* Yield matching entities when deleting observer. */
 #define EcsObserverKeepAlive           (1u << 11u) /* Observer keeps component alive (same value as EcsTermKeepAlive). */
 #define EcsObserverIsUpNotify          (1u << 12u)
+#define EcsObserverTableOnly           (1u << 13u)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Table flags (used by ecs_table_t::flags)
@@ -5097,6 +5098,7 @@ typedef struct ecs_commands_t {
     ecs_sparse_t entries;       /* <entity, ecs_cmd_entry_t> */
     int32_t indexed;
     int32_t last_on_delete;
+    int32_t first_path;
     int32_t cursor;
     int32_t merged;
 } ecs_commands_t;
@@ -5764,6 +5766,7 @@ struct ecs_table_record_t {
     int16_t index;                             /**< First type index where ID occurs in table. */
     int16_t count;                             /**< Number of times ID occurs in table. */
     int16_t column;                            /**< First column index where ID occurs. */
+    uint16_t cache_index;
 };
 
 /** Type that contains information about which components got added or removed on
@@ -33157,14 +33160,11 @@ struct type_impl {
         ecs_assert(world != nullptr, ECS_INVALID_PARAMETER, nullptr);
 
 #ifdef FLECS_MULTI_WORLD
-        if (!flecs_component_ids_get(world, index())) {
+        flecs::entity_t c = flecs_component_ids_get(world, index());
 #else
-        if (!s_id) {
+        flecs::entity_t c = s_id;
 #endif
-            return false;
-        }
-
-        return true;
+        return c && ecs_is_alive(world, c);
     }
 
     // This function is only used to test cross-translation-unit features. No
@@ -36845,23 +36845,18 @@ ecs_entity_t do_import(world& world, const char *symbol) {
 
 template <typename T>
 flecs::entity import(world& world) {
+    if (_::type<T>::registered(world)) {
+        return flecs::entity(world, _::type<T>::id(world));
+    }
+
     char *symbol = ecs_cpp_get_symbol_name(nullptr, type_name<T>(), 0);
 
     ecs_entity_t m = ecs_lookup_symbol(world, symbol, true, false);
-
-    if (!_::type<T>::registered(world)) {
+    if (m) {
         // Module is registered with world, initialize static data.
-        if (m) {
-            _::type<T>::init_builtin(world, m, false);
-
+        _::type<T>::init_builtin(world, m, false);
+    } else {
         // Module is not yet registered, register it now.
-        } else {
-            m = _::do_import<T>(world, symbol);
-        }
-
-    // Module has been registered, but could have been for another world.
-    // Import if module hasn't been registered for this world.
-    } else if (!m) {
         m = _::do_import<T>(world, symbol);
     }
 

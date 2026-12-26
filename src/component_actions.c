@@ -177,6 +177,7 @@ bool flecs_sparse_on_add(
 static void flecs_sparse_on_remove(
     ecs_world_t *world,
     ecs_table_t *table,
+    ecs_table_t *other_table,
     int32_t row,
     int32_t count,
     const ecs_type_t *removed)
@@ -187,59 +188,37 @@ static void flecs_sparse_on_remove(
         ecs_component_record_t *cr = flecs_components_get(world, id);
         if (cr && cr->flags & EcsIdSparse) {
             for (j = 0; j < count; j ++) {
-                flecs_component_sparse_remove(world, cr, table, row + j);
+                flecs_component_sparse_remove(
+                    world, cr, table, other_table, row + j);
             }
         }
     }
 }
 
-static bool flecs_dont_fragment_on_remove(
+void flecs_dont_fragment_emit(
     ecs_world_t *world,
-    ecs_table_t *table,
-    int32_t row,
-    int32_t count,
-    const ecs_type_t *removed)
-{
-    int32_t i, j;
-    for (i = 0; i < removed->count; i ++) {
-        ecs_id_t id = removed->array[i];
-        ecs_component_record_t *cr = flecs_components_get(world, id);
-        if (cr && cr->flags & EcsIdDontFragment &&
-            flecs_dont_fragment_should_emit(world, table, cr, EcsOnRemove))
-        {
-            const ecs_entity_t *entities = ecs_table_entities(table);
-            for (j = 0; j < count; j ++) {
-                ecs_entity_t e = entities[row + j];
-                if (flecs_component_sparse_has(cr, e)) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    return false;
-}
-
-void flecs_dont_fragment_emit_remove(
-    ecs_world_t *world,
+    ecs_entity_t event,
     ecs_component_record_t *cr,
     ecs_table_t *table,
     ecs_table_t *other_table,
     int32_t row)
 {
-    if (!flecs_dont_fragment_should_emit(world, table, cr, EcsOnRemove)) {
+    if (!flecs_dont_fragment_should_emit(world, table, cr, event) ||
+        !flecs_sparse_has(cr->sparse, ecs_table_entities(table)[row]))
+    {
         return;
     }
 
     ecs_type_t type = { .count = 1, .array = &cr->id };
     flecs_emit(world, world, &(ecs_event_desc_t) {
-        .event = EcsOnRemove,
+        .event = event,
         .ids = &type,
         .table = table,
         .other_table = other_table,
         .offset = row,
         .count = 1,
-        .observable = world
+        .observable = world,
+        .flags = event == EcsOnAdd ? EcsEventNoOnSet : 0
     });
 }
 
@@ -251,11 +230,8 @@ FLECS_NOINLINE void flecs_entity_remove_non_fragmenting(
     ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
     ecs_component_record_t *cur;
     while ((cur = flecs_dont_fragment_next(world, e, &it))) {
-        flecs_dont_fragment_emit_remove(
-            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row));
-
         flecs_component_sparse_remove(
-            world, cur, r->table, ECS_RECORD_TO_ROW(r->row));
+            world, cur, r->table, r->table, ECS_RECORD_TO_ROW(r->row));
     }
 
     r->row &= ~EcsEntityHasDontFragment;
@@ -335,14 +311,6 @@ static void flecs_actions_on_remove_intern(
     const ecs_type_t *removed = &diff->removed;
     ecs_flags32_t diff_flags = diff->removed_flags;
 
-    if (diff_flags & EcsTableEdgeDontFragment) {
-        if (flecs_dont_fragment_on_remove(
-            world, table, row, count, removed))
-        {
-            diff_flags |= EcsTableHasOnRemove;
-        }
-    }
-
     if ((diff_flags & EcsTableHasOnRemove) ||
         flecs_emit_up_notify(world, table, row, count, diff_flags))
     {
@@ -359,7 +327,8 @@ static void flecs_actions_on_remove_intern(
     }
 
     if (diff_flags & EcsTableHasSparse) {
-        flecs_sparse_on_remove(world, table, row, count, removed);
+        flecs_sparse_on_remove(
+            world, table, other_table, row, count, removed);
     }
 }
 
@@ -539,12 +508,11 @@ void flecs_notify_on_set_ids(
 
         int16_t column = -1;
         if (!(cr->flags & EcsIdSparse)) {
-            const ecs_table_cache_elem_t *elem = flecs_table_cache_get_elem(
-                &cr->cache, table);
-            ecs_assert(elem != NULL, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(elem->column != -1, ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(elem->tr->count == 1, ECS_INTERNAL_ERROR, NULL);
-            column = elem->column;
+            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
+            ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+            ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
+            ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
+            column = tr->column;
         }
 
         if (on_validate) {
@@ -676,12 +644,12 @@ void flecs_notify_on_set_w_cr(
         if (on_set) {
             int16_t column = -1;
             if (!(cr->flags & EcsIdSparse)) {
-                const ecs_table_cache_elem_t *elem =
-                    flecs_table_cache_get_elem(&cr->cache, table);
-                ecs_assert(elem != NULL, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(elem->column != -1, ECS_INTERNAL_ERROR, NULL);
-                ecs_assert(elem->tr->count == 1, ECS_INTERNAL_ERROR, NULL);
-                column = elem->column;
+                const ecs_table_record_t *tr =
+                    flecs_component_get_table(cr, table);
+                ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
+                ecs_assert(tr->column != -1, ECS_INTERNAL_ERROR, NULL);
+                ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
+                column = tr->column;
             }
 
             flecs_invoke_hook(world, table, NULL, cr, column, 1, row,

@@ -145,15 +145,12 @@ void flecs_component_init_sparse(
     ecs_component_record_t *cr)
 {
     if (!ecs_id_is_wildcard(cr->id)) {
-        if (!cr->sparse) {
-            if (cr->flags & EcsIdSparse) {
-                cr->sparse = flecs_walloc_t(world, ecs_sparse_t);
-                if (cr->type_info) {
-                    flecs_sparse_init(cr->sparse, NULL, NULL, cr->type_info->size);
-                } else {
-                    flecs_sparse_init(cr->sparse, NULL, NULL, 0);
-                }
-            }
+        if (!cr->sparse && (cr->flags & EcsIdSparse)) {
+            bool is_pair = ECS_IS_PAIR(cr->id);
+            cr->sparse = flecs_walloc_t(world, ecs_sparse_t);
+            flecs_sparse_init(cr->sparse, is_pair ? &world->allocator : NULL,
+                is_pair ? &world->allocators.sparse_chunk : NULL,
+                cr->type_info ? cr->type_info->size : 0);
         }
 
         if (cr->id < FLECS_HI_COMPONENT_ID) {
@@ -172,7 +169,7 @@ void flecs_component_init_sparse(
             if (cr->flags & EcsIdExclusive) {
                 flecs_sparse_init_t(cr->sparse, NULL, NULL, ecs_entity_t);
             } else {
-                flecs_sparse_init_t(cr->sparse, NULL, NULL, ecs_type_t);
+                flecs_sparse_init_t(cr->sparse, NULL, NULL, ecs_vec_t);
             }
         }
     }
@@ -809,8 +806,9 @@ ecs_type_t flecs_component_get_targets(
         return (ecs_type_t){ .array = tgt, .count = tgt && *tgt };
     }
 
-    ecs_type_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_type_t, entity);
-    return tgts ? *tgts : (ecs_type_t){0};
+    ecs_vec_t *tgts = flecs_sparse_get_t(cr->sparse, ecs_vec_t, entity);
+    return (ecs_type_t){
+        .array = tgts ? tgts->array : NULL, .count = tgts ? tgts->count : 0 };
 }
 
 ecs_component_record_t* flecs_component_dont_fragment_first(
@@ -899,18 +897,17 @@ ecs_component_record_t* flecs_dont_fragment_next(
 {
     ecs_component_record_t *cr;
     while ((cr = it->cr)) {
-        bool wildcard = ecs_id_is_wildcard(cr->id);
-        ecs_type_t tgts = { .count = 0 };
-        if (wildcard) {
-            tgts = flecs_component_get_targets(cr, entity);
-        } else if (cr->sparse) {
-            tgts.count = flecs_sparse_has(cr->sparse, entity);
-        }
-
-        it->remaining = ECS_MIN(it->remaining, tgts.count);
-        if (it->remaining-- > 0) {
-            return !wildcard ? cr : flecs_components_get(world, ecs_pair(
-                ECS_PAIR_FIRST(cr->id), tgts.array[it->remaining]));
+        if (cr->sparse && flecs_sparse_has(cr->sparse, entity)) {
+            bool wildcard = ecs_id_is_wildcard(cr->id);
+            ecs_type_t tgts = wildcard ? flecs_component_get_targets(cr, entity)
+                : (ecs_type_t){ .count = 1 };
+            it->remaining = ECS_MIN(it->remaining, tgts.count) - 1;
+            if (it->remaining >= 0) {
+                ecs_assert(!wildcard || tgts.array != NULL,
+                    ECS_INTERNAL_ERROR, NULL);
+                return !wildcard ? cr : flecs_components_get(world, ecs_pair(
+                    ECS_PAIR_FIRST(cr->id), tgts.array[it->remaining]));
+            }
         }
 
         it->cr = cr->non_fragmenting.next;

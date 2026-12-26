@@ -670,6 +670,7 @@ extern "C" {
 #define EcsObserverYieldOnDelete       (1u << 9u)  /* Yield matching entities when deleting observer. */
 #define EcsObserverKeepAlive           (1u << 11u) /* Observer keeps component alive (same value as EcsTermKeepAlive). */
 #define EcsObserverIsUpNotify          (1u << 12u)
+#define EcsObserverTableOnly           (1u << 13u)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Table flags (used by ecs_table_t::flags)
@@ -4820,6 +4821,7 @@ typedef struct ecs_commands_t {
     ecs_sparse_t entries;       /* <entity, ecs_cmd_entry_t> */
     int32_t indexed;
     int32_t last_on_delete;
+    int32_t first_path;
     int32_t cursor;
     int32_t merged;
 } ecs_commands_t;
@@ -5313,6 +5315,7 @@ struct ecs_table_record_t {
     int16_t index;                             /**< First type index where ID occurs in table. */
     int16_t count;                             /**< Number of times ID occurs in table. */
     int16_t column;                            /**< First column index where ID occurs. */
+    uint16_t cache_index;
 };
 
 /** Type that contains information about which components got added or removed on

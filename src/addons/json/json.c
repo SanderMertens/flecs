@@ -106,7 +106,29 @@ const char* flecs_json_next_token(
         }
 
         token_kind[0] = end - token > 15 ? JsonLargeInt : JsonNumber;
-        if (*end || end[-1] == '-') {
+        if (*end && result - json <= 16) {
+            static const double pow10[] = {1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7,
+                1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18,
+                1e19, 1e20, 1e21, 1e22};
+            int64_t scale = 0;
+            if (*end == '.') {
+                for (end ++; isdigit(*end); end ++, scale --) {
+                    value = value * 10 + sign * (*end - '0');
+                }
+            }
+
+            if ((*end == 'e' || *end == 'E') && isdigit(end[-1])) {
+                scale += strtol(end + 1, &end, 10);
+            }
+
+            if (scale < -22 || scale > 22) {
+                end = token;
+            } else {
+                value = scale < 0 ? value / pow10[-scale] : value * pow10[scale];
+            }
+        }
+
+        if (*end || !isdigit(end[-1])) {
             token_kind[0] = JsonNumber;
             value = strtod(token, &end);
         }
@@ -154,35 +176,35 @@ const char* flecs_json_parse_next_member(
     ecs_json_token_t *token_kind,
     const ecs_from_json_desc_t *desc)
 {
-    json = flecs_json_parse(json, token_kind, token);
-    if (*token_kind == JsonObjectClose) {
-        return json;
+    const char *next = flecs_parse_ws_eol(json);
+    if (next[0] == '}') {
+        *token_kind = JsonObjectClose;
+        return next + 1;
     }
 
-    if (*token_kind != JsonComma) {
+    if (next[0] != ',') {
+        json = flecs_json_parse(json, token_kind, token);
         ecs_parser_error(desc->name, desc->expr, json - desc->expr, 
             "expected } or ,");
         return NULL;
     }
 
-    json = flecs_json_parse(json, token_kind, token);
+    json = flecs_json_parse(next + 1, token_kind, token);
     if (*token_kind != JsonString) {
         ecs_parser_error(desc->name, desc->expr, json - desc->expr, 
             "expected member name");
         return NULL;
     }
 
-    char temp_token[ECS_MAX_TOKEN_SIZE];
-    ecs_json_token_t temp_token_kind;
-
-    json = flecs_json_parse(json, &temp_token_kind, temp_token);
-    if (temp_token_kind != JsonColon) {
+    next = flecs_parse_ws_eol(json);
+    if (next[0] != ':') {
+        json = flecs_json_parse(json, token_kind, token);
         ecs_parser_error(desc->name, desc->expr, json - desc->expr, 
             "expected :");
         return NULL;
     }
 
-    return json;
+    return next + 1;
 }
 
 const char* flecs_json_expect(

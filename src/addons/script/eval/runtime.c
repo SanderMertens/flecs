@@ -75,6 +75,18 @@ void ecs_script_runtime_free(
         ecs_os_free(r->expr_stack);
     }
 
+#ifdef FLECS_SCRIPT_ASYNC
+    for (int32_t w = 0; w < 2; w ++) {
+        ecs_vec_t *heap = &r->time_waiters[w];
+        flecs_script_time_waiter_t *waiters = ecs_vec_first(heap);
+        for (i = 0; i < ecs_vec_count(heap); i ++) {
+            ecs_script_future_release(waiters[i].future);
+        }
+
+        ecs_vec_fini_t(NULL, heap, flecs_script_time_waiter_t);
+    }
+#endif
+
     flecs_script_ir_vm_pool_fini(r);
     ecs_vec_fini_t(NULL, &r->pending, ecs_script_pending_t);
     ecs_map_fini(&r->pending_index);

@@ -47,23 +47,18 @@ ecs_entity_t do_import(world& world, const char *symbol) {
 
 template <typename T>
 flecs::entity import(world& world) {
+    if (_::type<T>::registered(world)) {
+        return flecs::entity(world, _::type<T>::id(world));
+    }
+
     char *symbol = ecs_cpp_get_symbol_name(nullptr, type_name<T>(), 0);
 
     ecs_entity_t m = ecs_lookup_symbol(world, symbol, true, false);
-
-    if (!_::type<T>::registered(world)) {
+    if (m) {
         // Module is registered with world, initialize static data.
-        if (m) {
-            _::type<T>::init_builtin(world, m, false);
-
+        _::type<T>::init_builtin(world, m, false);
+    } else {
         // Module is not yet registered, register it now.
-        } else {
-            m = _::do_import<T>(world, symbol);
-        }
-
-    // Module has been registered, but could have been for another world.
-    // Import if module hasn't been registered for this world.
-    } else if (!m) {
         m = _::do_import<T>(world, symbol);
     }
 

@@ -27,7 +27,7 @@ typedef struct flecs_script_dep_ctx_t {
     ecs_vec_t vars;
     ecs_vec_t component_owners;
     ecs_map_t owner_index;
-    ecs_map_t positive_names;
+    ecs_map_t name_patterns;
     ecs_vec_t entity_templates;
     int32_t entity_template_first;
     int32_t owner_fuzzy_first;
@@ -196,41 +196,6 @@ static const ecs_expr_node_t* flecs_script_dep_name_uncast(
     return expr;
 }
 
-static void flecs_script_dep_name_expr(
-    ecs_vec_t *pattern,
-    const ecs_expr_node_t *expr,
-    const ecs_expr_format_t *format,
-    bool positive)
-{
-    bool formatted = format && format->is_present;
-    if (!formatted && expr->kind == EcsExprValue &&
-        expr->type == ecs_id(ecs_string_t))
-    {
-        flecs_script_dep_name_text(pattern,
-            *(char**)((const ecs_expr_value_node_t*)expr)->ptr);
-        return;
-    }
-
-    expr = flecs_script_dep_name_uncast(expr);
-
-    if (positive && !formatted) {
-        ecs_vec_append_t(NULL, pattern, flecs_script_dep_name_char_t)[0] =
-            (flecs_script_dep_name_char_t){
-                .value = FlecsScriptDepNameNonZero };
-        ecs_vec_append_t(NULL, pattern, flecs_script_dep_name_char_t)[0] =
-            (flecs_script_dep_name_char_t){
-                .value = FlecsScriptDepNameDigits };
-        return;
-    }
-
-    ecs_vec_append_t(NULL, pattern, flecs_script_dep_name_char_t)[0] =
-        (flecs_script_dep_name_char_t){
-            .value = flecs_expr_is_type_integer(expr->type)
-                ? FlecsScriptDepNameInteger : FlecsScriptDepNameAny,
-            .fill = formatted ? format->fill : 0
-        };
-}
-
 static bool flecs_script_dep_name_expr_positive(
     const flecs_script_dep_ctx_t *ctx,
     const ecs_expr_node_t *expr)
@@ -250,6 +215,40 @@ static bool flecs_script_dep_name_expr_positive(
     return ecs_vec_get_t(&ctx->vars, flecs_script_dep_var_t, sp)->positive;
 }
 
+static void flecs_script_dep_name_expr(
+    const flecs_script_dep_ctx_t *ctx,
+    ecs_vec_t *pattern,
+    const ecs_expr_node_t *expr,
+    const ecs_expr_format_t *format)
+{
+    bool formatted = format && format->is_present;
+    if (!formatted && expr->kind == EcsExprValue &&
+        expr->type == ecs_id(ecs_string_t))
+    {
+        flecs_script_dep_name_text(pattern,
+            *(char**)((const ecs_expr_value_node_t*)expr)->ptr);
+        return;
+    }
+
+    if (!formatted && flecs_script_dep_name_expr_positive(ctx, expr)) {
+        ecs_vec_append_t(NULL, pattern, flecs_script_dep_name_char_t)[0] =
+            (flecs_script_dep_name_char_t){
+                .value = FlecsScriptDepNameNonZero };
+        ecs_vec_append_t(NULL, pattern, flecs_script_dep_name_char_t)[0] =
+            (flecs_script_dep_name_char_t){
+                .value = FlecsScriptDepNameDigits };
+        return;
+    }
+
+    expr = flecs_script_dep_name_uncast(expr);
+    ecs_vec_append_t(NULL, pattern, flecs_script_dep_name_char_t)[0] =
+        (flecs_script_dep_name_char_t){
+            .value = flecs_expr_is_type_integer(expr->type)
+                ? FlecsScriptDepNameInteger : FlecsScriptDepNameAny,
+            .fill = formatted ? format->fill : 0
+        };
+}
+
 static bool flecs_script_dep_range_positive(
     const flecs_script_dep_ctx_t *ctx,
     const ecs_expr_node_t *from)
@@ -266,54 +265,21 @@ static bool flecs_script_dep_range_positive(
     return value >= 1 && value <= INT32_MAX;
 }
 
-static void flecs_script_dep_name_positive_init(
+static ecs_vec_t* flecs_script_dep_name_pattern(
     flecs_script_dep_ctx_t *ctx,
     const ecs_script_entity_t *entity)
 {
-    const ecs_expr_node_t *expr = entity->name_expr;
-    if (!expr) {
-        return;
+    ecs_vec_t *pattern = ecs_map_ensure_alloc_t(
+        &ctx->name_patterns, ecs_vec_t, (uint64_t)(uintptr_t)entity);
+    if (ecs_vec_count(pattern)) {
+        return pattern;
     }
 
-    uint64_t mask = 0;
-    if (expr->kind == EcsExprInterpolatedString) {
-        const ecs_expr_interpolated_string_t *str =
-            (const ecs_expr_interpolated_string_t*)expr;
-        const ecs_expr_fragment_t *fragments = ecs_vec_first(&str->fragments);
-        int32_t i, count = ecs_vec_count(&str->fragments);
-        for (i = 0; i < count && i < 64; i ++) {
-            if (fragments[i].expr && flecs_script_dep_name_expr_positive(
-                ctx, fragments[i].expr))
-            {
-                mask |= (uint64_t)1 << i;
-            }
-        }
-    } else if (flecs_script_dep_name_expr_positive(ctx, expr)) {
-        mask = 1;
-    }
-
-    if (mask) {
-        ecs_map_ensure(&ctx->positive_names,
-            (uint64_t)(uintptr_t)entity)[0] = mask;
-    }
-}
-
-static void flecs_script_dep_name_pattern(
-    const flecs_script_dep_ctx_t *ctx,
-    ecs_vec_t *pattern,
-    const ecs_script_entity_t *entity)
-{
-    ecs_vec_init_t(NULL, pattern, flecs_script_dep_name_char_t, 0);
+    ecs_vec_init_if_t(pattern, flecs_script_dep_name_char_t);
     const ecs_expr_node_t *expr = entity->name_expr;
     if (!expr) {
         flecs_script_dep_name_text(pattern, entity->name);
-        return;
-    }
-
-    ecs_map_val_t *val = ecs_map_get(
-        &ctx->positive_names, (uint64_t)(uintptr_t)entity);
-    uint64_t mask = val ? *val : 0;
-    if (expr->kind == EcsExprInterpolatedString) {
+    } else if (expr->kind == EcsExprInterpolatedString) {
         const ecs_expr_interpolated_string_t *str =
             (const ecs_expr_interpolated_string_t*)expr;
         const ecs_expr_fragment_t *fragments = ecs_vec_first(&str->fragments);
@@ -321,14 +287,15 @@ static void flecs_script_dep_name_pattern(
         for (i = 0; i < count; i ++) {
             flecs_script_dep_name_text(pattern, fragments[i].text);
             if (fragments[i].expr) {
-                flecs_script_dep_name_expr(pattern, fragments[i].expr,
-                    &fragments[i].format,
-                    i < 64 && (mask & ((uint64_t)1 << i)));
+                flecs_script_dep_name_expr(ctx, pattern, fragments[i].expr,
+                    &fragments[i].format);
             }
         }
     } else {
-        flecs_script_dep_name_expr(pattern, expr, NULL, mask & 1);
+        flecs_script_dep_name_expr(ctx, pattern, expr, NULL);
     }
+
+    return pattern;
 }
 
 static bool flecs_script_dep_name_is_star(
@@ -374,7 +341,7 @@ static bool flecs_script_dep_name_compatible(
 }
 
 static bool flecs_script_dep_names_may_match(
-    const flecs_script_dep_ctx_t *ctx,
+    flecs_script_dep_ctx_t *ctx,
     const ecs_script_entity_t *first,
     const ecs_script_entity_t *second)
 {
@@ -382,13 +349,29 @@ static bool flecs_script_dep_names_may_match(
         return false;
     }
 
-    ecs_vec_t first_pattern, second_pattern;
-    flecs_script_dep_name_pattern(ctx, &first_pattern, first);
-    flecs_script_dep_name_pattern(ctx, &second_pattern, second);
-    const flecs_script_dep_name_char_t *a = ecs_vec_first(&first_pattern);
-    const flecs_script_dep_name_char_t *b = ecs_vec_first(&second_pattern);
-    int32_t a_count = ecs_vec_count(&first_pattern);
-    int32_t b_count = ecs_vec_count(&second_pattern);
+    ecs_vec_t *first_pattern = flecs_script_dep_name_pattern(ctx, first);
+    ecs_vec_t *second_pattern = flecs_script_dep_name_pattern(ctx, second);
+    const flecs_script_dep_name_char_t *a = ecs_vec_first(first_pattern);
+    const flecs_script_dep_name_char_t *b = ecs_vec_first(second_pattern);
+    int32_t a_count = ecs_vec_count(first_pattern);
+    int32_t b_count = ecs_vec_count(second_pattern);
+    while (a_count && b_count && a[0].value > 0 && b[0].value > 0) {
+        if (a[0].value != b[0].value) {
+            return false;
+        }
+
+        a ++; a_count --;
+        b ++; b_count --;
+    }
+
+    while (a_count && b_count &&
+        a[a_count - 1].value > 0 && b[b_count - 1].value > 0)
+    {
+        if (a[-- a_count].value != b[-- b_count].value) {
+            return false;
+        }
+    }
+
     bool *matches = ecs_os_calloc_n(bool, b_count + 1);
 
     int32_t i, j;
@@ -422,13 +405,11 @@ static bool flecs_script_dep_names_may_match(
 
     bool result = matches[0];
     ecs_os_free(matches);
-    ecs_vec_fini_t(NULL, &first_pattern, flecs_script_dep_name_char_t);
-    ecs_vec_fini_t(NULL, &second_pattern, flecs_script_dep_name_char_t);
     return result;
 }
 
 static bool flecs_script_dep_entity_matches(
-    const flecs_script_dep_ctx_t *ctx,
+    flecs_script_dep_ctx_t *ctx,
     ecs_script_entity_t *first,
     ecs_script_entity_t *second,
     bool fuzzy)
@@ -463,7 +444,7 @@ static bool flecs_script_dep_entity_matches(
 
 static bool flecs_script_dep_same_entity(
     const flecs_script_component_owner_t *owner,
-    const flecs_script_dep_ctx_t *ctx)
+    flecs_script_dep_ctx_t *ctx)
 {
     if (owner->entity || ctx->entity) {
         return flecs_script_dep_entity_matches(
@@ -475,7 +456,7 @@ static bool flecs_script_dep_same_entity(
 
 static bool flecs_script_dep_component_already_owned(
     const flecs_script_component_owner_t *owner,
-    const flecs_script_dep_ctx_t *ctx)
+    flecs_script_dep_ctx_t *ctx)
 {
     ecs_script_entity_t *first_entity = owner->entity;
     ecs_script_entity_t *second_entity = ctx->entity;
@@ -506,8 +487,13 @@ static bool flecs_script_dep_owner_key(
 {
     uint64_t key = entity ? 14695981039346656037ull : (uint32_t)entity_symbol;
     while (entity) {
-        if (!entity->name || entity->name_expr) {
+        if (entity->name_expr) {
             return false;
+        }
+
+        if (!entity->name) {
+            key = (key ^ (uintptr_t)entity) * 1099511628211ull;
+            break;
         }
 
         const char *name = entity->name;
@@ -537,23 +523,31 @@ static void flecs_script_dep_owner_append(
     *last = index;
 }
 
-static int32_t flecs_script_dep_owner_next(
-    const flecs_script_component_owner_t *owners,
-    int32_t count,
+static flecs_script_component_owner_t* flecs_script_dep_owner_next(
+    flecs_script_dep_ctx_t *ctx,
+    const ecs_script_id_t *id,
     int32_t cur[2],
     bool scan_all)
 {
-    if (scan_all) {
-        return cur[0] < count ? cur[0] ++ : -1;
+    flecs_script_component_owner_t *owners = ecs_vec_first(
+        &ctx->component_owners);
+    int32_t count = ecs_vec_count(&ctx->component_owners);
+    while (cur[0] != -1 || cur[1] != -1) {
+        int32_t i = cur[0] == -1 || (cur[1] != -1 && cur[1] < cur[0]);
+        int32_t index = cur[i];
+        if (index == count) {
+            break;
+        }
+
+        cur[i] = scan_all ? index + 1 : owners[index].next;
+        if (flecs_script_dep_ids_may_match(owners[index].id, id) &&
+            flecs_script_dep_same_entity(&owners[index], ctx))
+        {
+            return &owners[index];
+        }
     }
 
-    int32_t i = cur[1] != -1 && (cur[0] == -1 || cur[1] < cur[0]);
-    int32_t result = cur[i];
-    if (result != -1) {
-        cur[i] = owners[result].next;
-    }
-
-    return result;
+    return NULL;
 }
 
 static bool flecs_script_dep_owner_iter_init(
@@ -817,24 +811,13 @@ static int flecs_script_dep_component_owner(
         return 0;
     }
 
-    flecs_script_component_owner_t *owners = ecs_vec_first(
-        &ctx->component_owners);
+    flecs_script_component_owner_t *owner;
     int32_t count = ecs_vec_count(&ctx->component_owners);
     uint64_t key = 0;
     int32_t cur[2];
     bool scan_all = flecs_script_dep_owner_iter_init(ctx, &key, cur);
 
-    int32_t i;
-    while ((i = flecs_script_dep_owner_next(
-        owners, count, cur, scan_all)) != -1)
-    {
-        flecs_script_component_owner_t *owner = &owners[i];
-        if (!flecs_script_dep_same_entity(owner, ctx) ||
-            !flecs_script_dep_ids_may_match(owner->id, id))
-        {
-            continue;
-        }
-
+    while ((owner = flecs_script_dep_owner_next(ctx, id, cur, scan_all))) {
         if (owner->scope == ctx->scope ||
             flecs_script_dep_component_already_owned(owner, ctx))
         {
@@ -857,7 +840,7 @@ static int flecs_script_dep_component_owner(
         return -1;
     }
 
-    flecs_script_component_owner_t *owner = ecs_vec_append_t(
+    owner = ecs_vec_append_t(
         NULL, &ctx->component_owners, flecs_script_component_owner_t);
     owner->entity = ctx->entity;
     owner->entity_symbol = ctx->entity_symbol;
@@ -867,7 +850,8 @@ static int flecs_script_dep_component_owner(
     owner->internal = flecs_script_dep_union(
         ctx, ctx->enclosing_internal, node->direct_internal);
     owner->next = -1;
-    owners = ecs_vec_first(&ctx->component_owners);
+    flecs_script_component_owner_t *owners = ecs_vec_first(
+        &ctx->component_owners);
     if (scan_all) {
         flecs_script_dep_owner_append(owners, &ctx->owner_fuzzy_first,
             &ctx->owner_fuzzy_last, count);
@@ -891,25 +875,15 @@ static void flecs_script_dep_component_partial(
         return;
     }
 
-    flecs_script_component_owner_t *owners = ecs_vec_first(
-        &ctx->component_owners);
-    int32_t count = ecs_vec_count(&ctx->component_owners);
+    flecs_script_component_owner_t *owner;
     uint64_t key = 0;
     int32_t cur[2];
     bool scan_all = flecs_script_dep_owner_iter_init(ctx, &key, cur);
 
-    int32_t i;
-    while ((i = flecs_script_dep_owner_next(
-        owners, count, cur, scan_all)) != -1)
-    {
-        flecs_script_component_owner_t *owner = &owners[i];
-        if (flecs_script_dep_same_entity(owner, ctx) &&
-            flecs_script_dep_ids_may_match(owner->id, id))
-        {
-            node->direct_input |= owner->input;
-            node->direct_internal = flecs_script_dep_union(
-                ctx, node->direct_internal, owner->internal);
-        }
+    while ((owner = flecs_script_dep_owner_next(ctx, id, cur, scan_all))) {
+        node->direct_input |= owner->input;
+        node->direct_internal = flecs_script_dep_union(
+            ctx, node->direct_internal, owner->internal);
     }
 }
 
@@ -1266,7 +1240,7 @@ static int flecs_script_dep_node_impl(
         if (node->kind == EcsAstComponent) {
             if (n->is_partial) {
                 flecs_script_dep_component_partial(ctx, node, &n->id);
-                n->component_slot = -1;
+                n->component_slot = ~ctx->slots.component_count;
                 break;
             }
 
@@ -1379,7 +1353,10 @@ static int flecs_script_dep_node_impl(
 
         flecs_script_dep_var_get(ctx, n->kind_sp,
             &node->direct_input, &node->direct_internal);
-        flecs_script_dep_name_positive_init(ctx, n);
+        if (n->name_expr) {
+            flecs_script_dep_name_pattern(ctx, n);
+        }
+
         int32_t entity_symbol = ctx->entity_symbol;
         ecs_script_entity_t *entity = ctx->entity;
         int32_t template_first = ctx->entity_template_first;
@@ -1742,7 +1719,7 @@ static int flecs_script_dep_analyze(
     ecs_vec_init_t(NULL, &ctx->component_owners,
         flecs_script_component_owner_t, 0);
     ecs_map_init(&ctx->owner_index, NULL);
-    ecs_map_init(&ctx->positive_names, NULL);
+    ecs_map_init(&ctx->name_patterns, NULL);
     ecs_vec_init_t(NULL, &ctx->entity_templates, ecs_entity_t, 0);
     ctx->entity_template_first = 0;
     ctx->owner_fuzzy_first = -1;
@@ -1766,7 +1743,12 @@ static int flecs_script_dep_analyze(
     ecs_vec_fini_t(NULL, &ctx->component_owners,
         flecs_script_component_owner_t);
     ecs_map_fini(&ctx->owner_index);
-    ecs_map_fini(&ctx->positive_names);
+    ecs_map_iter_t it = ecs_map_iter(&ctx->name_patterns);
+    while (ecs_map_next(&it)) {
+        ecs_vec_fini_t(NULL, ecs_map_ptr(&it), flecs_script_dep_name_char_t);
+        ecs_os_free(ecs_map_ptr(&it));
+    }
+    ecs_map_fini(&ctx->name_patterns);
     ecs_vec_fini_t(NULL, &ctx->entity_templates, ecs_entity_t);
     return result;
 }

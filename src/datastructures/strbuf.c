@@ -428,10 +428,9 @@ void ecs_strbuf_list_next(
     int32_t list_sp = ECS_MIN(b->list_sp, ECS_STRBUF_MAX_LIST_DEPTH - 1);
     if (b->list_stack[list_sp].count != 0) {
         const char *sep = b->list_stack[list_sp].separator;
-        if (sep && !sep[1]) {
-            ecs_strbuf_appendch(b, sep[0]);
-        } else {
-            ecs_strbuf_appendstr(b, sep);
+        ecs_assert(sep != NULL, ECS_INTERNAL_ERROR, NULL);
+        for (; sep[0]; sep ++) {
+            flecs_strbuf_appendch(b, sep[0]);
         }
     }
 

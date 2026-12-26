@@ -21,11 +21,13 @@ static bool flecs_observer_term_is_not(
 }
 
 static ecs_entity_t flecs_get_observer_event(
-    ecs_term_t *term,
+    const ecs_term_t *term,
     ecs_entity_t event)
 {
     /* If operator is Not, reverse the event */
-    if (term && flecs_observer_term_is_not(term)) {
+    if (term && (flecs_observer_term_is_not(term) ||
+        (term->oper == EcsOr && term->id == ecs_pair(EcsChildOf, 0))))
+    {
         if (event == EcsOnAdd || event == EcsOnSet) {
             event = EcsOnRemove;
         } else if (event == EcsOnRemove) {
@@ -197,7 +199,7 @@ static void flecs_observer_update_id(
     int32_t delta)
 {
     ecs_observer_impl_t *impl = flecs_observer_impl(o);
-    ecs_term_t *term = o->query ? &o->query->terms[0] : NULL;
+    const ecs_term_t *term = impl->term;
     ecs_entity_t trav = term ? term->trav : 0;
     bool up_notify = (impl->flags & EcsObserverIsUpNotify) != 0;
 
@@ -240,18 +242,13 @@ static void flecs_observer_update_registration(
     ecs_observer_t *o,
     int32_t delta)
 {
-    ecs_query_t *q = o->query;
-    if (q && !q->term_count) {
-        return;
-    }
-
-    ecs_term_t *term = q ? &q->terms[0] : NULL;
+    ecs_observer_impl_t *impl = flecs_observer_impl(o);
+    const ecs_term_t *term = impl->term;
     ecs_flags64_t flags = term ? ECS_TERM_REF_FLAGS(&term->src) : EcsSelf;
-    ecs_id_t id = flecs_observer_id(flecs_observer_impl(o)->register_id);
+    ecs_id_t id = flecs_observer_id(impl->register_id);
     if (flags & (EcsSelf|EcsUp)) {
         size_t offset;
-        if (flecs_observer_impl(o)->flags & EcsObserverIsUpNotify) {
-            ecs_assert(!(flags & EcsSelf), ECS_INTERNAL_ERROR, NULL);
+        if (impl->flags & EcsObserverIsUpNotify) {
             offset = offsetof(ecs_event_id_record_t, up_notify);
         } else if (flags & EcsSelf) {
             offset = flags & EcsUp ? offsetof(ecs_event_id_record_t, self_up)
@@ -263,7 +260,7 @@ static void flecs_observer_update_registration(
         flecs_observer_update_id(world, o, offset, id, delta);
     }
 
-    if (!term || !(q->flags & EcsQueryTableOnly)) {
+    if (!term || !(impl->flags & EcsObserverTableOnly)) {
         return;
     }
 
@@ -328,6 +325,22 @@ static bool flecs_observer_query_has_range(
     ecs_id_t event_id,
     ecs_iter_t *it)
 {
+    if (!it) {
+        ecs_iter_t tmp;
+        int result = flecs_query_trivial_has_range(
+            query, NULL, query->stage, range->table, 0, 0);
+        if (result < 0) {
+            result = flecs_observer_query_has_range(
+                query, range, term, event_id, &tmp);
+            if (result) {
+                tmp.flags |= EcsIterSkip; /* Prevent change detection on fini */
+                ecs_iter_fini(&tmp);
+            }
+        }
+
+        return result != 0;
+    }
+
 #ifdef FLECS_QUERY_PLANS
     bool first_var = flecs_term_ref_is_named_var(&term->first);
     bool second_var = flecs_term_ref_is_named_var(&term->second);
@@ -423,8 +436,9 @@ static void flecs_uni_observer_invoke(
         return;
     }
 
-    ecs_query_t *query = o->query;
-    if (query && trav && query->terms[0].trav != trav) {
+    ecs_observer_impl_t *impl = flecs_observer_impl(o);
+    const ecs_term_t *term = impl->term;
+    if (term && trav && term->trav != trav) {
         return;
     }
 
@@ -442,7 +456,7 @@ static void flecs_uni_observer_invoke(
 
     ecs_log_push_3();
 
-    ecs_observer_impl_t *impl = flecs_observer_impl(o);
+    ecs_query_t *query = o->query;
     it->system = o->entity;
     it->ctx = o->ctx;
     it->callback_ctx = o->callback_ctx;
@@ -458,27 +472,27 @@ static void flecs_uni_observer_invoke(
 
     it->query = query;
 
-    if (!query) {
+    if (!term) {
         /* Invoke trivial observer */
         it->event = event;
         flecs_observer_invoke(o, it);
     } else {
-        ecs_term_t *term = &query->terms[0];
         ecs_assert(trav == 0 || it->sources[0] != 0, ECS_INTERNAL_ERROR, NULL);
 
-        bool is_filter = term->inout == EcsInOutNone;
-        ECS_BIT_COND(it->flags, EcsIterNoData, is_filter);
-        it->ref_fields = query->fixed_fields | query->row_fields;
         ecs_termset_t row_fields = it->row_fields;
-        it->row_fields = query->row_fields;
+        if (query) {
+            bool is_filter = term->inout == EcsInOutNone;
+            ECS_BIT_COND(it->flags, EcsIterNoData, is_filter);
+            it->ref_fields = query->fixed_fields | query->row_fields;
+            it->row_fields = query->row_fields;
+        }
+
         it->event = flecs_get_observer_event(term, event);
 
-        bool match_this = query->flags & EcsQueryMatchThis;
-
-        if (match_this) {
+        bool match = ecs_term_match_this(term);
+        if (match) {
             /* Invoke observer for $this field */
             flecs_observer_invoke(o, it);
-            ecs_os_inc(&query->eval_count);
         } else {
             /* Not a $this field, translate the iterator data from a $this field to
              * a field with it->sources set. */
@@ -509,7 +523,7 @@ static void flecs_uni_observer_invoke(
                     }
 
                     flecs_observer_invoke(o, it);
-                    ecs_os_inc(&query->eval_count);
+                    match = true;
 
                     /* Restore source */
                     it->sources[0] = src;
@@ -527,6 +541,10 @@ static void flecs_uni_observer_invoke(
         }
 
         it->row_fields = row_fields;
+
+        if (match && query) {
+            ecs_os_inc(&query->eval_count);
+        }
     }
 
     flecs_stage_set_system(world->stages[0], old_system);
@@ -719,7 +737,7 @@ static void flecs_multi_observer_invoke_intern(
     if (is_not) {
         ecs_table_range_t range = { .table = table };
         match = flecs_observer_query_has_range(
-            o->query, &range, term, it->event_id, &user_it);
+            o->query, &range, term, it->event_id, NULL);
         bool row_match = is_monitor && (table->flags & EcsTableHasParent) &&
             (prev_table->flags & EcsTableHasParent);
         if (match || row_match) {
@@ -728,17 +746,13 @@ static void flecs_multi_observer_invoke_intern(
              * data from the table the entity is still stored in. This can fail
              * when other ids changed in the same move or a term is matched per
              * entity, in which case the observer isn't invoked for this event. */
-            if (match) {
-                user_it.flags |= EcsIterSkip;
-                ecs_iter_fini(&user_it);
-            } else {
-                for (int32_t i = 0; i < o->query->term_count; i ++) {
-                    ecs_term_t *t = &o->query->terms[i];
-                    if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
-                        goto done;
-                    }
+            for (int32_t i = 0; !match && i < o->query->term_count; i ++) {
+                ecs_term_t *t = &o->query->terms[i];
+                if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
+                    goto done;
                 }
             }
+
             ecs_table_range_t prev_range = {
                 .table = prev_table,
                 .offset = it->offset,
@@ -771,19 +785,13 @@ static void flecs_multi_observer_invoke_intern(
     if (match) {
         /* Monitor observers only invoke when the query matches for the first
          * time with an entity */
-        if (is_monitor && !no_other) {
-            ecs_iter_t table_it;
-            ecs_table_range_t prev_range = { .table = prev_table };
-            if (flecs_observer_query_has_range(
-                o->query, &prev_range, term, it->event_id, &table_it)) 
-            {
-                /* Prevent change detection on fini */
-                user_it.flags |= EcsIterSkip;
-                table_it.flags |= EcsIterSkip;
-                ecs_iter_fini(&table_it);
-                ecs_iter_fini(&user_it);
-                goto done;
-            }
+        ecs_table_range_t prev_range = { .table = prev_table };
+        if (is_monitor && !no_other && flecs_observer_query_has_range(
+            o->query, &prev_range, term, it->event_id, NULL))
+        {
+            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
+            ecs_iter_fini(&user_it);
+            goto done;
         }
 
         impl->last_event_id[0] = it->event_cur;
@@ -950,19 +958,69 @@ static void flecs_observer_yield_existing(
     flecs_commands_end(world, flecs_stage_from_readonly_world(world));
 }
 
-static int flecs_uni_observer_init(
+static void flecs_observer_poly_fini(void *ptr) {
+    flecs_observer_fini(ptr);
+}
+
+static ecs_observer_t* flecs_observer_new(
     ecs_world_t *world,
-    ecs_observer_t *o,
-    ecs_id_t component_id,
+    ecs_entity_t entity,
     const ecs_observer_desc_t *desc)
 {
+    ecs_observer_impl_t *impl = flecs_calloc_t(
+        &world->allocator, ecs_observer_impl_t);
+    ecs_assert(impl != NULL, ECS_INTERNAL_ERROR, NULL);
+    impl->id = ++ world->observable.last_observer_id;
+    impl->dtor = flecs_observer_poly_fini;
+    impl->flags = desc->flags_;
+    impl->term_index = desc->term_index_;
+
+    flecs_poly_init(impl, ecs_observer_t);
+    ecs_observer_t *o = &impl->pub;
+    o->run = desc->run;
+    o->callback = desc->callback;
+    o->ctx = desc->ctx;
+    o->callback_ctx = desc->callback_ctx;
+    o->run_ctx = desc->run_ctx;
+    o->ctx_free = desc->ctx_free;
+    o->callback_ctx_free = desc->callback_ctx_free;
+    o->run_ctx_free = desc->run_ctx_free;
+    o->observable = flecs_get_observable(world);
+    o->world = world;
+    o->entity = entity;
+    return o;
+}
+
+static bool flecs_observer_term_is_trivial(
+    const ecs_term_t *term,
+    ecs_id_t component_id)
+{
+    return !flecs_observer_term_is_not(term) && ecs_term_match_this(term) &&
+        ((term->src.id & EcsTraverseFlags) == EcsSelf) && !term->trav &&
+        ECS_PAIR_FIRST(component_id) != EcsChildOf;
+}
+
+static void flecs_uni_observer_init(
+    ecs_world_t *world,
+    ecs_observer_t *o,
+    const ecs_term_t *term,
+    ecs_id_t component_id)
+{
     ecs_observer_impl_t *impl = flecs_observer_impl(o);
-    impl->last_event_id = desc->last_event_id;
     if (!impl->last_event_id) {
         impl->last_event_id = &impl->last_event_id_storage;
     }
 
     impl->register_id = component_id;
+    if (term && (o->query ||
+        !flecs_observer_term_is_trivial(term, component_id)))
+    {
+        impl->term = term;
+    }
+
+    if (!o->query && !(impl->flags & EcsQueryDontKeepAlive)) {
+        flecs_component_lock(world, component_id);
+    }
 
     if (ecs_id_is_tag(world, component_id)) {
         /* If id is a tag, downgrade OnSet to OnAdd. */
@@ -987,34 +1045,68 @@ static int flecs_uni_observer_init(
     }
 
     flecs_observer_update_registration(world, o, 1);
-
-    return 0;
 }
 
-static int flecs_observer_add_child(
+void flecs_observer_add_child(
     ecs_world_t *world,
     ecs_observer_t *o,
-    const ecs_observer_desc_t *child_desc)
+    const ecs_observer_desc_t *desc,
+    const ecs_term_t *term,
+    ecs_id_t component_id)
 {
-    ecs_assert(child_desc->query.flags & EcsQueryNested, 
-        ECS_INTERNAL_ERROR, NULL);
+    ecs_observer_t *child = flecs_observer_new(world, o->entity, desc);
+    ecs_observer_impl_t *impl = flecs_observer_impl(child);
+    impl->last_event_id = desc->last_event_id;
 
-    ecs_observer_t *child_observer = flecs_observer_init(
-        world, 0, child_desc);
-    if (!child_observer) {
+    int32_t i;
+    for (i = 0; i < FLECS_EVENT_DESC_MAX && desc->events[i]; i ++) {
+        child->events[i] = desc->events[i];
+        child->event_count ++;
+    }
+
+    flecs_uni_observer_init(world, child, term, component_id);
+
+    ecs_vec_t *children = &flecs_observer_impl(o)->children;
+    ecs_vec_init_if_t(children, ecs_observer_t*);
+    ecs_vec_append_t(&world->allocator, children, ecs_observer_t*)[0] = child;
+}
+
+static bool flecs_observer_term_is_optional(
+    const ecs_observer_t *o,
+    const ecs_term_t *term)
+{
+    return term->oper == EcsOptional || (!o->query && term->oper == EcsNot);
+}
+
+static int flecs_observer_validate_term(
+    ecs_world_t *world,
+    const ecs_term_t *term,
+    ecs_id_t from_id)
+{
+    ecs_query_desc_t desc = { .terms[0] = *term, .flags = EcsQueryNested };
+    if (from_id) {
+        desc.terms[0].first.name = NULL;
+        desc.terms[0].first.id = from_id;
+        desc.terms[0].id = from_id;
+    }
+
+    if (from_id || term->oper == EcsOr) {
+        desc.terms[0].oper = EcsAnd;
+    }
+
+    ecs_query_t *query = ecs_query_init(world, &desc);
+    if (!query) {
         return -1;
     }
 
-    ecs_observer_impl_t *impl = flecs_observer_impl(o);
-    ecs_vec_append_t(&world->allocator, &impl->children, 
-        ecs_observer_t*)[0] = child_observer;
-    child_observer->entity = o->entity;
+    ecs_query_fini(query);
     return 0;
 }
 
 static int flecs_multi_observer_init(
     ecs_world_t *world,
     ecs_observer_t *o,
+    const ecs_query_t *query,
     const ecs_observer_desc_t *desc)
 {
     ecs_observer_impl_t *impl = flecs_observer_impl(o);
@@ -1026,19 +1118,13 @@ static int flecs_multi_observer_init(
     /* Mark observer as multi observer */
     impl->flags |= EcsObserverIsMulti;
 
-    /* Vector that stores a single-component observer for each query term */
-    ecs_vec_init_t(&world->allocator, &impl->children, ecs_observer_t*, 2);
-
     /* Create a child observer for each term in the query */
-    ecs_query_t *query = o->query;
     ecs_observer_desc_t child_desc = {
-        .query.flags = EcsQueryNested | (query->flags & (EcsQueryMatchPrefab|
-            EcsQueryMatchDisabled|EcsQueryTableOnly|EcsQueryDontKeepAlive)),
         .callback = flecs_multi_observer_builtin_run,
         .ctx = o,
         .last_event_id = impl->last_event_id,
-        .flags_ = desc->flags_ &
-            ~(EcsObserverYieldOnCreate|EcsObserverYieldOnDelete)
+        .flags_ = impl->flags & ~(EcsObserverIsMulti|EcsObserverIsMonitor|
+            EcsObserverYieldOnCreate|EcsObserverYieldOnDelete)
     };
     ecs_os_memcpy_n(child_desc.events, o->events, ecs_entity_t, o->event_count);
 
@@ -1047,7 +1133,7 @@ static int flecs_multi_observer_init(
     bool not_only = optional_only && desc->events[0] == EcsMonitor;
     bool has_not = false;
     for (i = 0; i < term_count; i ++) {
-        if (query->terms[i].oper != EcsOptional) {
+        if (!flecs_observer_term_is_optional(o, &query->terms[i])) {
             if (ecs_term_match_this(&query->terms[i])) {
                 optional_only = false;
                 if (!flecs_observer_term_is_not(&query->terms[i])) {
@@ -1056,7 +1142,7 @@ static int flecs_multi_observer_init(
             }
         }
 
-        if (flecs_observer_term_is_not(&query->terms[i]) && 
+        if (o->query && flecs_observer_term_is_not(&query->terms[i]) &&
             !flecs_term_is_builtin_pred(&query->terms[i]) &&
             (query->terms[i].inout != EcsInOutFilter)) 
         {
@@ -1082,9 +1168,8 @@ static int flecs_multi_observer_init(
             continue;
         }
 
-        ecs_term_t *term = &child_desc.query.terms[0];
+        const ecs_term_t *term = &query->terms[i];
         child_desc.term_index_ = flecs_ito(int8_t, i);
-        *term = query->terms[i];
 
         /* Don't create observers for non-$this terms */
         if (!ecs_term_match_this(term) && term->src.id & EcsIsVariable) {
@@ -1097,6 +1182,9 @@ static int flecs_multi_observer_init(
 
         int16_t oper = term->oper;
         ecs_id_t id = term->id;
+        if (!o->query) {
+            id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+        }
 
         if (only_table_events) {
             /* For table event observers, only observe a single $this|self 
@@ -1125,9 +1213,6 @@ static int flecs_multi_observer_init(
             int32_t ti, ti_count = type->count;
             ecs_id_t *ti_ids = type->array;
 
-            /* Correct operator will be applied when an event occurs, and
-             * the observer is evaluated on the observer source */
-            term->oper = EcsAnd;
             for (ti = 0; ti < ti_count; ti ++) {
                 ecs_id_t ti_id = ti_ids[ti];
                 ecs_component_record_t *cr = flecs_components_get(world, ti_id);
@@ -1135,43 +1220,38 @@ static int flecs_multi_observer_init(
                     continue;
                 }
 
-                term->first.name = NULL;
-                term->first.id = ti_ids[ti];
-                term->id = ti_ids[ti];
-
-                if (flecs_observer_add_child(world, o, &child_desc)) {
-                    goto error;
+                if (flecs_observer_validate_term(world, term, ti_id)) {
+                    return -1;
                 }
+
+                flecs_observer_add_child(world, o, &child_desc, term, ti_id);
             }
 
             continue;
         }
 
-        /* Single component observers never use OR */
-        if (oper == EcsOr) {
-            term->oper = EcsAnd;
-        }
-
         /* If observer only contains optional terms, match everything */
         if (optional_only) {
-            term->id = EcsAny;
-            term->first.id = EcsAny;
-            term->src.id = EcsThis | EcsIsVariable | EcsSelf;
-            term->second.id = 0;
-        } else if (term->oper == EcsOptional) {
+            flecs_observer_add_child(world, o, &child_desc, NULL, EcsAny);
+            break;
+        }
+
+        if (flecs_observer_term_is_optional(o, term)) {
             if (only_table_events || desc->events[0] == EcsMonitor) {
                 /* For table events & monitors optional terms aren't necessary */
                 continue;
             }
         }
 
-        if (flecs_observer_add_child(world, o, &child_desc)) {
-            goto error;
+        if (o->query && ((query->flags & EcsQueryHasScopes) ||
+            flecs_term_ref_is_named_var(&term->first) ||
+            flecs_term_ref_is_named_var(&term->second)) &&
+            flecs_observer_validate_term(world, term, 0))
+        {
+            return -1;
         }
 
-        if (optional_only) {
-            break;
-        }
+        flecs_observer_add_child(world, o, &child_desc, term, id);
     }
 
     if (not_only && !optional_only) {
@@ -1183,18 +1263,9 @@ static int flecs_multi_observer_init(
             }
         }
 
-        ecs_term_t *term = &child_desc.query.terms[0];
         child_desc.term_index_ = flecs_ito(int8_t, pivot);
         child_desc.callback = flecs_multi_observer_any_run;
-        ecs_os_zeromem(term);
-        term->id = EcsAny;
-        term->first.id = EcsAny;
-        term->src.id = EcsThis | EcsIsVariable | EcsSelf;
-        term->inout = EcsInOutNone;
-
-        if (flecs_observer_add_child(world, o, &child_desc)) {
-            goto error;
-        }
+        flecs_observer_add_child(world, o, &child_desc, NULL, EcsAny);
     }
 
     /* If observer has Not terms, we need to create a query that replaces Not
@@ -1229,13 +1300,7 @@ static int flecs_multi_observer_init(
             ecs_query_init(world, &not_desc);
     }
 
-    return 0; 
-error:
-    return -1;
-}
-
-static void flecs_observer_poly_fini(void *ptr) {
-    flecs_observer_fini(ptr);
+    return 0;
 }
 
 static bool flecs_observer_init_trivial(
@@ -1303,15 +1368,14 @@ static bool flecs_observer_init_trivial(
     if (prefab) {
         *flags |= EcsQueryMatchPrefab;
     }
-    if (!(desc->flags & EcsQueryDontKeepAlive)) {
-        flecs_component_lock(world, term->id);
-    }
+
     return true;
 }
 
 ecs_observer_t* flecs_observer_init(
     ecs_world_t *world,
     ecs_entity_t entity,
+    const ecs_query_t *query,
     const ecs_observer_desc_t *desc)
 {
     ecs_assert(flecs_poly_is(world, ecs_world_t),
@@ -1320,16 +1384,6 @@ ecs_observer_t* flecs_observer_init(
         ECS_INVALID_OPERATION,
             "cannot create observer: must at least specify callback or run");
 
-    ecs_observer_impl_t *impl = flecs_calloc_t(
-        &world->allocator, ecs_observer_impl_t);
-    ecs_assert(impl != NULL, ECS_INTERNAL_ERROR, NULL);
-    impl->id = ++ world->observable.last_observer_id;
-
-    flecs_poly_init(impl, ecs_observer_t);
-    ecs_observer_t *o = &impl->pub;
-    o->world = world;
-    impl->dtor = flecs_observer_poly_fini;
-
     ecs_term_t trivial_term = desc->query.terms[0];
     bool match_any = (!desc->query.expr || !desc->query.expr[0]) &&
         !ecs_term_is_initialized(&trivial_term);
@@ -1337,12 +1391,13 @@ ecs_observer_t* flecs_observer_init(
         trivial_term.id = EcsAny;
     }
 
-    ecs_term_t *terms = &trivial_term;
+    const ecs_term_t *terms = &trivial_term;
     int32_t term_count = 1;
     ecs_flags32_t query_flags = 0;
-    bool trivial = desc->events[0] != EcsMonitor &&
-        flecs_observer_init_trivial(world, &desc->query, &trivial_term, &query_flags);
-    if (!trivial) {
+    ecs_query_t *own_query = NULL;
+    if (!query && (desc->events[0] == EcsMonitor || !flecs_observer_init_trivial(
+        world, &desc->query, &trivial_term, &query_flags)))
+    {
         /* Make writable copy of query desc so that we can set name. This will
          * make debugging easier, as any error messages related to creating the
          * query will have the name of the observer. */
@@ -1354,12 +1409,13 @@ ecs_observer_t* flecs_observer_init(
             query_desc.terms[0].id = EcsAny;
         }
 
-        ecs_query_t *query = o->query = ecs_query_init(world, &query_desc);
+        query = own_query = ecs_query_init(world, &query_desc);
         if (!query) {
-            flecs_observer_fini(o);
             return NULL;
         }
+    }
 
+    if (query) {
         terms = query->terms;
         term_count = query->term_count;
         query_flags = query->flags;
@@ -1372,7 +1428,7 @@ ecs_observer_t* flecs_observer_init(
 #ifdef FLECS_QUERY_PLANS
     int var_count = 0;
     for (i = 0; i < term_count; i ++) {
-        ecs_term_t *term = &terms[i];
+        const ecs_term_t *term = &terms[i];
         if (!ecs_term_match_this(term)) {
             if (term->src.id & EcsIsVariable) {
                 /* Term has a non-$this variable source */
@@ -1386,20 +1442,13 @@ ecs_observer_t* flecs_observer_init(
     (void)var_count;
 #endif
 
-    o->run = desc->run;
-    o->callback = desc->callback;
-    o->ctx = desc->ctx;
-    o->callback_ctx = desc->callback_ctx;
-    o->run_ctx = desc->run_ctx;
-    o->ctx_free = desc->ctx_free;
-    o->callback_ctx_free = desc->callback_ctx_free;
-    o->run_ctx_free = desc->run_ctx_free;
-    o->observable = flecs_get_observable(world);
-    o->entity = entity;
-    impl->term_index = desc->term_index_;
-    impl->flags |= desc->flags_ | 
-        (query_flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled|
-            EcsQueryDontKeepAlive));
+    ecs_observer_t *o = flecs_observer_new(world, entity, desc);
+    ecs_observer_impl_t *impl = flecs_observer_impl(o);
+    o->query = own_query;
+    impl->flags |= query_flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled|
+        EcsQueryDontKeepAlive);
+    ECS_BIT_COND(impl->flags, EcsObserverTableOnly,
+        query_flags & EcsQueryTableOnly);
 
     ecs_check(!(desc->yield_existing && 
         (desc->flags_ & (EcsObserverYieldOnCreate|EcsObserverYieldOnDelete))), 
@@ -1445,37 +1494,34 @@ ecs_observer_t* flecs_observer_init(
     ecs_check(o->event_count != 0, ECS_INVALID_PARAMETER,
         "observer must have at least one event");
 
-    bool multi = false;
-
-    if (term_count == 1 && !desc->last_event_id) {
-        ecs_term_t *term = &terms[0];
+    bool multi = term_count != 1 || (impl->flags & EcsObserverIsMonitor);
+    if (!multi) {
         /* If the query has a single term but it is a *From operator, we
          * need to create a multi observer */
-        multi |= (term->oper == EcsAndFrom) || (term->oper == EcsOrFrom);
+        multi |= (terms->oper == EcsAndFrom) || (terms->oper == EcsOrFrom);
         
         /* An observer with only optional terms is a special case that is
          * only handled by multi observers */
-        multi |= term->oper == EcsOptional;
-    }
+        multi |= flecs_observer_term_is_optional(o, terms);
 
-    if (term_count == 1 && !(desc->query.flags & EcsQueryNested)) {
-        ecs_term_t *term = &terms[0];
-        multi |= flecs_term_ref_is_named_var(&term->first) ||
-            flecs_term_ref_is_named_var(&term->second);
-    }
-
-    bool is_monitor = impl->flags & EcsObserverIsMonitor;
-    if (term_count == 1 && !is_monitor && !multi) {
-        ecs_term_t *term = &terms[0];
-        term->field_index = flecs_ito(int8_t, desc->term_index_);
-        if (flecs_uni_observer_init(world, o, term->id, desc)) {
-            goto error;
+        if (!(query_flags & EcsQueryNested)) {
+            multi |= flecs_term_ref_is_named_var(&terms->first) ||
+                flecs_term_ref_is_named_var(&terms->second);
         }
-    } else {
-        if (flecs_multi_observer_init(world, o, desc)) {
+    }
+
+    if (multi) {
+        if (flecs_multi_observer_init(world, o, query, desc)) {
             flecs_observer_fini(o);
             goto error;
         }
+    } else {
+        ecs_id_t id = terms->id;
+        if (query != own_query) {
+            id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+        }
+
+        flecs_uni_observer_init(world, o, terms, id);
     }
 
     if (impl->flags & EcsObserverYieldOnCreate) {
@@ -1507,7 +1553,7 @@ ecs_entity_t ecs_observer_init(
     }
 
     if (!entity) {
-        ecs_observer_t *o = flecs_observer_init(world, entity, desc);
+        ecs_observer_t *o = flecs_observer_init(world, entity, NULL, desc);
         if (!o) {
             goto error;
         }
@@ -1522,7 +1568,7 @@ ecs_entity_t ecs_observer_init(
                     flecs_errstr(ecs_get_path(world, entity)));
         (void)poly;
 
-        ecs_observer_t *o = flecs_observer_init(world, entity, desc);
+        ecs_observer_t *o = flecs_observer_init(world, entity, NULL, desc);
         if (!o) {
             goto error;
         }
@@ -1624,14 +1670,13 @@ void flecs_observer_fini(
         flecs_observer_yield_existing(world, o, true);
     }
 
+    ecs_observer_t **children = ecs_vec_first(&impl->children);
+    int32_t i, children_count = ecs_vec_count(&impl->children);
+    for (i = 0; i < children_count; i ++) {
+        flecs_observer_fini(children[i]);
+    }
+
     if (impl->flags & EcsObserverIsMulti) {
-        ecs_observer_t **children = ecs_vec_first(&impl->children);
-        int32_t i, children_count = ecs_vec_count(&impl->children);
-
-        for (i = 0; i < children_count; i ++) {
-            flecs_observer_fini(children[i]);
-        }
-
         ecs_os_free(impl->last_event_id);
     } else {
         flecs_observer_update_registration(world, o, -1);
