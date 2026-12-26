@@ -10942,3 +10942,50 @@ void Operators_or_owned_after_skipped_inherited(void) {
 
     ecs_fini(world);
 }
+
+void Operators_this_written_or_owned_after_inherited(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Foo);
+
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_insert(world, ecs_value(Position, {1, 2}));
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add_pair(world, e1, EcsIsA, base);
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_set(world, e2, Velocity, {10, 20});
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, Position || Velocity",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t e1_count = 0, e2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_int(1, it.count);
+        if (it.entities[0] == e1) {
+            test_uint(ecs_id(Position), ecs_field_id(&it, 1));
+            test_uint(base, ecs_field_src(&it, 1));
+            e1_count ++;
+        } else {
+            test_uint(e2, it.entities[0]);
+            test_uint(ecs_id(Velocity), ecs_field_id(&it, 1));
+            test_uint(0, ecs_field_src(&it, 1));
+            e2_count ++;
+        }
+    }
+
+    test_int(1, e1_count);
+    test_int(1, e2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

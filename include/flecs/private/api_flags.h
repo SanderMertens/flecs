@@ -188,6 +188,7 @@ extern "C" {
 #define EcsQueryHasCacheable          (1u << 24u) /* Query has cacheable terms. */
 #define EcsQueryIsCacheable           (1u << 25u) /* All terms of the query are cacheable. */
 #define EcsQueryHasTableThisVar       (1u << 26u) /* Does the query have $this table var. */
+#define EcsQueryMatchSingleChildren   (1u << 27u)
 #define EcsQueryTrivialCache          (1u << 28u) /* Trivial cache (no wildcards, traversal, order_by, group_by, change detection). */
 #define EcsQueryNested                (1u << 29u) /* Query created by a query (for observer, cache). */
 #define EcsQueryCacheWithFilter       (1u << 30u)

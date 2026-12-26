@@ -213,39 +213,48 @@ static bool flecs_query_sparse_with_id(
     return flecs_query_sparse_next_entity(op, ctx, op_ctx, not, ptr_out);
 }
 
-static bool flecs_query_sparse_with_exclusive(
+static bool flecs_query_sparse_with_targets(
     const ecs_query_op_t *op,
     bool redo,
     const ecs_query_run_ctx_t *ctx,
-    bool not,
     ecs_id_t id)
 {
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
-
-    if (!redo) {
-        if (!flecs_query_sparse_init_sparse(op_ctx, op_ctx->cr)) {
+    ecs_component_record_t *cr = op_ctx->cr;
+    void *tgt_ptr = &op_ctx->tgt;
+    if (op_ctx->range.count == 1 && ecs_id_is_wildcard(cr->id)) {
+        int32_t i = redo ? op_ctx->cur : 0;
+        if (!redo) {
+            op_ctx->sparse = cr->sparse;
+            op_ctx->tgt = UINT64_MAX;
+        } else if (!flecs_query_sparse_init_range(op, ctx, op_ctx)) {
             return false;
         }
-    }
 
-    ecs_id_t actual_id = op_ctx->cr->id;
-    void *tgt_ptr = NULL;
-    if (flecs_query_sparse_with_id(op, redo, ctx, not, op_ctx->cr, &tgt_ptr)) {
-        if (!not) {
-            ecs_entity_t tgt = *(ecs_entity_t*)tgt_ptr;
-            actual_id = ctx->it->ids[op->field_index] = 
-                ecs_pair(ECS_PAIR_FIRST(actual_id), tgt);
+        int32_t row = op_ctx->range.offset;
+        ecs_type_t tgts = flecs_component_get_targets(
+            cr, ecs_table_entities(op_ctx->range.table)[row]);
+        if (i >= tgts.count || tgts.array[i] != op_ctx->tgt) {
+            i = flecs_type_lower_bound(tgts.array, tgts.count, op_ctx->tgt);
         }
 
-        if (not || (op->match_flags & EcsTermMatchAny)) {
-            ctx->it->ids[op->field_index] = id;
+        if (!i) {
+            return false;
         }
 
-        flecs_query_set_vars(op, actual_id, ctx);
-        return true;
+        op_ctx->cur = i - 1;
+        op_ctx->tgt = tgts.array[i - 1];
+        flecs_query_src_set_single(op, row, ctx);
+    } else if (!flecs_query_sparse_with_id(op, redo, ctx, false, cr, &tgt_ptr)) {
+        return false;
     }
 
-    return false;
+    ecs_id_t actual_id = ecs_pair(
+        ECS_PAIR_FIRST(cr->id), *(ecs_entity_t*)tgt_ptr);
+    ctx->it->ids[op->field_index] =
+        op->match_flags & EcsTermMatchAny ? id : actual_id;
+    flecs_query_set_vars(op, actual_id, ctx);
+    return true;
 }
 
 static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
@@ -261,33 +270,25 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
     if (!redo) {
         ecs_component_record_t *cr = flecs_components_get(ctx->world, id);
-        if (cr && (all || select || (!not &&
-            ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
-                (EcsIdExclusive|EcsIdDontFragment)))))
+        if (cr && (select || !cr->sparse ||
+            !flecs_query_sparse_init_range(op, ctx, op_ctx) ||
+            (!(cr->flags & EcsIdExclusive) && op_ctx->range.count != 1)))
         {
             cr = flecs_dont_fragment_match_first(ctx->world, cr, id);
         }
 
         op_ctx->cr = cr;
-        if (!cr) {
-            return !all && not;
-        }
     }
 
-    if (!select && !all && op_ctx->cr &&
-        ((op_ctx->cr->flags & (EcsIdExclusive|EcsIdDontFragment)) ==
-            (EcsIdExclusive|EcsIdDontFragment)))
+    if (!select && (ECS_PAIR_FIRST(id) != EcsWildcard) && op_ctx->cr &&
+        ((op_ctx->cr->flags & EcsIdExclusive) || op_ctx->cr->id == id))
     {
-        return flecs_query_sparse_with_exclusive(op, redo, ctx, not, id);
+        return flecs_query_sparse_with_targets(op, redo, ctx, id);
     }
 
     while (op_ctx->cr) {
         ecs_id_t actual_id = op_ctx->cr->id;
         if (!redo && !flecs_query_sparse_init_sparse(op_ctx, op_ctx->cr)) {
-            if (!all && not) {
-                return true;
-            }
-
             op_ctx->cr = flecs_dont_fragment_match_next(op_ctx->cr, id);
             continue;
         }
@@ -308,8 +309,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
             return true;
         }
 
-        op_ctx->cr = !all && not ? NULL
-            : flecs_dont_fragment_match_next(op_ctx->cr, id);
+        op_ctx->cr = flecs_dont_fragment_match_next(op_ctx->cr, id);
         redo = false;
     }
     return false;
@@ -341,13 +341,14 @@ bool flecs_query_sparse_with(
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
     ecs_id_t id = redo ? op_ctx->id
         : (op_ctx->id = flecs_query_op_get_id(op, ctx));
-    if (ecs_id_is_wildcard(id)) {
+    bool wildcard = ecs_id_is_wildcard(id);
+    if (wildcard && (!not || id == ecs_pair(EcsWildcard, EcsWildcard))) {
         return flecs_query_sparse_wildcard(op, redo, ctx, id, false, not, 0);
     }
 
     bool result = flecs_query_sparse_with_id(op, redo, ctx, not,
         redo ? NULL : flecs_components_get(ctx->world, id), NULL);
-    if (result && !not && op->field_index != -1) {
+    if (result && (!not || wildcard) && op->field_index != -1) {
         ctx->it->ids[op->field_index] = id;
     }
 
@@ -450,7 +451,6 @@ next_entity: {
                 op, ctx, op_ctx, true, NULL);
             if (!result) {
                 op_ctx->cur = op_ctx->prev_cur;
-                op_ctx->range = op_ctx->prev_range;
                 goto next_table;
             }
 
@@ -464,8 +464,8 @@ next_table: {
                 return false;
             }
 
+            up_redo = true;
             op_ctx->prev_cur = op_ctx->cur;
-            op_ctx->prev_range = op_ctx->range;
 
             flecs_query_sparse_init_range(op, ctx, op_ctx);
 

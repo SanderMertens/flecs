@@ -184,16 +184,6 @@ ecs_entity_t flecs_run_system(
 }
 
 
-void flecs_system_reset_time_spent(
-    const ecs_world_t *world,
-    ecs_system_t *system_data)
-{
-    int32_t count = world->stage_count;
-    ecs_vec_set_count_t(NULL, &system_data->time_spent, ecs_ftime_t, count);
-    ecs_os_memset_n(ecs_vec_first(&system_data->time_spent), 0, 
-        ecs_ftime_t, count);
-}
-
 /* -- Public API -- */
 
 ecs_entity_t ecs_run_worker(
@@ -373,7 +363,8 @@ ecs_entity_t ecs_system_init(
     system->name = ecs_get_path(world, entity);
 
     ecs_vec_init_t(NULL, &system->time_spent, ecs_ftime_t, 0);
-    flecs_system_reset_time_spent(world, system);
+    ecs_vec_set_min_count_zeromem_t(
+        NULL, &system->time_spent, ecs_ftime_t, world->stage_count);
 
     if (flecs_system_init_timer(world, entity, desc)) {
         ecs_delete(world, entity);

@@ -284,25 +284,13 @@ bool flecs_json_serialize_get_value_ctx(
         return false;
     }
 
-    if (ctx->id != id) {
-        ecs_os_free(ctx->id_label);
-        *ctx = (ecs_json_value_ser_ctx_t){ .id = id };
-
-        ecs_entity_t type = ecs_get_typeid(world, id);
-        if (!type) {
-            return false;
-        }
-
-        ctx->type = type;
-        ctx->ser = ecs_get(world, type, EcsTypeSerializer);
-        if (!ctx->ser) {
-            return false;
-        }
-
-        return true;
-    } else {
-        return ctx->ser != NULL;
+    if (ctx->label.id != id) {
+        const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+        *ctx = (ecs_json_value_ser_ctx_t){ .label.id = id, .ti = ti, .ser =
+            ti ? ecs_get(world, ti->component, EcsTypeSerializer) : NULL };
     }
+
+    return ctx->ser != NULL;
 }
 
 bool flecs_json_serialize_iter_this(
@@ -342,17 +330,14 @@ bool flecs_json_serialize_iter_this(
     parent = this_data->parent ? this_data->parent : parent;
     if (parent) {
         flecs_json_next(buf);
-        if (parent == ser_ctx->parent &&
-            buf->size - buf->length > ser_ctx->parent_len)
-        {
-            ecs_strbuf_appendstrn(buf, &buf->content[ser_ctx->parent_start],
-                ser_ctx->parent_len);
+        ecs_json_label_t *label = &ser_ctx->parent;
+        if (parent == label->id) {
+            flecs_strbuf_append_copy(buf, label->start, label->len);
         } else {
-            ser_ctx->parent = parent;
-            ser_ctx->parent_start = buf->length;
+            int32_t start = buf->length;
             ecs_strbuf_appendlit(buf, "\"parent\":");
             flecs_json_path(buf, world, parent);
-            ser_ctx->parent_len = buf->length - ser_ctx->parent_start;
+            *label = (ecs_json_label_t){ parent, start, buf->length - start };
         }
     }
 

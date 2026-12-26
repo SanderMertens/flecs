@@ -218,19 +218,13 @@ void flecs_sparse_clear(
 {
     ecs_assert(sparse != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    int32_t i, count = ecs_vec_count(&sparse->pages);
-    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages, ecs_sparse_page_t);
-    for (i = 0; i < count; i ++) {
-        int32_t *indices = pages[i].sparse;
-        if (indices) {
-            ecs_os_memset_n(indices, 0, int32_t, FLECS_SPARSE_PAGE_SIZE);
-        }
+    ecs_size_t size = sparse->size;
+    int32_t i, count = flecs_sparse_count(sparse);
+    for (i = 0; size && i < count; i ++) {
+        ecs_os_memset(flecs_sparse_get_dense(sparse, size, i), 0, size);
     }
 
-    ecs_vec_set_count_t(sparse->allocator, &sparse->dense, uint64_t, 1);
-
     sparse->count = 1;
-    sparse->max_id = 0;
 }
 
 void flecs_sparse_fini(
@@ -517,19 +511,16 @@ void flecs_sparse_shrink(
 {
     int32_t i, e, max_page_index = -1, count = ecs_vec_count(&sparse->dense);
     uint64_t *dense_array = ecs_vec_first_t(&sparse->dense, uint64_t);
+    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages,
+        ecs_sparse_page_t);
 
     /* Unpair not alive ids from the dense elements that are removed below */
     for (i = sparse->count; i < count; i ++) {
-        ecs_sparse_page_t *page = flecs_sparse_get_page(
-            sparse, FLECS_SPARSE_PAGE(dense_array[i]));
-        if (page && page->sparse) {
-            page->sparse[FLECS_SPARSE_OFFSET(dense_array[i])] = 0;
-        }
+        uint64_t id = dense_array[i];
+        pages[FLECS_SPARSE_PAGE(id)].sparse[FLECS_SPARSE_OFFSET(id)] = 0;
     }
 
     count = ecs_vec_count(&sparse->pages);
-    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages,
-        ecs_sparse_page_t);
     for (i = 0; i < count; i ++) {
         ecs_sparse_page_t *page = &pages[i];
         if (!page->sparse) {
@@ -537,18 +528,9 @@ void flecs_sparse_shrink(
             continue;
         }
 
-        bool has_alive = false;
-        for (e = 0; e < FLECS_SPARSE_PAGE_SIZE; e ++) {
-            uint64_t id = 
-                flecs_ito(uint64_t, (i * FLECS_SPARSE_PAGE_SIZE) + e);
+        for (e = 0; e < FLECS_SPARSE_PAGE_SIZE && !page->sparse[e]; e ++) { }
 
-            if (flecs_sparse_is_alive(sparse, id)) {
-                has_alive = true;
-                break;
-            }
-        }
-
-        if (!has_alive) {
+        if (e == FLECS_SPARSE_PAGE_SIZE) {
             flecs_sparse_page_free(sparse, page);
         } else {
             max_page_index = i;

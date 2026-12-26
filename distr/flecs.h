@@ -850,6 +850,7 @@ extern "C" {
 #define EcsQueryHasCacheable          (1u << 24u) /* Query has cacheable terms. */
 #define EcsQueryIsCacheable           (1u << 25u) /* All terms of the query are cacheable. */
 #define EcsQueryHasTableThisVar       (1u << 26u) /* Does the query have $this table var. */
+#define EcsQueryMatchSingleChildren   (1u << 27u)
 #define EcsQueryTrivialCache          (1u << 28u) /* Trivial cache (no wildcards, traversal, order_by, group_by, change detection). */
 #define EcsQueryNested                (1u << 29u) /* Query created by a query (for observer, cache). */
 #define EcsQueryCacheWithFilter       (1u << 30u)
@@ -5918,6 +5919,12 @@ const ecs_type_info_t* flecs_component_get_type_info(
 FLECS_API
 ecs_sparse_t* flecs_component_get_sparse(
     const ecs_component_record_t *cr);
+
+FLECS_API
+const ecs_sparse_t* flecs_field_sparse(
+    const ecs_iter_t *it,
+    size_t size,
+    int8_t index);
 
 FLECS_API
 ecs_type_t flecs_component_get_targets(
@@ -32345,71 +32352,53 @@ struct component_binding_ctx {
 // Utility to convert a template argument pack to an array of term pointers.
 struct field_ptr {
     void *ptr = nullptr;
+    const ecs_sparse_t *sparse = nullptr;
+    const ecs_entity_t *entities = nullptr;
     int32_t stride = 0;
-    int8_t index = 0;
     bool is_ref = false;
-    bool is_row = false;
 };
 
 template <typename ... Components>
 struct field_ptrs {
     using array = flecs::array<_::field_ptr, sizeof...(Components)>;
 
-    void populate(const ecs_iter_t *iter) {
-        populate_impl(iter, std::index_sequence_for<Components...>{});
-    }
-
-    void populate_self(const ecs_iter_t *iter) {
-        populate_self_impl(iter, std::index_sequence_for<Components...>{});
+    template <bool Ref, size_t... Is>
+    FLECS_ALWAYS_INLINE void populate(
+        const ecs_iter_t *iter, std::index_sequence<Is...>)
+    {
+        (void)iter;
+        (populate_field<Components, Ref>(iter, Is), ...);
     }
 
     array fields_;
 
 private:
-    template <typename T>
+    template <typename T, bool Ref>
     void populate_field(const ecs_iter_t *iter, size_t index) {
-        using A = remove_pointer_t<actual_type_t<T>>;
-        if constexpr (!is_empty_v<A>) {
-            if (iter->row_fields & (1llu << index)) {
-                /* Need to fetch the value with ecs_field_at() */
-                fields_[index].is_row = true;
-                fields_[index].is_ref = true;
-                fields_[index].index = static_cast<int8_t>(index);
-            } else {
-                /* Use base field, as the matched (derived) component can be
-                 * larger than A when matched through component inheritance. */
-                fields_[index].ptr = ecs_base_field_w_size(iter, sizeof(A), 
-                    static_cast<int8_t>(index));
-                fields_[index].is_ref = iter->sources[index] != 0;
-            }
-
-            fields_[index].stride = static_cast<int32_t>(
-                ecs_field_stride(iter, static_cast<int8_t>(index)));
-        }
-    }
-
-    template <typename T>
-    void populate_self_field(const ecs_iter_t *iter, size_t index) {
         (void)iter; (void)index;
 
         using A = remove_pointer_t<actual_type_t<T>>;
         if constexpr (!is_empty_v<A>) {
-            fields_[index].ptr = ecs_field_w_size(iter, sizeof(A), 
-                static_cast<int8_t>(index));
-            fields_[index].is_ref = false;
+            field_ptr& field = fields_[index];
+            int8_t i = static_cast<int8_t>(index);
+            if constexpr (!Ref) {
+                field.ptr = ecs_field_w_size(iter, sizeof(A), i);
+            } else {
+                field.is_ref = iter->sources[index] != 0;
+                if (iter->row_fields & (1llu << index)) {
+                    /* Values are looked up in the sparse set for each row */
+                    field.sparse = flecs_field_sparse(iter, sizeof(A), i);
+                    field.entities = field.is_ref
+                        ? &iter->sources[index] : iter->entities;
+                } else {
+                    /* Use base field, as the matched (derived) component can be
+                     * larger than A when matched through component inheritance. */
+                    field.ptr = ecs_base_field_w_size(iter, sizeof(A), i);
+                    field.stride = static_cast<int32_t>(
+                        ecs_field_stride(iter, i));
+                }
+            }
         }
-    }
-
-    template <size_t... Is>
-    void populate_impl(const ecs_iter_t *iter, std::index_sequence<Is...>) {
-        (void)iter;
-        (populate_field<Components>(iter, Is), ...);
-    }
-
-    template <size_t... Is>
-    void populate_self_impl(const ecs_iter_t *iter, std::index_sequence<Is...>) {
-        (void)iter;
-        (populate_self_field<Components>(iter, Is), ...);
     }
 };
 
@@ -32428,31 +32417,21 @@ struct each_field {
             return T(A());
         } else {
             using E = remove_pointer_t<A>;
-            size_t row = row_;
-            if constexpr (Ref) {
-                if (field_.is_ref) {
-                    row = 0;
-                }
-                if (field_.is_row) {
-                    field_.ptr = ecs_field_at_w_size(iter_, sizeof(E),
-                        field_.index, static_cast<int32_t>(row_));
-                }
-            }
-
-            if constexpr (is_pointer<T>::value) {
-                if (!field_.ptr) {
-                    return static_cast<A>(nullptr);
-                }
-            }
-
-            E *elem;
+            E *elem = static_cast<E*>(field_.ptr);
             if constexpr (Ref) {
                 /* Fields matched through component inheritance store a derived
                  * component, which has its own (larger) stride. */
-                elem = static_cast<E*>(ECS_OFFSET(field_.ptr, 
-                    row * static_cast<size_t>(field_.stride)));
-            } else {
-                elem = &static_cast<E*>(field_.ptr)[row];
+                size_t row = field_.is_ref ? 0 : row_;
+                if (field_.sparse) {
+                    elem = static_cast<E*>(flecs_sparse_get_w_check(
+                        field_.sparse, field_.sparse->size,
+                        field_.entities[row], true));
+                } else if (!is_pointer<T>::value || elem) {
+                    elem = static_cast<E*>(ECS_OFFSET(elem,
+                        row * static_cast<size_t>(field_.stride)));
+                }
+            } else if (!is_pointer<T>::value || elem) {
+                elem = &elem[row_];
             }
 
             if constexpr (is_pointer<T>::value) {
@@ -32526,17 +32505,16 @@ protected:
     template <bool Find, bool Shared = true>
     flecs::entity invoke_until(ecs_iter_t *iter) const {
         field_ptrs<Components...> terms;
+        std::index_sequence_for<Components...> seq;
         iter->flags |= EcsIterCppEach;
         if (Shared && (iter->ref_fields | iter->up_fields |
             (iter->flags & EcsIterComponentInheritance)))
         {
-            terms.populate(iter);
-            return invoke_rows<Find, true>(iter, terms.fields_,
-                std::index_sequence_for<Components...>{});
+            terms.template populate<true>(iter, seq);
+            return invoke_rows<Find, true>(iter, terms.fields_, seq);
         } else {
-            terms.populate_self(iter);
-            return invoke_rows<Find, false>(iter, terms.fields_,
-                std::index_sequence_for<Components...>{});
+            terms.template populate<false>(iter, seq);
+            return invoke_rows<Find, false>(iter, terms.fields_, seq);
         }
     }
 

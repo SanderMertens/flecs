@@ -45,68 +45,62 @@ static bool flecs_query_children_need_filter(
     return false;
 }
 
-static bool flecs_query_tree_select_tgt(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
+static ecs_table_range_t flecs_query_tree_next_children(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_vec_t *children,
+    int32_t *cur,
+    int32_t count)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
+    bool single = ctx->query->pub.flags & EcsQueryMatchSingleChildren;
+    ecs_table_range_t range = flecs_range_from_entities(ctx->world,
+        ecs_vec_get_t(children, ecs_entity_t, *cur), single ? 1 : count - *cur);
+    *cur += range.count;
+    return range;
+}
 
-next:
-    if (redo) {
-        op_ctx->cur ++;
-        if (op_ctx->cur >= op_ctx->range.count) {
-            return false;
+static bool flecs_query_tree_select_children(
+    const ecs_query_op_t *op,
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_vec_t *children,
+    int32_t *cur,
+    int32_t count)
+{
+    while (*cur < count) {
+        ecs_table_range_t range = flecs_query_tree_next_children(
+            ctx, children, cur, count);
+        if (!flecs_query_table_filter(range.table, op->other,
+            (EcsTableIsDisabled|EcsTableIsPrefab)))
+        {
+            flecs_query_var_set_range(op, op->src.var,
+                range.table, range.offset, range.count, ctx);
+            return true;
         }
     }
 
-    ecs_entity_t child = ecs_vec_get_t(
-        op_ctx->children, ecs_entity_t, op_ctx->cur)[0];
-    ecs_assert(child != 0, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_table_range_t range = flecs_range_from_entity(ctx->world, child);
-    if (flecs_query_table_filter(range.table, op->other, 
-        (EcsTableIsDisabled|EcsTableIsPrefab))) 
-    {
-        redo = true;
-        goto next;
-    }
-
-    flecs_query_var_set_range(op, op->src.var, 
-        range.table, range.offset, range.count, ctx);
-
-    return true;
+    return false;
 }
 
 static bool flecs_query_tree_with_children(
     const ecs_query_op_t *op,
-    bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
     ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_table_range_t range = op_ctx->range;
+    int32_t end = range.offset + range.count;
 
-    if (redo) {
-        op_ctx->cur ++;
-    }
-
-    for (; op_ctx->cur < op_ctx->count; op_ctx->cur ++) {
-        ecs_entity_t child = ecs_vec_get_t(
-            op_ctx->children, ecs_entity_t, op_ctx->cur)[0];
-        ecs_record_t *r = flecs_entities_get(ctx->world, child);
-        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-        if (r->table != range.table) {
-            continue;
-        }
-
-        int32_t row = ECS_RECORD_TO_ROW(r->row);
-        if (row < range.offset || row >= range.offset + range.count) {
+    while (op_ctx->cur < op_ctx->count) {
+        ecs_table_range_t r = flecs_query_tree_next_children(
+            ctx, op_ctx->children, &op_ctx->cur, op_ctx->count);
+        int32_t skip = ECS_MAX(range.offset - r.offset, 0);
+        r.offset += skip;
+        r.count = ECS_MIN(r.count - skip, end - r.offset);
+        if (r.table != range.table || r.count <= 0) {
             continue;
         }
 
         flecs_query_iter_set_id(ctx->it, op->field_index,
             ecs_childof(op_ctx->tgt));
-        flecs_query_src_set_single(op, row, ctx);
+        flecs_query_src_set_range(op, &r, ctx);
         return true;
     }
 
@@ -116,30 +110,35 @@ static bool flecs_query_tree_with_children(
 
 static bool flecs_query_tree_with_parent(
     const ecs_query_op_t *op,
-    bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
     ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_table_range_t range = op_ctx->range;
+    const EcsParent *parents = op_ctx->parents;
+    bool single = ctx->query->pub.flags & EcsQueryMatchSingleChildren;
 
     ecs_entity_t tgt = op_ctx->tgt;
-    int32_t i = op_ctx->cur - range.offset + redo;
-    ecs_assert(i >= 0, ECS_INTERNAL_ERROR, NULL);
+    int32_t i = op_ctx->cur;
 
     for (; i < range.count; i ++) {
-        ecs_entity_t parent = op_ctx->parents[i].value;
+        ecs_entity_t parent = parents[i].value;
         if (tgt != EcsWildcard && (uint32_t)parent != tgt) {
             continue;
         }
 
-        op_ctx->cur = range.offset + i;
+        ecs_table_range_t r = { range.table, range.offset + i, 1 };
+        while (++ i < range.count && !single && parents[i].value == parent) {
+            r.count ++;
+        }
+
+        op_ctx->cur = i;
         ecs_id_t actual_id = flecs_query_iter_set_id(
             ctx->it, op->field_index, ecs_childof(parent));
         if (tgt == EcsWildcard) {
             flecs_query_set_vars(op, actual_id, ctx);
         }
 
-        flecs_query_src_set_single(op, op_ctx->cur, ctx);
+        flecs_query_src_set_range(op, &r, ctx);
         return true;
     }
 
@@ -174,17 +173,15 @@ static bool flecs_query_tree_select(
         ecs_assert(op_ctx->tgt != EcsWildcard, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(cr->pair != NULL, ECS_INTERNAL_ERROR, NULL);
         op_ctx->children = &cr->pair->ordered_children;
-        op_ctx->range.count = ecs_vec_count(op_ctx->children);
-        if (!op_ctx->range.count) {
-            return false;
-        }
+        op_ctx->count = ecs_vec_count(op_ctx->children);
     } else {
         if (!op_ctx->tgt) {
             return flecs_query_and(op, redo, ctx);
         }
     }
 
-    return flecs_query_tree_select_tgt(op, redo, ctx);
+    return flecs_query_tree_select_children(
+        op, ctx, op_ctx->children, &op_ctx->cur, op_ctx->count);
 }
 
 static bool flecs_query_tree_select_any(
@@ -307,7 +304,7 @@ next:
                 goto done;
             } else {
                 op_ctx->count = ecs_vec_count(v_children);
-                op_ctx->cur = -1;
+                op_ctx->cur = 0;
                 op_ctx->state = EcsQueryTreeIterEntities;
                 goto next;
             }
@@ -343,26 +340,13 @@ next:
         }
     }
 
-    /* Return ordered entities for (ChildOf, parent) one by one */
+    /* Return ordered entities for (ChildOf, parent) */
     case EcsQueryTreeIterEntities: {
-        op_ctx->cur ++;
-        if (op_ctx->cur >= op_ctx->count) {
+        if (!flecs_query_tree_select_children(op, ctx,
+            &op_ctx->cr->pair->ordered_children, &op_ctx->cur, op_ctx->count))
+        {
             op_ctx->state = EcsQueryTreeIterNext;
             goto next;
-        } else {
-            ecs_entity_t child = ecs_vec_get_t(&op_ctx->cr->pair->ordered_children,
-                ecs_entity_t, op_ctx->cur)[0];
-            ecs_assert(child != 0, ECS_INTERNAL_ERROR, NULL);
-            ecs_table_range_t range = flecs_range_from_entity(ctx->world, child);
-            if (flecs_query_table_filter(range.table, op->other, 
-                (EcsTableIsDisabled|EcsTableIsPrefab))) 
-            {
-                goto next;
-            }
-
-            flecs_query_var_set_range(op, op->src.var, 
-                range.table, range.offset, range.count, ctx);
-            goto done;
         }
     }
     }
@@ -382,9 +366,9 @@ bool flecs_query_tree_with(
     if (redo) {
         if (op_ctx->tgt) {
             if (op_ctx->state == EcsQueryTreeIterEntities) {
-                return flecs_query_tree_with_children(op, redo, ctx);
+                return flecs_query_tree_with_children(op, ctx);
             }
-            return flecs_query_tree_with_parent(op, redo, ctx);
+            return flecs_query_tree_with_parent(op, ctx);
         }
 
         flecs_query_src_set_range(op, &op_ctx->range, ctx);
@@ -469,8 +453,8 @@ bool flecs_query_tree_with(
             } else {
                 op_ctx->parents = parents;
                 op_ctx->tgt = tgt;
-                op_ctx->cur = range.offset;
-                return flecs_query_tree_with_parent(op, redo, ctx);
+                op_ctx->cur = 0;
+                return flecs_query_tree_with_parent(op, ctx);
             }
 
         /* Parent query */
@@ -498,14 +482,14 @@ bool flecs_query_tree_with(
                 op_ctx->cur = 0;
                 op_ctx->tgt = tgt;
                 op_ctx->state = EcsQueryTreeIterEntities;
-                return flecs_query_tree_with_children(op, redo, ctx);
+                return flecs_query_tree_with_children(op, ctx);
             }
 
             op_ctx->parents = parents;
             op_ctx->tgt = tgt;
-            op_ctx->cur = range.offset;
+            op_ctx->cur = 0;
 
-            return flecs_query_tree_with_parent(op, redo, ctx);
+            return flecs_query_tree_with_parent(op, ctx);
         }
     }
 
@@ -589,9 +573,8 @@ static bool flecs_query_children_select(
             * need to filter out disabled entities. */
            op_ctx->state = EcsQueryTreeIterEntities;
            op_ctx->children = v_children;
-           op_ctx->cur = -1;
-           op_ctx->range.count = ecs_vec_count(v_children);
-           op_ctx->cr = cr;
+           op_ctx->cur = 0;
+           op_ctx->count = ecs_vec_count(v_children);
         }
     } else {
         if (!op_ctx->state) {
@@ -601,26 +584,19 @@ static bool flecs_query_children_select(
 
 next:
     if (op_ctx->state == EcsQueryTreeIterEntities) {
-        int32_t cur = ++ op_ctx->cur;
-        if (cur >= op_ctx->range.count) {
-            return false;
+        while (op_ctx->cur < op_ctx->count) {
+            ecs_entity_t *e = ecs_vec_get_t(
+                op_ctx->children, ecs_entity_t, op_ctx->cur ++);
+            if (!flecs_query_table_filter(ecs_get_table(ctx->world, *e),
+                op->other, (EcsTableIsDisabled|EcsTableIsPrefab)))
+            {
+                it->entities = e;
+                it->count = 1;
+                return true;
+            }
         }
 
-        ecs_entity_t *e = ecs_vec_get_t(op_ctx->children, ecs_entity_t, cur);
-        ecs_record_t *r = flecs_entities_get(ctx->world, *e);
-        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-
-        if (flecs_query_table_filter(r->table, op->other, 
-            (EcsTableIsDisabled|EcsTableIsPrefab))) 
-        {
-            /* Skip disabled/prefab entities */
-            goto next;
-        }
-
-        it->entities = e;
-        it->count = 1;
-        return true;
+        return false;
     } else {
         ecs_assert(op_ctx->state == EcsQueryTreeIterTables, 
             ECS_INTERNAL_ERROR, NULL);

@@ -158,42 +158,31 @@ static int flecs_json_serialize_iter_result_field_values(
 
     for (f = 0; f < field_count; f ++) {
         ecs_termset_t field_bit = (ecs_termset_t)(1llu << f);
-        if (!(fields & field_bit)) {
-            ecs_strbuf_list_appendlit(buf, "0");
-            continue;
-        }
-
-        ecs_json_value_ser_ctx_t *value_ctx = &ser_ctx->value_ctx[f];
-        bool has_ser = flecs_json_serialize_get_value_ctx(
-            world, it->ids[f], value_ctx);
-
-        flecs_json_accum_type_info(world, value_ctx->type, ser_ctx);
-
-        if (!has_ser) {
-            ecs_strbuf_list_appendlit(buf, "0");
-            continue;
-        }
-
-        void *ptr;
-        if (row_fields & field_bit) {
-            ptr = ecs_field_at_w_size(it, flecs_itosize(it->sizes[f]), f, i);
-        } else {
-            ecs_size_t size = it->sizes[f];
-            ptr = ecs_base_field_w_size(it, flecs_itosize(size), f);
-
-            if (!ptr) {
-                ecs_strbuf_list_appendlit(buf, "0");
-                continue;
+        ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ser_ctx, f);
+        void *ptr = NULL;
+        if (fields & field_bit) {
+            size_t size = flecs_itosize(it->sizes[f]);
+            if (flecs_json_serialize_get_value_ctx(
+                world, it->ids[f], value_ctx))
+            {
+                ptr = (row_fields & field_bit)
+                    ? ecs_field_at_w_size(it, size, f, i)
+                    : ecs_base_field_w_size(it, size, f);
+                if (ptr && !(row_fields & field_bit) && !it->sources[f]) {
+                    ptr = ECS_ELEM(ptr,
+                        flecs_uto(ecs_size_t, ecs_field_stride(it, f)), i);
+                }
             }
 
-            if (!it->sources[f]) {
-                ptr = ECS_ELEM(ptr, 
-                    flecs_uto(ecs_size_t, ecs_field_stride(it, f)), i);
-            }
+            flecs_json_accum_type_info(world, value_ctx->ti, ser_ctx);
         }
 
         flecs_json_next(buf);
-        if (flecs_json_ser_type(world, &value_ctx->ser->ops, ptr, buf) != 0) {
+        if (!ptr) {
+            ecs_strbuf_appendlit(buf, "0");
+        } else if (flecs_json_ser_ctx_value(
+            world, value_ctx, ptr, buf, it->count > 1))
+        {
             return -1;
         }
     }
@@ -220,6 +209,10 @@ int flecs_json_serialize_iter_result_query(
     const ecs_query_t *q = it->query;
     bool has_values = (!desc || desc->serialize_values) && it->field_count &&
         !(it->flags & EcsIterNoData) && (!q || q->data_fields);
+    for (i = 0; has_values && it->count > 1 && i < it->field_count; i ++) {
+        flecs_json_value_ctx(ser_ctx, i)->ptr = NULL;
+    }
+
     for (i = 0; i < count; i ++) {
         if (has_this) {
             if (!flecs_json_serialize_iter_this(

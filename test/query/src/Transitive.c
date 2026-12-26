@@ -5668,8 +5668,6 @@ void Transitive_isa_wildcard_2_bases(void) {
 }
 
 void Transitive_this_src_written_tgt_wildcard_2_entities_shared_first_tgt(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -5715,8 +5713,6 @@ void Transitive_this_src_written_tgt_wildcard_2_entities_shared_first_tgt(void) 
 }
 
 void Transitive_isa_wildcard_2_bases_match_empty_tables(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

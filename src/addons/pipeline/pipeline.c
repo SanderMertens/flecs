@@ -197,6 +197,7 @@ static bool flecs_pipeline_build(
 
     world->info.pipeline_build_count_total ++;
     pq->rebuild_count ++;
+    pq->cleared_stages = 0;
 
     ecs_allocator_t *a = &world->allocator;
     ecs_pipeline_op_t *op = NULL;
@@ -513,6 +514,31 @@ int32_t flecs_run_pipeline_ops(
     return i - 1;
 }
 
+static bool flecs_pipeline_needs_workers(
+    const ecs_pipeline_state_t *pq)
+{
+    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+    int32_t i, t, end = pq->cur_op->offset + pq->cur_op->count;
+    int32_t max_tables = 32;
+    for (i = pq->cur_i; i < end; i ++) {
+        const ecs_query_t *q = systems[i]->query;
+        if (systems[i]->run || !(q->flags & EcsQueryTrivialCache)) {
+            return true;
+        }
+
+        const ecs_vec_t *tables =
+            &flecs_query_impl(q)->cache->default_group.tables;
+        const ecs_query_triv_cache_match_t *matches = tables->array;
+        for (t = 0; t < tables->count; t ++) {
+            if (!max_tables -- || matches[t].table->data.count > 1) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void flecs_run_pipeline(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq,
@@ -526,7 +552,7 @@ void flecs_run_pipeline(
     ecs_stage_t *stage = flecs_stage_from_world(&world);  
     int32_t stage_index = ecs_stage_get_id(stage->thread_ctx);
     int32_t stage_count = ecs_get_stage_count(world);
-    bool multi_threaded = world->worker_cond != 0;
+    bool multi_threaded = stage_count > 1 && world->worker_cond != 0;
 
     ecs_assert(!stage_index, ECS_INVALID_OPERATION, 
         "cannot run pipeline on stage");
@@ -537,10 +563,16 @@ void flecs_run_pipeline(
     // Update the pipeline before waking the workers.
     flecs_pipeline_update(world, pq, true);
 
-    int32_t sys_i, sys_count = ecs_vec_count(&pq->systems);
-    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
-    for (sys_i = 0; sys_i < sys_count; sys_i ++) {
-        flecs_system_reset_time_spent(world, systems[sys_i]);
+    if (pq->cleared_stages != stage_count) {
+        int32_t sys_i, sys_count = ecs_vec_count(&pq->systems);
+        ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+        for (sys_i = 0; sys_i < sys_count; sys_i ++) {
+            ecs_vec_t *time_spent = &systems[sys_i]->time_spent;
+            ecs_vec_clear(time_spent);
+            ecs_vec_set_min_count_zeromem_t(
+                NULL, time_spent, ecs_ftime_t, stage_count);
+        }
+        pq->cleared_stages = stage_count;
     }
 
     // If there are no operations to execute in the pipeline bail early,
@@ -552,7 +584,8 @@ void flecs_run_pipeline(
         }
 
         bool immediate = pq->cur_op->immediate;
-        bool op_multi_threaded = multi_threaded && pq->cur_op->multi_threaded;
+        bool op_multi_threaded = multi_threaded &&
+            pq->cur_op->multi_threaded && flecs_pipeline_needs_workers(pq);
 
         if (!immediate) {
             ecs_readonly_begin(world, multi_threaded);
@@ -570,6 +603,7 @@ void flecs_run_pipeline(
         ecs_time_t st = { 0 };
         bool measure_time = world->flags & EcsWorldMeasureSystemTime;
         if (measure_time) {
+            pq->cleared_stages = 0;
             ecs_time_measure(&st);
         }
 

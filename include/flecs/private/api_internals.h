@@ -188,6 +188,12 @@ ecs_sparse_t* flecs_component_get_sparse(
     const ecs_component_record_t *cr);
 
 FLECS_API
+const ecs_sparse_t* flecs_field_sparse(
+    const ecs_iter_t *it,
+    size_t size,
+    int8_t index);
+
+FLECS_API
 ecs_type_t flecs_component_get_targets(
     const ecs_component_record_t *cr,
     ecs_entity_t entity);

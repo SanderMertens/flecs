@@ -805,7 +805,8 @@
                 "dont_keep_alive_eq_deleted_entity",
                 "query_entity_as_own_term",
                 "auto_override_w_not",
-                "auto_override_only_term_id"
+                "auto_override_only_term_id",
+                "create_tables_while_iterating"
             ]
         }, {
             "id": "Combinations",
@@ -1392,7 +1393,8 @@
                 "or_inherited_component_dont_fragment_pair",
                 "or_chain_this_as_id_then_this_term",
                 "or_chain_var_then_not_up_field",
-                "or_owned_after_skipped_inherited"
+                "or_owned_after_skipped_inherited",
+                "this_written_or_owned_after_inherited"
             ]
         }, {
             "id": "Transitive",
@@ -2780,7 +2782,8 @@
                 "this_written_any_entity_w_2_targets",
                 "this_written_not_wildcard_rel_other_entity_has_pair",
                 "this_written_wildcard_inherited_entity_owns_other_pair",
-                "this_up_childof_nearest_ancestor"
+                "this_up_childof_nearest_ancestor",
+                "this_up_childof_2_parents_in_same_table"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -3173,7 +3176,14 @@
                 "this_written_childof_wildcard_after_childof_pair",
                 "this_written_childof_wildcard_after_delete_childof_pair",
                 "this_childof_wildcard_3_parents_2nd_w_disabled_child",
-                "this_up_optional_first_parent_wo_component"
+                "this_up_optional_first_parent_wo_component",
+                "this_written_children_w_other_parent_between",
+                "this_written_childof_wildcard_w_other_parent_between",
+                "this_src_childof_parent_w_tag_other_parent_between",
+                "this_src_childof_parent_w_tag_child_wo_tag_between",
+                "this_src_childof_parent_w_toggle_disabled_between",
+                "this_src_childof_parent_w_optional_dont_fragment",
+                "this_src_childof_parent_w_or_dont_fragment"
             ]
         }, {
             "id": "OrderBy",

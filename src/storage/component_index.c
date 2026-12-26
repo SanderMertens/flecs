@@ -1077,6 +1077,11 @@ void flecs_component_delete_sparse(
         !flecs_dont_fragment_should_emit(world, root, cr, EcsOnSet))
     {
         flecs_component_sparse_remove_all(world, cr);
+        if (flecs_sparse_count(cr->sparse) == count) {
+            flecs_sparse_clear(cr->sparse);
+            return;
+        }
+
         for (i = count - 1; i >= 0; i --) {
             flecs_sparse_remove(
                 cr->sparse, 0, flecs_sparse_ids(cr->sparse)[i]);

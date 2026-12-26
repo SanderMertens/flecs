@@ -809,6 +809,26 @@ void Lookup_lookup_custom_search_path_from_stage(void) {
     ecs_fini(world);
 }
 
+void Lookup_lookup_id_from_stage(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_make_alive(world, 1000);
+
+    ecs_entity_t child = ecs_entity(world, {
+        .name = "foo",
+        .parent = 1000
+    });
+    test_assert(child != 0);
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    test_assert(ecs_lookup(stage, "#1000") == 1000);
+    test_assert(ecs_lookup(stage, "#1000.foo") == child);
+
+    ecs_fini(world);
+}
+
 void Lookup_lookup_custom_search_path_n_elems(void) {
     ecs_world_t *world = ecs_mini();
 

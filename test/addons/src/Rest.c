@@ -6851,3 +6851,36 @@ void Rest_put_component_parent_on_builtin_entity(void) {
     ecs_rest_server_fini(srv);
     ecs_fini(world);
 }
+
+void Rest_components_pair_is_tag(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+
+    ecs_add_id(world, Rel, EcsPairIsTag);
+    ecs_add_pair(world, ecs_new(world), Rel, Tgt);
+
+    ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(0, ecs_http_server_request(srv, "GET",
+        "/components", NULL, &reply));
+    test_int(reply.code, 200);
+
+    char *reply_str = ecs_strbuf_get(&reply.body);
+    test_assert(reply_str != NULL);
+    char *pair = strstr(reply_str, "{\"name\":\"(Rel,Tgt)\"");
+    test_assert(pair != NULL);
+    char *traits = strstr(pair, "\"traits\":");
+    test_assert(traits != NULL);
+    char *end = strchr(traits, '}');
+    test_assert(end != NULL);
+    *end = '\0';
+    test_str(traits, "\"traits\":[\"PairIsTag\"]");
+    ecs_os_free(reply_str);
+
+    ecs_rest_server_fini(srv);
+    ecs_fini(world);
+}

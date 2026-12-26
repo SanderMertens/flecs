@@ -625,6 +625,7 @@ int flecs_term_finalize(
         return -1;
     }
 
+    world = ecs_get_world(world);
     if (ctx->query && ECS_IS_VALUE_PAIR(term->id) &&
         (second->id & EcsIsVariable))
     {
@@ -1403,6 +1404,17 @@ static int flecs_query_finalize_terms(
                 continue;
             }
 
+            bool conditional = term->oper == EcsOptional ||
+                (term->flags_ & (EcsTermIsOr|EcsTermIsScope));
+            bool per_entity = conditional
+                ? (term->flags_ & (EcsTermIsCacheable|EcsTermIsToggle)) !=
+                    EcsTermIsCacheable
+                : term->oper != EcsNot && (term->flags_ &
+                    (EcsTermDontFragment|EcsTermMatchDontFragment));
+            if (per_entity && ecs_term_match_this(term)) {
+                q->flags |= EcsQueryMatchSingleChildren;
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;
@@ -1637,7 +1649,7 @@ bool flecs_query_finalize_simple(
         ecs_term_t *term = &q->terms[i];
         ecs_id_t id = term->id;
 
-        ecs_entity_t first = id;
+        ecs_entity_t first = id & ECS_COMPONENT_MASK;
         if (ECS_IS_PAIR(id)) {
             ecs_entity_t second = flecs_entities_get_alive(world, 
                 ECS_PAIR_SECOND(id));
@@ -1773,7 +1785,7 @@ bool flecs_query_finalize_simple(
         {
             term->flags_ |= EcsTermIdInherited;
             q->flags |= EcsQueryHasComponentInheritance;
-            trivial = false; inherited_count ++;
+            inherited_count = (int8_t)(inherited_count + trivial); trivial = false;
         }
 
         if (cacheable) {

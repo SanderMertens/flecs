@@ -12081,8 +12081,6 @@ void Basic_auto_override_w_not(void) {
 }
 
 void Basic_auto_override_only_term_id(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -12103,6 +12101,56 @@ void Basic_auto_override_only_term_id(void) {
     test_uint(e1, it.entities[0]);
     test_uint(ECS_AUTO_OVERRIDE | Foo, ecs_field_id(&it, 0));
     test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Basic_create_tables_while_iterating(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e[4];
+    int32_t i, visited[4] = {0};
+    for (i = 0; i < 4; i ++) {
+        e[i] = ecs_new_w(world, Position);
+        ecs_add_id(world, e[i], ecs_new(world));
+    }
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{ ecs_id(Position) }},
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    bool created = false;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        if (!created) {
+            for (i = 0; i < 4; i ++) {
+                ecs_entity_t p = ecs_new_w(world, Position);
+                ecs_add_id(world, p, ecs_new(world));
+                ecs_entity_t v = ecs_new_w(world, Velocity);
+                ecs_add_id(world, v, ecs_new(world));
+            }
+            created = true;
+        }
+
+        test_int(1, it.count);
+        test_assert(ecs_has(world, it.entities[0], Position));
+        for (i = 0; i < 4; i ++) {
+            visited[i] += it.entities[0] == e[i];
+        }
+    }
+
+    for (i = 0; i < 4; i ++) {
+        test_int(1, visited[i]);
+    }
 
     ecs_query_fini(q);
 

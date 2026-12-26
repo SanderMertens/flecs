@@ -92,12 +92,12 @@ bool flecs_commands_flush(
 void flecs_defer_purge(
     ecs_stage_t *stage);
 
-/* Insert modified command. */
-bool flecs_defer_modified(
+bool flecs_defer_id(
     ecs_stage_t *stage,
     bool deferred,
+    ecs_cmd_kind_t kind,
     ecs_entity_t entity,
-    ecs_entity_t component);
+    ecs_id_t id);
 
 /* Insert clone command. */
 bool flecs_defer_clone(
@@ -123,18 +123,6 @@ void flecs_defer_path(
     ecs_entity_t entity,
     const char *name);
 
-/* Insert delete command. */
-bool flecs_defer_delete(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity);
-
-/* Insert clear command. */
-bool flecs_defer_clear(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity);
-
 /* Insert delete_with/remove_all command. */
 bool flecs_defer_on_delete_action(
     ecs_stage_t *stage,
@@ -150,20 +138,6 @@ bool flecs_defer_enable(
     ecs_entity_t entity,
     ecs_entity_t component,
     bool enable);    
-
-/* Insert add component command. */
-bool flecs_defer_add(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id);
-
-/* Insert remove component command. */
-bool flecs_defer_remove(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id);
 
 void* flecs_defer_emplace(
     ecs_world_t *world,

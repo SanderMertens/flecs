@@ -180,7 +180,7 @@ void ecs_ref_modified_id(
         }
     }
 
-    if (flecs_defer_modified(stage, deferred, ref->entity, id)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdModified, ref->entity, id)) {
         return;
     }
 

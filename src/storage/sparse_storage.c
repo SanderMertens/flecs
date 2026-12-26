@@ -43,7 +43,7 @@ void* flecs_component_sparse_get(
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(entity != 0, ECS_INTERNAL_ERROR, NULL);
 
-    if (!ecs_id_is_wildcard(cr->id)) {
+    if (!cr->pair || !ecs_id_is_wildcard(cr->id)) {
         ecs_sparse_t *sparse = cr->sparse;
         return flecs_sparse_get(sparse, sparse->size, entity);
     }

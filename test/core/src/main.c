@@ -92,6 +92,7 @@ void Id_toggle_id_is_valid(void);
 void Id_toggle_id_w_not_alive_entity_is_valid(void);
 void Id_in_use_from_stage(void);
 void Id_get_flags_from_stage(void);
+void Id_pair_from_str_from_stage(void);
 void Id_validate_set_value_checked_component(void);
 
 // Testsuite 'Entity'
@@ -413,6 +414,7 @@ void Search_search_relation_inherit_from_parent(void);
 void Search_search_relation_dont_inherit(void);
 void Search_search_relation_dont_inherit_from_parent(void);
 void Search_search_relation_exclusive(void);
+void Search_search_relation_at_offset_component_from_base(void);
 
 // Testsuite 'Event'
 void Event_table_1_id_w_trigger(void);
@@ -1820,6 +1822,7 @@ void Lookup_lookup_core(void);
 void Lookup_lookup_core_from_stage(void);
 void Lookup_lookup_custom_search_path(void);
 void Lookup_lookup_custom_search_path_from_stage(void);
+void Lookup_lookup_id_from_stage(void);
 void Lookup_lookup_custom_search_path_n_elems(void);
 void Lookup_set_same_name(void);
 void Lookup_set_same_name_after_reparenting(void);
@@ -2685,6 +2688,7 @@ void Observer_on_add_multi_optional(void);
 void Observer_on_remove_multi_optional(void);
 void Observer_on_add_multi_only_optional(void);
 void Observer_on_add_only_optional_w_other_component(void);
+void Observer_on_add_only_optional_w_fixed_source_first(void);
 void Observer_on_remove_multi_only_optional(void);
 void Observer_on_add_multi_observers_w_prefab_instance(void);
 void Observer_on_add_overlapping_multi_observers_w_prefab_instance(void);
@@ -2904,6 +2908,7 @@ void Observer_on_table_create_add_to_entity_that_creates_table(void);
 void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void);
 void Observer_on_remove_replaced_exclusive_pair_after_replacing(void);
 void Observer_on_remove_replaced_childof_after_replacing(void);
+void Observer_run_iter_fini_2_terms(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -4460,6 +4465,10 @@ bake_test_case Id_testcases[] = {
         Id_get_flags_from_stage
     },
     {
+        "pair_from_str_from_stage",
+        Id_pair_from_str_from_stage
+    },
+    {
         "validate_set_value_checked_component",
         Id_validate_set_value_checked_component
     }
@@ -5717,6 +5726,10 @@ bake_test_case Search_testcases[] = {
     {
         "search_relation_exclusive",
         Search_search_relation_exclusive
+    },
+    {
+        "search_relation_at_offset_component_from_base",
+        Search_search_relation_at_offset_component_from_base
     }
 };
 
@@ -11229,6 +11242,10 @@ bake_test_case Lookup_testcases[] = {
         Lookup_lookup_custom_search_path_from_stage
     },
     {
+        "lookup_id_from_stage",
+        Lookup_lookup_id_from_stage
+    },
+    {
         "lookup_custom_search_path_n_elems",
         Lookup_lookup_custom_search_path_n_elems
     },
@@ -14655,6 +14672,10 @@ bake_test_case Observer_testcases[] = {
         Observer_on_add_only_optional_w_other_component
     },
     {
+        "on_add_only_optional_w_fixed_source_first",
+        Observer_on_add_only_optional_w_fixed_source_first
+    },
+    {
         "on_remove_multi_only_optional",
         Observer_on_remove_multi_only_optional
     },
@@ -15529,6 +15550,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_remove_replaced_childof_after_replacing",
         Observer_on_remove_replaced_childof_after_replacing
+    },
+    {
+        "run_iter_fini_2_terms",
+        Observer_run_iter_fini_2_terms
     }
 };
 
@@ -20304,7 +20329,7 @@ static bake_test_suite suites[] = {
         "Id",
         NULL,
         NULL,
-        84,
+        85,
         Id_testcases
     },
     {
@@ -20339,7 +20364,7 @@ static bake_test_suite suites[] = {
         "Search",
         NULL,
         NULL,
-        19,
+        20,
         Search_testcases
     },
     {
@@ -20467,7 +20492,7 @@ static bake_test_suite suites[] = {
         "Lookup",
         Lookup_setup,
         NULL,
-        90,
+        91,
         Lookup_testcases
     },
     {
@@ -20509,7 +20534,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        476,
+        478,
         Observer_testcases
     },
     {

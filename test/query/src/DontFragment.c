@@ -8475,8 +8475,6 @@ void DontFragment_wildcard_entity_src_after_dont_fragment_pair(void) {
 }
 
 void DontFragment_1_sparse_self_up_childof_all_children_own_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -8514,8 +8512,6 @@ void DontFragment_1_sparse_self_up_childof_all_children_own_component(void) {
 }
 
 void DontFragment_this_written_rel_wildcard_exclusive_tag(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -8635,8 +8631,6 @@ void DontFragment_self_up_wildcard_pair_not_matched_after_cached_table_match(voi
 }
 
 void DontFragment_this_written_not_wildcard_exclusive_after_remove_last_pair(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -8875,6 +8869,54 @@ void DontFragment_this_up_childof_nearest_ancestor(void) {
 
     test_int(1, parent_count);
     test_int(1, child_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void DontFragment_this_up_childof_2_parents_in_same_table(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ecs_add_id(world, Foo, EcsDontFragment);
+
+    ecs_entity_t parent_1 = ecs_new(world);
+    ecs_entity_t parent_2 = ecs_new(world);
+    ecs_entity_t parent_3 = ecs_new(world);
+    ecs_add(world, parent_1, Foo);
+    ecs_add(world, parent_3, Foo);
+    test_assert(ecs_get_table(world, parent_1) == ecs_get_table(world, parent_3));
+
+    ecs_entity_t child_1 = ecs_new_w_pair(world, EcsChildOf, parent_1);
+    ecs_new_w_pair(world, EcsChildOf, parent_2);
+    ecs_entity_t child_3 = ecs_new_w_pair(world, EcsChildOf, parent_3);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo(up ChildOf)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t child_1_count = 0, child_3_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        test_int(1, it.count);
+        test_uint(Foo, ecs_field_id(&it, 0));
+        if (it.entities[0] == child_1) {
+            test_uint(parent_1, ecs_field_src(&it, 0));
+            child_1_count ++;
+        } else {
+            test_uint(child_3, it.entities[0]);
+            test_uint(parent_3, ecs_field_src(&it, 0));
+            child_3_count ++;
+        }
+    }
+
+    test_int(1, child_1_count);
+    test_int(1, child_3_count);
 
     ecs_query_fini(q);
 

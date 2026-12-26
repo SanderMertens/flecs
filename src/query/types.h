@@ -193,9 +193,9 @@ typedef struct {
     int32_t cur;
     bool self;
     ecs_id_t id;
+    ecs_entity_t tgt;
 
     ecs_component_record_t *cr;
-    ecs_table_range_t prev_range;
     int32_t prev_cur;
 } ecs_query_sparse_ctx_t;
 
@@ -212,7 +212,6 @@ typedef enum ecs_query_tree_iter_state_t {
 
 typedef struct {
     ecs_query_table_iter_ctx_t and_; /* For mixed results */
-    ecs_component_record_t *cr;
     ecs_entity_t tgt;
     ecs_vec_t *children;
     const EcsParent *parents;

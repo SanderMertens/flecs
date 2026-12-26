@@ -789,6 +789,7 @@ void Basic_dont_keep_alive_eq_deleted_entity(void);
 void Basic_query_entity_as_own_term(void);
 void Basic_auto_override_w_not(void);
 void Basic_auto_override_only_term_id(void);
+void Basic_create_tables_while_iterating(void);
 
 // Testsuite 'Combinations'
 void Combinations_setup(void);
@@ -1358,6 +1359,7 @@ void Operators_or_inherited_component_dont_fragment_pair(void);
 void Operators_or_chain_this_as_id_then_this_term(void);
 void Operators_or_chain_var_then_not_up_field(void);
 void Operators_or_owned_after_skipped_inherited(void);
+void Operators_this_written_or_owned_after_inherited(void);
 
 // Testsuite 'Transitive'
 void Transitive_written_src_unknown_tgt_first_leaf(void);
@@ -2695,6 +2697,7 @@ void DontFragment_this_written_any_entity_w_2_targets(void);
 void DontFragment_this_written_not_wildcard_rel_other_entity_has_pair(void);
 void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void);
 void DontFragment_this_up_childof_nearest_ancestor(void);
+void DontFragment_this_up_childof_2_parents_in_same_table(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -3083,6 +3086,13 @@ void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void
 void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair(void);
 void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(void);
 void NonFragmentingChildOf_this_up_optional_first_parent_wo_component(void);
+void NonFragmentingChildOf_this_written_children_w_other_parent_between(void);
+void NonFragmentingChildOf_this_written_childof_wildcard_w_other_parent_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_tag_other_parent_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_tag_child_wo_tag_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_toggle_disabled_between(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_optional_dont_fragment(void);
+void NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment(void);
 
 // Testsuite 'OrderBy'
 void OrderBy_sort_by_component(void);
@@ -6335,6 +6345,10 @@ bake_test_case Basic_testcases[] = {
     {
         "auto_override_only_term_id",
         Basic_auto_override_only_term_id
+    },
+    {
+        "create_tables_while_iterating",
+        Basic_create_tables_while_iterating
     }
 };
 
@@ -8579,6 +8593,10 @@ bake_test_case Operators_testcases[] = {
     {
         "or_owned_after_skipped_inherited",
         Operators_or_owned_after_skipped_inherited
+    },
+    {
+        "this_written_or_owned_after_inherited",
+        Operators_this_written_or_owned_after_inherited
     }
 };
 
@@ -13830,6 +13848,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_up_childof_nearest_ancestor",
         DontFragment_this_up_childof_nearest_ancestor
+    },
+    {
+        "this_up_childof_2_parents_in_same_table",
+        DontFragment_this_up_childof_2_parents_in_same_table
     }
 };
 
@@ -15373,6 +15395,34 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "this_up_optional_first_parent_wo_component",
         NonFragmentingChildOf_this_up_optional_first_parent_wo_component
+    },
+    {
+        "this_written_children_w_other_parent_between",
+        NonFragmentingChildOf_this_written_children_w_other_parent_between
+    },
+    {
+        "this_written_childof_wildcard_w_other_parent_between",
+        NonFragmentingChildOf_this_written_childof_wildcard_w_other_parent_between
+    },
+    {
+        "this_src_childof_parent_w_tag_other_parent_between",
+        NonFragmentingChildOf_this_src_childof_parent_w_tag_other_parent_between
+    },
+    {
+        "this_src_childof_parent_w_tag_child_wo_tag_between",
+        NonFragmentingChildOf_this_src_childof_parent_w_tag_child_wo_tag_between
+    },
+    {
+        "this_src_childof_parent_w_toggle_disabled_between",
+        NonFragmentingChildOf_this_src_childof_parent_w_toggle_disabled_between
+    },
+    {
+        "this_src_childof_parent_w_optional_dont_fragment",
+        NonFragmentingChildOf_this_src_childof_parent_w_optional_dont_fragment
+    },
+    {
+        "this_src_childof_parent_w_or_dont_fragment",
+        NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment
     }
 };
 
@@ -16074,7 +16124,7 @@ static bake_test_suite suites[] = {
         "Basic",
         Basic_setup,
         NULL,
-        262,
+        263,
         Basic_testcases,
         1,
         Basic_params
@@ -16108,7 +16158,7 @@ static bake_test_suite suites[] = {
         "Operators",
         Operators_setup,
         NULL,
-        183,
+        184,
         Operators_testcases,
         1,
         Operators_params
@@ -16215,7 +16265,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        179,
+        180,
         DontFragment_testcases,
         1,
         DontFragment_params
@@ -16224,7 +16274,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        385,
+        392,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

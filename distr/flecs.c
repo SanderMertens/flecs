@@ -1605,9 +1605,9 @@ typedef struct {
     int32_t cur;
     bool self;
     ecs_id_t id;
+    ecs_entity_t tgt;
 
     ecs_component_record_t *cr;
-    ecs_table_range_t prev_range;
     int32_t prev_cur;
 } ecs_query_sparse_ctx_t;
 
@@ -1624,7 +1624,6 @@ typedef enum ecs_query_tree_iter_state_t {
 
 typedef struct {
     ecs_query_table_iter_ctx_t and_; /* For mixed results */
-    ecs_component_record_t *cr;
     ecs_entity_t tgt;
     ecs_vec_t *children;
     const EcsParent *parents;
@@ -3173,12 +3172,12 @@ bool flecs_commands_flush(
 void flecs_defer_purge(
     ecs_stage_t *stage);
 
-/* Insert modified command. */
-bool flecs_defer_modified(
+bool flecs_defer_id(
     ecs_stage_t *stage,
     bool deferred,
+    ecs_cmd_kind_t kind,
     ecs_entity_t entity,
-    ecs_entity_t component);
+    ecs_id_t id);
 
 /* Insert clone command. */
 bool flecs_defer_clone(
@@ -3204,18 +3203,6 @@ void flecs_defer_path(
     ecs_entity_t entity,
     const char *name);
 
-/* Insert delete command. */
-bool flecs_defer_delete(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity);
-
-/* Insert clear command. */
-bool flecs_defer_clear(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity);
-
 /* Insert delete_with/remove_all command. */
 bool flecs_defer_on_delete_action(
     ecs_stage_t *stage,
@@ -3231,20 +3218,6 @@ bool flecs_defer_enable(
     ecs_entity_t entity,
     ecs_entity_t component,
     bool enable);    
-
-/* Insert add component command. */
-bool flecs_defer_add(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id);
-
-/* Insert remove component command. */
-bool flecs_defer_remove(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id);
 
 void* flecs_defer_emplace(
     ecs_world_t *world,
@@ -3454,6 +3427,24 @@ ecs_entity_t flecs_new_w_parent(
 ecs_table_range_t flecs_range_from_entity(
     const ecs_world_t *world,
     ecs_entity_t e);
+
+#if defined(FLECS_PREFAB) || defined(FLECS_QUERY_PLANS)
+static inline ecs_table_range_t flecs_range_from_entities(
+    const ecs_world_t *world,
+    const ecs_entity_t *entities,
+    int32_t count)
+{
+    ecs_table_range_t range = flecs_range_from_entity(world, entities[0]);
+    ecs_assert(range.table != NULL, ECS_INTERNAL_ERROR, NULL);
+    const ecs_entity_t *rows = &ecs_table_entities(range.table)[range.offset];
+    count = ECS_MIN(count, ecs_table_count(range.table) - range.offset);
+    while (range.count < count && entities[range.count] == rows[range.count]) {
+        range.count ++;
+    }
+
+    return range;
+}
+#endif
 
 ecs_entity_t flecs_set_identifier(
     ecs_world_t *world,
@@ -4600,6 +4591,7 @@ struct ecs_pipeline_state_t {
     int32_t match_count;        /* Used to track if rebuild is necessary */
     int32_t system_count;       /* Number of systems matched by pipeline query */
     int32_t rebuild_count;      /* Number of times pipeline was rebuilt */
+    int32_t cleared_stages;
 
     /* Members for continuing pipeline iteration after pipeline rebuild */
     ecs_pipeline_op_t *cur_op;  /* Current pipeline op */
@@ -4933,11 +4925,20 @@ char* flecs_strbuf_finish(
     ecs_strbuf_t *b,
     int error);
 
+char* flecs_strbuf_reserve(
+    ecs_strbuf_t *b,
+    int32_t n);
+
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,
     bool single,
     char delim);
+
+void flecs_strbuf_append_copy(
+    ecs_strbuf_t *b,
+    int32_t start,
+    int32_t len);
 
 #endif
 
@@ -6150,14 +6151,15 @@ error:
     return false;
 }
 
-bool flecs_defer_modified(
+bool flecs_defer_id(
     ecs_stage_t *stage,
     bool deferred,
+    ecs_cmd_kind_t kind,
     ecs_entity_t entity,
     ecs_id_t id)
 {
     if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdModified, entity, id);
+        flecs_cmd_new(stage, kind, entity, id);
         return true;
     }
 
@@ -6188,32 +6190,6 @@ void flecs_defer_path(
 {
     ecs_cmd_t *cmd = flecs_cmd_new(stage, EcsCmdPath, entity, parent);
     cmd->is._path = (ecs_cmd_path_t){ ecs_os_strdup(name), {-1, -1} };
-}
-
-bool flecs_defer_delete(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdDelete, entity, 0);
-        return true;
-    }
-
-    return false;
-}
-
-bool flecs_defer_clear(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdClear, entity, 0);
-        return true;
-    }
-
-    return false;
 }
 
 bool flecs_defer_on_delete_action(
@@ -6278,34 +6254,6 @@ bool flecs_defer_bulk_new(
     cmd->is._n.count = count;
     *ids_out = ids;
     return true;
-}
-
-bool flecs_defer_add(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdAdd, entity, id);
-        return true;
-    }
-
-    return false;
-}
-
-bool flecs_defer_remove(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_id_t id)
-{
-    if (flecs_defer_cmd(stage, deferred)) {
-        flecs_cmd_new(stage, EcsCmdRemove, entity, id);
-        return true;
-    }
-
-    return false;
 }
 
 static const ecs_type_info_t* flecs_defer_get_type_info(
@@ -6615,50 +6563,33 @@ static bool flecs_remove_invalid(
     ecs_id_t id,
     ecs_id_t *id_out)
 {
-    if (ECS_HAS_ID_FLAG(id, PAIR)) {
-        ecs_entity_t rel = ECS_PAIR_FIRST(id);
-        if (!flecs_entities_is_valid(world, rel)) {
-            /* After relationship is deleted we can no longer see what its
-             * delete action was, so pretend this never happened */
-            *id_out = 0;
-            return true;
-        } else {
-            ecs_entity_t tgt = ECS_PAIR_SECOND(id);
-            if (!flecs_entities_is_valid(world, tgt)) {
-                /* Check the relationship's policy for deleted targets */
-                ecs_component_record_t *cr = flecs_components_get(world, 
-                    ecs_pair(rel, EcsWildcard));
-                if (cr) {
-                    ecs_entity_t action = ECS_ID_ON_DELETE_TARGET(cr->flags);
-                    if (action == EcsDelete) {
-                        /* Entity should be deleted, don't bother checking
-                         * other ids */
-                        return false;
-                    } else if (action == EcsPanic) {
-                        /* If policy is Panic, this target should not have
-                         * been deleted */
-                        flecs_throw_invalid_delete(world, id);
-                    } else {
-                        *id_out = 0;
-                        return true;
-                    }
-                } else {
-                    *id_out = 0;
-                    return true;
-                }
-            }
-        }
-    } else {
-        id &= ECS_COMPONENT_MASK;
-        if (!flecs_entities_is_valid(world, id)) {
+    if (!ECS_HAS_ID_FLAG(id, PAIR)) {
+        if (!flecs_entities_is_valid(world, id & ECS_COMPONENT_MASK)) {
             /* After component is deleted we can no longer see what its
              * delete action was, so pretend this never happened */
             *id_out = 0;
-            return true;
         }
+        return true;
     }
 
-    return true;
+    ecs_entity_t rel = ECS_PAIR_FIRST(id);
+    bool rel_valid = flecs_entities_is_valid(world, rel);
+    if (rel_valid && flecs_entities_is_valid(world, ECS_PAIR_SECOND(id))) {
+        return true;
+    }
+
+    /* Check the relationship's policy for deleted targets */
+    ecs_component_record_t *cr = rel_valid
+        ? flecs_components_get(world, ecs_pair(rel, EcsWildcard)) : NULL;
+    ecs_entity_t action = cr ? ECS_ID_ON_DELETE_TARGET(cr->flags) : 0;
+    if (action == EcsPanic) {
+        /* If policy is Panic, this target should not have been deleted */
+        flecs_throw_invalid_delete(world, id);
+    } else {
+        *id_out = 0;
+    }
+
+    return action != EcsDelete;
 }
 
 static bool flecs_cmd_parent_is_alive(
@@ -6675,6 +6606,7 @@ static bool flecs_cmd_parent_is_alive(
 
 typedef struct ecs_cmd_run_t {
     ecs_table_t *src;
+    ecs_id_t parent;
     ecs_table_diff_builder_t diff;
     ecs_vec_t assigned;
     uint64_t assigned_mask[4];
@@ -6707,24 +6639,77 @@ static bool flecs_cmd_run_is_reverted(
     const ecs_cmd_run_t *run,
     const ecs_table_diff_t *diff)
 {
-    int32_t i;
-    if (ecs_vec_count(&run->diff.removed)) {
-        for (i = 0; i < diff->added.count; i ++) {
-            if (ecs_table_has_id(world, run->src, diff->added.array[i])) {
-                return true;
-            }
+    int32_t i, added = ecs_vec_count(&run->diff.added);
+    int32_t removed = ecs_vec_count(&run->diff.removed);
+    for (i = 0; removed && i < diff->added.count; i ++) {
+        if (ecs_table_has_id(world, run->src, diff->added.array[i])) {
+            return true;
         }
     }
 
-    if (ecs_vec_count(&run->diff.added)) {
-        for (i = 0; i < diff->removed.count; i ++) {
-            if (!ecs_table_has_id(world, run->src, diff->removed.array[i])) {
-                return true;
-            }
+    for (i = 0; added && i < diff->removed.count; i ++) {
+        if (!ecs_table_has_id(world, run->src, diff->removed.array[i])) {
+            return true;
         }
     }
 
     return false;
+}
+
+static FLECS_NOINLINE bool flecs_cmd_run_defer_parent(
+    ecs_world_t *world,
+    ecs_cmd_run_t *run,
+    ecs_cmd_t *cmds,
+    int32_t count)
+{
+    ecs_id_t parent = cmds[0].id;
+    if (cmds[0].kind != EcsCmdAdd || run->src != &world->store.root ||
+        !flecs_entities_is_valid(world, ECS_PAIR_SECOND(parent)))
+    {
+        return false;
+    }
+
+    int32_t i;
+    for (i = 1; i < count && cmds[i].entity == cmds[0].entity; i ++) {
+        ecs_id_t id = cmds[i].id;
+        const ecs_component_record_t *cr = flecs_components_get(world, id);
+        if (!cr || (cr->flags & EcsIdWith) || ECS_IS_PAIR(id) ||
+#ifdef FLECS_PREFAB
+            id == EcsPrefab ||
+#endif
+            id == ecs_id(EcsParent))
+        {
+            return false;
+        }
+    }
+
+    ecs_vec_append_t(
+        &world->allocator, &run->diff.added, ecs_id_t)[0] = parent;
+    run->parent = parent;
+    cmds[0].kind = EcsCmdSkip;
+    return true;
+}
+
+static FLECS_NOINLINE ecs_table_t* flecs_cmd_run_add_parent(
+    ecs_world_t *world,
+    ecs_cmd_run_t *run,
+    ecs_table_t *table)
+{
+    ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
+    table = flecs_table_traverse_add(world, table, &run->parent, &diff);
+
+    ecs_vec_t *vec = &run->diff.added;
+    int32_t count = ecs_vec_count(vec), insert = diff.added.count - 1;
+    if (insert) {
+        ecs_vec_set_count_t(&world->allocator, vec, ecs_id_t, count + insert);
+        ecs_id_t *ids = ecs_vec_first(vec);
+        ecs_os_memmove_n(&ids[insert + 1], &ids[1], ecs_id_t, count - 1);
+        ecs_os_memcpy_n(ids, diff.added.array, ecs_id_t, insert + 1);
+    }
+
+    diff.added.count = 0;
+    flecs_table_diff_build_append_table(world, &run->diff, &diff);
+    return table;
 }
 
 static ecs_table_t* flecs_cmd_run_add(
@@ -6935,6 +6920,12 @@ static bool flecs_cmd_run_merge(
     ecs_vec_clear(&run->assigned);
     ecs_os_memset_n(run->assigned_mask, 0, uint64_t, 4);
     run->src = src;
+    run->parent = 0;
+
+    if (ECS_HAS_RELATION(cmds[first].id, EcsChildOf)) {
+        first += flecs_cmd_run_defer_parent(
+            world, run, &cmds[first], count - first);
+    }
 
     for (cur = first; cur < count; cur ++) {
         ecs_cmd_t *cmd = &cmds[cur];
@@ -6975,13 +6966,15 @@ static bool flecs_cmd_run_merge(
         }
     }
 
-    if (cur == first) {
+    if (run->parent) {
+        dst = flecs_cmd_run_add_parent(world, run, dst);
+    } else if (cur == first) {
         return false;
     }
 
     commands->merged = cur;
     world->info.cmd.batched_entity_count ++;
-    world->info.cmd.batched_command_count += cur - first;
+    world->info.cmd.batched_command_count += cur - commands->cursor;
 
     if (has_value && dst == src) {
         notify |= flecs_cmd_run_assign(world, entity, r, cmds, first, cur);
@@ -6995,7 +6988,7 @@ static bool flecs_cmd_run_merge(
     }
 
     if (!notify) {
-        world->info.cmd.discard_count += cur - first;
+        world->info.cmd.discard_count += cur - commands->cursor;
         commands->cursor = cur;
     }
 
@@ -7060,14 +7053,11 @@ static void flecs_cmd_exec(
         break;
     }
     case EcsCmdSet:
-        flecs_set_id_move(world, e, id, flecs_itosize(cmd->is._1.size),
-            cmd->is._1.value, kind);
-        world->info.cmd.set_count ++;
-        break;
     case EcsCmdEnsure:
         flecs_set_id_move(world, e, id, flecs_itosize(cmd->is._1.size),
             cmd->is._1.value, kind);
-        world->info.cmd.ensure_count ++;
+        world->info.cmd.set_count += kind == EcsCmdSet;
+        world->info.cmd.ensure_count += kind == EcsCmdEnsure;
         break;
     case EcsCmdModified:
         flecs_modified_id_if(world, e, id);
@@ -8259,7 +8249,7 @@ static const ecs_table_record_t* flecs_get_derived_record(
     if (!(table->flags & EcsTableHasDerived) ||
         !flecs_table_record_is_inherited(table, tr))
     {
-        return NULL;
+        return tr;
     }
 
     ecs_component_record_t *cr = flecs_components_get(
@@ -8299,10 +8289,6 @@ static flecs_component_ptr_t flecs_get_component_ptr(
 
     if ((tr->column == -1) || (cr->flags & EcsIdSparse)) {
         tr = flecs_get_derived_record(world, table, tr, &cr);
-        if (!tr) {
-            return (flecs_component_ptr_t){0};
-        }
-
         if (cr->flags & EcsIdSparse) {
             ecs_entity_t entity = ecs_table_entities(table)[row];
             return (flecs_component_ptr_t){
@@ -8513,7 +8499,7 @@ const ecs_entity_t* flecs_bulk_new(
 
     int32_t row = flecs_table_appendn(world, table, count, entities);
 
-    if (!table->type.count && !component_data) {
+    if (!table->type.count && !diff->added.count && !component_data) {
         flecs_commands_end(world, world->stages[0]);
         return entities;        
     }
@@ -8657,7 +8643,7 @@ void flecs_add_id(
 {
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_add(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdAdd, entity, component)) {
         return;
     }
 
@@ -9498,7 +9484,7 @@ void ecs_clear(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_clear(stage, deferred, entity)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdClear, entity, 0)) {
         return;
     }
 
@@ -9538,7 +9524,7 @@ void ecs_delete(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_delete(stage, deferred, entity)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdDelete, entity, 0)) {
         return;
     }
 
@@ -9643,7 +9629,7 @@ void ecs_remove_id(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_remove(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdRemove, entity, component)) {
         return;
     }
 
@@ -9803,8 +9789,8 @@ const void* ecs_get_id(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (component < FLECS_HI_COMPONENT_ID) {
+        ecs_get_low_id(table, r, component);
         if (!world->non_trivial_lookup[component]) {
-            ecs_get_low_id(table, r, component);
             return NULL;
         }
     }
@@ -9826,11 +9812,7 @@ const void* ecs_get_id(
         return flecs_get_base_component(world, table, component, cr, 0);
     } else {
         if ((tr->column == -1) || (cr->flags & EcsIdSparse)) {
-            const ecs_table_record_t *derived_tr = flecs_get_derived_record(
-                world, table, tr, &cr);
-            if (derived_tr) {
-                tr = derived_tr;
-            }
+            tr = flecs_get_derived_record(world, table, tr, &cr);
         }
 
         if (cr->flags & EcsIdSparse) {
@@ -9881,9 +9863,12 @@ void* ecs_get_mut_id(
     ecs_assert(r != NULL, ECS_INVALID_PARAMETER, NULL);
 
     if (component < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_lookup[component]) {
+        ecs_flags8_t flags = world->non_trivial_lookup[component];
+        if (!(flags & EcsNonTrivialIdSparse)) {
             ecs_get_low_id(r->table, r, component);
-            return NULL;
+            if (!flags) {
+                return NULL;
+            }
         }
     }
 
@@ -10104,7 +10089,7 @@ void ecs_modified_id(
 
     deferred |= (world->flags & (EcsWorldReadonly | EcsWorldMultiThreaded))
         == EcsWorldReadonly;
-    if (flecs_defer_modified(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdModified, entity, component)) {
         return;
     }
 
@@ -10409,8 +10394,8 @@ bool ecs_has_id(
     ecs_table_t *table = r->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (component < FLECS_HI_COMPONENT_ID &&
-        !world->non_trivial_lookup[component])
+    if (component < FLECS_HI_COMPONENT_ID && (table->component_map[component] ||
+        !world->non_trivial_lookup[component]))
     {
         return table->component_map[component] != 0;
     }
@@ -12913,11 +12898,10 @@ error:
     return NULL;
 }
 
-void* ecs_field_at_w_size(
+const ecs_sparse_t* flecs_field_sparse(
     const ecs_iter_t *it,
     size_t size,
-    int8_t index,
-    int32_t row)
+    int8_t index)
 {
     ecs_check(it->flags & EcsIterIsValid, ECS_INVALID_PARAMETER,
         "operation invalid before calling next()");
@@ -12936,16 +12920,26 @@ void* ecs_field_at_w_size(
     ecs_check(it->row_fields & (1ull << index), ECS_INVALID_PARAMETER,
         "field %d has no data", index);
 
-    ecs_entity_t src = it->sources[index];
-    if (!src) {
-        src = it->entities[row];
-    }
-
-    const ecs_sparse_t *sparse = cr->sparse;
     (void)size;
-    return flecs_sparse_get(sparse, sparse->size, src);
+    return cr->sparse;
 error:
     return NULL;
+}
+
+void* ecs_field_at_w_size(
+    const ecs_iter_t *it,
+    size_t size,
+    int8_t index,
+    int32_t row)
+{
+    const ecs_sparse_t *sparse = flecs_field_sparse(it, size, index);
+    if (!sparse) {
+        return NULL;
+    }
+
+    ecs_entity_t src = it->sources[index];
+    return flecs_sparse_get(
+        sparse, sparse->size, src ? src : it->entities[row]);
 }
 
 bool ecs_field_is_readonly(
@@ -16715,7 +16709,7 @@ static int flecs_multi_observer_init(
         child_desc.term_index_ = flecs_ito(int8_t, i);
 
         /* Don't create observers for non-$this terms */
-        if (!ecs_term_match_this(term) && ((term->src.id & EcsIsVariable) ||
+        if (!ecs_term_match_this(term) && (optional_only || (term->src.id & EcsIsVariable) ||
             (only_table_events && ecs_term_match_0(term))))
         {
             continue;
@@ -19326,7 +19320,7 @@ void ecs_ref_modified_id(
         }
     }
 
-    if (flecs_defer_modified(stage, deferred, ref->entity, id)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdModified, ref->entity, id)) {
         return;
     }
 
@@ -28700,22 +28694,34 @@ typedef enum ecs_json_token_t {
     JsonInvalid
 } ecs_json_token_t;
 
-typedef struct ecs_json_value_ser_ctx_t {
-    ecs_entity_t type;
-    const EcsTypeSerializer *ser;
-    char *id_label;
+#define FLECS_JSON_LABEL_COUNT (64)
+
+typedef struct ecs_json_label_t {
     ecs_id_t id;
+    int32_t start;
+    int32_t len;
+} ecs_json_label_t;
+
+typedef struct ecs_json_value_ser_ctx_t {
+    const ecs_type_info_t *ti;
+    const EcsTypeSerializer *ser;
+    const void *ptr;
+    int32_t start;
+    int32_t len;
+    int32_t misses;
+    ecs_json_label_t label;
 } ecs_json_value_ser_ctx_t;
 
 /* Cached data for serializer */
 typedef struct ecs_json_ser_ctx_t {
-    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
+    bool cached;
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
     ecs_map_t type_info_seen;
-    ecs_entity_t parent;
-    int32_t parent_start;
-    int32_t parent_len;
+    ecs_json_label_t parent;
+    int32_t value_count;
+    ecs_json_label_t labels[FLECS_JSON_LABEL_COUNT];
+    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
 } ecs_json_ser_ctx_t;
 
 typedef struct ecs_json_this_data_t {
@@ -28847,6 +28853,25 @@ void flecs_json_id(
     const ecs_world_t *world,
     ecs_id_t id);
 
+void flecs_json_label(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id,
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx,
+    ecs_json_label_t *local);
+
+static inline ecs_json_value_ser_ctx_t* flecs_json_value_ctx(
+    ecs_json_ser_ctx_t *ser_ctx,
+    int32_t index)
+{
+    while (ser_ctx->value_count <= index) {
+        ecs_os_zeromem(&ser_ctx->value_ctx[ser_ctx->value_count ++]);
+    }
+
+    return &ser_ctx->value_ctx[index];
+}
+
 void flecs_json_id_member(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -28875,11 +28900,12 @@ void flecs_json_serialize_query(
     const ecs_query_t *q,
     ecs_strbuf_t *buf);
 
-int flecs_json_ser_type(
+int flecs_json_ser_ctx_value(
     const ecs_world_t *world,
-    const ecs_vec_t *ser,
-    const void *base,
-    ecs_strbuf_t *str);
+    ecs_json_value_ser_ctx_t *ctx,
+    const void *ptr,
+    ecs_strbuf_t *buf,
+    bool repeat);
 
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
@@ -28954,7 +28980,7 @@ bool flecs_json_mark_serialized(
 
 void flecs_json_accum_type_info(
     const ecs_world_t *world,
-    ecs_entity_t typeid,
+    const ecs_type_info_t *ti,
     ecs_json_ser_ctx_t *ser_ctx);
 
 void flecs_json_type_info_accum_init(
@@ -28967,9 +28993,9 @@ void flecs_json_type_info_accum_fini(
     ecs_strbuf_t *type_info_buf);
 
 void flecs_json_assemble_output(
-    ecs_strbuf_t *out,
+    ecs_strbuf_t *buf,
+    int32_t start,
     ecs_strbuf_t *type_info_buf,
-    ecs_strbuf_t *body_buf,
     bool pretty);
 
 #endif
@@ -29095,13 +29121,13 @@ struct ecs_http_server_t {
 };
 
 typedef struct {
-    ecs_strbuf_t buf;
     ecs_http_method_t method;
     int32_t body_offset;
     int32_t line_offset;
     int32_t scan;
     int32_t content_length;
     bool invalid;
+    ecs_strbuf_t buf;
 } ecs_http_fragment_t;
 
 typedef struct {
@@ -29214,11 +29240,7 @@ static void flecs_rest_bool_param(
 {
     const char *value = ecs_http_get_param(req, name);
     if (value) {
-        if (!ecs_os_strcmp(value, "true")) {
-            value_out[0] = true;
-        } else {
-            value_out[0] = false;
-        }
+        value_out[0] = !ecs_os_strcmp(value, "true");
     }
 }
 
@@ -30431,60 +30453,57 @@ static bool flecs_rest_get_query(
 
 #ifdef FLECS_STATS
 
-static void flecs_rest_array_append_(
+static void flecs_rest_array_append(
     ecs_strbuf_t *reply,
-    const char *field,
-    int32_t field_len,
     const ecs_float_t *values,
     int32_t t)
 {
-    ecs_strbuf_list_appendch(reply, '"');
-    ecs_strbuf_appendstrn(reply, field, field_len);
-    ecs_strbuf_appendlit(reply, "\":");
-    ecs_strbuf_list_push(reply, "[", ",");
+    ecs_strbuf_appendch(reply, '[');
 
-    int32_t i;
-    for (i = t + 1; i <= (t + ECS_STAT_WINDOW); i ++) {
-        int32_t index = i % ECS_STAT_WINDOW;
-        ecs_strbuf_list_next(reply);
-        ecs_strbuf_appendflt(reply, (double)values[index], '"');
+    int32_t i, count;
+    ecs_float_t value = values[(t + 1) % ECS_STAT_WINDOW], next = 0;
+    for (i = 1; i <= ECS_STAT_WINDOW; i += count, value = next) {
+        for (count = 1; i + count <= ECS_STAT_WINDOW; count ++) {
+            next = values[(t + i + count) % ECS_STAT_WINDOW];
+            if (ECS_NEQ(next, value)) {
+                break;
+            }
+        }
+
+        int32_t start = reply->length;
+        ecs_strbuf_appendflt(reply, (double)value, '"');
+        ecs_strbuf_appendch(reply, ',');
+
+        int32_t len = reply->length - start, size = len * count;
+        for (; len < size; len = reply->length - start) {
+            flecs_strbuf_append_copy(reply, start, ECS_MIN(len, size - len));
+        }
     }
 
-    ecs_strbuf_list_pop(reply, "]");
+    reply->content[reply->length - 1] = ']';
 }
-
-#define flecs_rest_array_append(reply, field, values, t)\
-    flecs_rest_array_append_(reply, field, sizeof(field) - 1, values, t)
 
 static void flecs_rest_gauge_append(
     ecs_strbuf_t *reply,
     const ecs_metric_t *m,
-    const char *field,
-    int32_t field_len,
     int32_t t,
     const char *brief,
     int32_t brief_len)
 {
-    ecs_strbuf_list_appendch(reply, '"');
-    ecs_strbuf_appendstrn(reply, field, field_len);
-    ecs_strbuf_appendlit(reply, "\":");
-    ecs_strbuf_list_push(reply, "{", ",");
-
-    flecs_rest_array_append(reply, "avg", m->gauge.avg, t);
-    flecs_rest_array_append(reply, "min", m->gauge.min, t);
-    flecs_rest_array_append(reply, "max", m->gauge.max, t);
-
-    if (brief) {
-        ecs_strbuf_list_appendlit(reply, "\"brief\":\"");
-        ecs_strbuf_appendstrn(reply, brief, brief_len);
-        ecs_strbuf_appendch(reply, '"');
-    }
-
-    ecs_strbuf_list_pop(reply, "}");
+    ecs_strbuf_appendlit(reply, "{\"avg\":");
+    flecs_rest_array_append(reply, m->gauge.avg, t);
+    ecs_strbuf_appendlit(reply, ",\"min\":");
+    flecs_rest_array_append(reply, m->gauge.min, t);
+    ecs_strbuf_appendlit(reply, ",\"max\":");
+    flecs_rest_array_append(reply, m->gauge.max, t);
+    ecs_strbuf_appendlit(reply, ",\"brief\":\"");
+    ecs_strbuf_appendstrn(reply, brief, brief_len);
+    ecs_strbuf_appendlit(reply, "\"}");
 }
 
 #define ECS_GAUGE_APPEND_T(reply, s, field, t, brief)\
-    flecs_rest_gauge_append(reply, &(s)->field, #field, sizeof(#field) - 1, t, brief, sizeof(brief) - 1)
+    (ecs_strbuf_list_appendlit(reply, "\"" #field "\":"),\
+        flecs_rest_gauge_append(reply, &(s)->field, t, brief, sizeof(brief) - 1))
 
 #define ECS_GAUGE_APPEND(reply, s, field, brief)\
     ECS_GAUGE_APPEND_T(reply, s, field, (s)->t, brief)
@@ -30845,7 +30864,7 @@ static void flecs_rest_append_component_traits(
     FLECS_REST_TRAIT(EcsIdOnInstantiateDontInherit, "(OnInstantiate,DontInherit)")
     FLECS_REST_TRAIT(EcsIdExclusive, "Exclusive")
     FLECS_REST_TRAIT(EcsIdTraversable, "Traversable")
-    FLECS_REST_TRAIT(EcsPairIsTag, "PairIsTag")
+    FLECS_REST_TRAIT(EcsIdPairIsTag, "PairIsTag")
     FLECS_REST_TRAIT(EcsIdWith, "With")
     FLECS_REST_TRAIT(EcsIdCanToggle, "CanToggle")
     FLECS_REST_TRAIT(EcsIdIsTransitive, "IsTransitive")
@@ -31921,10 +31940,6 @@ ecs_entity_t flecs_run_system(
     ecs_ftime_t delta_time,
     void *param,
     ecs_time_t *time);
-
-void flecs_system_reset_time_spent(
-    const ecs_world_t *world,
-    ecs_system_t *system_data);
 
 #endif
 
@@ -34546,19 +34561,13 @@ void flecs_sparse_clear(
 {
     ecs_assert(sparse != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    int32_t i, count = ecs_vec_count(&sparse->pages);
-    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages, ecs_sparse_page_t);
-    for (i = 0; i < count; i ++) {
-        int32_t *indices = pages[i].sparse;
-        if (indices) {
-            ecs_os_memset_n(indices, 0, int32_t, FLECS_SPARSE_PAGE_SIZE);
-        }
+    ecs_size_t size = sparse->size;
+    int32_t i, count = flecs_sparse_count(sparse);
+    for (i = 0; size && i < count; i ++) {
+        ecs_os_memset(flecs_sparse_get_dense(sparse, size, i), 0, size);
     }
 
-    ecs_vec_set_count_t(sparse->allocator, &sparse->dense, uint64_t, 1);
-
     sparse->count = 1;
-    sparse->max_id = 0;
 }
 
 void flecs_sparse_fini(
@@ -34845,19 +34854,16 @@ void flecs_sparse_shrink(
 {
     int32_t i, e, max_page_index = -1, count = ecs_vec_count(&sparse->dense);
     uint64_t *dense_array = ecs_vec_first_t(&sparse->dense, uint64_t);
+    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages,
+        ecs_sparse_page_t);
 
     /* Unpair not alive ids from the dense elements that are removed below */
     for (i = sparse->count; i < count; i ++) {
-        ecs_sparse_page_t *page = flecs_sparse_get_page(
-            sparse, FLECS_SPARSE_PAGE(dense_array[i]));
-        if (page && page->sparse) {
-            page->sparse[FLECS_SPARSE_OFFSET(dense_array[i])] = 0;
-        }
+        uint64_t id = dense_array[i];
+        pages[FLECS_SPARSE_PAGE(id)].sparse[FLECS_SPARSE_OFFSET(id)] = 0;
     }
 
     count = ecs_vec_count(&sparse->pages);
-    ecs_sparse_page_t *pages = ecs_vec_first_t(&sparse->pages,
-        ecs_sparse_page_t);
     for (i = 0; i < count; i ++) {
         ecs_sparse_page_t *page = &pages[i];
         if (!page->sparse) {
@@ -34865,18 +34871,9 @@ void flecs_sparse_shrink(
             continue;
         }
 
-        bool has_alive = false;
-        for (e = 0; e < FLECS_SPARSE_PAGE_SIZE; e ++) {
-            uint64_t id = 
-                flecs_ito(uint64_t, (i * FLECS_SPARSE_PAGE_SIZE) + e);
+        for (e = 0; e < FLECS_SPARSE_PAGE_SIZE && !page->sparse[e]; e ++) { }
 
-            if (flecs_sparse_is_alive(sparse, id)) {
-                has_alive = true;
-                break;
-            }
-        }
-
-        if (!has_alive) {
+        if (e == FLECS_SPARSE_PAGE_SIZE) {
             flecs_sparse_page_free(sparse, page);
         } else {
             max_page_index = i;
@@ -35215,10 +35212,6 @@ static char* flecs_strbuf_itoa(
     return ptr;
 }
 
-static char* flecs_strbuf_reserve(
-    ecs_strbuf_t *b,
-    int32_t n);
-
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,
@@ -35236,33 +35229,29 @@ void flecs_strbuf_ftoa(
         return;
     }
 
-    char buf[32] = {0}, *str, *end = &buf[32];
+    char buf[64], *str, *end = &buf[24];
     double parsed, magnitude = fabs(value), scaled = magnitude;
     double min = single ? (double)FLT_MIN : DBL_MIN;
     int digits, exp = 0, max = single ? 9 : 17, bits = single ? 25 : 54;
-    uint64_t rem, one, decimal = 0, half_ulp = 1;
+    uint64_t rem, one = 0, decimal = 0, half_ulp = 1;
     ecs_os_memcpy_t(&rem, &magnitude, double);
     int shift = bits + 1022 - (int)(rem >> 52);
     rem = (rem << 11 | 1ull << 63) >> (64 - bits);
+    bool pow2 = rem == 1ull << (bits - 1), more = false;
 
     if (shift > 0 && magnitude >= 1e-9) {
-        bool pow2 = rem == 1ull << (bits - 1);
         for (; shift > 60; shift --, exp --) {
             half_ulp *= 5;
             scaled *= 10;
         }
 
+        one = 1ull << shift;
         decimal = (uint64_t)scaled;
         rem = rem * half_ulp - (decimal << shift);
-        for (;; shift --, exp --, rem *= 5, half_ulp *= 5, decimal *= 10) {
-            one = 1ull << shift;
-            decimal += (uint64_t)((int64_t)rem >> shift);
-            rem &= one - 1;
-            if ((rem * 2 > one ? one - rem : rem << pow2) < half_ulp) {
-                break;
-            }
-        }
-        decimal += rem * 2 + (decimal & 1) > one;
+        decimal += (uint64_t)((int64_t)rem >> shift);
+        rem &= one - 1;
+        more = (rem * 2 > one ? one - rem : rem << pow2) >= half_ulp;
+        decimal += !more && rem * 2 + (decimal & 1) > one;
     } else if (!single && magnitude >= 1e-22 && magnitude < 1e-9) {
         decimal = (uint64_t)(magnitude * 1e22 + 0.5);
         parsed = (double)decimal / 1e22;
@@ -35270,10 +35259,19 @@ void flecs_strbuf_ftoa(
         exp = -22;
     }
 
-    if (decimal) {
+    if (decimal || more) {
         str = flecs_strbuf_itoa(end, (int64_t)decimal);
+        exp += flecs_ito(int, end - str) - 1;
+        while (more) {
+            rem *= 5;
+            half_ulp *= 5;
+            one >>= 1;
+            *end ++ = (char)('0' + (rem >> -- shift));
+            rem &= one - 1;
+            more = (rem * 2 > one ? one - rem : rem << pow2) >= half_ulp;
+            if (!more && rem * 2 + (end[-1] & 1) > one) end[-1] ++;
+        }
         digits = flecs_ito(int, end - str);
-        exp += digits - 1;
     } else {
         digits = magnitude < min ? 0 : single ? FLT_DIG - 1 : DBL_DIG - 1;
         do {
@@ -35284,23 +35282,28 @@ void flecs_strbuf_ftoa(
         exp = atoi(end + 1);
         str = end - digits;
         str[0] = buf[0];
+        ecs_os_memcpy(end, "000", 3);
     }
 
-    while (digits > 1 && str[digits - 1] == '0') {
-        digits --;
-    }
+    for (; digits > 1 && str[digits - 1] == '0'; digits --) { }
 
     bool scientific = exp < -10 || exp >= 18 || exp >= digits + 3;
     int point = scientific ? 1 : exp + 1;
     char *ptr = flecs_strbuf_reserve(out, 48);
     if (scientific && delim) *ptr ++ = delim;
     if (value < 0) *ptr ++ = '-';
-    if (point <= 0) *ptr ++ = '0';
-    for (int i = point < 0 ? point : 0; i < digits || i < point; i ++) {
-        if (i == point) *ptr ++ = '.';
-        *ptr ++ = i >= 0 && i < digits ? str[i] : '0';
+    if (point <= 0) {
+        ecs_os_memcpy(ptr, "0.0000000000", 12);
+        ptr += 2 - point;
+        point = digits;
     }
-    out->length = flecs_ito(int32_t, ptr - out->content);
+    ecs_os_memcpy(ptr, str, 24);
+    if (point < digits) {
+        ptr[point] = '.';
+        ecs_os_memcpy(&ptr[point + 1], &str[point], 24);
+        point = digits + 1;
+    }
+    out->length = flecs_ito(int32_t, ptr + point - out->content);
     if (scientific) {
         ecs_strbuf_appendch(out, 'e');
         ecs_strbuf_appendint(out, exp);
@@ -35369,7 +35372,7 @@ static char* flecs_strbuf_ptr(
     return &b->content[b->length];
 }
 
-static char* flecs_strbuf_reserve(
+char* flecs_strbuf_reserve(
     ecs_strbuf_t *b,
     int32_t n)
 {
@@ -35425,6 +35428,16 @@ void ecs_strbuf_appendstrn(
     b->length += len;
 }
 
+void flecs_strbuf_append_copy(
+    ecs_strbuf_t *b,
+    int32_t start,
+    int32_t len)
+{
+    char *dst = flecs_strbuf_reserve(b, len);
+    ecs_os_memcpy(dst, &b->content[start], len);
+    b->length += len;
+}
+
 static void flecs_strbuf_appendch(
     ecs_strbuf_t *b,
     char ch)
@@ -35453,9 +35466,6 @@ void ecs_strbuf_append(
     const char* fmt,
     ...)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(fmt != NULL, ECS_INVALID_PARAMETER, NULL);
-
     va_list args;
     va_start(args, fmt);
     ecs_strbuf_vappend(b, fmt, args);
@@ -35474,7 +35484,6 @@ void ecs_strbuf_appendint(
     ecs_strbuf_t *b,
     int64_t v)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL); 
     char numbuf[32], *end = &numbuf[32];
     char *ptr = flecs_strbuf_itoa(end, v);
     ecs_strbuf_appendstrn(b, ptr, flecs_ito(int32_t, end - ptr));
@@ -35627,7 +35636,6 @@ void ecs_strbuf_list_appendch(
     ecs_strbuf_t *b,
     char ch)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_strbuf_list_next(b);
     flecs_strbuf_appendch(b, ch);
 }
@@ -35637,9 +35645,6 @@ void ecs_strbuf_list_append(
     const char *fmt,
     ...)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(fmt != NULL, ECS_INVALID_PARAMETER, NULL);
-
     ecs_strbuf_list_next(b);
 
     va_list args;
@@ -35652,9 +35657,6 @@ void ecs_strbuf_list_appendstr(
     ecs_strbuf_t *b,
     const char *str)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
-
     ecs_strbuf_list_next(b);
     ecs_strbuf_appendstr(b, str);
 }
@@ -35664,9 +35666,6 @@ void ecs_strbuf_list_appendstrn(
     const char *str,
     int32_t n)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
-
     ecs_strbuf_list_next(b);
     ecs_strbuf_appendstrn(b, str, n);
 }
@@ -38352,6 +38351,7 @@ int flecs_term_finalize(
         return -1;
     }
 
+    world = ecs_get_world(world);
     if (ctx->query && ECS_IS_VALUE_PAIR(term->id) &&
         (second->id & EcsIsVariable))
     {
@@ -39130,6 +39130,17 @@ static int flecs_query_finalize_terms(
                 continue;
             }
 
+            bool conditional = term->oper == EcsOptional ||
+                (term->flags_ & (EcsTermIsOr|EcsTermIsScope));
+            bool per_entity = conditional
+                ? (term->flags_ & (EcsTermIsCacheable|EcsTermIsToggle)) !=
+                    EcsTermIsCacheable
+                : term->oper != EcsNot && (term->flags_ &
+                    (EcsTermDontFragment|EcsTermMatchDontFragment));
+            if (per_entity && ecs_term_match_this(term)) {
+                q->flags |= EcsQueryMatchSingleChildren;
+            }
+
             cacheable_terms += (term->flags_ & EcsTermIsCacheable) != 0;
             match_only_self &= !(term->src.id & EcsUp);
             is_trivial &= (term->flags_ & EcsTermIsTrivial) != 0;
@@ -39364,7 +39375,7 @@ bool flecs_query_finalize_simple(
         ecs_term_t *term = &q->terms[i];
         ecs_id_t id = term->id;
 
-        ecs_entity_t first = id;
+        ecs_entity_t first = id & ECS_COMPONENT_MASK;
         if (ECS_IS_PAIR(id)) {
             ecs_entity_t second = flecs_entities_get_alive(world, 
                 ECS_PAIR_SECOND(id));
@@ -39500,7 +39511,7 @@ bool flecs_query_finalize_simple(
         {
             term->flags_ |= EcsTermIdInherited;
             q->flags |= EcsQueryHasComponentInheritance;
-            trivial = false; inherited_count ++;
+            inherited_count = (int8_t)(inherited_count + trivial); trivial = false;
         }
 
         if (cacheable) {
@@ -40817,6 +40828,11 @@ void flecs_component_delete_sparse(
         !flecs_dont_fragment_should_emit(world, root, cr, EcsOnSet))
     {
         flecs_component_sparse_remove_all(world, cr);
+        if (flecs_sparse_count(cr->sparse) == count) {
+            flecs_sparse_clear(cr->sparse);
+            return;
+        }
+
         for (i = count - 1; i >= 0; i --) {
             flecs_sparse_remove(
                 cr->sparse, 0, flecs_sparse_ids(cr->sparse)[i]);
@@ -41409,7 +41425,7 @@ uint64_t* flecs_entity_index_new_ids(
     }
 
     index->alive_count = new_count;
-    return ecs_vec_get_t(&index->dense, uint64_t, alive_count);
+    return &ecs_vec_first_t(&index->dense, uint64_t)[alive_count];
 }
 
 void flecs_entity_index_set_size(
@@ -42112,7 +42128,7 @@ void* flecs_component_sparse_get(
     ecs_assert(cr->flags & EcsIdSparse, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(entity != 0, ECS_INTERNAL_ERROR, NULL);
 
-    if (!ecs_id_is_wildcard(cr->id)) {
+    if (!cr->pair || !ecs_id_is_wildcard(cr->id)) {
         ecs_sparse_t *sparse = cr->sparse;
         return flecs_sparse_get(sparse, sparse->size, entity);
     }
@@ -44026,7 +44042,9 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
     ecs_vec_t entities = ecs_vec_from_entities(table);
     ecs_vec_grow_t(NULL, &entities, ecs_entity_t, to_add);
     ecs_entity_t *e = ECS_ELEM_T(entities.array, ecs_entity_t, count);
-    ecs_os_memcpy_n(e, ids, ecs_entity_t, to_add);
+    if (to_add) {
+        ecs_os_memcpy_n(e, ids, ecs_entity_t, to_add);
+    }
     table->data.entities = entities.array;
 
     if (!count && to_add) {
@@ -47172,7 +47190,6 @@ static void http_connection_free(ecs_http_connection_impl_t *conn) {
         conn->pub.server->dispatch_depth --;
     }
 
-    ecs_os_free(conn->request.res);
     ecs_strbuf_reset(&conn->frag.buf);
     flecs_sparse_remove_t(&conn->pub.server->connections, 
         ecs_http_connection_impl_t, conn_id);
@@ -47195,20 +47212,13 @@ static void http_decode_url_str(
     char ch, *ptr, *dst = str;
     for (ptr = str; (ch = *ptr); ptr++) {
         if (ch == '%' && ptr[1]) {
-            dst[0] = http_hex_2_int(ptr[1], ptr[2]);
-            dst ++;
-            if (!ptr[2]) {
-                break;
-            }
-
-            ptr += 2;
+            ch = http_hex_2_int(ptr[1], ptr[2]);
+            ptr += ptr[2] ? 2 : 1;
         } else if (ch == '+') {
-            dst[0] = ' ';
-            dst ++;
-        } else {
-            dst[0] = ptr[0];
-            dst ++;
+            ch = ' ';
         }
+
+        *dst ++ = ch;
     }
 
     dst[0] = '\0';
@@ -47257,28 +47267,29 @@ static int http_request_key_compare(const void *ptr_1, const void *ptr_2) {
     return ecs_os_memcmp(type_1->array, type_2->array, count_1);
 }
 
+static double http_time(void)
+{
+    ecs_time_t t = {0, 0};
+    return ecs_time_measure(&t);
+}
+
 static ecs_http_request_entry_t* http_find_request_entry(
     ecs_http_server_t *srv,
     const char *array,
-    int32_t count)
+    int32_t count,
+    double time)
 {
     if (ECS_EQZERO(srv->cache_timeout)) {
         return NULL;
     }
 
     ecs_http_request_key_t key = { .array = array, .count = count };
-    ecs_time_t t = {0, 0};
     ecs_http_request_entry_t *entry = flecs_hashmap_get(
         &srv->request_cache, &key, ecs_http_request_entry_t);
 
-    if (entry) {
-        double age = ecs_time_measure(&t) - entry->time;
-        if (age < srv->cache_timeout && age <= srv->cache_purge_timeout) {
-            return entry;
-        }
-    }
-
-    return NULL;
+    double age = entry ? time - entry->time : 0;
+    return entry && age < srv->cache_timeout &&
+        age <= srv->cache_purge_timeout ? entry : NULL;
 }
 
 static void http_request_entry_fini(
@@ -47297,7 +47308,7 @@ static void http_reply_from_entry(
     reply->code = entry->code;
     reply->status = "OK";
     reply->content_type = "application/json";
-    reply->headers = ECS_STRBUF_INIT;
+    flecs_strbuf_init(&reply->headers);
 }
 
 static void http_insert_request_entry(
@@ -47310,9 +47321,7 @@ static void http_insert_request_entry(
         return;
     }
 
-    ecs_http_request_key_t key;
-    key.array = req->res;
-    key.count = req->req_len;
+    ecs_http_request_key_t key = { .array = req->res, .count = req->req_len };
     flecs_hashmap_result_t elem = flecs_hashmap_ensure(
         &srv->request_cache, &key, ecs_http_request_entry_t);
     ecs_http_request_entry_t *entry = elem.value;
@@ -47322,21 +47331,24 @@ static void http_insert_request_entry(
     }
 
     http_request_entry_fini(entry);
-    ecs_time_t t = {0, 0};
-    entry->time = ecs_time_measure(&t);
-    entry->content_length = ecs_strbuf_written(&reply->body);
+    entry->time = http_time();
+    entry->content_length = content_length;
     entry->content = ecs_strbuf_get(&reply->body);
     entry->code = reply->code;
     ecs_strbuf_appendstrn(&reply->body, 
             entry->content, entry->content_length);
 }
 
-static char* http_decode_request(
+static void http_decode_request(
     ecs_http_request_impl_t *req,
     ecs_http_fragment_t *frag)
 {
-    ecs_os_zeromem(req);
-    char *res = ecs_strbuf_get(&frag->buf);
+    req->pub.id = 0;
+    req->pub.body = NULL;
+    ecs_os_memset(&req->pub.header_count, 0, ECS_SIZEOF(*req) -
+        offsetof(ecs_http_request_impl_t, pub.header_count));
+    ecs_strbuf_appendch(&frag->buf, '\0');
+    char *res = frag->buf.content;
     char *target = strchr(res, ' ') + 1;
     char *end = strchr(target, ' ');
     char *line = strstr(end, "\r\n") + 2;
@@ -47396,8 +47408,6 @@ static char* http_decode_request(
         req->pub.body = res + frag->body_offset;
         req->pub.body[frag->content_length] = '\0';
     }
-
-    return res;
 }
 
 static bool http_parse_request(
@@ -47667,24 +47677,22 @@ static void http_send_reply(
 static bool http_enqueue_request(
     ecs_http_connection_impl_t *conn)
 {
-    ecs_http_request_impl_t req;
-    char *res = http_decode_request(&req, &conn->frag);
-    req.pub.conn = (ecs_http_connection_t*)conn;
+    ecs_http_request_impl_t *req = &conn->request;
+    http_decode_request(req, &conn->frag);
+    req->pub.id = conn->pub.id;
+    req->pub.conn = (ecs_http_connection_t*)conn;
 
-    if (req.pub.method == EcsHttpGet) {
-        ecs_http_request_entry_t *entry = 
-            http_find_request_entry(conn->pub.server, res, req.req_len);
+    if (req->pub.method == EcsHttpGet) {
+        ecs_http_request_entry_t *entry = http_find_request_entry(
+            conn->pub.server, req->res, req->req_len, http_time());
         if (entry) {
             ecs_http_reply_t reply;
             http_reply_from_entry(&reply, entry);
             http_send_reply(conn, &reply, false);
-            ecs_os_free(res);
             return false;
         }
     }
 
-    req.pub.id = conn->pub.id;
-    conn->request = req;
     ecs_os_linc(&ecs_http_request_received_count);
     return true;
 }
@@ -47739,8 +47747,7 @@ static void http_init_connection(
     conn->pub.id = flecs_sparse_last_id(&srv->connections);
     conn->pub.server = srv;
     conn->sock = sock_conn;
-    ecs_time_t now = {0};
-    conn->deadline = ecs_time_measure(&now) + srv->recv_timeout;
+    conn->deadline = http_time() + srv->recv_timeout;
     ecs_os_mutex_unlock(srv->lock);
 
     char *remote_host = conn->pub.host;
@@ -47894,8 +47901,7 @@ static int http_accept_connections(
 
         int ready = http_poll(fd, fd_count, 20);
         ecs_os_mutex_lock(srv->lock);
-        ecs_time_t now = {0};
-        double time = ecs_time_measure(&now);
+        double time = http_time();
         for (i = 1; i < fd_count; i ++) {
             ecs_http_connection_impl_t *conn = flecs_sparse_get_t(
                 &srv->connections, ecs_http_connection_impl_t, id[i]);
@@ -48075,10 +48081,9 @@ static void http_handle_request(
 
 static void http_purge_request_cache(
     ecs_http_server_t *srv,
+    double time,
     bool fini)
 {
-    ecs_time_t t = {0, 0};
-    double time = ecs_time_measure(&t);
     if (!fini && (time - srv->purge_time) < srv->cache_timeout) {
         return;
     }
@@ -48120,7 +48125,7 @@ static int32_t http_dequeue_requests(
         }
     }
 
-    http_purge_request_cache(srv, false);
+    http_purge_request_cache(srv, http_time(), false);
     ecs_os_mutex_unlock(srv->lock);
 
     return request_count;
@@ -48144,7 +48149,8 @@ const char* ecs_http_get_param(
     const char* name) 
 {
     for (ecs_size_t i = 0; i < req->param_count; i++) {
-        if (!ecs_os_strcmp(req->params[i].key, name)) {
+        const char *key = req->params[i].key;
+        if (key[0] == name[0] && !ecs_os_strcmp(key, name)) {
             return req->params[i].value;
         }
     }
@@ -48226,7 +48232,7 @@ void ecs_http_server_fini(
         ecs_os_mutex_free(srv->lock);
     }
 
-    http_purge_request_cache(srv, true);
+    http_purge_request_cache(srv, 0, true);
     flecs_sparse_fini(&srv->connections);
     ecs_os_free(srv);
 }
@@ -48340,7 +48346,9 @@ int ecs_http_server_http_request(
         len = ecs_os_strlen(req);
     }
 
-    ecs_http_fragment_t frag = {0};
+    ecs_http_fragment_t frag;
+    ecs_os_memset(&frag, 0, offsetof(ecs_http_fragment_t, buf));
+    flecs_strbuf_init(&frag.buf);
     if (!http_parse_request(&frag, req, len)) {
         ecs_strbuf_reset(&frag.buf);
         reply_out->code = 400;
@@ -48348,23 +48356,23 @@ int ecs_http_server_http_request(
     }
 
     ecs_http_request_impl_t request;
-    char *res = http_decode_request(&request, &frag);
+    http_decode_request(&request, &frag);
     bool lock = srv->lock && !srv->dispatch_depth;
     if (lock) {
         ecs_os_mutex_lock(srv->lock);
     }
 
-    http_purge_request_cache(srv, false);
-
-    ecs_http_request_entry_t *entry = 
-        http_find_request_entry(srv, request.res, request.req_len);
+    double time = ECS_EQZERO(srv->cache_timeout) ? 0 : http_time();
+    http_purge_request_cache(srv, time, false);
+    ecs_http_request_entry_t *entry = http_find_request_entry(
+        srv, request.res, request.req_len, time);
     if (entry) {
         http_reply_from_entry(reply_out, entry);
     } else {
         http_dispatch(srv, &request, reply_out);
     }
 
-    ecs_os_free(res);
+    ecs_strbuf_reset(&frag.buf);
 
     if (lock) {
         ecs_os_mutex_unlock(srv->lock);
@@ -52352,7 +52360,7 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrEmit,
     EcsIrConstEnd,
     EcsIrConstCached,
-    EcsIrExprBegin,
+    EcsIrConstBegin,
     EcsIrExprEnd,
     EcsIrLoadConst,
     EcsIrLoadVar,
@@ -52511,9 +52519,16 @@ typedef enum ecs_script_ir_frame_kind_t {
     EcsIrFrameIf,
     EcsIrFrameFor,
     EcsIrFrameTry,
-    EcsIrFrameWhile,
-    EcsIrFrameExpr
+    EcsIrFrameWhile
 } ecs_script_ir_frame_kind_t;
+
+typedef struct ecs_script_ir_temps_t {
+    const ecs_script_var_node_t *const_node;
+    int32_t scratch_top;
+    int32_t owned_count;
+    int32_t heap_count;
+    int32_t strbuf_count;
+} ecs_script_ir_temps_t;
 
 typedef struct ecs_script_ir_frame_t {
     int16_t kind;
@@ -52534,16 +52549,12 @@ typedef struct ecs_script_ir_frame_t {
         } if_;
         struct {
             flecs_script_for_state_t state;
+            ecs_script_ir_temps_t temps;
             int32_t vscratch_top;
             int32_t vheap_count;
         } for_;
         struct {
-            int32_t scratch_top;
-            int32_t owned_count;
-            int32_t heap_count;
-            int32_t strbuf_count;
-        } expr;
-        struct {
+            ecs_script_ir_temps_t temps;
             int32_t reg_base;
             int32_t entry;
             int32_t var_count;
@@ -52573,6 +52584,7 @@ typedef struct ecs_script_ir_vm_t {
     int32_t reg_count;
     ecs_script_ir_arena_t scratch;
     ecs_script_ir_arena_t vscratch;
+    ecs_script_ir_temps_t temps;
     ecs_vec_t owned;
     ecs_script_ir_frame_t *frames[(ECS_SCRIPT_IR_MAX_FRAMES +
         ECS_SCRIPT_IR_FRAME_CHUNK_SIZE - 1) / ECS_SCRIPT_IR_FRAME_CHUNK_SIZE];
@@ -53605,6 +53617,36 @@ void flecs_json_id_member(
     ecs_strbuf_appendch(buf, '"');
 }
 
+void flecs_json_label(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id,
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx,
+    ecs_json_label_t *local)
+{
+    bool full_paths = !desc || desc->serialize_full_paths;
+    if (!ser_ctx->cached) {
+        flecs_json_id_member(buf, world, id, full_paths);
+        return;
+    }
+
+    ecs_json_label_t *label = local && local->id == id ? local :
+        &ser_ctx->labels[(id ^ (id >> 32)) % FLECS_JSON_LABEL_COUNT];
+    if (label->id == id && label->len) {
+        flecs_strbuf_append_copy(buf, label->start, label->len);
+    } else {
+        int32_t start = ecs_strbuf_written(buf);
+        flecs_json_id_member(buf, world, id, full_paths);
+        *label = (ecs_json_label_t){
+            id, start, ecs_strbuf_written(buf) - start };
+    }
+
+    if (local) {
+        *local = *label;
+    }
+}
+
 ecs_primitive_kind_t flecs_json_op_to_primitive_kind(
     ecs_meta_op_kind_t kind) 
 {
@@ -53656,13 +53698,14 @@ bool flecs_json_mark_serialized(
 
 void flecs_json_accum_type_info(
     const ecs_world_t *world,
-    ecs_entity_t typeid,
+    const ecs_type_info_t *ti,
     ecs_json_ser_ctx_t *ser_ctx)
 {
-    if (!typeid || !ser_ctx || !ser_ctx->type_info_buf) {
+    if (!ti || !ser_ctx || !ser_ctx->type_info_buf) {
         return;
     }
 
+    ecs_entity_t typeid = ti->component;
     if (ecs_map_get(&ser_ctx->type_info_seen, typeid) != NULL) {
         return;
     }
@@ -53686,6 +53729,7 @@ void flecs_json_type_info_accum_init(
     ser_ctx->type_info_buf = type_info_buf;
     ecs_map_init(&ser_ctx->type_info_seen,
         &ECS_CONST_CAST(ecs_world_t*, world)->allocator);
+    ecs_strbuf_appendlit(type_info_buf, "\"type_info\":");
     flecs_json_object_push(type_info_buf);
 }
 
@@ -53699,15 +53743,18 @@ void flecs_json_type_info_accum_fini(
     }
 }
 
-static void flecs_json_pretty_newline(
+static char* flecs_json_pretty_space(
     ecs_strbuf_t *buf,
-    int32_t indent)
+    char *dst,
+    char ch,
+    int32_t indent,
+    int64_t left)
 {
-    ecs_strbuf_appendch(buf, '\n');
-    int32_t i;
-    for (i = 0; i < indent; i ++) {
-        ecs_strbuf_appendlit(buf, "  ");
-    }
+    buf->length = flecs_ito(int32_t, dst - buf->content);
+    dst = flecs_strbuf_reserve(buf, flecs_ito(int32_t, left + indent * 2 + 1));
+    dst[0] = ch;
+    ecs_os_memset(dst + 1, ' ', indent * 2);
+    return dst + indent * 2 + 1;
 }
 
 void ecs_json_pretty_buf(
@@ -53717,69 +53764,64 @@ void ecs_json_pretty_buf(
     ecs_assert(json != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_assert(buf != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    const char *ptr = json;
+    const char *ptr = flecs_parse_ws_eol(json), *end = ptr + ecs_os_strlen(ptr);
+    if (ptr == end) {
+        return;
+    }
+
+    char ch, *dst = flecs_strbuf_reserve(buf, flecs_ito(int32_t, end - ptr));
     int32_t indent = 0;
-    char ch;
 
-    while ((ch = ptr[0])) {
+    while ((ch = *ptr ++)) {
         switch(ch) {
-        case '"': {
+        case '"':
             /* Copy strings verbatim, including escape sequences */
-            const char *start = ptr ++;
-            while ((ch = ptr[0]) && ch != '"') {
-                if (ch == '\\' && ptr[1]) {
-                    ptr ++;
+            for (*dst ++ = ch; ptr[0] && ptr[0] != '"'; *dst ++ = *ptr ++) {
+                if (ptr[0] == '\\' && ptr[1]) {
+                    *dst ++ = *ptr ++;
                 }
-                ptr ++;
             }
 
-            if (ch) {
-                ptr ++;
+            if (ptr[0]) {
+                *dst ++ = *ptr ++;
             }
-
-            ecs_strbuf_appendstrn(buf, start, flecs_ito(int32_t, ptr - start));
-            continue;
-        }
+            break;
         case '{':
-        case '[': {
-            char close = (ch == '{') ? '}' : ']';
-            ecs_strbuf_appendch(buf, ch);
-            ptr = flecs_parse_ws_eol(ptr + 1);
+        case '[':
+            *dst ++ = ch;
+            ptr = flecs_parse_ws_eol(ptr);
 
             /* Don't spread empty scopes out over multiple lines */
-            if (ptr[0] == close) {
-                ecs_strbuf_appendch(buf, close);
-                ptr ++;
+            if (ptr[0] == (ch == '{' ? '}' : ']')) {
+                *dst ++ = *ptr ++;
             } else {
                 indent ++;
-                flecs_json_pretty_newline(buf, indent);
+                dst = flecs_json_pretty_space(
+                    buf, dst, '\n', indent, end - ptr);
             }
-            continue;
-        }
+            break;
         case '}':
         case ']':
-            if (indent) {
-                indent --;
-            }
-            flecs_json_pretty_newline(buf, indent);
-            ecs_strbuf_appendch(buf, ch);
+            indent -= indent > 0;
+            dst = flecs_json_pretty_space(
+                buf, dst, '\n', indent, end - ptr + 1);
+            *dst ++ = ch;
             break;
         case ',':
-            ecs_strbuf_appendch(buf, ',');
-            flecs_json_pretty_newline(buf, indent);
-            break;
         case ':':
-            ecs_strbuf_appendlit(buf, ": ");
+            *dst ++ = ch;
+            dst = flecs_json_pretty_space(buf, dst, ch == ',' ? '\n' : ' ',
+                ch == ',' ? indent : 0, end - ptr);
             break;
         default:
             if (!isspace((unsigned char)ch)) {
-                ecs_strbuf_appendch(buf, ch);
+                *dst ++ = ch;
             }
             break;
         }
-
-        ptr ++;
     }
+
+    buf->length = flecs_ito(int32_t, dst - buf->content);
 }
 
 char* ecs_json_pretty(
@@ -53801,36 +53843,32 @@ char* ecs_json_pretty(
 }
 
 void flecs_json_assemble_output(
-    ecs_strbuf_t *out,
+    ecs_strbuf_t *buf,
+    int32_t start,
     ecs_strbuf_t *type_info_buf,
-    ecs_strbuf_t *body_buf,
     bool pretty)
 {
-    if (pretty) {
-        ecs_strbuf_t compact = ECS_STRBUF_INIT;
-        flecs_json_assemble_output(&compact, type_info_buf, body_buf, false);
-        char *json = ecs_strbuf_get(&compact);
-        if (json) {
-            ecs_json_pretty_buf(json, out);
-            ecs_os_free(json);
-        }
-        return;
-    }
-
-    flecs_json_object_push(out);
     if (type_info_buf) {
-        flecs_json_memberl(out, "type_info");
-        ecs_strbuf_mergebuff(out, type_info_buf);
+        int32_t end = ecs_strbuf_written(buf);
+        if (end - start > 2) {
+            ecs_strbuf_appendlit(type_info_buf, ", ");
+        }
+
+        int32_t len = ecs_strbuf_written(type_info_buf);
+        ecs_strbuf_appendstrn(buf, type_info_buf->content, len);
+        char *body = &buf->content[start + 1];
+        ecs_os_memmove(body + len, body, end - start - 1);
+        ecs_os_memcpy(body, type_info_buf->content, len);
+        ecs_strbuf_reset(type_info_buf);
     }
 
-    int32_t body_len = ecs_strbuf_written(body_buf);
-    if (body_len > 2) {
-        ecs_strbuf_list_next(out);
-        ecs_strbuf_appendstrn(out, body_buf->content + 1, body_len - 2);
+    if (pretty) {
+        ecs_strbuf_appendch(buf, '\0');
+        char *json = ecs_os_strdup(&buf->content[start]);
+        buf->length = start;
+        ecs_json_pretty_buf(json, buf);
+        ecs_os_free(json);
     }
-
-    flecs_json_object_pop(out);
-    ecs_strbuf_reset(body_buf);
 }
 #endif
 
@@ -53845,13 +53883,7 @@ int flecs_entity_to_json_buf(
 {
     ecs_record_t *r = flecs_entities_get(world, entity);
     if (!r || !r->table) {
-        flecs_json_object_push(buf);
-        flecs_json_member(buf, "name");
-        ecs_strbuf_appendch(buf, '"');
-        ecs_strbuf_appendch(buf, '#');
-        ecs_strbuf_appendint(buf, (uint32_t)entity);
-        ecs_strbuf_appendch(buf, '"');
-        flecs_json_object_pop(buf);
+        ecs_strbuf_append(buf, "{\"name\":\"#%u\"}", (uint32_t)entity);
         return 0;
     }
 
@@ -53867,13 +53899,7 @@ int flecs_entity_to_json_buf(
         .field_count = 0
     };
 
-    if (flecs_json_serialize_iter_result(
-        world, &it, buf, desc, ser_ctx))
-    {
-        return -1;
-    }
-
-    return 0;
+    return flecs_json_serialize_iter_result(world, &it, buf, desc, ser_ctx);
 }
 
 int ecs_entity_to_json_buf(
@@ -53889,7 +53915,7 @@ int ecs_entity_to_json_buf(
     }
 
     ecs_json_ser_ctx_t ser_ctx;
-    ecs_os_zeromem(&ser_ctx);
+    ecs_os_memset(&ser_ctx, 0, offsetof(ecs_json_ser_ctx_t, labels));
 
     /* Initialize iterator parameters */
     ecs_iter_to_json_desc_t iter_desc = {
@@ -53913,21 +53939,28 @@ int ecs_entity_to_json_buf(
         flecs_json_type_info_accum_init(&ser_ctx, type_info_buf, world);
     }
 
-    ecs_strbuf_t entity_mem, *entity_buf = flecs_strbuf_init(&entity_mem);
+    int32_t start = ecs_strbuf_written(buf), list_sp = buf->list_sp;
+    ecs_strbuf_list_push(buf, "", ", ");
 
     int result = flecs_entity_to_json_buf(
-        world, entity, entity_buf, &iter_desc, &ser_ctx);
+        world, entity, buf, &iter_desc, &ser_ctx);
+
+    buf->list_sp = list_sp;
 
     flecs_json_type_info_accum_fini(&ser_ctx, type_info_buf);
 
     if (result) {
-        ecs_strbuf_reset(entity_buf);
         ecs_strbuf_reset(type_info_buf);
+        if (!start) {
+            ecs_strbuf_reset(buf);
+        }
+
+        buf->length = start;
         return result;
     }
 
     flecs_json_assemble_output(
-        buf, ser_ctx.type_info_buf, entity_buf, iter_desc.pretty);
+        buf, start, ser_ctx.type_info_buf, iter_desc.pretty);
 
     return 0;
 }
@@ -53956,7 +53989,7 @@ void flecs_json_serialize_field(
     flecs_json_object_push(buf);
     flecs_json_memberl(buf, "id");
 
-    ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
+    ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ctx, field);
     if (q->ids[field]) {
         flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx);
         flecs_json_id_member(buf, world, q->ids[field], true);
@@ -53986,23 +54019,24 @@ void flecs_json_serialize_field(
             }
 
             if (term->inout != EcsInOutNone) {
-                if (value_ctx->type) {
+                if (value_ctx->ti) {
+                    ecs_entity_t type = value_ctx->ti->component;
                     flecs_json_memberl(buf, "type");
-                    flecs_json_path_or_label(buf, world, value_ctx->type, false);
+                    flecs_json_path_or_label(buf, world, type, false);
 
-                    const char *symbol = ecs_get_symbol(world, value_ctx->type);
+                    const char *symbol = ecs_get_symbol(world, type);
                     if (symbol) {
                         flecs_json_memberl(buf, "symbol");
                         flecs_json_string_escape_ctrl(buf, symbol);
                     }
+
+                    if (value_ctx->ser) {
+                        flecs_json_memberl(buf, "schema");
+                        ecs_type_info_to_json_buf(world, type, buf);
+                    }
                 }
 
-                if (value_ctx->ser) {
-                    flecs_json_memberl(buf, "schema");
-                    ecs_type_info_to_json_buf(world, value_ctx->type, buf);
-                }
-
-                flecs_json_accum_type_info(world, value_ctx->type, ctx);
+                flecs_json_accum_type_info(world, value_ctx->ti, ctx);
             }
         } else {
             flecs_json_memberl(buf, "not");
@@ -54229,10 +54263,8 @@ static void flecs_json_accum_query_term_type_info(
             continue;
         }
 
-        ecs_entity_t typeid = ecs_get_typeid(world, term->id);
-        if (typeid) {
-            flecs_json_accum_type_info(world, typeid, ser_ctx);
-        }
+        flecs_json_accum_type_info(
+            world, ecs_get_type_info(world, term->id), ser_ctx);
     }
 }
 
@@ -54244,7 +54276,8 @@ int ecs_iter_to_json_buf(
     ecs_world_t *world = it->world;
 
     ecs_json_ser_ctx_t ser_ctx;
-    ecs_os_zeromem(&ser_ctx);
+    ecs_os_memset(&ser_ctx, 0, offsetof(ecs_json_ser_ctx_t, value_ctx));
+    ser_ctx.cached = true;
 
     ecs_strbuf_t type_info_mem, *type_info_buf = flecs_strbuf_init(&type_info_mem);
     if (desc && desc->serialize_type_info) {
@@ -54252,35 +54285,35 @@ int ecs_iter_to_json_buf(
         flecs_json_accum_query_term_type_info(world, it, &ser_ctx);
     }
 
-    ecs_strbuf_t body_mem, *body_buf = flecs_strbuf_init(&body_mem);
-    flecs_json_object_push(body_buf);
+    int32_t start = ecs_strbuf_written(buf);
+    flecs_json_object_push(buf);
 
     /* Serialize field info if enabled */
     if (desc && desc->serialize_field_info) {
-        flecs_json_serialize_field_info(world, it, body_buf, &ser_ctx);
+        flecs_json_serialize_field_info(world, it, buf, &ser_ctx);
     }
 
     /* Serialize query info if enabled */
     if (desc && desc->serialize_query_info) {
-        flecs_json_serialize_query_info(world, it, body_buf);
+        flecs_json_serialize_query_info(world, it, buf);
     }
 
     /* Serialize query plan if enabled */
     if (desc && desc->serialize_query_plan) {
-        flecs_json_serialize_query_plan(world, body_buf, desc);
+        flecs_json_serialize_query_plan(world, buf, desc);
     }
 
     /* Profile query */
     if (desc && desc->serialize_query_profile) {
-        flecs_json_serialize_query_profile(world, body_buf, it, desc);
+        flecs_json_serialize_query_profile(world, buf, it, desc);
     }
 
     bool failed = false;
 
     /* Serialize results */
     if (!desc || !desc->dont_serialize_results) {
-        flecs_json_memberl(body_buf, "results");
-        flecs_json_array_push(body_buf);
+        flecs_json_memberl(buf, "results");
+        flecs_json_array_push(buf);
 
         /* If serializing entire table, don't bother letting the iterator populate
          * data fields as we'll be iterating all columns. */
@@ -54298,7 +54331,7 @@ int ecs_iter_to_json_buf(
         ecs_iter_next_action_t next = it->next;
         while (next(it)) {
             if (flecs_json_serialize_iter_result(
-                world, it, body_buf, desc, &ser_ctx))
+                world, it, buf, desc, &ser_ctx))
             {
                 ecs_iter_fini(it);
                 failed = true;
@@ -54310,24 +54343,23 @@ int ecs_iter_to_json_buf(
             ecs_map_fini(&ser_ctx.serialized);
         }
 
-        flecs_json_array_pop(body_buf);
+        flecs_json_array_pop(buf);
     } else {
         ecs_iter_fini(it);
     }
 
-    flecs_json_object_pop(body_buf);
+    flecs_json_object_pop(buf);
 
     flecs_json_type_info_accum_fini(&ser_ctx, type_info_buf);
 
     if (failed) {
-        ecs_strbuf_reset(body_buf);
         ecs_strbuf_reset(type_info_buf);
         ecs_strbuf_reset(buf);
         return -1;
     }
 
-    flecs_json_assemble_output(buf, ser_ctx.type_info_buf, body_buf,
-        desc && desc->pretty);
+    flecs_json_assemble_output(
+        buf, start, ser_ctx.type_info_buf, desc && desc->pretty);
 
     return 0;
 }
@@ -54621,25 +54653,13 @@ bool flecs_json_serialize_get_value_ctx(
         return false;
     }
 
-    if (ctx->id != id) {
-        ecs_os_free(ctx->id_label);
-        *ctx = (ecs_json_value_ser_ctx_t){ .id = id };
-
-        ecs_entity_t type = ecs_get_typeid(world, id);
-        if (!type) {
-            return false;
-        }
-
-        ctx->type = type;
-        ctx->ser = ecs_get(world, type, EcsTypeSerializer);
-        if (!ctx->ser) {
-            return false;
-        }
-
-        return true;
-    } else {
-        return ctx->ser != NULL;
+    if (ctx->label.id != id) {
+        const ecs_type_info_t *ti = ecs_get_type_info(world, id);
+        *ctx = (ecs_json_value_ser_ctx_t){ .label.id = id, .ti = ti, .ser =
+            ti ? ecs_get(world, ti->component, EcsTypeSerializer) : NULL };
     }
+
+    return ctx->ser != NULL;
 }
 
 bool flecs_json_serialize_iter_this(
@@ -54679,17 +54699,14 @@ bool flecs_json_serialize_iter_this(
     parent = this_data->parent ? this_data->parent : parent;
     if (parent) {
         flecs_json_next(buf);
-        if (parent == ser_ctx->parent &&
-            buf->size - buf->length > ser_ctx->parent_len)
-        {
-            ecs_strbuf_appendstrn(buf, &buf->content[ser_ctx->parent_start],
-                ser_ctx->parent_len);
+        ecs_json_label_t *label = &ser_ctx->parent;
+        if (parent == label->id) {
+            flecs_strbuf_append_copy(buf, label->start, label->len);
         } else {
-            ser_ctx->parent = parent;
-            ser_ctx->parent_start = buf->length;
+            int32_t start = buf->length;
             ecs_strbuf_appendlit(buf, "\"parent\":");
             flecs_json_path(buf, world, parent);
-            ser_ctx->parent_len = buf->length - ser_ctx->parent_start;
+            *label = (ecs_json_label_t){ parent, start, buf->length - start };
         }
     }
 
@@ -55032,42 +55049,31 @@ static int flecs_json_serialize_iter_result_field_values(
 
     for (f = 0; f < field_count; f ++) {
         ecs_termset_t field_bit = (ecs_termset_t)(1llu << f);
-        if (!(fields & field_bit)) {
-            ecs_strbuf_list_appendlit(buf, "0");
-            continue;
-        }
-
-        ecs_json_value_ser_ctx_t *value_ctx = &ser_ctx->value_ctx[f];
-        bool has_ser = flecs_json_serialize_get_value_ctx(
-            world, it->ids[f], value_ctx);
-
-        flecs_json_accum_type_info(world, value_ctx->type, ser_ctx);
-
-        if (!has_ser) {
-            ecs_strbuf_list_appendlit(buf, "0");
-            continue;
-        }
-
-        void *ptr;
-        if (row_fields & field_bit) {
-            ptr = ecs_field_at_w_size(it, flecs_itosize(it->sizes[f]), f, i);
-        } else {
-            ecs_size_t size = it->sizes[f];
-            ptr = ecs_base_field_w_size(it, flecs_itosize(size), f);
-
-            if (!ptr) {
-                ecs_strbuf_list_appendlit(buf, "0");
-                continue;
+        ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ser_ctx, f);
+        void *ptr = NULL;
+        if (fields & field_bit) {
+            size_t size = flecs_itosize(it->sizes[f]);
+            if (flecs_json_serialize_get_value_ctx(
+                world, it->ids[f], value_ctx))
+            {
+                ptr = (row_fields & field_bit)
+                    ? ecs_field_at_w_size(it, size, f, i)
+                    : ecs_base_field_w_size(it, size, f);
+                if (ptr && !(row_fields & field_bit) && !it->sources[f]) {
+                    ptr = ECS_ELEM(ptr,
+                        flecs_uto(ecs_size_t, ecs_field_stride(it, f)), i);
+                }
             }
 
-            if (!it->sources[f]) {
-                ptr = ECS_ELEM(ptr, 
-                    flecs_uto(ecs_size_t, ecs_field_stride(it, f)), i);
-            }
+            flecs_json_accum_type_info(world, value_ctx->ti, ser_ctx);
         }
 
         flecs_json_next(buf);
-        if (flecs_json_ser_type(world, &value_ctx->ser->ops, ptr, buf) != 0) {
+        if (!ptr) {
+            ecs_strbuf_appendlit(buf, "0");
+        } else if (flecs_json_ser_ctx_value(
+            world, value_ctx, ptr, buf, it->count > 1))
+        {
             return -1;
         }
     }
@@ -55094,6 +55100,10 @@ int flecs_json_serialize_iter_result_query(
     const ecs_query_t *q = it->query;
     bool has_values = (!desc || desc->serialize_values) && it->field_count &&
         !(it->flags & EcsIterNoData) && (!q || q->data_fields);
+    for (i = 0; has_values && it->count > 1 && i < it->field_count; i ++) {
+        flecs_json_value_ctx(ser_ctx, i)->ptr = NULL;
+    }
+
     for (i = 0; i < count; i ++) {
         if (has_this) {
             if (!flecs_json_serialize_iter_this(
@@ -55221,7 +55231,8 @@ static void flecs_json_serialize_table_tags(
     const ecs_table_t *src_table,
     ecs_entity_t entity,
     ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc)
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx)
 {
     flecs_json_type_iter_t it = {
         .world = world,
@@ -55239,64 +55250,9 @@ static void flecs_json_serialize_table_tags(
     flecs_json_array_push(buf);
     do {
         flecs_json_next(buf);
-        flecs_json_id_member(buf, world, cr->id,
-            desc ? desc->serialize_full_paths : true);
+        flecs_json_label(buf, world, cr->id, desc, ser_ctx, NULL);
     } while ((cr = flecs_json_type_next(&it, 0)));
     flecs_json_array_pop(buf);
-}
-
-static void flecs_json_emit_pair_entry(
-    const ecs_world_t *world,
-    ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc,
-    ecs_id_t id,
-    ecs_id_t prev_id,
-    ecs_id_t next_id,
-    int32_t *pair_count,
-    bool *same_first)
-{
-    bool full_paths = desc ? desc->serialize_full_paths : true;
-
-    if (!*pair_count) {
-        flecs_json_memberl(buf, "pairs");
-        flecs_json_object_push(buf);
-    }
-
-    bool is_same = ECS_PAIR_FIRST(next_id) == ECS_PAIR_FIRST(id);
-
-    if (*same_first && ECS_PAIR_FIRST(prev_id) != ECS_PAIR_FIRST(id)) {
-        flecs_json_array_pop(buf);
-        *same_first = false;
-    }
-
-    if (!*same_first) {
-        ecs_entity_t first = flecs_entities_get_alive(
-            world, ECS_PAIR_FIRST(id));
-        flecs_json_next(buf);
-        flecs_json_path_or_label(buf, world, first, full_paths);
-        ecs_strbuf_appendlit(buf, ":");
-        if (is_same) {
-            flecs_json_array_push(buf);
-            *same_first = true;
-        }
-    }
-
-    if (*same_first) {
-        flecs_json_next(buf);
-    }
-
-    if (ECS_IS_VALUE_PAIR(id)) {
-        ecs_strbuf_appendch(buf, '\"');
-        ecs_strbuf_appendch(buf, '@');
-        ecs_strbuf_appendint(buf, ECS_PAIR_SECOND(id));
-        ecs_strbuf_appendch(buf, '\"');
-    } else {
-        ecs_entity_t second = flecs_entities_get_alive(
-            world, ECS_PAIR_SECOND(id));
-        flecs_json_path_or_label(buf, world, second, full_paths);
-    }
-
-    (*pair_count) ++;
 }
 
 static void flecs_json_serialize_table_pairs(
@@ -55305,7 +55261,8 @@ static void flecs_json_serialize_table_pairs(
     const ecs_table_t *src_table,
     ecs_entity_t entity,
     ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc)
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx)
 {
     flecs_json_type_iter_t it = {
         .world = world,
@@ -55329,8 +55286,42 @@ static void flecs_json_serialize_table_pairs(
                 table->type.array[index + 1] : 0;
         }
 
-        flecs_json_emit_pair_entry(world, buf, desc, id, prev,
-            next, &count, &same_first);
+        if (!count ++) {
+            flecs_json_memberl(buf, "pairs");
+            flecs_json_object_push(buf);
+        }
+
+        if (same_first && ECS_PAIR_FIRST(prev) != ECS_PAIR_FIRST(id)) {
+            flecs_json_array_pop(buf);
+            same_first = false;
+        }
+
+        if (!same_first) {
+            ecs_entity_t first = flecs_entities_get_alive(
+                world, ECS_PAIR_FIRST(id));
+            flecs_json_next(buf);
+            flecs_json_label(buf, world, first, desc, ser_ctx, NULL);
+            ecs_strbuf_appendch(buf, ':');
+            if (ECS_PAIR_FIRST(next) == ECS_PAIR_FIRST(id)) {
+                flecs_json_array_push(buf);
+                same_first = true;
+            }
+        }
+
+        if (same_first) {
+            flecs_json_next(buf);
+        }
+
+        if (ECS_IS_VALUE_PAIR(id)) {
+            ecs_strbuf_appendlit(buf, "\"@");
+            ecs_strbuf_appendint(buf, ECS_PAIR_SECOND(id));
+            ecs_strbuf_appendch(buf, '"');
+        } else {
+            ecs_entity_t second = flecs_entities_get_alive(
+                world, ECS_PAIR_SECOND(id));
+            flecs_json_label(buf, world, second, desc, ser_ctx, NULL);
+        }
+
         if (index < table->type.count && it.index > table->type.count &&
             same_first)
         {
@@ -55356,52 +55347,33 @@ static int flecs_json_serialize_component_value(
     const ecs_type_info_t *ti,
     ecs_strbuf_t *buf,
     ecs_json_ser_ctx_t *ser_ctx,
-    ecs_json_value_ser_ctx_t *value_ctx,
     const ecs_iter_to_json_desc_t *desc,
-    int32_t *component_count)
+    int32_t index)
 {
-    if (ti) {
-        flecs_json_accum_type_info(world, ti->component, ser_ctx);
-    }
-
-    if (!component_count[0]) {
+    flecs_json_accum_type_info(world, ti, ser_ctx);
+    if (!index) {
         flecs_json_memberl(buf, "components");
         flecs_json_object_push(buf);
     }
 
-    const EcsTypeSerializer *type_ser;
+    ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(
+        ser_ctx, ser_ctx->cached ? index % FLECS_TERM_COUNT_MAX : 0);
+    if (value_ctx->ti != ti) {
+        *value_ctx = (ecs_json_value_ser_ctx_t){ .ti = ti,
+            .ser = ecs_get(world, ti->component, EcsTypeSerializer) };
+    }
+
     ecs_strbuf_list_next(buf);
-    if (value_ctx) {
-        flecs_json_serialize_get_value_ctx(world, id, value_ctx);
-        if (!value_ctx->id_label) {
-            ecs_strbuf_t label = ECS_STRBUF_INIT;
-            flecs_json_id_member(&label, world, id,
-                desc ? desc->serialize_full_paths : true);
-            value_ctx->id_label = ecs_strbuf_get(&label);
-        }
-        ecs_strbuf_appendstr(buf, value_ctx->id_label);
-        type_ser = value_ctx->ser;
-    } else {
-        flecs_json_id_member(buf, world, id,
-            desc ? desc->serialize_full_paths : true);
-        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-        type_ser = ecs_get(world, ti->component, EcsTypeSerializer);
-    }
-
+    flecs_json_label(buf, world, id, desc, ser_ctx, &value_ctx->label);
     ecs_strbuf_appendch(buf, ':');
-    component_count[0] ++;
 
-    if (type_ser && (!desc || desc->serialize_values)) {
-        if (flecs_json_ser_type(
-            world, &type_ser->ops, ptr, buf) != 0)
-        {
-            return -1;
-        }
-    } else {
+    if (!value_ctx->ser || (desc && !desc->serialize_values)) {
         ecs_strbuf_appendlit(buf, "null");
+        return 0;
     }
 
-    return 0;
+    return flecs_json_ser_ctx_value(
+        world, value_ctx, ptr, buf, ser_ctx->cached);
 }
 
 static int flecs_json_serialize_table_components(
@@ -55411,11 +55383,10 @@ static int flecs_json_serialize_table_components(
     ecs_entity_t entity,
     ecs_strbuf_t *buf,
     ecs_json_ser_ctx_t *ser_ctx,
-    ecs_vec_t *values_ctx,
     const ecs_iter_to_json_desc_t *desc,
-    int32_t row,
-    int32_t *component_count)
+    int32_t row)
 {
+    int32_t component_count = 0;
     flecs_json_type_iter_t it = {
         .world = world,
         .table = table,
@@ -55439,26 +55410,13 @@ static int flecs_json_serialize_table_components(
             continue;
         }
 
-        ecs_json_value_ser_ctx_t *value_ctx = NULL;
-        if (values_ctx) {
-            int32_t index = component_count[0];
-            if (index == ecs_vec_count(values_ctx)) {
-                value_ctx = ecs_vec_append_t(
-                    NULL, values_ctx, ecs_json_value_ser_ctx_t);
-                *value_ctx = (ecs_json_value_ser_ctx_t){0};
-            } else {
-                value_ctx = ecs_vec_get_t(
-                    values_ctx, ecs_json_value_ser_ctx_t, index);
-            }
-        }
-
         if (flecs_json_serialize_component_value(world, cr->id, ptr, ti, buf,
-            ser_ctx, value_ctx, desc, component_count))
+            ser_ctx, desc, component_count ++))
         {
             return -1;
         }
     }
-    if (component_count[0]) {
+    if (component_count) {
         flecs_json_object_pop(buf);
     }
 
@@ -55501,15 +55459,14 @@ static int flecs_json_serialize_table_inherited_type(
         flecs_json_object_push(buf);
 
         flecs_json_serialize_table_tags(
-            world, base_table, table, base, buf, desc);
+            world, base_table, table, base, buf, desc, ser_ctx);
 
         flecs_json_serialize_table_pairs(
-            world, base_table, table, base, buf, desc);
+            world, base_table, table, base, buf, desc, ser_ctx);
 
-        int32_t component_count = 0;
         if (flecs_json_serialize_table_components(
-            world, base_table, table, base, buf, ser_ctx, NULL, desc,
-                ECS_RECORD_TO_ROW(base_record->row), &component_count))
+            world, base_table, table, base, buf, ser_ctx, desc,
+                ECS_RECORD_TO_ROW(base_record->row)))
         {
             return -1;
         }
@@ -55535,13 +55492,8 @@ int flecs_json_serialize_iter_result_table(
         return 0;
     }
 
-    ecs_vec_t values_ctx;
-    ecs_vec_init_t(NULL, &values_ctx, ecs_json_value_ser_ctx_t, 0);
     const ecs_entity_t *entities = ecs_table_entities(table);
-    char *shared = NULL;
-
-    int32_t i, shared_len = 0, end = it->offset + count;
-    int result = 0;
+    int32_t i, shared = 0, shared_len = 0, end = it->offset + count;
     for (i = it->offset; i < end; i ++) {
         ecs_entity_t e = entities[i];
 
@@ -55558,13 +55510,15 @@ int flecs_json_serialize_iter_result_table(
 
         bool is_shared = !(flecs_entities_get(world, e)->row &
             EcsEntityHasDontFragment);
-        if (shared && is_shared) {
-            ecs_strbuf_appendstrn(buf, shared, shared_len);
+        if (is_shared && shared_len) {
+            flecs_strbuf_append_copy(buf, shared, shared_len);
             buf->list_stack[buf->list_sp].count += shared_len;
         } else {
             int32_t start = buf->length;
-            flecs_json_serialize_table_tags(world, table, NULL, e, buf, desc);
-            flecs_json_serialize_table_pairs(world, table, NULL, e, buf, desc);
+            flecs_json_serialize_table_tags(
+                world, table, NULL, e, buf, desc, ser_ctx);
+            flecs_json_serialize_table_pairs(
+                world, table, NULL, e, buf, desc, ser_ctx);
             flecs_json_serialize_vars(world, it, buf, desc);
             if (desc->serialize_inherited && (table->flags & EcsTableHasIsA)) {
                 flecs_json_memberl(buf, "inherited");
@@ -55572,26 +55526,22 @@ int flecs_json_serialize_iter_result_table(
                 if (flecs_json_serialize_table_inherited_type(
                     world, table, buf, ser_ctx, desc))
                 {
-                    result = -1;
-                    break;
+                    return -1;
                 }
 
                 flecs_json_object_pop(buf);
             }
 
-            if (is_shared && end - i > 1 && buf->length > start) {
+            if (is_shared) {
+                shared = start;
                 shared_len = buf->length - start;
-                shared = ecs_os_memdup(&buf->content[start], shared_len);
             }
         }
 
-        int32_t component_count = 0;
         if (flecs_json_serialize_table_components(
-            world, table, NULL, e, buf, ser_ctx, count > 1 ? &values_ctx : NULL,
-            desc, i, &component_count))
+            world, table, NULL, e, buf, ser_ctx, desc, i))
         {
-            result = -1;
-            break;
+            return -1;
         }
 
         if (desc->serialize_matches) {
@@ -55612,14 +55562,7 @@ int flecs_json_serialize_iter_result_table(
         flecs_json_object_pop(buf);
     }
 
-    ecs_json_value_ser_ctx_t *contexts = ecs_vec_first(&values_ctx);
-    for (i = 0; i < ecs_vec_count(&values_ctx); i ++) {
-        ecs_os_free(contexts[i].id_label);
-    }
-
-    ecs_os_free(shared);
-    ecs_vec_fini_t(NULL, &values_ctx, ecs_json_value_ser_ctx_t);
-    return result;
+    return 0;
 }
 
 #endif
@@ -56113,45 +56056,39 @@ char* ecs_type_info_to_json(
 
 #ifdef FLECS_JSON
 
-int flecs_json_ser_type(
+static FLECS_NOINLINE int flecs_json_ser_repeated_value(
     const ecs_world_t *world,
-    const ecs_vec_t *ops,
+    ecs_json_value_ser_ctx_t *ctx,
     const void *ptr,
-    ecs_strbuf_t *str)
+    ecs_strbuf_t *buf)
 {
-    return flecs_meta_serialize(world, ops, ptr, str, EcsMetaJson);
-}
-
-static int flecs_array_to_json_buf_w_type_data(
-    const ecs_world_t *world,
-    const void *ptr,
-    int32_t count,
-    ecs_strbuf_t *buf,
-    const EcsComponent *comp,
-    const EcsTypeSerializer *ser)
-{
-    if (count) {
-        ecs_size_t size = comp->size;
-
-        flecs_json_array_push(buf);
-
-        do {
-            ecs_strbuf_list_next(buf);
-            if (flecs_json_ser_type(world, &ser->ops, ptr, buf)) {
-                return -1;
-            }
-
-            ptr = ECS_OFFSET(ptr, size);
-        } while (-- count);
-
-        flecs_json_array_pop(buf);
-    } else {
-        if (flecs_json_ser_type(world, &ser->ops, ptr, buf)) {
-            return -1;
-        }
+    if (ctx->ptr == ptr || (ctx->ptr && !ctx->ti->hooks.copy &&
+        !ecs_os_memcmp(ctx->ptr, ptr, ctx->ti->size)))
+    {
+        ctx->misses = 0;
+        flecs_strbuf_append_copy(buf, ctx->start, ctx->len);
+        return 0;
     }
 
-    return 0;
+    ctx->misses += ctx->ptr != NULL;
+    ctx->ptr = ptr;
+    ctx->start = ecs_strbuf_written(buf);
+    int result = flecs_meta_serialize(
+        world, &ctx->ser->ops, ptr, buf, EcsMetaJson);
+    ctx->len = ecs_strbuf_written(buf) - ctx->start;
+    return result;
+}
+
+int flecs_json_ser_ctx_value(
+    const ecs_world_t *world,
+    ecs_json_value_ser_ctx_t *ctx,
+    const void *ptr,
+    ecs_strbuf_t *buf,
+    bool repeat)
+{
+    return !repeat || ctx->misses > 3
+        ? flecs_meta_serialize(world, &ctx->ser->ops, ptr, buf, EcsMetaJson)
+        : flecs_json_ser_repeated_value(world, ctx, ptr, buf);
 }
 
 int ecs_array_to_json_buf(
@@ -56174,7 +56111,25 @@ int ecs_array_to_json_buf(
         return -1;
     }
 
-    return flecs_array_to_json_buf_w_type_data(world, ptr, count, buf, comp, ser);
+    if (!count) {
+        return flecs_meta_serialize(world, &ser->ops, ptr, buf, EcsMetaJson);
+    }
+
+    flecs_json_array_push(buf);
+
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_strbuf_list_next(buf);
+        if (flecs_meta_serialize(world, &ser->ops,
+            ECS_ELEM(ptr, comp->size, i), buf, EcsMetaJson))
+        {
+            return -1;
+        }
+    }
+
+    flecs_json_array_pop(buf);
+
+    return 0;
 }
 
 char* ecs_array_to_json(
@@ -64948,6 +64903,7 @@ static bool flecs_pipeline_build(
 
     world->info.pipeline_build_count_total ++;
     pq->rebuild_count ++;
+    pq->cleared_stages = 0;
 
     ecs_allocator_t *a = &world->allocator;
     ecs_pipeline_op_t *op = NULL;
@@ -65264,6 +65220,31 @@ int32_t flecs_run_pipeline_ops(
     return i - 1;
 }
 
+static bool flecs_pipeline_needs_workers(
+    const ecs_pipeline_state_t *pq)
+{
+    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+    int32_t i, t, end = pq->cur_op->offset + pq->cur_op->count;
+    int32_t max_tables = 32;
+    for (i = pq->cur_i; i < end; i ++) {
+        const ecs_query_t *q = systems[i]->query;
+        if (systems[i]->run || !(q->flags & EcsQueryTrivialCache)) {
+            return true;
+        }
+
+        const ecs_vec_t *tables =
+            &flecs_query_impl(q)->cache->default_group.tables;
+        const ecs_query_triv_cache_match_t *matches = tables->array;
+        for (t = 0; t < tables->count; t ++) {
+            if (!max_tables -- || matches[t].table->data.count > 1) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void flecs_run_pipeline(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq,
@@ -65277,7 +65258,7 @@ void flecs_run_pipeline(
     ecs_stage_t *stage = flecs_stage_from_world(&world);  
     int32_t stage_index = ecs_stage_get_id(stage->thread_ctx);
     int32_t stage_count = ecs_get_stage_count(world);
-    bool multi_threaded = world->worker_cond != 0;
+    bool multi_threaded = stage_count > 1 && world->worker_cond != 0;
 
     ecs_assert(!stage_index, ECS_INVALID_OPERATION, 
         "cannot run pipeline on stage");
@@ -65288,10 +65269,16 @@ void flecs_run_pipeline(
     // Update the pipeline before waking the workers.
     flecs_pipeline_update(world, pq, true);
 
-    int32_t sys_i, sys_count = ecs_vec_count(&pq->systems);
-    ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
-    for (sys_i = 0; sys_i < sys_count; sys_i ++) {
-        flecs_system_reset_time_spent(world, systems[sys_i]);
+    if (pq->cleared_stages != stage_count) {
+        int32_t sys_i, sys_count = ecs_vec_count(&pq->systems);
+        ecs_system_t **systems = ecs_vec_first_t(&pq->systems, ecs_system_t*);
+        for (sys_i = 0; sys_i < sys_count; sys_i ++) {
+            ecs_vec_t *time_spent = &systems[sys_i]->time_spent;
+            ecs_vec_clear(time_spent);
+            ecs_vec_set_min_count_zeromem_t(
+                NULL, time_spent, ecs_ftime_t, stage_count);
+        }
+        pq->cleared_stages = stage_count;
     }
 
     // If there are no operations to execute in the pipeline bail early,
@@ -65303,7 +65290,8 @@ void flecs_run_pipeline(
         }
 
         bool immediate = pq->cur_op->immediate;
-        bool op_multi_threaded = multi_threaded && pq->cur_op->multi_threaded;
+        bool op_multi_threaded = multi_threaded &&
+            pq->cur_op->multi_threaded && flecs_pipeline_needs_workers(pq);
 
         if (!immediate) {
             ecs_readonly_begin(world, multi_threaded);
@@ -65321,6 +65309,7 @@ void flecs_run_pipeline(
         ecs_time_t st = { 0 };
         bool measure_time = world->flags & EcsWorldMeasureSystemTime;
         if (measure_time) {
+            pq->cleared_stages = 0;
             ecs_time_measure(&st);
         }
 
@@ -65688,14 +65677,9 @@ static void flecs_worker_wait(
 static void flecs_sync_worker(
     ecs_world_t* world)
 {
-    int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
-        return;
-    }
-
     /* Signal that thread is waiting */
     ecs_os_mutex_lock(world->sync_mutex);
-    if (++world->workers_waiting == (stage_count - 1)) {
+    if (++world->workers_waiting == (world->stage_count - 1)) {
         /* Only signal main thread when all threads are waiting */
         ecs_os_cond_signal(world->sync_cond);
     }
@@ -65793,30 +65777,22 @@ static void flecs_wait_for_workers(
         return;
     }
 
-    bool wait = true;
+    int32_t running;
     do {
         ecs_os_mutex_lock(world->sync_mutex);
-        if (world->workers_running == (stage_count - 1)) {
-            wait = false;
-        }
-
+        running = world->workers_running;
         ecs_os_mutex_unlock(world->sync_mutex);
-    } while (wait);
+    } while (running != (stage_count - 1));
 }
 
 /* Wait until all threads are waiting on sync point */
 void flecs_wait_for_sync(
     ecs_world_t *world)
 {
-    int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
-        return;
-    }
-
     ecs_dbg_3("#[bold]pipeline: waiting for worker sync");
 
     ecs_os_mutex_lock(world->sync_mutex);
-    while (world->workers_waiting != (stage_count - 1)) {
+    while (world->workers_waiting != (world->stage_count - 1)) {
         ecs_os_cond_wait(world->sync_cond, world->sync_mutex);
     }
 
@@ -65830,11 +65806,6 @@ void flecs_wait_for_sync(
 void flecs_signal_workers(
     ecs_world_t *world)
 {
-    int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
-        return;
-    }
-
     ecs_dbg_3("#[bold]pipeline: signal workers");
     ecs_os_mutex_lock(world->sync_mutex);
     world->worker_signal_count ++;
@@ -65846,21 +65817,11 @@ void flecs_join_worker_threads(
     ecs_world_t *world)
 {
     flecs_poly_assert(world, ecs_world_t);
-    bool threads_active = false;
 
     /* Test if threads are created. Cannot use workers_running, since this is
      * a potential race if threads haven't spun up yet. */
     int i, count = world->stage_count;
-    for (i = 1; i < count; i ++) {
-        ecs_stage_t *stage = world->stages[i];
-        if (stage->thread) {
-            threads_active = true;
-            break;
-        }
-    };
-
-    /* If no threads are active, just return */
-    if (!threads_active) {
+    if (count <= 1 || !world->stages[1]->thread) {
         return;
     }
 
@@ -66493,18 +66454,10 @@ void flecs_instantiate(
             ecs_entity_t *children = ecs_vec_first(children_vec);
             ecs_table_range_t range;
             for (i = 0; i < count; i += range.count) {
-                range = flecs_range_from_entity(world, children[i]);
+                range = flecs_range_from_entities(
+                    world, &children[i], count - i);
                 if (!(range.table->flags & EcsTableHasChildOf)) {
                     continue;
-                }
-
-                const ecs_entity_t *entities = ecs_table_entities(range.table);
-                int32_t end = ecs_table_count(range.table) - range.offset;
-                end = ECS_MIN(end, count - i);
-                while (range.count < end && children[i + range.count] ==
-                    entities[range.offset + range.count])
-                {
-                    range.count ++;
                 }
 
                 flecs_instantiate_children(
@@ -80640,16 +80593,6 @@ ecs_entity_t flecs_run_system(
     return it->interrupted_by;
 }
 
-void flecs_system_reset_time_spent(
-    const ecs_world_t *world,
-    ecs_system_t *system_data)
-{
-    int32_t count = world->stage_count;
-    ecs_vec_set_count_t(NULL, &system_data->time_spent, ecs_ftime_t, count);
-    ecs_os_memset_n(ecs_vec_first(&system_data->time_spent), 0, 
-        ecs_ftime_t, count);
-}
-
 /* -- Public API -- */
 
 ecs_entity_t ecs_run_worker(
@@ -80829,7 +80772,8 @@ ecs_entity_t ecs_system_init(
     system->name = ecs_get_path(world, entity);
 
     ecs_vec_init_t(NULL, &system->time_spent, ecs_ftime_t, 0);
-    flecs_system_reset_time_spent(world, system);
+    ecs_vec_set_min_count_zeromem_t(
+        NULL, &system->time_spent, ecs_ftime_t, world->stage_count);
 
     if (flecs_system_init_timer(world, entity, desc)) {
         ecs_delete(world, entity);
@@ -89375,11 +89319,7 @@ ecs_iter_t flecs_query_iter(
     it.up_fields = 0;
     flecs_query_apply_iter_flags(&it, q);
 
-#ifdef FLECS_QUERY_PLANS
-    if (!q->term_count) {
-        flecs_iter_init(it.stage, &it, false);
-    }
-#else
+#ifndef FLECS_QUERY_PLANS
 #ifdef FLECS_CACHED_QUERIES
     bool fully_cached = (q->flags & EcsQueryIsCacheable) &&
         !(q->flags & EcsQueryCacheWithFilter);
@@ -89409,6 +89349,7 @@ ecs_iter_t flecs_query_iter(
 #ifdef FLECS_QUERY_PLANS
     if (!q->term_count) {
 #ifdef FLECS_DEBUG
+        flecs_iter_init(it.stage, &it, false);
         int32_t op_count = impl->op_count ? impl->op_count : 1;
         qit->profile = flecs_iter_calloc_n(
             &it, ecs_query_op_profile_t, op_count);
@@ -90212,39 +90153,48 @@ static bool flecs_query_sparse_with_id(
     return flecs_query_sparse_next_entity(op, ctx, op_ctx, not, ptr_out);
 }
 
-static bool flecs_query_sparse_with_exclusive(
+static bool flecs_query_sparse_with_targets(
     const ecs_query_op_t *op,
     bool redo,
     const ecs_query_run_ctx_t *ctx,
-    bool not,
     ecs_id_t id)
 {
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
-
-    if (!redo) {
-        if (!flecs_query_sparse_init_sparse(op_ctx, op_ctx->cr)) {
+    ecs_component_record_t *cr = op_ctx->cr;
+    void *tgt_ptr = &op_ctx->tgt;
+    if (op_ctx->range.count == 1 && ecs_id_is_wildcard(cr->id)) {
+        int32_t i = redo ? op_ctx->cur : 0;
+        if (!redo) {
+            op_ctx->sparse = cr->sparse;
+            op_ctx->tgt = UINT64_MAX;
+        } else if (!flecs_query_sparse_init_range(op, ctx, op_ctx)) {
             return false;
         }
-    }
 
-    ecs_id_t actual_id = op_ctx->cr->id;
-    void *tgt_ptr = NULL;
-    if (flecs_query_sparse_with_id(op, redo, ctx, not, op_ctx->cr, &tgt_ptr)) {
-        if (!not) {
-            ecs_entity_t tgt = *(ecs_entity_t*)tgt_ptr;
-            actual_id = ctx->it->ids[op->field_index] = 
-                ecs_pair(ECS_PAIR_FIRST(actual_id), tgt);
+        int32_t row = op_ctx->range.offset;
+        ecs_type_t tgts = flecs_component_get_targets(
+            cr, ecs_table_entities(op_ctx->range.table)[row]);
+        if (i >= tgts.count || tgts.array[i] != op_ctx->tgt) {
+            i = flecs_type_lower_bound(tgts.array, tgts.count, op_ctx->tgt);
         }
 
-        if (not || (op->match_flags & EcsTermMatchAny)) {
-            ctx->it->ids[op->field_index] = id;
+        if (!i) {
+            return false;
         }
 
-        flecs_query_set_vars(op, actual_id, ctx);
-        return true;
+        op_ctx->cur = i - 1;
+        op_ctx->tgt = tgts.array[i - 1];
+        flecs_query_src_set_single(op, row, ctx);
+    } else if (!flecs_query_sparse_with_id(op, redo, ctx, false, cr, &tgt_ptr)) {
+        return false;
     }
 
-    return false;
+    ecs_id_t actual_id = ecs_pair(
+        ECS_PAIR_FIRST(cr->id), *(ecs_entity_t*)tgt_ptr);
+    ctx->it->ids[op->field_index] =
+        op->match_flags & EcsTermMatchAny ? id : actual_id;
+    flecs_query_set_vars(op, actual_id, ctx);
+    return true;
 }
 
 static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
@@ -90260,33 +90210,25 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
     bool all = id == ecs_pair(EcsWildcard, EcsWildcard);
     if (!redo) {
         ecs_component_record_t *cr = flecs_components_get(ctx->world, id);
-        if (cr && (all || select || (!not &&
-            ((cr->flags & (EcsIdExclusive|EcsIdDontFragment)) !=
-                (EcsIdExclusive|EcsIdDontFragment)))))
+        if (cr && (select || !cr->sparse ||
+            !flecs_query_sparse_init_range(op, ctx, op_ctx) ||
+            (!(cr->flags & EcsIdExclusive) && op_ctx->range.count != 1)))
         {
             cr = flecs_dont_fragment_match_first(ctx->world, cr, id);
         }
 
         op_ctx->cr = cr;
-        if (!cr) {
-            return !all && not;
-        }
     }
 
-    if (!select && !all && op_ctx->cr &&
-        ((op_ctx->cr->flags & (EcsIdExclusive|EcsIdDontFragment)) ==
-            (EcsIdExclusive|EcsIdDontFragment)))
+    if (!select && (ECS_PAIR_FIRST(id) != EcsWildcard) && op_ctx->cr &&
+        ((op_ctx->cr->flags & EcsIdExclusive) || op_ctx->cr->id == id))
     {
-        return flecs_query_sparse_with_exclusive(op, redo, ctx, not, id);
+        return flecs_query_sparse_with_targets(op, redo, ctx, id);
     }
 
     while (op_ctx->cr) {
         ecs_id_t actual_id = op_ctx->cr->id;
         if (!redo && !flecs_query_sparse_init_sparse(op_ctx, op_ctx->cr)) {
-            if (!all && not) {
-                return true;
-            }
-
             op_ctx->cr = flecs_dont_fragment_match_next(op_ctx->cr, id);
             continue;
         }
@@ -90307,8 +90249,7 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
             return true;
         }
 
-        op_ctx->cr = !all && not ? NULL
-            : flecs_dont_fragment_match_next(op_ctx->cr, id);
+        op_ctx->cr = flecs_dont_fragment_match_next(op_ctx->cr, id);
         redo = false;
     }
     return false;
@@ -90340,13 +90281,14 @@ bool flecs_query_sparse_with(
     ecs_query_sparse_ctx_t *op_ctx = flecs_op_ctx(ctx, op, sparse);
     ecs_id_t id = redo ? op_ctx->id
         : (op_ctx->id = flecs_query_op_get_id(op, ctx));
-    if (ecs_id_is_wildcard(id)) {
+    bool wildcard = ecs_id_is_wildcard(id);
+    if (wildcard && (!not || id == ecs_pair(EcsWildcard, EcsWildcard))) {
         return flecs_query_sparse_wildcard(op, redo, ctx, id, false, not, 0);
     }
 
     bool result = flecs_query_sparse_with_id(op, redo, ctx, not,
         redo ? NULL : flecs_components_get(ctx->world, id), NULL);
-    if (result && !not && op->field_index != -1) {
+    if (result && (!not || wildcard) && op->field_index != -1) {
         ctx->it->ids[op->field_index] = id;
     }
 
@@ -90449,7 +90391,6 @@ next_entity: {
                 op, ctx, op_ctx, true, NULL);
             if (!result) {
                 op_ctx->cur = op_ctx->prev_cur;
-                op_ctx->range = op_ctx->prev_range;
                 goto next_table;
             }
 
@@ -90463,8 +90404,8 @@ next_table: {
                 return false;
             }
 
+            up_redo = true;
             op_ctx->prev_cur = op_ctx->cur;
-            op_ctx->prev_range = op_ctx->range;
 
             flecs_query_sparse_init_range(op, ctx, op_ctx);
 
@@ -91253,68 +91194,62 @@ static bool flecs_query_children_need_filter(
     return false;
 }
 
-static bool flecs_query_tree_select_tgt(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
+static ecs_table_range_t flecs_query_tree_next_children(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_vec_t *children,
+    int32_t *cur,
+    int32_t count)
 {
-    ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
+    bool single = ctx->query->pub.flags & EcsQueryMatchSingleChildren;
+    ecs_table_range_t range = flecs_range_from_entities(ctx->world,
+        ecs_vec_get_t(children, ecs_entity_t, *cur), single ? 1 : count - *cur);
+    *cur += range.count;
+    return range;
+}
 
-next:
-    if (redo) {
-        op_ctx->cur ++;
-        if (op_ctx->cur >= op_ctx->range.count) {
-            return false;
+static bool flecs_query_tree_select_children(
+    const ecs_query_op_t *op,
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_vec_t *children,
+    int32_t *cur,
+    int32_t count)
+{
+    while (*cur < count) {
+        ecs_table_range_t range = flecs_query_tree_next_children(
+            ctx, children, cur, count);
+        if (!flecs_query_table_filter(range.table, op->other,
+            (EcsTableIsDisabled|EcsTableIsPrefab)))
+        {
+            flecs_query_var_set_range(op, op->src.var,
+                range.table, range.offset, range.count, ctx);
+            return true;
         }
     }
 
-    ecs_entity_t child = ecs_vec_get_t(
-        op_ctx->children, ecs_entity_t, op_ctx->cur)[0];
-    ecs_assert(child != 0, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_table_range_t range = flecs_range_from_entity(ctx->world, child);
-    if (flecs_query_table_filter(range.table, op->other, 
-        (EcsTableIsDisabled|EcsTableIsPrefab))) 
-    {
-        redo = true;
-        goto next;
-    }
-
-    flecs_query_var_set_range(op, op->src.var, 
-        range.table, range.offset, range.count, ctx);
-
-    return true;
+    return false;
 }
 
 static bool flecs_query_tree_with_children(
     const ecs_query_op_t *op,
-    bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
     ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_table_range_t range = op_ctx->range;
+    int32_t end = range.offset + range.count;
 
-    if (redo) {
-        op_ctx->cur ++;
-    }
-
-    for (; op_ctx->cur < op_ctx->count; op_ctx->cur ++) {
-        ecs_entity_t child = ecs_vec_get_t(
-            op_ctx->children, ecs_entity_t, op_ctx->cur)[0];
-        ecs_record_t *r = flecs_entities_get(ctx->world, child);
-        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-        if (r->table != range.table) {
-            continue;
-        }
-
-        int32_t row = ECS_RECORD_TO_ROW(r->row);
-        if (row < range.offset || row >= range.offset + range.count) {
+    while (op_ctx->cur < op_ctx->count) {
+        ecs_table_range_t r = flecs_query_tree_next_children(
+            ctx, op_ctx->children, &op_ctx->cur, op_ctx->count);
+        int32_t skip = ECS_MAX(range.offset - r.offset, 0);
+        r.offset += skip;
+        r.count = ECS_MIN(r.count - skip, end - r.offset);
+        if (r.table != range.table || r.count <= 0) {
             continue;
         }
 
         flecs_query_iter_set_id(ctx->it, op->field_index,
             ecs_childof(op_ctx->tgt));
-        flecs_query_src_set_single(op, row, ctx);
+        flecs_query_src_set_range(op, &r, ctx);
         return true;
     }
 
@@ -91324,30 +91259,35 @@ static bool flecs_query_tree_with_children(
 
 static bool flecs_query_tree_with_parent(
     const ecs_query_op_t *op,
-    bool redo,
     const ecs_query_run_ctx_t *ctx)
 {
     ecs_query_tree_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree);
     ecs_table_range_t range = op_ctx->range;
+    const EcsParent *parents = op_ctx->parents;
+    bool single = ctx->query->pub.flags & EcsQueryMatchSingleChildren;
 
     ecs_entity_t tgt = op_ctx->tgt;
-    int32_t i = op_ctx->cur - range.offset + redo;
-    ecs_assert(i >= 0, ECS_INTERNAL_ERROR, NULL);
+    int32_t i = op_ctx->cur;
 
     for (; i < range.count; i ++) {
-        ecs_entity_t parent = op_ctx->parents[i].value;
+        ecs_entity_t parent = parents[i].value;
         if (tgt != EcsWildcard && (uint32_t)parent != tgt) {
             continue;
         }
 
-        op_ctx->cur = range.offset + i;
+        ecs_table_range_t r = { range.table, range.offset + i, 1 };
+        while (++ i < range.count && !single && parents[i].value == parent) {
+            r.count ++;
+        }
+
+        op_ctx->cur = i;
         ecs_id_t actual_id = flecs_query_iter_set_id(
             ctx->it, op->field_index, ecs_childof(parent));
         if (tgt == EcsWildcard) {
             flecs_query_set_vars(op, actual_id, ctx);
         }
 
-        flecs_query_src_set_single(op, op_ctx->cur, ctx);
+        flecs_query_src_set_range(op, &r, ctx);
         return true;
     }
 
@@ -91382,17 +91322,15 @@ static bool flecs_query_tree_select(
         ecs_assert(op_ctx->tgt != EcsWildcard, ECS_INTERNAL_ERROR, NULL);
         ecs_assert(cr->pair != NULL, ECS_INTERNAL_ERROR, NULL);
         op_ctx->children = &cr->pair->ordered_children;
-        op_ctx->range.count = ecs_vec_count(op_ctx->children);
-        if (!op_ctx->range.count) {
-            return false;
-        }
+        op_ctx->count = ecs_vec_count(op_ctx->children);
     } else {
         if (!op_ctx->tgt) {
             return flecs_query_and(op, redo, ctx);
         }
     }
 
-    return flecs_query_tree_select_tgt(op, redo, ctx);
+    return flecs_query_tree_select_children(
+        op, ctx, op_ctx->children, &op_ctx->cur, op_ctx->count);
 }
 
 static bool flecs_query_tree_select_any(
@@ -91515,7 +91453,7 @@ next:
                 goto done;
             } else {
                 op_ctx->count = ecs_vec_count(v_children);
-                op_ctx->cur = -1;
+                op_ctx->cur = 0;
                 op_ctx->state = EcsQueryTreeIterEntities;
                 goto next;
             }
@@ -91551,26 +91489,13 @@ next:
         }
     }
 
-    /* Return ordered entities for (ChildOf, parent) one by one */
+    /* Return ordered entities for (ChildOf, parent) */
     case EcsQueryTreeIterEntities: {
-        op_ctx->cur ++;
-        if (op_ctx->cur >= op_ctx->count) {
+        if (!flecs_query_tree_select_children(op, ctx,
+            &op_ctx->cr->pair->ordered_children, &op_ctx->cur, op_ctx->count))
+        {
             op_ctx->state = EcsQueryTreeIterNext;
             goto next;
-        } else {
-            ecs_entity_t child = ecs_vec_get_t(&op_ctx->cr->pair->ordered_children,
-                ecs_entity_t, op_ctx->cur)[0];
-            ecs_assert(child != 0, ECS_INTERNAL_ERROR, NULL);
-            ecs_table_range_t range = flecs_range_from_entity(ctx->world, child);
-            if (flecs_query_table_filter(range.table, op->other, 
-                (EcsTableIsDisabled|EcsTableIsPrefab))) 
-            {
-                goto next;
-            }
-
-            flecs_query_var_set_range(op, op->src.var, 
-                range.table, range.offset, range.count, ctx);
-            goto done;
         }
     }
     }
@@ -91590,9 +91515,9 @@ bool flecs_query_tree_with(
     if (redo) {
         if (op_ctx->tgt) {
             if (op_ctx->state == EcsQueryTreeIterEntities) {
-                return flecs_query_tree_with_children(op, redo, ctx);
+                return flecs_query_tree_with_children(op, ctx);
             }
-            return flecs_query_tree_with_parent(op, redo, ctx);
+            return flecs_query_tree_with_parent(op, ctx);
         }
 
         flecs_query_src_set_range(op, &op_ctx->range, ctx);
@@ -91677,8 +91602,8 @@ bool flecs_query_tree_with(
             } else {
                 op_ctx->parents = parents;
                 op_ctx->tgt = tgt;
-                op_ctx->cur = range.offset;
-                return flecs_query_tree_with_parent(op, redo, ctx);
+                op_ctx->cur = 0;
+                return flecs_query_tree_with_parent(op, ctx);
             }
 
         /* Parent query */
@@ -91706,14 +91631,14 @@ bool flecs_query_tree_with(
                 op_ctx->cur = 0;
                 op_ctx->tgt = tgt;
                 op_ctx->state = EcsQueryTreeIterEntities;
-                return flecs_query_tree_with_children(op, redo, ctx);
+                return flecs_query_tree_with_children(op, ctx);
             }
 
             op_ctx->parents = parents;
             op_ctx->tgt = tgt;
-            op_ctx->cur = range.offset;
+            op_ctx->cur = 0;
 
-            return flecs_query_tree_with_parent(op, redo, ctx);
+            return flecs_query_tree_with_parent(op, ctx);
         }
     }
 
@@ -91797,9 +91722,8 @@ static bool flecs_query_children_select(
             * need to filter out disabled entities. */
            op_ctx->state = EcsQueryTreeIterEntities;
            op_ctx->children = v_children;
-           op_ctx->cur = -1;
-           op_ctx->range.count = ecs_vec_count(v_children);
-           op_ctx->cr = cr;
+           op_ctx->cur = 0;
+           op_ctx->count = ecs_vec_count(v_children);
         }
     } else {
         if (!op_ctx->state) {
@@ -91809,26 +91733,19 @@ static bool flecs_query_children_select(
 
 next:
     if (op_ctx->state == EcsQueryTreeIterEntities) {
-        int32_t cur = ++ op_ctx->cur;
-        if (cur >= op_ctx->range.count) {
-            return false;
+        while (op_ctx->cur < op_ctx->count) {
+            ecs_entity_t *e = ecs_vec_get_t(
+                op_ctx->children, ecs_entity_t, op_ctx->cur ++);
+            if (!flecs_query_table_filter(ecs_get_table(ctx->world, *e),
+                op->other, (EcsTableIsDisabled|EcsTableIsPrefab)))
+            {
+                it->entities = e;
+                it->count = 1;
+                return true;
+            }
         }
 
-        ecs_entity_t *e = ecs_vec_get_t(op_ctx->children, ecs_entity_t, cur);
-        ecs_record_t *r = flecs_entities_get(ctx->world, *e);
-        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-
-        if (flecs_query_table_filter(r->table, op->other, 
-            (EcsTableIsDisabled|EcsTableIsPrefab))) 
-        {
-            /* Skip disabled/prefab entities */
-            goto next;
-        }
-
-        it->entities = e;
-        it->count = 1;
-        return true;
+        return false;
     } else {
         ecs_assert(op_ctx->state == EcsQueryTreeIterTables, 
             ECS_INTERNAL_ERROR, NULL);
@@ -93380,7 +93297,7 @@ void flecs_query_get_trav_up_cache(
         return;
     }
 
-    ecs_id_t id = table->type.array[tr->index];
+    ecs_id_t id = table->id;
 
     if (cache->id != id || !cache->up) {
         ecs_vec_reset_t(a, &cache->entities, ecs_trav_elem_t);
@@ -120498,25 +120415,6 @@ static bool flecs_irc_type_matches(
     return false;
 }
 
-static int32_t flecs_irc_expr_begin(
-    ecs_script_ir_compiler_t *c,
-    const void *node)
-{
-    return flecs_irc_emit(c, EcsIrExprBegin, c->reg_count, 0, 0, node);
-}
-
-static void flecs_irc_expr_end(
-    ecs_script_ir_compiler_t *c,
-    int32_t begin,
-    bool emit)
-{
-    ecs_script_ir_op_t *op = flecs_irc_op(c, begin);
-    op->b = c->reg_count - op->a;
-    if (emit) {
-        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, NULL);
-    }
-}
-
 static void flecs_irc_compile_body(
     ecs_script_ir_compiler_t *c,
     ecs_script_scope_t *scope,
@@ -120536,14 +120434,14 @@ static void flecs_irc_compile_id_op(
     int32_t component_slot,
     ecs_script_ir_op_kind_t kind)
 {
-    bool expr = flecs_irc_id_needs_expr(id);
-    int32_t begin = expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t index = flecs_irc_id(c, id, false, component_slot);
     int32_t op = flecs_irc_emit(c, kind, index, 0, 0, node);
-    if (expr) {
-        bool scope = kind == EcsIrPairScopeEnter;
-        flecs_irc_expr_end(c, begin, !scope);
-        flecs_irc_op(c, op)->flags = scope ? EcsIrEndsExpr : 0;
+    if (flecs_irc_id_needs_expr(id)) {
+        if (kind == EcsIrPairScopeEnter) {
+            flecs_irc_op(c, op)->flags = EcsIrEndsExpr;
+        } else {
+            flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
+        }
     }
 }
 
@@ -120561,8 +120459,6 @@ static void flecs_irc_compile_component(
     ecs_script_component_t *node,
     bool with)
 {
-    bool expr = node->expr || flecs_irc_id_needs_expr(&node->id);
-    int32_t begin = expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t id = flecs_irc_id(c, &node->id, true, node->component_slot);
     const ecs_script_ir_id_t *desc = ecs_vec_get_t(
         &c->ir->ids, ecs_script_ir_id_t, id);
@@ -120606,8 +120502,8 @@ static void flecs_irc_compile_component(
         flecs_irc_op(c, visitor)->b = flecs_irc_pc(c);
     }
 
-    if (expr) {
-        flecs_irc_expr_end(c, begin, true);
+    if (node->expr || flecs_irc_id_needs_expr(&node->id)) {
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
     }
 }
 
@@ -120615,14 +120511,13 @@ static void flecs_irc_compile_const(
     ecs_script_ir_compiler_t *c,
     ecs_script_var_node_t *node)
 {
-    int32_t begin = flecs_irc_expr_begin(c, node);
+    flecs_irc_emit(c, EcsIrConstBegin, 0, 0, 0, node);
     int32_t value = flecs_irc_compile_tmp(c, node->expr);
     int32_t op = flecs_irc_emit(c, EcsIrConstEnd, value,
         node->computed - 1, 0, node);
     flecs_irc_op(c, op)->imm.ptr = node->eval_type
         ? ECS_CONST_CAST(void*, ecs_get_type_info(c->world, node->eval_type))
         : NULL;
-    flecs_irc_expr_end(c, begin, true);
 }
 
 static void flecs_irc_compile_await(
@@ -120648,13 +120543,16 @@ static void flecs_irc_compile_await(
         flecs_irc_op(c, op)->flags = flags;
     } else {
         ecs_expr_function_t *call = (ecs_expr_function_t*)expr;
-        int32_t begin = flecs_irc_expr_begin(c, stmt);
+        if (flags) {
+            flecs_irc_emit(c, EcsIrConstBegin, 0, 0, 0, stmt);
+        }
+
         int32_t count, first = flecs_irc_compile_args(c, call, &count);
         int32_t launch = flecs_irc_emit(
             c, EcsIrAwaitLaunch, first, count, 0, stmt);
         flecs_irc_op(c, launch)->flags = flags;
         flecs_irc_op(c, launch)->imm.ptr = call;
-        flecs_irc_expr_end(c, begin, true);
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, stmt);
     }
 
     flecs_irc_op(c, check)->b = flecs_irc_pc(c);
@@ -120666,11 +120564,9 @@ static void flecs_irc_compile_entity(
     ecs_script_ir_compiler_t *c,
     ecs_script_entity_t *node)
 {
-    int32_t begin = node->name_expr ? flecs_irc_expr_begin(c, node) : -1;
     int32_t name = flecs_irc_compile_tmp(c, node->name_expr);
     int32_t op = flecs_irc_emit(c, EcsIrEntityEnter, name, 0, 0, node);
     if (name != -1) {
-        flecs_irc_expr_end(c, begin, false);
         flecs_irc_op(c, op)->flags = EcsIrEndsExpr;
     }
 
@@ -120722,10 +120618,8 @@ static void flecs_irc_compile_if(
     ecs_script_if_t *node)
 {
     int32_t cached = flecs_irc_emit(c, EcsIrIfCached, 0, 0, 0, node);
-    int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t cond = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrToBool, cond, 0, 0, node);
-    flecs_irc_expr_end(c, begin, true);
 
     int32_t enter = flecs_irc_emit(c, EcsIrIfEnter, 0, 0, 0, node);
     flecs_irc_op(c, cached)->a = enter;
@@ -120754,14 +120648,12 @@ static void flecs_irc_compile_for(
     ecs_script_ir_compiler_t *c,
     ecs_script_for_t *node)
 {
-    int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t from = -1, to = -1;
     if (!node->query) {
         from = flecs_irc_compile_tmp(
             c, node->expr ? node->expr : node->from);
         to = flecs_irc_compile_tmp(c, node->expr ? NULL : node->to);
     }
-    flecs_irc_expr_end(c, begin, false);
 
     flecs_irc_emit(c, EcsIrForEnter, from, to, 0, node);
     int32_t next = flecs_irc_emit(c, EcsIrForNext, 0, 0, 0, node);
@@ -120772,7 +120664,6 @@ static void flecs_irc_compile_for(
     flecs_irc_op(c, next)->a = flecs_irc_pc(c);
     flecs_irc_patch_breaks(c, next);
     flecs_irc_emit(c, EcsIrLeave, EcsIrFrameFor, 0, 0, node);
-    flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
 }
 
 static void flecs_irc_compile_try(
@@ -120817,10 +120708,8 @@ static void flecs_irc_compile_while(
     flecs_irc_emit(c, EcsIrWhileEnter, 0, 0, 0, node);
     int32_t cond_pc = flecs_irc_pc(c);
 
-    int32_t begin = flecs_irc_expr_begin(c, node);
     int32_t cond = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrToBool, cond, 0, 0, node);
-    flecs_irc_expr_end(c, begin, true);
 
     int32_t next = flecs_irc_emit(c, EcsIrWhileNext, 0, 0, 0, node);
 
@@ -120838,7 +120727,6 @@ static void flecs_irc_compile_assign(
     ecs_script_ir_compiler_t *c,
     ecs_script_assign_t *node)
 {
-    int32_t begin = flecs_irc_expr_begin(c, node);
     if (node->entity) {
         node->entity_reg = flecs_irc_compile_tmp(c, node->entity);
     }
@@ -120854,7 +120742,6 @@ static void flecs_irc_compile_assign(
 
     int32_t value = flecs_irc_compile_tmp(c, node->expr);
     flecs_irc_emit(c, EcsIrAssign, value, 0, 0, node);
-    flecs_irc_expr_end(c, begin, true);
 }
 
 static void flecs_irc_compile_stmt(
@@ -120997,29 +120884,25 @@ static void flecs_irc_compile_stmt(
         break;
     case EcsAstEmit: {
         ecs_script_emit_t *n = (ecs_script_emit_t*)node;
-        int32_t begin = flecs_irc_expr_begin(c, node);
         int32_t value = n->has_payload
             ? flecs_irc_compile_tmp(c, n->expr) : -1;
         flecs_irc_emit(c, EcsIrEmit, value, 0, 0, node);
-        flecs_irc_expr_end(c, begin, true);
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
         break;
     }
     case EcsAstCall: {
         ecs_expr_node_t *expr = ((ecs_script_call_t*)node)->expr;
-        int32_t begin = flecs_irc_expr_begin(c, node);
         if (expr->type) {
             flecs_irc_compile_tmp(c, expr);
         } else {
             flecs_irc_compile_call(c, (ecs_expr_function_t*)expr, -1, false);
         }
-        flecs_irc_expr_end(c, begin, true);
+        flecs_irc_emit(c, EcsIrExprEnd, 0, 0, 0, node);
         break;
     }
     case EcsAstReturn: {
-        int32_t begin = flecs_irc_expr_begin(c, node);
         int32_t value = flecs_irc_compile_tmp(
             c, ((ecs_script_return_t*)node)->expr);
-        flecs_irc_expr_end(c, begin, false);
         flecs_irc_emit(c, EcsIrReturn, value, 0, 0, node);
         break;
     }
@@ -121061,12 +120944,17 @@ static void flecs_irc_compile_scope(
     ecs_script_scope_t *scope,
     uint16_t flags)
 {
-    int32_t enter = flecs_irc_emit(c, EcsIrScopeEnter, scope->scope_slot,
-        flecs_irc_scope_var_count(scope), ecs_vec_count(&scope->components),
-        scope);
-    flecs_irc_op(c, enter)->flags = flags;
-
     ecs_script_scope_t *prev = c->scope;
+    int32_t var_count = flecs_irc_scope_var_count(scope);
+    int32_t id_count = ecs_vec_count(&scope->components);
+    bool frame = !prev || prev->scope_slot != scope->scope_slot || flags ||
+        var_count || id_count;
+    if (frame) {
+        int32_t enter = flecs_irc_emit(c, EcsIrScopeEnter, scope->scope_slot,
+            var_count, id_count, scope);
+        flecs_irc_op(c, enter)->flags = flags;
+    }
+
     c->scope = scope;
 
     int32_t i, count = ecs_vec_count(&scope->stmts);
@@ -121101,7 +120989,9 @@ static void flecs_irc_compile_scope(
     }
 
     c->scope = prev;
-    flecs_irc_emit(c, EcsIrLeave, EcsIrFrameScope, 0, 0, scope);
+    if (frame) {
+        flecs_irc_emit(c, EcsIrLeave, EcsIrFrameScope, 0, 0, scope);
+    }
 }
 
 static void flecs_irc_compile_function(
@@ -121275,7 +121165,7 @@ static const struct {
     [EcsIrEmit] = {"Emit", {"value"}},
     [EcsIrConstEnd] = {"ConstEnd", {"value"}},
     [EcsIrConstCached] = {"ConstCached", {"slot", "else"}},
-    [EcsIrExprBegin] = {"ExprBegin", {"first", "count"}},
+    [EcsIrConstBegin] = {"ConstBegin", {NULL}},
     [EcsIrExprEnd] = {"ExprEnd", {NULL}},
     [EcsIrLoadConst] = {"LoadConst", {"dst"}},
     [EcsIrLoadVar] = {"LoadVar", {"dst", "slot"}},
@@ -121752,15 +121642,28 @@ static ecs_script_ir_frame_t* flecs_ir_frame_top(
     return flecs_ir_frame_at(vm, vm->frame_count - 1);
 }
 
-static void flecs_ir_expr_release(
+static void flecs_ir_temps_push(
     ecs_script_ir_vm_t *vm,
-    ecs_script_ir_frame_t *frame)
+    ecs_script_ir_temps_t *prev)
 {
+    *prev = vm->temps;
+    vm->temps = (ecs_script_ir_temps_t){
+        .scratch_top = vm->scratch.top,
+        .owned_count = vm->owned.count,
+        .heap_count = vm->scratch.heap.count,
+        .strbuf_count = vm->strbufs.count
+    };
+}
+
+static void flecs_ir_temps_release(
+    ecs_script_ir_vm_t *vm)
+{
+    ecs_script_ir_temps_t *temps = &vm->temps;
     int32_t owned_count = vm->owned.count;
-    if (owned_count > frame->u.expr.owned_count) {
+    if (owned_count > temps->owned_count) {
         flecs_ir_owned_t *owned = ecs_vec_first(&vm->owned);
         int32_t i;
-        for (i = owned_count - 1; i >= frame->u.expr.owned_count; i --) {
+        for (i = owned_count - 1; i >= temps->owned_count; i --) {
             ecs_script_ir_reg_t *reg = &vm->regs[owned[i].reg];
             if (reg->owned && reg->storage == owned[i].ptr) {
                 flecs_type_info_dtor(owned[i].ptr, 1, owned[i].ti);
@@ -121769,45 +121672,18 @@ static void flecs_ir_expr_release(
         }
 
         ecs_vec_set_count_t(NULL, &vm->owned, flecs_ir_owned_t,
-            frame->u.expr.owned_count);
+            temps->owned_count);
     }
 
-    flecs_ir_arena_restore(&vm->scratch,
-        frame->u.expr.scratch_top, frame->u.expr.heap_count);
+    flecs_ir_arena_restore(
+        &vm->scratch, temps->scratch_top, temps->heap_count);
 
-    int32_t strbuf_count = vm->strbufs.count;
-    if (strbuf_count > frame->u.expr.strbuf_count) {
-        while (strbuf_count > frame->u.expr.strbuf_count) {
-            ecs_strbuf_reset(ecs_vec_get_t(
-                &vm->strbufs, ecs_strbuf_t, strbuf_count - 1));
-            strbuf_count --;
-        }
-        ecs_vec_set_count_t(NULL, &vm->strbufs, ecs_strbuf_t, strbuf_count);
+    while (vm->strbufs.count > temps->strbuf_count) {
+        ecs_strbuf_reset(ecs_vec_last_t(&vm->strbufs, ecs_strbuf_t));
+        ecs_vec_remove_last(&vm->strbufs);
     }
-}
 
-static void flecs_ir_expr_begin(
-    ecs_script_ir_vm_t *vm,
-    const ecs_script_ir_op_t *op,
-    int32_t pc)
-{
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_push(vm, EcsIrFrameExpr, pc);
-    frame->u.expr.scratch_top = vm->scratch.top;
-    frame->u.expr.owned_count = vm->owned.count;
-    frame->u.expr.heap_count = vm->scratch.heap.count;
-    frame->u.expr.strbuf_count = vm->strbufs.count;
-    if (op->node && ((const ecs_script_node_t*)op->node)->kind == EcsAstConst) {
-        frame->state = 1;
-    }
-}
-
-static void flecs_ir_expr_end(
-    ecs_script_ir_vm_t *vm)
-{
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-    ecs_assert(frame->kind == EcsIrFrameExpr, ECS_INTERNAL_ERROR, NULL);
-    flecs_ir_expr_release(vm, frame);
-    vm->frame_count --;
+    temps->const_node = NULL;
 }
 
 static void flecs_ir_vars_truncate(
@@ -121859,6 +121735,8 @@ static void flecs_ir_for_leave(
     vm->v.for_slot = state->for_slot;
     vm->v.force = state->force;
     flecs_script_for_fini(&vm->v, state);
+    vm->temps = frame->u.for_.temps;
+    flecs_ir_temps_release(vm);
 }
 
 static void flecs_ir_block_leave(
@@ -121874,6 +121752,9 @@ static void flecs_ir_block_leave(
 
         frame->u.block.vars = false;
     }
+
+    flecs_ir_temps_release(vm);
+    vm->temps = frame->u.block.temps;
 }
 
 static void flecs_ir_frame_leave(
@@ -121905,16 +121786,6 @@ static void flecs_ir_frame_leave(
         break;
     case EcsIrFrameBlock:
         flecs_ir_block_leave(vm, frame);
-        break;
-    case EcsIrFrameExpr:
-        if (frame->state == 1) {
-            const ecs_script_ir_op_t *op = &vm->ops[frame->pc];
-            const ecs_script_var_node_t *node = op->node;
-            flecs_ir_error(vm, node,
-                "failed to evaluate expression for const variable '%s'",
-                node->name);
-        }
-        flecs_ir_expr_release(vm, frame);
         break;
     }
 }
@@ -122458,7 +122329,7 @@ static int flecs_ir_const_end(
 {
     ecs_script_eval_visitor_t *v = &vm->v;
     const ecs_script_var_node_t *node = op->node;
-    ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
+    vm->temps.const_node = NULL;
 
     ecs_entity_t type = node->eval_type;
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
@@ -122468,7 +122339,6 @@ static int flecs_ir_const_end(
     }
 
     if (!ti) {
-        frame->state = 0;
         flecs_ir_error(vm, node,
             "invalid type %s for variable '%s'",
             flecs_errstr(ecs_get_path(v->world, type)), node->name);
@@ -122482,7 +122352,6 @@ static int flecs_ir_const_end(
         ecs_script_computed_t *slot = ecs_vec_get_t(
             &v->state->computed, ecs_script_computed_t, op->b);
         flecs_script_computed_store(v, slot, op->b, ti, reg->value.ptr);
-        frame->state = 0;
         flecs_script_const_var_init(
             flecs_ir_var_declare(vm), ti, type, slot->value.ptr, false);
         return 0;
@@ -122503,7 +122372,6 @@ static int flecs_ir_const_end(
         flecs_ir_value_to(vm, reg, type, ptr);
     }
 
-    frame->state = 0;
     flecs_script_const_var_init(flecs_ir_var_declare(vm), ti, type, ptr, true);
     return 0;
 }
@@ -123071,6 +122939,7 @@ static bool flecs_ir_try_catch(
         return false;
     }
 
+    flecs_ir_temps_release(vm);
     const ecs_script_ir_op_t *op = &vm->ops[frame->pc];
     int32_t i = flecs_script_catch(&vm->v, &vm->async, op->node);
     if (i == -1) {
@@ -123087,6 +122956,12 @@ static bool flecs_ir_unwind(
     ecs_script_ir_vm_t *vm,
     int32_t base)
 {
+    if (vm->temps.const_node) {
+        flecs_ir_error(vm, vm->temps.const_node,
+            "failed to evaluate expression for const variable '%s'",
+            vm->temps.const_node->name);
+    }
+
     while (vm->frame_count > base) {
         ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
 #ifdef FLECS_SCRIPT_ASYNC
@@ -123152,6 +123027,7 @@ static int flecs_ir_run_nested(
     frame->u.block.reg_base = vm->reg_base;
     frame->u.block.entry = vm->entry;
     frame->u.block.vars = false;
+    flecs_ir_temps_push(vm, &frame->u.block.temps);
 
     vm->reg_base += current->reg_count;
     flecs_ir_regs_ensure(vm, vm->reg_base + entry->reg_count);
@@ -123220,8 +123096,6 @@ static flecs_script_run_status_t flecs_ir_exec(
                         break;
                     }
                 }
-
-                flecs_ir_expr_end(vm);
             }
 
             while (vm->frame_count > base + 1) {
@@ -123358,7 +123232,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             }
 #endif
             if (op->flags & EcsIrEndsExpr) {
-                flecs_ir_expr_end(vm);
+                flecs_ir_temps_release(vm);
             }
 
             if (!res) {
@@ -123404,7 +123278,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                 flecs_ir_name(vm, desc->first_reg),
                 flecs_ir_name(vm, desc->second_reg), &state);
             if (op->flags & EcsIrEndsExpr) {
-                flecs_ir_expr_end(vm);
+                flecs_ir_temps_release(vm);
             }
 
             if (!res) {
@@ -123444,6 +123318,8 @@ static flecs_script_run_status_t flecs_ir_exec(
             res = flecs_ir_for_enter(vm, op, &frame->u.for_.state);
             if (res) {
                 vm->frame_count --;
+            } else {
+                flecs_ir_temps_push(vm, &frame->u.for_.temps);
             }
 
             break;
@@ -123484,6 +123360,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrAssign:
             res = flecs_ir_assign(vm, op);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrEmit:
             res = flecs_ir_emit_event(vm, op);
@@ -123574,6 +123451,7 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrConstEnd:
             res = flecs_ir_const_end(vm, op);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrConstCached: {
             ecs_script_computed_t *slot = op->a < ecs_vec_count(&v->state->computed)
@@ -123590,11 +123468,11 @@ static flecs_script_run_status_t flecs_ir_exec(
                 slot->value.ptr, false);
             break;
         }
-        case EcsIrExprBegin:
-            flecs_ir_expr_begin(vm, op, pc);
+        case EcsIrConstBegin:
+            vm->temps.const_node = op->node;
             break;
         case EcsIrExprEnd:
-            flecs_ir_expr_end(vm);
+            flecs_ir_temps_release(vm);
             break;
         case EcsIrLoadConst: {
             const ecs_expr_node_t *node = op->node;
@@ -123813,6 +123691,7 @@ static flecs_script_run_status_t flecs_ir_exec(
                     v, op->node, &reg->value, &vm->cond);
             }
 
+            flecs_ir_temps_release(vm);
             break;
         }
         case EcsIrOpKindLast:
@@ -123841,13 +123720,6 @@ static void flecs_ir_vm_reset(
 {
     vm->ir = ir;
     vm->ops = ir ? ecs_vec_first(&ir->ops) : NULL;
-    vm->pc = 0;
-    vm->entry = 0;
-    vm->reg_base = 0;
-    vm->scratch.top = 0;
-    vm->vscratch.top = 0;
-    vm->frame_count = 0;
-    vm->last_entity = 0;
     vm->result = NULL;
     vm->cond = false;
     vm->dirty = false;
@@ -123863,7 +123735,9 @@ static void flecs_ir_vm_setup(
 {
     vm->regs = NULL;
     vm->reg_count = 0;
+    vm->frame_count = 0;
     ecs_os_memset(vm->frames, 0, sizeof(vm->frames));
+    ecs_os_zeromem(&vm->temps);
     flecs_ir_arena_init(&vm->scratch);
     flecs_ir_arena_init(&vm->vscratch);
     ecs_vec_init_t(NULL, &vm->owned, flecs_ir_owned_t, 0);
@@ -123872,34 +123746,14 @@ static void flecs_ir_vm_setup(
     flecs_ir_vm_reset(vm, ir);
 }
 
-static void flecs_ir_vm_abandon(
-    ecs_script_ir_vm_t *vm)
-{
-    while (vm->frame_count) {
-        ecs_script_ir_frame_t *frame = flecs_ir_frame_top(vm);
-        if (frame->kind == EcsIrFrameExpr) {
-            frame->state = 0;
-        }
-
-        flecs_ir_frame_leave(vm, frame);
-        vm->frame_count --;
-    }
-}
-
 static void flecs_ir_vm_clear(
     ecs_script_ir_vm_t *vm)
 {
-    flecs_ir_vm_abandon(vm);
-    int32_t i, count = vm->strbufs.count;
-    for (i = 0; i < count; i ++) {
-        ecs_strbuf_reset(ecs_vec_get_t(&vm->strbufs, ecs_strbuf_t, i));
+    while (vm->frame_count) {
+        flecs_ir_frame_leave(vm, flecs_ir_frame_top(vm));
+        vm->frame_count --;
     }
 
-    vm->strbufs.count = 0;
-    vm->pending_marks.count = 0;
-    flecs_ir_arena_restore(&vm->scratch, 0, 0);
-    flecs_ir_arena_restore(&vm->vscratch, 0, 0);
-    vm->owned.count = 0;
 #ifdef FLECS_SCRIPT_ASYNC
     flecs_script_async_fini(&vm->async);
 #endif
@@ -123997,6 +123851,7 @@ flecs_script_run_status_t flecs_script_ir_vm_run(
         frame->u.block.entry = 0;
         frame->u.block.vars = true;
         frame->u.block.var_count = -1;
+        flecs_ir_temps_push(vm, &frame->u.block.temps);
         if (vm->v.vars) {
             frame->u.block.var_count = vm->v.vars->vars.count;
         } else {

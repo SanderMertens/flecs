@@ -217,10 +217,8 @@ static void flecs_json_accum_query_term_type_info(
             continue;
         }
 
-        ecs_entity_t typeid = ecs_get_typeid(world, term->id);
-        if (typeid) {
-            flecs_json_accum_type_info(world, typeid, ser_ctx);
-        }
+        flecs_json_accum_type_info(
+            world, ecs_get_type_info(world, term->id), ser_ctx);
     }
 }
 
@@ -232,7 +230,8 @@ int ecs_iter_to_json_buf(
     ecs_world_t *world = it->world;
 
     ecs_json_ser_ctx_t ser_ctx;
-    ecs_os_zeromem(&ser_ctx);
+    ecs_os_memset(&ser_ctx, 0, offsetof(ecs_json_ser_ctx_t, value_ctx));
+    ser_ctx.cached = true;
 
     ecs_strbuf_t type_info_mem, *type_info_buf = flecs_strbuf_init(&type_info_mem);
     if (desc && desc->serialize_type_info) {
@@ -240,35 +239,35 @@ int ecs_iter_to_json_buf(
         flecs_json_accum_query_term_type_info(world, it, &ser_ctx);
     }
 
-    ecs_strbuf_t body_mem, *body_buf = flecs_strbuf_init(&body_mem);
-    flecs_json_object_push(body_buf);
+    int32_t start = ecs_strbuf_written(buf);
+    flecs_json_object_push(buf);
 
     /* Serialize field info if enabled */
     if (desc && desc->serialize_field_info) {
-        flecs_json_serialize_field_info(world, it, body_buf, &ser_ctx);
+        flecs_json_serialize_field_info(world, it, buf, &ser_ctx);
     }
 
     /* Serialize query info if enabled */
     if (desc && desc->serialize_query_info) {
-        flecs_json_serialize_query_info(world, it, body_buf);
+        flecs_json_serialize_query_info(world, it, buf);
     }
 
     /* Serialize query plan if enabled */
     if (desc && desc->serialize_query_plan) {
-        flecs_json_serialize_query_plan(world, body_buf, desc);
+        flecs_json_serialize_query_plan(world, buf, desc);
     }
 
     /* Profile query */
     if (desc && desc->serialize_query_profile) {
-        flecs_json_serialize_query_profile(world, body_buf, it, desc);
+        flecs_json_serialize_query_profile(world, buf, it, desc);
     }
 
     bool failed = false;
 
     /* Serialize results */
     if (!desc || !desc->dont_serialize_results) {
-        flecs_json_memberl(body_buf, "results");
-        flecs_json_array_push(body_buf);
+        flecs_json_memberl(buf, "results");
+        flecs_json_array_push(buf);
 
         /* If serializing entire table, don't bother letting the iterator populate
          * data fields as we'll be iterating all columns. */
@@ -286,7 +285,7 @@ int ecs_iter_to_json_buf(
         ecs_iter_next_action_t next = it->next;
         while (next(it)) {
             if (flecs_json_serialize_iter_result(
-                world, it, body_buf, desc, &ser_ctx))
+                world, it, buf, desc, &ser_ctx))
             {
                 ecs_iter_fini(it);
                 failed = true;
@@ -298,24 +297,23 @@ int ecs_iter_to_json_buf(
             ecs_map_fini(&ser_ctx.serialized);
         }
 
-        flecs_json_array_pop(body_buf);
+        flecs_json_array_pop(buf);
     } else {
         ecs_iter_fini(it);
     }
 
-    flecs_json_object_pop(body_buf);
+    flecs_json_object_pop(buf);
 
     flecs_json_type_info_accum_fini(&ser_ctx, type_info_buf);
 
     if (failed) {
-        ecs_strbuf_reset(body_buf);
         ecs_strbuf_reset(type_info_buf);
         ecs_strbuf_reset(buf);
         return -1;
     }
 
-    flecs_json_assemble_output(buf, ser_ctx.type_info_buf, body_buf,
-        desc && desc->pretty);
+    flecs_json_assemble_output(
+        buf, start, ser_ctx.type_info_buf, desc && desc->pretty);
 
     return 0;
 }

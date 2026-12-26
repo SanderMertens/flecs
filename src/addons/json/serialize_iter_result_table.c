@@ -80,7 +80,8 @@ static void flecs_json_serialize_table_tags(
     const ecs_table_t *src_table,
     ecs_entity_t entity,
     ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc)
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx)
 {
     flecs_json_type_iter_t it = {
         .world = world,
@@ -98,64 +99,9 @@ static void flecs_json_serialize_table_tags(
     flecs_json_array_push(buf);
     do {
         flecs_json_next(buf);
-        flecs_json_id_member(buf, world, cr->id,
-            desc ? desc->serialize_full_paths : true);
+        flecs_json_label(buf, world, cr->id, desc, ser_ctx, NULL);
     } while ((cr = flecs_json_type_next(&it, 0)));
     flecs_json_array_pop(buf);
-}
-
-static void flecs_json_emit_pair_entry(
-    const ecs_world_t *world,
-    ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc,
-    ecs_id_t id,
-    ecs_id_t prev_id,
-    ecs_id_t next_id,
-    int32_t *pair_count,
-    bool *same_first)
-{
-    bool full_paths = desc ? desc->serialize_full_paths : true;
-
-    if (!*pair_count) {
-        flecs_json_memberl(buf, "pairs");
-        flecs_json_object_push(buf);
-    }
-
-    bool is_same = ECS_PAIR_FIRST(next_id) == ECS_PAIR_FIRST(id);
-
-    if (*same_first && ECS_PAIR_FIRST(prev_id) != ECS_PAIR_FIRST(id)) {
-        flecs_json_array_pop(buf);
-        *same_first = false;
-    }
-
-    if (!*same_first) {
-        ecs_entity_t first = flecs_entities_get_alive(
-            world, ECS_PAIR_FIRST(id));
-        flecs_json_next(buf);
-        flecs_json_path_or_label(buf, world, first, full_paths);
-        ecs_strbuf_appendlit(buf, ":");
-        if (is_same) {
-            flecs_json_array_push(buf);
-            *same_first = true;
-        }
-    }
-
-    if (*same_first) {
-        flecs_json_next(buf);
-    }
-
-    if (ECS_IS_VALUE_PAIR(id)) {
-        ecs_strbuf_appendch(buf, '\"');
-        ecs_strbuf_appendch(buf, '@');
-        ecs_strbuf_appendint(buf, ECS_PAIR_SECOND(id));
-        ecs_strbuf_appendch(buf, '\"');
-    } else {
-        ecs_entity_t second = flecs_entities_get_alive(
-            world, ECS_PAIR_SECOND(id));
-        flecs_json_path_or_label(buf, world, second, full_paths);
-    }
-
-    (*pair_count) ++;
 }
 
 static void flecs_json_serialize_table_pairs(
@@ -164,7 +110,8 @@ static void flecs_json_serialize_table_pairs(
     const ecs_table_t *src_table,
     ecs_entity_t entity,
     ecs_strbuf_t *buf,
-    const ecs_iter_to_json_desc_t *desc)
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx)
 {
     flecs_json_type_iter_t it = {
         .world = world,
@@ -188,8 +135,42 @@ static void flecs_json_serialize_table_pairs(
                 table->type.array[index + 1] : 0;
         }
 
-        flecs_json_emit_pair_entry(world, buf, desc, id, prev,
-            next, &count, &same_first);
+        if (!count ++) {
+            flecs_json_memberl(buf, "pairs");
+            flecs_json_object_push(buf);
+        }
+
+        if (same_first && ECS_PAIR_FIRST(prev) != ECS_PAIR_FIRST(id)) {
+            flecs_json_array_pop(buf);
+            same_first = false;
+        }
+
+        if (!same_first) {
+            ecs_entity_t first = flecs_entities_get_alive(
+                world, ECS_PAIR_FIRST(id));
+            flecs_json_next(buf);
+            flecs_json_label(buf, world, first, desc, ser_ctx, NULL);
+            ecs_strbuf_appendch(buf, ':');
+            if (ECS_PAIR_FIRST(next) == ECS_PAIR_FIRST(id)) {
+                flecs_json_array_push(buf);
+                same_first = true;
+            }
+        }
+
+        if (same_first) {
+            flecs_json_next(buf);
+        }
+
+        if (ECS_IS_VALUE_PAIR(id)) {
+            ecs_strbuf_appendlit(buf, "\"@");
+            ecs_strbuf_appendint(buf, ECS_PAIR_SECOND(id));
+            ecs_strbuf_appendch(buf, '"');
+        } else {
+            ecs_entity_t second = flecs_entities_get_alive(
+                world, ECS_PAIR_SECOND(id));
+            flecs_json_label(buf, world, second, desc, ser_ctx, NULL);
+        }
+
         if (index < table->type.count && it.index > table->type.count &&
             same_first)
         {
@@ -215,52 +196,33 @@ static int flecs_json_serialize_component_value(
     const ecs_type_info_t *ti,
     ecs_strbuf_t *buf,
     ecs_json_ser_ctx_t *ser_ctx,
-    ecs_json_value_ser_ctx_t *value_ctx,
     const ecs_iter_to_json_desc_t *desc,
-    int32_t *component_count)
+    int32_t index)
 {
-    if (ti) {
-        flecs_json_accum_type_info(world, ti->component, ser_ctx);
-    }
-
-    if (!component_count[0]) {
+    flecs_json_accum_type_info(world, ti, ser_ctx);
+    if (!index) {
         flecs_json_memberl(buf, "components");
         flecs_json_object_push(buf);
     }
 
-    const EcsTypeSerializer *type_ser;
+    ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(
+        ser_ctx, ser_ctx->cached ? index % FLECS_TERM_COUNT_MAX : 0);
+    if (value_ctx->ti != ti) {
+        *value_ctx = (ecs_json_value_ser_ctx_t){ .ti = ti,
+            .ser = ecs_get(world, ti->component, EcsTypeSerializer) };
+    }
+
     ecs_strbuf_list_next(buf);
-    if (value_ctx) {
-        flecs_json_serialize_get_value_ctx(world, id, value_ctx);
-        if (!value_ctx->id_label) {
-            ecs_strbuf_t label = ECS_STRBUF_INIT;
-            flecs_json_id_member(&label, world, id,
-                desc ? desc->serialize_full_paths : true);
-            value_ctx->id_label = ecs_strbuf_get(&label);
-        }
-        ecs_strbuf_appendstr(buf, value_ctx->id_label);
-        type_ser = value_ctx->ser;
-    } else {
-        flecs_json_id_member(buf, world, id,
-            desc ? desc->serialize_full_paths : true);
-        ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-        type_ser = ecs_get(world, ti->component, EcsTypeSerializer);
-    }
-
+    flecs_json_label(buf, world, id, desc, ser_ctx, &value_ctx->label);
     ecs_strbuf_appendch(buf, ':');
-    component_count[0] ++;
 
-    if (type_ser && (!desc || desc->serialize_values)) {
-        if (flecs_json_ser_type(
-            world, &type_ser->ops, ptr, buf) != 0)
-        {
-            return -1;
-        }
-    } else {
+    if (!value_ctx->ser || (desc && !desc->serialize_values)) {
         ecs_strbuf_appendlit(buf, "null");
+        return 0;
     }
 
-    return 0;
+    return flecs_json_ser_ctx_value(
+        world, value_ctx, ptr, buf, ser_ctx->cached);
 }
 
 static int flecs_json_serialize_table_components(
@@ -270,11 +232,10 @@ static int flecs_json_serialize_table_components(
     ecs_entity_t entity,
     ecs_strbuf_t *buf,
     ecs_json_ser_ctx_t *ser_ctx,
-    ecs_vec_t *values_ctx,
     const ecs_iter_to_json_desc_t *desc,
-    int32_t row,
-    int32_t *component_count)
+    int32_t row)
 {
+    int32_t component_count = 0;
     flecs_json_type_iter_t it = {
         .world = world,
         .table = table,
@@ -298,26 +259,13 @@ static int flecs_json_serialize_table_components(
             continue;
         }
 
-        ecs_json_value_ser_ctx_t *value_ctx = NULL;
-        if (values_ctx) {
-            int32_t index = component_count[0];
-            if (index == ecs_vec_count(values_ctx)) {
-                value_ctx = ecs_vec_append_t(
-                    NULL, values_ctx, ecs_json_value_ser_ctx_t);
-                *value_ctx = (ecs_json_value_ser_ctx_t){0};
-            } else {
-                value_ctx = ecs_vec_get_t(
-                    values_ctx, ecs_json_value_ser_ctx_t, index);
-            }
-        }
-
         if (flecs_json_serialize_component_value(world, cr->id, ptr, ti, buf,
-            ser_ctx, value_ctx, desc, component_count))
+            ser_ctx, desc, component_count ++))
         {
             return -1;
         }
     }
-    if (component_count[0]) {
+    if (component_count) {
         flecs_json_object_pop(buf);
     }
 
@@ -360,15 +308,14 @@ static int flecs_json_serialize_table_inherited_type(
         flecs_json_object_push(buf);
 
         flecs_json_serialize_table_tags(
-            world, base_table, table, base, buf, desc);
+            world, base_table, table, base, buf, desc, ser_ctx);
 
         flecs_json_serialize_table_pairs(
-            world, base_table, table, base, buf, desc);
+            world, base_table, table, base, buf, desc, ser_ctx);
 
-        int32_t component_count = 0;
         if (flecs_json_serialize_table_components(
-            world, base_table, table, base, buf, ser_ctx, NULL, desc,
-                ECS_RECORD_TO_ROW(base_record->row), &component_count))
+            world, base_table, table, base, buf, ser_ctx, desc,
+                ECS_RECORD_TO_ROW(base_record->row)))
         {
             return -1;
         }
@@ -394,13 +341,8 @@ int flecs_json_serialize_iter_result_table(
         return 0;
     }
 
-    ecs_vec_t values_ctx;
-    ecs_vec_init_t(NULL, &values_ctx, ecs_json_value_ser_ctx_t, 0);
     const ecs_entity_t *entities = ecs_table_entities(table);
-    char *shared = NULL;
-
-    int32_t i, shared_len = 0, end = it->offset + count;
-    int result = 0;
+    int32_t i, shared = 0, shared_len = 0, end = it->offset + count;
     for (i = it->offset; i < end; i ++) {
         ecs_entity_t e = entities[i];
 
@@ -417,13 +359,15 @@ int flecs_json_serialize_iter_result_table(
 
         bool is_shared = !(flecs_entities_get(world, e)->row &
             EcsEntityHasDontFragment);
-        if (shared && is_shared) {
-            ecs_strbuf_appendstrn(buf, shared, shared_len);
+        if (is_shared && shared_len) {
+            flecs_strbuf_append_copy(buf, shared, shared_len);
             buf->list_stack[buf->list_sp].count += shared_len;
         } else {
             int32_t start = buf->length;
-            flecs_json_serialize_table_tags(world, table, NULL, e, buf, desc);
-            flecs_json_serialize_table_pairs(world, table, NULL, e, buf, desc);
+            flecs_json_serialize_table_tags(
+                world, table, NULL, e, buf, desc, ser_ctx);
+            flecs_json_serialize_table_pairs(
+                world, table, NULL, e, buf, desc, ser_ctx);
             flecs_json_serialize_vars(world, it, buf, desc);
             if (desc->serialize_inherited && (table->flags & EcsTableHasIsA)) {
                 flecs_json_memberl(buf, "inherited");
@@ -431,26 +375,22 @@ int flecs_json_serialize_iter_result_table(
                 if (flecs_json_serialize_table_inherited_type(
                     world, table, buf, ser_ctx, desc))
                 {
-                    result = -1;
-                    break;
+                    return -1;
                 }
 
                 flecs_json_object_pop(buf);
             }
 
-            if (is_shared && end - i > 1 && buf->length > start) {
+            if (is_shared) {
+                shared = start;
                 shared_len = buf->length - start;
-                shared = ecs_os_memdup(&buf->content[start], shared_len);
             }
         }
 
-        int32_t component_count = 0;
         if (flecs_json_serialize_table_components(
-            world, table, NULL, e, buf, ser_ctx, count > 1 ? &values_ctx : NULL,
-            desc, i, &component_count))
+            world, table, NULL, e, buf, ser_ctx, desc, i))
         {
-            result = -1;
-            break;
+            return -1;
         }
 
         if (desc->serialize_matches) {
@@ -471,14 +411,7 @@ int flecs_json_serialize_iter_result_table(
         flecs_json_object_pop(buf);
     }
 
-    ecs_json_value_ser_ctx_t *contexts = ecs_vec_first(&values_ctx);
-    for (i = 0; i < ecs_vec_count(&values_ctx); i ++) {
-        ecs_os_free(contexts[i].id_label);
-    }
-
-    ecs_os_free(shared);
-    ecs_vec_fini_t(NULL, &values_ctx, ecs_json_value_ser_ctx_t);
-    return result;
+    return 0;
 }
 
 #endif

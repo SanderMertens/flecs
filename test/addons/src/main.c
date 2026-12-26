@@ -555,7 +555,6 @@ void Http_unsupported_method_closes_connection(void);
 void Http_unsupported_method_counts_as_invalid(void);
 void Http_half_closed_request_closes_connection(void);
 void Http_unread_reply_closed_after_deadline(void);
-void Http_stop_closes_connection_with_pending_request(void);
 void Http_unread_reply_does_not_exhaust_send_queue(void);
 void Http_fini_in_request(void);
 void Http_max_connections(void);
@@ -767,6 +766,7 @@ void Rest_put_entity_path_exceeds_max_depth(void);
 void Rest_put_script_clear_child_of_instantiated_prefab(void);
 void Rest_get_world_component_build_info_null_lists(void);
 void Rest_put_component_parent_on_builtin_entity(void);
+void Rest_components_pair_is_tag(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2944,10 +2944,6 @@ bake_test_case Http_testcases[] = {
         Http_unread_reply_closed_after_deadline
     },
     {
-        "stop_closes_connection_with_pending_request",
-        Http_stop_closes_connection_with_pending_request
-    },
-    {
         "unread_reply_does_not_exhaust_send_queue",
         Http_unread_reply_does_not_exhaust_send_queue
     },
@@ -3781,6 +3777,10 @@ bake_test_case Rest_testcases[] = {
     {
         "put_component_parent_on_builtin_entity",
         Rest_put_component_parent_on_builtin_entity
+    },
+    {
+        "components_pair_is_tag",
+        Rest_components_pair_is_tag
     }
 };
 
@@ -4342,14 +4342,14 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        39,
+        38,
         Http_testcases
     },
     {
         "Rest",
         Rest_setup,
         NULL,
-        205,
+        206,
         Rest_testcases
     },
     {

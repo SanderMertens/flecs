@@ -97,6 +97,7 @@
                 "toggle_id_w_not_alive_entity_is_valid",
                 "in_use_from_stage",
                 "get_flags_from_stage",
+                "pair_from_str_from_stage",
                 "validate_set_value_checked_component"
             ]
         }, {
@@ -427,7 +428,8 @@
                 "search_relation_inherit_from_parent",
                 "search_relation_dont_inherit",
                 "search_relation_dont_inherit_from_parent",
-                "search_relation_exclusive"
+                "search_relation_exclusive",
+                "search_relation_at_offset_component_from_base"
             ]
         }, {
             "id": "Event",
@@ -1875,6 +1877,7 @@
                 "lookup_core_from_stage",
                 "lookup_custom_search_path",
                 "lookup_custom_search_path_from_stage",
+                "lookup_id_from_stage",
                 "lookup_custom_search_path_n_elems",
                 "set_same_name",
                 "set_same_name_after_reparenting",
@@ -2752,6 +2755,7 @@
                 "on_remove_multi_optional",
                 "on_add_multi_only_optional",
                 "on_add_only_optional_w_other_component",
+                "on_add_only_optional_w_fixed_source_first",
                 "on_remove_multi_only_optional",
                 "on_add_multi_observers_w_prefab_instance",
                 "on_add_overlapping_multi_observers_w_prefab_instance",
@@ -2970,7 +2974,8 @@
                 "on_table_create_add_to_entity_that_creates_table",
                 "on_remove_2_terms_childof_remove_all_from_multiple_children",
                 "on_remove_replaced_exclusive_pair_after_replacing",
-                "on_remove_replaced_childof_after_replacing"
+                "on_remove_replaced_childof_after_replacing",
+                "run_iter_fini_2_terms"
             ]
         }, {
             "id": "ObserverOnSet",

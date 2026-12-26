@@ -36,7 +36,7 @@ static const ecs_table_record_t* flecs_get_derived_record(
     if (!(table->flags & EcsTableHasDerived) ||
         !flecs_table_record_is_inherited(table, tr))
     {
-        return NULL;
+        return tr;
     }
 
     ecs_component_record_t *cr = flecs_components_get(
@@ -76,10 +76,6 @@ static flecs_component_ptr_t flecs_get_component_ptr(
 
     if ((tr->column == -1) || (cr->flags & EcsIdSparse)) {
         tr = flecs_get_derived_record(world, table, tr, &cr);
-        if (!tr) {
-            return (flecs_component_ptr_t){0};
-        }
-
         if (cr->flags & EcsIdSparse) {
             ecs_entity_t entity = ecs_table_entities(table)[row];
             return (flecs_component_ptr_t){
@@ -290,7 +286,7 @@ const ecs_entity_t* flecs_bulk_new(
 
     int32_t row = flecs_table_appendn(world, table, count, entities);
 
-    if (!table->type.count && !component_data) {
+    if (!table->type.count && !diff->added.count && !component_data) {
         flecs_commands_end(world, world->stages[0]);
         return entities;        
     }
@@ -434,7 +430,7 @@ void flecs_add_id(
 {
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_add(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdAdd, entity, component)) {
         return;
     }
 
@@ -1275,7 +1271,7 @@ void ecs_clear(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_clear(stage, deferred, entity)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdClear, entity, 0)) {
         return;
     }
 
@@ -1315,7 +1311,7 @@ void ecs_delete(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_delete(stage, deferred, entity)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdDelete, entity, 0)) {
         return;
     }
 
@@ -1420,7 +1416,7 @@ void ecs_remove_id(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    if (flecs_defer_remove(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdRemove, entity, component)) {
         return;
     }
 
@@ -1580,8 +1576,8 @@ const void* ecs_get_id(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (component < FLECS_HI_COMPONENT_ID) {
+        ecs_get_low_id(table, r, component);
         if (!world->non_trivial_lookup[component]) {
-            ecs_get_low_id(table, r, component);
             return NULL;
         }
     }
@@ -1603,11 +1599,7 @@ const void* ecs_get_id(
         return flecs_get_base_component(world, table, component, cr, 0);
     } else {
         if ((tr->column == -1) || (cr->flags & EcsIdSparse)) {
-            const ecs_table_record_t *derived_tr = flecs_get_derived_record(
-                world, table, tr, &cr);
-            if (derived_tr) {
-                tr = derived_tr;
-            }
+            tr = flecs_get_derived_record(world, table, tr, &cr);
         }
 
         if (cr->flags & EcsIdSparse) {
@@ -1658,9 +1650,12 @@ void* ecs_get_mut_id(
     ecs_assert(r != NULL, ECS_INVALID_PARAMETER, NULL);
 
     if (component < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_lookup[component]) {
+        ecs_flags8_t flags = world->non_trivial_lookup[component];
+        if (!(flags & EcsNonTrivialIdSparse)) {
             ecs_get_low_id(r->table, r, component);
-            return NULL;
+            if (!flags) {
+                return NULL;
+            }
         }
     }
 
@@ -1881,7 +1876,7 @@ void ecs_modified_id(
 
     deferred |= (world->flags & (EcsWorldReadonly | EcsWorldMultiThreaded))
         == EcsWorldReadonly;
-    if (flecs_defer_modified(stage, deferred, entity, component)) {
+    if (flecs_defer_id(stage, deferred, EcsCmdModified, entity, component)) {
         return;
     }
 
@@ -2186,8 +2181,8 @@ bool ecs_has_id(
     ecs_table_t *table = r->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (component < FLECS_HI_COMPONENT_ID &&
-        !world->non_trivial_lookup[component])
+    if (component < FLECS_HI_COMPONENT_ID && (table->component_map[component] ||
+        !world->non_trivial_lookup[component]))
     {
         return table->component_map[component] != 0;
     }

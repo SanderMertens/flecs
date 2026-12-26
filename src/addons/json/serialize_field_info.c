@@ -17,7 +17,7 @@ void flecs_json_serialize_field(
     flecs_json_object_push(buf);
     flecs_json_memberl(buf, "id");
 
-    ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
+    ecs_json_value_ser_ctx_t *value_ctx = flecs_json_value_ctx(ctx, field);
     if (q->ids[field]) {
         flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx);
         flecs_json_id_member(buf, world, q->ids[field], true);
@@ -47,23 +47,24 @@ void flecs_json_serialize_field(
             }
 
             if (term->inout != EcsInOutNone) {
-                if (value_ctx->type) {
+                if (value_ctx->ti) {
+                    ecs_entity_t type = value_ctx->ti->component;
                     flecs_json_memberl(buf, "type");
-                    flecs_json_path_or_label(buf, world, value_ctx->type, false);
+                    flecs_json_path_or_label(buf, world, type, false);
 
-                    const char *symbol = ecs_get_symbol(world, value_ctx->type);
+                    const char *symbol = ecs_get_symbol(world, type);
                     if (symbol) {
                         flecs_json_memberl(buf, "symbol");
                         flecs_json_string_escape_ctrl(buf, symbol);
                     }
+
+                    if (value_ctx->ser) {
+                        flecs_json_memberl(buf, "schema");
+                        ecs_type_info_to_json_buf(world, type, buf);
+                    }
                 }
 
-                if (value_ctx->ser) {
-                    flecs_json_memberl(buf, "schema");
-                    ecs_type_info_to_json_buf(world, value_ctx->type, buf);
-                }
-
-                flecs_json_accum_type_info(world, value_ctx->type, ctx);
+                flecs_json_accum_type_info(world, value_ctx->ti, ctx);
             }
         } else {
             flecs_json_memberl(buf, "not");

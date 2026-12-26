@@ -699,3 +699,17 @@ void Id_get_flags_from_stage(void) {
 void Id_validate_set_value_checked_component(void) {
     test_assert(flecs_validate_set_value_checked(ecs_id(EcsComponent)));
 }
+
+void Id_pair_from_str_from_stage(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_id_t id = ecs_id_from_str(stage, "(Rel, Tgt)");
+    test_assert(id != 0);
+    test_assert(id == ecs_pair(Rel, Tgt));
+
+    ecs_fini(world);
+}

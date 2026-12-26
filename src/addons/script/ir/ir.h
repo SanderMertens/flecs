@@ -49,7 +49,7 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrEmit,
     EcsIrConstEnd,
     EcsIrConstCached,
-    EcsIrExprBegin,
+    EcsIrConstBegin,
     EcsIrExprEnd,
     EcsIrLoadConst,
     EcsIrLoadVar,
@@ -208,9 +208,16 @@ typedef enum ecs_script_ir_frame_kind_t {
     EcsIrFrameIf,
     EcsIrFrameFor,
     EcsIrFrameTry,
-    EcsIrFrameWhile,
-    EcsIrFrameExpr
+    EcsIrFrameWhile
 } ecs_script_ir_frame_kind_t;
+
+typedef struct ecs_script_ir_temps_t {
+    const ecs_script_var_node_t *const_node;
+    int32_t scratch_top;
+    int32_t owned_count;
+    int32_t heap_count;
+    int32_t strbuf_count;
+} ecs_script_ir_temps_t;
 
 typedef struct ecs_script_ir_frame_t {
     int16_t kind;
@@ -231,16 +238,12 @@ typedef struct ecs_script_ir_frame_t {
         } if_;
         struct {
             flecs_script_for_state_t state;
+            ecs_script_ir_temps_t temps;
             int32_t vscratch_top;
             int32_t vheap_count;
         } for_;
         struct {
-            int32_t scratch_top;
-            int32_t owned_count;
-            int32_t heap_count;
-            int32_t strbuf_count;
-        } expr;
-        struct {
+            ecs_script_ir_temps_t temps;
             int32_t reg_base;
             int32_t entry;
             int32_t var_count;
@@ -270,6 +273,7 @@ typedef struct ecs_script_ir_vm_t {
     int32_t reg_count;
     ecs_script_ir_arena_t scratch;
     ecs_script_ir_arena_t vscratch;
+    ecs_script_ir_temps_t temps;
     ecs_vec_t owned;
     ecs_script_ir_frame_t *frames[(ECS_SCRIPT_IR_MAX_FRAMES +
         ECS_SCRIPT_IR_FRAME_CHUNK_SIZE - 1) / ECS_SCRIPT_IR_FRAME_CHUNK_SIZE];

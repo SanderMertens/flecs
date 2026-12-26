@@ -29,22 +29,34 @@ typedef enum ecs_json_token_t {
     JsonInvalid
 } ecs_json_token_t;
 
-typedef struct ecs_json_value_ser_ctx_t {
-    ecs_entity_t type;
-    const EcsTypeSerializer *ser;
-    char *id_label;
+#define FLECS_JSON_LABEL_COUNT (64)
+
+typedef struct ecs_json_label_t {
     ecs_id_t id;
+    int32_t start;
+    int32_t len;
+} ecs_json_label_t;
+
+typedef struct ecs_json_value_ser_ctx_t {
+    const ecs_type_info_t *ti;
+    const EcsTypeSerializer *ser;
+    const void *ptr;
+    int32_t start;
+    int32_t len;
+    int32_t misses;
+    ecs_json_label_t label;
 } ecs_json_value_ser_ctx_t;
 
 /* Cached data for serializer */
 typedef struct ecs_json_ser_ctx_t {
-    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
+    bool cached;
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
     ecs_map_t type_info_seen;
-    ecs_entity_t parent;
-    int32_t parent_start;
-    int32_t parent_len;
+    ecs_json_label_t parent;
+    int32_t value_count;
+    ecs_json_label_t labels[FLECS_JSON_LABEL_COUNT];
+    ecs_json_value_ser_ctx_t value_ctx[FLECS_TERM_COUNT_MAX];
 } ecs_json_ser_ctx_t;
 
 typedef struct ecs_json_this_data_t {
@@ -176,6 +188,25 @@ void flecs_json_id(
     const ecs_world_t *world,
     ecs_id_t id);
 
+void flecs_json_label(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id,
+    const ecs_iter_to_json_desc_t *desc,
+    ecs_json_ser_ctx_t *ser_ctx,
+    ecs_json_label_t *local);
+
+static inline ecs_json_value_ser_ctx_t* flecs_json_value_ctx(
+    ecs_json_ser_ctx_t *ser_ctx,
+    int32_t index)
+{
+    while (ser_ctx->value_count <= index) {
+        ecs_os_zeromem(&ser_ctx->value_ctx[ser_ctx->value_count ++]);
+    }
+
+    return &ser_ctx->value_ctx[index];
+}
+
 void flecs_json_id_member(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -204,11 +235,12 @@ void flecs_json_serialize_query(
     const ecs_query_t *q,
     ecs_strbuf_t *buf);
 
-int flecs_json_ser_type(
+int flecs_json_ser_ctx_value(
     const ecs_world_t *world,
-    const ecs_vec_t *ser,
-    const void *base,
-    ecs_strbuf_t *str);
+    ecs_json_value_ser_ctx_t *ctx,
+    const void *ptr,
+    ecs_strbuf_t *buf,
+    bool repeat);
 
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
@@ -283,7 +315,7 @@ bool flecs_json_mark_serialized(
 
 void flecs_json_accum_type_info(
     const ecs_world_t *world,
-    ecs_entity_t typeid,
+    const ecs_type_info_t *ti,
     ecs_json_ser_ctx_t *ser_ctx);
 
 void flecs_json_type_info_accum_init(
@@ -296,9 +328,9 @@ void flecs_json_type_info_accum_fini(
     ecs_strbuf_t *type_info_buf);
 
 void flecs_json_assemble_output(
-    ecs_strbuf_t *out,
+    ecs_strbuf_t *buf,
+    int32_t start,
     ecs_strbuf_t *type_info_buf,
-    ecs_strbuf_t *body_buf,
     bool pretty);
 
 #endif
