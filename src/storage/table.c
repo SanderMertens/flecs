@@ -175,12 +175,12 @@ static void flecs_table_init_columns(
         cur ++;
     }
 
-    /* For debug visualization */
-#ifdef FLECS_DEBUG_INFO
-    if (table->_->name_column != -1) {
-        table->_->name_column = table->column_map[table->_->name_column];
+    if (table->name_column != -1) {
+        table->name_column = table->column_map[table->name_column];
     }
 
+    /* For debug visualization */
+#ifdef FLECS_DEBUG_INFO
     if (table->_->doc_name_column != -1) {
         table->_->doc_name_column = table->column_map[table->_->doc_name_column];
     }
@@ -217,13 +217,14 @@ static void flecs_table_init_flags(
 
 #ifdef FLECS_DEBUG_INFO
     /* For debug visualization */
-    table->_->name_column = -1;
     table->_->doc_name_column = -1;
     table->_->parent.world = world;
     table->_->parent.id = 0;
 #endif
 
     table->childof_index = -1;
+    table->name_column = -1;
+    table->isa_index = flecs_ito(int16_t, count);
 
     int32_t i;
     for (i = 0; i < count; i ++) {
@@ -317,6 +318,8 @@ static void flecs_table_init_flags(
 
             if (r == EcsIsA) {
                 table->flags |= EcsTableHasIsA;
+                table->isa_index = flecs_ito(
+                    int16_t, ECS_MIN(table->isa_index, i));
                 table->trait_flags |= EcsIdHasBases;
             } else if (r == EcsChildOf) {
                 table->flags |= EcsTableHasChildOf;
@@ -341,9 +344,7 @@ static void flecs_table_init_flags(
 #endif
             } else if (id == ecs_pair_t(EcsIdentifier, EcsName)) {
                 table->flags |= EcsTableHasName;
-#ifdef FLECS_DEBUG_INFO
-                table->_->name_column = flecs_ito(int16_t, i);  
-#endif
+                table->name_column = flecs_ito(int16_t, i);
             } else if (r == ecs_id(EcsPoly)) {
                 table->flags |= EcsTableHasModule;
             }
@@ -552,18 +553,12 @@ static void flecs_table_add_inherited_records(
 {
     ecs_record_t *r = flecs_entities_get(world, rel);
     ecs_table_t *src = r ? r->table : NULL;
-    if (!src || !(src->flags & EcsTableHasIsA)) {
+    if (!src) {
         return;
     }
 
-    const ecs_table_record_t *tr_isa = flecs_component_get_table(
-        world->cr_isa_wildcard, src);
-    ecs_assert(tr_isa != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_id_t *ids = src->type.array;
-    int32_t i = tr_isa->index, end = i + tr_isa->count;
-    for (; i < end; i ++) {
-        ecs_entity_t base = ecs_pair_second(world, ids[i]);
+    for (int32_t i = src->isa_index; flecs_table_is_isa(src, i); i ++) {
+        ecs_entity_t base = ecs_pair_second(world, src->type.array[i]);
         if (!base) {
             continue;
         }
@@ -1095,6 +1090,9 @@ static void flecs_table_dtor_all(
         ecs_record_t *r = flecs_entities_get(world, e);
         if (r->row & EcsEntityHasDontFragment) {
             flecs_entity_remove_non_fragmenting(world, e, r);
+        }
+        if (r->row & EcsEntityIsId) {
+            flecs_component_ids_remove(world, e);
         }
         flecs_entities_remove_w_record(world, e, r);
         ecs_assert(!ecs_is_valid(world, e), ECS_INTERNAL_ERROR, NULL);

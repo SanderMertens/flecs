@@ -364,11 +364,10 @@ static const void* flecs_component_sparse_get_base(
         return NULL;
     }
 
-    const ecs_table_record_t *tr = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
     const void *result = NULL;
-    for (int32_t i = 0; i < tr->count && !result; i ++) {
-        ecs_entity_t base = ECS_PAIR_SECOND(table->type.array[tr->index + i]);
+    int32_t i = table->isa_index;
+    for (; flecs_table_is_isa(table, i) && !result; i ++) {
+        ecs_entity_t base = ECS_PAIR_SECOND(table->type.array[i]);
         ecs_table_t *t = flecs_entities_get_any(world, base)->table;
         if (t && (t->flags & EcsTableHasDerived) &&
             !(cr->flags & EcsIdDontFragment) &&

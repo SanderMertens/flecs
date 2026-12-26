@@ -958,6 +958,9 @@ void Eval_error_member_out_of_range_int(void);
 void Eval_error_const_out_of_range_int(void);
 void Eval_assign_member_after_delete_type(void);
 void Eval_child_of_entity_deleted_by_observer(void);
+void Eval_singleton_component_on_other_entity(void);
+void Eval_kind_removed_by_observer(void);
+void Eval_entity_with_kind_deleted_by_observer(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -2005,6 +2008,8 @@ void Template_derive_from_template_redefined_w_other_prop_order(void);
 void Template_add_prop_to_template_used_by_other_template(void);
 void Template_change_type_of_prop_w_struct_add_member(void);
 void Template_struct_redefined_after_initializer(void);
+void Template_set_pair_w_mut_component(void);
+void Template_set_mut_w_value_rejected_by_on_validate(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -9378,6 +9383,18 @@ bake_test_case Eval_testcases[] = {
     {
         "child_of_entity_deleted_by_observer",
         Eval_child_of_entity_deleted_by_observer
+    },
+    {
+        "singleton_component_on_other_entity",
+        Eval_singleton_component_on_other_entity
+    },
+    {
+        "kind_removed_by_observer",
+        Eval_kind_removed_by_observer
+    },
+    {
+        "entity_with_kind_deleted_by_observer",
+        Eval_entity_with_kind_deleted_by_observer
     }
 };
 
@@ -13503,6 +13520,14 @@ bake_test_case Template_testcases[] = {
     {
         "struct_redefined_after_initializer",
         Template_struct_redefined_after_initializer
+    },
+    {
+        "set_pair_w_mut_component",
+        Template_set_pair_w_mut_component
+    },
+    {
+        "set_mut_w_value_rejected_by_on_validate",
+        Template_set_mut_w_value_rejected_by_on_validate
     }
 };
 
@@ -27723,7 +27748,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        948,
+        951,
         Eval_testcases,
         1,
         Eval_params
@@ -27786,7 +27811,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        268,
+        270,
         Template_testcases,
         1,
         Template_params

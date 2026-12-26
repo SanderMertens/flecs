@@ -4239,8 +4239,6 @@ void Template_template_w_new_expr_in_const(void) {
 }
 
 void Template_template_w_new_expr_w_const_in_const(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -12146,6 +12144,85 @@ void Template_struct_redefined_after_initializer(void) {
     test_assert(value != NULL);
     test_int(value->a, 5);
     test_int(value->b, 5);
+
+    ecs_fini(world);
+}
+
+void Template_set_pair_w_mut_component(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "template Tree {"
+    LINE "  mut size: i32 = 5"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t mut = ecs_lookup(world, "Tree.mut");
+    test_assert(mut != 0);
+
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e = ecs_new(world);
+    int32_t size = 10;
+    ecs_set_id(world, e, ecs_pair(mut, tgt), sizeof(int32_t), &size);
+
+    const int32_t *ptr = ecs_get_id(world, e, ecs_pair(mut, tgt));
+    test_assert(ptr != NULL);
+    test_int(*ptr, 10);
+
+    ecs_fini(world);
+}
+
+static bool Template_on_validate_max_100(
+    ecs_world_t *world,
+    ecs_entity_t entity,
+    void *ptr)
+{
+    return *(int32_t*)ptr <= 100;
+}
+
+void Template_set_mut_w_value_rejected_by_on_validate(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: i32)"
+    LINE "template Tree {"
+    LINE "  mut size: i32 = 5"
+    LINE "  child { Result: {size} }"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t tree = ecs_lookup(world, "Tree");
+    ecs_entity_t mut = ecs_lookup(world, "Tree.mut");
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    test_assert(tree != 0);
+    test_assert(mut != 0);
+    test_assert(result != 0);
+
+    ecs_set_hooks_id(world, mut, &(ecs_type_hooks_t){
+        .on_validate = Template_on_validate_max_100
+    });
+
+    ecs_entity_t e = ecs_entity(world, { .name = "e" });
+    ecs_add_id(world, e, tree);
+    ecs_entity_t child = ecs_lookup(world, "e.child");
+    test_assert(child != 0);
+    test_int(*(const int32_t*)ecs_get_id(world, child, result), 5);
+
+    int32_t size = 10;
+    ecs_set_id(world, e, mut, sizeof(int32_t), &size);
+    test_int(*(const int32_t*)ecs_get_id(world, child, result), 10);
+
+    size = 200;
+    ecs_set_id(world, e, mut, sizeof(int32_t), &size);
+    test_int(*(const int32_t*)ecs_get_id(world, child, result), 10);
+
+    size = 20;
+    ecs_set_id(world, e, mut, sizeof(int32_t), &size);
+    test_int(*(const int32_t*)ecs_get_id(world, child, result), 20);
 
     ecs_fini(world);
 }

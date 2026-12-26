@@ -595,6 +595,16 @@ void flecs_query_cache_fini(
     flecs_bfree(&stage->allocators.query_cache, cache);
 }
 
+static void flecs_query_cache_track_set(
+    ecs_world_t *world,
+    ecs_id_t id)
+{
+    flecs_components_ensure(world, id)->flags |= EcsIdHasOnSet;
+    if (id < FLECS_HI_COMPONENT_ID) {
+        world->non_trivial_set[id] = true;
+    }
+}
+
 /* Create new cache. */
 ecs_query_cache_t* flecs_query_cache_init(
     ecs_query_impl_t *impl,
@@ -652,51 +662,35 @@ ecs_query_cache_t* flecs_query_cache_init(
         !(const_desc->flags & EcsQueryDetectChanges);
 
     /* Trivial caches may only contain And/Not/Optional operators. */
-    bool self_trivial = true;
+    bool self_trivial = !(q->flags & (EcsQueryHasPred|EcsQueryHasScopes|
+        EcsQueryMatchNothing));
     for (int t = 0; t < q->term_count; t ++) {
-        int16_t oper = q->terms[t].oper;
-        trivial &= !(q->terms[t].src.id & EcsUp) &&
-            (oper == EcsAnd || oper == EcsNot || oper == EcsOptional);
+        const ecs_term_t *term = &q->terms[t];
+        bool simple = !(term->src.id & EcsUp) && (term->oper == EcsAnd ||
+            term->oper == EcsNot || term->oper == EcsOptional);
+        trivial &= simple && !(term->flags_ & EcsTermIsSparse);
+        self_trivial &= simple &&
+            !(term->flags_ & ~(EcsTermIsTrivial|EcsTermIsCacheable|
+                EcsTermIsSparse)) &&
+            !(term->id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
+            !ecs_id_is_wildcard(term->id);
 
-        ecs_id_t id = q->terms[t].id;
-        self_trivial &= !(id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
-            !ecs_id_is_wildcard(id);
+        if (const_desc->flags & EcsQueryDetectChanges) {
+            /* If query has change detection, flag this on the component record. 
+             * This allows code to skip calling modified() if there are no OnSet
+             * hooks/observers, and the component isn't used in any queries that use
+             * change detection. */
+            flecs_query_cache_track_set(world, term->id);
+        }
     }
 
     ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
     ECS_BIT_COND(impl->pub.flags, EcsQueryTrivialCache, trivial &&
         (impl->pub.flags & EcsQueryMatchThis));
-    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, trivial && self_trivial);
-
-    if (const_desc->flags & EcsQueryDetectChanges) {
-        for (int i = 0; i < q->term_count; i ++) {
-            ecs_term_t *term = &q->terms[i];
-
-            /* If query has change detection, flag this on the component record. 
-             * This allows code to skip calling modified() if there are no OnSet
-             * hooks/observers, and the component isn't used in any queries that use
-             * change detection. */
-            
-            ecs_component_record_t *cr = 
-                flecs_components_ensure(world, term->id);
-            cr->flags |= EcsIdHasOnSet;
-
-            if (term->id < FLECS_HI_COMPONENT_ID) {
-                world->non_trivial_set[term->id] = true;
-            }
-        }
-    }
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, self_trivial);
 
     if (const_desc->order_by) {
-        ecs_component_record_t *cr = 
-            flecs_components_ensure(world, const_desc->order_by);
-        if (cr) {
-            cr->flags |= EcsIdHasOnSet;
-
-            if (const_desc->order_by < FLECS_HI_COMPONENT_ID) {
-                world->non_trivial_set[const_desc->order_by] = true;
-            }
-        }
+        flecs_query_cache_track_set(world, const_desc->order_by);
     }
 
     if (q->term_count) {

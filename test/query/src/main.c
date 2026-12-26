@@ -2085,6 +2085,8 @@ void Cached_cache_wildcard_up_then_wildcard_pair(void);
 void Cached_cache_or_chain_id_flag_vars(void);
 void Cached_auto_override_term_match_new_table(void);
 void Cached_up_w_child_order_different_from_table(void);
+void Cached_remove_inherited_component_while_iterating(void);
+void Cached_remove_parent_component_while_iterating(void);
 
 // Testsuite 'ChangeDetection'
 void ChangeDetection_query_changed_after_new(void);
@@ -2475,6 +2477,8 @@ void Toggle_not_toggle_cascade_table_delete(void);
 void Toggle_not_toggle_cascade_table_create(void);
 void Toggle_not_toggle_pair_var_used_as_src(void);
 void Toggle_this_toggle_inheritable(void);
+void Toggle_this_written_or_first_owned_after_second_inherited(void);
+void Toggle_this_up_or_owned_after_skipped_duplicate(void);
 
 // Testsuite 'Sparse'
 void Sparse_setup(void);
@@ -3093,6 +3097,7 @@ void NonFragmentingChildOf_this_src_childof_parent_w_tag_child_wo_tag_between(vo
 void NonFragmentingChildOf_this_src_childof_parent_w_toggle_disabled_between(void);
 void NonFragmentingChildOf_this_src_childof_parent_w_optional_dont_fragment(void);
 void NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment(void);
+void NonFragmentingChildOf_this_src_childof_0_w_sparse(void);
 
 // Testsuite 'OrderBy'
 void OrderBy_sort_by_component(void);
@@ -11446,6 +11451,14 @@ bake_test_case Cached_testcases[] = {
     {
         "up_w_child_order_different_from_table",
         Cached_up_w_child_order_different_from_table
+    },
+    {
+        "remove_inherited_component_while_iterating",
+        Cached_remove_inherited_component_while_iterating
+    },
+    {
+        "remove_parent_component_while_iterating",
+        Cached_remove_parent_component_while_iterating
     }
 };
 
@@ -12978,6 +12991,14 @@ bake_test_case Toggle_testcases[] = {
     {
         "this_toggle_inheritable",
         Toggle_this_toggle_inheritable
+    },
+    {
+        "this_written_or_first_owned_after_second_inherited",
+        Toggle_this_written_or_first_owned_after_second_inherited
+    },
+    {
+        "this_up_or_owned_after_skipped_duplicate",
+        Toggle_this_up_or_owned_after_skipped_duplicate
     }
 };
 
@@ -15423,6 +15444,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "this_src_childof_parent_w_or_dont_fragment",
         NonFragmentingChildOf_this_src_childof_parent_w_or_dont_fragment
+    },
+    {
+        "this_src_childof_0_w_sparse",
+        NonFragmentingChildOf_this_src_childof_0_w_sparse
     }
 };
 
@@ -16217,7 +16242,7 @@ static bake_test_suite suites[] = {
         "Cached",
         NULL,
         NULL,
-        193,
+        195,
         Cached_testcases
     },
     {
@@ -16247,7 +16272,7 @@ static bake_test_suite suites[] = {
         "Toggle",
         Toggle_setup,
         NULL,
-        178,
+        180,
         Toggle_testcases,
         1,
         Toggle_params
@@ -16274,7 +16299,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        392,
+        393,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

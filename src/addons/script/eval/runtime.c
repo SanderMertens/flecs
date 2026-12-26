@@ -54,7 +54,7 @@ ecs_expr_stack_t* flecs_script_runtime_expr_stack(
     }
 
     if (!r->expr_stack) {
-        r->expr_stack = ecs_os_calloc_t(ecs_expr_stack_t);
+        r->expr_stack = ecs_os_malloc_t(ecs_expr_stack_t);
         flecs_expr_stack_init(r->expr_stack);
     }
 

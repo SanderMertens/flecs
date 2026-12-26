@@ -279,16 +279,7 @@ static int flecs_json_serialize_table_inherited_type(
     ecs_json_ser_ctx_t *ser_ctx,
     const ecs_iter_to_json_desc_t *desc)
 {
-    if (!(table->flags & EcsTableHasIsA)) {
-        return 0;
-    }
-
-    const ecs_table_record_t *tr = flecs_component_get_table(
-        world->cr_isa_wildcard, table);
-    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL); /* Table has IsA flag */
-
-    int32_t i, start = tr->index, end = start + tr->count;
-    for (i = start; i < end; i ++) {
+    for (int32_t i = table->isa_index; flecs_table_is_isa(table, i); i ++) {
         ecs_entity_t base = ecs_pair_second(world, table->type.array[i]);
         ecs_record_t *base_record = flecs_entities_get(world, base);
         if (!base_record || !base_record->table) {

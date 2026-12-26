@@ -55,7 +55,6 @@ typedef struct ecs_table__t {
         ecs_entity_t id;
     } parent;                        /* Parent. Include world so it can be cast
                                       * to a flecs::entity. */
-    int16_t name_column;             /* Column with entity name */
     int16_t doc_name_column;         /* Column with entity doc name */
 #endif
 } ecs_table__t;
@@ -83,7 +82,9 @@ struct ecs_table_t {
     uint64_t id;                     /* Table id in sparse set */
     ecs_flags32_t flags;             /* Flags for testing table properties */
     int16_t column_count;            /* Number of components (excluding tags) */
+    int16_t isa_index;               /* Index of first IsA pair in table. */
     uint32_t version;                /* Version of table */
+    int16_t name_column;             /* Column with entity name, or -1. */
 
     uint64_t bloom_filter;           /* For quick matching with queries */
 
@@ -113,6 +114,11 @@ extern const int16_t flecs_table_empty_component_map[];
  * actually stores. */
 #define flecs_table_record_is_inherited(table, tr)\
     (((tr) - (table)->_->records) >= (table)->_->inherited_start)
+
+#define flecs_table_is_isa(table, index)\
+    (((index) < (table)->type.count) &&\
+        (ecs_entity_t_hi((table)->type.array[index]) ==\
+            ecs_entity_t_hi(ecs_isa(0))))
 
 /* Init table */
 void flecs_table_init(

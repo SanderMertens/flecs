@@ -272,7 +272,7 @@ struct type_impl {
             type_name<T>());
 #else
 #ifdef FLECS_MULTI_WORLD
-        flecs::entity_t c = flecs_component_ids_get_alive(world, index());
+        flecs::entity_t c = flecs_component_ids_get(world, index());
 #else
         flecs::entity_t c = s_id;
         if (c && !ecs_is_alive(world, c)) {

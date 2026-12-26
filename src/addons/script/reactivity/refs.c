@@ -323,7 +323,7 @@ static void flecs_script_ref_dispatch(
     }
 
     if (s->template_) {
-        flecs_script_template_reeval(world, script, instance, input);
+        flecs_script_template_reeval(world, s->template_, instance, input);
     } else if (s->script && flecs_script_impl(s->script)->evaluating) {
         return;
     } else if (input) {

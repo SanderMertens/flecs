@@ -964,7 +964,10 @@
                 "error_member_out_of_range_int",
                 "error_const_out_of_range_int",
                 "assign_member_after_delete_type",
-                "child_of_entity_deleted_by_observer"
+                "child_of_entity_deleted_by_observer",
+                "singleton_component_on_other_entity",
+                "kind_removed_by_observer",
+                "entity_with_kind_deleted_by_observer"
             ]
         }, {
             "id": "Collection",
@@ -2046,7 +2049,9 @@
                 "derive_from_template_redefined_w_other_prop_order",
                 "add_prop_to_template_used_by_other_template",
                 "change_type_of_prop_w_struct_add_member",
-                "struct_redefined_after_initializer"
+                "struct_redefined_after_initializer",
+                "set_pair_w_mut_component",
+                "set_mut_w_value_rejected_by_on_validate"
             ]
         }, {
             "id": "Mut",

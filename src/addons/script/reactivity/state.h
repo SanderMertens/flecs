@@ -23,29 +23,34 @@ typedef struct ecs_script_slot_counts_t {
 /* Storage for slots inside of for loops */
 typedef struct ecs_script_for_component_t {
     ecs_id_t component;
-    int32_t visit;
+    int64_t visit;
 } ecs_script_for_component_t;
 
 typedef struct ecs_script_for_entry_t {
     ecs_entity_t entity;
-    int32_t visit;
+    ecs_entity_t parent;
+    uint64_t table_id;
+    int64_t visit;
+    int64_t eval_visit;
     int32_t repeat_count;
     uint64_t key;
     ecs_vec_t components; /* vec<ecs_script_for_component_t> */
     struct ecs_script_for_entry_t *next;
+    struct ecs_script_for_entry_t **end;
 } ecs_script_for_entry_t;
 
 typedef struct ecs_script_for_slot_t {
     ecs_map_t entries;
     ecs_map_t keys;
     ecs_map_t conditions;
-    ecs_script_for_entry_t *cache;
+    ecs_script_for_entry_t *head;
+    ecs_script_for_entry_t **tail;
     struct ecs_script_for_slot_t *outer;
     uint64_t iter;
     uint64_t key;
     int32_t scope_slot;
-    int32_t visit;
-    int32_t failed_visit;
+    int64_t visit;
+    int64_t invalid_visit;
 } ecs_script_for_slot_t;
 
 typedef struct EcsScriptQuery {
@@ -87,7 +92,7 @@ typedef struct ecs_script_state_t {
     ecs_vec_t query_slots;
     ecs_vec_t computed;
     ecs_vec_t changed;
-    int32_t visit;
+    int64_t visit;
     bool initialized;
 } ecs_script_state_t;
 
@@ -117,13 +122,13 @@ ecs_entity_t flecs_script_state_component_src(
     const ecs_script_state_t *state,
     const ecs_script_component_slot_t *slot);
 
-int32_t flecs_script_state_next(
+int64_t flecs_script_state_next(
     ecs_script_state_t *state);
 
 void flecs_script_state_mark(
     ecs_script_state_t *state,
     const ecs_script_region_t *region,
-    int32_t visit);
+    int64_t visit);
 
 void flecs_script_for_slot_remove(
     ecs_script_for_slot_t *slot,
@@ -132,37 +137,30 @@ void flecs_script_for_slot_remove(
 void flecs_script_for_slot_purge(
     ecs_world_t *world,
     ecs_script_for_slot_t *slot,
-    int32_t visit);
+    int64_t visit);
 
 uint64_t flecs_script_for_key(
     uint64_t outer,
     uint64_t value);
 
 uint64_t flecs_script_for_slot_key(
-    const ecs_script_for_slot_t *slot,
+    const struct ecs_script_eval_visitor_t *v,
     const ecs_script_for_slot_t *row,
-    ecs_entity_t parent,
+    const void *node);
+
+ecs_script_for_entry_t* flecs_script_for_slot_find(
+    const struct ecs_script_eval_visitor_t *v,
+    uint64_t *key);
+
+ecs_script_for_entry_t* flecs_script_for_slot_track(
+    const struct ecs_script_eval_visitor_t *v,
+    ecs_script_for_entry_t *entry,
+    ecs_entity_t entity,
     uint64_t key);
 
-ecs_entity_t flecs_script_for_slot_find(
-    ecs_world_t *world,
-    ecs_script_for_slot_t *slot,
-    uint64_t *key,
-    ecs_entity_t parent,
-    int32_t visit);
-
-bool flecs_script_for_slot_track(
-    ecs_world_t *world,
-    ecs_script_for_slot_t *slot,
-    ecs_entity_t entity,
-    uint64_t key,
-    int32_t visit);
-
-void flecs_script_for_slot_track_component(
-    ecs_script_for_slot_t *slot,
-    ecs_entity_t entity,
-    ecs_id_t component,
-    int32_t visit);
+void flecs_script_for_track_component(
+    ecs_script_for_entry_t *entry,
+    ecs_id_t component);
 
 void flecs_script_query_slots_clear(
     ecs_vec_t *query_slots);

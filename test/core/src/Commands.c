@@ -7095,3 +7095,20 @@ void Commands_new_w_parent_named_w_on_add_observer_that_deletes_child(void) {
 
     ecs_fini(world);
 }
+
+void Commands_defer_bulk_new_count_0(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_bulk_new(stage, Foo, 0);
+    ecs_merge(stage);
+    test_int(ecs_count(world, Foo), 0);
+
+    ecs_bulk_new(stage, Foo, 2);
+    ecs_merge(stage);
+    test_int(ecs_count(world, Foo), 2);
+
+    ecs_fini(world);
+}

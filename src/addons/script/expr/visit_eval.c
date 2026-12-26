@@ -13,6 +13,8 @@
 typedef struct ecs_script_eval_ctx_t {
     const ecs_script_t *script;
     ecs_world_t *world;
+    ecs_script_eval_visitor_t *v;
+    const ecs_script_vars_t *vars;
     const ecs_expr_eval_desc_t *desc;
     ecs_expr_stack_t *stack;
 } ecs_script_eval_ctx_t;
@@ -381,22 +383,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_empty_initializer_visit_eval(
     return 0;
 }
 
-static int flecs_expr_unary_visit_eval(
-    ecs_script_eval_ctx_t *ctx,
-    ecs_expr_unary_t *node,
-    ecs_expr_value_t *out)
-{
-    ecs_expr_value_t *expr = flecs_expr_eval_result(
-        ctx, node->expr, &(ecs_expr_value_t){0});
-    if (!expr) {
-        return -1;
-    }
-
-    return flecs_value_unary(
-        ctx->script, &expr->value, &out->value, node->operator);
-}
-
-static FLECS_ALWAYS_INLINE int flecs_expr_binary_visit_eval(
+static int flecs_expr_binary_visit_eval(
     ecs_script_eval_ctx_t *ctx,
     ecs_expr_binary_t *node,
     ecs_expr_value_t *out)
@@ -407,25 +394,10 @@ static FLECS_ALWAYS_INLINE int flecs_expr_binary_visit_eval(
         return -1;
     }
 
-    if (!node->vector_count && left->value.type == ecs_id(ecs_bool_t)) {
-        if (node->operator == EcsTokAnd || node->operator == EcsTokOr) {
-            bool lval = *(bool*)left->value.ptr;
-            if ((node->operator == EcsTokAnd) != lval) {
-                *(bool*)out->value.ptr = lval;
-                return 0;
-            }
-        }
-    }
-
     ecs_expr_value_t *right = flecs_expr_eval_result(
         ctx, node->right, &(ecs_expr_value_t){0});
     if (!right) {
         return -1;
-    }
-
-    if (node->number_op) {
-        return node->number_op(left->value.ptr, right->value.ptr,
-            out->value.ptr, node->operator);
     }
 
     return flecs_expr_binary_eval(ctx->script, node, &left->value,
@@ -438,17 +410,41 @@ static int flecs_expr_identifier_visit_eval(
     ecs_expr_value_t *out)
 {
     flecs_script_symbol_t symbol;
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
     if (node->symbol != -1) {
         ecs_assert(v != NULL, ECS_INTERNAL_ERROR, NULL);
         symbol.entity = flecs_script_symbol_entity(v, node->symbol);
     } else {
-        flecs_script_symbol_lookup(ctx->script, ctx->desc, 0, node->value,
-            FlecsScriptLookupEntity | FlecsScriptLookupDynamic, &symbol);
+        ecs_expr_eval_desc_t desc = { .script_visitor = v };
+        flecs_script_symbol_lookup(ctx->script, ctx->desc ? ctx->desc : &desc,
+            0, node->value, FlecsScriptLookupEntity | FlecsScriptLookupDynamic,
+            &symbol);
     }
 
     return flecs_expr_identifier_set(
         ctx->script, node, symbol.entity, &out->value);
+}
+
+static FLECS_ALWAYS_INLINE const ecs_script_var_t* flecs_expr_variable_get(
+    ecs_script_eval_ctx_t *ctx,
+    ecs_expr_variable_t *node)
+{
+    ecs_assert(ctx->vars != NULL, ECS_INVALID_OPERATION,
+        "variables available at parse time are not provided");
+    ecs_assert(!ctx->v || !ctx->desc ||
+        ctx->desc->disable_dynamic_variable_binding,
+        ECS_INTERNAL_ERROR, NULL);
+
+    const ecs_script_var_t *var;
+    if (ctx->v || ctx->desc->disable_dynamic_variable_binding) {
+        var = ecs_script_vars_from_sp(ctx->vars, node->sp);
+    } else {
+        const char *name = node->name;
+        var = ecs_script_vars_lookup(
+            ctx->vars, name[0] == '$' ? &name[1] : name);
+    }
+
+    return flecs_expr_var_check(ctx->script, node, var);
 }
 
 static ecs_expr_value_t* flecs_expr_variable_visit_eval(
@@ -456,24 +452,7 @@ static ecs_expr_value_t* flecs_expr_variable_visit_eval(
     ecs_expr_variable_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_assert(ctx->desc != NULL, ECS_INVALID_OPERATION,
-        "variables available at parse time are not provided");
-    ecs_assert(ctx->desc->vars != NULL, ECS_INVALID_OPERATION,
-        "variables available at parse time are not provided");
-    ecs_assert(!ctx->desc->script_visitor ||
-        ctx->desc->disable_dynamic_variable_binding,
-        ECS_INTERNAL_ERROR, NULL);
-
-    const ecs_script_var_t *var;
-    if (ctx->desc->disable_dynamic_variable_binding) {
-        var = ecs_script_vars_from_sp(ctx->desc->vars, node->sp);
-    } else {
-        const char *name = node->name;
-        var = ecs_script_vars_lookup(
-            ctx->desc->vars, name[0] == '$' ? &name[1] : name);
-    }
-
-    var = flecs_expr_var_check(ctx->script, node, var);
+    const ecs_script_var_t *var = flecs_expr_variable_get(ctx, node);
     if (!var) {
         return NULL;
     }
@@ -488,7 +467,7 @@ static ecs_expr_value_t* flecs_expr_global_variable_visit_eval(
     ecs_expr_variable_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_assert(ctx->desc != NULL, ECS_INVALID_OPERATION,
+    ecs_assert(ctx->v || ctx->desc, ECS_INVALID_OPERATION,
         "variables available at parse time are not provided");
     ecs_value_t value = flecs_script_global_var_get(
         ctx->world, node->global, NULL);
@@ -531,21 +510,6 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_cast_visit_eval(
     }
 
     out->owned = true;
-    return 0;
-}
-
-static int flecs_expr_cast_number_visit_eval(
-    ecs_script_eval_ctx_t *ctx,
-    ecs_expr_cast_t *node,
-    ecs_expr_value_t *out)
-{
-    ecs_expr_value_t *expr = flecs_expr_eval_result(
-        ctx, node->expr, &(ecs_expr_value_t){0});
-    if (!expr) {
-        return -1;
-    }
-
-    node->cast(out->value.ptr, expr->value.ptr);
     return 0;
 }
 
@@ -607,7 +571,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_function_visit_eval(
         }
     }
 
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
     if (flecs_expr_function_call(ctx->script, node, v ? v->run_refs : NULL,
         argc, argv, &out->value))
     {
@@ -865,7 +829,7 @@ static int flecs_expr_new_visit_eval(
     ecs_expr_new_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
 
     if (v && v->template) {
         *(ecs_entity_t*)out->value.ptr = 0;
@@ -875,7 +839,7 @@ static int flecs_expr_new_visit_eval(
 
     ecs_entity_t result = 0;
     if (flecs_script_eval_entity(v, ctx->script,
-        ctx->desc ? ctx->desc->vars : NULL, node->entity, &result))
+        ctx->vars, node->entity, &result))
     {
         return -1;
     }
@@ -891,7 +855,7 @@ static int flecs_expr_script_visit_eval(
     ecs_expr_script_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
     if (v && v->template) {
         *(ecs_entity_t*)out->value.ptr = 0;
         out->value.type = ecs_id(ecs_entity_t);
@@ -1224,25 +1188,18 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
     int32_t index = 0, count = 0;
     ecs_map_key_t key = 0;
 
-    const ecs_expr_eval_desc_t *desc = ctx->desc;
-    ecs_expr_eval_desc_t lambda_desc = {0};
+    const ecs_script_vars_t *outer = ctx->vars;
     ecs_script_vars_t *vars = NULL;
     ecs_script_var_t *params = NULL;
     ecs_expr_lambda_t *lambda = node->lambda;
 
     if (lambda) {
-        vars = flecs_expr_iterate_vars_push(
-            world, node, desc ? desc->vars : NULL);
+        vars = flecs_expr_iterate_vars_push(world, node, outer);
         ecs_assert(vars != NULL, ECS_INTERNAL_ERROR, NULL);
         params = ecs_vec_first(&vars->vars);
         ecs_assert(params != NULL, ECS_INTERNAL_ERROR, NULL);
 
-        if (desc) {
-            lambda_desc = *desc;
-        }
-
-        lambda_desc.vars = vars;
-        ctx->desc = &lambda_desc;
+        ctx->vars = vars;
 
         if (node->acc_var != -1) {
             params[node->acc_var].value.ptr = result;
@@ -1329,7 +1286,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_iterate_visit_eval(
         }
     }
 
-    ctx->desc = desc;
+    ctx->vars = outer;
     if (vars) {
         ecs_script_vars_pop(vars);
     }
@@ -1524,7 +1481,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_mutate_visit_eval(
     ecs_expr_mutate_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
     if (!v) {
         flecs_expr_visit_error(ctx->script, node,
             "'%s' can only be called from an async block or a function",
@@ -1600,7 +1557,7 @@ static int flecs_expr_component_visit_eval(
     ecs_expr_element_t *node,
     ecs_expr_value_t *out)
 {
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
     if (v && v->template) {
         ecs_assert(out->value.type == node->node.type,
             ECS_INTERNAL_ERROR, NULL);
@@ -1637,7 +1594,7 @@ static int flecs_expr_has_visit_eval(
     ecs_assert(out->value.type == node->node.type, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(out->value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_script_eval_visitor_t *v = ctx->desc ? ctx->desc->script_visitor : NULL;
+    ecs_script_eval_visitor_t *v = ctx->v;
     if (v && v->template) {
         *(bool*)out->value.ptr = false;
         out->owned = true;
@@ -1657,6 +1614,113 @@ static int flecs_expr_has_visit_eval(
         ctx->script, v, node, *(ecs_entity_t*)left->value.ptr);
     out->owned = true;
     return 0;
+}
+
+static const void* flecs_expr_number_visit_eval(
+    ecs_script_eval_ctx_t *ctx,
+    ecs_expr_node_t *node,
+    void *out);
+
+static FLECS_ALWAYS_INLINE const void* flecs_expr_number_eval(
+    ecs_script_eval_ctx_t *ctx,
+    ecs_expr_node_t *node,
+    void *out)
+{
+    if (node->kind == EcsExprValue) {
+        return ((ecs_expr_value_node_t*)node)->ptr;
+    } else if (node->kind == EcsExprVariable) {
+        const ecs_script_var_t *var = flecs_expr_variable_get(
+            ctx, (ecs_expr_variable_t*)node);
+        return var ? var->value.ptr : NULL;
+    }
+
+    return flecs_expr_number_visit_eval(ctx, node, out);
+}
+
+static const void* flecs_expr_number_visit_eval(
+    ecs_script_eval_ctx_t *ctx,
+    ecs_expr_node_t *node,
+    void *out)
+{
+    const void *result = out;
+    uint64_t tmp, right_tmp;
+    if (!node->is_number) {
+        int32_t sp = ctx->stack->sp;
+        ecs_expr_value_t *value = flecs_expr_eval_result(
+            ctx, node, &(ecs_expr_value_t){0});
+        result = value ? value->value.ptr : NULL;
+        if (ctx->stack->sp != sp) {
+            if (value) {
+                result = ecs_os_memcpy(out, result, node->type_info->size);
+            }
+
+            flecs_expr_stack_pop(ctx->stack, sp);
+        }
+    } else if (node->kind == EcsExprBinary) {
+        ecs_expr_binary_t *n = (ecs_expr_binary_t*)node;
+        const void *left = flecs_expr_number_eval(ctx, n->left, &tmp);
+        if (!left) {
+            return NULL;
+        }
+
+        if (n->operator == EcsTokAnd || n->operator == EcsTokOr) {
+            if (*(const bool*)left == (n->operator == EcsTokAnd)) {
+                left = flecs_expr_number_eval(ctx, n->right, &tmp);
+                if (!left) {
+                    return NULL;
+                }
+            }
+
+            *(bool*)out = *(const bool*)left;
+            return out;
+        }
+
+        const void *right = flecs_expr_number_eval(ctx, n->right, &right_tmp);
+        if (!right) {
+            return NULL;
+        }
+
+        if (n->number_op) {
+            n->number_op(left, right, out, n->operator);
+        } else if (flecs_value_binary(ctx->script, node,
+            &(ecs_value_t){ n->left->type, ECS_CONST_CAST(void*, left) },
+            &(ecs_value_t){ n->right->type, ECS_CONST_CAST(void*, right) },
+            &(ecs_value_t){ node->type, out }, n->operator))
+        {
+            return NULL;
+        }
+    } else if (node->kind == EcsExprCastNumber) {
+        ecs_expr_cast_t *n = (ecs_expr_cast_t*)node;
+        const void *expr = flecs_expr_number_eval(ctx, n->expr, &tmp);
+        if (!expr) {
+            return NULL;
+        }
+
+        n->cast(out, expr);
+    } else if (node->kind == EcsExprMatch) {
+        ecs_expr_match_t *n = (ecs_expr_match_t*)node;
+        const bool *cond = flecs_expr_number_eval(ctx, n->expr, &tmp);
+        const void *value = !cond ? NULL : flecs_expr_number_eval(ctx, *cond
+            ? ecs_vec_first_t(&n->elements, ecs_expr_match_element_t)->expr
+            : n->any.expr, out);
+        if (!value) {
+            return NULL;
+        }
+
+        ecs_os_memmove(out, value, node->type_info->size);
+    } else {
+        ecs_expr_unary_t *n = (ecs_expr_unary_t*)node;
+        ecs_value_t value = { .type = node->type, .ptr = out };
+        ecs_value_t expr = { .type = node->type, .ptr = ECS_CONST_CAST(void*,
+            flecs_expr_number_eval(ctx, n->expr, &tmp)) };
+        if (!expr.ptr || flecs_value_unary(
+            ctx->script, &expr, &value, n->operator))
+        {
+            return NULL;
+        }
+    }
+
+    return result;
 }
 
 static FLECS_SCRIPT_NOINLINE ecs_expr_value_t* flecs_expr_visit_eval_priv(
@@ -1680,6 +1744,11 @@ static FLECS_SCRIPT_NOINLINE ecs_expr_value_t* flecs_expr_visit_eval_priv(
         return NULL;
     }
 
+    if (node->is_number) {
+        return flecs_expr_number_visit_eval(ctx, node, out->value.ptr)
+            ? out : NULL;
+    }
+
     int result = 0;
     int32_t sp = ctx->stack->sp;
     switch(node->kind) {
@@ -1694,10 +1763,6 @@ static FLECS_SCRIPT_NOINLINE ecs_expr_value_t* flecs_expr_visit_eval_priv(
     case EcsExprInitializer:
         result = flecs_expr_initializer_visit_eval(
             ctx, (ecs_expr_initializer_t*)node, out);
-        break;
-    case EcsExprUnary:
-        result = flecs_expr_unary_visit_eval(
-            ctx, (ecs_expr_unary_t*)node, out);
         break;
     case EcsExprBinary:
         result = flecs_expr_binary_visit_eval(
@@ -1753,6 +1818,8 @@ static FLECS_SCRIPT_NOINLINE ecs_expr_value_t* flecs_expr_visit_eval_priv(
     case EcsExprGlobalVariable:
     case EcsExprMember:
     case EcsExprElement:
+    case EcsExprUnary:
+    case EcsExprCastNumber:
     case EcsExprLambda:
         ecs_abort(ECS_INTERNAL_ERROR, "unexpected expression");
     case EcsExprComponent:
@@ -1765,10 +1832,6 @@ static FLECS_SCRIPT_NOINLINE ecs_expr_value_t* flecs_expr_visit_eval_priv(
         break;
     case EcsExprCast:
         result = flecs_expr_cast_visit_eval(
-            ctx, (ecs_expr_cast_t*)node, out);
-        break;
-    case EcsExprCastNumber:
-        result = flecs_expr_cast_number_visit_eval(
             ctx, (ecs_expr_cast_t*)node, out);
         break;
     }
@@ -1801,14 +1864,16 @@ static ecs_expr_value_t* flecs_expr_eval_result(
     return flecs_expr_visit_eval_priv(ctx, node, borrowed);
 }
 
-static int flecs_expr_visit_eval_w_stack(
-    const ecs_script_t *script,
+static int flecs_expr_visit_eval_w_ctx(
+    ecs_script_eval_ctx_t *ctx,
     ecs_expr_node_t *node,
-    const ecs_expr_eval_desc_t *desc,
-    ecs_value_t *out,
-    ecs_expr_stack_t *stack)
+    ecs_value_t *out)
 {
-    int32_t sp = stack->sp;
+    if (node->is_number && out->ptr && out->type == node->type) {
+        return flecs_expr_number_visit_eval(ctx, node, out->ptr) ? 0 : -1;
+    }
+
+    int32_t sp = ctx->stack->sp;
     ecs_expr_value_t val_tmp = {0};
     /* Initializers assign members of the existing value, so they are evaluated
      * straight into it. Other nodes produce a new value that is move assigned
@@ -1820,20 +1885,13 @@ static int flecs_expr_visit_eval_w_stack(
         node->kind == EcsExprEmptyInitializer;
     bool direct = is_initializer && out->type && out->ptr &&
         (out->type == node->type || flecs_struct_is_derived_from(
-            script->world, out->type, node->type));
-
-    ecs_script_eval_ctx_t ctx = {
-        .script = script,
-        .world = script->world,
-        .stack = stack,
-        .desc = desc
-    };
+            ctx->world, out->type, node->type));
 
     int result = -1;
     ecs_expr_value_t *val = &val_tmp;
     if (!node->type) {
         result = flecs_expr_function_visit_eval(
-            &ctx, (ecs_expr_function_t*)node, val);
+            ctx, (ecs_expr_function_t*)node, val);
         goto done;
     }
 
@@ -1841,20 +1899,20 @@ static int flecs_expr_visit_eval_w_stack(
         ecs_expr_initializer_t *init = (ecs_expr_initializer_t*)node;
         val_tmp.value = *out;
         if (node->kind == EcsExprInitializer
-            ? flecs_expr_initializer_visit_eval(&ctx, init, val)
-            : flecs_expr_empty_initializer_visit_eval(&ctx, init, val))
+            ? flecs_expr_initializer_visit_eval(ctx, init, val)
+            : flecs_expr_empty_initializer_visit_eval(ctx, init, val))
         {
             goto done;
         }
     } else {
-        val = flecs_expr_eval_result(&ctx, node, &val_tmp);
+        val = flecs_expr_eval_result(ctx, node, &val_tmp);
         if (!val) {
             goto done;
         }
     }
 
-    if (desc && !out->type) {
-        out->type = desc->type;
+    if (ctx->desc && !out->type) {
+        out->type = ctx->desc->type;
     }
 
     if (!out->type) {
@@ -1862,7 +1920,7 @@ static int flecs_expr_visit_eval_w_stack(
     }
 
     ecs_world_t *world = ECS_CONST_CAST(ecs_world_t*,
-        ecs_get_world(ctx.world));
+        ecs_get_world(ctx->world));
     if (out->type && !out->ptr) {
         out->ptr = ecs_ptr_new(world, out->type);
     }
@@ -1871,49 +1929,28 @@ static int flecs_expr_visit_eval_w_stack(
         if (val->owned && out->type == val->value.type) {
             flecs_expr_value_move(out->ptr, val->value.ptr, val->type_info);
         } else if (flecs_value_copy_to(world, out, val)) {
-            flecs_expr_visit_error(script, node, "failed to write to output");
+            flecs_expr_visit_error(
+                ctx->script, node, "failed to write to output");
             goto done;
         }
     }
 
     result = 0;
 done:
-    flecs_expr_stack_pop(stack, sp);
+    flecs_expr_stack_pop(ctx->stack, sp);
     return result;
 }
 
-int flecs_expr_visit_eval_to_buf(
-    const ecs_script_t *script,
-    const ecs_expr_node_t *node,
-    const ecs_expr_eval_desc_t *desc,
-    ecs_strbuf_t *buf)
-{
-    if (node->kind == EcsExprValue) {
-        ecs_value_t value = { node->type,
-            ((const ecs_expr_value_node_t*)node)->ptr };
-        return flecs_expr_value_to_buf(script->world, &value, buf);
-    }
-
-    ecs_assert(node->kind == EcsExprInterpolatedString,
-        ECS_INTERNAL_ERROR, NULL);
-    return flecs_expr_interpolated_string_to_buf(&(ecs_script_eval_ctx_t){
-        .script = script,
-        .world = script->world,
-        .stack = flecs_script_runtime_expr_stack(desc->runtime),
-        .desc = desc
-    }, (const ecs_expr_interpolated_string_t*)node, buf);
-}
-
 static FLECS_SCRIPT_NOINLINE int flecs_expr_visit_eval_w_local_stack(
-    const ecs_script_t *script,
+    ecs_script_eval_ctx_t *ctx,
     ecs_expr_node_t *node,
-    const ecs_expr_eval_desc_t *desc,
     ecs_value_t *out)
 {
     ecs_expr_stack_t stack;
     flecs_expr_stack_init(&stack);
-    int result = flecs_expr_visit_eval_w_stack(
-        script, node, desc, out, &stack);
+    ctx->stack = &stack;
+    int result = flecs_expr_visit_eval_w_ctx(ctx, node, out);
+    ctx->stack = NULL;
     flecs_expr_stack_fini(&stack);
     return result;
 }
@@ -1924,16 +1961,74 @@ int flecs_expr_visit_eval(
     const ecs_expr_eval_desc_t *desc,
     ecs_value_t *out)
 {
-    if (desc && desc->runtime) {
-        ecs_expr_stack_t *stack = flecs_script_runtime_expr_stack(
-            desc->runtime);
-        if (stack) {
-            return flecs_expr_visit_eval_w_stack(
-                script, node, desc, out, stack);
+    ecs_script_eval_ctx_t ctx = {
+        .script = script,
+        .world = script->world,
+        .desc = desc
+    };
+
+    if (desc) {
+        ctx.v = desc->script_visitor;
+        ctx.vars = desc->vars;
+        if (desc->runtime) {
+            ctx.stack = flecs_script_runtime_expr_stack(desc->runtime);
+            return flecs_expr_visit_eval_w_ctx(&ctx, node, out);
         }
     }
 
-    return flecs_expr_visit_eval_w_local_stack(script, node, desc, out);
+    return flecs_expr_visit_eval_w_local_stack(&ctx, node, out);
+}
+
+static ecs_script_eval_ctx_t flecs_script_expr_ctx(
+    ecs_script_eval_visitor_t *v)
+{
+    return (ecs_script_eval_ctx_t){
+        .script = &v->base.script->pub,
+        .world = v->base.script->pub.world,
+        .v = v,
+        .vars = v->vars,
+        .stack = v->expr_stack
+    };
+}
+
+int flecs_script_eval_expr(
+    ecs_script_eval_visitor_t *v,
+    ecs_expr_node_t **expr_ptr,
+    ecs_value_t *value)
+{
+    ecs_assert(*expr_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert((*expr_ptr)->type_info != NULL || !(*expr_ptr)->type,
+        ECS_INTERNAL_ERROR, NULL);
+
+    ecs_script_eval_ctx_t ctx = flecs_script_expr_ctx(v);
+    return flecs_expr_visit_eval_w_ctx(&ctx, *expr_ptr, value);
+}
+
+const void* flecs_script_eval_number(
+    ecs_script_eval_visitor_t *v,
+    ecs_expr_node_t *node,
+    void *out)
+{
+    ecs_script_eval_ctx_t ctx = flecs_script_expr_ctx(v);
+    return flecs_expr_number_visit_eval(&ctx, node, out);
+}
+
+int flecs_script_eval_expr_to_buf(
+    ecs_script_eval_visitor_t *v,
+    const ecs_expr_node_t *node,
+    ecs_strbuf_t *buf)
+{
+    if (node->kind == EcsExprValue) {
+        ecs_value_t value = { node->type,
+            ((const ecs_expr_value_node_t*)node)->ptr };
+        return flecs_expr_value_to_buf(v->base.script->pub.world, &value, buf);
+    }
+
+    ecs_assert(node->kind == EcsExprInterpolatedString,
+        ECS_INTERNAL_ERROR, NULL);
+    ecs_script_eval_ctx_t ctx = flecs_script_expr_ctx(v);
+    return flecs_expr_interpolated_string_to_buf(
+        &ctx, (const ecs_expr_interpolated_string_t*)node, buf);
 }
 
 void* flecs_script_tmp_eval(
@@ -1943,21 +2038,17 @@ void* flecs_script_tmp_eval(
     bool borrow,
     flecs_script_tmp_t *tmp)
 {
-    ecs_script_t *script = &v->base.script->pub;
-    ecs_expr_stack_t *stack = flecs_script_runtime_expr_stack(v->r);
-    ecs_expr_eval_desc_t desc = flecs_script_expr_desc(v, ti->component);
-    *tmp = (flecs_script_tmp_t){ .sp = stack->sp };
+    ecs_script_eval_ctx_t ctx = flecs_script_expr_ctx(v);
+    *tmp = (flecs_script_tmp_t){ .sp = ctx.stack->sp };
 
     if (borrow && node->type == ti->component &&
         node->kind != EcsExprInitializer &&
         node->kind != EcsExprEmptyInitializer)
     {
-        ecs_script_eval_ctx_t ctx = {
-            .script = script,
-            .world = script->world,
-            .stack = stack,
-            .desc = &desc
-        };
+        if (node->is_number) {
+            return ECS_CONST_CAST(void*,
+                flecs_expr_number_visit_eval(&ctx, node, &tmp->number));
+        }
 
         ecs_expr_value_t *val = flecs_expr_eval_result(
             &ctx, node, &(ecs_expr_value_t){0});
@@ -1969,8 +2060,7 @@ void* flecs_script_tmp_eval(
     flecs_type_info_ctor(value.ptr, 1, ti);
     tmp->ptr = value.ptr;
     tmp->ti = ti;
-    return flecs_expr_visit_eval_w_stack(script, node, &desc, &value, stack)
-        ? NULL : value.ptr;
+    return flecs_expr_visit_eval_w_ctx(&ctx, node, &value) ? NULL : value.ptr;
 }
 
 void flecs_script_tmp_fini(
@@ -1981,7 +2071,7 @@ void flecs_script_tmp_fini(
         flecs_type_info_dtor(tmp->ptr, 1, tmp->ti);
         flecs_stack_free(tmp->ptr, tmp->ti->size);
     } else {
-        flecs_expr_stack_pop(flecs_script_runtime_expr_stack(v->r), tmp->sp);
+        flecs_expr_stack_pop(v->expr_stack, tmp->sp);
     }
 }
 

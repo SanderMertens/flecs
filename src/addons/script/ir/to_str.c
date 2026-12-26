@@ -53,7 +53,6 @@ static const struct {
     [EcsIrAssign] = {"Assign", {"value"}},
     [EcsIrEmit] = {"Emit", {"value"}},
     [EcsIrConstEnd] = {"ConstEnd", {"value"}},
-    [EcsIrConstCached] = {"ConstCached", {"slot", "else"}},
     [EcsIrConstBegin] = {"ConstBegin", {NULL}},
     [EcsIrExprEnd] = {"ExprEnd", {NULL}},
     [EcsIrLoadConst] = {"LoadConst", {"dst"}},
@@ -66,13 +65,8 @@ static const struct {
     [EcsIrElement] = {"Element", {"dst", "src", "index"}},
     [EcsIrComponentGet] = {"ComponentGet", {"dst", "entity"}},
     [EcsIrHas] = {"Has", {"dst", "entity"}},
-    [EcsIrUnary] = {"Unary", {"dst", "src"}},
     [EcsIrBinary] = {"Binary", {"dst", "left", "right"}},
-    [EcsIrBinaryNumber] = {"BinaryNumber", {"dst", "left", "right"}},
-    [EcsIrJumpIfFalse] = {"JumpIfFalse", {"condition", "target", "result"}},
-    [EcsIrJumpIfTrue] = {"JumpIfTrue", {"condition", "target", "result"}},
     [EcsIrCast] = {"Cast", {"dst", "src"}},
-    [EcsIrCastNumber] = {"CastNumber", {"dst", "src"}},
     [EcsIrCall] = {"Call", {"dst", "args", "count"}},
     [EcsIrInitAlloc] = {"InitAlloc", {"dst"}},
     [EcsIrInitConst] = {"InitConst", {"dst", "offset"}},
@@ -96,6 +90,7 @@ static const struct {
     [EcsIrReturn] = {"Return", {"value"}},
     [EcsIrIterate] = {"Iterate", {"dst"}},
     [EcsIrEval] = {"Eval", {"dst"}},
+    [EcsIrNumber] = {"Number", {"dst"}},
 };
 
 const char* flecs_script_ir_op_name(
@@ -197,12 +192,7 @@ static void flecs_irs_payload_to_buf(
 
         break;
     }
-    case EcsIrUnary:
-        ecs_strbuf_append(buf, " operator=%s", flecs_token_str(
-            ((const ecs_expr_unary_t*)op->node)->operator));
-        break;
     case EcsIrBinary:
-    case EcsIrBinaryNumber:
         ecs_strbuf_append(buf, " operator=%s", flecs_token_str(
             ((const ecs_expr_binary_t*)op->node)->operator));
         break;

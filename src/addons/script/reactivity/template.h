@@ -27,6 +27,7 @@ typedef struct ecs_script_template_member_t {
 
 typedef struct {
     ecs_entity_t type;
+    ecs_ref_t st;
     ecs_vec_t defaults;
 } ecs_script_template_vars_t;
 
@@ -179,7 +180,7 @@ int flecs_script_template_ref_apply(
 
 void flecs_script_template_reeval(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
+    ecs_script_template_t *template,
     ecs_entity_t instance,
     uint64_t input);
 

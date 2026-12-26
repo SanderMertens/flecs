@@ -48,18 +48,16 @@ void flecs_query_cache_match_fini(
 {
     flecs_query_cache_match_elem_fini(cache, qm);
 
-    if (!flecs_query_cache_is_trivial(cache)) {
-        if (qm->wildcard_matches) {
-            ecs_query_cache_match_t *elems = ecs_vec_first(qm->wildcard_matches);
-            int32_t i, count = ecs_vec_count(qm->wildcard_matches);
-            for (i = 0; i < count; i ++) {
-                flecs_query_cache_match_elem_fini(cache, &elems[i]);
-            }
-
-            ecs_allocator_t *a = &cache->query->world->allocator;
-            ecs_vec_fini_t(a, qm->wildcard_matches, ecs_query_cache_match_t);
-            flecs_free_t(a, ecs_vec_t, qm->wildcard_matches);
+    if (!flecs_query_cache_is_trivial(cache) && qm->wildcard_matches) {
+        ecs_query_cache_match_t *elems = ecs_vec_first(qm->wildcard_matches);
+        int32_t i, count = ecs_vec_count(qm->wildcard_matches);
+        for (i = 0; i < count; i ++) {
+            flecs_query_cache_match_elem_fini(cache, &elems[i]);
         }
+
+        ecs_allocator_t *a = &cache->query->world->allocator;
+        ecs_vec_fini_t(a, qm->wildcard_matches, ecs_query_cache_match_t);
+        flecs_free_t(a, ecs_vec_t, qm->wildcard_matches);
     }
 }
 
@@ -93,7 +91,6 @@ static void flecs_query_cache_match_set(
     ecs_query_cache_match_t *qm,
     ecs_iter_t *it)
 {
-    bool trivial_cache = flecs_query_cache_is_trivial(cache);
     ecs_query_t *query = cache->query;
     int8_t i, field_count = query->field_count;
     ecs_assert(field_count > 0, ECS_INTERNAL_ERROR, NULL);
@@ -115,7 +112,7 @@ static void flecs_query_cache_match_set(
 
     ecs_os_memcpy_n(qm->base.columns, it->columns, int16_t, field_count);
 
-    if (trivial_cache) {
+    if (flecs_query_cache_is_trivial(cache)) {
         return;
     }
 
@@ -131,13 +128,8 @@ static void flecs_query_cache_match_set(
     }
 
     for (i = 0; i < field_count; i ++) {
-        if (it->trs[i] && !it->sources[i] &&
-            !(it->up_fields & (1llu << i)))
-        {
-            qm->_trs[i] = it->trs[i];
-        } else {
-            qm->_trs[i] = NULL;
-        }
+        bool owned = !it->sources[i] && !(it->up_fields & (1llu << i));
+        qm->_trs[i] = owned ? it->trs[i] : NULL;
     }
 }
 
@@ -184,6 +176,20 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     } else {
         qm->base.columns = flecs_balloc(&cache->columns);
         ecs_os_memcpy_n(qm->base.columns, columns, int16_t, count);
+    }
+
+    if (!flecs_query_cache_is_trivial(cache)) {
+        qm->_trs = flecs_balloc(&cache->arrays);
+        for (i = 0; i < count; i ++) {
+            ecs_component_record_t *cr = flecs_components_get(
+                q->world, q->terms[i].id);
+            qm->_trs[i] = (set_fields & (1llu << i))
+                ? flecs_component_get_table(cr, table) : NULL;
+        }
+
+        qm->_ids = q->ids;
+        qm->_sources = ECS_CONST_CAST(
+            ecs_entity_t*, flecs_query_this_sources);
     }
 
     return true;

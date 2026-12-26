@@ -170,7 +170,6 @@ ecs_table_range_t flecs_range_from_entity(
     const ecs_world_t *world,
     ecs_entity_t e);
 
-#if defined(FLECS_PREFAB) || defined(FLECS_QUERY_PLANS)
 static inline ecs_table_range_t flecs_range_from_entities(
     const ecs_world_t *world,
     const ecs_entity_t *entities,
@@ -186,7 +185,6 @@ static inline ecs_table_range_t flecs_range_from_entities(
 
     return range;
 }
-#endif
 
 ecs_entity_t flecs_set_identifier(
     ecs_world_t *world,

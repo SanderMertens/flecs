@@ -1250,7 +1250,6 @@ static void flecs_script_task_state_init(
     ecs_script_state_t *state = &task->state;
     flecs_script_state_init(state);
     flecs_script_state_resize(state, &(ecs_script_slot_counts_t){
-        .scope_count = ecs_vec_count(&src->scope_slots),
         .component_count = ecs_vec_count(&src->component_slots),
         .for_count = ecs_vec_count(&src->for_slots),
         .query_count = ecs_vec_count(&src->query_slots),

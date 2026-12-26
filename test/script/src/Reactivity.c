@@ -18285,8 +18285,6 @@ void Reactivity_nested_lookup_after_reparent(void) {
 }
 
 void Reactivity_new_expr_children_kept_when_branch_changes(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t level = ecs_struct(world, {

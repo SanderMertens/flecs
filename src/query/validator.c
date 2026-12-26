@@ -1745,7 +1745,7 @@ bool flecs_query_finalize_simple(
 
         if (ECS_IS_PAIR(id) && !ECS_IS_VALUE_PAIR(id)) {
             if (first == EcsChildOf) {
-                if (term->oper == EcsAnd) {
+                if (ECS_PAIR_SECOND(id)) {
                     term->flags_ |= EcsTermNonFragmentingChildOf;
                 }
 
@@ -1906,6 +1906,14 @@ static void flecs_query_populate_tokens(
     }
 }
 
+bool flecs_term_is_simple_sparse(
+    const ecs_term_t *term,
+    ecs_flags16_t flags)
+{
+    return term->flags_ == (EcsTermIsSparse|flags) &&
+        !(term->src.id & EcsUp) && !ecs_id_is_wildcard(term->id);
+}
+
 int flecs_query_finalize_query(
     ecs_world_t *world,
     ecs_query_t *q,
@@ -2001,33 +2009,10 @@ done:
         bool trivial_sparse = true;
         int8_t i;
 
-        for (i = 0; i < q->term_count; i ++) {
-            ecs_term_t *term = &q->terms[i];
-
-            if (term->oper != EcsAnd) {
-                trivial_sparse = false;
-                break;
-            }
-
-            if (!(term->flags_ & EcsTermIsSparse) ||
-                !(term->flags_ & EcsTermDontFragment))
-            {
-                trivial_sparse = false;
-                break;
-            }
-
-            if (term->flags_ & (EcsTermMatchAny|EcsTermMatchAnySrc|
-                EcsTermTransitive|EcsTermReflexive|EcsTermIdInherited|
-                EcsTermIsScope|EcsTermIsMember|EcsTermIsToggle|EcsTermIsOr))
-            {
-                trivial_sparse = false;
-                break;
-            }
-
-            if (ecs_id_is_wildcard(term->id)) {
-                trivial_sparse = false;
-                break;
-            }
+        for (i = 0; trivial_sparse && i < q->term_count; i ++) {
+            trivial_sparse = q->terms[i].oper == EcsAnd &&
+                flecs_term_is_simple_sparse(
+                    &q->terms[i], EcsTermDontFragment);
         }
 
         ECS_BIT_COND(q->flags, EcsQueryTrivialSparse, trivial_sparse);

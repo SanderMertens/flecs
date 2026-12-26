@@ -76,6 +76,10 @@ void flecs_commands_fini(
     ecs_stage_t *stage,
     ecs_commands_t *cmd);
 
+bool flecs_is_deferred(
+    const ecs_stage_t *stage,
+    bool deferred);
+
 /* Begin deferring, or return whether already deferred. */
 bool flecs_defer_cmd(
     ecs_stage_t *stage,
@@ -130,14 +134,6 @@ bool flecs_defer_on_delete_action(
     ecs_id_t id,
     ecs_entity_t action,
     bool force_delete);
-
-/* Insert enable command (component toggling). */
-bool flecs_defer_enable(
-    ecs_stage_t *stage,
-    bool deferred,
-    ecs_entity_t entity,
-    ecs_entity_t component,
-    bool enable);    
 
 void* flecs_defer_emplace(
     ecs_world_t *world,

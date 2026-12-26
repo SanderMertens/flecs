@@ -7800,3 +7800,90 @@ void Prefab_change_base_of_variant_in_on_add_observer_for_child(void) {
 
     ecs_fini(world);
 }
+
+static void AddTagOnSet(ecs_iter_t *it) {
+    ecs_add_id(it->stage, it->entities[0], *(ecs_entity_t*)it->ctx);
+}
+
+static void CollectOnSet(ecs_iter_t *it) {
+    ecs_entity_t *entities = it->ctx;
+    for (int i = 0; i < it->count; i ++) {
+        int32_t index = 0;
+        while (entities[index]) {
+            index ++;
+        }
+        entities[index] = it->entities[i];
+    }
+}
+
+void Prefab_children_sparse_on_set_after_add_to_child(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    for (int i = 0; i < 3; i ++) {
+        ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, base);
+        ecs_set(world, child, Position, {i, i});
+        ecs_set(world, child, Velocity, {i, i});
+    }
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnSet },
+        .callback = AddTagOnSet,
+        .ctx = &Tag
+    });
+
+    ecs_entity_t entities[8] = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = CollectOnSet,
+        .ctx = entities
+    });
+
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    test_assert(inst != 0);
+
+    test_assert(entities[0] != 0);
+    test_assert(entities[1] != 0);
+    test_assert(entities[2] != 0);
+    test_assert(entities[3] == 0);
+    test_assert(entities[0] != entities[1]);
+    test_assert(entities[0] != entities[2]);
+    test_assert(entities[1] != entities[2]);
+
+    ecs_fini(world);
+}
+
+void Prefab_clone_instance_w_child(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t base = ecs_new_w_id(world, EcsPrefab);
+    ecs_new_w_pair(world, EcsChildOf, base);
+
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_iter_t it = ecs_children(world, inst);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    ecs_entity_t inst_child = it.entities[0];
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_entity_t clone = ecs_clone(world, 0, inst, false);
+    test_assert(ecs_has_pair(world, clone, EcsIsA, base));
+
+    it = ecs_children(world, clone);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    test_assert(it.entities[0] != inst_child);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}

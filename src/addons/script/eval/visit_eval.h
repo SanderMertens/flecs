@@ -12,6 +12,7 @@ typedef struct ecs_script_eval_visitor_t {
     ecs_script_visit_t base;
     ecs_world_t *world;
     ecs_script_runtime_t *r;
+    ecs_expr_stack_t *expr_stack;
     ecs_script_template_t *template; /* Set when creating template */
     ecs_script_template_t *instance_template;
     ecs_entity_t template_entity; /* Set when creating template instance */
@@ -31,8 +32,8 @@ typedef struct ecs_script_eval_visitor_t {
     uint64_t input;
     ecs_script_state_t *state;
     ecs_vec_t *run_refs;
+    int64_t visit;
     int32_t symbol_offset;
-    int32_t visit;
     int32_t scope_slot;
     ecs_script_for_slot_t *for_slot;
     ecs_script_for_slot_t *for_row;
@@ -69,7 +70,7 @@ struct flecs_script_entity_state_t {
     bool prev_is_with_scope;
     int32_t symbol;
     int32_t id_count;
-    ecs_script_for_slot_t *for_slot;
+    ecs_script_for_entry_t *for_entry;
     ecs_script_for_slot_t *prev_for_row;
     bool created;
     bool owned_by_other;
@@ -93,7 +94,8 @@ int flecs_script_eval_entity_enter_w_name(
 
 int flecs_script_eval_entity_leave(
     ecs_script_eval_visitor_t *v,
-    flecs_script_entity_state_t *state);
+    flecs_script_entity_state_t *state,
+    bool completed);
 
 typedef struct flecs_script_with_state_t {
     ecs_stack_cursor_t *cursor;
@@ -247,9 +249,6 @@ void flecs_script_scope_push(
     ecs_script_runner_t *r,
     ecs_script_scope_t *scope);
 
-void flecs_script_frame_pop(
-    ecs_script_runner_t *r);
-
 void flecs_script_eval_error_(
     ecs_script_eval_visitor_t *v,
     const ecs_script_node_t *node,
@@ -294,10 +293,21 @@ int flecs_script_eval_expr(
     ecs_expr_node_t **expr_ptr,
     ecs_value_t *value);
 
+const void* flecs_script_eval_number(
+    ecs_script_eval_visitor_t *v,
+    ecs_expr_node_t *node,
+    void *out);
+
+int flecs_script_eval_expr_to_buf(
+    ecs_script_eval_visitor_t *v,
+    const ecs_expr_node_t *node,
+    ecs_strbuf_t *buf);
+
 typedef struct flecs_script_tmp_t {
     void *ptr;
     const ecs_type_info_t *ti;
     int32_t sp;
+    uint64_t number;
 } flecs_script_tmp_t;
 
 void* flecs_script_tmp_eval(
@@ -483,18 +493,28 @@ static inline bool flecs_script_eval_force(
         flecs_script_changed(v, node->direct_internal);
 }
 
-static inline void flecs_script_const_var_init(
-    ecs_script_var_t *var,
+static inline void flecs_script_const_declare(
+    ecs_script_eval_visitor_t *v,
     const ecs_type_info_t *ti,
     ecs_entity_t type,
     void *ptr,
     bool owned)
 {
-    var->is_const = true;
-    var->type_info = ti;
-    var->value.type = type;
-    var->value.ptr = ptr;
-    var->owned = owned;
+    ecs_script_vars_t *vars = v->vars;
+    ecs_script_var_t *var;
+    if (vars->vars.count < vars->vars.size) {
+        var = ecs_vec_get_t(&vars->vars, ecs_script_var_t, vars->vars.count ++);
+    } else {
+        var = ecs_script_vars_declare(vars, NULL);
+    }
+
+    *var = (ecs_script_var_t){
+        .value = { .type = type, .ptr = ptr },
+        .type_info = ti,
+        .sp = vars->sp + ecs_vec_count(&vars->vars) - 1,
+        .is_const = true,
+        .owned = owned
+    };
 }
 
 FLECS_API
@@ -518,7 +538,7 @@ void flecs_script_eval_visit_fini(
 void flecs_script_eval_begin(
     ecs_script_eval_visitor_t *v,
     uint64_t input,
-    int32_t visit);
+    int64_t visit);
 
 void flecs_script_eval_cleanup(
     ecs_script_eval_visitor_t *v,
@@ -661,14 +681,14 @@ void flecs_script_computed_store(
     const ecs_type_info_t *ti,
     const void *value);
 
-int flecs_script_eval_const_cached(
-    ecs_script_eval_visitor_t *v,
-    ecs_script_var_node_t *node);
-
 int flecs_script_eval_const(
     ecs_script_eval_visitor_t *v,
-    ecs_script_var_node_t *node,
-    bool export);
+    const ecs_script_var_node_t *node,
+    bool run);
+
+int flecs_script_eval_export(
+    ecs_script_eval_visitor_t *v,
+    ecs_script_var_node_t *node);
 
 int flecs_script_eval_pair_elem(
     ecs_script_eval_visitor_t *v,

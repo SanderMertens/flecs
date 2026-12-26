@@ -90,7 +90,6 @@ struct ecs_world_t {
     ecs_component_record_t *cr_isa_wildcard;
     ecs_component_record_t *cr_childof_0;
     ecs_component_record_t *cr_childof_wildcard;
-    ecs_component_record_t *cr_identifier_name;
 
     /* Head of list that points to all non-fragmenting component ids */
     ecs_component_record_t *cr_non_fragmenting_head;
@@ -344,9 +343,14 @@ void flecs_multi_world_init(
 
 void flecs_multi_world_fini(
     ecs_world_t *world);
+
+void flecs_component_ids_remove(
+    ecs_world_t *world,
+    ecs_entity_t component);
 #else
 #define flecs_multi_world_init(world) (void)world
 #define flecs_multi_world_fini(world) (void)world
+#define flecs_component_ids_remove(world, component) (void)world
 #endif
 
 #endif

@@ -566,9 +566,9 @@ static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
 
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
-    ecs_cpp_get_mut_t result;
+    ecs_cpp_get_mut_t result = {0};
 
-    if (flecs_defer_cmd(stage, deferred)) {
+    if (flecs_is_deferred(stage, deferred)) {
         ecs_assert(!assign || flecs_get_mut(world, id,
             flecs_entities_get(world, entity), flecs_utosize(size)).ptr != NULL,
                 ECS_INVALID_PARAMETER,
@@ -576,8 +576,6 @@ static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
         result.ptr = flecs_defer_cpp_set(world, stage, entity, id,
             flecs_utosize(size));
         /* Modified command is already inserted */
-        result.call_modified = false;
-        result.stage = NULL;
         return result;
     }
 
@@ -592,25 +590,22 @@ static FLECS_ALWAYS_INLINE ecs_cpp_get_mut_t flecs_cpp_set_impl(
     }
 
     result.ptr = dst.ptr;
-    result.world = world;
-    result.stage = stage;
 
-    if (id < FLECS_HI_COMPONENT_ID) {
-        if (!world->non_trivial_set[id]) {
-            result.call_modified = false;
-            goto done;
-        }
+    if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+        return result;
     }
 
     /* Not deferring, so need to call modified after setting the component */
     result.call_modified = true;
+    result.world = world;
+    result.stage = stage;
+    flecs_commands_begin(world, stage);
 
     if (dst.ti->hooks.on_replace) {
         flecs_invoke_replace_hook(
             world, r->table, entity, id, dst.ptr, new_ptr, dst.ti);
     }
 
-done:
     return result;
 error:
     return (ecs_cpp_get_mut_t){0};

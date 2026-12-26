@@ -534,7 +534,10 @@
                 "bulk_init_w_data_for_id_not_in_table",
                 "bulk_new_dont_fragment_tag",
                 "bulk_init_dont_fragment_component",
-                "bulk_new_count_0"
+                "bulk_new_count_0",
+                "bulk_init_sparse_create_entities_in_on_set_hook",
+                "bulk_init_dont_fragment_remove_from_next_in_on_set_hook",
+                "bulk_init_create_entities_in_on_set_hook_w_on_validate_hook"
             ]
         }, {
             "id": "Add",
@@ -581,7 +584,8 @@
                 "validate_set_struct_w_member_wo_name",
                 "validate_set_struct_w_member_type_not_alive",
                 "validate_set_enum_w_underlying_type_not_alive",
-                "validate_add_parent_to_builtin_entity"
+                "validate_add_parent_to_builtin_entity",
+                "validate_add_singleton_to_other_entity"
             ]
         }, {
             "id": "Remove",
@@ -1252,7 +1256,9 @@
                 "delete_tree_w_on_delete_target_pairs_to_child",
                 "delete_with_pair_to_child_of_matched_entity",
                 "delete_after_new_w_parent_in_on_remove",
-                "bulk_init_w_parent_value"
+                "bulk_init_w_parent_value",
+                "clone_child_w_value",
+                "prefab_get_target_w_childof_child_before_parent_child"
             ]
         }, {
             "id": "Hierarchies",
@@ -2187,7 +2193,12 @@
                 "validate_set_size_of_tag_in_use_as_pair_target",
                 "validate_redefine_tag_in_use_as_pair_target",
                 "validate_redefine_base_struct_in_use",
-                "add_hook_while_in_use_as_pair_target"
+                "add_hook_while_in_use_as_pair_target",
+                "on_add_dont_fragment_remove_from_other_entity",
+                "on_add_dont_fragment_new_entity",
+                "on_remove_dont_fragment_new_entity",
+                "on_add_hook_new_entity_from_empty_entity",
+                "on_set_hook_create_entities_in_table_w_on_set_observer"
             ]
         }, {
             "id": "Pairs",
@@ -2975,7 +2986,8 @@
                 "on_remove_2_terms_childof_remove_all_from_multiple_children",
                 "on_remove_replaced_exclusive_pair_after_replacing",
                 "on_remove_replaced_childof_after_replacing",
-                "run_iter_fini_2_terms"
+                "run_iter_fini_2_terms",
+                "on_add_up_childof_after_add_other_traversable_pair_to_parent"
             ]
         }, {
             "id": "ObserverOnSet",
@@ -3375,7 +3387,9 @@
                 "add_inheritable_component_w_base_w_derived_tag",
                 "auto_override_dont_fragment_prefab_variant",
                 "add_isa_w_existing_dont_fragment_component",
-                "change_base_of_variant_in_on_add_observer_for_child"
+                "change_base_of_variant_in_on_add_observer_for_child",
+                "children_sparse_on_set_after_add_to_child",
+                "clone_instance_w_child"
             ]
         }, {
             "id": "World",
@@ -3977,7 +3991,8 @@
                 "shrink_releases_command_entries",
                 "bulk_new_on_stage_delete_entity_before_merge",
                 "add_child_to_deleted_parent_w_id_recycled_during_merge",
-                "new_w_parent_named_w_on_add_observer_that_deletes_child"
+                "new_w_parent_named_w_on_add_observer_that_deletes_child",
+                "defer_bulk_new_count_0"
             ]
         }, {
             "id": "SingleThreadStaging",

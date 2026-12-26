@@ -8,7 +8,6 @@
 #define ECS_NAME_BUFFER_LENGTH (64)
 
 static const EcsIdentifier* flecs_record_get_name(
-    const ecs_world_t *world,
     const ecs_record_t *r)
 {
     ecs_table_t *table = r->table;
@@ -16,10 +15,8 @@ static const EcsIdentifier* flecs_record_get_name(
         return NULL;
     }
 
-    const ecs_table_record_t *tr = flecs_component_get_table(
-        world->cr_identifier_name, table);
-    ecs_assert(tr != NULL, ECS_INTERNAL_ERROR, NULL);
-    return ecs_table_get_column(table, tr->column, ECS_RECORD_TO_ROW(r->row));
+    return ecs_table_get_column(
+        table, table->name_column, ECS_RECORD_TO_ROW(r->row));
 }
 
 static ecs_entity_t flecs_record_get_parent(
@@ -68,7 +65,7 @@ static bool flecs_path_append(
     ecs_record_t *r = child ? flecs_entities_try(world, child) : NULL;
     if (r) {
         ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-        const EcsIdentifier *id = flecs_record_get_name(world, r);
+        const EcsIdentifier *id = flecs_record_get_name(r);
 
         if (id) {
             cur = flecs_record_get_parent(world, r);
@@ -549,8 +546,8 @@ void flecs_reparent_name_index(
         return;
     }
 
-    EcsIdentifier *names = ecs_table_get_pair(world, 
-        dst, EcsIdentifier, EcsName, offset);
+    EcsIdentifier *names = ecs_table_get_column(
+        dst, dst->name_column, offset);
     ecs_assert(names != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_reparent_name_index_intern(&ecs_table_entities(dst)[offset],
@@ -580,8 +577,8 @@ void flecs_unparent_name_index(
     ecs_hashmap_t *dst_index = dst ? flecs_table_get_name_index(world, dst) : NULL;
     ecs_assert(src_index != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    EcsIdentifier *names = ecs_table_get_pair(world, 
-        src, EcsIdentifier, EcsName, offset);
+    EcsIdentifier *names = ecs_table_get_column(
+        src, src->name_column, offset);
     ecs_assert(names != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_reparent_name_index_intern(&ecs_table_entities(src)[offset],
@@ -1064,7 +1061,7 @@ const char* ecs_get_name(
     flecs_check_exclusive_world_access_read(world);
 
     const EcsIdentifier *ptr = flecs_record_get_name(
-        world, flecs_entities_get(world, entity));
+        flecs_entities_get(world, entity));
     return ptr ? ptr->value : NULL;
 error:
     return NULL;

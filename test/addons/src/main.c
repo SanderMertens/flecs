@@ -557,7 +557,6 @@ void Http_half_closed_request_closes_connection(void);
 void Http_unread_reply_closed_after_deadline(void);
 void Http_unread_reply_does_not_exhaust_send_queue(void);
 void Http_fini_in_request(void);
-void Http_max_connections(void);
 
 // Testsuite 'Rest'
 void Rest_setup(void);
@@ -767,6 +766,7 @@ void Rest_put_script_clear_child_of_instantiated_prefab(void);
 void Rest_get_world_component_build_info_null_lists(void);
 void Rest_put_component_parent_on_builtin_entity(void);
 void Rest_components_pair_is_tag(void);
+void Rest_put_component_singleton_on_other_entity(void);
 
 // Testsuite 'Metrics'
 void Metrics_member_gauge_1_entity(void);
@@ -2950,10 +2950,6 @@ bake_test_case Http_testcases[] = {
     {
         "fini_in_request",
         Http_fini_in_request
-    },
-    {
-        "max_connections",
-        Http_max_connections
     }
 };
 
@@ -3781,6 +3777,10 @@ bake_test_case Rest_testcases[] = {
     {
         "components_pair_is_tag",
         Rest_components_pair_is_tag
+    },
+    {
+        "put_component_singleton_on_other_entity",
+        Rest_put_component_singleton_on_other_entity
     }
 };
 
@@ -4342,14 +4342,14 @@ static bake_test_suite suites[] = {
         "Http",
         NULL,
         NULL,
-        38,
+        37,
         Http_testcases
     },
     {
         "Rest",
         Rest_setup,
         NULL,
-        206,
+        207,
         Rest_testcases
     },
     {

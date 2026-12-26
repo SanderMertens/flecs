@@ -168,8 +168,8 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
             world, new_parent, e, cr_parent, r);
 
         if (r->table->flags & EcsTableHasName) {
-            flecs_on_reparent_update_name(world, e, ecs_table_get_pair(
-                world, r->table, EcsIdentifier, EcsName,
+            flecs_on_reparent_update_name(world, e, ecs_table_get_column(
+                r->table, r->table->name_column,
                     ECS_RECORD_TO_ROW(r->row)), old_parent, cr_parent);
         }
 
@@ -189,7 +189,10 @@ static void flecs_on_replace_parent(ecs_iter_t *it) {
          * is the same, the pair doesn't have to be updated and neither do the
          * cached depths for the entity's children. */
         if (!cr_old || cr_old->pair->depth != depth) {
-            ecs_add_id(it->stage, e, ecs_value_pair(EcsParentDepth, depth));
+            ecs_id_t depth_pair = ecs_value_pair(EcsParentDepth, depth);
+            if (cr_old || !ecs_table_has_id(world, r->table, depth_pair)) {
+                ecs_add_id(it->stage, e, depth_pair);
+            }
 
             ecs_component_record_t *cr = flecs_components_get(
                 world, ecs_childof(e));
@@ -225,7 +228,7 @@ void flecs_non_fragmenting_childof_move(
     EcsIdentifier *names = NULL;
     ecs_component_record_t *cr_name_dst = NULL;
     if (!keep_parent && (src->flags & EcsTableHasName)) {
-        names = ecs_table_get_pair(world, src, EcsIdentifier, EcsName, 0);
+        names = ecs_table_get_column(src, src->name_column, 0);
         if ((dst_flags & EcsTableHasName) && !dst_childof) {
             cr_name_dst = world->cr_childof_0;
         }

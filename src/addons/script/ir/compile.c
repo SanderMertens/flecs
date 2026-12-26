@@ -392,39 +392,6 @@ static void flecs_irc_compile_match(
     flecs_irc_patch_jumps(c, &jumps);
 }
 
-static void flecs_irc_compile_binary(
-    ecs_script_ir_compiler_t *c,
-    ecs_expr_binary_t *node,
-    int32_t dst,
-    bool in_place)
-{
-    uint16_t place = in_place ? EcsIrInPlace : 0;
-    int32_t left = flecs_irc_compile_tmp(c, node->left);
-
-    int32_t skip = -1;
-    if (!node->vector_count && node->left->type == ecs_id(ecs_bool_t) &&
-        (node->operator == EcsTokAnd || node->operator == EcsTokOr))
-    {
-        skip = flecs_irc_emit(c,
-            node->operator == EcsTokAnd ? EcsIrJumpIfFalse : EcsIrJumpIfTrue,
-            left, 0, dst, node);
-        flecs_irc_op(c, skip)->flags = place;
-    }
-
-    int32_t right = flecs_irc_compile_tmp(c, node->right);
-    int32_t op = flecs_irc_emit(c, EcsIrBinary, dst, left, right, node);
-    flecs_irc_op(c, op)->flags = place;
-
-    if (node->number_op) {
-        flecs_irc_op(c, op)->kind = EcsIrBinaryNumber;
-        flecs_irc_op(c, op)->imm.binary = node->number_op;
-    }
-
-    if (skip != -1) {
-        flecs_irc_op(c, skip)->b = flecs_irc_pc(c);
-    }
-}
-
 static void flecs_irc_compile_expr(
     ecs_script_ir_compiler_t *c,
     ecs_expr_node_t *node,
@@ -434,6 +401,12 @@ static void flecs_irc_compile_expr(
     ecs_assert(node != NULL, ECS_INTERNAL_ERROR, NULL);
     uint16_t place = in_place ? EcsIrInPlace : 0;
     int32_t op;
+
+    if (node->is_number) {
+        op = flecs_irc_emit(c, EcsIrNumber, dst, 0, 0, node);
+        flecs_irc_op(c, op)->flags = place;
+        return;
+    }
 
     switch(node->kind) {
     case EcsExprValue:
@@ -452,16 +425,14 @@ static void flecs_irc_compile_expr(
 
         flecs_irc_compile_initializer(c, (ecs_expr_initializer_t*)node, dst);
         return;
-    case EcsExprUnary: {
-        int32_t src = flecs_irc_compile_tmp(
-            c, ((ecs_expr_unary_t*)node)->expr);
-        op = flecs_irc_emit(c, EcsIrUnary, dst, src, 0, node);
+    case EcsExprBinary: {
+        ecs_expr_binary_t *n = (ecs_expr_binary_t*)node;
+        int32_t left = flecs_irc_compile_tmp(c, n->left);
+        int32_t right = flecs_irc_compile_tmp(c, n->right);
+        op = flecs_irc_emit(c, EcsIrBinary, dst, left, right, node);
         flecs_irc_op(c, op)->flags = place;
         return;
     }
-    case EcsExprBinary:
-        flecs_irc_compile_binary(c, (ecs_expr_binary_t*)node, dst, in_place);
-        return;
     case EcsExprIdentifier: {
         ecs_expr_identifier_t *n = (ecs_expr_identifier_t*)node;
         if (n->expr) {
@@ -561,22 +532,11 @@ static void flecs_irc_compile_expr(
         flecs_irc_op(c, op)->flags = place;
         return;
     }
-    case EcsExprCast:
-    case EcsExprCastNumber: {
-        ecs_expr_cast_t *n = (ecs_expr_cast_t*)node;
-        int32_t src = flecs_irc_compile_tmp(c, n->expr);
-        int32_t size;
-        bool number = node->kind == EcsExprCastNumber ||
-            (n->expr->type == ecs_id(ecs_bool_t) &&
-                flecs_expr_num_class(node->type, &size) != EcsExprNumNone);
-        op = flecs_irc_emit(c, number ? EcsIrCastNumber : EcsIrCast,
-            dst, src, 0, node);
+    case EcsExprCast: {
+        int32_t src = flecs_irc_compile_tmp(
+            c, ((ecs_expr_cast_t*)node)->expr);
+        op = flecs_irc_emit(c, EcsIrCast, dst, src, 0, node);
         flecs_irc_op(c, op)->flags = place;
-        if (number) {
-            flecs_irc_op(c, op)->imm.cast = n->cast ? n->cast :
-                flecs_expr_cast_handler(n->expr->type, node->type);
-        }
-
         return;
     }
     case EcsExprMatch:
@@ -611,6 +571,8 @@ static void flecs_irc_compile_expr(
         op = flecs_irc_emit(c, EcsIrEval, dst, 0, 0, node);
         flecs_irc_op(c, op)->flags = place;
         return;
+    case EcsExprUnary:
+    case EcsExprCastNumber:
     case EcsExprLambda:
         break;
     }
@@ -1087,17 +1049,15 @@ static void flecs_irc_compile_stmt(
             break;
         }
 
-        flecs_irc_compile_const(c, n);
         if (n->computed && stmt != -1) {
-            int32_t jump = flecs_irc_emit(c, EcsIrJump, 0, 0, 0, node);
-            flecs_irc_op(c, stmt)->b = flecs_irc_pc(c);
-            flecs_irc_op(c, stmt)->flags |= EcsIrStmtCached;
-            flecs_irc_emit(c, EcsIrConstCached,
-                n->computed - 1, stmt + 1, 0, node);
-            flecs_irc_op(c, jump)->a = flecs_irc_pc(c);
-            stmt = -1;
+            flecs_irc_op(c, stmt)->flags |= n->expr->is_number
+                ? EcsIrStmtCached | EcsIrStmtNumber : EcsIrStmtCached;
+            if (n->expr->is_number) {
+                break;
+            }
         }
 
+        flecs_irc_compile_const(c, n);
         break;
     }
     case EcsAstExportConst:

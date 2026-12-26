@@ -1475,6 +1475,7 @@ static bool flecs_query_select_or(
                 ctx->vars[first_op->src.var] = old_table_var;
             }
 
+            it->up_fields = prev_up_fields;
             if (ctx->op_index == last) {
                 /* Duplicate match was found, find next result */
                 redo = true;
@@ -1485,7 +1486,6 @@ static bool flecs_query_select_or(
             it->ids[field_index] = prev_id;
             it->trs[field_index] = prev_tr;
             ECS_CONST_CAST(int16_t*, it->columns)[field_index] = prev_column;
-            it->up_fields = prev_up_fields;
             break;
         }
 
@@ -1507,6 +1507,7 @@ static bool flecs_query_with_or(
 {
     ecs_query_ctrl_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ctrl);
 
+    flecs_reset_source_set_flag(ctx->it, op->field_index);
     flecs_query_it_set_tr(ctx->it, op->field_index, NULL);
     bool result = flecs_query_run_block(redo, ctx, op_ctx);
     if (result) {

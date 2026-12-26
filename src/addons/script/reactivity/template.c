@@ -470,7 +470,7 @@ static void flecs_script_template_root_clear(
             ecs_script_symbol_slot_t, root_symbol)->scope_slot = -1;
     }
 
-    flecs_script_slots_reset_t(&state.scope_slots, int32_t,
+    flecs_script_slots_reset_t(&state.scope_slots, int64_t,
         ecs_vec_count(&state.scope_slots));
 
     ecs_script_eval_visitor_t v = {
@@ -649,13 +649,14 @@ const ecs_member_t* flecs_script_template_parent_member(
 static void flecs_script_template_instantiate_vars(
     ecs_world_t *world,
     ecs_script_vars_t *vars,
-    const ecs_script_template_t *template,
+    ecs_script_template_t *template,
     void *props_data,
     void *muts_data)
 {
-    const EcsStruct *props_st = ecs_get(world, template->props.type, EcsStruct);
+    const EcsStruct *props_st = ecs_ref_get(
+        world, &template->props.st, EcsStruct);
     const EcsStruct *muts_st = template->muts.type
-        ? ecs_get(world, template->muts.type, EcsStruct) : NULL;
+        ? ecs_ref_get(world, &template->muts.st, EcsStruct) : NULL;
     ecs_script_template_member_t *members = ecs_vec_first(&template->members);
     int32_t m, member_count = ecs_vec_count(&template->members);
 
@@ -700,7 +701,6 @@ static int flecs_script_template_init_muts(
 
 static int flecs_script_template_validate_interfaces(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
     const ecs_script_template_t *template,
     const ecs_script_vars_t *vars)
 {
@@ -729,7 +729,7 @@ static int flecs_script_template_validate_interfaces(
                 continue;
             }
 
-            const char *name = ecs_get_name(world, template_entity);
+            const char *name = ecs_get_name(world, template->props.type);
             const char *member = ecs_struct_get_nth_member(
                 world, tm->is_mut ? template->muts.type : template->props.type,
                 tm->index)->name;
@@ -759,13 +759,13 @@ static int flecs_script_template_validate_interfaces(
 
 static int flecs_script_template_run(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
     ecs_script_template_t *template,
     ecs_entity_t instance,
     ecs_entity_t parent,
     EcsScriptTemplateRoot *root,
     uint64_t input)
 {
+    ecs_entity_t template_entity = template->props.type;
     ecs_script_runtime_t *pool = flecs_script_runtime_get(world);
     ecs_script_eval_desc_t desc = {
         .runtime = flecs_script_runtime_acquire_call(pool)
@@ -800,7 +800,7 @@ static int flecs_script_template_run(
         .symbol = root_symbol
     };
 
-    int32_t visit = flecs_script_state_next(&root->state);
+    int64_t visit = flecs_script_state_next(&root->state);
     ecs_script_state_t state = root->state;
     ecs_script_symbol_slot_t *root_slot = ecs_vec_get_t(
         &state.symbol_slots, ecs_script_symbol_slot_t, root_symbol);
@@ -854,7 +854,7 @@ static int flecs_script_template_run(
 
     const ecs_type_info_t *ti = template->type_info;
     void *props_data = ECS_CONST_CAST(void*,
-        ecs_get_id(world, instance, template->props.type));
+        ecs_get_id(world, instance, template_entity));
     void *muts_data = template->muts.type
         ? ECS_CONST_CAST(void*,
             ecs_get_id(world, instance, template->muts.type))
@@ -878,12 +878,10 @@ static int flecs_script_template_run(
         }
     }
 
-    if (template->has_interface_members) {
-        if (flecs_script_template_validate_interfaces(
-            world, template_entity, template, vars))
-        {
-            goto done_vars;
-        }
+    if (template->has_interface_members &&
+        flecs_script_template_validate_interfaces(world, template, vars))
+    {
+        goto done_vars;
     }
 
     result = flecs_script_eval_run(&runner, &template->node->node);
@@ -922,7 +920,6 @@ done:
 
 static int flecs_script_template_instantiate_body(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
     ecs_script_template_t *template,
     ecs_entity_t instance,
     uint64_t input,
@@ -931,9 +928,10 @@ static int flecs_script_template_instantiate_body(
 {
     ecs_assert(!ecs_is_stage(world), ECS_INTERNAL_ERROR, NULL);
 
+    ecs_entity_t template_entity = template->props.type;
     int result = 0;
-    if (!ecs_is_alive(world, instance) ||
-        !ecs_has_id(world, instance, template_entity))
+    if (force && (!ecs_is_alive(world, instance) ||
+        !ecs_has_id(world, instance, template_entity)))
     {
         goto observe;
     }
@@ -1003,8 +1001,8 @@ static int flecs_script_template_instantiate_body(
     body_ran = true;
     root->evaluating = run_input;
     rt->template_depth = root->depth + 1;
-    result = flecs_script_template_run(world, template_entity, template,
-        instance, parent, root, force ? UINT64_MAX : run_input);
+    result = flecs_script_template_run(world, template, instance, parent,
+        root, force ? UINT64_MAX : run_input);
     rt->template_depth = prev_depth;
 
 done:
@@ -1072,26 +1070,19 @@ static uint64_t flecs_script_template_base_input(
 
 static int flecs_script_template_instantiate_chain(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
+    ecs_script_template_t *template,
     ecs_entity_t input_template,
     ecs_entity_t instance,
     uint64_t input,
     bool *ran)
 {
-    ecs_script_template_t *template = flecs_script_template_get(
-        world, template_entity);
-    if (!template) {
-        ecs_err("template is missing script component");
-        return -1;
-    }
-
-    bool has_input = template_entity == input_template;
+    bool has_input = template->props.type == input_template;
     bool base_ran = false;
     ecs_script_template_t *base_template = flecs_script_template_get(
         world, template->base);
-    if (base_template) {
+    if (base_template && ecs_has_id(world, instance, template->base)) {
         int result = flecs_script_template_instantiate_chain(world,
-            template->base, has_input ? template->base : input_template,
+            base_template, has_input ? template->base : input_template,
             instance, has_input
                 ? flecs_script_template_base_input(
                     template, base_template, input)
@@ -1106,52 +1097,54 @@ static int flecs_script_template_instantiate_chain(
         *ran = true;
     }
 
-    return flecs_script_template_instantiate_body(world, template_entity,
-        template, instance, has_input ? input : 0, base_ran, ran);
+    return flecs_script_template_instantiate_body(world, template, instance,
+        has_input ? input : 0, base_ran, ran);
 }
 
 /* Returns the most derived template stored on the instance that inherits from
- * the specified template. */
-static ecs_entity_t flecs_script_template_instance_template(
+ * the specified template, or NULL if the instance doesn't have the template. */
+static ecs_script_template_t* flecs_script_template_get_for_instance(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
+    ecs_script_template_t *template,
     ecs_entity_t instance)
 {
-    ecs_id_t stored = 0;
-    if (ecs_search(world, ecs_get_table(world, instance),
-        template_entity, &stored) != -1 && stored != template_entity &&
-        flecs_script_template_get(world, stored))
-    {
-        return stored;
+    if (!template || !ecs_is_alive(world, instance)) {
+        return NULL;
     }
 
-    return template_entity;
+    ecs_id_t id = template->props.type, stored = id;
+    if (ecs_search(world, ecs_get_table(world, instance), id, &stored) == -1 &&
+        !ecs_has_id(world, instance, id))
+    {
+        return NULL;
+    }
+
+    ecs_script_template_t *derived = stored == id
+        ? NULL : flecs_script_template_get(world, stored);
+    return derived ? derived : template;
 }
 
 static int flecs_script_template_instantiate(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
+    ecs_script_template_t *input_template,
     ecs_entity_t instance,
     uint64_t input)
 {
-    if (!flecs_script_template_get(world, template_entity) ||
-        !ecs_is_alive(world, instance) ||
-        !ecs_has_id(world, instance, template_entity))
-    {
+    ecs_script_template_t *template = flecs_script_template_get_for_instance(
+        world, input_template, instance);
+    if (!template) {
         return 0;
     }
 
-    ecs_entity_t instance_template = flecs_script_template_instance_template(
-        world, template_entity, instance);
-    if (ecs_has_id(world, instance_template, EcsScriptTemplateManual)) {
+    if (ecs_has_id(world, template->props.type, EcsScriptTemplateManual)) {
         ecs_add_pair(world, instance, EcsScriptTemplatePending,
-            instance_template);
+            template->props.type);
         return 0;
     }
 
     bool ran = false;
-    return flecs_script_template_instantiate_chain(world, instance_template,
-        template_entity, instance, input, &ran);
+    return flecs_script_template_instantiate_chain(world, template,
+        input_template->props.type, instance, input, &ran);
 }
 
 static int flecs_script_template_instantiate_all(
@@ -1172,8 +1165,9 @@ static int flecs_script_template_instantiate_all(
     ecs_entity_t *entities = ecs_vec_first(&instances);
     int32_t i, count = ecs_vec_count(&instances);
     for (i = 0; i < count; i ++) {
-        if (flecs_script_template_instantiate(
-            world, template_entity, entities[i], input))
+        if (flecs_script_template_instantiate(world,
+            flecs_script_template_get(world, template_entity),
+            entities[i], input))
         {
             result = -1;
         }
@@ -1191,34 +1185,39 @@ int ecs_script_template_update(
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(!ecs_is_stage(world) && !ecs_stage_is_readonly(world),
         ECS_INVALID_OPERATION, NULL);
-    if (!flecs_script_template_get(world, template_entity) ||
-        !ecs_is_alive(world, instance) ||
-        !ecs_has_id(world, instance, template_entity))
-    {
+    ecs_script_template_t *template = flecs_script_template_get(
+        world, template_entity);
+    if (!flecs_script_template_get_for_instance(world, template, instance)) {
         return -1;
     }
 
     ecs_remove_pair(world, instance, EcsScriptTemplatePending, template_entity);
+    template = flecs_script_template_get(world, template_entity);
+    if (!template) {
+        ecs_err("template is missing script component");
+        return -1;
+    }
+
+    template = flecs_script_template_get_for_instance(
+        world, template, instance);
     bool ran = false;
-    return flecs_script_template_instantiate_chain(world,
-        flecs_script_template_instance_template(
-            world, template_entity, instance),
-        template_entity, instance, UINT64_MAX, &ran);
+    return template ? flecs_script_template_instantiate_chain(world, template,
+        template_entity, instance, UINT64_MAX, &ran) : 0;
 error:
     return -1;
 }
 
 void flecs_script_template_reeval(
     ecs_world_t *world,
-    ecs_entity_t template_entity,
+    ecs_script_template_t *template,
     ecs_entity_t instance,
     uint64_t input)
 {
     if (instance) {
-        flecs_script_template_instantiate(
-            world, template_entity, instance, input);
+        flecs_script_template_instantiate(world, template, instance, input);
     } else {
-        flecs_script_template_instantiate_all(world, template_entity, input);
+        flecs_script_template_instantiate_all(
+            world, template->props.type, input);
     }
 }
 
@@ -1283,45 +1282,40 @@ static void flecs_script_template_on_replace(
         return;
     }
 
-    const ecs_type_info_t *ti = ecs_get_type_info(world, ecs_field_id(it, 0));
-    const EcsStruct *st = ecs_get(world, ecs_field_id(it, 0), EcsStruct);
-    if (!ti || !st) {
+    const EcsStruct *st = ecs_ref_get(world,
+        mut ? &template->muts.st : &template->props.st, EcsStruct);
+    if (!st) {
         return;
     }
 
-    void *old_data = ecs_field_w_size(it, flecs_itosize(ti->size), 0);
-    void *new_data = ecs_field_w_size(it, flecs_itosize(ti->size), 1);
+    const void *old_ptr = it->ptrs[0], *new_ptr = it->ptrs[1];
+    if (!ecs_os_memcmp(old_ptr, new_ptr, it->sizes[0])) {
+        return;
+    }
+
+    EcsScriptTemplateRoot *root = ECS_CONST_CAST(EcsScriptTemplateRoot*,
+        ecs_get_pair(world, it->entities[0],
+            EcsScriptTemplateRoot, template_entity));
+    if (!root || !root->state.initialized) {
+        return;
+    }
+
     ecs_script_template_member_t *members = ecs_vec_first(&template->members);
-    int32_t i, m, member_count = ecs_vec_count(&template->members);
-    for (i = 0; i < it->count; i ++) {
-        void *old_ptr = ECS_OFFSET(old_data, ti->size * i);
-        void *new_ptr = ECS_OFFSET(new_data, ti->size * i);
-        if (!ecs_os_memcmp(old_ptr, new_ptr, ti->size)) {
+    int32_t m, member_count = ecs_vec_count(&template->members);
+    for (m = 0; m < member_count; m ++) {
+        const ecs_type_info_t *member_ti = members[m].ti;
+        if (members[m].is_mut != mut) {
             continue;
         }
 
-        EcsScriptTemplateRoot *root = ECS_CONST_CAST(EcsScriptTemplateRoot*,
-            ecs_get_pair(world, it->entities[i],
-                EcsScriptTemplateRoot, template_entity));
-        if (!root || !root->state.initialized) {
-            continue;
-        }
-
-        for (m = 0; m < member_count; m ++) {
-            const ecs_type_info_t *member_ti = members[m].ti;
-            if (members[m].is_mut != mut) {
-                continue;
-            }
-
-            int32_t offset = ecs_vec_get_t(
-                &st->members, ecs_member_t, members[m].index)->offset;
-            void *old_member = ECS_OFFSET(old_ptr, offset);
-            void *new_member = ECS_OFFSET(new_ptr, offset);
-            if (ecs_os_memcmp(old_member, new_member, member_ti->size) &&
-                !flecs_script_value_equals(member_ti, old_member, new_member))
-            {
-                root->changed |= members[m].input;
-            }
+        int32_t offset = ecs_vec_get_t(
+            &st->members, ecs_member_t, members[m].index)->offset;
+        const void *old_member = ECS_OFFSET(old_ptr, offset);
+        const void *new_member = ECS_OFFSET(new_ptr, offset);
+        if (ecs_os_memcmp(old_member, new_member, member_ti->size) &&
+            !flecs_script_value_equals(member_ti, old_member, new_member))
+        {
+            root->changed |= members[m].input;
         }
     }
 }
@@ -1457,8 +1451,7 @@ int flecs_script_template_eval_var(
     ecs_script_template_vars_t *vars = mut ?
         &template->muts : &template->props;
 
-    if (v->base.nodes[v->base.depth - 2] !=
-            (ecs_script_node_t*)template->node->scope ||
+    if (v->base.scope != template->node->scope ||
         ecs_vec_count(&v->vars->vars) >
             ecs_vec_count(&template->members) - template->inherited_count)
     {
@@ -2269,6 +2262,8 @@ int flecs_script_eval_template(
         }
 
         ecs_add_pair(v->world, template_entity, EcsWith, template->muts.type);
+        template->muts.st = ecs_ref_init(
+            v->world, template->muts.type, EcsStruct);
     }
 
     /* Consume annotations, if any */
@@ -2288,6 +2283,7 @@ int flecs_script_eval_template(
         ecs_vec_clear(&v->r->annot);
     }
 
+    template->props.st = ecs_ref_init(v->world, template_entity, EcsStruct);
     template->type_info = ecs_get_type_info(v->world, template_entity);
 
     EcsScript *script = ecs_ensure(v->world, template_entity, EcsScript);

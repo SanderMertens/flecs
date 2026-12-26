@@ -15,7 +15,9 @@ void write_component(world_t *world, flecs::entity_t entity, T&& value, flecs::i
     using A = std::remove_const_t<remove_reference_t<T>>;
     ecs_assert(_::type<A>::size() != 0, ECS_INVALID_PARAMETER,
         "operation invalid for empty type");
-    auto res = Write(world, entity, id, &value, sizeof(A));
+    constexpr bool copy = std::is_trivially_copy_constructible_v<A> && sizeof(A) <= 16;
+    const std::conditional_t<copy, A, remove_reference_t<T>&> new_value = value;
+    auto res = Write(world, entity, id, &new_value, sizeof(A));
     A& dst = *static_cast<A*>(res.ptr);
     if constexpr (std::is_copy_assignable_v<T> || std::is_const_v<remove_reference_t<T>>) {
         dst = FLECS_FWD(value);

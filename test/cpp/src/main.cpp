@@ -22,6 +22,7 @@ void Script_parse_error(void);
 void Script_eval_error(void);
 void Script_parse_move(void);
 void Script_update(void);
+void Script_template_set_mut(void);
 
 // Testsuite 'PrettyFunction'
 void PrettyFunction_component(void);
@@ -1898,6 +1899,10 @@ bake_test_case Script_testcases[] = {
     {
         "update",
         Script_update
+    },
+    {
+        "template_set_mut",
+        Script_template_set_mut
     }
 };
 
@@ -9079,7 +9084,7 @@ static bake_test_suite suites[] = {
         "Script",
         NULL,
         NULL,
-        13,
+        14,
         Script_testcases
     },
     {

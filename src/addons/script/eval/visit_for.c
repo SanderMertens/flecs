@@ -26,6 +26,7 @@ void flecs_script_for_prepare(
         state->slot->scope_slot = node->scope->scope_slot;
         state->slot->outer = v->for_slot;
         state->slot->visit = v->visit;
+        state->slot->tail = &state->slot->head;
     }
 }
 
@@ -527,7 +528,7 @@ int flecs_script_step_for(
     }
 
     flecs_script_eval_for_leave(v, state);
-    flecs_script_frame_pop(r);
+    r->frame_count --;
     return 0;
 }
 

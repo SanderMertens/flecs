@@ -2146,7 +2146,9 @@
                 "cache_wildcard_up_then_wildcard_pair",
                 "cache_or_chain_id_flag_vars",
                 "auto_override_term_match_new_table",
-                "up_w_child_order_different_from_table"
+                "up_w_child_order_different_from_table",
+                "remove_inherited_component_while_iterating",
+                "remove_parent_component_while_iterating"
             ]
         }, {
             "id": "ChangeDetection",
@@ -2550,7 +2552,9 @@
                 "not_toggle_cascade_table_delete",
                 "not_toggle_cascade_table_create",
                 "not_toggle_pair_var_used_as_src",
-                "this_toggle_inheritable"
+                "this_toggle_inheritable",
+                "this_written_or_first_owned_after_second_inherited",
+                "this_up_or_owned_after_skipped_duplicate"
             ]
         }, {
             "id": "Sparse",
@@ -3183,7 +3187,8 @@
                 "this_src_childof_parent_w_tag_child_wo_tag_between",
                 "this_src_childof_parent_w_toggle_disabled_between",
                 "this_src_childof_parent_w_optional_dont_fragment",
-                "this_src_childof_parent_w_or_dont_fragment"
+                "this_src_childof_parent_w_or_dont_fragment",
+                "this_src_childof_0_w_sparse"
             ]
         }, {
             "id": "OrderBy",

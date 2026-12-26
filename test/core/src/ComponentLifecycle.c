@@ -6903,3 +6903,166 @@ void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void) {
 
     ecs_fini(world);
 }
+
+static void RemoveFromOtherOnAdd(ecs_iter_t *it) {
+    ecs_entity_t *owner = it->ctx;
+    if (*owner) {
+        ecs_remove_id(it->world, *owner, it->event_id);
+    }
+    *owner = it->entities[0];
+}
+
+void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t owner = 0;
+    ecs_set_hooks(world, Position, {
+        .on_add = RemoveFromOtherOnAdd,
+        .ctx = &owner
+    });
+
+    ecs_entity_t e1 = ecs_new_w(world, Position);
+    test_assert(owner == e1);
+    test_int(ecs_count(world, Position), 1);
+
+    ecs_entity_t e2 = ecs_new_w(world, Position);
+    test_assert(owner == e2);
+    test_assert(!ecs_has(world, e1, Position));
+    test_assert(ecs_has(world, e2, Position));
+    test_int(ecs_count(world, Position), 1);
+
+    ecs_delete(world, e2);
+    test_int(ecs_count(world, Position), 0);
+
+    ecs_fini(world);
+}
+
+static void CreateEntityHook(ecs_iter_t *it) {
+    ecs_entity_t *result = it->ctx;
+    *result = ecs_new(it->stage);
+}
+
+void ComponentLifecycle_on_add_dont_fragment_new_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t created = 0;
+    ecs_set_hooks(world, Position, {
+        .on_add = CreateEntityHook,
+        .ctx = &created
+    });
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+    test_assert(e != 0);
+    test_assert(ecs_has(world, e, Position));
+    test_assert(created != 0);
+    test_assert(created != e);
+    test_assert(ecs_is_alive(world, created));
+
+    ecs_fini(world);
+}
+
+void ComponentLifecycle_on_remove_dont_fragment_new_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_entity_t created = 0;
+    ecs_set_hooks(world, Position, {
+        .on_remove = CreateEntityHook,
+        .ctx = &created
+    });
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+    test_assert(ecs_has(world, e, Position));
+    test_assert(created == 0);
+
+    ecs_remove(world, e, Position);
+    test_assert(!ecs_has(world, e, Position));
+    test_assert(created != 0);
+    test_assert(created != e);
+    test_assert(ecs_is_alive(world, created));
+
+    ecs_fini(world);
+}
+
+static void on_add_new_entity(ecs_iter_t *it) {
+    ecs_entity_t *result = it->ctx;
+    *result = ecs_new(it->stage);
+}
+
+void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t result = 0;
+    ecs_set_hooks(world, Position, {
+        .on_add = on_add_new_entity,
+        .ctx = &result
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add(world, e, Position);
+    test_assert(result != 0);
+    test_assert(result != e);
+    test_assert(ecs_is_alive(world, result));
+    test_assert(ecs_has(world, e, Position));
+
+    ecs_fini(world);
+}
+
+static void CreateEntitiesInTableOnSet(ecs_iter_t *it) {
+    if (ecs_count_id(it->world, it->event_id) == 1) {
+        ecs_bulk_new_w_id(it->world, it->event_id, 1000);
+    }
+}
+
+static void OnSetPosition(ecs_iter_t *it) {
+    Position *p = ecs_field(it, Position, 0);
+    test_int(it->count, 1);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    (*(int32_t*)it->ctx) ++;
+}
+
+void ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .on_set = CreateEntitiesInTableOnSet
+    });
+
+    int32_t invoked = 0;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = OnSetPosition,
+        .ctx = &invoked
+    });
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {10, 20});
+    test_int(invoked, 1);
+
+    ecs_fini(world);
+}

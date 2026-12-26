@@ -514,6 +514,9 @@ void New_w_Count_bulk_init_w_data_for_id_not_in_table(void);
 void New_w_Count_bulk_new_dont_fragment_tag(void);
 void New_w_Count_bulk_init_dont_fragment_component(void);
 void New_w_Count_bulk_new_count_0(void);
+void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void);
+void New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook(void);
+void New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -559,6 +562,7 @@ void Add_validate_set_struct_w_member_wo_name(void);
 void Add_validate_set_struct_w_member_type_not_alive(void);
 void Add_validate_set_enum_w_underlying_type_not_alive(void);
 void Add_validate_add_parent_to_builtin_entity(void);
+void Add_validate_add_singleton_to_other_entity(void);
 
 // Testsuite 'Remove'
 void Remove_zero(void);
@@ -1219,6 +1223,8 @@ void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void);
 void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void);
 void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void);
 void NonFragmentingChildOf_bulk_init_w_parent_value(void);
+void NonFragmentingChildOf_clone_child_w_value(void);
+void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -2127,6 +2133,11 @@ void ComponentLifecycle_validate_set_size_of_tag_in_use_as_pair_target(void);
 void ComponentLifecycle_validate_redefine_tag_in_use_as_pair_target(void);
 void ComponentLifecycle_validate_redefine_base_struct_in_use(void);
 void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void);
+void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void);
+void ComponentLifecycle_on_add_dont_fragment_new_entity(void);
+void ComponentLifecycle_on_remove_dont_fragment_new_entity(void);
+void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void);
+void ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer(void);
 
 // Testsuite 'Pairs'
 void Pairs_disable_toggle_component_and_toggle_pair(void);
@@ -2909,6 +2920,7 @@ void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void);
 void Observer_on_remove_replaced_exclusive_pair_after_replacing(void);
 void Observer_on_remove_replaced_childof_after_replacing(void);
 void Observer_run_iter_fini_2_terms(void);
+void Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -3297,6 +3309,8 @@ void Prefab_add_inheritable_component_w_base_w_derived_tag(void);
 void Prefab_auto_override_dont_fragment_prefab_variant(void);
 void Prefab_add_isa_w_existing_dont_fragment_component(void);
 void Prefab_change_base_of_variant_in_on_add_observer_for_child(void);
+void Prefab_children_sparse_on_set_after_add_to_child(void);
+void Prefab_clone_instance_w_child(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -3889,6 +3903,7 @@ void Commands_shrink_releases_command_entries(void);
 void Commands_bulk_new_on_stage_delete_entity_before_merge(void);
 void Commands_add_child_to_deleted_parent_w_id_recycled_during_merge(void);
 void Commands_new_w_parent_named_w_on_add_observer_that_deletes_child(void);
+void Commands_defer_bulk_new_count_0(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -6107,6 +6122,18 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_new_count_0",
         New_w_Count_bulk_new_count_0
+    },
+    {
+        "bulk_init_sparse_create_entities_in_on_set_hook",
+        New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook
+    },
+    {
+        "bulk_init_dont_fragment_remove_from_next_in_on_set_hook",
+        New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook
+    },
+    {
+        "bulk_init_create_entities_in_on_set_hook_w_on_validate_hook",
+        New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook
     }
 };
 
@@ -6282,6 +6309,10 @@ bake_test_case Add_testcases[] = {
     {
         "validate_add_parent_to_builtin_entity",
         Add_validate_add_parent_to_builtin_entity
+    },
+    {
+        "validate_add_singleton_to_other_entity",
+        Add_validate_add_singleton_to_other_entity
     }
 };
 
@@ -8898,6 +8929,14 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "bulk_init_w_parent_value",
         NonFragmentingChildOf_bulk_init_w_parent_value
+    },
+    {
+        "clone_child_w_value",
+        NonFragmentingChildOf_clone_child_w_value
+    },
+    {
+        "prefab_get_target_w_childof_child_before_parent_child",
+        NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child
     }
 };
 
@@ -12441,6 +12480,26 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "add_hook_while_in_use_as_pair_target",
         ComponentLifecycle_add_hook_while_in_use_as_pair_target
+    },
+    {
+        "on_add_dont_fragment_remove_from_other_entity",
+        ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity
+    },
+    {
+        "on_add_dont_fragment_new_entity",
+        ComponentLifecycle_on_add_dont_fragment_new_entity
+    },
+    {
+        "on_remove_dont_fragment_new_entity",
+        ComponentLifecycle_on_remove_dont_fragment_new_entity
+    },
+    {
+        "on_add_hook_new_entity_from_empty_entity",
+        ComponentLifecycle_on_add_hook_new_entity_from_empty_entity
+    },
+    {
+        "on_set_hook_create_entities_in_table_w_on_set_observer",
+        ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer
     }
 };
 
@@ -15554,6 +15613,10 @@ bake_test_case Observer_testcases[] = {
     {
         "run_iter_fini_2_terms",
         Observer_run_iter_fini_2_terms
+    },
+    {
+        "on_add_up_childof_after_add_other_traversable_pair_to_parent",
+        Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent
     }
 };
 
@@ -17068,6 +17131,14 @@ bake_test_case Prefab_testcases[] = {
     {
         "change_base_of_variant_in_on_add_observer_for_child",
         Prefab_change_base_of_variant_in_on_add_observer_for_child
+    },
+    {
+        "children_sparse_on_set_after_add_to_child",
+        Prefab_children_sparse_on_set_after_add_to_child
+    },
+    {
+        "clone_instance_w_child",
+        Prefab_clone_instance_w_child
     }
 };
 
@@ -19403,6 +19474,10 @@ bake_test_case Commands_testcases[] = {
     {
         "new_w_parent_named_w_on_add_observer_that_deletes_child",
         Commands_new_w_parent_named_w_on_add_observer_that_deletes_child
+    },
+    {
+        "defer_bulk_new_count_0",
+        Commands_defer_bulk_new_count_0
     }
 };
 
@@ -20385,14 +20460,14 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-        33,
+        36,
         New_w_Count_testcases
     },
     {
         "Add",
         NULL,
         NULL,
-        43,
+        44,
         Add_testcases
     },
     {
@@ -20422,7 +20497,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        360,
+        362,
         NonFragmentingChildOf_testcases
     },
     {
@@ -20513,7 +20588,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        213,
+        218,
         ComponentLifecycle_testcases
     },
     {
@@ -20534,7 +20609,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        478,
+        479,
         Observer_testcases
     },
     {
@@ -20576,7 +20651,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        241,
+        243,
         Prefab_testcases
     },
     {
@@ -20611,7 +20686,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        233,
+        234,
         Commands_testcases
     },
     {
