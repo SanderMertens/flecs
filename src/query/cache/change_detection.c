@@ -231,30 +231,19 @@ static bool flecs_query_check_match_monitor_term(
         return true;
     }
 
-    int32_t *monitor = match->_monitor;
-    int32_t state = monitor[field];
+    int32_t state = match->_monitor[field];
     if (state == -1) {
         return false;
     }
 
-    ecs_table_t *table = match->base.table;
-    if (table) {
-        int32_t *dirty_state = flecs_table_get_dirty_state(
-            cache->query->stage, table);
-        ecs_assert(dirty_state != NULL, ECS_INTERNAL_ERROR, NULL);
-        if (!field) {
-            return monitor[0] != dirty_state[0];
-        }
-    } else if (!field) {
-        return false;
+    flecs_table_column_t cur = { match->base.table, -1 };
+    if (field) {
+        flecs_query_get_column_for_field(
+            &impl->pub, match, field - 1, &cur);
+        ecs_assert(cur.column != -1, ECS_INTERNAL_ERROR, NULL);
     }
 
-    flecs_table_column_t cur;
-    flecs_query_get_column_for_field(
-        &impl->pub, match, field - 1, &cur);
-    ecs_assert(cur.column != -1, ECS_INTERNAL_ERROR, NULL);
-
-    return monitor[field] != flecs_table_get_dirty_state(
+    return state != flecs_table_get_dirty_state(
         cache->query->stage, cur.table)[cur.column + 1];
 }
 
@@ -420,16 +409,10 @@ static bool flecs_query_check_table_monitor_match(
     int32_t field)
 {
     if (field == -1) {
-        if (flecs_query_check_match_monitor(impl, qm, NULL)) {
-            return true;
-        }
-    } else {
-        if (flecs_query_check_match_monitor_term(impl, qm, field)) {
-            return true;
-        } 
+        return flecs_query_check_match_monitor(impl, qm, NULL);
     }
 
-    return false;
+    return flecs_query_check_match_monitor_term(impl, qm, field);
 }
 
 /* Compare cache monitor with table dirty state to detect changes */
@@ -462,7 +445,7 @@ void flecs_query_mark_fields_dirty(
 {
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 
@@ -532,7 +515,7 @@ void flecs_query_mark_fixed_fields_dirty(
     /* This function marks fields dirty for terms with fixed sources. */
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 

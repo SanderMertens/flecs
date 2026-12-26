@@ -10091,6 +10091,58 @@ void Observer_row_flag_term_2(void) {
     ecs_fini(world);
 }
 
+void Observer_ref_fields_after_observer_w_fixed_source(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t e = ecs_new(world);
+
+    static Probe ctx_1 = {0}, ctx_fixed = {0}, ctx_2 = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx_1
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo, .src.id = e }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx_fixed
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ Bar }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx_2
+    });
+
+    ecs_world_t *stage = ecs_get_stage(world, 0);
+    ecs_add(stage, e, Foo);
+    ecs_add(stage, e, Bar);
+    ecs_merge(stage);
+
+    test_int(ctx_1.invoked, 1);
+    test_uint(ctx_1.ref_fields, 0);
+
+    test_int(ctx_fixed.invoked, 1);
+    test_uint(ctx_fixed.s[0][0], e);
+    test_uint(ctx_fixed.ref_fields, 1);
+
+    test_int(ctx_2.invoked, 1);
+    test_uint(ctx_2.s[0][0], 0);
+    test_uint(ctx_2.ref_fields, 0);
+
+    ecs_fini(world);
+}
+
 void Observer_on_add_optional(void) {
     ecs_world_t *world = ecs_mini();
 
@@ -17488,6 +17540,137 @@ void Observer_on_add_observer_delete_entity_during_set(void) {
     ecs_set(world, e, Position, {10, 20});
     test_int(on_set_lock_invoked, 1);
     test_assert(!ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+static int32_t field_is_writeonly_invoked = 0;
+
+static void FieldIsWriteonly(ecs_iter_t *it) {
+    test_bool(ecs_field_is_readonly(it, 0), false);
+    test_bool(ecs_field_is_writeonly(it, 0), false);
+    field_is_writeonly_invoked ++;
+}
+
+void Observer_field_is_writeonly_1_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = FieldIsWriteonly
+    });
+
+    field_is_writeonly_invoked = 0;
+    ecs_insert(world, ecs_value(Position, {10, 20}));
+    test_int(field_is_writeonly_invoked, 1);
+
+    ecs_fini(world);
+}
+
+void Observer_or_w_childof_0_as_last_term(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Foo, .oper = EcsOr }, { ecs_childof(0) }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+    test_assert(o != 0);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+    test_int(ctx.invoked, 0);
+
+    ecs_remove_pair(world, child, EcsChildOf, parent);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], child);
+
+    ecs_fini(world);
+}
+
+void Observer_or_w_childof_0_as_first_term(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ ecs_childof(0), .oper = EcsOr }, { Foo }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+    test_assert(o != 0);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+    test_int(ctx.invoked, 0);
+
+    ecs_remove_pair(world, child, EcsChildOf, parent);
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], child);
+
+    ecs_fini(world);
+}
+
+static void Observer_run_next_fini(ecs_iter_t *it) {
+    test_bool(ecs_iter_next(it), true);
+    ecs_iter_fini(it);
+}
+
+void Observer_run_iter_fini_w_other_observers(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    Probe ctx_1 = {0}, ctx_2 = {0};
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Observer,
+        .ctx = &ctx_1
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .run = Observer_run_next_fini
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Observer,
+        .ctx = &ctx_2
+    });
+
+    ecs_entity_t e = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    test_int(ctx_1.invoked, 1);
+    test_int(ctx_1.count, 1);
+    test_uint(ctx_1.e[0], e);
+
+    test_int(ctx_2.invoked, 1);
+    test_int(ctx_2.count, 1);
+    test_uint(ctx_2.e[0], e);
 
     ecs_fini(world);
 }

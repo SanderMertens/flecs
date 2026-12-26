@@ -225,7 +225,9 @@
                 "entity_init_w_name_of_deleted_id",
                 "entity_init_w_invalid_id_name",
                 "new_from_path_exceeds_max_depth",
-                "new_from_path_w_parent_exceeds_max_depth"
+                "new_from_path_w_parent_exceeds_max_depth",
+                "set_version_named_entity_then_rename",
+                "set_version_on_component"
             ]
         }, {
             "id": "Each",
@@ -321,7 +323,9 @@
                 "set_var_to_wildcard_dont_fragment",
                 "set_var_to_wildcard_matches_all_values",
                 "page_iter_w_limit_no_this",
-                "page_iter_w_offset_no_this"
+                "page_iter_w_offset_no_this",
+                "page_iter_0_0_w_empty_table",
+                "page_iter_w_offset_in_result_w_table_offset"
             ]
         }, {
             "id": "ComponentInheritance",
@@ -525,7 +529,10 @@
                 "bulk_init_w_table_on_add_observer",
                 "bulk_init_w_table_sparse",
                 "bulk_init_w_table_from_table_find_w_with",
-                "bulk_init_w_data_for_id_not_in_table"
+                "bulk_init_w_data_for_id_not_in_table",
+                "bulk_new_dont_fragment_tag",
+                "bulk_init_dont_fragment_component",
+                "bulk_new_count_0"
             ]
         }, {
             "id": "Add",
@@ -1240,7 +1247,9 @@
                 "validate_children_of_instantiated_prefab_child",
                 "validate_children_of_prefab_w_owner",
                 "prefab_get_target_after_delete_prefab_child_before_instantiate",
-                "delete_tree_w_on_delete_target_pairs_to_child"
+                "delete_tree_w_on_delete_target_pairs_to_child",
+                "delete_with_pair_to_child_of_matched_entity",
+                "delete_after_new_w_parent_in_on_remove"
             ]
         }, {
             "id": "Hierarchies",
@@ -1433,7 +1442,8 @@
                 "defer_reparent_then_remove_childof",
                 "defer_set_parent_after_remove_parent_order",
                 "defer_set_parent_after_add_childof_order",
-                "set_child_order_from_stage"
+                "set_child_order_from_stage",
+                "new_w_table"
             ]
         }, {
             "id": "Has",
@@ -1556,7 +1566,8 @@
                 "ref_get_const_does_not_update",
                 "ref_get_const_after_remove_component",
                 "ref_get_after_many_table_changes",
-                "get_ref_after_delete_in_other_range"
+                "get_ref_after_delete_in_other_range",
+                "get_ref_after_remove_dont_fragment_component"
             ]
         }, {
             "id": "Delete",
@@ -2171,7 +2182,8 @@
                 "set_size_of_tag_in_use_as_pair_target",
                 "validate_set_size_of_tag_in_use_as_pair_target",
                 "validate_redefine_tag_in_use_as_pair_target",
-                "validate_redefine_base_struct_in_use"
+                "validate_redefine_base_struct_in_use",
+                "add_hook_while_in_use_as_pair_target"
             ]
         }, {
             "id": "Pairs",
@@ -2358,7 +2370,8 @@
                 "target_kind_exclusive",
                 "add_isa_value_pair",
                 "add_childof_value_pair",
-                "get_target_for_id_from_2nd_base_of_target"
+                "get_target_for_id_from_2nd_base_of_target",
+                "add_value_pair_w_pair_for_same_rel_and_other_rel"
             ]
         }, {
            "id": "Trigger",
@@ -2730,6 +2743,7 @@
                 "propagate_up_flag_term_2",
                 "row_flag_term_1",
                 "row_flag_term_2",
+                "ref_fields_after_observer_w_fixed_source",
                 "on_add_optional",
                 "on_remove_optional",
                 "on_add_multi_optional",
@@ -2940,7 +2954,11 @@
                 "wildcard_observer_w_dont_keep_alive_delete_relationship",
                 "on_add_new_table_after_delete_wildcard_event_observer",
                 "on_remove_2_terms_up_delete_parent_by_dont_fragment_target",
-                "on_add_observer_delete_entity_during_set"
+                "on_add_observer_delete_entity_during_set",
+                "field_is_writeonly_1_component",
+                "or_w_childof_0_as_last_term",
+                "or_w_childof_0_as_first_term",
+                "run_iter_fini_w_other_observers"
             ]
         }, {
             "id": "ObserverOnSet",
@@ -3093,7 +3111,8 @@
                 "childof_wildcard_delete_nonfragmenting",
                 "up_delete_grandparent_nonfragmenting",
                 "or_chain_first_delete",
-                "or_chain_first_clear"
+                "or_chain_first_clear",
+                "new_entity_on_stage_in_monitor_w_not_term"
             ]
         }, {
             "id": "Prefab",
@@ -3335,7 +3354,10 @@
                 "add_prefab_to_parent_w_children_in_multiple_tables",
                 "child_w_auto_override_dont_fragment",
                 "parent_child_w_auto_override_dont_fragment",
-                "delete_instance_in_on_add_observer_for_child"
+                "delete_instance_in_on_add_observer_for_child",
+                "add_inheritable_component_w_base_w_derived_tag",
+                "auto_override_dont_fragment_prefab_variant",
+                "add_isa_w_existing_dont_fragment_component"
             ]
         }, {
             "id": "World",
@@ -3935,7 +3957,9 @@
                 "defer_set_after_remove_all",
                 "shrink_releases_command_stack",
                 "shrink_releases_command_entries",
-                "bulk_new_on_stage_delete_entity_before_merge"
+                "bulk_new_on_stage_delete_entity_before_merge",
+                "add_child_to_deleted_parent_w_id_recycled_during_merge",
+                "new_w_parent_named_w_on_add_observer_that_deletes_child"
             ]
         }, {
             "id": "SingleThreadStaging",

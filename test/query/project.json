@@ -803,7 +803,9 @@
                 "update_query_replaces_existing",
                 "this_value_pair_w_0_value",
                 "dont_keep_alive_eq_deleted_entity",
-                "query_entity_as_own_term"
+                "query_entity_as_own_term",
+                "auto_override_w_not",
+                "auto_override_only_term_id"
             ]
         }, {
             "id": "Combinations",
@@ -1389,7 +1391,8 @@
                 "or_chain_multiple_match_predicates",
                 "or_inherited_component_dont_fragment_pair",
                 "or_chain_this_as_id_then_this_term",
-                "or_chain_var_then_not_up_field"
+                "or_chain_var_then_not_up_field",
+                "or_owned_after_skipped_inherited"
             ]
         }, {
             "id": "Transitive",
@@ -1473,7 +1476,10 @@
                 "this_src_value_pair_w_id",
                 "this_src_tgt_var_skip_value_pair",
                 "written_src_tgt_var_reflexive_no_rel",
-                "unknown_src_tgt_wildcard_first_or"
+                "unknown_src_tgt_wildcard_first_or",
+                "isa_wildcard_2_bases",
+                "this_src_written_tgt_wildcard_2_entities_shared_first_tgt",
+                "isa_wildcard_2_bases_match_empty_tables"
             ]
         }, {
             "id": "ComponentInheritance",
@@ -2135,7 +2141,8 @@
                 "or_flag_cache_init_error",
                 "cache_query_init_error_fini",
                 "cache_wildcard_up_then_wildcard_pair",
-                "cache_or_chain_id_flag_vars"
+                "cache_or_chain_id_flag_vars",
+                "auto_override_term_match_new_table"
             ]
         }, {
             "id": "ChangeDetection",
@@ -2227,7 +2234,9 @@
                 "query_changed_after_set_singleton",
                 "write_to_sparse_component_in_table_wo_columns_does_not_change_other_query",
                 "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
-                "query_changed_after_table_clear_entities"
+                "query_changed_after_table_clear_entities",
+                "iter_changed_after_test_other_entity_w_dont_fragment_target",
+                "write_to_sparse_component_of_fixed_source"
             ]
         }, {
             "id": "GroupBy",
@@ -2536,7 +2545,8 @@
                 "toggle_var_src_w_and_term",
                 "not_toggle_cascade_table_delete",
                 "not_toggle_cascade_table_create",
-                "not_toggle_pair_var_used_as_src"
+                "not_toggle_pair_var_used_as_src",
+                "this_toggle_inheritable"
             ]
         }, {
             "id": "Sparse",
@@ -2759,7 +2769,15 @@
                 "1_wildcard_src_sparse_not",
                 "this_pair_tgt_var_w_dont_fragment_rel_var_on_var",
                 "wildcard_entity_src_after_dont_fragment_pair",
-                "1_sparse_self_up_childof_all_children_own_component"
+                "1_sparse_self_up_childof_all_children_own_component",
+                "this_written_rel_wildcard_exclusive_tag",
+                "wildcard_pair_optional_self_up_after_cached_table_match",
+                "self_up_wildcard_pair_not_matched_after_cached_table_match",
+                "this_written_not_wildcard_exclusive_after_remove_last_pair",
+                "this_written_or_w_dont_fragment_after_table_component",
+                "this_written_any_entity_w_2_targets",
+                "this_written_not_wildcard_rel_other_entity_has_pair",
+                "this_written_wildcard_inherited_entity_owns_other_pair"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -3143,7 +3161,8 @@
                 "optional_up_pair_tgt_var_skip_value_pair",
                 "optional_this_childof_wildcard_pair_child_field_id",
                 "add_children_while_iterating_parent_wildcard",
-                "add_children_while_iterating_parent_filtered"
+                "add_children_while_iterating_parent_filtered",
+                "childof_pair_and_childof_wildcard_other_parent"
             ]
         }, {
             "id": "OrderBy",
@@ -3199,7 +3218,8 @@
                 "sort_after_set_shared_component",
                 "sort_w_scope_term",
                 "order_by_or_term",
-                "order_by_up_non_fragmenting_parent"
+                "order_by_up_non_fragmenting_parent",
+                "order_by_up_parent_override"
             ]
         }, {
             "id": "OrderByEntireTable",

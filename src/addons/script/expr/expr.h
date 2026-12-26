@@ -277,6 +277,12 @@ int flecs_expr_initializer_check(
     return 0;
 }
 
+void* flecs_expr_vector_elems(
+    ecs_vec_t *vec,
+    const ecs_type_info_t *ti,
+    int32_t count,
+    int32_t size);
+
 int flecs_expr_swizzle_set(
     ecs_meta_cursor_t *cur,
     const ecs_expr_swizzle_t *swizzle,

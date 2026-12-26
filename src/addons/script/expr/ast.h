@@ -88,6 +88,7 @@ typedef struct ecs_expr_initializer_element_t {
 typedef struct ecs_expr_initializer_t {
     ecs_expr_node_t node;
     ecs_vec_t elements;
+    const ecs_type_info_t *elem_ti;
     bool is_collection;
     bool is_dynamic;
     bool is_partial;
@@ -317,6 +318,15 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_expr_node_t *expr,
     ecs_entity_t type,
     flecs_expr_cast_t fn);
+
+#define flecs_expr_ast_from(script, node, T, kind)\
+    (T*)flecs_expr_ast_from_(script, node, ECS_SIZEOF(T), kind)
+
+void* flecs_expr_ast_from_(
+    ecs_script_t *script,
+    const ecs_expr_node_t *node,
+    ecs_size_t size,
+    ecs_expr_node_kind_t kind);
 
 ecs_expr_value_node_t* flecs_expr_value_from(
     ecs_script_t *script,

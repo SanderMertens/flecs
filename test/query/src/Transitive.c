@@ -5627,3 +5627,132 @@ void Transitive_unknown_src_tgt_wildcard_first_or(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+void Transitive_isa_wildcard_2_bases(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t base_1 = ecs_new(world);
+    ecs_entity_t base_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, base_1);
+    ecs_add_pair(world, e, EcsIsA, base_2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(IsA, *)"
+    });
+    test_assert(q != NULL);
+
+    int32_t self_count = 0, base_1_count = 0, base_2_count = 0;
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        ecs_id_t id = ecs_field_id(&it, 0);
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e) {
+                self_count += id == ecs_pair(EcsIsA, e);
+                base_1_count += id == ecs_pair(EcsIsA, base_1);
+                base_2_count += id == ecs_pair(EcsIsA, base_2);
+            }
+        }
+    }
+
+    test_int(1, self_count);
+    test_int(1, base_1_count);
+    test_int(1, base_2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Transitive_this_src_written_tgt_wildcard_2_entities_shared_first_tgt(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, Rel, EcsTransitive);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add_pair(world, e1, Rel, TgtA);
+
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_add_pair(world, e2, Rel, TgtA);
+    ecs_add_pair(world, e2, Rel, TgtB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, (Rel, *)"
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_pair(Rel, TgtA), ecs_field_id(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, TgtA), ecs_field_id(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(Rel, TgtB), ecs_field_id(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void Transitive_isa_wildcard_2_bases_match_empty_tables(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t base_1 = ecs_new(world);
+    ecs_entity_t base_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new_w(world, Foo);
+    ecs_add_pair(world, e, EcsIsA, base_1);
+    ecs_add_pair(world, e, EcsIsA, base_2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, (IsA, *)",
+        .flags = EcsQueryMatchEmptyTables
+    });
+    test_assert(q != NULL);
+
+    int32_t self_count = 0, base_1_count = 0, base_2_count = 0;
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        ecs_id_t id = ecs_field_id(&it, 1);
+        for (int i = 0; i < it.count; i ++) {
+            if (it.entities[i] == e) {
+                self_count += id == ecs_pair(EcsIsA, e);
+                base_1_count += id == ecs_pair(EcsIsA, base_1);
+                base_2_count += id == ecs_pair(EcsIsA, base_2);
+            }
+        }
+    }
+
+    test_int(1, self_count);
+    test_int(1, base_1_count);
+    test_int(1, base_2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

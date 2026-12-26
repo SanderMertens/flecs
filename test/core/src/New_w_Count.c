@@ -925,3 +925,60 @@ void New_w_Count_bulk_init_w_data_for_id_not_in_table(void) {
         .data = (void*[]){ a, b }
     });
 }
+
+void New_w_Count_bulk_new_dont_fragment_tag(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, Foo, EcsDontFragment);
+
+    const ecs_entity_t *ids = ecs_bulk_new_w_id(world, Foo, 2);
+    test_assert(ids != NULL);
+
+    ecs_entity_t e1 = ids[0], e2 = ids[1];
+    test_assert(ecs_has(world, e1, Foo));
+    test_assert(ecs_has(world, e2, Foo));
+
+    ecs_fini(world);
+}
+
+void New_w_Count_bulk_init_dont_fragment_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    const ecs_entity_t *ids = ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 2,
+        .ids = { ecs_id(Position) }
+    });
+    test_assert(ids != NULL);
+
+    ecs_entity_t e1 = ids[0], e2 = ids[1];
+    test_assert(ecs_has(world, e1, Position));
+    test_assert(ecs_has(world, e2, Position));
+
+    ecs_fini(world);
+}
+
+void New_w_Count_bulk_new_count_0(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_bulk_new(world, Foo, 0);
+    test_int(ecs_count(world, Foo), 0);
+
+    ecs_bulk_new(world, Foo, 2);
+    test_int(ecs_count(world, Foo), 2);
+
+    ecs_fini(world);
+}

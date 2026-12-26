@@ -2691,3 +2691,37 @@ void Alerts_init_no_this_error_keeps_existing_entity(void) {
 
     ecs_fini(world);
 }
+
+void Alerts_alert_after_make_alive_deleted_source(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_IMPORT(world, FlecsAlerts);
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e = ecs_new_w(world, Position);
+
+    ecs_entity_t alert = ecs_alert(world, {
+        .entity = ecs_entity(world, { .name = "has_position" }),
+        .query.expr = "Position"
+    });
+    test_assert(alert != 0);
+
+    ecs_progress(world, 1.0);
+    test_int(ecs_get_alert_count(world, e, alert), 1);
+    test_int(ecs_count(world, EcsAlertInstance), 1);
+
+    ecs_delete(world, e);
+    ecs_progress(world, 1.0);
+    test_int(ecs_count(world, EcsAlertInstance), 0);
+
+    ecs_make_alive(world, e);
+    ecs_add(world, e, Position);
+    ecs_progress(world, 1.0);
+    test_int(ecs_get_alert_count(world, e, alert), 1);
+    test_int(ecs_count(world, EcsAlertInstance), 1);
+
+    ecs_fini(world);
+}

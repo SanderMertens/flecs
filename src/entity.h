@@ -77,6 +77,9 @@ void flecs_record_add_flag(
     ecs_record_t *record,
     uint32_t flag);
 
+void flecs_record_remove_traversable(
+    ecs_record_t *record);
+
 /* Compute relationship depth for table. */
 int32_t flecs_relation_depth(
     const ecs_world_t *world,

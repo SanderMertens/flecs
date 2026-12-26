@@ -954,6 +954,8 @@ void Eval_opaque_array_element(void);
 void Eval_opaque_vector_element(void);
 void Eval_inline_array_member_w_vectors(void);
 void Eval_inline_array_member_w_opaque_arrays(void);
+void Eval_error_member_out_of_range_int(void);
+void Eval_error_const_out_of_range_int(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1720,10 +1722,11 @@ void Function_export_const_from_call(void);
 void Function_call_component_wo_callback(void);
 void Function_fn_param_non_copyable_type(void);
 void Function_fn_param_type_not_a_type(void);
-void Function_return_out_of_range_int_same_result_w_ir(void);
-void Function_assign_out_of_range_int_same_result_w_ir(void);
+void Function_error_return_out_of_range_int(void);
+void Function_error_assign_out_of_range_int(void);
 void Function_call_result_component_assigned_in_function(void);
-void Function_for_range_out_of_i32_range_same_result_w_ir(void);
+void Function_call_result_nested_struct_assigned_in_function(void);
+void Function_error_for_range_out_of_i32_range(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -1979,6 +1982,8 @@ void Template_redefine_template_of_managed_script_from_unmanaged_script(void);
 void Template_template_inherits_queried_component(void);
 void Template_ast_to_str_after_template_updated(void);
 void Template_eval_parsed_script_after_template_updated(void);
+void Template_error_prop_default_value_out_of_range_int(void);
+void Template_error_prop_value_out_of_range_int(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -9331,6 +9336,14 @@ bake_test_case Eval_testcases[] = {
     {
         "inline_array_member_w_opaque_arrays",
         Eval_inline_array_member_w_opaque_arrays
+    },
+    {
+        "error_member_out_of_range_int",
+        Eval_error_member_out_of_range_int
+    },
+    {
+        "error_const_out_of_range_int",
+        Eval_error_const_out_of_range_int
     }
 };
 
@@ -12343,20 +12356,24 @@ bake_test_case Function_testcases[] = {
         Function_fn_param_type_not_a_type
     },
     {
-        "return_out_of_range_int_same_result_w_ir",
-        Function_return_out_of_range_int_same_result_w_ir
+        "error_return_out_of_range_int",
+        Function_error_return_out_of_range_int
     },
     {
-        "assign_out_of_range_int_same_result_w_ir",
-        Function_assign_out_of_range_int_same_result_w_ir
+        "error_assign_out_of_range_int",
+        Function_error_assign_out_of_range_int
     },
     {
         "call_result_component_assigned_in_function",
         Function_call_result_component_assigned_in_function
     },
     {
-        "for_range_out_of_i32_range_same_result_w_ir",
-        Function_for_range_out_of_i32_range_same_result_w_ir
+        "call_result_nested_struct_assigned_in_function",
+        Function_call_result_nested_struct_assigned_in_function
+    },
+    {
+        "error_for_range_out_of_i32_range",
+        Function_error_for_range_out_of_i32_range
     }
 };
 
@@ -13368,6 +13385,14 @@ bake_test_case Template_testcases[] = {
     {
         "eval_parsed_script_after_template_updated",
         Template_eval_parsed_script_after_template_updated
+    },
+    {
+        "error_prop_default_value_out_of_range_int",
+        Template_error_prop_default_value_out_of_range_int
+    },
+    {
+        "error_prop_value_out_of_range_int",
+        Template_error_prop_value_out_of_range_int
     }
 };
 
@@ -27568,7 +27593,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        944,
+        946,
         Eval_testcases,
         1,
         Eval_params
@@ -27622,7 +27647,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        149,
+        150,
         Function_testcases,
         1,
         Function_params
@@ -27631,7 +27656,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        252,
+        254,
         Template_testcases,
         1,
         Template_params

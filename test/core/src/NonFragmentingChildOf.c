@@ -9821,3 +9821,58 @@ void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void) {
 
     ecs_fini(world);
 }
+
+void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t rel = ecs_new(world);
+    ecs_add_pair(world, rel, EcsOnDeleteTarget, EcsDelete);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_entity_t child = ecs_new_w_parent(world, e1, NULL);
+    ecs_add_pair(world, e1, rel, child);
+    ecs_add_pair(world, e2, rel, child);
+
+    ecs_delete_with(world, ecs_pair(rel, EcsWildcard));
+    test_assert(!ecs_is_alive(world, e1));
+    test_assert(!ecs_is_alive(world, e2));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}
+
+static void NewChildOnRemove(ecs_iter_t *it) {
+    ecs_new_w_parent(it->stage, it->entities[0], NULL);
+}
+
+void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnRemove },
+        .callback = NewChildOnRemove
+    });
+
+    ecs_entity_t parent = ecs_new_w(world, Foo);
+    ecs_remove(world, parent, Foo);
+    test_assert(ecs_is_alive(world, parent));
+    test_assert(!ecs_has(world, parent, Foo));
+
+    ecs_iter_t it = ecs_children(world, parent);
+    test_bool(true, ecs_children_next(&it));
+    test_int(1, it.count);
+    ecs_entity_t child = it.entities[0];
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}

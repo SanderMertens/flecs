@@ -4652,3 +4652,24 @@ void Pairs_get_target_for_id_from_2nd_base_of_target(void) {
 
     ecs_fini(world);
 }
+
+void Pairs_add_value_pair_w_pair_for_same_rel_and_other_rel(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, RelA);
+    ECS_TAG(world, RelB);
+    ECS_TAG(world, Tgt);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, RelA, Tgt);
+    ecs_add_pair(world, e, RelB, Tgt);
+    ecs_add_id(world, e, ecs_value_pair(RelA, 10));
+
+    test_bool(true, ecs_has_pair(world, e, RelA, Tgt));
+    test_bool(true, ecs_has_pair(world, e, RelB, Tgt));
+    test_bool(true, ecs_has_id(world, e, ecs_value_pair(RelA, 10)));
+
+    ecs_fini(world);
+}

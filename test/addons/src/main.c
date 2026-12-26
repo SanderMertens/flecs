@@ -849,6 +849,7 @@ void Alerts_init_error_keeps_existing_entity(void);
 void Alerts_init_no_this_error_keeps_existing_entity(void);
 void Alerts_instance_w_non_alert_parent(void);
 void Alerts_alert_component_wo_severity(void);
+void Alerts_alert_after_make_alive_deleted_source(void);
 
 // Testsuite 'EntityRanges'
 void EntityRanges_make_alive_recycled_id_w_generation(void);
@@ -4096,6 +4097,10 @@ bake_test_case Alerts_testcases[] = {
     {
         "alert_component_wo_severity",
         Alerts_alert_component_wo_severity
+    },
+    {
+        "alert_after_make_alive_deleted_source",
+        Alerts_alert_after_make_alive_deleted_source
     }
 };
 
@@ -4348,7 +4353,7 @@ static bake_test_suite suites[] = {
         "Alerts",
         NULL,
         NULL,
-        40,
+        41,
         Alerts_testcases
     },
     {

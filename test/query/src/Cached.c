@@ -9438,3 +9438,30 @@ void Cached_cache_or_chain_id_flag_vars(void) {
 
     ecs_fini(world);
 }
+
+void Cached_auto_override_term_match_new_table(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "auto_override|Foo",
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t e = ecs_new_w_id(world, ECS_AUTO_OVERRIDE | Foo);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(ECS_AUTO_OVERRIDE | Foo, ecs_field_id(&it, 0));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

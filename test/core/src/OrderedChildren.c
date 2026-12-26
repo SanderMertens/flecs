@@ -2026,3 +2026,24 @@ void OrderedChildren_set_child_order_from_stage(void) {
 
     ecs_fini(world);
 }
+
+void OrderedChildren_new_w_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t parent = ecs_new_w_id(world, EcsOrderedChildren);
+    ecs_table_t *table = ecs_table_add_id(
+        world, NULL, ecs_pair(EcsChildOf, parent));
+    test_assert(table != NULL);
+
+    ecs_entity_t child = ecs_new_w_table(world, table);
+    test_uint(ecs_get_parent(world, child), parent);
+
+    ecs_entities_t oc = ecs_get_ordered_children(world, parent);
+    test_int(oc.count, 1);
+    test_uint(oc.ids[0], child);
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}

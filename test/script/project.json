@@ -960,7 +960,9 @@
                 "opaque_array_element",
                 "opaque_vector_element",
                 "inline_array_member_w_vectors",
-                "inline_array_member_w_opaque_arrays"
+                "inline_array_member_w_opaque_arrays",
+                "error_member_out_of_range_int",
+                "error_const_out_of_range_int"
             ]
         }, {
             "id": "Collection",
@@ -1757,10 +1759,11 @@
                 "call_component_wo_callback",
                 "fn_param_non_copyable_type",
                 "fn_param_type_not_a_type",
-                "return_out_of_range_int_same_result_w_ir",
-                "assign_out_of_range_int_same_result_w_ir",
+                "error_return_out_of_range_int",
+                "error_assign_out_of_range_int",
                 "call_result_component_assigned_in_function",
-                "for_range_out_of_i32_range_same_result_w_ir"
+                "call_result_nested_struct_assigned_in_function",
+                "error_for_range_out_of_i32_range"
             ]
         }, {
             "id": "Template",
@@ -2020,7 +2023,9 @@
                 "redefine_template_of_managed_script_from_unmanaged_script",
                 "template_inherits_queried_component",
                 "ast_to_str_after_template_updated",
-                "eval_parsed_script_after_template_updated"
+                "eval_parsed_script_after_template_updated",
+                "error_prop_default_value_out_of_range_int",
+                "error_prop_value_out_of_range_int"
             ]
         }, {
             "id": "Mut",

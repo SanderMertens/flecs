@@ -2450,3 +2450,51 @@ void Entity_new_from_path_w_parent_exceeds_max_depth(void) {
 
     ecs_fini(world);
 }
+
+void Entity_set_version_named_entity_then_rename(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t e = ecs_entity(world, { .name = "foo" });
+    ecs_entity_t v = e + (1ull << 32);
+    ecs_set_version(world, v);
+    test_assert(ecs_is_alive(world, v));
+    test_str(ecs_get_name(world, v), "foo");
+    test_uint(ecs_lookup(world, "foo"), v);
+
+    ecs_set_name(world, v, "bar");
+    test_uint(ecs_lookup(world, "bar"), v);
+    test_uint(ecs_lookup(world, "foo"), 0);
+
+    ecs_fini(world);
+}
+
+void Entity_set_version_on_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t c = ecs_component(world, {
+        .type.size = ECS_SIZEOF(int32_t),
+        .type.alignment = ECS_ALIGNOF(int32_t)
+    });
+
+    ecs_entity_t v = c + (1ull << 32);
+    ecs_set_version(world, v);
+    test_assert(ecs_is_alive(world, v));
+
+    const ecs_type_info_t *ti = ecs_get_type_info(world, v);
+    test_assert(ti != NULL);
+    test_int(ti->size, ECS_SIZEOF(int32_t));
+
+    int32_t value = 10;
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_id(world, e, v, sizeof(int32_t), &value);
+
+    const int32_t *ptr = ecs_get_id(world, e, v);
+    test_assert(ptr != NULL);
+    test_int(*ptr, 10);
+
+    ecs_fini(world);
+}

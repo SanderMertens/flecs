@@ -3462,3 +3462,46 @@ void SerializeIterToJson_serialize_in_observer_after_observer_w_inout_none(void)
 
     ecs_fini(world);
 }
+
+static void SerializeInfoInObserver(ecs_iter_t *it) {
+    char **json = it->ctx;
+    test_assert(*json == NULL);
+    *json = ecs_iter_to_json(it, &(ecs_iter_to_json_desc_t){
+        .serialize_fields = true,
+        .serialize_values = true,
+        .serialize_field_info = true,
+        .serialize_query_info = true
+    });
+}
+
+void SerializeIterToJson_serialize_in_observer_w_field_info_query_info(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {{"x", ecs_id(ecs_i32_t)}, {"y", ecs_id(ecs_i32_t)}}
+    });
+
+    char *json = NULL;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = {EcsOnSet},
+        .run = SerializeInfoInObserver,
+        .ctx = &json
+    });
+
+    ecs_entity_t e = ecs_entity(world, {.name = "e"});
+    ecs_set(world, e, Position, {10, 20});
+
+    test_assert(json != NULL);
+    test_json(json, "{\"field_info\":[{\"id\":\"Position\", \"type\":\"Position\", \"symbol\":\"Position\", \"schema\":{\"x\":[\"int\"], \"y\":[\"int\"]}}], "
+        "\"query_info\":{\"vars\":[\"this\"], \"terms\":[{\"inout\":\"default\", \"has_value\":true, \"oper\":\"and\", \"src\":{\"var\":\"this\"}, \"first\":{\"entity\":\"Position\", \"symbol\":\"Position\", \"type\":true}, \"flags\":[\"self\"]}]}, "
+        "\"results\":[{\"name\":\"e\", \"fields\":{\"values\":[{\"x\":10, \"y\":20}]}}]}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

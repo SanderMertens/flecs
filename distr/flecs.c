@@ -2098,6 +2098,7 @@ struct ecs_query_cache_t {
     ecs_sort_table_action_t order_by_table_callback;
     ecs_vec_t table_slices;
     int32_t order_by_term;
+    uint64_t sorted_version;
 
     /* Table grouping */
     ecs_entity_t group_by;
@@ -3004,11 +3005,13 @@ void flecs_actions_new(
     bool sparse,
     ecs_id_t emplace_id);
 
-/* Run actions for deleting an entity and its children. */
-void flecs_actions_delete_tree(
+/* Run remove actions for components. */
+void flecs_actions_on_remove(
     ecs_world_t *world,
     ecs_table_t *table,
-    const ecs_record_t *record,
+    ecs_table_t *other_table,
+    int32_t row,
+    int32_t count,
     const ecs_table_diff_t *diff);
 
 /* Run actions for added components in table move. */
@@ -3030,8 +3033,7 @@ void flecs_actions_move_remove(
     ecs_table_t *other_table,
     int32_t row,
     int32_t count,
-    const ecs_table_diff_t *diff,
-    ecs_flags32_t evt_flags);
+    const ecs_table_diff_t *diff);
 
 /* Run on_set actions. */
 void flecs_notify_on_set(
@@ -3080,6 +3082,13 @@ void flecs_unparent_name_index(
     ecs_table_t *dst,
     int32_t offset,
     int32_t count);
+
+ecs_entity_t flecs_add_path(
+    ecs_world_t *world,
+    bool defer_suspend,
+    ecs_entity_t parent,
+    ecs_entity_t entity,
+    const char *name);
 
 /* Hook (on_set/on_remove) for updating lookup index for entity names. */
 void ecs_on_set(EcsIdentifier)(
@@ -3364,6 +3373,9 @@ void flecs_add_flag(
 void flecs_record_add_flag(
     ecs_record_t *record,
     uint32_t flag);
+
+void flecs_record_remove_traversable(
+    ecs_record_t *record);
 
 /* Compute relationship depth for table. */
 int32_t flecs_relation_depth(
@@ -4067,8 +4079,8 @@ struct ecs_world_t {
 
     int32_t non_fragmenting_child_count;
 
-    /* Set once any table has dirty state allocated for change detection */
-    bool has_dirty_state;
+    /* Number of changes to tables with dirty state for change detection */
+    uint64_t dirty_count;
 
     /* -- Mixins -- */
     ecs_observable_t observable;
@@ -7550,14 +7562,13 @@ static void flecs_actions_on_add_intern(
     }
 }
 
-static void flecs_actions_on_remove_intern(
+void flecs_actions_on_remove(
     ecs_world_t *world,
     ecs_table_t *table,
     ecs_table_t *other_table,
     int32_t row,
     int32_t count,
-    const ecs_table_diff_t *diff,
-    ecs_flags32_t evt_flags)
+    const ecs_table_diff_t *diff)
 {
     const ecs_type_t *removed = &diff->removed;
     ecs_flags32_t diff_flags = diff->removed_flags;
@@ -7573,7 +7584,7 @@ static void flecs_actions_on_remove_intern(
             .offset = row,
             .count = count,
             .observable = world,
-            .flags = evt_flags
+            .flags = other_table ? 0 : EcsEventLifecycle
         });
     }
 
@@ -7595,27 +7606,6 @@ void flecs_actions_new(
 {
     flecs_actions_on_add_intern(world, table, NULL, row, count, diff, flags,
         sparse, emplace_id);
-}
-
-void flecs_actions_delete_tree(
-    ecs_world_t *world,
-    ecs_table_t *table,
-    const ecs_record_t *record,
-    const ecs_table_diff_t *diff)
-{
-    int32_t row = ECS_RECORD_TO_ROW(record->row);
-    if (!diff->removed.count) {
-        return;
-    }
-
-    if (record->row & EcsEntityIsTraversable) {
-        flecs_emit_propagate_invalidate(world, table, row, 1);
-    }
-
-    if (diff->removed_flags) {
-        flecs_actions_on_remove_intern(
-            world, table, NULL, row, 1, diff, EcsEventLifecycle);
-    }
 }
 
 void flecs_actions_move_add(
@@ -7655,8 +7645,7 @@ void flecs_actions_move_remove(
     ecs_table_t *other_table,
     int32_t row,
     int32_t count,
-    const ecs_table_diff_t *diff,
-    ecs_flags32_t evt_flags)
+    const ecs_table_diff_t *diff)
 {
     ecs_assert(diff != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(count != 0, ECS_INTERNAL_ERROR, NULL);
@@ -7712,8 +7701,8 @@ void flecs_actions_move_remove(
     }
 
     if (diff_flags) {
-        flecs_actions_on_remove_intern(
-            world, table, other_table, row, count, diff, evt_flags);
+        flecs_actions_on_remove(
+            world, table, other_table, row, count, diff);
     }
 
 error:
@@ -8406,7 +8395,7 @@ static void flecs_move_entity(
 #endif
 
     /* Invoke remove actions for removed components */
-    flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff, 0);
+    flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff);
 
     /* Remove actions can delete entities from the source table, which can
      * move the entity to a different row. */
@@ -8425,6 +8414,10 @@ static void flecs_move_entity(
         src_table, src_row, emplace_id);
     record->table = dst_table;
     record->row = ECS_ROW_TO_RECORD(dst_row, record->row & ECS_ROW_FLAGS_MASK);
+
+    int is_trav = (record->row & EcsEntityIsTraversable) != 0;
+    flecs_table_traversable_add(dst_table, is_trav);
+    flecs_table_traversable_add(src_table, -is_trav);
 
     flecs_table_delete(world, src_table, src_row, false);
 
@@ -8458,7 +8451,6 @@ void flecs_commit(
     ecs_assert(record != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_table_t *src_table = record->table;
-    int is_trav = (record->row & EcsEntityIsTraversable) != 0;
     ecs_assert(src_table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (src_table == dst_table) {
@@ -8470,7 +8462,7 @@ void flecs_commit(
 
         if (diff->removed_flags & EcsTableEdgeDontFragment) {
             flecs_actions_move_remove(world, src_table, src_table,
-                ECS_RECORD_TO_ROW(record->row), 1, diff, 0);
+                ECS_RECORD_TO_ROW(record->row), 1, diff);
         }
 
         flecs_journal_end();
@@ -8480,12 +8472,9 @@ void flecs_commit(
     ecs_os_perf_trace_push("flecs.commit");
 
     ecs_assert(dst_table != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_table_traversable_add(dst_table, is_trav);
 
     flecs_move_entity(world, entity, record, dst_table, diff,
         emplace_id, evt_flags);
-
-    flecs_table_traversable_add(src_table, -is_trav);
 
     ecs_os_perf_trace_pop("flecs.commit");
 
@@ -8881,6 +8870,15 @@ void flecs_record_add_flag(
     record->row |= flag;
 }
 
+void flecs_record_remove_traversable(
+    ecs_record_t *record)
+{
+    if (record->row & EcsEntityIsTraversable) {
+        record->row &= ~EcsEntityIsTraversable;
+        flecs_table_traversable_add(record->table, -1);
+    }
+}
+
 void flecs_add_flag(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -8977,6 +8975,9 @@ ecs_entity_t ecs_new_w_table(
     ecs_flags32_t flags = table->flags & EcsTableAddEdgeFlags;
     if (table->flags & EcsTableHasIsA) {
         flags |= EcsTableHasOnAdd;
+    }
+    if (table->flags & EcsTableHasChildOf) {
+        flags |= EcsTableEdgeReparent;
     }
 
     ecs_table_diff_t table_diff = {
@@ -9109,6 +9110,7 @@ ecs_entity_t ecs_entity_init(
         "ecs_entity_desc_t is uninitialized, initialize to {0} before using");
 
     bool deferred = ecs_is_stage(world);
+    ecs_world_t *stage_world = world;
     ecs_stage_t *stage = flecs_stage_from_world(&world);
     ecs_entity_t scope = stage->scope;
     ecs_entity_t result = desc->id;
@@ -9172,6 +9174,9 @@ ecs_entity_t ecs_entity_init(
             "the entity provided in ecs_entity_desc_t::parent is not valid");
     }
 
+    bool root = name && root_sep && !ecs_os_strncmp(
+        name, root_sep, ecs_os_strlen(root_sep));
+
     /* Find or create entity */
     if (!result) {
         if (name) {
@@ -9185,8 +9190,13 @@ ecs_entity_t ecs_entity_init(
             if (desc->use_low_id) {
                 result = ecs_new_low_id(world);
             } else if (scope && !name && !desc->symbol) {
-                return ecs_new_w_pair(deferred ? (ecs_world_t*)stage : world,
-                    EcsChildOf, scope);
+                return ecs_new_w_pair(stage_world, EcsChildOf, scope);
+            } else if (name && !desc->symbol && !root && name[0] != '#' &&
+                !strchr(name, sep[0]) && !strchr(name, '\\') &&
+                !ecs_id_is_wildcard(scope))
+            {
+                return flecs_add_path(stage_world, deferred &&
+                    !(world->flags & EcsWorldMultiThreaded), scope, 0, name);
             } else {
                 result = ecs_new(world);
             }
@@ -9203,39 +9213,18 @@ ecs_entity_t ecs_entity_init(
             /* If entity has name, verify that name matches. The name provided
              * to the function could either have been relative to the current
              * scope, or fully qualified. */
-            char *path;
-            ecs_size_t root_sep_len = root_sep ? ecs_os_strlen(root_sep) : 0;
-            if (root_sep && !ecs_os_strncmp(name, root_sep, root_sep_len)) {
-                /* Fully qualified name was provided, so make sure to
-                 * compare with fully qualified name */
-                path = ecs_get_path_w_sep(world, 0, result, sep, root_sep);
-            } else {
-                /* Relative name was provided, so make sure to compare with
-                 * relative name */
-                if (!sep || sep[0]) {
-                    path = ecs_get_path_w_sep(world, scope, result, sep, "");
-                } else {
-                    /* Safe, only freed when sep is valid */
-                    path = ECS_CONST_CAST(char*, ecs_get_name(world, result));
-                }
+            char *path = !root && !sep[0]
+                ? ecs_os_strdup(ecs_get_name(world, result))
+                : ecs_get_path_w_sep(world, root ? 0 : scope, result, sep,
+                    root ? root_sep : "");
+            if (path && ecs_os_strcmp(path, name)) {
+                ecs_err("existing entity '%s' is initialized with "
+                    "conflicting name '%s'", path, name);
+                ecs_os_free(path);
+                return 0;
             }
 
-            if (path) {
-                if (ecs_os_strcmp(path, name)) {
-                    /* Mismatching name */
-                    ecs_err("existing entity '%s' is initialized with "
-                        "conflicting name '%s'", path, name);
-                    if (!sep || sep[0]) {
-                        ecs_os_free(path);
-                    }
-
-                    return 0;
-                }
-
-                if (!sep || sep[0]) {
-                    ecs_os_free(path);
-                }
-            }
+            ecs_os_free(path);
         }
     }
 
@@ -9243,9 +9232,8 @@ ecs_entity_t ecs_entity_init(
         world, result, ecs_id(EcsIdentifier), EcsName),
             ECS_INTERNAL_ERROR, NULL);
 
-    if (flecs_entity_init_name(
-        deferred ? (ecs_world_t*)stage : world, result, name, desc,
-        scope, new_entity, name_assigned))
+    if (flecs_entity_init_name(stage_world, result, name, desc, scope,
+        new_entity, name_assigned))
     {
         return 0;
     }
@@ -9596,15 +9584,12 @@ void ecs_delete(
             }
 
             flecs_actions_move_remove(world, table, NULL,
-                ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
+                ECS_RECORD_TO_ROW(r->row), 1, &diff);
             if (r->row & EcsEntityHasDontFragment) {
                 flecs_entity_remove_non_fragmenting(world, entity, r);
             }
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
-
-            if (row_flags & EcsEntityIsTraversable) {
-                flecs_table_traversable_add(table, -1);
-            }
+            flecs_record_remove_traversable(r);
         }
         
         /* Entity is still in use by a query */
@@ -9709,22 +9694,22 @@ ecs_entity_t ecs_clone(
     }
 
     ecs_flags32_t flags = dst_table->flags;
+    ecs_table_diff_t diff = {
+        .added = dst_table->type,
+        .added_flags = (flags & EcsTableAddEdgeFlags) |
+            ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
+    };
+
     if (!dst) {
         bool direct = dst_table->type.count && !(flags & (EcsTableHasOnAdd|
             EcsTableHasSparse|EcsTableIsComplex|EcsTableHasIsA|
             EcsTableHasChildOf|EcsTableIsDisabled));
         dst = direct
-            ? ecs_new_w_table(world, dst_table) : ecs_new(world);
+            ? flecs_new_entity(world, dst_table, &diff) : ecs_new(world);
     }
 
     ecs_record_t *dst_r = flecs_entities_get(world, dst);
     if (dst_table != dst_r->table) {
-        ecs_table_diff_t diff = {
-            .added = dst_table->type,
-            .added_flags = (flags & EcsTableAddEdgeFlags) |
-                ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
-        };
-
         flecs_move_entity(world, dst, dst_r, dst_table, &diff, 0, 0);
     }
 
@@ -12049,7 +12034,7 @@ const char* ecs_set_name_prefix(
     return old_prefix;
 }
 
-static void flecs_add_path(
+ecs_entity_t flecs_add_path(
     ecs_world_t *world,
     bool defer_suspend,
     ecs_entity_t parent,
@@ -12057,28 +12042,46 @@ static void flecs_add_path(
     const char *name)
 {
     ecs_suspend_readonly_state_t srs;
-    ecs_world_t *real_world = NULL;
-    if (defer_suspend) {
-        real_world = flecs_suspend_readonly(world, &srs);
-        ecs_assert(real_world != NULL, ECS_INTERNAL_ERROR, NULL);
-    }
-
     ecs_world_t *stage_world = world;
     if (defer_suspend) {
-        world = real_world;
+        world = flecs_suspend_readonly(world, &srs);
+        ecs_assert(world != NULL, ECS_INTERNAL_ERROR, NULL);
     }
 
-    if (parent) {
-        ecs_add_pair(world, entity, EcsChildOf, parent);
+    ecs_id_t ids[] = {
+        ecs_pair_t(EcsIdentifier, EcsName), ecs_childof(parent)
+    };
+    int32_t i, count = parent ? 2 : 1;
+    ecs_table_t *root = &world->store.root, *table = root;
+    bool combine = name && !ecs_is_stage(world) &&
+        !(world->flags & EcsWorldReadonly) &&
+        (!parent || flecs_entities_is_alive(world, parent)) &&
+        (entity ? ecs_get_table(world, entity) == root
+                : !flecs_lifecycle_observers_exist(world, EcsOnAdd));
+    for (i = 0; combine && i < count; i ++) {
+        table = ecs_table_add_id(world, table, ids[i]);
+    }
+
+    if (!combine || (table->flags & EcsTableHasOnAdd)) {
+        entity = entity ? entity : ecs_new(world);
+        if (parent) {
+            ecs_add_pair(world, entity, EcsChildOf, parent);
+        }
+    } else if (entity) {
+        flecs_add_ids(world, entity, ids, count);
+    } else {
+        entity = ecs_new_w_table(world, table);
     }
 
     ecs_set_name(world, entity, name);
 
     if (defer_suspend) {
         ecs_stage_t *stage = flecs_stage_from_world(&stage_world);
-        flecs_resume_readonly(real_world, &srs);
+        flecs_resume_readonly(world, &srs);
         flecs_defer_path(stage, parent, entity, name);
     }
+
+    return entity;
 }
 
 ecs_entity_t ecs_add_path_w_sep(
@@ -12090,10 +12093,7 @@ ecs_entity_t ecs_add_path_w_sep(
     const char *prefix)
 {
     ecs_check(world != NULL, ECS_INVALID_PARAMETER, NULL);
-    const ecs_world_t *real_world = world;
-    if (flecs_poly_is(world, ecs_stage_t)) {
-        real_world = ecs_get_world(world);
-    }
+    const ecs_world_t *real_world = ecs_get_world(world);
 
     if (!sep) {
         sep = ".";
@@ -12157,27 +12157,15 @@ ecs_entity_t ecs_add_path_w_sep(
             ecs_entity_t e = ecs_lookup_child(world, cur, elem);
             if (!e) {
                 /* If this is the last entity in the path, use the provided id */
-                bool last_elem = false;
                 if (!flecs_path_elem(ptr, sep, NULL, NULL)) {
                     e = entity;
-                    last_elem = true;
                 }
 
-                if (!e) {
-                    if (last_elem) {
-                        ecs_entity_t prev = ecs_set_scope(world, 0);
-                        e = ecs_entity(world, {0});
-                        ecs_set_scope(world, prev);
-                    } else {
-                        e = ecs_new(world);
-                    }
-                }
-
-                if (!cur && last_elem && root_path) {
+                if (e && !cur && root_path) {
                     ecs_remove_pair(world, e, EcsChildOf, EcsWildcard);
                 }
 
-                flecs_add_path(world, suspend_defer, cur, e, elem);
+                e = flecs_add_path(world, suspend_defer, cur, e, elem);
             }
 
             cur_parent = cur;
@@ -12194,8 +12182,7 @@ ecs_entity_t ecs_add_path_w_sep(
             ecs_os_free(elem);
         }
     } else {
-        flecs_add_path(world, suspend_defer, parent, entity, path);
-        cur = entity;
+        cur = flecs_add_path(world, suspend_defer, parent, entity, path);
     }
 
     return cur;
@@ -17500,11 +17487,16 @@ static void flecs_simple_delete(
         .removed_flags = table->flags & EcsTableRemoveEdgeFlags
     };
 
-    flecs_actions_delete_tree(world, table, r, &diff);
+    if (diff.removed_flags) {
+        flecs_actions_on_remove(
+            world, table, NULL, ECS_RECORD_TO_ROW(r->row), 1, &diff);
+    }
+
     if (r->row & EcsEntityHasDontFragment) {
         flecs_entity_remove_non_fragmenting(world, entity, r);
     }
     flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
+    flecs_record_remove_traversable(r);
 
     /* Entity is still in use by a query */
     ecs_assert((world->flags & EcsWorldQuit) || 
@@ -17866,7 +17858,7 @@ static void flecs_remove_from_table(
                 .removed_flags = removed_flags
             };
 
-            flecs_actions_move_remove(world, table, dst_table, 0, table_count, &diff, 0);
+            flecs_actions_move_remove(world, table, dst_table, 0, table_count, &diff);
             ecs_log_pop_3();
         }
 
@@ -40299,6 +40291,11 @@ static void flecs_component_free(
                     next = cur->pair->second.next;
                     flecs_component_release(world, cur);
                 }
+
+                if (!(world->flags & EcsWorldFini)) {
+                    flecs_record_remove_traversable(
+                        flecs_entities_get_any(world, tgt));
+                }
             } else {
                 /* Iterate (Relationship, *) list */
                 ecs_assert(ECS_PAIR_SECOND(id) == EcsWildcard, 
@@ -43391,8 +43388,7 @@ static void flecs_table_notify_on_remove(
         ecs_table_diff_t diff = ECS_TABLE_DIFF_INIT;
         diff.removed = table->type;
         diff.removed_flags = table->flags & EcsTableRemoveEdgeFlags;
-        flecs_actions_move_remove(world, table, NULL, 0, count, &diff,
-            EcsEventLifecycle);
+        flecs_actions_move_remove(world, table, NULL, 0, count, &diff);
     }
 }
 
@@ -43831,6 +43827,7 @@ static void flecs_table_mark_table_dirty(
 {
     if (table->dirty_state) {
         table->dirty_state[index] ++;
+        world->dirty_count ++;
     }
 
     if (!index) {
@@ -43882,7 +43879,7 @@ int32_t* flecs_table_get_dirty_state(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
     if (!table->dirty_state) {
         int32_t column_count = table->column_count;
-        world->has_dirty_state = true;
+        world->dirty_count ++;
         table->dirty_state = flecs_alloc_n(&world->allocator,
              int32_t, column_count + 1);
         ecs_assert(table->dirty_state != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -49965,6 +49962,7 @@ typedef struct ecs_expr_initializer_element_t {
 typedef struct ecs_expr_initializer_t {
     ecs_expr_node_t node;
     ecs_vec_t elements;
+    const ecs_type_info_t *elem_ti;
     bool is_collection;
     bool is_dynamic;
     bool is_partial;
@@ -50194,6 +50192,15 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_expr_node_t *expr,
     ecs_entity_t type,
     flecs_expr_cast_t fn);
+
+#define flecs_expr_ast_from(script, node, T, kind)\
+    (T*)flecs_expr_ast_from_(script, node, ECS_SIZEOF(T), kind)
+
+void* flecs_expr_ast_from_(
+    ecs_script_t *script,
+    const ecs_expr_node_t *node,
+    ecs_size_t size,
+    ecs_expr_node_kind_t kind);
 
 ecs_expr_value_node_t* flecs_expr_value_from(
     ecs_script_t *script,
@@ -50658,6 +50665,12 @@ int flecs_expr_initializer_check(
 
     return 0;
 }
+
+void* flecs_expr_vector_elems(
+    ecs_vec_t *vec,
+    const ecs_type_info_t *ti,
+    int32_t count,
+    int32_t size);
 
 int flecs_expr_swizzle_set(
     ecs_meta_cursor_t *cur,
@@ -52272,15 +52285,8 @@ typedef enum ecs_script_ir_op_kind_t {
     EcsIrInitConst,
     EcsIrInitAssign,
     EcsIrInitSwizzle,
-    EcsIrDynBegin,
-    EcsIrDynPush,
-    EcsIrDynPop,
-    EcsIrDynNext,
-    EcsIrDynMember,
-    EcsIrDynKey,
-    EcsIrDynSet,
-    EcsIrDynSwizzle,
-    EcsIrDynEnd,
+    EcsIrVectorElems,
+    EcsIrVectorEnd,
     EcsIrStrBegin,
     EcsIrStrFrag,
     EcsIrStrValue,
@@ -52449,7 +52455,6 @@ typedef struct ecs_script_ir_frame_t {
             int32_t owned_count;
             int32_t heap_count;
             int32_t strbuf_count;
-            int32_t cursor_count;
         } expr;
         struct {
             int32_t reg_base;
@@ -52485,7 +52490,6 @@ typedef struct ecs_script_ir_vm_t {
         ECS_SCRIPT_IR_FRAME_CHUNK_SIZE - 1) / ECS_SCRIPT_IR_FRAME_CHUNK_SIZE];
     int32_t frame_count;
     ecs_vec_t strbufs;
-    ecs_vec_t cursors;
     ecs_vec_t pending_marks;
     ecs_entity_t last_entity;
     ecs_value_t *result;
@@ -64965,13 +64969,11 @@ static bool flecs_pipeline_build(
     ecs_world_t *world,
     ecs_pipeline_state_t *pq)
 {
+    flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
     if (pq->match_count == ecs_query_match_count(pq->query)) {
-        flecs_query_cache_sort_tables(world, flecs_query_impl(pq->query));
-        if (pq->match_count == ecs_query_match_count(pq->query)) {
-            /* No need to rebuild the pipeline */
-            pq->query->eval_count ++;
-            return false;
-        }
+        /* No need to rebuild the pipeline */
+        pq->query->eval_count ++;
+        return false;
     }
 
     ecs_iter_t it = ecs_query_iter(world, pq->query);
@@ -82350,30 +82352,19 @@ static bool flecs_query_check_match_monitor_term(
         return true;
     }
 
-    int32_t *monitor = match->_monitor;
-    int32_t state = monitor[field];
+    int32_t state = match->_monitor[field];
     if (state == -1) {
         return false;
     }
 
-    ecs_table_t *table = match->base.table;
-    if (table) {
-        int32_t *dirty_state = flecs_table_get_dirty_state(
-            cache->query->stage, table);
-        ecs_assert(dirty_state != NULL, ECS_INTERNAL_ERROR, NULL);
-        if (!field) {
-            return monitor[0] != dirty_state[0];
-        }
-    } else if (!field) {
-        return false;
+    flecs_table_column_t cur = { match->base.table, -1 };
+    if (field) {
+        flecs_query_get_column_for_field(
+            &impl->pub, match, field - 1, &cur);
+        ecs_assert(cur.column != -1, ECS_INTERNAL_ERROR, NULL);
     }
 
-    flecs_table_column_t cur;
-    flecs_query_get_column_for_field(
-        &impl->pub, match, field - 1, &cur);
-    ecs_assert(cur.column != -1, ECS_INTERNAL_ERROR, NULL);
-
-    return monitor[field] != flecs_table_get_dirty_state(
+    return state != flecs_table_get_dirty_state(
         cache->query->stage, cur.table)[cur.column + 1];
 }
 
@@ -82539,16 +82530,10 @@ static bool flecs_query_check_table_monitor_match(
     int32_t field)
 {
     if (field == -1) {
-        if (flecs_query_check_match_monitor(impl, qm, NULL)) {
-            return true;
-        }
-    } else {
-        if (flecs_query_check_match_monitor_term(impl, qm, field)) {
-            return true;
-        } 
+        return flecs_query_check_match_monitor(impl, qm, NULL);
     }
 
-    return false;
+    return flecs_query_check_match_monitor_term(impl, qm, field);
 }
 
 /* Compare cache monitor with table dirty state to detect changes */
@@ -82581,7 +82566,7 @@ void flecs_query_mark_fields_dirty(
 {
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 
@@ -82651,7 +82636,7 @@ void flecs_query_mark_fixed_fields_dirty(
     /* This function marks fields dirty for terms with fixed sources. */
     ecs_query_t *q = &impl->pub;
     ecs_world_t *world = q->world;
-    if (!world->has_dirty_state) {
+    if (!world->dirty_count) {
         return;
     }
 
@@ -83715,13 +83700,16 @@ void flecs_query_cache_sort_tables(
 {
     ecs_query_cache_t *cache = impl->cache;
     ecs_order_by_action_t compare = cache->order_by_callback;
-    if (!compare) {
+    ecs_entity_t order_by = cache->order_by;
+    if (!compare || (!order_by && cache->sorted_version ==
+        world->dirty_count + flecs_ito(uint64_t, cache->match_count)))
+    {
         return;
     }
 
     ecs_sort_table_action_t sort = cache->order_by_table_callback;
-    ecs_entity_t order_by = cache->order_by;
-    int32_t order_by_term = cache->order_by_term;
+    int32_t field = order_by
+        ? cache->query->terms[cache->order_by_term].field_index : -1;
     ecs_component_record_t *cr = flecs_components_get(world, order_by);
 
     /* Iterate over non-empty tables. Don't bother with empty tables as they
@@ -83736,10 +83724,19 @@ void flecs_query_cache_sort_tables(
             ecs_query_cache_match_t *qm = 
                 ecs_vec_get_t(&cur->tables, ecs_query_cache_match_t, i);
             ecs_table_t *table = qm->base.table;
+            const int32_t *monitor = qm->_monitor;
+            const int32_t *state = table->dirty_state;
+            int32_t column = order_by ? qm->base.columns[field] : -1;
             bool dirty = false;
 
+            if (monitor && state && !qm->wildcard_matches &&
+                (monitor[0] == state[0]) && (!order_by || (column != -1 &&
+                    (monitor[field + 1] == state[column + 1]))))
+            {
+                continue;
+            }
+
             if (flecs_query_check_table_monitor(impl, qm, 0)) {
-                tables_sorted = true;
                 dirty = true;
 
                 if (!ecs_table_count(table)) {
@@ -83758,41 +83755,32 @@ void flecs_query_cache_sort_tables(
                 }
             }
 
-            int32_t column = -1;
-            if (order_by) {
-                int32_t order_by_field =
-                    cache->query->terms[order_by_term].field_index;
-                if (flecs_query_check_table_monitor(
-                    impl, qm, order_by_field + 1))
-                {
-                    dirty = true;
-                }
-
-                if (dirty) {
-                    column = -1;
-
-                    const ecs_table_record_t *tr = flecs_component_get_table(
-                        cr, table);
-                    if (tr) {
-                        column = tr->column;
-                    }
-
-                    if (column == -1) {
-                        /* Component is shared, no sorting is needed */
-                        dirty = false;
-                        tables_sorted = true;
-                    }
-                }
+            if (order_by && flecs_query_check_table_monitor(
+                impl, qm, field + 1))
+            {
+                dirty = true;
             }
 
             if (!dirty) {
                 continue;
             }
 
+            tables_sorted = true;
+
+            if (order_by) {
+                const ecs_table_record_t *tr = flecs_component_get_table(
+                    cr, table);
+                if (!tr || tr->column == -1) {
+                    /* Component is shared, no sorting is needed */
+                    continue;
+                }
+
+                column = tr->column;
+            }
+
             /* Something has changed, sort the table. Prefers using 
             * flecs_query_cache_sort_table when available */
             flecs_query_cache_sort_table(world, table, column, compare, sort);
-            tables_sorted = true;
         }
     }
 
@@ -83800,6 +83788,9 @@ void flecs_query_cache_sort_tables(
         flecs_query_cache_build_sorted_tables(cache);
         cache->match_count ++; /* Increase version if tables changed */
     }
+
+    cache->sorted_version =
+        world->dirty_count + flecs_ito(uint64_t, cache->match_count);
 }
 
 #endif
@@ -108383,20 +108374,42 @@ static void* flecs_expr_ast_new_(
     return result;
 }
 
+void* flecs_expr_ast_from_(
+    ecs_script_t *script,
+    const ecs_expr_node_t *node,
+    ecs_size_t size,
+    ecs_expr_node_kind_t kind)
+{
+    ecs_expr_node_t *result = flecs_calloc_w_dbg_info(
+        flecs_script_impl(script)->allocator, size, "ecs_expr_node_t");
+    result->kind = kind;
+    result->alloc_size = size;
+    if (node) {
+        result->pos = node->pos;
+        result->end = node->end;
+    }
+
+    return result;
+}
+
 ecs_expr_value_node_t* flecs_expr_value_from(
     ecs_script_t *script,
     ecs_expr_node_t *node,
     ecs_entity_t type)
 {
-    ecs_expr_value_node_t *result = flecs_calloc_t(
-        ((ecs_script_impl_t*)script)->allocator, ecs_expr_value_node_t);
-    result->ptr = &result->storage.u64;
-    result->node.kind = EcsExprValue;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_value_node_t);
-    result->node.pos = node ? node->pos : NULL;
-    result->node.end = node ? node->end : NULL;
+    ecs_expr_value_node_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_value_node_t, EcsExprValue);
+    const ecs_type_info_t *ti = ecs_get_type_info(script->world, type);
     result->node.type = type;
-    result->node.type_info = ecs_get_type_info(script->world, type);
+    result->node.type_info = ti;
+    if (ti->size > ECS_SIZEOF(result->storage) || ti->hooks.dtor) {
+        result->ptr = ecs_ptr_new_w_type_info(script->world, ti);
+        flecs_type_info_claim(ti);
+    } else {
+        result->ptr = &result->storage;
+        flecs_type_info_ctor(result->ptr, 1, ti);
+    }
+
     return result;
 }
 
@@ -108405,14 +108418,10 @@ ecs_expr_variable_t* flecs_expr_variable_from(
     ecs_expr_node_t *node,
     const char *name)
 {
-    ecs_expr_variable_t *result = flecs_calloc_t(
-        ((ecs_script_impl_t*)script)->allocator, ecs_expr_variable_t);
+    ecs_expr_variable_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_variable_t, EcsExprVariable);
     result->name = name;
     result->sp = -1;
-    result->node.kind = EcsExprVariable;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_variable_t);
-    result->node.pos = node ? node->pos : NULL;
-    result->node.end = node ? node->end : NULL;
     return result;
 }
 
@@ -108421,12 +108430,8 @@ ecs_expr_member_t* flecs_expr_member_from(
     ecs_expr_node_t *node,
     const char *name)
 {
-    ecs_expr_member_t *result = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_member_t);
-    result->node.kind = EcsExprMember;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_member_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_member_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_member_t, EcsExprMember);
     result->left = node;
     result->member_name =name;
     return result;
@@ -108438,14 +108443,21 @@ ecs_expr_swizzle_t* flecs_expr_swizzle_from(
     ecs_expr_node_t *left,
     const char *name)
 {
-    ecs_expr_swizzle_t *result = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_swizzle_t);
-    result->node.kind = EcsExprSwizzle;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_swizzle_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_swizzle_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_swizzle_t, EcsExprSwizzle);
     result->left = left;
     result->name = name;
+    return result;
+}
+
+static ecs_expr_value_node_t* flecs_expr_value_new(
+    ecs_parser_t *parser,
+    ecs_entity_t type)
+{
+    ecs_expr_value_node_t *result = flecs_expr_ast_new(
+        parser, ecs_expr_value_node_t, EcsExprValue);
+    result->ptr = &result->storage;
+    result->node.type = type;
     return result;
 }
 
@@ -108453,11 +108465,9 @@ ecs_expr_value_node_t* flecs_expr_bool(
     ecs_parser_t *parser,
     bool value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_bool_t));
     result->storage.bool_ = value;
-    result->ptr = &result->storage.bool_;
-    result->node.type = ecs_id(ecs_bool_t);
     return result;
 }
 
@@ -108465,8 +108475,8 @@ ecs_expr_value_node_t* flecs_expr_char(
     ecs_parser_t *parser,
     const char *value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_char_t));
     char ch[4] = {0};
     int32_t len;
     const char *ptr = flecs_chrparse(value, ch, &len);
@@ -108476,9 +108486,6 @@ ecs_expr_value_node_t* flecs_expr_char(
     }
 
     result->storage.char_ = ch[0];
-
-    result->ptr = &result->storage.char_;
-    result->node.type = ecs_id(ecs_char_t);
     return result;
 }
 
@@ -108486,11 +108493,9 @@ ecs_expr_value_node_t* flecs_expr_int(
     ecs_parser_t *parser,
     int64_t value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_i64_t));
     result->storage.i64 = value;
-    result->ptr = &result->storage.i64;
-    result->node.type = ecs_id(ecs_i64_t);
     return result;
 }
 
@@ -108498,16 +108503,9 @@ ecs_expr_value_node_t* flecs_expr_uint(
     ecs_parser_t *parser,
     uint64_t value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, value > INT64_MAX ? ecs_id(ecs_u64_t) : ecs_id(ecs_i64_t));
     result->storage.u64 = value;
-    result->ptr = &result->storage.u64;
-    if (value > INT64_MAX) {
-        result->node.type = ecs_id(ecs_u64_t);
-    } else {
-        result->node.type = ecs_id(ecs_i64_t);
-    }
-
     return result;
 }
 
@@ -108515,11 +108513,9 @@ ecs_expr_value_node_t* flecs_expr_float(
     ecs_parser_t *parser,
     double value)
 {
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_f64_t));
     result->storage.f64 = value;
-    result->ptr = &result->storage.f64;
-    result->node.type = ecs_id(ecs_f64_t);
     return result;
 }
 
@@ -108528,11 +108524,9 @@ ecs_expr_value_node_t* flecs_expr_string(
     const char *value)
 {
     char *str = ECS_CONST_CAST(char*, value);
-    ecs_expr_value_node_t *result = flecs_expr_ast_new(
-        parser, ecs_expr_value_node_t, EcsExprValue);
+    ecs_expr_value_node_t *result = flecs_expr_value_new(
+        parser, ecs_id(ecs_string_t));
     result->storage.string = str;
-    result->ptr = &result->storage.string;
-    result->node.type = ecs_id(ecs_string_t);
 
     if (!flecs_string_escape(str)) {
         flecs_free_t(parser->script->allocator, ecs_expr_value_node_t, result);
@@ -108660,11 +108654,8 @@ ecs_expr_mutate_t* flecs_expr_mutate_from(
     ecs_expr_mutate_kind_t kind)
 {
     ecs_allocator_t *a = flecs_script_impl(script)->allocator;
-    ecs_expr_mutate_t *result = flecs_calloc_t(a, ecs_expr_mutate_t);
-    result->node.kind = EcsExprMutate;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_mutate_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_mutate_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_mutate_t, EcsExprMutate);
     result->kind = kind;
 
     ecs_script_assign_t *assign = flecs_calloc_t(a, ecs_script_assign_t);
@@ -108715,12 +108706,8 @@ ecs_expr_iterate_t* flecs_expr_iterate_from(
     ecs_expr_node_t *node,
     ecs_expr_iterate_kind_t kind)
 {
-    ecs_expr_iterate_t *result = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_iterate_t);
-    result->node.kind = EcsExprIterate;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_iterate_t);
-    result->node.pos = node->pos;
-    result->node.end = node->end;
+    ecs_expr_iterate_t *result = flecs_expr_ast_from(
+        script, node, ecs_expr_iterate_t, EcsExprIterate);
     result->kind = kind;
     result->sp = -1;
     result->acc_var = -1;
@@ -108941,6 +108928,13 @@ ecs_expr_cast_t* flecs_expr_cast(
     ecs_expr_node_t *expr,
     ecs_entity_t type)
 {
+    if (flecs_expr_is_type_number(expr->type) &&
+        flecs_expr_is_type_number(type))
+    {
+        return flecs_expr_cast_fn(script, expr, type,
+            flecs_expr_cast_handler(expr->type, type));
+    }
+
     if (!flecs_expr_explicit_cast_allowed(script->world, expr->type, type)) {
         ecs_entity_t constraint = flecs_value_type_constraint(
             script->world, type);
@@ -108958,23 +108952,8 @@ ecs_expr_cast_t* flecs_expr_cast(
         return NULL;
     }
 
-    ecs_allocator_t *a = ((ecs_script_impl_t*)script)->allocator;
-    ecs_expr_cast_t *result = flecs_calloc_t(a, ecs_expr_cast_t);
+    ecs_expr_cast_t *result = flecs_expr_cast_fn(script, expr, type, NULL);
     result->node.kind = EcsExprCast;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_cast_t);
-    if (flecs_expr_is_type_number(expr->type) && 
-        flecs_expr_is_type_number(type)) 
-    {
-        result->node.kind = EcsExprCastNumber;
-        result->cast = flecs_expr_cast_handler(expr->type, type);
-    }
-
-    result->node.pos = expr->pos;
-    result->node.end = expr->end;
-    result->node.type = type;
-    result->node.type_info = ecs_get_type_info(script->world, type);
-    ecs_assert(result->node.type_info != NULL, ECS_INTERNAL_ERROR, NULL);
-    result->expr = expr;
     return result;
 }
 
@@ -108984,14 +108963,11 @@ ecs_expr_cast_t* flecs_expr_cast_fn(
     ecs_entity_t type,
     flecs_expr_cast_t fn)
 {
-    ecs_allocator_t *a = ((ecs_script_impl_t*)script)->allocator;
-    ecs_expr_cast_t *result = flecs_calloc_t(a, ecs_expr_cast_t);
-    result->node.kind = EcsExprCastNumber;
-    result->node.alloc_size = ECS_SIZEOF(ecs_expr_cast_t);
-    result->node.pos = expr->pos;
-    result->node.end = expr->end;
+    ecs_expr_cast_t *result = flecs_expr_ast_from(
+        script, expr, ecs_expr_cast_t, EcsExprCastNumber);
     result->node.type = type;
     result->node.type_info = ecs_get_type_info(script->world, type);
+    ecs_assert(result->node.type_info != NULL, ECS_INTERNAL_ERROR, NULL);
     result->expr = expr;
     result->cast = fn;
     return result;
@@ -111781,6 +111757,21 @@ ecs_entity_t flecs_expr_script_new(
     return e;
 }
 
+void* flecs_expr_vector_elems(
+    ecs_vec_t *vec,
+    const ecs_type_info_t *ti,
+    int32_t count,
+    int32_t size)
+{
+    if (!vec->count) {
+        ecs_vec_fini(NULL, vec, ti->size);
+        ecs_vec_init(NULL, vec, ti->size, size);
+    }
+
+    ecs_vec_set_min_count_w_type_info(NULL, vec, ti->size, count, ti);
+    return ecs_vec_first(vec);
+}
+
 int flecs_expr_swizzle_set(
     ecs_meta_cursor_t *cur,
     const ecs_expr_swizzle_t *swizzle,
@@ -112135,7 +112126,6 @@ static int flecs_expr_initializer_eval(
     ecs_script_eval_ctx_t *ctx,
     ecs_expr_initializer_t *node,
     void *value,
-    ecs_meta_cursor_t *cur,
     ecs_size_t value_size);
 
 static void flecs_expr_value_move(
@@ -112157,10 +112147,14 @@ static int flecs_expr_initializer_eval_static(
     void *value,
     ecs_size_t value_size)
 {
-    flecs_expr_stack_push(ctx->stack);
-
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
     int32_t i, count = ecs_vec_count(&node->elements);
+    const ecs_type_info_t *elem_ti = node->elem_ti;
+    ecs_vec_t *vec = elem_ti ? value : NULL;
+    if (vec) {
+        value_size = elem_ti->size * count;
+    }
+
     for (i = 0; i < count; i ++) {
         ecs_expr_initializer_element_t *elem = &elems[i];
         ecs_assert(elem->value != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -112171,6 +112165,10 @@ static int flecs_expr_initializer_eval_static(
         }
 
         if (elem->value->kind == EcsExprInitializer) {
+            if (vec) {
+                value = flecs_expr_vector_elems(vec, elem_ti, i + 1, count);
+            }
+
             ecs_expr_initializer_t *inner =
                 (ecs_expr_initializer_t*)elem->value;
             void *inner_value = value;
@@ -112181,9 +112179,9 @@ static int flecs_expr_initializer_eval_static(
             }
 
             if (flecs_expr_initializer_eval(ctx,
-                inner, inner_value, NULL, inner_size))
+                inner, inner_value, inner_size))
             {
-                goto error;
+                return -1;
             }
 
             continue;
@@ -112191,10 +112189,11 @@ static int flecs_expr_initializer_eval_static(
 
         ecs_expr_swizzle_t *swizzle = flecs_expr_expand_swizzle_get(elem->value);
         if (swizzle) {
+            ecs_assert(vec == NULL, ECS_INTERNAL_ERROR, NULL);
             ecs_expr_value_t *left = flecs_expr_eval_result(
                 ctx, swizzle->left, &(ecs_expr_value_t){0});
             if (!left) {
-                goto error;
+                return -1;
             }
 
             ecs_size_t size = swizzle->elem_ti->size;
@@ -112205,7 +112204,7 @@ static int flecs_expr_initializer_eval_static(
                     swizzle->node.type, offset, size,
                     flecs_uto(uintptr_t, value_size)))
                 {
-                    goto error;
+                    return -1;
                 }
 
                 flecs_type_info_copy(ECS_OFFSET(value, offset),
@@ -112219,7 +112218,7 @@ static int flecs_expr_initializer_eval_static(
         ecs_expr_value_t *expr = flecs_expr_eval_result(
             ctx, elem->value, &(ecs_expr_value_t){0});
         if (!expr) {
-            goto error;
+            return -1;
         }
 
         /* Type is guaranteed to be correct, since type visitor will insert
@@ -112229,39 +112228,37 @@ static int flecs_expr_initializer_eval_static(
             elem->offset, elem->value->type_info->size,
             flecs_uto(uintptr_t, value_size)))
         {
-            goto error;
+            return -1;
         }
 
+        if (vec) {
+            value = flecs_expr_vector_elems(vec, elem_ti, i + 1, count);
+        }
+
+        void *dst = ECS_OFFSET(value, elem->offset);
         if (expr->owned) {
-            flecs_expr_value_move(ECS_OFFSET(value, elem->offset),
-                expr->value.ptr, elem->value->type_info);
-        } else {
-            if (ecs_ptr_copy(ctx->world, type, 
-                ECS_OFFSET(value, elem->offset), expr->value.ptr))
-            {
-                goto error;
-            }
+            flecs_expr_value_move(
+                dst, expr->value.ptr, elem->value->type_info);
+        } else if (dst != expr->value.ptr) {
+            flecs_type_info_copy(
+                dst, expr->value.ptr, 1, elem->value->type_info);
         }
     }
 
-    flecs_expr_stack_pop(ctx->stack);
+    if (vec) {
+        ecs_vec_set_count_w_type_info(
+            NULL, vec, elem_ti->size, count, elem_ti);
+    }
+
     return 0;
-error:
-    flecs_expr_stack_pop(ctx->stack);
-    return -1;
 }
 
 static int flecs_expr_initializer_eval_dynamic(
     ecs_script_eval_ctx_t *ctx,
     ecs_expr_initializer_t *node,
     void *value,
-    ecs_meta_cursor_t *cur,
-    ecs_size_t value_size)
+    ecs_meta_cursor_t *cur)
 {
-    (void)value_size;
-
-    flecs_expr_stack_push(ctx->stack);
-
     ecs_meta_cursor_t local_cur;
     if (!cur) {
         local_cur = ecs_meta_cursor(
@@ -112270,7 +112267,7 @@ static int flecs_expr_initializer_eval_dynamic(
     }
     
     if (ecs_meta_push(cur)) {
-        goto error;
+        return -1;
     }
 
     int32_t i, count = ecs_vec_count(&node->elements);
@@ -112283,7 +112280,7 @@ static int flecs_expr_initializer_eval_dynamic(
             flecs_expr_stack_pop(ctx->stack);
             flecs_expr_stack_push(ctx->stack);
             if (ecs_meta_next(cur)) {
-                goto error;
+                return -1;
             }
         }
 
@@ -112291,23 +112288,23 @@ static int flecs_expr_initializer_eval_dynamic(
             ecs_expr_value_t *key = flecs_expr_eval_result(
                 ctx, elem->key, &(ecs_expr_value_t){0});
             if (!key) {
-                goto error;
+                return -1;
             }
 
             if (ecs_meta_key(cur, &key->value)) {
-                goto error;
+                return -1;
             }
         } else if (elem->member) {
             if (ecs_meta_member(cur, elem->member)) {
-                goto error;
+                return -1;
             }
         }
 
         if (elem->value->kind == EcsExprInitializer) {
             if (flecs_expr_initializer_eval_dynamic(ctx,
-                (ecs_expr_initializer_t*)elem->value, value, cur, value_size))
+                (ecs_expr_initializer_t*)elem->value, value, cur))
             {
-                goto error;
+                return -1;
             }
 
             continue;
@@ -112318,11 +112315,11 @@ static int flecs_expr_initializer_eval_dynamic(
             ecs_expr_value_t *left = flecs_expr_eval_result(
                 ctx, swizzle->left, &(ecs_expr_value_t){0});
             if (!left) {
-                goto error;
+                return -1;
             }
 
             if (flecs_expr_swizzle_set(cur, swizzle, left->value.ptr)) {
-                goto error;
+                return -1;
             }
 
             continue;
@@ -112331,40 +112328,29 @@ static int flecs_expr_initializer_eval_dynamic(
         ecs_expr_value_t *expr = flecs_expr_eval_result(
             ctx, elem->value, &(ecs_expr_value_t){0});
         if (!expr) {
-            goto error;
+            return -1;
         }
 
-        ecs_value_t v_elem_value = {
-            .ptr = expr->value.ptr,
-            .type = expr->value.type
-        };
-
-        if (ecs_meta_set_value(cur, &v_elem_value)) {
-            goto error;
+        if (ecs_meta_set_value(cur, &expr->value)) {
+            return -1;
         }
     }
 
     if (ecs_meta_pop(cur)) {
-        goto error;
+        return -1;
     }
 
-    flecs_expr_stack_pop(ctx->stack);
     return 0;
-error:
-    flecs_expr_stack_pop(ctx->stack);
-    return -1;
 }
 
 static int flecs_expr_initializer_eval(
     ecs_script_eval_ctx_t *ctx,
     ecs_expr_initializer_t *node,
     void *value,
-    ecs_meta_cursor_t *cur,
     ecs_size_t value_size)
 {
-    if (node->is_dynamic) {
-        return flecs_expr_initializer_eval_dynamic(
-            ctx, node, value, cur, value_size);
+    if (node->is_dynamic && !node->elem_ti) {
+        return flecs_expr_initializer_eval_dynamic(ctx, node, value, NULL);
     } else {
         return flecs_expr_initializer_eval_static(ctx, node, value, value_size);
     }
@@ -112381,7 +112367,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_initializer_visit_eval(
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
     return flecs_expr_initializer_eval(
-        ctx, node, out->value.ptr, NULL, ti->size);
+        ctx, node, out->value.ptr, ti->size);
 }
 
 static FLECS_SCRIPT_NOINLINE int flecs_expr_empty_initializer_visit_eval(
@@ -113687,6 +113673,7 @@ static int flecs_expr_has_visit_eval(
 }
 
 static const bool flecs_expr_eval_has_frame[] = {
+    [EcsExprInitializer] = true,
     [EcsExprUnary] = true,
     [EcsExprBinary] = true,
     [EcsExprFunction] = true,
@@ -113870,9 +113857,7 @@ static int flecs_expr_visit_eval_w_stack(
 
     if (direct) {
         val_tmp = (ecs_expr_value_t){
-            .value = *out,
-            .owned = false,
-            .type_info = ecs_get_type_info(script->world, out->type)
+            .value = *out
         };
 
         if (flecs_expr_visit_eval_priv(&ctx, node, val)) {
@@ -113991,9 +113976,7 @@ static void flecs_visit_fold_replace_copy(
     ecs_expr_node_t *node = *node_ptr;
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, node, node->type);
-    result->ptr = ecs_ptr_new(script->world, node->type);
     ecs_ptr_copy(script->world, node->type, result->ptr, ptr);
-    flecs_type_info_claim(result->node.type_info);
     flecs_visit_fold_replace(script, node_ptr, (ecs_expr_node_t*)result);
 }
 
@@ -114007,30 +113990,42 @@ static int flecs_expr_fold_eval(
         return 0;
     }
 
-    if (node->kind == EcsExprUnary) {
-        ecs_expr_unary_t *unary = (ecs_expr_unary_t*)node;
-        ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)unary->expr;
+    if (node->kind == EcsExprUnary || node->kind == EcsExprCastNumber) {
+        ecs_expr_node_t **expr = node->kind == EcsExprUnary
+            ? &((ecs_expr_unary_t*)node)->expr
+            : &((ecs_expr_cast_t*)node)->expr;
+        ecs_expr_value_node_t *result = (ecs_expr_value_node_t*)*expr;
         ecs_value_t value = { .type = result->node.type, .ptr = result->ptr };
-        if (flecs_value_unary(script, &value, &value, unary->operator)) {
-            return -1;
+        if (node->kind == EcsExprUnary) {
+            if (flecs_value_unary(script, &value, &value,
+                ((ecs_expr_unary_t*)node)->operator))
+            {
+                return -1;
+            }
+        } else {
+            ecs_meta_cursor_t cur = ecs_meta_cursor(
+                script->world, node->type, value.ptr);
+            if (value.type == ecs_id(ecs_i64_t)
+                ? ecs_meta_set_int(&cur, *(int64_t*)value.ptr)
+                : value.type == ecs_id(ecs_f64_t)
+                    ? ecs_meta_set_float(&cur, *(double*)value.ptr)
+                    : ecs_meta_set_value(&cur, &value))
+            {
+                flecs_expr_visit_error(script, node, "failed to assign value");
+                return -1;
+            }
         }
 
-        unary->expr = NULL;
+        *expr = NULL;
         result->node.pos = node->pos;
         result->node.end = node->end;
+        result->node.type = node->type;
+        result->node.type_info = node->type_info;
         flecs_visit_fold_replace(script, node_ptr, (ecs_expr_node_t*)result);
         return 0;
     }
 
     ecs_expr_value_node_t *result = flecs_expr_value_from(script, node, node->type);
-    const ecs_type_info_t *ti = result->node.type_info;
-    if (ti->size > ECS_SIZEOF(result->storage) || ti->hooks.dtor) {
-        result->ptr = ecs_ptr_new_w_type_info(script->world, ti);
-        flecs_type_info_claim(ti);
-    } else {
-        flecs_type_info_ctor(result->ptr, 1, ti);
-    }
-
     ecs_value_t value = { .type = node->type, .ptr = result->ptr };
     int ret;
     if (node->kind == EcsExprBinary) {
@@ -114041,16 +114036,6 @@ static int flecs_expr_fold_eval(
             &(ecs_value_t){ .type = left->node.type, .ptr = left->ptr },
             &(ecs_value_t){ .type = right->node.type, .ptr = right->ptr },
             result->ptr, binary->operator);
-    } else if (node->kind == EcsExprCastNumber) {
-        ecs_expr_value_node_t *src = (ecs_expr_value_node_t*)
-            ((ecs_expr_cast_t*)node)->expr;
-        ecs_meta_cursor_t cur = ecs_meta_cursor(
-            script->world, node->type, value.ptr);
-        ret = ecs_meta_set_value(&cur,
-            &(ecs_value_t){ .type = src->node.type, .ptr = src->ptr });
-        if (ret) {
-            flecs_expr_visit_error(script, node, "failed to assign value");
-        }
     } else {
         ret = flecs_expr_visit_eval(script, node, desc, &value);
     }
@@ -115604,6 +115589,23 @@ static ecs_entity_t flecs_expr_narrow_type(
     return ecs_id(ecs_u64_t);
 }
 
+static void flecs_expr_convert_literal(
+    ecs_script_t *script,
+    ecs_expr_node_t *node,
+    ecs_entity_t type)
+{
+    if (node->kind == EcsExprValue && flecs_expr_is_type_number(type) &&
+        flecs_expr_is_type_number(node->type) &&
+        flecs_expr_implicit_cast_allowed(
+            flecs_expr_narrow_type(type, node), type))
+    {
+        void *ptr = ((ecs_expr_value_node_t*)node)->ptr;
+        flecs_expr_cast_handler(node->type, type)(ptr, ptr);
+        node->type = type;
+        node->type_info = ecs_get_type_info(script->world, type);
+    }
+}
+
 static bool flecs_expr_oper_is_arithmetic(
     ecs_token_kind_t op)
 {
@@ -116286,6 +116288,17 @@ static bool flecs_expr_initializer_is_dynamic(
     return false;
 }
 
+static const ecs_type_info_t* flecs_expr_initializer_elem_ti(
+    ecs_world_t *world,
+    ecs_entity_t type)
+{
+    const EcsVector *vector = ecs_get(world, type, EcsVector);
+    const ecs_type_info_t *ti = vector
+        ? ecs_get_type_info(world, vector->type) : NULL;
+    return ti && !flecs_hooks_illegal(ti,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL) ? ti : NULL;
+}
+
 static int flecs_expr_empty_initializer_visit_type(
     ecs_script_t *script,
     ecs_expr_initializer_t *node,
@@ -116478,6 +116491,10 @@ static int flecs_expr_anonymous_collection_visit_type(
 
     node->node.type = vector_type;
     node->is_dynamic = true;
+    node->elem_ti = flecs_expr_initializer_elem_ti(script->world, vector_type);
+    for (i = 0; node->elem_ti && i < count; i ++) {
+        elems[i].offset = flecs_ito(uintptr_t, i * node->elem_ti->size);
+    }
 
     return 0;
 error:
@@ -116527,9 +116544,12 @@ static int flecs_expr_initializer_visit_type(
     ecs_assert(type != 0, ECS_INTERNAL_ERROR, NULL);
 
     /* Opaque types do not have deterministic offsets */
-    bool is_dynamic = node->is_dynamic ||
+    bool is_nested = node->is_dynamic && !node->elem_ti;
+    node->elem_ti = is_nested ? NULL
+        : flecs_expr_initializer_elem_ti(script->world, type);
+    node->is_dynamic = node->is_dynamic ||
         flecs_expr_initializer_is_dynamic(script->world, type);
-    node->is_dynamic = is_dynamic;
+    bool is_dynamic = node->is_dynamic && !node->elem_ti;
 
     if (ecs_meta_push(cur)) {
         goto error;
@@ -116655,7 +116675,7 @@ static int flecs_expr_initializer_visit_type(
             }
         }
 
-        bool swizzle_expand_allowed = !is_dynamic;
+        bool swizzle_expand_allowed = !node->is_dynamic;
 
         if (is_dynamic && elem->value->kind == EcsExprInitializer) {
             /* A push for a nested initializer may have to allocate elements in
@@ -116679,6 +116699,8 @@ static int flecs_expr_initializer_visit_type(
         {
             goto error;
         }
+
+        flecs_expr_convert_literal(script, elem->value, elem_type);
 
         if (flecs_type_is_value(script->world, elem_type) &&
             flecs_type_is_value(script->world, elem->value->type) &&
@@ -117091,13 +117113,12 @@ static int flecs_expr_constant_identifier_visit_type(
         script, (ecs_expr_node_t*)node, node->node.type);
 
     ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
-        script->world, node->node.type, &result->storage.u64);
+        script->world, node->node.type, result->ptr);
     if (ecs_meta_set_string(&expr_cur, node->value)) {
         flecs_expr_visit_free(script, (ecs_expr_node_t*)result);
         goto error;
     }
 
-    result->ptr = &result->storage.u64;
     node->expr = (ecs_expr_node_t*)result;
 
     return 0;
@@ -117243,13 +117264,9 @@ static int flecs_expr_parent_member_visit_type(
     parent->sp = template->parent_sp;
     parent->node.type = ecs_id(ecs_entity_t);
     parent->node.type_info = ecs_get_type_info(script->world, parent->node.type);
-    ecs_expr_element_t *ref = flecs_calloc_t(
-        flecs_script_impl(script)->allocator, ecs_expr_element_t);
-    ref->node.kind = EcsExprComponent;
+    ecs_expr_element_t *ref = flecs_expr_ast_from(
+        script, &node->node, ecs_expr_element_t, EcsExprComponent);
     ref->component = component;
-    ref->node.alloc_size = ECS_SIZEOF(ecs_expr_element_t);
-    ref->node.pos = node->node.pos;
-    ref->node.end = node->node.end;
     ref->node.type = component;
     ref->left = &parent->node;
     ecs_expr_value_node_t *index = flecs_expr_value_from(
@@ -117385,12 +117402,7 @@ static int flecs_expr_identifier_visit_type(
 
         if (!is_opaque) {
             result->storage.entity = e;
-            result->ptr = &result->storage.entity;
         } else {
-            result->ptr = ecs_ptr_new_w_type_info(
-                world, result->node.type_info);
-            flecs_type_info_claim(result->node.type_info);
-
             ecs_meta_cursor_t expr_cur = ecs_meta_cursor(
                 world, type, result->ptr);
             if (ecs_meta_set_entity(&expr_cur, e)) {
@@ -117844,7 +117856,6 @@ static int flecs_expr_kind_visit_type(
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
     result->storage.entity = type;
-    result->ptr = &result->storage.entity;
     *node_ptr = (ecs_expr_node_t*)result;
     flecs_expr_visit_free(script, (ecs_expr_node_t*)node);
     return 0;
@@ -119220,7 +119231,6 @@ static int flecs_expr_type_shorthand_visit_type(
     ecs_expr_value_node_t *result = flecs_expr_value_from(
         script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
     result->storage.entity = type;
-    result->ptr = &result->storage.entity;
     *node_ptr = (ecs_expr_node_t*)result;
     flecs_expr_visit_free(script, (ecs_expr_node_t*)node);
     return 0;
@@ -119463,7 +119473,6 @@ static int flecs_expr_has_visit_type(
         ecs_expr_value_node_t *left = flecs_expr_value_from(
             script, (ecs_expr_node_t*)node, ecs_id(ecs_entity_t));
         left->storage.entity = first;
-        left->ptr = &left->storage.entity;
         node->left = (ecs_expr_node_t*)left;
     } else {
         if (flecs_expr_visit_type_priv(script, &node->left, NULL, desc)) {
@@ -120036,50 +120045,16 @@ static void flecs_irc_compile_initializer(
     ecs_expr_initializer_t *node,
     int32_t dst);
 
-static void flecs_irc_compile_dynamic_initializer(
+static void flecs_irc_compile_vector_elems(
     ecs_script_ir_compiler_t *c,
-    ecs_expr_initializer_t *node,
-    int32_t dst)
+    const ecs_expr_initializer_t *node,
+    int32_t dst,
+    int32_t vec,
+    int32_t count)
 {
-    ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
-    int32_t i, count = ecs_vec_count(&node->elements);
-
-    flecs_irc_emit(c, EcsIrDynPush, dst, 0, 0, node);
-
-    for (i = 0; i < count; i ++) {
-        ecs_expr_initializer_element_t *elem = &elems[i];
-        if (i) {
-            flecs_irc_emit(c, EcsIrDynNext, dst, 0, 0, node);
-        }
-
-        if (elem->key) {
-            int32_t key = flecs_irc_compile_tmp(c, elem->key);
-            flecs_irc_emit(c, EcsIrDynKey, key, 0, 0, node);
-        } else if (elem->member) {
-            int32_t op = flecs_irc_emit(c, EcsIrDynMember, 0, 0, 0, node);
-            flecs_irc_op(c, op)->imm.str = elem->member;
-        }
-
-        if (elem->value->kind == EcsExprInitializer) {
-            flecs_irc_compile_dynamic_initializer(
-                c, (ecs_expr_initializer_t*)elem->value, dst);
-            continue;
-        }
-
-        ecs_expr_swizzle_t *swizzle = flecs_expr_expand_swizzle_get(
-            elem->value);
-        if (swizzle) {
-            int32_t left = flecs_irc_compile_tmp(c, swizzle->left);
-            int32_t op = flecs_irc_emit(c, EcsIrDynSwizzle, left, 0, 0, node);
-            flecs_irc_op(c, op)->imm.ptr = swizzle;
-            continue;
-        }
-
-        int32_t value = flecs_irc_compile_tmp(c, elem->value);
-        flecs_irc_emit(c, EcsIrDynSet, value, 0, 0, node);
+    if (node->elem_ti) {
+        flecs_irc_emit(c, EcsIrVectorElems, dst, vec, count, node);
     }
-
-    flecs_irc_emit(c, EcsIrDynPop, dst, 0, 0, node);
 }
 
 static void flecs_irc_compile_static_initializer(
@@ -120088,7 +120063,10 @@ static void flecs_irc_compile_static_initializer(
     int32_t dst)
 {
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
-    int32_t i, count = ecs_vec_count(&node->elements);
+    int32_t i, count = ecs_vec_count(&node->elements), vec = dst;
+    if (node->elem_ti) {
+        dst = flecs_irc_reg(c);
+    }
 
     for (i = 0; i < count; i ++) {
         ecs_expr_initializer_element_t *elem = &elems[i];
@@ -120096,6 +120074,7 @@ static void flecs_irc_compile_static_initializer(
         int32_t offset = flecs_uto(int32_t, elem->offset);
 
         if (elem->value->kind == EcsExprInitializer) {
+            flecs_irc_compile_vector_elems(c, node, dst, vec, i + 1);
             ecs_expr_initializer_t *inner =
                 (ecs_expr_initializer_t*)elem->value;
             if (inner->is_dynamic) {
@@ -120120,6 +120099,7 @@ static void flecs_irc_compile_static_initializer(
         }
 
         if (elem->value->kind == EcsExprValue) {
+            flecs_irc_compile_vector_elems(c, node, dst, vec, i + 1);
             ecs_expr_value_node_t *value = (ecs_expr_value_node_t*)elem->value;
             int32_t op = flecs_irc_emit(
                 c, EcsIrInitConst, dst, offset, 0, elem->value);
@@ -120128,9 +120108,14 @@ static void flecs_irc_compile_static_initializer(
         }
 
         int32_t value = flecs_irc_compile_tmp(c, elem->value);
+        flecs_irc_compile_vector_elems(c, node, dst, vec, i + 1);
         int32_t op = flecs_irc_emit(c,
             EcsIrInitAssign, dst, offset, value, elem->value);
         flecs_irc_op(c, op)->imm.ptr = node;
+    }
+
+    if (node->elem_ti) {
+        flecs_irc_emit(c, EcsIrVectorEnd, vec, 0, 0, node);
     }
 }
 
@@ -120139,14 +120124,12 @@ static void flecs_irc_compile_initializer(
     ecs_expr_initializer_t *node,
     int32_t dst)
 {
-    if (!node->is_dynamic) {
+    if (!node->is_dynamic || node->elem_ti) {
         flecs_irc_compile_static_initializer(c, node, dst);
-        return;
+    } else {
+        int32_t op = flecs_irc_emit(c, EcsIrEval, dst, 0, 0, node);
+        flecs_irc_op(c, op)->flags = EcsIrInPlace;
     }
-
-    flecs_irc_emit(c, EcsIrDynBegin, dst, 0, 0, node);
-    flecs_irc_compile_dynamic_initializer(c, node, dst);
-    flecs_irc_emit(c, EcsIrDynEnd, dst, 0, 0, node);
 }
 
 static void flecs_irc_compile_interpolated_string(
@@ -121380,15 +121363,8 @@ static const struct {
     [EcsIrInitConst] = {"InitConst", {"dst", "offset"}},
     [EcsIrInitAssign] = {"InitAssign", {"dst", "offset", "src"}},
     [EcsIrInitSwizzle] = {"InitSwizzle", {"dst", "offset", "src"}},
-    [EcsIrDynBegin] = {"DynBegin", {"dst"}},
-    [EcsIrDynPush] = {"DynPush", {"dst"}},
-    [EcsIrDynPop] = {"DynPop", {"dst"}},
-    [EcsIrDynNext] = {"DynNext", {"dst"}},
-    [EcsIrDynMember] = {"DynMember", {NULL}},
-    [EcsIrDynKey] = {"DynKey", {"key"}},
-    [EcsIrDynSet] = {"DynSet", {"value"}},
-    [EcsIrDynSwizzle] = {"DynSwizzle", {"value"}},
-    [EcsIrDynEnd] = {"DynEnd", {"dst"}},
+    [EcsIrVectorElems] = {"VectorElems", {"elems", "dst", "count"}},
+    [EcsIrVectorEnd] = {"VectorEnd", {"dst"}},
     [EcsIrStrBegin] = {"StrBegin", {NULL}},
     [EcsIrStrFrag] = {"StrFrag", {NULL}},
     [EcsIrStrValue] = {"StrValue", {"value"}},
@@ -121487,7 +121463,6 @@ static void flecs_irs_payload_to_buf(
         break;
     }
     case EcsIrLookup:
-    case EcsIrDynMember:
     case EcsIrStrFrag:
         ecs_strbuf_append(buf, " text=\"%s\"", op->imm.str);
         break;
@@ -121832,7 +121807,7 @@ static void flecs_ir_reg_borrow(
 {
     reg->value.type = type;
     reg->value.ptr = ptr;
-    reg->ti = node->type_info;
+    reg->ti = node ? node->type_info : NULL;
     reg->owned = false;
 }
 
@@ -121904,11 +121879,6 @@ static void flecs_ir_expr_release(
         }
         ecs_vec_set_count_t(NULL, &vm->strbufs, ecs_strbuf_t, strbuf_count);
     }
-
-    if (vm->cursors.count != frame->u.expr.cursor_count) {
-        ecs_vec_set_count_t(NULL, &vm->cursors, ecs_meta_cursor_t,
-            frame->u.expr.cursor_count);
-    }
 }
 
 static void flecs_ir_expr_begin(
@@ -121921,7 +121891,6 @@ static void flecs_ir_expr_begin(
     frame->u.expr.owned_count = vm->owned.count;
     frame->u.expr.heap_count = vm->scratch.heap.count;
     frame->u.expr.strbuf_count = vm->strbufs.count;
-    frame->u.expr.cursor_count = vm->cursors.count;
     if (op->node && ((const ecs_script_node_t*)op->node)->kind == EcsAstConst) {
         frame->state = 1;
     }
@@ -123119,7 +123088,7 @@ static int flecs_ir_init_assign(
         }
 
         src->owned = false;
-    } else {
+    } else if (ptr != src->value.ptr) {
         if (!ti->hooks.copy) {
             ecs_os_memcpy(ptr, src->value.ptr, ti->size);
         } else {
@@ -123155,13 +123124,6 @@ static int flecs_ir_init_swizzle(
     }
 
     return 0;
-}
-
-static ecs_meta_cursor_t* flecs_ir_cursor(
-    ecs_script_ir_vm_t *vm)
-{
-    ecs_assert(ecs_vec_count(&vm->cursors) > 0, ECS_INTERNAL_ERROR, NULL);
-    return ecs_vec_last_t(&vm->cursors, ecs_meta_cursor_t);
 }
 
 static int flecs_ir_str_format(
@@ -123948,41 +123910,20 @@ static flecs_script_run_status_t flecs_ir_exec(
         case EcsIrInitSwizzle:
             res = flecs_ir_init_swizzle(vm, op);
             break;
-        case EcsIrDynBegin: {
-            const ecs_expr_node_t *node = op->node;
-            ecs_script_ir_reg_t *dst = flecs_ir_reg(vm, op->a);
-            ecs_meta_cursor_t *cur = ecs_vec_append_t(
-                NULL, &vm->cursors, ecs_meta_cursor_t);
-            *cur = ecs_meta_cursor(v->world, node->type, dst->value.ptr);
+        case EcsIrVectorElems: {
+            const ecs_expr_initializer_t *node = op->node;
+            flecs_ir_reg_borrow(flecs_ir_reg(vm, op->a), NULL, 0,
+                flecs_expr_vector_elems(flecs_ir_reg(vm, op->b)->value.ptr,
+                    node->elem_ti, op->c, ecs_vec_count(&node->elements)));
             break;
         }
-        case EcsIrDynPush:
-            res = ecs_meta_push(flecs_ir_cursor(vm));
+        case EcsIrVectorEnd: {
+            const ecs_expr_initializer_t *node = op->node;
+            ecs_vec_set_count_w_type_info(NULL,
+                flecs_ir_reg(vm, op->a)->value.ptr, node->elem_ti->size,
+                ecs_vec_count(&node->elements), node->elem_ti);
             break;
-        case EcsIrDynPop:
-            res = ecs_meta_pop(flecs_ir_cursor(vm));
-            break;
-        case EcsIrDynNext:
-            res = ecs_meta_next(flecs_ir_cursor(vm));
-            break;
-        case EcsIrDynMember:
-            res = ecs_meta_member(flecs_ir_cursor(vm), op->imm.str);
-            break;
-        case EcsIrDynKey:
-            res = ecs_meta_key(flecs_ir_cursor(vm),
-                &flecs_ir_reg(vm, op->a)->value);
-            break;
-        case EcsIrDynSet:
-            res = ecs_meta_set_value(flecs_ir_cursor(vm),
-                &flecs_ir_reg(vm, op->a)->value);
-            break;
-        case EcsIrDynSwizzle:
-            res = flecs_expr_swizzle_set(flecs_ir_cursor(vm), op->imm.ptr,
-                flecs_ir_reg(vm, op->a)->value.ptr);
-            break;
-        case EcsIrDynEnd:
-            ecs_vec_remove_last(&vm->cursors);
-            break;
+        }
         case EcsIrStrBegin: {
             ecs_strbuf_t *buf = ecs_vec_append_t(
                 NULL, &vm->strbufs, ecs_strbuf_t);
@@ -124130,7 +124071,6 @@ static void flecs_ir_vm_setup(
     flecs_ir_arena_init(&vm->vscratch);
     ecs_vec_init_t(NULL, &vm->owned, flecs_ir_owned_t, 0);
     ecs_vec_init_t(NULL, &vm->strbufs, ecs_strbuf_t, 0);
-    ecs_vec_init_t(NULL, &vm->cursors, ecs_meta_cursor_t, 0);
     ecs_vec_init_t(NULL, &vm->pending_marks, int32_t, 0);
     flecs_ir_vm_reset(vm, ir);
 }
@@ -124159,7 +124099,6 @@ static void flecs_ir_vm_clear(
     }
 
     vm->strbufs.count = 0;
-    vm->cursors.count = 0;
     vm->pending_marks.count = 0;
     flecs_ir_arena_restore(&vm->scratch, 0, 0);
     flecs_ir_arena_restore(&vm->vscratch, 0, 0);
@@ -124179,7 +124118,6 @@ static void flecs_ir_vm_teardown(
     }
 
     ecs_vec_fini_t(NULL, &vm->strbufs, ecs_strbuf_t);
-    ecs_vec_fini_t(NULL, &vm->cursors, ecs_meta_cursor_t);
     ecs_vec_fini_t(NULL, &vm->pending_marks, int32_t);
     flecs_ir_arena_fini(&vm->scratch);
     flecs_ir_arena_fini(&vm->vscratch);

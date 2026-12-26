@@ -180,7 +180,7 @@ static void flecs_move_entity(
 #endif
 
     /* Invoke remove actions for removed components */
-    flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff, 0);
+    flecs_actions_move_remove(world, src_table, dst_table, src_row, 1, diff);
 
     /* Remove actions can delete entities from the source table, which can
      * move the entity to a different row. */
@@ -199,6 +199,10 @@ static void flecs_move_entity(
         src_table, src_row, emplace_id);
     record->table = dst_table;
     record->row = ECS_ROW_TO_RECORD(dst_row, record->row & ECS_ROW_FLAGS_MASK);
+
+    int is_trav = (record->row & EcsEntityIsTraversable) != 0;
+    flecs_table_traversable_add(dst_table, is_trav);
+    flecs_table_traversable_add(src_table, -is_trav);
 
     flecs_table_delete(world, src_table, src_row, false);
 
@@ -232,7 +236,6 @@ void flecs_commit(
     ecs_assert(record != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_table_t *src_table = record->table;
-    int is_trav = (record->row & EcsEntityIsTraversable) != 0;
     ecs_assert(src_table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     if (src_table == dst_table) {
@@ -244,7 +247,7 @@ void flecs_commit(
 
         if (diff->removed_flags & EcsTableEdgeDontFragment) {
             flecs_actions_move_remove(world, src_table, src_table,
-                ECS_RECORD_TO_ROW(record->row), 1, diff, 0);
+                ECS_RECORD_TO_ROW(record->row), 1, diff);
         }
 
         flecs_journal_end();
@@ -254,12 +257,9 @@ void flecs_commit(
     ecs_os_perf_trace_push("flecs.commit");
 
     ecs_assert(dst_table != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_table_traversable_add(dst_table, is_trav);
 
     flecs_move_entity(world, entity, record, dst_table, diff,
         emplace_id, evt_flags);
-
-    flecs_table_traversable_add(src_table, -is_trav);
 
     ecs_os_perf_trace_pop("flecs.commit");
 
@@ -655,6 +655,15 @@ void flecs_record_add_flag(
     record->row |= flag;
 }
 
+void flecs_record_remove_traversable(
+    ecs_record_t *record)
+{
+    if (record->row & EcsEntityIsTraversable) {
+        record->row &= ~EcsEntityIsTraversable;
+        flecs_table_traversable_add(record->table, -1);
+    }
+}
+
 void flecs_add_flag(
     ecs_world_t *world,
     ecs_entity_t entity,
@@ -751,6 +760,9 @@ ecs_entity_t ecs_new_w_table(
     ecs_flags32_t flags = table->flags & EcsTableAddEdgeFlags;
     if (table->flags & EcsTableHasIsA) {
         flags |= EcsTableHasOnAdd;
+    }
+    if (table->flags & EcsTableHasChildOf) {
+        flags |= EcsTableEdgeReparent;
     }
 
     ecs_table_diff_t table_diff = {
@@ -883,6 +895,7 @@ ecs_entity_t ecs_entity_init(
         "ecs_entity_desc_t is uninitialized, initialize to {0} before using");
 
     bool deferred = ecs_is_stage(world);
+    ecs_world_t *stage_world = world;
     ecs_stage_t *stage = flecs_stage_from_world(&world);
     ecs_entity_t scope = stage->scope;
     ecs_entity_t result = desc->id;
@@ -946,6 +959,9 @@ ecs_entity_t ecs_entity_init(
             "the entity provided in ecs_entity_desc_t::parent is not valid");
     }
 
+    bool root = name && root_sep && !ecs_os_strncmp(
+        name, root_sep, ecs_os_strlen(root_sep));
+
     /* Find or create entity */
     if (!result) {
         if (name) {
@@ -959,8 +975,13 @@ ecs_entity_t ecs_entity_init(
             if (desc->use_low_id) {
                 result = ecs_new_low_id(world);
             } else if (scope && !name && !desc->symbol) {
-                return ecs_new_w_pair(deferred ? (ecs_world_t*)stage : world,
-                    EcsChildOf, scope);
+                return ecs_new_w_pair(stage_world, EcsChildOf, scope);
+            } else if (name && !desc->symbol && !root && name[0] != '#' &&
+                !strchr(name, sep[0]) && !strchr(name, '\\') &&
+                !ecs_id_is_wildcard(scope))
+            {
+                return flecs_add_path(stage_world, deferred &&
+                    !(world->flags & EcsWorldMultiThreaded), scope, 0, name);
             } else {
                 result = ecs_new(world);
             }
@@ -977,39 +998,18 @@ ecs_entity_t ecs_entity_init(
             /* If entity has name, verify that name matches. The name provided
              * to the function could either have been relative to the current
              * scope, or fully qualified. */
-            char *path;
-            ecs_size_t root_sep_len = root_sep ? ecs_os_strlen(root_sep) : 0;
-            if (root_sep && !ecs_os_strncmp(name, root_sep, root_sep_len)) {
-                /* Fully qualified name was provided, so make sure to
-                 * compare with fully qualified name */
-                path = ecs_get_path_w_sep(world, 0, result, sep, root_sep);
-            } else {
-                /* Relative name was provided, so make sure to compare with
-                 * relative name */
-                if (!sep || sep[0]) {
-                    path = ecs_get_path_w_sep(world, scope, result, sep, "");
-                } else {
-                    /* Safe, only freed when sep is valid */
-                    path = ECS_CONST_CAST(char*, ecs_get_name(world, result));
-                }
+            char *path = !root && !sep[0]
+                ? ecs_os_strdup(ecs_get_name(world, result))
+                : ecs_get_path_w_sep(world, root ? 0 : scope, result, sep,
+                    root ? root_sep : "");
+            if (path && ecs_os_strcmp(path, name)) {
+                ecs_err("existing entity '%s' is initialized with "
+                    "conflicting name '%s'", path, name);
+                ecs_os_free(path);
+                return 0;
             }
 
-            if (path) {
-                if (ecs_os_strcmp(path, name)) {
-                    /* Mismatching name */
-                    ecs_err("existing entity '%s' is initialized with "
-                        "conflicting name '%s'", path, name);
-                    if (!sep || sep[0]) {
-                        ecs_os_free(path);
-                    }
-
-                    return 0;
-                }
-
-                if (!sep || sep[0]) {
-                    ecs_os_free(path);
-                }
-            }
+            ecs_os_free(path);
         }
     }
 
@@ -1017,9 +1017,8 @@ ecs_entity_t ecs_entity_init(
         world, result, ecs_id(EcsIdentifier), EcsName),
             ECS_INTERNAL_ERROR, NULL);
 
-    if (flecs_entity_init_name(
-        deferred ? (ecs_world_t*)stage : world, result, name, desc,
-        scope, new_entity, name_assigned))
+    if (flecs_entity_init_name(stage_world, result, name, desc, scope,
+        new_entity, name_assigned))
     {
         return 0;
     }
@@ -1370,15 +1369,12 @@ void ecs_delete(
             }
 
             flecs_actions_move_remove(world, table, NULL,
-                ECS_RECORD_TO_ROW(r->row), 1, &diff, EcsEventLifecycle);
+                ECS_RECORD_TO_ROW(r->row), 1, &diff);
             if (r->row & EcsEntityHasDontFragment) {
                 flecs_entity_remove_non_fragmenting(world, entity, r);
             }
             flecs_table_delete(world, table, ECS_RECORD_TO_ROW(r->row), true);
-
-            if (row_flags & EcsEntityIsTraversable) {
-                flecs_table_traversable_add(table, -1);
-            }
+            flecs_record_remove_traversable(r);
         }
         
         /* Entity is still in use by a query */
@@ -1483,22 +1479,22 @@ ecs_entity_t ecs_clone(
     }
 
     ecs_flags32_t flags = dst_table->flags;
+    ecs_table_diff_t diff = {
+        .added = dst_table->type,
+        .added_flags = (flags & EcsTableAddEdgeFlags) |
+            ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
+    };
+
     if (!dst) {
         bool direct = dst_table->type.count && !(flags & (EcsTableHasOnAdd|
             EcsTableHasSparse|EcsTableIsComplex|EcsTableHasIsA|
             EcsTableHasChildOf|EcsTableIsDisabled));
         dst = direct
-            ? ecs_new_w_table(world, dst_table) : ecs_new(world);
+            ? flecs_new_entity(world, dst_table, &diff) : ecs_new(world);
     }
 
     ecs_record_t *dst_r = flecs_entities_get(world, dst);
     if (dst_table != dst_r->table) {
-        ecs_table_diff_t diff = {
-            .added = dst_table->type,
-            .added_flags = (flags & EcsTableAddEdgeFlags) |
-                ((flags & EcsTableHasChildOf) ? EcsTableEdgeReparent : 0)
-        };
-
         flecs_move_entity(world, dst, dst_r, dst_table, &diff, 0, 0);
     }
 

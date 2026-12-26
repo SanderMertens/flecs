@@ -605,6 +605,11 @@ static void flecs_component_free(
                     next = cur->pair->second.next;
                     flecs_component_release(world, cur);
                 }
+
+                if (!(world->flags & EcsWorldFini)) {
+                    flecs_record_remove_traversable(
+                        flecs_entities_get_any(world, tgt));
+                }
             } else {
                 /* Iterate (Relationship, *) list */
                 ecs_assert(ECS_PAIR_SECOND(id) == EcsWildcard, 

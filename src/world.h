@@ -99,8 +99,8 @@ struct ecs_world_t {
 
     int32_t non_fragmenting_child_count;
 
-    /* Set once any table has dirty state allocated for change detection */
-    bool has_dirty_state;
+    /* Number of changes to tables with dirty state for change detection */
+    uint64_t dirty_count;
 
     /* -- Mixins -- */
     ecs_observable_t observable;

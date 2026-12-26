@@ -223,13 +223,16 @@ void flecs_query_cache_sort_tables(
 {
     ecs_query_cache_t *cache = impl->cache;
     ecs_order_by_action_t compare = cache->order_by_callback;
-    if (!compare) {
+    ecs_entity_t order_by = cache->order_by;
+    if (!compare || (!order_by && cache->sorted_version ==
+        world->dirty_count + flecs_ito(uint64_t, cache->match_count)))
+    {
         return;
     }
 
     ecs_sort_table_action_t sort = cache->order_by_table_callback;
-    ecs_entity_t order_by = cache->order_by;
-    int32_t order_by_term = cache->order_by_term;
+    int32_t field = order_by
+        ? cache->query->terms[cache->order_by_term].field_index : -1;
     ecs_component_record_t *cr = flecs_components_get(world, order_by);
 
     /* Iterate over non-empty tables. Don't bother with empty tables as they
@@ -244,10 +247,19 @@ void flecs_query_cache_sort_tables(
             ecs_query_cache_match_t *qm = 
                 ecs_vec_get_t(&cur->tables, ecs_query_cache_match_t, i);
             ecs_table_t *table = qm->base.table;
+            const int32_t *monitor = qm->_monitor;
+            const int32_t *state = table->dirty_state;
+            int32_t column = order_by ? qm->base.columns[field] : -1;
             bool dirty = false;
 
+            if (monitor && state && !qm->wildcard_matches &&
+                (monitor[0] == state[0]) && (!order_by || (column != -1 &&
+                    (monitor[field + 1] == state[column + 1]))))
+            {
+                continue;
+            }
+
             if (flecs_query_check_table_monitor(impl, qm, 0)) {
-                tables_sorted = true;
                 dirty = true;
 
                 if (!ecs_table_count(table)) {
@@ -266,41 +278,32 @@ void flecs_query_cache_sort_tables(
                 }
             }
 
-            int32_t column = -1;
-            if (order_by) {
-                int32_t order_by_field =
-                    cache->query->terms[order_by_term].field_index;
-                if (flecs_query_check_table_monitor(
-                    impl, qm, order_by_field + 1))
-                {
-                    dirty = true;
-                }
-
-                if (dirty) {
-                    column = -1;
-
-                    const ecs_table_record_t *tr = flecs_component_get_table(
-                        cr, table);
-                    if (tr) {
-                        column = tr->column;
-                    }
-
-                    if (column == -1) {
-                        /* Component is shared, no sorting is needed */
-                        dirty = false;
-                        tables_sorted = true;
-                    }
-                }
+            if (order_by && flecs_query_check_table_monitor(
+                impl, qm, field + 1))
+            {
+                dirty = true;
             }
 
             if (!dirty) {
                 continue;
             }
 
+            tables_sorted = true;
+
+            if (order_by) {
+                const ecs_table_record_t *tr = flecs_component_get_table(
+                    cr, table);
+                if (!tr || tr->column == -1) {
+                    /* Component is shared, no sorting is needed */
+                    continue;
+                }
+
+                column = tr->column;
+            }
+
             /* Something has changed, sort the table. Prefers using 
             * flecs_query_cache_sort_table when available */
             flecs_query_cache_sort_table(world, table, column, compare, sort);
-            tables_sorted = true;
         }
     }
 
@@ -308,6 +311,9 @@ void flecs_query_cache_sort_tables(
         flecs_query_cache_build_sorted_tables(cache);
         cache->match_count ++; /* Increase version if tables changed */
     }
+
+    cache->sorted_version =
+        world->dirty_count + flecs_ito(uint64_t, cache->match_count);
 }
 
 #endif
