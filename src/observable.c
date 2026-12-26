@@ -753,6 +753,16 @@ const ecs_vec_t* flecs_reachable_cache_get(
     return &rc->ids;
 }
 
+static FLECS_NOINLINE bool flecs_must_instantiate(
+    const ecs_world_t *world,
+    ecs_entity_t base)
+{
+    const ecs_record_t *r = flecs_entities_get_any(world, base);
+    return (r->row & EcsEntityHasDontFragment) ||
+        (r->table->flags & EcsTableOverrideDontFragment) ||
+        flecs_components_get(world, ecs_childof(base));
+}
+
 static FLECS_NOINLINE void flecs_emit_forward(
     ecs_world_t *world,
     const ecs_event_record_t *er,
@@ -1141,7 +1151,7 @@ repeat_event:
 
             const EcsParent *parents = ecs_table_get_column(table,
                 table->component_map[ecs_id(EcsParent)] - 1, it.offset);
-            int32_t pcount = count;
+            int32_t pcount = desc->flags & EcsEventNoParent ? 0 : count;
             pdesc.count = 1;
             for (int32_t p = 0; p < pcount; p ++) {
                 ecs_entity_t parent = parents[p].value;
@@ -1177,7 +1187,9 @@ repeat_event:
                 }
 
                 if (event == EcsOnAdd) {
-                    if (!world->stages[0]->base) {
+                    if (!world->stages[0]->base && (count == 1 ||
+                        flecs_must_instantiate(world, ECS_PAIR_SECOND(id))))
+                    {
                         /* Adding an IsA relationship can trigger prefab
                          * instantiation, which can instantiate prefab 
                          * hierarchies for the entity to which the 

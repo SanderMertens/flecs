@@ -9581,3 +9581,50 @@ void Cached_remove_parent_component_while_iterating(void) {
 
     ecs_fini(world);
 }
+
+static void Cached_on_wildcard_event(ecs_iter_t *it) {
+    (void)it;
+}
+
+void Cached_up_childof_new_table_after_delete_wildcard_event_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Foo);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new_w(world, Position);
+
+    ecs_query_t *q = ecs_query(world, {
+        .terms = {{
+            .id = ecs_id(Position), .src.id = EcsUp, .trav = EcsChildOf
+        }},
+        .cache_kind = EcsQueryCacheAuto
+    });
+    test_assert(q != NULL);
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ ecs_id(EcsParent) }},
+        .events = { EcsWildcard },
+        .callback = Cached_on_wildcard_event
+    });
+
+    ecs_entity_t c1 = ecs_new_w_parent(world, p1, NULL);
+    test_assert(c1 != 0);
+
+    ecs_delete(world, o);
+
+    ecs_entity_t c2 = ecs_new_w(world, Foo);
+    ecs_set(world, c2, EcsParent, {p2});
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(c2, it.entities[0]);
+    test_uint(p2, ecs_field_src(&it, 0));
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

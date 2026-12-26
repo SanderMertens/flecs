@@ -21,14 +21,17 @@ void* flecs_component_sparse_insert(
     ecs_component_record_t *cr,
     ecs_table_t *table,
     int32_t row,
-    bool construct);
+    int32_t count,
+    bool construct,
+    bool *is_new);
 
 void flecs_component_sparse_remove(
     ecs_world_t *world,
     ecs_component_record_t *cr,
     ecs_table_t *table,
     ecs_table_t *other_table,
-    int32_t row);
+    int32_t row,
+    int32_t count);
 
 void flecs_component_sparse_remove_all(
     ecs_world_t *world,

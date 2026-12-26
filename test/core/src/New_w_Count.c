@@ -992,8 +992,6 @@ static void CreateEntitiesOnSet(ecs_iter_t *it) {
 }
 
 void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -1122,4 +1120,32 @@ void New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook(voi
     }
 
     ecs_fini(world);
+}
+
+void New_w_Count_bulk_init_w_2_targets_of_exclusive_dont_fragment(void) {
+    test_quarantine("25 Dec 2026");
+
+    install_test_abort();
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Rel);
+
+    ecs_add_id(world, Rel, EcsExclusive);
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t tgt = ecs_component(world, {
+        .type = { .size = ECS_SIZEOF(Position), .alignment = ECS_ALIGNOF(Position) }
+    });
+
+    Position values[] = {{1, 2}, {3, 4}};
+
+    test_expect_abort();
+
+    ecs_bulk_init(world, &(ecs_bulk_desc_t){
+        .count = 2,
+        .ids = { ecs_pair(Rel, ecs_id(Position)), ecs_pair(Rel, tgt) },
+        .data = (void*[]){ values, values }
+    });
 }

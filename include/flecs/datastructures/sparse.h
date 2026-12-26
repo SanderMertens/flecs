@@ -130,7 +130,7 @@ uint64_t flecs_sparse_new_id(
  * @return True if the element was found and removed.
  */
 FLECS_DBG_API
-bool flecs_sparse_remove(
+FLECS_ALWAYS_INLINE bool flecs_sparse_remove(
     ecs_sparse_t *sparse,
     ecs_size_t size,
     uint64_t id);
@@ -262,7 +262,7 @@ FLECS_ALWAYS_INLINE void* flecs_sparse_get_w_check(
  * @return Pointer to the existing or newly created element.
  */
 FLECS_DBG_API
-void* flecs_sparse_ensure(
+FLECS_ALWAYS_INLINE void* flecs_sparse_ensure(
     ecs_sparse_t *sparse,
     ecs_size_t elem_size,
     uint64_t id,

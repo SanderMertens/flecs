@@ -323,10 +323,18 @@ error:
             void *ptr;
 
             if (cr->flags & EcsIdSparse) {
+                bool notify = ti->hooks.on_set || ti->hooks.on_validate ||
+                    (table->flags & EcsTableHasOnSet) ||
+                    ((cr->flags & EcsIdDontFragment) &&
+                        flecs_dont_fragment_should_emit(
+                            world, table, cr, EcsOnSet));
                 int32_t e;
                 for (e = 0; e < count; e ++) {
-                    ptr = flecs_component_sparse_get(
-                        world, cr, table, entities[e]);
+                    if (sparse_count) {
+                        entities = &flecs_entities_ids(world)[sparse_count];
+                    }
+
+                    ptr = flecs_sparse_get(cr->sparse, size, entities[e]);
 
                     ECS_TABLE_LOCK(world, table);
                     if (is_move) {
@@ -336,7 +344,10 @@ error:
                     }
                     ECS_TABLE_UNLOCK(world, table);
 
-                    flecs_notify_on_set(world, table, row + e, id, true, ptr);
+                    if (notify) {
+                        flecs_notify_on_set_w_cr(
+                            world, table, row + e, 1, cr, true, ptr);
+                    }
 
                     src_ptr = ECS_OFFSET(src_ptr, size);
                 }
@@ -1057,7 +1068,7 @@ static ecs_table_t* flecs_insert_find_table(
         }
 
         ecs_table_t *next = ecs_table_add_id(world, table, values->type);
-        if (next->flags & (EcsTableHasOnAdd|EcsTableIsComplex)) {
+        if (next->flags & (EcsTableHasOnAdd|EcsTableHasAddHooks)) {
             break;
         }
 
@@ -1506,8 +1517,8 @@ ecs_entity_t ecs_clone(
 
     if (!dst) {
         bool direct = dst_table->type.count && !(flags & (EcsTableHasOnAdd|
-            EcsTableHasSparse|EcsTableIsComplex|EcsTableHasIsA|
-            EcsTableHasChildOf|EcsTableIsDisabled));
+            EcsTableHasSparse|EcsTableHasAddHooks|EcsTableHasToggle|
+            EcsTableHasIsA|EcsTableHasChildOf|EcsTableIsDisabled));
         dst = direct
             ? flecs_new_entity(world, dst_table, &diff) : ecs_new(world);
     }
@@ -1565,7 +1576,7 @@ ecs_entity_t ecs_clone(
         ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
         ecs_component_record_t *cur;
         while ((cur = flecs_dont_fragment_next(world, src, &it))) {
-            if (copy_value && cur->type_info) {
+            if (copy_value && cur->type_info && cur->id != ecs_id(EcsTreeSpawner)) {
                 flecs_check_valid_w_code(flecs_validate_clone_value(
                     world, cur->type_info), ECS_INVALID_OPERATION);
                 ecs_set_id(world, dst, cur->id, 

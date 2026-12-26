@@ -537,7 +537,8 @@
                 "bulk_new_count_0",
                 "bulk_init_sparse_create_entities_in_on_set_hook",
                 "bulk_init_dont_fragment_remove_from_next_in_on_set_hook",
-                "bulk_init_create_entities_in_on_set_hook_w_on_validate_hook"
+                "bulk_init_create_entities_in_on_set_hook_w_on_validate_hook",
+                "bulk_init_w_2_targets_of_exclusive_dont_fragment"
             ]
         }, {
             "id": "Add",
@@ -1050,9 +1051,11 @@
                 "instantiate_tree_2_children",
                 "instantiate_tree_3_children",
                 "instantiate_tree_w_on_set_up_childof_observer_crash",
+                "instantiate_tree_w_on_add_childof_observer",
                 "instantiate_w_dont_inherit",
                 "instantiate_w_inherit",
                 "instantiate_w_inherit_on_set_hook",
+                "instantiate_w_override_on_set_hook",
                 "instantiate_w_auto_override",
                 "instantiate_w_isa",
                 "instantiate_tree_twice",
@@ -1258,7 +1261,9 @@
                 "delete_after_new_w_parent_in_on_remove",
                 "bulk_init_w_parent_value",
                 "clone_child_w_value",
-                "prefab_get_target_w_childof_child_before_parent_child"
+                "clone_prefab_w_child_after_instantiate",
+                "prefab_get_target_w_childof_child_before_parent_child",
+                "fini_child_of_entity_w_parent_component_wo_value"
             ]
         }, {
             "id": "Hierarchies",
@@ -2046,6 +2051,7 @@
                 "on_remove_after_remove",
                 "on_remove_after_clear",
                 "on_remove_after_delete",
+                "on_remove_after_remove_all",
                 "free_component_new_id_while_fini",
                 "dtor_component_new_id_while_fini",
                 "free_component_new_pair_id_while_fini",
@@ -2082,6 +2088,7 @@
                 "on_set_hook_check_offset",
                 "on_set_hook_on_override",
                 "on_set_hook_on_auto_override",
+                "on_set_hook_on_override_pair",
                 "batched_set_new_component_w_lifecycle",
                 "batched_ensure_new_component_w_lifecycle",
                 "on_nested_prefab_copy_test_invokes_copy_count",

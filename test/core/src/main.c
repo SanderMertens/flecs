@@ -517,6 +517,7 @@ void New_w_Count_bulk_new_count_0(void);
 void New_w_Count_bulk_init_sparse_create_entities_in_on_set_hook(void);
 void New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook(void);
 void New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook(void);
+void New_w_Count_bulk_init_w_2_targets_of_exclusive_dont_fragment(void);
 
 // Testsuite 'Add'
 void Add_component(void);
@@ -1016,9 +1017,11 @@ void NonFragmentingChildOf_instantiate_tree_1_child(void);
 void NonFragmentingChildOf_instantiate_tree_2_children(void);
 void NonFragmentingChildOf_instantiate_tree_3_children(void);
 void NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash(void);
+void NonFragmentingChildOf_instantiate_tree_w_on_add_childof_observer(void);
 void NonFragmentingChildOf_instantiate_w_dont_inherit(void);
 void NonFragmentingChildOf_instantiate_w_inherit(void);
 void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void);
+void NonFragmentingChildOf_instantiate_w_override_on_set_hook(void);
 void NonFragmentingChildOf_instantiate_w_auto_override(void);
 void NonFragmentingChildOf_instantiate_w_isa(void);
 void NonFragmentingChildOf_instantiate_tree_twice(void);
@@ -1224,7 +1227,9 @@ void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void);
 void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void);
 void NonFragmentingChildOf_bulk_init_w_parent_value(void);
 void NonFragmentingChildOf_clone_child_w_value(void);
+void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void);
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void);
+void NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -1985,6 +1990,7 @@ void ComponentLifecycle_on_add_after_set(void);
 void ComponentLifecycle_on_remove_after_remove(void);
 void ComponentLifecycle_on_remove_after_clear(void);
 void ComponentLifecycle_on_remove_after_delete(void);
+void ComponentLifecycle_on_remove_after_remove_all(void);
 void ComponentLifecycle_free_component_new_id_while_fini(void);
 void ComponentLifecycle_dtor_component_new_id_while_fini(void);
 void ComponentLifecycle_free_component_new_pair_id_while_fini(void);
@@ -2021,6 +2027,7 @@ void ComponentLifecycle_on_remove_hook_check_offset(void);
 void ComponentLifecycle_on_set_hook_check_offset(void);
 void ComponentLifecycle_on_set_hook_on_override(void);
 void ComponentLifecycle_on_set_hook_on_auto_override(void);
+void ComponentLifecycle_on_set_hook_on_override_pair(void);
 void ComponentLifecycle_batched_set_new_component_w_lifecycle(void);
 void ComponentLifecycle_batched_ensure_new_component_w_lifecycle(void);
 void ComponentLifecycle_on_nested_prefab_copy_test_invokes_copy_count(void);
@@ -6134,6 +6141,10 @@ bake_test_case New_w_Count_testcases[] = {
     {
         "bulk_init_create_entities_in_on_set_hook_w_on_validate_hook",
         New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook
+    },
+    {
+        "bulk_init_w_2_targets_of_exclusive_dont_fragment",
+        New_w_Count_bulk_init_w_2_targets_of_exclusive_dont_fragment
     }
 };
 
@@ -8103,6 +8114,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash
     },
     {
+        "instantiate_tree_w_on_add_childof_observer",
+        NonFragmentingChildOf_instantiate_tree_w_on_add_childof_observer
+    },
+    {
         "instantiate_w_dont_inherit",
         NonFragmentingChildOf_instantiate_w_dont_inherit
     },
@@ -8113,6 +8128,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "instantiate_w_inherit_on_set_hook",
         NonFragmentingChildOf_instantiate_w_inherit_on_set_hook
+    },
+    {
+        "instantiate_w_override_on_set_hook",
+        NonFragmentingChildOf_instantiate_w_override_on_set_hook
     },
     {
         "instantiate_w_auto_override",
@@ -8935,8 +8954,16 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_clone_child_w_value
     },
     {
+        "clone_prefab_w_child_after_instantiate",
+        NonFragmentingChildOf_clone_prefab_w_child_after_instantiate
+    },
+    {
         "prefab_get_target_w_childof_child_before_parent_child",
         NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child
+    },
+    {
+        "fini_child_of_entity_w_parent_component_wo_value",
+        NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value
     }
 };
 
@@ -11890,6 +11917,10 @@ bake_test_case ComponentLifecycle_testcases[] = {
         ComponentLifecycle_on_remove_after_delete
     },
     {
+        "on_remove_after_remove_all",
+        ComponentLifecycle_on_remove_after_remove_all
+    },
+    {
         "free_component_new_id_while_fini",
         ComponentLifecycle_free_component_new_id_while_fini
     },
@@ -12032,6 +12063,10 @@ bake_test_case ComponentLifecycle_testcases[] = {
     {
         "on_set_hook_on_auto_override",
         ComponentLifecycle_on_set_hook_on_auto_override
+    },
+    {
+        "on_set_hook_on_override_pair",
+        ComponentLifecycle_on_set_hook_on_override_pair
     },
     {
         "batched_set_new_component_w_lifecycle",
@@ -20460,7 +20495,7 @@ static bake_test_suite suites[] = {
         "New_w_Count",
         NULL,
         NULL,
-        36,
+        37,
         New_w_Count_testcases
     },
     {
@@ -20497,7 +20532,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        362,
+        366,
         NonFragmentingChildOf_testcases
     },
     {
@@ -20588,7 +20623,7 @@ static bake_test_suite suites[] = {
         "ComponentLifecycle",
         ComponentLifecycle_setup,
         NULL,
-        218,
+        220,
         ComponentLifecycle_testcases
     },
     {

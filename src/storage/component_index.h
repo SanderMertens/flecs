@@ -173,6 +173,10 @@ void flecs_component_init_sparse(
     ecs_world_t *world,
     ecs_component_record_t *cr);
 
+ecs_flags32_t flecs_component_event_flags(
+    const ecs_world_t *world,
+    ecs_id_t id);
+
 /* Return flags for matching component records */
 ecs_flags32_t flecs_id_flags_get(
     ecs_world_t *world,

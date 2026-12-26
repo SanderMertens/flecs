@@ -1905,7 +1905,10 @@
                 "up_pair_tgt_var_skip_value_pair",
                 "up_childof_from_multiple_stages",
                 "cached_wildcard_self_up_multiple_targets_w_child",
-                "this_written_up_inherited_from_2nd_base"
+                "this_written_up_inherited_from_2nd_base",
+                "this_written_self_up_isa_any_tgt_inherited",
+                "this_self_up_isa_any_tgt_w_2_tgts",
+                "this_written_up_childof_root"
             ]
         }, {
             "id": "Cascade",
@@ -2148,7 +2151,8 @@
                 "auto_override_term_match_new_table",
                 "up_w_child_order_different_from_table",
                 "remove_inherited_component_while_iterating",
-                "remove_parent_component_while_iterating"
+                "remove_parent_component_while_iterating",
+                "up_childof_new_table_after_delete_wildcard_event_observer"
             ]
         }, {
             "id": "ChangeDetection",
@@ -2242,7 +2246,8 @@
                 "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
                 "query_changed_after_table_clear_entities",
                 "iter_changed_after_test_other_entity_w_dont_fragment_target",
-                "write_to_sparse_component_of_fixed_source"
+                "write_to_sparse_component_of_fixed_source",
+                "query_changed_after_create_tables_while_iterating"
             ]
         }, {
             "id": "GroupBy",
@@ -2787,7 +2792,9 @@
                 "this_written_not_wildcard_rel_other_entity_has_pair",
                 "this_written_wildcard_inherited_entity_owns_other_pair",
                 "this_up_childof_nearest_ancestor",
-                "this_up_childof_2_parents_in_same_table"
+                "this_up_childof_2_parents_in_same_table",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_childof",
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof"
             ]
         }, {
             "id": "NonFragmentingChildOf",

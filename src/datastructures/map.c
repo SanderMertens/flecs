@@ -82,14 +82,10 @@ static ecs_map_val_t flecs_map_bucket_remove(
     ecs_bucket_t *bucket,
     ecs_map_key_t key)
 {
-    ecs_bucket_entry_t *entry;
-    for (entry = bucket->first; entry; entry = entry->next) {
+    ecs_bucket_entry_t *entry, **next_holder = &bucket->first;
+    for (; (entry = *next_holder); next_holder = &entry->next) {
         if (entry->key == key) {
             ecs_map_val_t value = entry->value;
-            ecs_bucket_entry_t **next_holder = &bucket->first;
-            while(*next_holder != entry) {
-                next_holder = &(*next_holder)->next;
-            }
             *next_holder = entry->next;
             ECS_MAP_FREE(map->allocator, ecs_bucket_entry_t, entry);
             map->count --;

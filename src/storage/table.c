@@ -939,7 +939,41 @@ static void flecs_table_invoke_hook(
         table->type.array[type_index], column->ti, event, callback, NULL);
 }
 
-static void flecs_table_invoke_ctor(
+static void flecs_table_copy_elem(
+    void *dst_ptr,
+    const void *src_ptr,
+    ecs_size_t size)
+{
+    char *dst = dst_ptr;
+    const char *src = src_ptr;
+    if (size == 16) {
+        ecs_os_memcpy(dst, src, 16);
+    } else if (size == 8) {
+        ecs_os_memcpy(dst, src, 8);
+    } else if (size == 4) {
+        ecs_os_memcpy(dst, src, 4);
+    } else if (size > 32) {
+        ecs_os_memcpy(dst, src, size);
+    } else if (size > 16) {
+        ecs_os_memcpy(dst, src, 16);
+        ecs_os_memcpy(&dst[size - 16], &src[size - 16], 16);
+    } else if (size > 8) {
+        ecs_os_memcpy(dst, src, 8);
+        ecs_os_memcpy(&dst[size - 8], &src[size - 8], 8);
+    } else if (size > 4) {
+        ecs_os_memcpy(dst, src, 4);
+        ecs_os_memcpy(&dst[size - 4], &src[size - 4], 4);
+    } else if (size > 2) {
+        ecs_os_memcpy(dst, src, 2);
+        ecs_os_memcpy(&dst[size - 2], &src[size - 2], 2);
+    } else if (size == 2) {
+        ecs_os_memcpy(dst, src, 2);
+    } else {
+        dst[0] = src[0];
+    }
+}
+
+static FLECS_ALWAYS_INLINE void flecs_table_invoke_ctor(
     ecs_world_t *world,
     ecs_table_t *table,
     int32_t column_index,
@@ -950,23 +984,29 @@ static void flecs_table_invoke_ctor(
     const ecs_type_info_t *ti = column->ti;
     void *ptr = ECS_ELEM(column->data, ti->size, row);
     ecs_table_overrides_t *o = table->data.overrides;
-    ecs_ref_t *r = o ? &o->refs[column_index] : NULL;
-    if (r && r->entity) {
-        int32_t record_index = table->column_map[table->type.count + column_index];
-        const ecs_table_record_t *tr = &table->_->records[record_index];
-        void *base_ptr = ecs_ref_get_id(world, r, table->type.array[record_index]);
-        ecs_assert(base_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
-        for (int32_t i = 0; i < count; i ++) {
-            flecs_type_info_copy_ctor(ECS_ELEM(ptr, ti->size, i), base_ptr, 1, ti);
-        }
-
-        if (ti->hooks.on_set) {
-            flecs_invoke_hook(world, table, NULL, tr->hdr.cr, tr->column,
-                count, row, &table->data.entities[row], ti->component, ti,
-                EcsOnSet, ti->hooks.on_set, ptr);
-        }
-    } else {
+    if (!o || !o->refs[column_index].entity) {
         flecs_type_info_ctor(ptr, count, ti);
+        return;
+    }
+
+    const void *base_ptr = ecs_ref_get_id(world, &o->refs[column_index],
+        flecs_column_id(table, column_index));
+    ecs_assert(base_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
+    for (int32_t i = 0, n = 1; i < count; i += n) {
+        void *dst = ECS_ELEM(ptr, ti->size, i);
+        if (ti->hooks.copy_ctor) {
+            flecs_type_info_copy_ctor(dst, base_ptr, 1, ti);
+        } else if (!i) {
+            flecs_table_copy_elem(dst, base_ptr, ti->size);
+        } else {
+            n = ECS_MIN(i, count - i);
+            ecs_os_memcpy(dst, ptr, ti->size * n);
+        }
+    }
+
+    if (ti->hooks.on_set) {
+        flecs_table_invoke_hook(world, table, NULL, ti->hooks.on_set, EcsOnSet,
+            column, &table->data.entities[row], row, count);
     }
 }
 
@@ -1543,13 +1583,10 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
     flecs_table_update_overrides(world, table);
 
     ECS_TABLE_LOCK(world, table);
-    for (int32_t i = 0; i < table->column_count; i ++) {
+    for (int32_t i = 0; construct && i < table->column_count; i ++) {
         ecs_column_t *column = &table->data.columns[i];
         const ecs_type_info_t *ti = column->ti;
-        if (construct) {
-            flecs_table_invoke_ctor(world, table, i, count, to_add);
-        }
-
+        flecs_table_invoke_ctor(world, table, i, count, to_add);
         if (on_add && to_add && ti->hooks.on_add) {
             flecs_table_invoke_hook(world, table, NULL, ti->hooks.on_add,
                 EcsOnAdd, column, e, count, to_add);
@@ -1564,40 +1601,6 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
     flecs_table_mark_table_dirty(world, table, 0);
     flecs_table_check_sanity(table);
     return count;
-}
-
-static void flecs_table_copy_elem(
-    void *dst_ptr,
-    const void *src_ptr,
-    ecs_size_t size)
-{
-    char *dst = dst_ptr;
-    const char *src = src_ptr;
-    if (size == 16) {
-        ecs_os_memcpy(dst, src, 16);
-    } else if (size == 8) {
-        ecs_os_memcpy(dst, src, 8);
-    } else if (size == 4) {
-        ecs_os_memcpy(dst, src, 4);
-    } else if (size > 32) {
-        ecs_os_memcpy(dst, src, size);
-    } else if (size > 16) {
-        ecs_os_memcpy(dst, src, 16);
-        ecs_os_memcpy(&dst[size - 16], &src[size - 16], 16);
-    } else if (size > 8) {
-        ecs_os_memcpy(dst, src, 8);
-        ecs_os_memcpy(&dst[size - 8], &src[size - 8], 8);
-    } else if (size > 4) {
-        ecs_os_memcpy(dst, src, 4);
-        ecs_os_memcpy(&dst[size - 4], &src[size - 4], 4);
-    } else if (size > 2) {
-        ecs_os_memcpy(dst, src, 2);
-        ecs_os_memcpy(&dst[size - 2], &src[size - 2], 2);
-    } else if (size == 2) {
-        ecs_os_memcpy(dst, src, 2);
-    } else {
-        dst[0] = src[0];
-    }
 }
 
 void flecs_table_append(

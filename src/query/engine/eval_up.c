@@ -286,7 +286,7 @@ bool flecs_query_up_set_fields(
     flecs_query_it_set_tr(it, op->field_index, up->tr);
     it->ids[op->field_index] = up->id;
     if (op->match_flags & EcsTermMatchAny) {
-        it->ids[op->field_index] = ecs_pair(op_ctx->trav, EcsWildcard);
+        it->ids[op->field_index] = op_ctx->with;
     }
 
     flecs_set_source_set_flag(it, op->field_index);

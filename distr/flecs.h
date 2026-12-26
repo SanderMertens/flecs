@@ -826,6 +826,7 @@ extern "C" {
 #define EcsEventTableOnly              (1u << 20u) /* Table event (no data, same as iter flags). */
 #define EcsEventNoOnSet                (1u << 16u) /* Don't emit OnSet for inherited IDs. */
 #define EcsEventLifecycle              (1u << 23u)
+#define EcsEventNoParent               (1u << 24u)
 
 ////////////////////////////////////////////////////////////////////////////////
 //// Query flags (used by ecs_query_t::flags)
@@ -2251,7 +2252,7 @@ uint64_t flecs_sparse_new_id(
  * @return True if the element was found and removed.
  */
 FLECS_DBG_API
-bool flecs_sparse_remove(
+FLECS_ALWAYS_INLINE bool flecs_sparse_remove(
     ecs_sparse_t *sparse,
     ecs_size_t size,
     uint64_t id);
@@ -2383,7 +2384,7 @@ FLECS_ALWAYS_INLINE void* flecs_sparse_get_w_check(
  * @return Pointer to the existing or newly created element.
  */
 FLECS_DBG_API
-void* flecs_sparse_ensure(
+FLECS_ALWAYS_INLINE void* flecs_sparse_ensure(
     ecs_sparse_t *sparse,
     ecs_size_t elem_size,
     uint64_t id,
@@ -34593,7 +34594,7 @@ iter_iterable<Components...> iterable<Components...>::iter(flecs::world_t *world
 template <typename ... Components>
 iter_iterable<Components...> iterable<Components...>::iter(flecs::iter& it) const
 {
-    return iter_iterable<Components...>(this, it.stage());
+    return iter_iterable<Components...>(this, it.c_ptr()->stage);
 }
 
 template <typename ... Components>
@@ -34889,7 +34890,7 @@ inline flecs::entity entity_view::stage(const flecs::world& stage) const {
 inline flecs::entity entity_view::stage(const flecs::iter& it) const {
     ecs_assert(!it.stage().is_readonly(), ECS_INVALID_PARAMETER,
         "cannot use iterator created for read-only world/stage to create mutable handle");
-    return flecs::entity(id_).set_stage(it.stage().c_ptr());
+    return flecs::entity(it.c_ptr()->stage, id_);
 }
 
 inline flecs::entity entity_view::stage(const flecs::entity_view& e) const {
@@ -34899,10 +34900,8 @@ inline flecs::entity entity_view::stage(const flecs::entity_view& e) const {
 }
 
 inline flecs::entity entity_view::stage() const {
-    if (ecs_is_stage(world_)) {
-        return flecs::entity(id_).set_stage(world_);
-    }
-    return flecs::entity(id_).set_stage(ecs_get_stage(world_, 0));
+    return flecs::entity(
+        ecs_is_stage(world_) ? world_ : ecs_get_stage(world_, 0), id_);
 }
 
 inline flecs::entity entity_view::set_stage(world_t *stage) {
@@ -35039,13 +35038,7 @@ inline flecs::entity entity_view::lookup(const char *path, bool search_path) con
 }
 
 inline flecs::entity entity_view::clone(bool copy_value, flecs::entity_t dst_id) const {
-    if (!dst_id) {
-        dst_id = ecs_new(world_);
-    }
-
-    flecs::entity dst = flecs::entity(world_, dst_id);
-    ecs_clone(world_, dst_id, id_, copy_value);
-    return dst;
+    return flecs::entity(world_, ecs_clone(world_, dst_id, id_, copy_value));
 }
 
 // Entity mixin implementation

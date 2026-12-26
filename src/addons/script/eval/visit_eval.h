@@ -74,6 +74,7 @@ struct flecs_script_entity_state_t {
     ecs_script_for_slot_t *prev_for_row;
     bool created;
     bool owned_by_other;
+    bool known;
 };
 
 void flecs_script_scope_add_ids(
@@ -652,6 +653,11 @@ void flecs_script_with_set_count(
 ecs_entity_t flecs_script_get_src(
     const ecs_world_t *world,
     ecs_entity_t entity,
+    ecs_id_t id);
+
+bool flecs_script_component_known(
+    const ecs_script_eval_visitor_t *v,
+    int32_t component_slot,
     ecs_id_t id);
 
 void flecs_script_track_component(

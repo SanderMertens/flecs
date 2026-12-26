@@ -162,9 +162,8 @@ static void* flecs_meta_cursor_get_ptr(
         ecs_meta_scope_t *parent = &scope[-1];
 
         if (!opaque->ensure_element) {
-            char *str = ecs_get_path(world, scope->type);
-            ecs_err("missing ensure_element() for opaque type %s", str);
-            ecs_os_free(str);
+            ecs_err("missing ensure_element() for opaque type %s",
+                flecs_errstr(ecs_get_path(world, scope->type)));
             return NULL;
         }
 
@@ -181,9 +180,8 @@ static void* flecs_meta_cursor_get_ptr(
         return NULL;
     } else if (op->name) {
         if (!opaque->ensure_member) {
-            char *str = ecs_get_path(world, scope->type);
-            ecs_err("missing ensure_member() for opaque type %s", str);
-            ecs_os_free(str);
+            ecs_err("missing ensure_member() for opaque type %s",
+                flecs_errstr(ecs_get_path(world, scope->type)));
             return NULL;
         }
 
@@ -506,7 +504,7 @@ static FLECS_ALWAYS_INLINE int flecs_meta_assign_number(
     case EcsF64: {
         double value = number.f;
         switch (kind) {
-        case EcsOpBool: *(bool*)ptr = !ECS_EQZERO(value); break;
+        case EcsOpBool: *(bool*)ptr = !(value >= 0 && value <= 0); break;
         cases_T_signed(ptr, value, ecs_meta_bounds_float);
         cases_T_unsigned(ptr, value, ecs_meta_bounds_float);
         cases_T_float(ptr, value);
@@ -969,13 +967,10 @@ static int flecs_meta_member(
 
     scope->ops_cur = flecs_uto(int16_t, cur_ptr[0]);
 
-    const EcsOpaque *opaque = scope->opaque;
-    if (opaque) {
-        if (!opaque->ensure_member) {
-            if (!try) ecs_err("missing ensure_member for opaque type %s",
-                flecs_errstr(ecs_get_path(world, scope->type)));
-            return -1;
-        }
+    if (scope->opaque && !scope->opaque->ensure_member) {
+        if (!try) ecs_err("missing ensure_member for opaque type %s",
+            flecs_errstr(ecs_get_path(world, scope->type)));
+        return -1;
     }
 
     return 0;
@@ -1034,29 +1029,6 @@ error:
     return -1;
 }
 
-static const char* flecs_meta_parse_member(
-    const char *start,
-    char *token_out)
-{
-    const char *ptr;
-    char ch;
-    for (ptr = start; (ch = *ptr); ptr ++) {
-        if (ch == '.' || ch == '[') {
-            break;
-        }
-    }
-
-    int32_t len = flecs_ito(int32_t, ptr - start);
-    if (len >= ECS_MAX_TOKEN_SIZE) {
-        len = ECS_MAX_TOKEN_SIZE - 1;
-    }
-
-    ecs_os_memcpy(token_out, start, len);
-    token_out[len] = '\0';
-
-    return ptr;
-}
-
 static const char* flecs_meta_parse_elem(
     const char *start,
     int32_t *elem_out)
@@ -1094,18 +1066,12 @@ static const char* flecs_meta_parse_elem(
     return ptr + 1;
 }
 
-static int flecs_meta_dotmember(
+FLECS_NOINLINE
+static int flecs_meta_member_path(
     ecs_meta_cursor_t *cursor,
     const char *name,
     bool try)
 {
-    ecs_meta_scope_t *cur_scope = flecs_cursor_get_scope(cursor);
-    cur_scope = flecs_cursor_restore_scope(cursor, cur_scope);
-
-    if (cur_scope->is_map || cur_scope->is_value) {
-        return flecs_meta_member(cursor, name, try);
-    }
-
     int16_t prev_depth = cursor->depth;
     bool moved = false;
 
@@ -1113,18 +1079,24 @@ static int flecs_meta_dotmember(
     const char *ptr = name;
     while (ptr[0]) {
         if (ptr[0] != '[') {
-            ptr = flecs_meta_parse_member(ptr, token);
-            if (!ptr) {
+            const char *member = ptr;
+            while (ptr[0] && ptr[0] != '.' && ptr[0] != '[') {
+                ptr ++;
+            }
+
+            if (ptr[0]) {
+                int32_t len = flecs_ito(int32_t, ptr - member);
+                len = ECS_MIN(len, ECS_MAX_TOKEN_SIZE - 1);
+                ecs_os_memcpy(token, member, len);
+                token[len] = '\0';
+                member = token;
+            }
+
+            if (moved && ecs_meta_push(cursor) != 0) {
                 goto error;
             }
 
-            if (moved) {
-                if (ecs_meta_push(cursor) != 0) {
-                    goto error;
-                }
-            }
-
-            if (flecs_meta_member(cursor, token, try)) {
+            if (flecs_meta_member(cursor, member, try)) {
                 cursor->depth = prev_depth;
                 return 1;
             }
@@ -1162,15 +1134,35 @@ static int flecs_meta_dotmember(
         }
     }
 
-    cur_scope = flecs_cursor_get_scope(cursor);
-    if (moved && (cursor->depth != prev_depth)) {
-        cur_scope->prev_depth = prev_depth;
+    if (cursor->depth != prev_depth) {
+        flecs_cursor_get_scope(cursor)->prev_depth = prev_depth;
     }
 
     return 0;
 error:
     cursor->depth = prev_depth;
     return -1;
+}
+
+static int flecs_meta_dotmember(
+    ecs_meta_cursor_t *cursor,
+    const char *name,
+    bool try)
+{
+    ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
+    scope = flecs_cursor_restore_scope(cursor, scope);
+    if (scope->is_map || scope->is_value) {
+        return flecs_meta_member(cursor, name, try);
+    }
+
+    if (scope->ops_cur < scope->ops_count && !scope->opaque) {
+        const char *next = scope->ops[scope->ops_cur].name;
+        if (next && next[0] == name[0] && !ecs_os_strcmp(next, name)) {
+            return 0;
+        }
+    }
+
+    return flecs_meta_member_path(cursor, name, try);
 }
 
 int ecs_meta_dotmember(
@@ -1425,14 +1417,9 @@ int ecs_meta_pop(
                     ecs_assert(elem_size > 0, ECS_INTERNAL_ERROR, NULL);
                     ecs_vec_init_if(vec, elem_size);
 
-                    ecs_meta_op_t *elem_op = &scope->ops[0];
-                    if (scope->is_empty_scope) {
-                        ecs_vec_set_count_w_type_info(
-                            NULL, vec, elem_size, 0, elem_op->type_info);
-                    } else {
-                        ecs_vec_set_count_w_type_info(NULL, vec, elem_size, 
-                            parent->elem + 1, elem_op->type_info);
-                    }
+                    ecs_vec_set_count_w_type_info(NULL, vec, elem_size,
+                        scope->is_empty_scope ? 0 : parent->elem + 1,
+                        scope->ops[0].type_info);
                 }
             }
         }
@@ -1768,7 +1755,8 @@ static FLECS_ALWAYS_INLINE flecs_meta_number_t flecs_meta_to_number(
     }
     switch (to) {
     case EcsBool:
-        value.i = from == EcsF64 ? ECS_NEQZERO(value.f) : value.u != 0;
+        value.i = from == EcsF64
+            ? !(value.f >= 0 && value.f <= 0) : value.u != 0;
         break;
     case EcsChar:
     case EcsI64:

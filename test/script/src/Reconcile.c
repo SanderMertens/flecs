@@ -2372,3 +2372,33 @@ void Reconcile_update_own_nested_struct_used_by_const(void) {
 
     ecs_os_set_api_defaults();
 }
+
+void Reconcile_delete_undeclared_prefab(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            "a {}\n"
+            "prefab b {\n"
+            "  child {}\n"
+            "}\n"
+    });
+    test_assert(s != 0);
+
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    ecs_entity_t child = ecs_lookup(world, "b.child");
+    test_assert(a != 0);
+    test_assert(b != 0);
+    test_assert(child != 0);
+
+    test_int(0, ecs_script_update(world, s, 0, "a {}\n"));
+
+    test_assert(ecs_lookup(world, "a") == a);
+    test_assert(ecs_lookup(world, "b") == 0);
+    test_assert(!ecs_is_alive(world, b));
+    test_assert(!ecs_is_alive(world, child));
+
+    ecs_fini(world);
+}

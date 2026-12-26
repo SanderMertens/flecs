@@ -3725,6 +3725,44 @@ void NonFragmentingChildOf_instantiate_tree_w_on_set_up_childof_observer_crash(v
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_instantiate_tree_w_on_add_childof_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    static Probe foo_ctx = {0}, childof_ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnAdd },
+        .callback = probe_iter,
+        .ctx = &foo_ctx
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_childof(EcsWildcard) }},
+        .events = { EcsOnAdd },
+        .callback = probe_iter,
+        .ctx = &childof_ctx
+    });
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, { Foo }, ecs_value(EcsParent, { p }));
+    test_assert(p_c != 0);
+
+    ecs_os_zeromem(&foo_ctx);
+    ecs_os_zeromem(&childof_ctx);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i);
+    test_int(entities.count, 1);
+
+    test_int(foo_ctx.invoked, 1);
+    test_int(childof_ctx.invoked, 1);
+    test_uint(childof_ctx.e[0], entities.ids[0]);
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_instantiate_w_dont_inherit(void) {
     ecs_world_t *world = ecs_mini();
 
@@ -9374,6 +9412,35 @@ void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_instantiate_w_override_on_set_hook(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_set_hooks(world, Velocity, {
+        .on_set = Velocity_on_set
+    });
+
+    velocity_on_set_invoked = 0;
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t p_c = ecs_insert(world, ecs_value(EcsParent, { p }));
+    ecs_set(world, p_c, Velocity, {1, 2});
+
+    test_int(velocity_on_set_invoked, 1);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entities_t entities = ecs_get_ordered_children(world, i);
+    test_int(entities.count, 1);
+
+    test_assert(ecs_owns(world, entities.ids[0], Velocity));
+    test_int(velocity_on_set_invoked, 2);
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_prefab_get_target_after_delete_instance_children(void) {
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_get_api();
@@ -9943,6 +10010,33 @@ void NonFragmentingChildOf_clone_child_w_value(void) {
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_set(world, prefab, Position, {10, 20});
+    ecs_new_w_parent(world, prefab, NULL);
+
+    ecs_entity_t instance = ecs_new_w_pair(world, EcsIsA, prefab);
+    test_assert(instance != 0);
+
+    ecs_entity_t clone = ecs_clone(world, 0, prefab, true);
+    test_assert(clone != 0);
+    test_assert(ecs_has_id(world, clone, EcsPrefab));
+
+    const Position *p = ecs_get(world, clone, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_iter_t it = ecs_children(world, clone);
+    test_bool(false, ecs_children_next(&it));
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void) {
     test_quarantine("25 Dec 2026");
 
@@ -9967,4 +10061,35 @@ void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child
     test_uint(ecs_get_parent(world, i_c), instance);
 
     ecs_fini(world);
+}
+
+static int on_remove_parent_invoked = 0;
+static ecs_entity_t on_remove_parent = 0;
+
+static void OnRemoveGetParent(ecs_iter_t *it) {
+    test_int(1, it->count);
+    on_remove_parent_invoked ++;
+    test_bool(true, ecs_is_alive(it->world, on_remove_parent));
+    test_uint(on_remove_parent, ecs_get_parent(it->world, it->entities[0]));
+}
+
+void NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .on_remove = OnRemoveGetParent
+    });
+
+    ecs_entity_t parent = ecs_new_w(world, EcsParent);
+    ecs_entity_t child = ecs_new_w_parent(world, parent, NULL);
+    ecs_set(world, child, Position, {10, 20});
+    on_remove_parent = parent;
+
+    ecs_fini(world);
+
+    test_int(1, on_remove_parent_invoked);
 }

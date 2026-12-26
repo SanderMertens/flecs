@@ -273,8 +273,10 @@ void flecs_meta_type_serializer_init(
     int i, count = it->count;
     for (i = 0; i < count; i ++) {
         ecs_entity_t type = it->entities[i];
+        const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
         ecs_vec_t ops;
-        ecs_vec_init_t(NULL, &ops, ecs_meta_op_t, 0);
+        ecs_vec_init_t(NULL, &ops, ecs_meta_op_t,
+            prev ? ecs_vec_count(&prev->ops) + 1 : 0);
 
         int ret = flecs_meta_serialize_type(world, type, 0, &ops, true);
 
@@ -283,7 +285,6 @@ void flecs_meta_type_serializer_init(
             continue;
         }
 
-        const EcsTypeSerializer *prev = ecs_get(world, type, EcsTypeSerializer);
         if (!prev || !ecs_vec_count(&prev->ops)) {
             /* A type that is in use before it has reflection data exists */
             type_ptr[i].existing |= flecs_component_in_use(

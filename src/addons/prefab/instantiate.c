@@ -219,13 +219,8 @@ static void flecs_instantiate_children(
     }
 
     if (inherit) {
-        ecs_instantiate_ctx_t ctx_cur = {base, instance};
-        if (ctx) {
-            ctx_cur = *ctx;
-        }
-
         flecs_instantiate_children_inherit(
-            world, instance, child_range, &ctx_cur, depth);
+            world, instance, child_range, ctx, depth);
         return;
     }
 
@@ -335,11 +330,6 @@ static void flecs_instantiate_children(
     /* Attempt to reserve ids for children that have the same offset from
      * the instance as from the base prefab. This ensures stable ids for
      * instance children, even across networked applications. */
-    ecs_instantiate_ctx_t ctx_cur = {base, instance};
-    if (ctx) {
-        ctx_cur = *ctx;
-    }
-
     for (j = 0; j < child_range.count; j ++) {
         ecs_entity_t prefab_child = children[j + child_range.offset];
         /* The instance is trying to instantiate from a base that is also
@@ -348,7 +338,7 @@ static void flecs_instantiate_children(
         ecs_check(prefab_child != instance, ECS_INVALID_PARAMETER,
             "cycle detected in IsA relationship");
         child_ids[j] = flecs_instantiate_alloc_child_id(
-            world, prefab_child, ctx_cur.root_prefab, ctx_cur.root_instance);
+            world, prefab_child, ctx->root_prefab, ctx->root_instance);
     }
 
     /* Create children */
@@ -365,7 +355,7 @@ static void flecs_instantiate_children(
     /* If prefab child table has children itself, recursively instantiate */
     for (j = 0; j < child_range.count; j ++) {
         ecs_entity_t child = children[j + child_range.offset];
-        flecs_instantiate(world, child, i_children[j], &ctx_cur, depth + 1);
+        flecs_instantiate(world, child, i_children[j], ctx, depth + 1);
     }
 
     flecs_wfree_n(world, ecs_entity_t, child_range.count, child_ids);
@@ -403,9 +393,9 @@ void flecs_instantiate_dont_fragment(
         const ecs_type_info_t *ti = cur->type_info;
         ecs_record_t *r = flecs_entities_get(world, instance);
 
-        void *ptr = NULL;
-        bool is_new = flecs_sparse_on_add_cr(world,
-            r->table, ECS_RECORD_TO_ROW(r->row), cur, true, &ptr);
+        bool is_new = false;
+        void *ptr = flecs_component_sparse_insert(world, cur, r->table,
+            ECS_RECORD_TO_ROW(r->row), 1, true, &is_new);
 
         if (ti) {
             ecs_assert(ptr != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -479,33 +469,30 @@ void flecs_instantiate(
     ECS_TABLE_LOCK(world, base_table);
 
     ecs_component_record_t *cr = flecs_components_get(world, ecs_childof(base));
-    ecs_entity_t on_instantiate = 0;
-    if (cr) {
-        on_instantiate = flecs_get_on_instantiate_children(world, base_table);
-    }
-
-    if (cr && on_instantiate != EcsDontInherit) {
+    ecs_entity_t on_instantiate = cr
+        ? flecs_get_on_instantiate_children(world, base_table)
+        : EcsDontInherit;
+    if (on_instantiate != EcsDontInherit) {
         bool inherit = on_instantiate == EcsInherit;
+        ecs_instantiate_ctx_t root_ctx = {base, instance};
+        if (!ctx) {
+            ctx = &root_ctx;
+        }
+
         ecs_os_perf_trace_push("flecs.instantiate");
 
-        if (cr->flags & EcsIdOrderedChildren) {
-            if (flecs_component_has_non_fragmenting_childof(cr)) {
-                EcsTreeSpawner *ts = flecs_get_mut(
-                    world, ecs_id(EcsTreeSpawner), record,
-                    sizeof(EcsTreeSpawner)).ptr;
-                if (!ts || !ecs_vec_count(&ts->data[0].children)) {
-                    ts = flecs_prefab_spawner_build(world, base);
-                }
-
-                if (ts) {
-                    flecs_spawner_instantiate(world, ts, base, instance, ctx);
-                }
-
-                ecs_os_perf_trace_pop("flecs.instantiate");
-                ECS_TABLE_UNLOCK(world, base_table);
-                return;
+        if (flecs_component_has_non_fragmenting_childof(cr)) {
+            EcsTreeSpawner *ts = flecs_get_mut(
+                world, ecs_id(EcsTreeSpawner), record,
+                sizeof(EcsTreeSpawner)).ptr;
+            if (!ts || !ecs_vec_count(&ts->data[0].children)) {
+                ts = flecs_prefab_spawner_build(world, base);
             }
 
+            if (ts) {
+                flecs_spawner_instantiate(world, ts, instance, ctx);
+            }
+        } else if (cr->flags & EcsIdOrderedChildren) {
             ecs_vec_t *children_vec = &cr->pair->ordered_children;
             int32_t i, count = ecs_vec_count(children_vec);
             ecs_entity_t *children = ecs_vec_first(children_vec);

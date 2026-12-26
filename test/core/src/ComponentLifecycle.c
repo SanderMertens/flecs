@@ -2538,6 +2538,30 @@ void ComponentLifecycle_on_remove_after_delete(void) {
     ecs_fini(world);
 }
 
+void ComponentLifecycle_on_remove_after_remove_all(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_set_hooks(world, Position, {
+        .on_remove = ecs_on_remove(Position)
+    });
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {10, 20}));
+    ecs_entity_t e3 = ecs_insert(world, ecs_value(Position, {10, 20}));
+
+    ecs_remove_all(world, ecs_id(Position));
+    test_assert(!ecs_has(world, e1, Position));
+    test_assert(!ecs_has(world, e2, Position));
+    test_assert(!ecs_has(world, e3, Position));
+    test_int(on_remove_position, 3);
+
+    ecs_fini(world);
+}
+
 static int on_remove_tag_set_position_invoked = 0;
 
 static void on_remove_tag_set_position(ecs_iter_t *it) {
@@ -3624,6 +3648,39 @@ void ComponentLifecycle_on_set_hook_on_auto_override(void) {
         test_int(p->x, 10);
         test_int(p->y, 20);
     }
+
+    ecs_fini(world);
+}
+
+static ecs_id_t on_set_pair_hook_id = 0;
+static int on_set_pair_hook_invoked = 0;
+
+static void on_set_pair_hook(ecs_iter_t *it) {
+    on_set_pair_hook_id = ecs_field_id(it, 0);
+    on_set_pair_hook_invoked ++;
+}
+
+void ComponentLifecycle_on_set_hook_on_override_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, Rel);
+
+    ecs_set_hooks(world, Position, {
+        .on_set = on_set_pair_hook
+    });
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_set_pair_second(world, p, Rel, Position, {10, 20});
+    test_int(on_set_pair_hook_invoked, 1);
+    test_uint(on_set_pair_hook_id, ecs_pair(Rel, ecs_id(Position)));
+
+    on_set_pair_hook_id = 0;
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    test_assert(ecs_owns_id(world, i, ecs_pair(Rel, ecs_id(Position))));
+    test_int(on_set_pair_hook_invoked, 2);
+    test_uint(on_set_pair_hook_id, ecs_pair(Rel, ecs_id(Position)));
 
     ecs_fini(world);
 }
@@ -6913,8 +6970,6 @@ static void RemoveFromOtherOnAdd(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_add_dont_fragment_remove_from_other_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

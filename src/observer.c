@@ -154,6 +154,7 @@ static void flecs_inc_observer_count(
             }
         } else if (cr) {
             cr->flags &= ~flags;
+            cr->flags |= flecs_component_event_flags(world, id);
         }
     }
 
@@ -162,7 +163,9 @@ static void flecs_inc_observer_count(
         ecs_os_free(idt);
     }
 
-    if (ECS_PAIR_FIRST(id) == EcsChildOf) {
+    if (id == EcsAny || ECS_PAIR_FIRST(id) == EcsChildOf ||
+        ECS_PAIR_FIRST(id) == EcsWildcard)
+    {
         ecs_entity_t parent_event = event == EcsOnAdd ? EcsOnSet : event;
         ecs_event_record_t *parent_er = event == EcsOnAdd
             ? flecs_event_record_ensure(&world->observable, EcsOnSet) : evt;
@@ -205,11 +208,9 @@ static void flecs_observer_update_id(
 
     for (int32_t i = 0; i < o->event_count; i ++) {
         ecs_entity_t event = flecs_get_observer_event(term, o->events[i]);
-        int32_t j;
-        for (j = 0; j < i; j ++) {
-            if (event == flecs_get_observer_event(term, o->events[j])) {
-                break;
-            }
+        int32_t j = 0;
+        while (event != flecs_get_observer_event(term, o->events[j])) {
+            j ++;
         }
 
         if (i != j) {
@@ -230,7 +231,9 @@ static void flecs_observer_update_id(
         }
 
         flecs_inc_observer_count(world, event, er, id, delta, up_notify);
-        if (trav && id != ecs_id(EcsParent)) {
+        if (trav && id != ecs_id(EcsParent) &&
+            (event != EcsOnSet || (trav != EcsIsA && trav != EcsChildOf)))
+        {
             flecs_inc_observer_count(world, event, er,
                 ecs_pair(trav, EcsWildcard), delta, up_notify);
         }
