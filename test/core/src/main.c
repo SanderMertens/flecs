@@ -1236,6 +1236,7 @@ void Hierarchies_rel_path_depth_1(void);
 void Hierarchies_rel_path_depth_2(void);
 void Hierarchies_rel_path_no_match(void);
 void Hierarchies_path_custom_sep(void);
+void Hierarchies_path_custom_sep_w_sep_in_name(void);
 void Hierarchies_path_custom_prefix(void);
 void Hierarchies_path_prefix_rel_match(void);
 void Hierarchies_path_prefix_rel_no_match(void);
@@ -8904,6 +8905,10 @@ bake_test_case Hierarchies_testcases[] = {
     {
         "path_custom_sep",
         Hierarchies_path_custom_sep
+    },
+    {
+        "path_custom_sep_w_sep_in_name",
+        Hierarchies_path_custom_sep_w_sep_in_name
     },
     {
         "path_custom_prefix",
@@ -20164,7 +20169,7 @@ static bake_test_suite suites[] = {
         "Hierarchies",
         Hierarchies_setup,
         NULL,
-        124,
+        125,
         Hierarchies_testcases
     },
     {
