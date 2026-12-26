@@ -11,21 +11,11 @@ static bool flecs_query_needs_plan(
     ecs_flags32_t flags = query->pub.flags;
 
     if (query->cache) {
-        if (flags & EcsQueryIsCacheable) {
-            if (!(flags & EcsQueryCacheWithFilter)) {
-                return false;
-            }
-        }
-    } else {
-        ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-        if ((flags & trivial_flags) == trivial_flags) {
-            if (!(flags & EcsQueryMatchWildcards)) {
-                return false;
-            }
-        }
+        return !(flags & EcsQueryIsCacheable) ||
+            (flags & EcsQueryCacheWithFilter);
     }
 
-    return true;
+    return !query->trivial_iter || !(flags & EcsQueryIsTrivial);
 }
 
 #ifdef FLECS_QUERY_PLANS
@@ -707,9 +697,8 @@ static void flecs_query_insert_cache_search(
         op = *ecs_vec_last_t(ctx->ops, ecs_query_op_t);
         ecs_vec_remove_last(ctx->ops);
         op.kind = EcsQueryCacheDontFragment;
-    } else if (q->flags & EcsQueryIsCacheable) {
-        op.kind = EcsQueryIsCache;
     } else {
+        ecs_assert(!(q->flags & EcsQueryIsCacheable), ECS_INTERNAL_ERROR, NULL);
         op.kind = EcsQueryCache;
     }
 
@@ -751,7 +740,8 @@ static void flecs_query_insert_cache_search(
 
             if (filter) {
                 ecs_oper_kind_t oper = term->oper;
-                if (!is_or) {
+                ECS_BIT_COND16(term->flags_, EcsTermIsCacheable, df_term == -1);
+                if (!is_or && df_term == -1) {
                     term->oper = EcsAnd;
                 }
                 flecs_query_compile_term(q->stage, query, term, ctx);
@@ -1032,16 +1022,8 @@ static int16_t flecs_query_find_tree_cache_op(
         return -1;
     }
 
-#if defined(FLECS_DEBUG) && defined(FLECS_CACHED_QUERIES)
-    {
-        ecs_query_cache_t *cache = query->cache;
-        int32_t f, field_count = cache->query->field_count;
-        ecs_assert(field_count == query->pub.field_count,
-            ECS_INTERNAL_ERROR, NULL);
-        for (f = 0; f < field_count; f ++) {
-            ecs_assert(cache->field_map[f] == f, ECS_INTERNAL_ERROR, NULL);
-        }
-    }
+#ifdef FLECS_CACHED_QUERIES
+    ecs_assert(query->cache->field_map == NULL, ECS_INTERNAL_ERROR, NULL);
 #endif
 
     return flecs_ito(int16_t, cache_op);
@@ -1071,7 +1053,6 @@ static ecs_size_t flecs_query_op_ctx_size(
     case EcsQueryIfDontFragment:
         return ECS_SIZEOF(ecs_query_optional_ctx_t);
     case EcsQueryCache:
-    case EcsQueryIsCache:
     case EcsQueryIds:
     case EcsQueryReset:
     case EcsQueryLookup:

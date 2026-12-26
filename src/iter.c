@@ -309,7 +309,7 @@ bool ecs_field_is_readonly(
         "operation invalid before calling next()");
 
     if (!it->query) {
-        return false;
+        return ecs_field_src(it, index) != 0;
     }
 
     ecs_check(it->query->terms != NULL, ECS_INVALID_PARAMETER, NULL);
@@ -342,6 +342,10 @@ bool ecs_field_is_writeonly(
 {
     ecs_check(it->flags & EcsIterIsValid, ECS_INVALID_PARAMETER,
         "operation invalid before calling next()");
+    if (!it->query && ecs_field_src(it, index)) {
+        return false;
+    }
+
     ecs_check(it->query != NULL, ECS_INVALID_PARAMETER,
         "operation only valid for query iterators");
     ecs_check(it->query->terms != NULL, ECS_INVALID_PARAMETER, NULL);

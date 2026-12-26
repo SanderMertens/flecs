@@ -131,11 +131,7 @@ int flecs_script_template_eval_var(
     ecs_script_var_node_t *node,
     bool mut);
 
-ecs_entity_t flecs_script_template_member_interface(
-    const ecs_script_template_t *template,
-    int32_t sp);
-
-bool flecs_script_template_member_is_vector(
+const ecs_script_template_member_t* flecs_script_template_member_by_sp(
     const ecs_script_template_t *template,
     int32_t sp);
 

@@ -653,6 +653,10 @@ void* ecs_table_cache_get(
     const ecs_table_cache_t *cache,
     const ecs_table_t *table);
 
+int32_t flecs_table_cache_index(
+    const ecs_table_cache_t *cache,
+    const ecs_table_record_t *tr);
+
 #define flecs_table_cache_count(cache) ecs_vec_count(&(cache)->records)
 
 bool flecs_table_cache_iter(
@@ -1237,6 +1241,8 @@ ecs_id_t flecs_column_id(
     ecs_table_t *table,
     int32_t column_index);
 
+#define FLECS_BLOOM_FILTER_BITS (62)
+
 uint64_t flecs_table_bloom_filter_add(
     uint64_t filter,
     uint64_t value);
@@ -1468,7 +1474,6 @@ typedef enum {
     EcsQueryAndWcTgt,       /* And operator for (*, T) queries */
     EcsQueryTriv,           /* Trivial search (batches multiple terms) */
     EcsQueryCache,          /* Cached search */
-    EcsQueryIsCache,        /* Cached search for queries that are entirely cached */
     EcsQueryCacheDontFragment, /* Cached search, then DontFragment pairs for (R, *) term */
     EcsQueryUp,             /* Up traversal */
     EcsQuerySelfUp,         /* Self|up traversal */
@@ -1577,6 +1582,7 @@ typedef struct {
     int16_t column;
     int16_t remaining;
     bool non_fragmenting;
+    int8_t rarest;
     ecs_table_t *prev_table;
     const ecs_table_record_t *prev_tr;
 } ecs_query_table_iter_ctx_t;
@@ -1588,6 +1594,7 @@ typedef struct {
     int16_t column;
     int16_t remaining;
     bool non_fragmenting;
+    int8_t rarest;
     ecs_table_t *prev_table;
     const ecs_table_record_t *prev_tr;
 
@@ -1928,6 +1935,7 @@ struct ecs_query_impl_t {
     char *tokens;                 /* Buffer with string tokens used by terms */
     int32_t *monitor;             /* Change monitor for fields with fixed src */
     ecs_termset_t dont_fragment_fields; /* Fields with only DontFragment terms */
+    bool trivial_iter;
 
 #ifdef FLECS_DEBUG
     ecs_termset_t final_terms;    /* Terms that don't use component inheritance */
@@ -2166,11 +2174,7 @@ bool flecs_query_is_trivial_cache_test(
 /* Cache search used by query plan operations. */
 bool flecs_query_cache_search(
     const ecs_query_run_ctx_t *ctx,
-    bool redo);
-
-/* Cache test used by query plan operations. */
-bool flecs_query_cache_test(
-    const ecs_query_run_ctx_t *ctx,
+    bool test,
     bool redo);
 
 bool flecs_query_tree_cache_search(
@@ -2276,11 +2280,85 @@ bool flecs_query_update_fixed_monitor(
 void flecs_query_trivial_set_ids(
     ecs_query_run_ctx_t *ctx);
 
+#define FLECS_QUERY_RARE_TERM_MIN_TABLES (32)
+
+int8_t flecs_query_find_rarest(
+    const ecs_query_run_ctx_t *ctx,
+    int32_t table_count);
+
+static inline int32_t flecs_query_record_entities(
+    const ecs_component_record_t *cr,
+    const ecs_entity_t **entities)
+{
+    if (cr->flags & EcsIdOrderedChildren) {
+        *entities = cr->pair->ordered_children.array;
+        return ecs_vec_count(&cr->pair->ordered_children);
+    } else if (cr->flags & EcsIdDontFragment) {
+        *entities = flecs_sparse_ids(cr->sparse);
+        return flecs_sparse_count(cr->sparse);
+    }
+
+    *entities = NULL;
+    return flecs_table_cache_count(&cr->cache);
+}
+
+static inline FLECS_ALWAYS_INLINE int32_t flecs_query_find_rare_table(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_table_cache_t *cache,
+    int32_t rarest,
+    int32_t cur,
+    int32_t end)
+{
+    const ecs_component_record_t *cr =
+        ctx->qit->cr_cache[ctx->query->pub.terms[rarest].field_index];
+    const ecs_table_cache_elem_t *elems = cr->cache.records.array;
+    const ecs_entity_t *entities;
+    int32_t i, count = flecs_query_record_entities(cr, &entities);
+    for (i = 0; i < count; i ++) {
+        ecs_table_t *table = entities
+            ? flecs_entities_get(ctx->world, entities[i])->table
+            : elems[i].table;
+        int32_t index = -1;
+        if (cache) {
+            const ecs_table_record_t *tr = ecs_table_cache_get(cache, table);
+            if (!tr) {
+                continue;
+            }
+
+            index = flecs_table_cache_index(cache, tr);
+#ifdef FLECS_CACHED_QUERIES
+        } else {
+            const ecs_query_cache_table_t *qt = flecs_query_cache_get_table(
+                ctx->query->cache, table);
+            index = qt ? qt->index : -1;
+#endif
+        }
+
+        if (index >= cur && index < end) {
+            end = index;
+        }
+    }
+
+    return end;
+}
+
+const ecs_table_cache_elem_t* flecs_query_skip_tables(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_table_cache_t *cache,
+    int32_t rarest,
+    const ecs_table_cache_elem_t *cur,
+    const ecs_table_cache_elem_t *end);
+
 /* Iterator for queries with only trivial terms. */
 bool flecs_query_is_trivial_search(
     const ecs_query_run_ctx_t *ctx,
     ecs_query_trivial_ctx_t *op_ctx,
     bool redo);
+
+bool flecs_query_trivial_next_generic(
+    const ecs_query_run_ctx_t *ctx,
+    ecs_query_trivial_ctx_t *op_ctx,
+    ecs_flags64_t term_set);
 
 /* Trivial test for constrained $this. */
 bool flecs_query_trivial_test(
@@ -3515,13 +3593,18 @@ void EcsTreeSpawner_free(
 #ifndef FLECS_OBSERVABLE_H
 #define FLECS_OBSERVABLE_H
 
+typedef struct ecs_id_observers_t {
+    int32_t count;
+    ecs_map_t observers;             /* map<observer_id, observer_t> */
+    ecs_map_t sources;               /* map<entity, map<observer_id, observer_t>> */
+} ecs_id_observers_t;
+
 /** All observers for a specific (component) id */
 typedef struct ecs_event_id_record_t {
-    /* Observers for Self */
-    ecs_map_t self;                  /* map<observer_id, observer_t> */
-    ecs_map_t self_up;               /* map<observer_id, observer_t> */
-    ecs_map_t up;                    /* map<observer_id, observer_t> */
-    ecs_map_t up_notify;             /* map<observer_id, observer_t> */
+    ecs_id_observers_t self;
+    ecs_id_observers_t self_up;
+    ecs_id_observers_t up;
+    ecs_id_observers_t up_notify;
 
     /* Number of active observers for (component) id */
     int32_t observer_count;
@@ -3541,6 +3624,8 @@ typedef struct ecs_observer_impl_t {
     int8_t term_index;          /**< Index of the term in parent observer (single term observers only) */
     ecs_id_t register_id;       /**< Id observer is registered with (single term observers only) */
     const ecs_term_t *term;
+    uint64_t bloom_filter;
+    ecs_entity_t source;
     uint64_t id;                /**< Internal id (not entity id) */
 
     ecs_vec_t children;         /**< If multi observer, vector stores child observers */
@@ -3640,12 +3725,25 @@ bool flecs_default_next_callback(
     ecs_iter_t *it);
 
 /* Invoke observers. */
-void flecs_observers_invoke(
+void flecs_observers_invoke_intern(
     ecs_world_t *world,
-    ecs_map_t *observers,
+    const ecs_id_observers_t *observers,
     ecs_iter_t *it,
     ecs_table_t *table,
     ecs_entity_t trav);
+
+static inline
+void flecs_observers_invoke(
+    ecs_world_t *world,
+    const ecs_id_observers_t *observers,
+    ecs_iter_t *it,
+    ecs_table_t *table,
+    ecs_entity_t trav)
+{
+    if (observers->count) {
+        flecs_observers_invoke_intern(world, observers, it, table, trav);
+    }
+}
 
 /* Invalidate reachable cache. */
 const ecs_vec_t* flecs_reachable_cache_get(
@@ -3667,7 +3765,7 @@ void flecs_emit_propagate_invalidate_tables(
 void flecs_observer_set_disable_bit(
     ecs_world_t *world,
     ecs_entity_t e,
-    ecs_flags32_t bit,
+    ecs_flags64_t bit,
     bool cond);
 
 /* Update disabled state of observers and modules after Disabled was added to
@@ -7773,8 +7871,7 @@ static ecs_iter_t flecs_each_id(
     };
 
     ecs_table_cache_iter_t *cache_it = &it.priv_.iter.each.it;
-    cache_it->elems = NULL;
-    cache_it->remaining = 0;
+    cache_it->elems = cache_it->end = NULL;
     it.priv_.iter.each.cr = NULL;
 
     ecs_component_record_t *cr = flecs_components_get(world, id);
@@ -9572,14 +9669,10 @@ ecs_entity_t ecs_clone(
                 dst_table, i, row);
             flecs_check_valid_w_code(flecs_validate_clone_value(world, p.ti),
                 ECS_INVALID_OPERATION);
-            ECS_TABLE_LOCK(world, dst_table);
-            flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
-            ECS_TABLE_UNLOCK(world, dst_table);
-
-            if (id >= FLECS_HI_COMPONENT_ID || world->non_trivial_set[id]) {
-                int32_t index = ecs_table_column_to_type_index(dst_table, i);
-                flecs_notify_on_set_w_cr(world, dst_table, row, 1,
-                    dst_table->_->records[index].hdr.cr, true, p.ptr);
+            if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+                flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
+            } else {
+                flecs_copy_id(world, dst, dst_r, id, p.ptr, src_ptr, p.ti);
             }
         }
 
@@ -11332,8 +11425,8 @@ static ecs_entity_t flecs_get_parent_from_path(
         const char *next = flecs_path_elem_n(
             path, sep, ecs_os_strlen(sep), &len);
         if (!flecs_name_to_id(path, len, &parent) || parent >= UINT32_MAX ||
-            (parent && flecs_entities_exists(world, parent) &&
-                !(parent = flecs_entities_get_alive(world, parent))))
+            (parent && ecs_exists(world, parent) &&
+                !(parent = ecs_get_alive(world, parent))))
         {
             *error = true;
             return 0;
@@ -12781,7 +12874,7 @@ bool ecs_field_is_readonly(
         "operation invalid before calling next()");
 
     if (!it->query) {
-        return false;
+        return ecs_field_src(it, index) != 0;
     }
 
     ecs_check(it->query->terms != NULL, ECS_INVALID_PARAMETER, NULL);
@@ -12814,6 +12907,10 @@ bool ecs_field_is_writeonly(
 {
     ecs_check(it->flags & EcsIterIsValid, ECS_INVALID_PARAMETER,
         "operation invalid before calling next()");
+    if (!it->query && ecs_field_src(it, index)) {
+        return false;
+    }
+
     ecs_check(it->query != NULL, ECS_INVALID_PARAMETER,
         "operation only valid for query iterators");
     ecs_check(it->query->terms != NULL, ECS_INVALID_PARAMETER, NULL);
@@ -14262,6 +14359,9 @@ static FLECS_ALWAYS_INLINE void flecs_emit_propagate_id_for_range(
     ecs_table_t *table = range->table;
     int32_t count = range->count;
     int32_t offset = range->offset;
+    if (!notify && !table->_->traversable_count) {
+        return;
+    }
 
     bool owned = flecs_component_get_table(cr, table) != NULL;
 
@@ -14291,9 +14391,7 @@ static FLECS_ALWAYS_INLINE void flecs_emit_propagate_id_for_range(
             }
         }
 
-        if (ider->up_notify_count) {
-            flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
-        }
+        flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
     }
 
     int32_t traversable = table->_->traversable_count;
@@ -14334,11 +14432,7 @@ static FLECS_NOINLINE void flecs_emit_propagate_id(
 
         bool notify = false;
         for (int32_t i = 0; i < ider_count; i ++) {
-            ecs_event_id_record_t *ider = iders[i];
-            if (ider->observer_count > ider->up_notify_count) {
-                notify = true;
-                break;
-            }
+            notify |= iders[i]->observer_count > iders[i]->up_notify_count;
         }
 
         int32_t count = ecs_vec_count(&cur->pair->ordered_children);
@@ -14492,9 +14586,7 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     int32_t i;
     for (i = 0; i < ider_count; i ++) {
         ecs_event_id_record_t *ider = iders[i];
-        if (ecs_map_is_init(&ider->up) || ecs_map_is_init(&ider->self_up) ||
-            ecs_map_is_init(&ider->up_notify))
-        {
+        if (ider->up.count || ider->self_up.count || ider->up_notify.count) {
             break;
         }
     }
@@ -15385,6 +15477,8 @@ void ecs_enqueue(
     flecs_enqueue(world, stage, desc);
 }
 
+#define FLECS_FIXED_OBSERVERS_SCAN_MAX (8)
+
 static bool flecs_observer_term_is_not(
     const ecs_term_t *term)
 {
@@ -15498,18 +15592,13 @@ static void flecs_inc_observer_count(
     ecs_assert(idt != NULL, ECS_INTERNAL_ERROR, NULL);
 
     int32_t result = idt->observer_count += value;
-    int32_t category_result;
-    if (up_notify) {
-        category_result = idt->up_notify_count += value;
-    } else {
-        category_result = result - idt->up_notify_count;
-    }
+    idt->up_notify_count += up_notify ? value : 0;
+    int32_t category_result = up_notify
+        ? idt->up_notify_count : result - idt->up_notify_count;
 
     ecs_flags32_t flags = up_notify
         ? EcsIdHasUpNotify : flecs_id_flag_for_event(event);
-    if ((category_result == value && value > 0) ||
-        (category_result == 0 && value < 0))
-    {
+    if (category_result == (value > 0 ? value : 0)) {
         ecs_component_record_t *cr = flecs_components_get(world, id);
         if (value > 0) {
             flecs_observer_set_tables_flags(world, id, flags);
@@ -15580,6 +15669,7 @@ static void flecs_observer_update_id(
     const ecs_term_t *term = impl->term;
     ecs_entity_t trav = term ? term->trav : 0;
     bool up_notify = (impl->flags & EcsObserverIsUpNotify) != 0;
+    ecs_entity_t src = impl->source;
 
     for (int32_t i = 0; i < o->event_count; i ++) {
         ecs_entity_t event = flecs_get_observer_event(term, o->events[i]);
@@ -15594,7 +15684,15 @@ static void flecs_observer_update_id(
 
         ecs_event_record_t *er = flecs_event_record_ensure(o->observable, event);
         ecs_event_id_record_t *idt = flecs_event_id_record_ensure(world, er, id);
-        ecs_map_t *observers = ECS_OFFSET(idt, offset);
+        ecs_id_observers_t *id_observers = ECS_OFFSET(idt, offset);
+        id_observers->count += delta;
+        ecs_map_t *observers = &id_observers->observers;
+        ecs_map_t *sources = &id_observers->sources;
+        if (src) {
+            ecs_map_init_if(sources, &world->allocator);
+            observers = ecs_map_ensure_alloc_t(sources, ecs_map_t, src);
+        }
+
         if (delta > 0) {
             ecs_map_init_if(observers, &world->allocator);
             ecs_map_insert_ptr(observers, impl->id, o);
@@ -15602,6 +15700,12 @@ static void flecs_observer_update_id(
             ecs_map_remove(observers, impl->id);
             if (!ecs_map_count(observers)) {
                 ecs_map_fini(observers);
+                if (src) {
+                    ecs_map_remove_free(sources, src);
+                    if (!ecs_map_count(sources)) {
+                        ecs_map_fini(sources);
+                    }
+                }
             }
         }
 
@@ -15638,7 +15742,9 @@ static void flecs_observer_update_registration(
         flecs_observer_update_id(world, o, offset, id, delta);
     }
 
-    if (!term || !(impl->flags & EcsObserverTableOnly)) {
+    if (!term || !(impl->flags & EcsObserverTableOnly) ||
+        ecs_term_match_0(term))
+    {
         return;
     }
 
@@ -15659,12 +15765,10 @@ static bool flecs_observer_ignore_table(
 {
     ecs_flags32_t table_flags = table->flags, query_flags = impl->flags;
 
-    bool result = (table_flags & EcsTableIsPrefab) &&
-        !(query_flags & EcsQueryMatchPrefab);
-    result = result || ((table_flags & EcsTableIsDisabled) &&
-        !(query_flags & EcsQueryMatchDisabled));
-
-    return result;
+    return ((table_flags & EcsTableIsPrefab) &&
+            !(query_flags & EcsQueryMatchPrefab)) ||
+        ((table_flags & EcsTableIsDisabled) &&
+            !(query_flags & EcsQueryMatchDisabled));
 }
 
 static bool flecs_ignore_observer(
@@ -15675,12 +15779,14 @@ static bool flecs_ignore_observer(
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
     ecs_observer_impl_t *impl = flecs_observer_impl(o);
+    uint64_t filter = impl->bloom_filter;
 
-    if (impl->flags & (EcsObserverIsDisabled|EcsObserverIsParentDisabled)) {
-        return true;
-    }
+#ifdef FLECS_SANITIZE
+    filter &= EcsObserverIsDisabled|EcsObserverIsParentDisabled;
+#endif
 
-    return flecs_observer_ignore_table(impl, table);
+    return !flecs_table_bloom_filter_test(table, filter) ||
+        flecs_observer_ignore_table(impl, table);
 }
 
 static void flecs_default_uni_observer_run_callback(ecs_iter_t *it) {
@@ -15696,73 +15802,82 @@ static bool flecs_term_ref_is_named_var(
     return (ref->id & EcsIsVariable) && ref->name != NULL;
 }
 
-static bool flecs_observer_query_has_range(
+static FLECS_NOINLINE bool flecs_observer_query_iter_range(
+    const ecs_observer_t *o,
     const ecs_query_t *query,
-    ecs_table_range_t *range,
-    const ecs_term_t *term,
-    ecs_id_t event_id,
-    ecs_iter_t *it)
+    ecs_table_range_t range,
+    const ecs_iter_t *event_it,
+    ecs_iter_t *user_it)
 {
-    if (!it) {
-        ecs_iter_t tmp;
-        int result = flecs_query_trivial_has_range(
-            query, NULL, query->stage, range->table, 0, 0);
-        if (result < 0) {
-            result = flecs_observer_query_has_range(
-                query, range, term, event_id, &tmp);
-            if (result) {
-                tmp.flags |= EcsIterSkip; /* Prevent change detection on fini */
-                ecs_iter_fini(&tmp);
-            }
-        }
-
-        return result != 0;
-    }
-
+    ecs_iter_t tmp, *it = user_it ? user_it : &tmp;
+    bool result;
 #ifdef FLECS_QUERY_PLANS
+    const ecs_term_t *term = &o->query->terms[event_it->term_index];
     bool first_var = flecs_term_ref_is_named_var(&term->first);
     bool second_var = flecs_term_ref_is_named_var(&term->second);
-    if (!first_var && !second_var) {
-        return ecs_query_has_range(query, range, it);
-    }
-
-    ecs_world_t *world = query->world;
-    ecs_entity_t first = 0, second = 0;
-    if (first_var) {
-        first = flecs_entities_get_alive(world,
-            ECS_IS_PAIR(event_id) ? ECS_PAIR_FIRST(event_id) : event_id);
-        if (!first) {
-            return false;
-        }
-    }
-
-    if (second_var) {
-        if (!ECS_IS_PAIR(event_id)) {
+    if (first_var || second_var) {
+        ecs_id_t event_id = event_it->event_id;
+        bool is_pair = ECS_IS_PAIR(event_id);
+        ecs_entity_t first = flecs_entities_get_alive(query->world,
+            is_pair ? ECS_PAIR_FIRST(event_id) : event_id);
+        ecs_entity_t second = is_pair ? flecs_entities_get_alive(
+            query->world, ECS_PAIR_SECOND(event_id)) : 0;
+        if ((first_var && !first) || (second_var && !second)) {
             return false;
         }
 
-        second = flecs_entities_get_alive(world, ECS_PAIR_SECOND(event_id));
-        if (!second) {
-            return false;
+        *it = ecs_query_iter(query->stage, query);
+        ecs_iter_set_var_as_range(it, 0, &range);
+        if (first_var) {
+            ecs_iter_set_var(
+                it, ecs_query_find_var(query, term->first.name), first);
         }
-    }
 
-    *it = ecs_query_iter(query->stage, query);
-    ecs_iter_set_var_as_range(it, 0, range);
-    if (first_var) {
-        ecs_iter_set_var(it, ecs_query_find_var(query, term->first.name), first);
-    }
+        if (second_var) {
+            ecs_iter_set_var(
+                it, ecs_query_find_var(query, term->second.name), second);
+        }
 
-    if (second_var) {
-        ecs_iter_set_var(it, ecs_query_find_var(query, term->second.name), second);
-    }
-
-    return ecs_query_next(it);
+        result = ecs_query_next(it);
+    } else
 #else
-    (void)term;
-    (void)event_id;
-    return ecs_query_has_range(query, range, it);
+    (void)o;
+    (void)event_it;
 #endif
+    {
+        result = ecs_query_has_range(query, &range, it);
+    }
+
+    if (result && !user_it) {
+        it->flags |= EcsIterSkip; /* Prevent change detection on fini */
+        ecs_iter_fini(it);
+    }
+
+    return result;
+}
+
+static FLECS_ALWAYS_INLINE bool flecs_observer_query_has_range(
+    const ecs_observer_t *o,
+    const ecs_query_t *query,
+    ecs_table_range_t range,
+    const ecs_iter_t *it,
+    ecs_iter_t *user_it)
+{
+    ecs_assert(query != NULL, ECS_INVALID_PARAMETER, NULL);
+
+    int result = -1;
+    if (!user_it || (query == o->query &&
+        !(flecs_observer_impl(o)->flags & EcsObserverIsMonitor)) ||
+        (query->flags & (EcsQueryMatchOnlySelf|
+            EcsQueryHasComponentInheritance)) == EcsQueryMatchOnlySelf)
+    {
+        result = flecs_query_trivial_has_range(query, user_it, it->stage,
+            range.table, range.offset, range.count);
+    }
+
+    return result < 0 ?
+        flecs_observer_query_iter_range(o, query, range, it, user_it) :
+        result != 0;
 }
 
 static void flecs_observer_invoke(
@@ -15780,27 +15895,12 @@ static void flecs_observer_invoke(
         }
 
         o->run(it);
+        ECS_BIT_SET(it->flags, EcsIterIsValid);
+        ECS_BIT_CLEAR(it->flags, EcsIterNoData);
     } else {
-        ecs_iter_action_t callback = o->callback;
-        it->callback = callback;
-        callback(it);
+        it->callback = o->callback;
+        o->callback(it);
     }
-}
-
-static void flecs_multi_observer_builtin_run(ecs_iter_t *it);
-static void flecs_multi_observer_any_run(ecs_iter_t *it);
-
-static bool flecs_observer_is_monitor_child(
-    const ecs_observer_t *o)
-{
-    if (o->callback != flecs_multi_observer_builtin_run &&
-        o->callback != flecs_multi_observer_any_run)
-    {
-        return false;
-    }
-
-    const ecs_observer_t *parent = o->ctx;
-    return (flecs_observer_impl(parent)->flags & EcsObserverIsMonitor) != 0;
 }
 
 static void flecs_uni_observer_invoke(
@@ -15821,7 +15921,7 @@ static void flecs_uni_observer_invoke(
     }
 
     if ((it->flags & EcsEventLifecycle) && !table->type.count &&
-        !flecs_observer_is_monitor_child(o))
+        !(impl->flags & EcsObserverIsMonitor))
     {
         return;
     }
@@ -15852,7 +15952,6 @@ static void flecs_uni_observer_invoke(
 
     if (!term) {
         /* Invoke trivial observer */
-        it->event = event;
         flecs_observer_invoke(o, it);
     } else {
         ecs_assert(trav == 0 || it->sources[0] != 0, ECS_INTERNAL_ERROR, NULL);
@@ -15867,60 +15966,12 @@ static void flecs_uni_observer_invoke(
 
         it->event = flecs_get_observer_event(term, event);
 
-        bool match = ecs_term_match_this(term);
-        if (match) {
-            /* Invoke observer for $this field */
-            flecs_observer_invoke(o, it);
-        } else {
-            /* Not a $this field, translate the iterator data from a $this field to
-             * a field with it->sources set. */
-            ecs_entity_t observer_src = ECS_TERM_REF_ID(&term->src);
-            ecs_assert(observer_src != 0, ECS_INTERNAL_ERROR, NULL);
-            const ecs_entity_t *entities = it->entities;
-            int32_t i, count = it->count;
-            ecs_entity_t src = it->sources[0];
-            ecs_table_t *old_table = it->table;
-            int16_t old_column = it->columns[0];
-
-            it->entities = NULL;
-            it->count = 0;
-            it->table = NULL;
-            ECS_CONST_CAST(int16_t*, it->columns)[0] = -1;
-
-            /* Loop all entities for which the event was emitted. Usually this is
-            * just one, but it is possible to emit events for a table range. */
-            for (i = 0; i < count; i ++) {
-                ecs_entity_t e = entities[i];
-
-                /* Filter on the source of the observer field */
-                if (observer_src == e) {
-                    if (!src) {
-                        /* Only overwrite source if event wasn't forwarded or
-                        * propagated from another entity. */
-                        it->sources[0] = e;
-                    }
-
-                    flecs_observer_invoke(o, it);
-                    match = true;
-
-                    /* Restore source */
-                    it->sources[0] = src;
-
-                    /* Observer can only match one source explicitly, so we don't
-                    * have to check any other entities. */
-                    break;
-                }
-            }
-
-            it->entities = entities;
-            it->count = count;
-            it->table = old_table;
-            ECS_CONST_CAST(int16_t*, it->columns)[0] = old_column;
-        }
+        flecs_observer_invoke(o, it);
 
         it->row_fields = row_fields;
 
-        if (match && query) {
+        if (query) {
+            ECS_BIT_CLEAR(it->flags, EcsIterNoData);
             ecs_os_inc(&query->eval_count);
         }
     }
@@ -15948,31 +15999,99 @@ static ecs_table_t* flecs_observer_lock_table(
     return NULL;
 }
 
-void flecs_observers_invoke(
+static void flecs_observers_invoke_map(
     ecs_world_t *world,
-    ecs_map_t *observers,
+    const ecs_map_t *observers,
     ecs_iter_t *it,
     ecs_table_t *table,
     ecs_entity_t trav)
 {
-    if (ecs_map_is_init(observers)) {
-        ecs_table_t *lock_table = flecs_observer_lock_table(it, table);
-        (void)lock_table;
-        ECS_TABLE_LOCK(it->world, lock_table);
+    ecs_map_iter_t oit = ecs_map_iter(observers);
+    while (ecs_map_next(&oit)) {
+        ecs_observer_t *o = ecs_map_ptr(&oit);
+        ecs_assert(!it->table || it->table == table, ECS_INTERNAL_ERROR, NULL);
+        flecs_uni_observer_invoke(world, o, it, table, trav);
 
-        ecs_map_iter_t oit = ecs_map_iter(observers);
-        while (ecs_map_next(&oit)) {
-            ecs_observer_t *o = ecs_map_ptr(&oit);
-            ecs_assert(it->table == table, ECS_INTERNAL_ERROR, NULL);
-            flecs_uni_observer_invoke(world, o, it, table, trav);
-
-            ecs_assert(ecs_map_iter_valid(&oit), ECS_INVALID_OPERATION,
-                "observer list modified while notifying: "
-                "cannot create observer from observer");
-        }
-
-        ECS_TABLE_UNLOCK(it->world, lock_table);
+        ecs_assert(ecs_map_iter_valid(&oit), ECS_INVALID_OPERATION,
+            "observer list modified while notifying: "
+            "cannot create observer from observer");
     }
+}
+
+static FLECS_NOINLINE void flecs_fixed_observers_invoke(
+    ecs_world_t *world,
+    const ecs_map_t *sources,
+    ecs_iter_t *it,
+    ecs_table_t *table,
+    ecs_entity_t trav)
+{
+    /* Not a $this field, translate the iterator data from a $this field to
+     * a field with it->sources set. */
+    const ecs_entity_t *entities = it->entities;
+    int32_t i, count = it->count;
+    ecs_entity_t src = it->sources[0];
+    ecs_termset_t ref_fields = it->ref_fields;
+    int16_t old_column = it->columns[0];
+
+    it->entities = NULL;
+    it->count = 0;
+    it->table = NULL;
+    it->ref_fields = 1;
+    ECS_CONST_CAST(int16_t*, it->columns)[0] = -1;
+
+    /* Only overwrite source if event wasn't forwarded or propagated from
+     * another entity. */
+    if (count == 1 || ecs_map_count(sources) > FLECS_FIXED_OBSERVERS_SCAN_MAX) {
+        for (i = 0; i < count; i ++) {
+            it->sources[0] = src ? src : entities[i];
+            flecs_observers_invoke_map(world, ecs_map_get_deref(
+                sources, ecs_map_t, entities[i]), it, table, trav);
+        }
+    } else {
+        ecs_map_iter_t sit = ecs_map_iter(sources);
+        while (ecs_map_next(&sit)) {
+            for (i = 0; i < count; i ++) {
+                if (entities[i] == ecs_map_key(&sit)) {
+                    it->sources[0] = src ? src : entities[i];
+                    flecs_observers_invoke_map(
+                        world, ecs_map_ptr(&sit), it, table, trav);
+                    break;
+                }
+            }
+        }
+    }
+
+    /* Restore source */
+    it->sources[0] = src;
+    it->entities = entities;
+    it->count = count;
+    it->table = table;
+    it->ref_fields = ref_fields;
+    ECS_CONST_CAST(int16_t*, it->columns)[0] = old_column;
+}
+
+void flecs_observers_invoke_intern(
+    ecs_world_t *world,
+    const ecs_id_observers_t *observers,
+    ecs_iter_t *it,
+    ecs_table_t *table,
+    ecs_entity_t trav)
+{
+    ecs_table_t *lock_table = flecs_observer_lock_table(it, table);
+    (void)lock_table;
+    ECS_TABLE_LOCK(it->world, lock_table);
+
+    const ecs_map_t *sources = &observers->sources;
+    if (ecs_map_is_init(sources)) {
+        flecs_fixed_observers_invoke(world, sources, it, table, trav);
+    }
+
+    if (ecs_map_is_init(&observers->observers)) {
+        flecs_observers_invoke_map(
+            world, &observers->observers, it, table, trav);
+    }
+
+    ECS_TABLE_UNLOCK(it->world, lock_table);
 }
 
 static void flecs_multi_observer_invoke_user_it(
@@ -16113,69 +16232,41 @@ static void flecs_multi_observer_invoke_intern(
 
     bool match;
     if (is_not) {
-        ecs_table_range_t range = { .table = table };
         match = flecs_observer_query_has_range(
-            o->query, &range, term, it->event_id, NULL);
-        bool row_match = is_monitor && (table->flags & EcsTableHasParent) &&
-            (prev_table->flags & EcsTableHasParent);
-        if (match || row_match) {
-            /* The target table matches but the entity hasn't moved to it yet. 
-             * Now match the not_query, which will populate the iterator with
-             * data from the table the entity is still stored in. This can fail
-             * when other ids changed in the same move or a term is matched per
-             * entity, in which case the observer isn't invoked for this event. */
-            for (int32_t i = 0; !match && i < o->query->term_count; i ++) {
-                ecs_term_t *t = &o->query->terms[i];
-                if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
-                    goto done;
-                }
+            o, o->query, (ecs_table_range_t){ .table = table }, it, NULL);
+        bool row_match = !match && is_monitor &&
+            (table->flags & prev_table->flags & EcsTableHasParent);
+        for (int32_t i = 0; row_match && i < o->query->term_count; i ++) {
+            ecs_term_t *t = &o->query->terms[i];
+            if (t->oper == EcsNot && ecs_search(world, table, t->id, NULL) >= 0) {
+                return;
             }
-
-            ecs_table_range_t prev_range = {
-                .table = prev_table,
-                .offset = it->offset,
-                .count = it->count
-            };
-            match = flecs_observer_query_has_range(
-                impl->not_query, &prev_range, term, it->event_id, &user_it);
         }
+
+        /* The target table matches but the entity hasn't moved to it yet.
+         * Now match the not_query, which will populate the iterator with
+         * data from the table the entity is still stored in. This can fail
+         * when other ids changed in the same move or a term is matched per
+         * entity, in which case the observer isn't invoked for this event. */
+        match = (match || row_match) && flecs_observer_query_has_range(
+            o, impl->not_query, (ecs_table_range_t){
+                prev_table, it->offset, it->count }, it, &user_it);
     } else {
-        ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-        int trivial = -1;
-        if (!is_monitor || !(~o->query->flags & trivial_flags)) {
-            trivial = flecs_query_trivial_has_range(o->query, &user_it,
-                it->stage, table, it->offset, it->count);
-        }
-
-        match = trivial > 0;
-        if (trivial < 0) {
-            ecs_table_range_t range = {
-                .table = table,
-                .offset = it->offset,
-                .count = it->count
-            };
-
-            match = flecs_observer_query_has_range(
-                o->query, &range, term, it->event_id, &user_it);
-        }
+        match = flecs_observer_query_has_range(o, o->query,
+            (ecs_table_range_t){ table, it->offset, it->count }, it, &user_it);
     }
 
     if (match) {
         /* Monitor observers only invoke when the query matches for the first
          * time with an entity */
-        ecs_table_range_t prev_range = { .table = prev_table };
-        if (is_monitor && !no_other && flecs_observer_query_has_range(
-            o->query, &prev_range, term, it->event_id, NULL))
+        if (!is_monitor || no_other || !flecs_observer_query_has_range(
+            o, o->query, (ecs_table_range_t){ .table = prev_table }, it, NULL))
         {
-            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
-            ecs_iter_fini(&user_it);
-            goto done;
+            impl->last_event_id[0] = it->event_cur;
+            impl->last_event_field = pivot_field_bit;
+
+            flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
         }
-
-        impl->last_event_id[0] = it->event_cur;
-        impl->last_event_field = pivot_field_bit;
-
-        flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
 
         user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
         ecs_iter_fini(&user_it);
@@ -16184,9 +16275,6 @@ static void flecs_multi_observer_invoke_intern(
          * useful to measure how often the observer was actually invoked. */
         o->query->eval_count --;
     }
-
-done:
-    return;
 }
 
 static void flecs_multi_observer_invoke(
@@ -16234,40 +16322,29 @@ bool flecs_default_next_callback(ecs_iter_t *it) {
 }
 
 /* Run action for children of multi observer */
-static void flecs_multi_observer_builtin_run(ecs_iter_t *it) {
+static void flecs_multi_observer_run(
+    ecs_iter_t *it,
+    ecs_iter_action_t callback)
+{
     ecs_observer_t *o = it->ctx;
-    ecs_run_action_t run = o->run;
 
-    if (run) {
-        if (flecs_observer_impl(o)->flags & EcsObserverBypassQuery) {
-            it->next = flecs_default_next_callback;
-            it->callback = flecs_multi_observer_invoke;
-            it->interrupted_by = 0;
-            it->run_ctx = o->run_ctx;
-            run(it);
-            return;
-        }
+    if (o->run && (flecs_observer_impl(o)->flags & EcsObserverBypassQuery)) {
+        it->next = flecs_default_next_callback;
+        it->callback = callback;
+        it->interrupted_by = 0;
+        it->run_ctx = o->run_ctx;
+        o->run(it);
+    } else {
+        callback(it);
     }
+}
 
-    flecs_multi_observer_invoke(it);
+static void flecs_multi_observer_builtin_run(ecs_iter_t *it) {
+    flecs_multi_observer_run(it, flecs_multi_observer_invoke);
 }
 
 static void flecs_multi_observer_any_run(ecs_iter_t *it) {
-    ecs_observer_t *o = it->ctx;
-    ecs_run_action_t run = o->run;
-
-    if (run) {
-        if (flecs_observer_impl(o)->flags & EcsObserverBypassQuery) {
-            it->next = flecs_default_next_callback;
-            it->callback = flecs_multi_observer_invoke_any;
-            it->interrupted_by = 0;
-            it->run_ctx = o->run_ctx;
-            run(it);
-            return;
-        }
-    }
-
-    flecs_multi_observer_invoke_any(it);
+    flecs_multi_observer_run(it, flecs_multi_observer_invoke_any);
 }
 
 static void flecs_observer_yield_existing(
@@ -16275,28 +16352,17 @@ static void flecs_observer_yield_existing(
     ecs_observer_t *o,
     bool yield_on_remove)
 {
-    ecs_run_action_t run = o->run;
-    if (!run) {
-        run = flecs_multi_observer_invoke_no_query;
-    }
-
+    ecs_run_action_t run = o->run
+        ? o->run : flecs_multi_observer_invoke_no_query;
     flecs_commands_begin(world, flecs_stage_from_readonly_world(world));
 
     /* If yield existing is enabled, invoke for each thing that matches
      * the event, if the event is iterable. */
     int i, count = o->event_count;
     for (i = 0; i < count; i ++) {
-        ecs_entity_t event = o->events[i];
-
         /* We only yield for OnRemove events if the observer is deleted. */
-        if (event == EcsOnRemove) {
-            if (!yield_on_remove) {
-                continue;
-            }
-        } else {
-            if (yield_on_remove) {
-                continue;
-            }
+        if ((o->events[i] == EcsOnRemove) != yield_on_remove) {
+            continue;
         }
 
         ecs_iter_t it;
@@ -16373,7 +16439,7 @@ static bool flecs_observer_term_is_trivial(
     const ecs_term_t *term,
     ecs_id_t component_id)
 {
-    return !flecs_observer_term_is_not(term) && ecs_term_match_this(term) &&
+    return !flecs_observer_term_is_not(term) &&
         ((term->src.id & EcsTraverseFlags) == EcsSelf) && !term->trav &&
         ECS_PAIR_FIRST(component_id) != EcsChildOf;
 }
@@ -16390,6 +16456,8 @@ static void flecs_uni_observer_init(
     }
 
     impl->register_id = component_id;
+    impl->source = term && !ecs_term_match_this(term)
+        ? ECS_TERM_REF_ID(&term->src) : 0;
     if (term && (o->query ||
         !flecs_observer_term_is_trivial(term, component_id)))
     {
@@ -16405,19 +16473,12 @@ static void flecs_uni_observer_init(
         int32_t e, count = o->event_count;
         bool has_on_add = false;
         for (e = 0; e < count; e ++) {
-            if (o->events[e] == EcsOnAdd) {
-                has_on_add = true;
-            }
+            has_on_add |= o->events[e] == EcsOnAdd;
         }
 
         for (e = 0; e < count; e ++) {
             if (o->events[e] == EcsOnSet) {
-                if (has_on_add) {
-                    /* Already registered */
-                    o->events[e] = 0;
-                } else {
-                    o->events[e] = EcsOnAdd;
-                }
+                o->events[e] = has_on_add ? 0 : EcsOnAdd;
             }
         }
     }
@@ -16435,6 +16496,11 @@ void flecs_observer_add_child(
     ecs_observer_t *child = flecs_observer_new(world, o->entity, desc);
     ecs_observer_impl_t *impl = flecs_observer_impl(child);
     impl->last_event_id = desc->last_event_id;
+    if (!o->query || (term && ecs_term_match_this(term) &&
+        !flecs_observer_term_is_not(term)))
+    {
+        impl->bloom_filter = flecs_observer_impl(o)->bloom_filter;
+    }
 
     int32_t i;
     for (i = 0; i < FLECS_EVENT_DESC_MAX && desc->events[i]; i ++) {
@@ -16495,13 +16561,14 @@ static int flecs_multi_observer_init(
 
     /* Mark observer as multi observer */
     impl->flags |= EcsObserverIsMulti;
+    impl->bloom_filter = query->bloom_filter;
 
     /* Create a child observer for each term in the query */
     ecs_observer_desc_t child_desc = {
         .callback = flecs_multi_observer_builtin_run,
         .ctx = o,
         .last_event_id = impl->last_event_id,
-        .flags_ = impl->flags & ~(EcsObserverIsMulti|EcsObserverIsMonitor|
+        .flags_ = impl->flags & ~(EcsObserverIsMulti|
             EcsObserverYieldOnCreate|EcsObserverYieldOnDelete)
     };
     ecs_os_memcpy_n(child_desc.events, o->events, ecs_entity_t, o->event_count);
@@ -16511,12 +16578,12 @@ static int flecs_multi_observer_init(
     bool not_only = optional_only && desc->events[0] == EcsMonitor;
     bool has_not = false;
     for (i = 0; i < term_count; i ++) {
-        if (!flecs_observer_term_is_optional(o, &query->terms[i])) {
-            if (ecs_term_match_this(&query->terms[i])) {
-                optional_only = false;
-                if (!flecs_observer_term_is_not(&query->terms[i])) {
-                    not_only = false;
-                }
+        if (!flecs_observer_term_is_optional(o, &query->terms[i]) &&
+            ecs_term_match_this(&query->terms[i]))
+        {
+            optional_only = false;
+            if (!flecs_observer_term_is_not(&query->terms[i])) {
+                not_only = false;
             }
         }
 
@@ -16570,16 +16637,14 @@ static int flecs_multi_observer_init(
             /* For table event observers, only observe a single $this|self 
              * term. Make sure to create observers for non-self terms, as those
              * require event propagation. */
-            if (ecs_term_match_this(term) && 
-               (term->src.id & EcsTraverseFlags) == EcsSelf) 
+            if (oper == EcsAnd && ecs_term_match_this(term) &&
+               (term->src.id & EcsTraverseFlags) == EcsSelf)
             {
-                if (oper == EcsAnd) {
-                    if (!self_term_handled) {
-                        self_term_handled = true;
-                    } else {
-                        continue;
-                    }
+                if (self_term_handled) {
+                    continue;
                 }
+
+                self_term_handled = true;
             }
         }
 
@@ -16686,11 +16751,13 @@ static int flecs_multi_observer_init(
 
 static bool flecs_observer_init_trivial(
     ecs_world_t *world,
-    const ecs_query_desc_t *desc,
+    const ecs_observer_desc_t *observer_desc,
     ecs_term_t *term,
     ecs_flags32_t *flags)
 {
-    if ((desc->expr && desc->expr[0]) || desc->order_by_callback ||
+    const ecs_query_desc_t *desc = &observer_desc->query;
+    if (observer_desc->events[0] == EcsMonitor ||
+        (desc->expr && desc->expr[0]) || desc->order_by_callback ||
         desc->group_by_callback || !ecs_term_is_initialized(term) ||
         ecs_term_is_initialized(&desc->terms[1]))
     {
@@ -16717,12 +16784,17 @@ static bool flecs_observer_init_trivial(
         return false;
     }
 #endif
-    if (term->oper != EcsAnd || !ecs_term_match_this(term) ||
+    bool fixed = (term->src.id & EcsIsEntity) && !ecs_term_match_0(term) &&
+        !flecs_query_is_builtin_pred(ECS_TERM_REF_ID(&term->first)) &&
+        !observer_desc->yield_existing && !(observer_desc->flags_ &
+            (EcsObserverYieldOnCreate|EcsObserverYieldOnDelete));
+    if (term->oper != EcsAnd || (!ecs_term_match_this(term) && !fixed) ||
         ((term->src.id & EcsTraverseFlags) != EcsSelf) || term->trav ||
         ECS_PAIR_FIRST(term->id) == EcsChildOf ||
         (term->flags_ & (EcsTermIsToggle|EcsTermDontFragment|EcsTermIsSparse|
             EcsTermTransitive|EcsTermReflexive|EcsTermIdInherited|EcsTermIsMember)) ||
-        (!special && (!(term->flags_ & EcsTermIsTrivial) || term->inout)) ||
+        (!special && !fixed && !(term->flags_ & EcsTermIsTrivial)) ||
+        ((!special || fixed) && term->inout) ||
         (wildcard && term->id != EcsAny && !(term->flags_ & EcsTermIsCacheable)))
     {
         return false;
@@ -16776,8 +16848,8 @@ ecs_observer_t* flecs_observer_init(
     int32_t term_count = 1;
     ecs_flags32_t query_flags = 0;
     ecs_query_t *own_query = NULL;
-    if (!query && (desc->events[0] == EcsMonitor || !flecs_observer_init_trivial(
-        world, &desc->query, &trivial_term, &query_flags)))
+    if (!query && !flecs_observer_init_trivial(
+        world, desc, &trivial_term, &query_flags))
     {
         /* Make writable copy of query desc so that we can set name. This will
          * make debugging easier, as any error messages related to creating the
@@ -16816,12 +16888,11 @@ ecs_observer_t* flecs_observer_init(
 #ifdef FLECS_QUERY_PLANS
     int var_count = 0;
     for (i = 0; i < term_count; i ++) {
-        const ecs_term_t *term = &terms[i];
-        if (!ecs_term_match_this(term)) {
-            if (term->src.id & EcsIsVariable) {
-                /* Term has a non-$this variable source */
-                var_count ++;
-            }
+        if (!ecs_term_match_this(&terms[i]) &&
+            (terms[i].src.id & EcsIsVariable))
+        {
+            /* Term has a non-$this variable source */
+            var_count ++;
         }
     }
 
@@ -16861,17 +16932,13 @@ ecs_observer_t* flecs_observer_init(
             o->event_count ++;
             impl->flags |= EcsObserverIsMonitor;
             if (desc->yield_existing) {
-                impl->flags |= EcsObserverYieldOnCreate;
-                impl->flags |= EcsObserverYieldOnDelete;
+                impl->flags |= EcsObserverYieldOnCreate|EcsObserverYieldOnDelete;
             }
         } else {
             o->events[i] = event;
             if (desc->yield_existing) {
-                if (event == EcsOnRemove) {
-                    impl->flags |= EcsObserverYieldOnDelete;
-                } else {
-                    impl->flags |= EcsObserverYieldOnCreate;
-                }
+                impl->flags |= event == EcsOnRemove
+                    ? EcsObserverYieldOnDelete : EcsObserverYieldOnCreate;
             }
         }
 
@@ -16907,6 +16974,7 @@ ecs_observer_t* flecs_observer_init(
         ecs_id_t id = terms->id;
         if (query != own_query) {
             id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+            impl->bloom_filter = query->bloom_filter;
         }
 
         flecs_uni_observer_init(world, o, terms, id);
@@ -16940,27 +17008,24 @@ ecs_entity_t ecs_observer_init(
         entity_created = true;
     }
 
-    if (!entity) {
-        ecs_observer_t *o = flecs_observer_init(world, entity, NULL, desc);
-        if (!o) {
-            goto error;
-        }
-
-        ecs_vec_append_t(NULL, &world->observable.global_observers,
-            ecs_observer_t*)[0] = o;
-    } else {
+    if (entity) {
         EcsPoly *poly = flecs_poly_bind(world, entity, ecs_observer_t);
         ecs_check(poly->poly == NULL, ECS_INVALID_OPERATION,
             "entity %s already is an observer, use ecs_observer_update() "
                 "to modify",
                     flecs_errstr(ecs_get_path(world, entity)));
         (void)poly;
+    }
 
-        ecs_observer_t *o = flecs_observer_init(world, entity, NULL, desc);
-        if (!o) {
-            goto error;
-        }
+    ecs_observer_t *o = flecs_observer_init(world, entity, NULL, desc);
+    if (!o) {
+        goto error;
+    }
 
+    if (!entity) {
+        ecs_vec_append_t(NULL, &world->observable.global_observers,
+            ecs_observer_t*)[0] = o;
+    } else {
         ecs_assert(o->entity == entity, ECS_INTERNAL_ERROR, NULL);
         ecs_get_mut_pair(world, entity, EcsPoly, EcsObserver)->poly = o;
 
@@ -17016,18 +17081,9 @@ ecs_entity_t ecs_observer_update(
     flecs_poly_update_ctx(&o->run_ctx, &o->run_ctx_free,
         desc->run_ctx, desc->run_ctx_free, false);
 
-    if (desc->run) {
+    if (desc->run || desc->callback) {
         o->run = desc->run;
-        if (!desc->callback) {
-            o->callback = NULL;
-        }
-    }
-
-    if (desc->callback) {
         o->callback = desc->callback;
-        if (!desc->run) {
-            o->run = NULL;
-        }
     }
 
     flecs_poly_modified(world, entity, ecs_observer_t);
@@ -17102,7 +17158,7 @@ void flecs_observer_fini(
 void flecs_observer_set_disable_bit(
     ecs_world_t *world,
     ecs_entity_t e,
-    ecs_flags32_t bit,
+    ecs_flags64_t bit,
     bool cond)
 {
     const EcsPoly *poly = ecs_get_pair(world, e, EcsPoly, EcsObserver);
@@ -17115,14 +17171,13 @@ void flecs_observer_set_disable_bit(
     if (impl->flags & EcsObserverIsMulti) {
         ecs_observer_t **children = ecs_vec_first(&impl->children);
         int32_t i, children_count = ecs_vec_count(&impl->children);
-        if (children_count) {
-            for (i = 0; i < children_count; i ++) {
-                ECS_BIT_COND(flecs_observer_impl(children[i])->flags, bit, cond);
-            }
+        for (i = 0; i < children_count; i ++) {
+            ECS_BIT_COND(
+                flecs_observer_impl(children[i])->bloom_filter, bit, cond);
         }
     } else {
         flecs_poly_assert(o, ecs_observer_t);
-        ECS_BIT_COND(impl->flags, bit, cond);
+        ECS_BIT_COND(impl->bloom_filter, bit, cond);
     }
 }
 
@@ -18854,11 +18909,8 @@ int32_t flecs_poly_claim_(
     ecs_header_t *hdr = poly;
     ecs_assert(hdr->type != 0, ECS_INVALID_PARAMETER,
         "invalid/freed pointer to flecs object detected");
-    if (ecs_os_has_threading()) {
-        return ecs_os_ainc(&hdr->refcount);
-    } else {
-        return ++hdr->refcount;
-    }
+    return ecs_os_api.ainc_ ?
+        ecs_os_ainc(&hdr->refcount) : ++hdr->refcount;
 }
 
 int32_t flecs_poly_release_(
@@ -18868,11 +18920,8 @@ int32_t flecs_poly_release_(
     ecs_header_t *hdr = poly;
     ecs_assert(hdr->type != 0, ECS_INVALID_PARAMETER,
         "invalid/freed pointer to flecs object detected");
-    if (ecs_os_has_threading()) {
-        return ecs_os_adec(&hdr->refcount);
-    } else {
-        return --hdr->refcount;
-    }
+    return ecs_os_api.adec_ ?
+        ecs_os_adec(&hdr->refcount) : --hdr->refcount;
 }
 
 int32_t flecs_poly_refcount(
@@ -22481,22 +22530,12 @@ static void flecs_fini_non_this_on_remove_observers(
     while (ecs_each_next(&it)) {
         int32_t i;
         for (i = 0; i < it.count; i ++) {
-            ecs_entity_t e = it.entities[i];
-            const ecs_observer_t *o = ecs_observer_get(world, e);
-            if (!o) {
-                continue;
+            const ecs_observer_t *o = ecs_observer_get(world, it.entities[i]);
+            if (o && (flecs_observer_impl(o)->source || (o->query &&
+                !(o->query->flags & EcsQueryMatchOnlyThis))))
+            {
+                ecs_delete((ecs_world_t*)stage, it.entities[i]);
             }
-
-            const ecs_query_t *q = o->query;
-            if (!q) {
-                continue;
-            }
-
-            if (q->flags & EcsQueryMatchOnlyThis) {
-                continue;
-            }
-
-            ecs_delete((ecs_world_t*)stage, it.entities[i]);
         }
     }
 
@@ -34638,15 +34677,14 @@ bool flecs_sparse_has(
 {
     ecs_assert(sparse != NULL, ECS_INVALID_PARAMETER, NULL);
     
-    uint64_t index = (uint32_t)id;
-    ecs_sparse_page_t *page = flecs_sparse_get_page(sparse, 
-        FLECS_SPARSE_PAGE(index));
-    if (!page || !page->sparse) {
+    int32_t page_index = FLECS_SPARSE_PAGE(id);
+    if (page_index >= ecs_vec_count(&sparse->pages)) {
         return false;
     }
 
-    int32_t offset = FLECS_SPARSE_OFFSET(id);
-    int32_t dense = page->sparse[offset];
+    const int32_t *indices = ecs_vec_get_t(
+        &sparse->pages, ecs_sparse_page_t, page_index)->sparse;
+    int32_t dense = indices ? indices[FLECS_SPARSE_OFFSET(id)] : 0;
     return dense && (dense < sparse->count);
 }
 
@@ -36183,7 +36221,9 @@ static int flecs_query_create_cache(
         ecs_term_t *terms = q->terms;
         for (i = 0; i < count; i ++) {
             ecs_term_t *term = &terms[i];
-            if (term->flags_ & EcsTermIsCacheable) {
+            if ((q->flags & EcsQueryIsCacheable) ||
+                (term->flags_ & EcsTermIsCacheable))
+            {
                 cache_desc.terms[dst_count] = *term;
                 field_map[dst_field] = flecs_ito(int8_t, term->field_index);
                 dst_count ++;
@@ -36200,10 +36240,12 @@ static int flecs_query_create_cache(
                 goto error;
             }
 
-            impl->cache->field_map = flecs_alloc_n(&impl->stage->allocator,
-                int8_t, FLECS_TERM_COUNT_MAX);
-
-            ecs_os_memcpy_n(impl->cache->field_map, field_map, int8_t, dst_count);
+            if (dst_count != count) {
+                impl->cache->field_map = flecs_alloc_n(
+                    &impl->stage->allocator, int8_t, FLECS_TERM_COUNT_MAX);
+                ecs_os_memcpy_n(
+                    impl->cache->field_map, field_map, int8_t, dst_count);
+            }
         }
     }
 
@@ -36807,7 +36849,6 @@ const char* flecs_query_op_str(
     case EcsQueryAndWcTgt:       return "and_wct     ";
     case EcsQueryTriv:           return "triv        ";
     case EcsQueryCache:          return "cache       ";
-    case EcsQueryIsCache:        return "xcache      ";
     case EcsQueryCacheDontFragment: return "cache_df    ";
     case EcsQueryUp:             return "up          ";
     case EcsQuerySelfUp:         return "selfup      ";
@@ -38540,27 +38581,42 @@ static void flecs_normalize_term_name(
 static void flecs_query_set_self_trivial(
     ecs_query_t *q)
 {
-    bool self_trivial = q->term_count && !q->row_fields &&
+    ecs_flags32_t opers = 0, flags = 0;
+    ecs_id_t ids = 0;
+    bool has_derived = q->flags & EcsQueryHasComponentInheritance;
+    bool simple = q->term_count &&
         !(q->flags & (EcsQueryHasPred|EcsQueryHasScopes|EcsQueryHasRefs|
-            EcsQueryMatchNothing|EcsQueryMatchWildcards));
+            EcsQueryMatchNothing));
 
-    for (int32_t i = 0; self_trivial && i < q->term_count; i ++) {
+    for (int32_t i = 0; simple && i < q->term_count; i ++) {
         const ecs_term_t *term = &q->terms[i];
-        if ((term->oper != EcsAnd && term->oper != EcsNot) ||
-            (term->flags_ & (EcsTermIsOr|EcsTermIsToggle|EcsTermDontFragment|
-                EcsTermIsSparse|EcsTermTransitive|EcsTermReflexive|EcsTermIsMember|
-                EcsTermIsScope|EcsTermMatchAny|EcsTermMatchAnySrc)) ||
-            !ecs_term_match_this(term) ||
-            !(term->src.id & EcsSelf) ||
-            (term->trav && term->trav != EcsIsA) ||
-            ecs_id_is_wildcard(term->id) ||
-            (ECS_HAS_RELATION(term->id, EcsChildOf) && ECS_PAIR_SECOND(term->id)))
-        {
-            self_trivial = false;
-        }
+        opers |= 1u << term->oper;
+        flags |= term->flags_;
+        ids |= term->id;
+        simple = ecs_term_match_this(term) &&
+            (term->src.id & EcsSelf) &&
+            (!term->trav || term->trav == EcsIsA) &&
+            (term->oper != EcsOptional || !(term->src.id & EcsUp)) &&
+            !term->first.name && !term->second.name &&
+            ECS_PAIR_FIRST(term->id) != EcsWildcard &&
+            (!ECS_HAS_RELATION(term->id, EcsChildOf) ||
+                !ECS_PAIR_SECOND(term->id));
     }
 
-    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, self_trivial);
+    simple &= !(opers & ~((1u << EcsAnd)|(1u << EcsNot)|(1u << EcsOptional))) &&
+        !(flags & (EcsTermIsOr|EcsTermIsToggle|EcsTermDontFragment|
+            EcsTermTransitive|EcsTermReflexive|EcsTermIsMember|
+            EcsTermIsScope|EcsTermMatchAny|EcsTermMatchAnySrc));
+
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, simple && (!has_derived ||
+        (!(opers & (1u << EcsOptional)) && !(flags & EcsTermIsSparse) &&
+        q->static_id_fields == (ecs_termset_t)((1llu << q->term_count) - 1))));
+
+    simple &= (opers & (1u << EcsAnd)) && !(ids & (ECS_AUTO_OVERRIDE|ECS_TOGGLE));
+    flecs_query_impl(q)->trivial_iter = (q->flags & EcsQueryMatchOnlySelf) &&
+        ((q->flags & EcsQueryIsTrivial) || simple) && !has_derived &&
+        !(q->flags & (EcsQueryMatchPrefab|EcsQueryMatchDisabled|
+            EcsQueryMatchWildcards));
 }
 
 static int flecs_query_finalize_terms(
@@ -44542,7 +44598,7 @@ uint64_t flecs_table_bloom_filter_add(
     uint64_t filter,
     uint64_t value)
 {
-    filter |= 1llu << (value % 64);
+    filter |= 1llu << ((uint32_t)value % FLECS_BLOOM_FILTER_BITS);
     return filter;
 }
 
@@ -45134,6 +45190,22 @@ void* ecs_table_cache_get(
     return NULL;
 }
 
+int32_t flecs_table_cache_index(
+    const ecs_table_cache_t *cache,
+    const ecs_table_record_t *tr)
+{
+    const ecs_table_cache_elem_t *records = cache->records.array;
+    int32_t index = tr->cache_index, count = ecs_vec_count(&cache->records);
+    while (count > UINT16_MAX + 1 && records[index].tr != tr) {
+        index += UINT16_MAX + 1;
+        ecs_assert(index < count, ECS_INTERNAL_ERROR, NULL);
+    }
+
+    ecs_assert(records[index].tr == tr, ECS_INTERNAL_ERROR, NULL);
+
+    return index;
+}
+
 void* ecs_table_cache_remove(
     ecs_table_cache_t *cache,
     uint64_t table_id,
@@ -45151,14 +45223,7 @@ void* ecs_table_cache_remove(
     ecs_table_cache_elem_t *records = ecs_vec_first_t(
         &cache->records, ecs_table_cache_elem_t);
 
-    const ecs_table_record_t *tr = (ecs_table_record_t*)elem;
-    int32_t index = tr->cache_index;
-    while (last > UINT16_MAX && records[index].tr != tr) {
-        index += UINT16_MAX + 1;
-        ecs_assert(index <= last, ECS_INTERNAL_ERROR, NULL);
-    }
-
-    ecs_assert(records[index].tr == tr, ECS_INTERNAL_ERROR, NULL);
+    int32_t index = flecs_table_cache_index(cache, (ecs_table_record_t*)elem);
 
     if (ecs_map_is_init(&cache->index)) {
         ecs_map_remove(&cache->index, table_id);
@@ -45187,7 +45252,7 @@ static bool flecs_table_cache_iter_init(
     out->elems = ecs_vec_first_t(
         ECS_CONST_CAST(ecs_vec_t*, &cache->records),
         ecs_table_cache_elem_t);
-    out->remaining = count;
+    out->end = &out->elems[count];
     out->cur = NULL;
     out->flags = empty_flags;
     return count != 0;
@@ -45216,11 +45281,8 @@ const ecs_table_cache_elem_t* flecs_table_cache_next(
 {
     ecs_flags32_t flags = it->flags;
 
-    while (it->remaining > 0) {
-        const ecs_table_cache_elem_t *next = it->elems;
-        it->elems ++;
-        it->remaining --;
-
+    while (it->elems < it->end) {
+        const ecs_table_cache_elem_t *next = it->elems ++;
         if (next->table->flags & flags) {
             it->cur = next;
             return next;
@@ -51509,11 +51571,6 @@ typedef struct ecs_script_type_entity_t {
     bool in_for;
 } ecs_script_type_entity_t;
 
-typedef struct ecs_script_type_interface_var_t {
-    int32_t sp;
-    ecs_entity_t interface;
-} ecs_script_type_interface_var_t;
-
 typedef struct ecs_script_type_query_var_t {
     int32_t sp;
     ecs_script_query_node_t *node;
@@ -51524,7 +51581,6 @@ typedef struct ecs_script_type_visitor_t {
     ecs_vec_t tables;
     ecs_vec_t entities;
     ecs_vec_t skipped_vars;
-    ecs_vec_t interface_vars;
     ecs_vec_t query_vars;
     ecs_hashmap_t names;
 
@@ -52029,11 +52085,7 @@ int flecs_script_template_eval_var(
     ecs_script_var_node_t *node,
     bool mut);
 
-ecs_entity_t flecs_script_template_member_interface(
-    const ecs_script_template_t *template,
-    int32_t sp);
-
-bool flecs_script_template_member_is_vector(
+const ecs_script_template_member_t* flecs_script_template_member_by_sp(
     const ecs_script_template_t *template,
     int32_t sp);
 
@@ -54772,13 +54824,8 @@ static bool flecs_json_serialize_iter_result_sources(
     const ecs_iter_t *it,
     ecs_strbuf_t *buf)
 {
-    const ecs_query_t *q = it->query;
-    if (!q) {
-        return false;
-    }
-
     ecs_world_t *world = it->world;
-    int32_t f, field_count = it->field_count;
+    int32_t f, field_count = it->sources ? it->field_count : 0;
 
     for (f = 0; f < field_count; f ++) {
         if (it->sources[f]) {
@@ -78009,9 +78056,9 @@ static ecs_size_t flecs_event_id_record_memory_get(
     }
 
     ecs_size_t result = ECS_SIZEOF(ecs_event_id_record_t);
-    result += flecs_map_memory_get(&eir->self, 0);
-    result += flecs_map_memory_get(&eir->self_up, 0);
-    result += flecs_map_memory_get(&eir->up, 0);
+    result += flecs_map_memory_get(&eir->self.observers, 0);
+    result += flecs_map_memory_get(&eir->self_up.observers, 0);
+    result += flecs_map_memory_get(&eir->up.observers, 0);
     return result;
 }
 
@@ -80816,10 +80863,7 @@ static void flecs_query_cache_on_rematch_event(
         return;
     }
 
-    if ((it->table->flags & EcsTableNotQueryable) ||
-        !flecs_table_bloom_filter_test(
-            it->table, impl->cache->query->bloom_filter))
-    {
+    if (it->table->flags & EcsTableNotQueryable) {
         return;
     }
 
@@ -81037,12 +81081,6 @@ static void flecs_query_cache_on_event(
     ecs_table_t *table = it->table;
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_entity_t event = it->event;
-
-#ifndef FLECS_SANITIZE
-    if (!flecs_table_bloom_filter_test(table, cache->query->bloom_filter)) {
-        return;
-    }
-#endif
 
     /* The observer isn't doing the matching because the query can do it
      * more efficiently by checking the table with the query cache. */
@@ -81288,6 +81326,28 @@ error:
 
 #ifdef FLECS_CACHED_QUERIES
 
+/* Reset the cache iteration cursor to the start of the iteration. This is
+ * called when the cache operation is entered fresh (redo == false), which
+ * happens when a preceding operation in the plan yields a new result. */
+static void flecs_query_cache_iter_restart(
+    ecs_query_iter_t *qit,
+    ecs_query_cache_t *cache)
+{
+    if (qit->iter_single_group) {
+        qit->tables = qit->all_tables;
+    } else if (cache->order_by_callback) {
+        /* Iterate the array with ordered table slices. */
+        qit->tables = qit->all_tables = &cache->table_slices;
+        qit->group = NULL;
+    } else {
+        qit->group = cache->first_group
+            ? cache->first_group : &cache->default_group;
+        qit->tables = qit->all_tables = &qit->group->tables;
+    }
+
+    qit->cur = 0;
+}
+
 /* Initialize cached query iterator. */
 void flecs_query_cache_iter_init(
     ecs_iter_t *it,
@@ -81299,20 +81359,12 @@ void flecs_query_cache_iter_init(
         return;
     }
 
-    qit->group = cache->first_group
-        ? cache->first_group : &cache->default_group;
-    qit->tables = &qit->group->tables;
-    qit->all_tables = qit->tables;
-    qit->cur = 0;
-
-    /* If query uses order_by, iterate the array with ordered table slices. */
     if (cache->order_by_callback) {
         /* Check if query needs sorting. */
         flecs_query_cache_sort_tables(it->world, impl);
-        qit->tables = &cache->table_slices;
-        qit->all_tables = qit->tables;
-        qit->group = NULL;
     }
+
+    flecs_query_cache_iter_restart(qit, cache);
 
     /* Only change detection and sorting read prev_match_count. Don't write it
      * otherwise, so the query can be iterated from multiple threads. */
@@ -81326,8 +81378,7 @@ void flecs_query_cache_iter_init(
 /* Find next match in cache. This function is called for non-trivial caches and
  * handles features like wildcards, up traversal and grouping. */
 static ecs_query_cache_match_t* flecs_query_cache_next(
-    const ecs_query_run_ctx_t *ctx,
-    bool always_match_empty)
+    const ecs_query_run_ctx_t *ctx)
 {
     ecs_iter_t *it = ctx->it;
     ecs_query_iter_t *qit = &it->priv_.iter.query;
@@ -81367,7 +81418,7 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
         /* Check if table is empty and whether we need to skip it */
         ecs_table_t *table = qm->base.table;
         if (!ecs_table_count(table)) {
-            if (!(always_match_empty || (it->flags & EcsIterMatchEmptyTables))) {
+            if (!(it->flags & EcsIterMatchEmptyTables)) {
                 if (ctx->query->pub.flags & EcsQueryHasChangeDetection) {
                     ecs_query_impl_t *impl = flecs_query_impl(it->query);
                     flecs_query_sync_match_monitor(impl, qm);
@@ -81401,6 +81452,8 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
 
 #ifdef FLECS_QUERY_PLANS
         ctx->vars[0].range.table = table;
+        ctx->vars[0].range.count = qm->_count;
+        ctx->vars[0].range.offset = qm->_offset;
 #else
         it->table = table;
 #endif
@@ -81409,76 +81462,49 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
     }
 }
 
+static ecs_query_cache_table_t* flecs_query_cache_get_this(
+    const ecs_query_run_ctx_t *ctx)
+{
+#ifdef FLECS_QUERY_PLANS
+    ecs_table_t *table = ctx->vars[0].range.table;
+#else
+    ecs_table_t *table = ctx->it->table;
+#endif
+    ecs_assert(table != NULL, ECS_INVALID_OPERATION,
+        "the iterator constraint is missing a table");
+    return flecs_query_cache_get_table(ctx->query->cache, table);
+}
+
 static ecs_query_cache_match_t* flecs_query_test(
     const ecs_query_run_ctx_t *ctx,
     bool redo)
 {
-    ecs_iter_t *it = ctx->it;
-    if (!redo) {
-#ifdef FLECS_QUERY_PLANS
-        ecs_table_t *table = ctx->vars[0].range.table;
-#else
-        ecs_table_t *table = it->table;
-#endif
-        ecs_assert(table != NULL, ECS_INVALID_OPERATION, 
-            "the iterator constraint is missing a table");
-
-        ecs_query_cache_table_t *qt = flecs_query_cache_get_table(
-            ctx->query->cache, table);
-        if (!qt) {
-            return NULL;
-        }
-
-        ecs_query_iter_t *qit = &it->priv_.iter.query;
-        ecs_assert(qt->group != NULL, ECS_INTERNAL_ERROR, NULL);
-        qit->group = qt->group;
-        qit->all_tables = qit->tables = &qt->group->tables;
-        qit->cur = qt->index;
-    }
-
+    ecs_query_iter_t *qit = ctx->qit;
     if (redo) {
-        ecs_query_iter_t *qit = &it->priv_.iter.query;
-        if (qit->tables == qit->all_tables && !qit->elem->wildcard_matches) {
+        if (qit->tables == qit->all_tables ||
+            qit->cur >= ecs_vec_count(qit->tables))
+        {
             return NULL;
         }
+
+        return qit->elem = ecs_vec_get_t(
+            qit->tables, ecs_query_cache_match_t, qit->cur ++);
     }
 
-    ecs_query_cache_match_t *qm = flecs_query_cache_next(ctx, true /* always match empty */);
-    if (redo && qm) {
-        if (qm->base.table != it->table) {
-#ifdef FLECS_QUERY_PLANS
-            ctx->vars[0].range.table = it->table;
-#endif
-            return NULL;
-        }
+    ecs_query_cache_table_t *qt = flecs_query_cache_get_this(ctx);
+    if (!qt) {
+        return NULL;
     }
 
-    return qm;
-}
-
-/* Reset the cache iteration cursor to the start of the iteration. This is
- * called when the cache operation is entered fresh (redo == false), which
- * happens when a preceding operation in the plan yields a new result. */
-static void flecs_query_cache_iter_restart(
-    const ecs_query_run_ctx_t *ctx)
-{
-    ecs_iter_t *it = ctx->it;
-    ecs_query_iter_t *qit = &it->priv_.iter.query;
-    ecs_query_cache_t *cache = ctx->query->cache;
-
-    if (qit->iter_single_group) {
-        qit->tables = qit->all_tables;
-        qit->cur = 0;
-    } else if (cache->order_by_callback) {
-        qit->tables = qit->all_tables = &cache->table_slices;
-        qit->group = NULL;
-        qit->cur = 0;
-    } else {
-        qit->group = cache->first_group
-            ? cache->first_group : &cache->default_group;
-        qit->tables = qit->all_tables = &qit->group->tables;
-        qit->cur = 0;
-    }
+    ecs_assert(qt->group != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_query_cache_match_t *qm = ecs_vec_get_t(
+        &qt->group->tables, ecs_query_cache_match_t, qt->index);
+    qit->group = qt->group;
+    qit->all_tables = &qt->group->tables;
+    qit->tables = qm->wildcard_matches
+        ? qm->wildcard_matches : qit->all_tables;
+    qit->cur = 0;
+    return qit->elem = qm;
 }
 
 static void flecs_query_cache_iter_set_node(
@@ -81506,19 +81532,15 @@ bool flecs_query_is_cache_search(
         ECS_INTERNAL_ERROR, NULL);
 
     if (!redo) {
-        flecs_query_cache_iter_restart(ctx);
+        flecs_query_cache_iter_restart(ctx->qit, ctx->query->cache);
     }
 
-    ecs_query_cache_match_t *node = flecs_query_cache_next(ctx, false);
+    ecs_query_cache_match_t *node = flecs_query_cache_next(ctx);
     if (!node) {
         return false;
     }
 
     flecs_query_cache_iter_set_node(ctx->it, node);
-#ifdef FLECS_QUERY_PLANS
-    ctx->vars[0].range.count = node->_count;
-    ctx->vars[0].range.offset = node->_offset;
-#endif
 
     return true;
 }
@@ -81582,30 +81604,16 @@ bool flecs_query_is_trivial_cache_test(
     ecs_assert(flecs_query_cache_is_trivial(ctx->query->cache), 
         ECS_INTERNAL_ERROR, NULL);
 
-    ecs_iter_t *it = ctx->it;
-    if (!redo) {
-#ifdef FLECS_QUERY_PLANS
-        ecs_table_t *table = ctx->vars[0].range.table;
-#else
-        ecs_table_t *table = it->table;
-#endif
-        ecs_assert(table != NULL, ECS_INVALID_OPERATION, 
-            "the iterator constraint is missing a table");
-
-        ecs_query_cache_t *cache = ctx->query->cache;
-        ecs_query_cache_table_t *qt = flecs_query_cache_get_table(cache, table);
-        if (!qt) {
-            return false;
-        }
-
-        ecs_query_cache_match_t *qm =
-            flecs_query_cache_match_from_table(cache, qt);
-        it->columns = qm->base.columns;
-        it->set_fields = qm->base.set_fields;
-        return true;
+    ecs_query_cache_table_t *qt = redo ? NULL : flecs_query_cache_get_this(ctx);
+    if (!qt) {
+        return false;
     }
 
-    return false;
+    ecs_query_cache_match_t *qm = flecs_query_cache_match_from_table(
+        ctx->query->cache, qt);
+    ctx->it->columns = qm->base.columns;
+    ctx->it->set_fields = qm->base.set_fields;
+    return true;
 }
 
 #ifdef FLECS_QUERY_PLANS
@@ -81615,61 +81623,72 @@ static void flecs_query_cache_init_mapped_fields(
     ecs_query_cache_match_t *node)
 {
     ecs_iter_t *it = ctx->it;
-    const ecs_query_impl_t *impl = ctx->query;
-    ecs_query_cache_t *cache = impl->cache;
+    const ecs_query_cache_t *cache = ctx->query->cache;
     ecs_assert(!flecs_query_cache_is_trivial(cache), ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(node->_trs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     int32_t i, field_count = cache->query->field_count;
-    int8_t *field_map = cache->field_map;
+    const int8_t *field_map = cache->field_map;
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+
+    if (!field_map) {
+        it->set_fields = node->base.set_fields;
+        it->up_fields = node->_up_fields;
+    }
 
     for (i = 0; i < field_count; i ++) {
         int8_t field_index = field_map ? field_map[i] : flecs_ito(int8_t, i);
-        it->trs[field_index] = node->_trs ? node->_trs[i] : NULL;
+        it->trs[field_index] = node->_trs[i];
         columns[field_index] = node->base.columns[i];
-
         it->ids[field_index] = node->_ids[i];
         it->sources[field_index] = node->_sources[i];
 
-        ecs_termset_t bit = (ecs_termset_t)(1llu << i);
-        ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
-
-        ECS_TERMSET_COND(it->set_fields, field_bit, node->base.set_fields & bit);
-        ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
+        if (field_map) {
+            ecs_termset_t bit = (ecs_termset_t)(1llu << i);
+            ecs_termset_t field_bit = (ecs_termset_t)(1llu << field_index);
+            ECS_TERMSET_COND(it->set_fields, field_bit,
+                node->base.set_fields & bit);
+            ECS_TERMSET_COND(it->up_fields, field_bit, node->_up_fields & bit);
+        }
     }
 }
 
-/* Iterate cache for query that's partially cached */
+static int8_t flecs_query_cache_find_rarest(
+    const ecs_query_run_ctx_t *ctx)
+{
+    const ecs_query_cache_t *cache = ctx->query->cache;
+    int32_t count = ecs_vec_count(&cache->default_group.tables);
+    bool can_skip = count >= FLECS_QUERY_RARE_TERM_MIN_TABLES &&
+        !cache->group_by_callback && !cache->order_by_callback &&
+        !(ctx->query->pub.flags & EcsQueryHasChangeDetection);
+    return can_skip ? flecs_query_find_rarest(ctx, count) : -1;
+}
+
+/* Iterate or test cache for query that's partially cached */
 bool flecs_query_cache_search(
     const ecs_query_run_ctx_t *ctx,
+    bool test,
     bool redo)
 {
     ecs_assert(!flecs_query_cache_is_trivial(ctx->query->cache),
         ECS_INTERNAL_ERROR, NULL);
 
-    if (!redo) {
-        flecs_query_cache_iter_restart(ctx);
+    ecs_query_iter_t *qit = ctx->qit;
+    if (!test && !redo) {
+        flecs_query_cache_iter_restart(qit, ctx->query->cache);
+        qit->trivial.rarest =
+            !(ctx->query->pub.flags & EcsQueryIsCacheable) &&
+            qit->ops[ctx->op_index].kind == EcsQueryCache
+                ? flecs_query_cache_find_rarest(ctx) : -1;
     }
 
-    ecs_query_cache_match_t *node = flecs_query_cache_next(ctx, false);
-    if (!node) {
-        return false;
+    if (!test && qit->trivial.rarest != -1 && qit->tables == qit->all_tables) {
+        qit->cur = flecs_query_find_rare_table(ctx, NULL,
+            qit->trivial.rarest, qit->cur, ecs_vec_count(qit->tables));
     }
 
-    flecs_query_cache_init_mapped_fields(ctx, node);
-    ctx->vars[0].range.table = node->base.table;
-    ctx->vars[0].range.count = node->_count;
-    ctx->vars[0].range.offset = node->_offset;
-
-    return true;
-}
-
-/* Test if query that is partially cached matches constrained $this */
-bool flecs_query_cache_test(
-    const ecs_query_run_ctx_t *ctx,
-    bool redo)
-{
-    ecs_query_cache_match_t *node = flecs_query_test(ctx, redo);
+    ecs_query_cache_match_t *node = test
+        ? flecs_query_test(ctx, redo) : flecs_query_cache_next(ctx);
     if (!node) {
         return false;
     }
@@ -81694,7 +81713,12 @@ bool flecs_query_tree_cache_search(
 
     if (!redo) {
         if (!test) {
-            flecs_query_cache_iter_restart(ctx);
+            if (flecs_query_cache_find_rarest(ctx) != -1) {
+                it->flags &= ~(EcsIterTreeCached|EcsIterIsValid);
+                return false;
+            }
+
+            flecs_query_cache_iter_restart(qit, impl->cache);
         }
 
         qit->op = -1;
@@ -81708,57 +81732,20 @@ bool flecs_query_tree_cache_search(
         qit->op = -1;
     }
 
-    if (test && !redo) {
-        ecs_table_t *table = ctx->vars[0].range.table;
-        ecs_assert(table != NULL, ECS_INVALID_OPERATION,
-            "the iterator constraint is missing a table");
-        ecs_query_cache_table_t *qt = flecs_query_cache_get_table(
-            impl->cache, table);
-        if (!qt) {
-            return false;
-        }
-
-        ecs_query_cache_group_t *group = qt->group;
-        ecs_query_cache_match_t *node = ecs_vec_get_t(
-            &group->tables, ecs_query_cache_match_t, qt->index);
-        ecs_assert(node->base.table == table, ECS_INTERNAL_ERROR, NULL);
-        if (!node->wildcard_matches && !(table->flags & EcsTableHasParent)) {
-            qit->group = group;
-            qit->tables = qit->all_tables = &group->tables;
-            qit->cur = qt->index + 1;
-            qit->elem = node;
-            if (node->_trs) {
-                flecs_query_cache_iter_set_node(it, node);
-            } else {
-                flecs_query_cache_init_mapped_fields(ctx, node);
-            }
-            flecs_query_set_iter_this(it, ctx);
-            return true;
-        }
+    ecs_query_cache_match_t *node = test
+        ? flecs_query_test(ctx, redo) : flecs_query_cache_next(ctx);
+    if (test && !redo && node && !node->wildcard_matches &&
+        !(node->base.table->flags & EcsTableHasParent))
+    {
+        flecs_query_cache_iter_set_node(it, node);
+        flecs_query_set_iter_this(it, ctx);
+        return true;
     }
 
-    do {
-        ecs_query_cache_match_t *node;
-        if (test) {
-            node = flecs_query_test(ctx, redo);
-            redo = true;
-        } else {
-            node = flecs_query_cache_next(ctx, false);
-        }
-
-        if (!node) {
-            return false;
-        }
-
-        ecs_table_t *table = node->base.table;
+    while (node) {
         flecs_query_cache_init_mapped_fields(ctx, node);
-        if (!test) {
-            ctx->vars[0].range.table = table;
-            ctx->vars[0].range.count = node->_count;
-            ctx->vars[0].range.offset = node->_offset;
-        }
 
-        if (!(table->flags & EcsTableHasParent)) {
+        if (!(node->base.table->flags & EcsTableHasParent)) {
             flecs_query_set_iter_this(it, ctx);
             return true;
         }
@@ -81770,7 +81757,12 @@ bool flecs_query_tree_cache_search(
             flecs_query_set_iter_this(it, ctx);
             return true;
         }
-    } while (true);
+
+        node = test
+            ? flecs_query_test(ctx, true) : flecs_query_cache_next(ctx);
+    }
+
+    return false;
 }
 
 #endif // FLECS_QUERY_PLANS
@@ -83208,58 +83200,39 @@ static void flecs_query_cache_sort_helper_set_row(
     }
 }
 
-static bool flecs_query_cache_sort_helper_less(
+static sort_helper_t* flecs_query_cache_sort_helper_min(
     const ecs_query_cache_t *cache,
     sort_helper_t *a,
     sort_helper_t *b)
 {
+    if (!a || !b) {
+        return a ? a : b;
+    }
+
     int result = cache->order_by_callback(
         a->entities[a->row], a->ptr, b->entities[b->row], b->ptr);
-    return result < 0 || (!result && a->match < b->match);
-}
-
-static void flecs_query_cache_sort_helper_sift(
-    const ecs_query_cache_t *cache,
-    sort_helper_t *heap,
-    int32_t count,
-    int32_t i)
-{
-    int32_t j;
-    while ((j = 2 * i + 1) < count) {
-        if (j + 1 < count && flecs_query_cache_sort_helper_less(
-            cache, &heap[j + 1], &heap[j]))
-        {
-            j ++;
-        }
-
-        if (!flecs_query_cache_sort_helper_less(cache, &heap[j], &heap[i])) {
-            return;
-        }
-
-        sort_helper_t tmp = heap[i];
-        heap[i] = heap[j];
-        heap[j] = tmp;
-        i = j;
-    }
+    return (result ? result < 0 : a->match < b->match) ? a : b;
 }
 
 static int32_t flecs_query_cache_sort_helper_find_end(
     const ecs_query_cache_t *cache,
-    sort_helper_t *heap,
-    int32_t count)
+    sort_helper_t *cur,
+    sort_helper_t *next)
 {
-    int32_t j = 1 + (count > 2 &&
-        flecs_query_cache_sort_helper_less(cache, &heap[2], &heap[1]));
-    int32_t lo = heap->row, hi = heap->count, step = 1;
-    while (lo + 1 < hi) {
+    int32_t lo = cur->row, hi = cur->count, step = 1;
+    while (next && lo + 1 < hi) {
         int32_t row = lo + step < hi ? lo + step : (lo + hi) / 2;
-        flecs_query_cache_sort_helper_set_row(cache, heap, row);
-        if (flecs_query_cache_sort_helper_less(cache, heap, &heap[j])) {
+        flecs_query_cache_sort_helper_set_row(cache, cur, row);
+        if (flecs_query_cache_sort_helper_min(cache, cur, next) == cur) {
             lo = row;
-            step *= 2;
+            step *= cur->src ? 1 : 2;
         } else {
             hi = row;
         }
+    }
+
+    if (hi != cur->row && hi != cur->count) {
+        flecs_query_cache_sort_helper_set_row(cache, cur, hi);
     }
 
     return hi;
@@ -83284,8 +83257,10 @@ static void flecs_query_cache_build_sorted_table_range(
     int32_t to_sort = 0;
     int32_t order_by_term = cache->order_by_term;
 
-    sort_helper_t *helper = flecs_alloc_n(
-        &world->allocator, sort_helper_t, table_count);
+    ecs_size_t size = table_count *
+        (ECS_SIZEOF(sort_helper_t) + 2 * ECS_SIZEOF(sort_helper_t*));
+    sort_helper_t *helper = flecs_alloc(&world->allocator, size);
+    sort_helper_t **tree = (sort_helper_t**)(void*)&helper[table_count];
     for (i = 0; i < table_count; i ++) {
         ecs_query_cache_match_t *qm = 
             ecs_vec_get_t(&group->tables, ecs_query_cache_match_t, i);
@@ -83321,34 +83296,51 @@ static void flecs_query_cache_build_sorted_table_range(
         flecs_query_cache_sort_helper_set_row(cache, &helper[to_sort ++], 0);
     }
 
-    for (i = to_sort / 2 - 1; i >= 0; i --) {
-        flecs_query_cache_sort_helper_sift(cache, helper, to_sort, i);
+    tree[1] = NULL;
+    for (i = 2 * to_sort - 1; i > 0; i --) {
+        tree[i] = i >= to_sort ? &helper[i - to_sort] :
+            flecs_query_cache_sort_helper_min(
+                cache, tree[2 * i], tree[2 * i + 1]);
     }
 
     ecs_query_cache_match_t *cur = NULL;
-    while (to_sort) {
-        int32_t row = to_sort == 1 ? helper->count : helper->row + 1;
-        if (!cur || cur->base.columns != helper->match->base.columns) {
+    sort_helper_t *min;
+    while ((min = tree[1])) {
+        int32_t leaf = to_sort + flecs_ito(int32_t, min - helper);
+        int32_t row = to_sort == 1 ? min->count : min->row + 1;
+        bool same = cur && cur->base.columns == min->match->base.columns;
+        if (!same) {
             cur = ecs_vec_append_t(NULL, &cache->table_slices, 
                 ecs_query_cache_match_t);
-            *cur = *(helper->match);
-            cur->_offset = helper->row;
-        } else if (cur->_count >= 8 && to_sort > 1 && !helper->src) {
-            row = flecs_query_cache_sort_helper_find_end(
-                cache, helper, to_sort);
+            *cur = *(min->match);
+            cur->_offset = min->row;
+        }
+
+        tree[leaf] = NULL;
+        if (!same && row != min->count) {
+            flecs_query_cache_sort_helper_set_row(cache, min, row);
+            tree[leaf] = min;
+        }
+
+        sort_helper_t *next = tree[leaf];
+        for (i = leaf; i > 1; i /= 2) {
+            next = flecs_query_cache_sort_helper_min(cache, next, tree[i ^ 1]);
+            tree[i / 2] = next;
+        }
+
+        if (same) {
+            row = flecs_query_cache_sort_helper_find_end(cache, min, next);
+            for (i = leaf; row != min->count && i && min ==
+                flecs_query_cache_sort_helper_min(cache, min, tree[i]); i /= 2)
+            {
+                tree[i] = min;
+            }
         }
 
         cur->_count = row - cur->_offset;
-        if (row == helper->count) {
-            *helper = helper[-- to_sort];
-        } else {
-            flecs_query_cache_sort_helper_set_row(cache, helper, row);
-        }
-
-        flecs_query_cache_sort_helper_sift(cache, helper, to_sort, 0);
     }
 
-    flecs_free_n(&world->allocator, sort_helper_t, table_count, helper);
+    flecs_free(&world->allocator, size, helper);
 }
 
 static void flecs_query_cache_build_sorted_tables(
@@ -83471,21 +83463,11 @@ static bool flecs_query_needs_plan(
     ecs_flags32_t flags = query->pub.flags;
 
     if (query->cache) {
-        if (flags & EcsQueryIsCacheable) {
-            if (!(flags & EcsQueryCacheWithFilter)) {
-                return false;
-            }
-        }
-    } else {
-        ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-        if ((flags & trivial_flags) == trivial_flags) {
-            if (!(flags & EcsQueryMatchWildcards)) {
-                return false;
-            }
-        }
+        return !(flags & EcsQueryIsCacheable) ||
+            (flags & EcsQueryCacheWithFilter);
     }
 
-    return true;
+    return !query->trivial_iter || !(flags & EcsQueryIsTrivial);
 }
 
 #ifdef FLECS_QUERY_PLANS
@@ -84167,9 +84149,8 @@ static void flecs_query_insert_cache_search(
         op = *ecs_vec_last_t(ctx->ops, ecs_query_op_t);
         ecs_vec_remove_last(ctx->ops);
         op.kind = EcsQueryCacheDontFragment;
-    } else if (q->flags & EcsQueryIsCacheable) {
-        op.kind = EcsQueryIsCache;
     } else {
+        ecs_assert(!(q->flags & EcsQueryIsCacheable), ECS_INTERNAL_ERROR, NULL);
         op.kind = EcsQueryCache;
     }
 
@@ -84211,7 +84192,8 @@ static void flecs_query_insert_cache_search(
 
             if (filter) {
                 ecs_oper_kind_t oper = term->oper;
-                if (!is_or) {
+                ECS_BIT_COND16(term->flags_, EcsTermIsCacheable, df_term == -1);
+                if (!is_or && df_term == -1) {
                     term->oper = EcsAnd;
                 }
                 flecs_query_compile_term(q->stage, query, term, ctx);
@@ -84492,16 +84474,8 @@ static int16_t flecs_query_find_tree_cache_op(
         return -1;
     }
 
-#if defined(FLECS_DEBUG) && defined(FLECS_CACHED_QUERIES)
-    {
-        ecs_query_cache_t *cache = query->cache;
-        int32_t f, field_count = cache->query->field_count;
-        ecs_assert(field_count == query->pub.field_count,
-            ECS_INTERNAL_ERROR, NULL);
-        for (f = 0; f < field_count; f ++) {
-            ecs_assert(cache->field_map[f] == f, ECS_INTERNAL_ERROR, NULL);
-        }
-    }
+#ifdef FLECS_CACHED_QUERIES
+    ecs_assert(query->cache->field_map == NULL, ECS_INTERNAL_ERROR, NULL);
 #endif
 
     return flecs_ito(int16_t, cache_op);
@@ -84531,7 +84505,6 @@ static ecs_size_t flecs_query_op_ctx_size(
     case EcsQueryIfDontFragment:
         return ECS_SIZEOF(ecs_query_optional_ctx_t);
     case EcsQueryCache:
-    case EcsQueryIsCache:
     case EcsQueryIds:
     case EcsQueryReset:
     case EcsQueryLookup:
@@ -86532,15 +86505,18 @@ bool flecs_query_select_w_id(
             }
         }
 
-        if (ctx->query->pub.flags & EcsQueryMatchEmptyTables) {
-            if (!flecs_table_cache_iter(&cr->cache, &op_ctx->it, EcsTableEmpty|EcsTableNotEmpty)) {
-                return false;
-            }
-        } else {
-            if (!flecs_table_cache_iter(&cr->cache, &op_ctx->it, EcsTableNotEmpty)) {
-                return false;
-            }
+        if (!flecs_table_cache_iter(&cr->cache, &op_ctx->it,
+            (ctx->query->pub.flags & EcsQueryMatchEmptyTables)
+                ? EcsTableEmpty|EcsTableNotEmpty : EcsTableNotEmpty))
+        {
+            return false;
         }
+
+        int32_t count = flecs_ito(int32_t, op_ctx->it.end - op_ctx->it.elems);
+        bool can_skip = filter_mask && !op->src.var &&
+            op->kind != EcsQueryAndWcTgt &&
+            count >= FLECS_QUERY_RARE_TERM_MIN_TABLES;
+        op_ctx->rarest = can_skip ? flecs_query_find_rarest(ctx, count) : -1;
     }
 
 repeat: {
@@ -86570,6 +86546,11 @@ repeat: {
     }
 
     if (next_table) {
+        if (op_ctx->rarest != -1) {
+            op_ctx->it.elems = flecs_query_skip_tables(ctx, &cr->cache,
+                op_ctx->rarest, op_ctx->it.elems, op_ctx->it.end);
+        }
+
         const ecs_table_cache_elem_t *elem = flecs_table_cache_next(
             &op_ctx->it);
         if (!elem) {
@@ -86913,76 +86894,37 @@ bool flecs_query_and_any(
     return result;
 }
 
-static bool flecs_query_and_wctgt(
+static bool flecs_query_wctgt(
     const ecs_query_op_t *op,
     bool redo,
-    const ecs_query_run_ctx_t *ctx)
+    const ecs_query_run_ctx_t *ctx,
+    bool with)
 {
     ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     if (!redo) {
         op_ctx->non_fragmenting = false;
     }
-    
-    bool sparse_redo = true;
 
     if (!op_ctx->non_fragmenting) {
-        bool result = flecs_query_and(op, redo, ctx);
-        if (result) {
+        if (with ? flecs_query_with(op, redo, ctx)
+            : flecs_query_and(op, redo, ctx))
+        {
             return true;
         }
 
         ecs_component_record_t *cr = op_ctx->cr;
-
-        if (!cr) {
-            return false;
-        }
-
-        if (!(cr->flags & (EcsIdMatchDontFragment|EcsIdDontFragment)) &&
-             (cr->id != ecs_pair(EcsWildcard, EcsWildcard))) 
+        if (!cr || (!(cr->flags & (EcsIdMatchDontFragment|EcsIdDontFragment)) &&
+            (with || cr->id != ecs_pair(EcsWildcard, EcsWildcard))))
         {
             return false;
         }
 
         op_ctx->non_fragmenting = true;
-        sparse_redo = false;
+        redo = false;
     }
 
-    return flecs_query_sparse(op, sparse_redo, ctx);
-}
-
-static bool flecs_query_with_wctgt(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
-    if (!redo) {
-        op_ctx->non_fragmenting = false;
-    }
-    
-    bool sparse_redo = true;
-
-    if (!op_ctx->non_fragmenting) {
-        bool result = flecs_query_with(op, redo, ctx);
-        if (result) {
-            return true;
-        }
-
-        if (!op_ctx->cr) {
-            return false;
-        }
-
-        if (!(op_ctx->cr->flags &
-            (EcsIdMatchDontFragment|EcsIdDontFragment)))
-        {
-            return false;
-        }
-
-        op_ctx->non_fragmenting = true;
-        sparse_redo = false;
-    }
-
-    return flecs_query_sparse_with(op, sparse_redo, ctx, false);
+    return with ? flecs_query_sparse_with(op, redo, ctx, false)
+        : flecs_query_sparse(op, redo, ctx);
 }
 
 static bool flecs_query_triv(
@@ -86992,9 +86934,8 @@ static bool flecs_query_triv(
 {
     ecs_query_trivial_ctx_t *op_ctx = flecs_op_ctx(ctx, op, trivial);
     ecs_flags64_t termset = op->src.entity;
-    uint64_t written = ctx->written[ctx->op_index];
     ctx->written[ctx->op_index + 1] |= 1ull;
-    if (written & 1ull) {
+    if (ctx->written[ctx->op_index] & 1ull) {
         flecs_query_set_iter_this(ctx->it, ctx);
         return flecs_query_trivial_test(ctx, redo, termset);
     } else {
@@ -87010,13 +86951,9 @@ static bool flecs_query_cache(
 {
     (void)op;
 
-    uint64_t written = ctx->written[ctx->op_index];
+    bool test = ctx->written[ctx->op_index] & 1ull;
     ctx->written[ctx->op_index + 1] |= 1ull;
-    if (written & 1ull) {
-        return flecs_query_cache_test(ctx, redo);
-    } else {
-        return flecs_query_cache_search(ctx, redo);
-    }
+    return flecs_query_cache_search(ctx, test, redo);
 }
 
 static bool flecs_query_cache_dont_fragment(
@@ -87026,7 +86963,8 @@ static bool flecs_query_cache_dont_fragment(
 {
     ecs_query_cache_df_ctx_t *op_ctx = flecs_op_ctx(ctx, op, cache_df);
     if (!redo) {
-        op_ctx->dont_fragment = false;
+        op_ctx->dont_fragment =
+            (ctx->query->pub.flags & EcsQueryIsCacheable) != 0;
     }
 
     if (!op_ctx->dont_fragment) {
@@ -87047,22 +86985,6 @@ static bool flecs_query_cache_dont_fragment(
     flecs_query_it_set_tr(it, field_index, NULL);
     ECS_TERMSET_SET(it->set_fields, 1llu << field_index);
     return true;
-}
-
-static bool flecs_query_is_cache(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    (void)op;
-
-    uint64_t written = ctx->written[ctx->op_index];
-    ctx->written[ctx->op_index + 1] |= 1ull;
-    if (written & 1ull) {
-        return flecs_query_is_cache_test(ctx, redo);
-    } else {
-        return flecs_query_is_cache_search(ctx, redo);
-    }
 }
 
 #endif
@@ -87220,30 +87142,6 @@ match:
     return true;
 }
 
-static bool flecs_query_and_from(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    return flecs_query_x_from(op, redo, ctx, EcsAndFrom);
-}
-
-static bool flecs_query_not_from(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    return flecs_query_x_from(op, redo, ctx, EcsNotFrom);
-}
-
-static bool flecs_query_or_from(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    return flecs_query_x_from(op, redo, ctx, EcsOrFrom);
-}
-
 static bool flecs_query_ids_in_use(
     ecs_component_record_t *cur)
 {
@@ -87276,18 +87174,10 @@ static bool flecs_query_ids(
         return false;
     }
 
-    ecs_component_record_t *cur;
     ecs_id_t id = flecs_query_op_get_id(op, ctx);
-
-    {
-        cur = flecs_components_get(ctx->world, id);
-        if (!cur) {
-            return false;
-        }
-
-        if (!flecs_query_ids_in_use(cur)) {
-            return false;
-        }
+    ecs_component_record_t *cur = flecs_components_get(ctx->world, id);
+    if (!cur || !flecs_query_ids_in_use(cur)) {
+        return false;
     }
 
     flecs_query_set_vars(op, cur->id, ctx);
@@ -87302,10 +87192,11 @@ static bool flecs_query_ids(
     return true;
 }
 
-static bool flecs_query_idsright(
+static bool flecs_query_ids_wildcard(
     const ecs_query_op_t *op,
     bool redo,
-    const ecs_query_run_ctx_t *ctx)
+    const ecs_query_run_ctx_t *ctx,
+    bool right)
 {
     ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ids);
     ecs_component_record_t *cur;
@@ -87318,95 +87209,49 @@ static bool flecs_query_idsright(
             /* If id is not a wildcard, we can directly return it. This can
              * happen if a variable was constrained by an iterator. */
             op_ctx->cur = NULL;
-            if (!cur) {
+            if (right && !cur) {
                 return false;
             }
 
             flecs_query_set_vars(op, id, ctx);
+            if (!right) {
+                return true;
+            }
+
             it->ids[op->field_index] = id;
             it->sources[op->field_index] = EcsWildcard;
             ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
             ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
             return flecs_query_ids_in_use(cur);
         }
+    }
 
-        if (!cur) {
-            return false;
-        }
-    } else {
-        if (!op_ctx->cur) {
-            return false;
-        }
+    if (!op_ctx->cur) {
+        return false;
     }
 
 next:
     do {
-        cur = op_ctx->cur = flecs_component_first_next(op_ctx->cur);
+        cur = op_ctx->cur = right
+            ? flecs_component_first_next(op_ctx->cur)
+            : flecs_component_second_next(op_ctx->cur);
     } while (cur && !flecs_query_ids_in_use(cur)); /* Skip empty ids */
 
     if (!cur) {
         return false;
     }
 
-    if (cur->id == ecs_pair(EcsChildOf, 0) ||
-        !flecs_query_set_vars(op, cur->id, ctx))
-    {
+    if (right && cur->id == ecs_pair(EcsChildOf, 0)) {
         /* Skip the special (ChildOf, 0) entry for root entities, as 0 is
          * not a valid target and could be matched by (ChildOf, *) */
         goto next;
     }
 
-    if (op->field_index != -1) {
-        ecs_id_t id = flecs_query_op_get_id_w_written(op, op->written, ctx);
-        it->ids[op->field_index] = id;
-        it->sources[op->field_index] = EcsWildcard;
-        ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-        ECS_TERMSET_SET(it->set_fields, 1llu << op->field_index);
+    if (!flecs_query_set_vars(op, cur->id, ctx) && right) {
+        goto next;
     }
-
-    return true;
-}
-
-static bool flecs_query_idsleft(
-    const ecs_query_op_t *op,
-    bool redo,
-    const ecs_query_run_ctx_t *ctx)
-{
-    ecs_query_ids_ctx_t *op_ctx = flecs_op_ctx(ctx, op, ids);
-    ecs_component_record_t *cur;
-
-    if (!redo) {
-        ecs_id_t id = flecs_query_op_get_id(op, ctx);
-        if (!ecs_id_is_wildcard(id)) {
-            /* If id is not a wildcard, we can directly return it. This can 
-             * happen if a variable was constrained by an iterator. */
-            op_ctx->cur = NULL;
-            flecs_query_set_vars(op, id, ctx);
-            return true;
-        }
-
-        cur = op_ctx->cur = flecs_components_get(ctx->world, id);
-        if (!cur) {
-            return false;
-        }
-    } else {
-        if (!op_ctx->cur) {
-            return false;
-        }
-    }
-
-    do {
-        cur = op_ctx->cur = flecs_component_second_next(op_ctx->cur);
-    } while (cur && !flecs_query_ids_in_use(cur)); /* Skip empty ids */
-
-    if (!cur) {
-        return false;
-    }
-
-    flecs_query_set_vars(op, cur->id, ctx);
 
     if (op->field_index != -1) {
-        ecs_iter_t *it = ctx->it;
         ecs_id_t id = flecs_query_op_get_id_w_written(op, op->written, ctx);
         it->ids[op->field_index] = id;
         it->sources[op->field_index] = EcsWildcard;
@@ -88136,24 +87981,23 @@ static bool flecs_query_dispatch(
     case EcsQueryAll: return flecs_query_all(op, redo, ctx);
     case EcsQueryAnd: return flecs_query_and(op, redo, ctx);
     case EcsQueryAndAny: return flecs_query_and_any(op, redo, ctx);
-    case EcsQueryAndWcTgt: return flecs_query_and_wctgt(op, redo, ctx);
+    case EcsQueryAndWcTgt: return flecs_query_wctgt(op, redo, ctx, false);
     case EcsQueryTriv: return flecs_query_triv(op, redo, ctx);
 #ifdef FLECS_CACHED_QUERIES
     case EcsQueryCache: return flecs_query_cache(op, redo, ctx);
-    case EcsQueryIsCache: return flecs_query_is_cache(op, redo, ctx);
     case EcsQueryCacheDontFragment: return flecs_query_cache_dont_fragment(op, redo, ctx);
 #endif
     case EcsQueryUp: return flecs_query_up(op, redo, ctx);
     case EcsQuerySelfUp: return flecs_query_self_up(op, redo, ctx);
     case EcsQueryWith: return flecs_query_with(op, redo, ctx);
-    case EcsQueryWithWcTgt: return flecs_query_with_wctgt(op, redo, ctx);
+    case EcsQueryWithWcTgt: return flecs_query_wctgt(op, redo, ctx, true);
     case EcsQueryTrav: return flecs_query_trav(op, redo, ctx);
-    case EcsQueryAndFrom: return flecs_query_and_from(op, redo, ctx);
-    case EcsQueryNotFrom: return flecs_query_not_from(op, redo, ctx);
-    case EcsQueryOrFrom: return flecs_query_or_from(op, redo, ctx);
+    case EcsQueryAndFrom: return flecs_query_x_from(op, redo, ctx, EcsAndFrom);
+    case EcsQueryNotFrom: return flecs_query_x_from(op, redo, ctx, EcsNotFrom);
+    case EcsQueryOrFrom: return flecs_query_x_from(op, redo, ctx, EcsOrFrom);
     case EcsQueryIds: return flecs_query_ids(op, redo, ctx);
-    case EcsQueryIdsRight: return flecs_query_idsright(op, redo, ctx);
-    case EcsQueryIdsLeft: return flecs_query_idsleft(op, redo, ctx);
+    case EcsQueryIdsRight: return flecs_query_ids_wildcard(op, redo, ctx, true);
+    case EcsQueryIdsLeft: return flecs_query_ids_wildcard(op, redo, ctx, false);
     case EcsQueryIdsAll: return flecs_query_idsall(op, redo, ctx);
     case EcsQueryEach: return flecs_query_each(op, redo, ctx);
     case EcsQueryReset: return flecs_query_reset(op, redo, ctx);
@@ -88308,17 +88152,17 @@ static void flecs_query_iter_set_cached_mode(
 }
 #endif
 
-#ifdef FLECS_QUERY_PLANS
-
 void flecs_query_iter_constrain(
     ecs_iter_t *it)
 {
     ecs_query_run_ctx_t ctx;
     flecs_query_iter_run_ctx_init(it, &ctx);
-    ecs_assert(ctx.written != NULL, ECS_INTERNAL_ERROR, NULL);
 
     const ecs_query_impl_t *query = ctx.query;
     const ecs_query_t *q = &query->pub;
+
+#ifdef FLECS_QUERY_PLANS
+    ecs_assert(ctx.written != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_flags64_t it_written = it->constrained_vars;
     ctx.written[0] = it_written;
     if (it_written && ctx.query->src_vars) {
@@ -88343,36 +88187,36 @@ void flecs_query_iter_constrain(
         }
     }
 
-    /* This function can be called multiple times when setting variables, so
-     * reset flags before setting them. */
-    it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
-        EcsIterTrivialSearch|EcsIterTrivialSparse|EcsIterTreeCached|
-        EcsIterCached);
-
-    /* Figure out whether this query can utilize specialized iterator modes for
-     * improved performance. */
-    ecs_flags32_t flags = q->flags;
-    ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-
-    ecs_flags32_t trivial = EcsIterTrivialSearch;
-    if (it_written) {
+    bool constrained = it_written != 0;
+    if (constrained) {
         /* When we're testing against an entity or table, set the $this
          * variable in advance since it won't change later on. This
          * initializes it.count, it.entities and it.table. */
         flecs_query_set_iter_this(it, &ctx);
-        trivial = EcsIterTrivialTest;
     }
+#else
+    bool constrained = ctx.qit->constrained_this;
+#endif
+
+    /* This function can be called multiple times when setting variables, so
+     * reset flags before setting them. */
+    it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
+        EcsIterTrivialSearch|EcsIterTrivialSparse|EcsIterTreeCached|
+        EcsIterCached|EcsIterCachedPlan);
+
+    /* Figure out whether this query can utilize specialized iterator modes for
+     * improved performance. */
+    ecs_flags32_t flags = q->flags;
+    ecs_flags32_t mode = constrained
+        ? EcsIterTrivialTest : EcsIterTrivialSearch;
 
     if (!query->cache) {
-        if ((flags & (trivial_flags)) == trivial_flags) {
-            if (!(flags & EcsQueryMatchWildcards)) {
-                it->flags |= trivial;
-                if (!it_written) {
-                    it->flags |= EcsIterTrivialChangeDetection;
-                }
-                flecs_query_trivial_set_ids(&ctx);
-            }
-        } else if (!it_written && (flags & EcsQueryTrivialSparse)) {
+        if (query->trivial_iter &&
+            (!constrained || (flags & EcsQueryIsTrivial)))
+        {
+            it->flags |= mode|EcsIterTrivialChangeDetection;
+            flecs_query_trivial_set_ids(&ctx);
+        } else if (!constrained && (flags & EcsQueryTrivialSparse)) {
             it->flags |= EcsIterTrivialSparse|EcsIterTrivialChangeDetection;
             flecs_query_trivial_set_ids(&ctx);
         } else if ((flags & (EcsQueryMatchOnlyThis|EcsQueryMatchOnlySelf))
@@ -88381,57 +88225,24 @@ void flecs_query_iter_constrain(
             it->flags |= EcsIterTrivialChangeDetection;
         }
 #ifdef FLECS_CACHED_QUERIES
-    } else if (flags & EcsQueryIsCacheable) {
-        if (!query->ops) {
-            flecs_query_iter_set_cached_mode(it, query, trivial);
-        }
-    } else if (query->tree_cache_op != -1) {
-        int32_t i, op_count = query->op_count;
-        for (i = query->tree_cache_op + 1; i < op_count; i ++) {
-            ctx.written[i] |= 1ull;
-        }
+#ifdef FLECS_QUERY_PLANS
+    } else if (!(flags & EcsQueryIsCacheable)) {
+        if (query->tree_cache_op != -1) {
+            int32_t i, op_count = query->op_count;
+            for (i = query->tree_cache_op + 1; i < op_count; i ++) {
+                ctx.written[i] |= 1ull;
+            }
 
-        it->flags |= EcsIterTreeCached;
+            it->flags |= EcsIterTreeCached;
+        }
+    } else if (query->ops) {
+        it->flags |= EcsIterCachedPlan;
+#endif
+    } else {
+        flecs_query_iter_set_cached_mode(it, query, mode);
 #endif
     }
 }
-
-#else
-
-void flecs_query_iter_constrain(
-    ecs_iter_t *it)
-{
-    ecs_query_run_ctx_t ctx;
-    flecs_query_iter_run_ctx_init(it, &ctx);
-
-    const ecs_query_impl_t *query = ctx.query;
-    const ecs_query_t *q = &query->pub;
-    ecs_flags32_t flags = q->flags;
-    (void)flags;
-    bool constrained = ctx.qit->constrained_this;
-
-    it->flags &= ~(EcsIterTrivialTest|EcsIterTrivialCached|
-        EcsIterTrivialSearch|EcsIterTrivialSparse);
-
-#ifdef FLECS_CACHED_QUERIES
-    if (query->cache) {
-        ecs_assert(flags & EcsQueryIsCacheable, ECS_INTERNAL_ERROR, NULL);
-        flecs_query_iter_set_cached_mode(it, query,
-            constrained ? EcsIterTrivialTest : EcsIterTrivialSearch);
-        return;
-    }
-#endif
-
-    ecs_assert(flags & EcsQueryIsTrivial, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(flags & EcsQueryMatchOnlySelf, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(!(flags & EcsQueryMatchWildcards), ECS_INTERNAL_ERROR, NULL);
-
-    it->flags |= constrained ? EcsIterTrivialTest :
-        (EcsIterTrivialSearch|EcsIterTrivialChangeDetection);
-    flecs_query_trivial_set_ids(&ctx);
-}
-
-#endif // FLECS_QUERY_PLANS
 
 #ifdef FLECS_CACHED_QUERIES
 static void flecs_query_change_detection(
@@ -88671,6 +88482,39 @@ static void flecs_query_iter_alloc(
 
 #endif // FLECS_QUERY_PLANS
 
+#if defined(FLECS_CACHED_QUERIES) && defined(FLECS_QUERY_PLANS)
+static FLECS_NOINLINE bool flecs_query_cached_plan_search(
+    ecs_iter_t *it,
+    ecs_query_run_ctx_t *ctx,
+    bool redo)
+{
+    if (flecs_query_cache_search(ctx, ctx->written[0] & 1ull, redo)) {
+        flecs_query_set_iter_this(it, ctx);
+        return true;
+    }
+
+    if (!ctx->world->cr_non_fragmenting_head) {
+        return false;
+    }
+
+    it->flags &= ~EcsIterCachedPlan;
+    if (!redo) {
+        return false;
+    }
+
+    int32_t field_count = it->field_count;
+    ecs_os_memset_n(it->ids, 0, ecs_id_t, field_count);
+    ecs_os_memset_n(it->sources, 0, ecs_entity_t, field_count);
+    ecs_os_memset_n(ECS_CONST_CAST(void*, it->trs), 0, ecs_table_record_t*,
+        field_count);
+    ecs_os_memset_n(
+        ECS_CONST_CAST(int16_t*, it->columns), -1, int16_t, field_count);
+    it->set_fields = it->query->set_fields;
+    it->up_fields = 0;
+    return false;
+}
+#endif
+
 bool ecs_query_next(
     ecs_iter_t *it)
 {
@@ -88763,18 +88607,21 @@ bool ecs_query_next(
         if (flecs_query_tree_cache_search(&ctx, redo)) {
             goto yield;
         }
+
+        if (!(it->flags & EcsIterTreeCached)) {
+            return ecs_query_next(it);
+        }
 #endif
     } else
 #endif
     {
         /* Uncached iterator modes */
         if (it->flags & EcsIterTrivialSearch) {
-#ifdef FLECS_QUERY_PLANS
-            ecs_query_trivial_ctx_t *op_ctx = &ctx.op_ctx->is.trivial;
-#else
-            ecs_query_trivial_ctx_t *op_ctx = &qit->trivial;
-#endif
-            if (flecs_query_is_trivial_search(&ctx, op_ctx, redo)) {
+            if (flecs_query_is_trivial_search(&ctx, &qit->trivial, redo)) {
+                goto yield;
+            }
+        } else if (it->flags & EcsIterTrivialGeneric) {
+            if (flecs_query_trivial_next_generic(&ctx, &qit->trivial, 0)) {
                 goto yield;
             }
 #ifdef FLECS_QUERY_PLANS
@@ -88792,6 +88639,20 @@ bool ecs_query_next(
         } else {
 #ifdef FLECS_QUERY_PLANS
             const ecs_query_op_t *ops = qit->ops;
+
+#ifdef FLECS_CACHED_QUERIES
+            if (it->flags & EcsIterCachedPlan) {
+                if (flecs_query_cached_plan_search(it, &ctx, redo)) {
+                    goto yield;
+                }
+
+                if (it->flags & EcsIterCachedPlan) {
+                    goto done;
+                }
+
+                redo = false;
+            }
+#endif
 
             /* Default iterator mode. This enters the query VM dispatch loop. */
             if (flecs_query_run_until(
@@ -88814,6 +88675,9 @@ bool ecs_query_next(
         }
     }
 
+#if defined(FLECS_CACHED_QUERIES) && defined(FLECS_QUERY_PLANS)
+done:
+#endif
     /* Done iterating */
 #ifdef FLECS_CACHED_QUERIES
     if (impl->pub.write_fields & impl->pub.fixed_fields) {
@@ -89139,14 +89003,16 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
         trs[t] = cr ? flecs_component_get_table(cr, table) : NULL;
 
         /* An id that is not owned by the table can still be matched on a
-         * base entity when the term traverses IsA, in which case the query
-         * engine has to do the work. */
-        if (!trs[t] && (term->src.id & EcsUp)) {
+         * base entity when the term traverses IsA, or in sparse storage, in
+         * which case the query engine has to do the work. */
+        if (!trs[t] && ((term->src.id & EcsUp) ||
+            (term->flags_ & EcsTermMatchDontFragment)))
+        {
             ECS_CONST_CAST(ecs_query_t*, q)->eval_count --;
             return -1;
         }
 
-        if ((trs[t] != NULL) == (term->oper == EcsNot)) {
+        if (term->oper == (trs[t] ? EcsNot : EcsAnd)) {
             return 0;
         }
     }
@@ -89163,6 +89029,7 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
     it->field_count = q->field_count;
     it->sizes = q->sizes;
     it->set_fields = q->set_fields;
+    it->ref_fields = it->row_fields = q->row_fields;
     it->table = table;
     it->offset = offset;
     it->count = count;
@@ -89176,12 +89043,30 @@ static FLECS_NOINLINE int flecs_query_trivial_match(
         ecs_id_t, q->field_count);
 
     int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+    bool has_wildcards = q->flags & EcsQueryMatchWildcards;
     for (t = 0; t < term_count; t ++) {
         if (trs[t]) {
+            if (has_wildcards && ecs_id_is_wildcard(terms[t].id)) {
+                it->ids[terms[t].field_index] =
+                    table->type.array[trs[t]->index];
+                trs[t] = &table->_->records[trs[t]->index];
+            }
+
             it->trs[terms[t].field_index] = trs[t];
             columns[terms[t].field_index] = trs[t]->column;
+        } else {
+            ECS_TERMSET_CLEAR(it->set_fields, 1llu << terms[t].field_index);
         }
     }
+
+#ifdef FLECS_QUERY_PLANS
+    if (~q->flags & (EcsQueryIsTrivial|EcsQueryMatchOnlySelf)) {
+        ecs_var_t *var = flecs_iter_calloc_t(it, ecs_var_t);
+        var->range = (ecs_table_range_t){ table, offset, count };
+        it->priv_.iter.query.vars = var;
+        it->constrained_vars = 1;
+    }
+#endif
 
     const ecs_entity_t *entities = ecs_table_entities(table);
     if (entities) {
@@ -89199,9 +89084,6 @@ int flecs_query_trivial_has_range(
     int32_t offset,
     int32_t count)
 {
-    ecs_flags32_t flags = q->flags;
-    ecs_flags32_t trivial_flags = EcsQueryIsTrivial|EcsQueryMatchOnlySelf;
-
     /* A query whose only non-trivial property is that one of its ids can be
      * inherited still resolves like a trivial query for tables that own all
      * of its ids. That is the common case for observers, which are handed a
@@ -89212,21 +89094,16 @@ int flecs_query_trivial_has_range(
 #ifdef FLECS_CACHED_QUERIES
         flecs_query_impl(q)->cache ||
 #endif
-        (((flags & trivial_flags) != trivial_flags) &&
-            !(flags & EcsQuerySelfTrivial)) ||
-        (flags & EcsQueryMatchWildcards) ||
-        q->row_fields)
+        !(q->flags & EcsQuerySelfTrivial))
     {
         return -1;
     }
 
     ECS_CONST_CAST(ecs_query_t*, q)->eval_count ++;
 
-    if (!table || ((offset + count) > ecs_table_count(table))) {
-        return 0;
-    }
-
-    if (!flecs_table_bloom_filter_test(table, q->bloom_filter)) {
+    if (!table || ((offset + count) > ecs_table_count(table)) ||
+        !flecs_table_bloom_filter_test(table, q->bloom_filter))
+    {
         return 0;
     }
 
@@ -89720,7 +89597,7 @@ static bool flecs_query_sparse_init_range(
     return true;
 }
 
-static int32_t flecs_query_sparse_find_row(
+static FLECS_ALWAYS_INLINE int32_t flecs_query_sparse_find_row(
     const ecs_query_run_ctx_t *ctx,
     const ecs_query_sparse_ctx_t *op_ctx,
     int32_t cur,
@@ -89739,19 +89616,6 @@ static int32_t flecs_query_sparse_find_row(
     return end;
 }
 
-static FLECS_ALWAYS_INLINE bool flecs_query_sparse_has(
-    const ecs_sparse_t *sparse,
-    ecs_entity_t entity,
-    void **ptr_out)
-{
-    if (!ptr_out) {
-        return flecs_sparse_has(sparse, entity);
-    }
-
-    *ptr_out = flecs_sparse_get(sparse, sparse->size, entity);
-    return *ptr_out != NULL;
-}
-
 static bool flecs_query_sparse_next_entity(
     const ecs_query_op_t *op,
     const ecs_query_run_ctx_t *ctx,
@@ -89764,14 +89628,13 @@ static bool flecs_query_sparse_next_entity(
     const ecs_entity_t *entities = ecs_table_entities(range.table);
     const ecs_sparse_t *sparse = op_ctx->sparse;
     int64_t count = flecs_sparse_count(sparse);
+    bool rare = count * count < range.count / 32;
 
-    if (!not && (count * count < range.count / 32)) {
+    if (!not && rare) {
         cur = flecs_query_sparse_find_row(ctx, op_ctx, cur, end);
     }
 
-    while (cur != end &&
-        flecs_query_sparse_has(sparse, entities[cur], ptr_out) == not)
-    {
+    while (cur != end && flecs_sparse_has(sparse, entities[cur]) == not) {
         cur ++;
     }
 
@@ -89781,17 +89644,22 @@ static bool flecs_query_sparse_next_entity(
         return false;
     }
 
-    if (!ptr_out && (op->flags & (EcsQueryIsVar << EcsQuerySrc)) &&
-        !op->src.var)
-    {
-        while ((op_ctx->cur + 1) != end &&
-            flecs_sparse_has(sparse, entities[op_ctx->cur + 1]) != not)
-        {
-            op_ctx->cur ++;
+    if (ptr_out) {
+        *ptr_out = flecs_sparse_get_w_check(
+            sparse, sparse->size, entities[cur], false);
+    } else if ((op->flags & (EcsQueryIsVar << EcsQuerySrc)) && !op->src.var) {
+        int32_t next = cur + 1;
+        if (not && rare) {
+            next = flecs_query_sparse_find_row(ctx, op_ctx, next, end);
         }
 
+        while (next != end && flecs_sparse_has(sparse, entities[next]) != not) {
+            next ++;
+        }
+
+        op_ctx->cur = next - 1;
         range.offset = cur;
-        range.count = op_ctx->cur - cur + 1;
+        range.count = next - cur;
         if (range.count != 1) {
             flecs_query_src_set_range(op, &range, ctx);
             return true;
@@ -93200,39 +93068,32 @@ static void flecs_trav_entity_down_iter_children(
     int32_t i, count = ecs_vec_count(children);
     ecs_entity_t *elems = ecs_vec_first(children);
     ecs_trav_down_elem_t *prev = NULL;
+    ecs_table_range_t range = {0};
+    bool leaf = false;
 
-    for (i = 0; i < count; i ++) {
-        ecs_entity_t e = elems[i];
-        ecs_record_t *r = flecs_entities_get(world, e);
-        bool leaf = false;
+    for (i = 0; i < count; i += range.count) {
+        ecs_table_t *table = range.table;
+        range = flecs_range_from_entities(world, &elems[i], count - i);
 
         /* Check if table has the component */
-        if (self || r->table->_->traversable_count) {
-            if (flecs_component_get_table(cr_with, r->table) != NULL) {
-                if (self) {
-                    continue;
-                }
-
-                leaf = true;
-            }
+        if (range.table != table) {
+            leaf = (self || range.table->_->traversable_count) &&
+                flecs_component_get_table(cr_with, range.table) != NULL;
         }
 
-        int32_t row = ECS_RECORD_TO_ROW(r->row);
-        if (prev && prev->range.table == r->table &&
-            prev->leaf == leaf && (prev->range.offset + prev->range.count) == row)
-        {
-            prev->range.count ++;
+        if (self && leaf) {
             continue;
         }
 
-        /* Add element to the cache for a single child */
-        ecs_trav_down_elem_t *elem = ecs_vec_append_t(
-            a, &dst->elems, ecs_trav_down_elem_t);
-        elem->range.table = r->table;
-        elem->range.offset = row;
-        elem->range.count = 1;
-        elem->leaf = leaf;
-        prev = elem;
+        if (prev && prev->range.table == range.table &&
+            (prev->range.offset + prev->range.count) == range.offset)
+        {
+            prev->range.count += range.count;
+        } else {
+            prev = ecs_vec_append_t(a, &dst->elems, ecs_trav_down_elem_t);
+            prev->range = range;
+            prev->leaf = leaf;
+        }
     }
 }
 
@@ -93263,16 +93124,10 @@ static void flecs_trav_entity_down_iter_tables(
             ecs_table_record_t *tr = celem->tr;
             ecs_assert(tr->count == 1, ECS_INTERNAL_ERROR, NULL);
             ecs_table_t *table = celem->table;
-            bool leaf = false;
-
-            if (self || table->_->traversable_count) {
-                if (flecs_component_get_table(cr_with, table) != NULL) {
-                    if (self) {
-                        continue;
-                    }
-
-                    leaf = true;
-                }
+            bool leaf = (self || table->_->traversable_count) &&
+                flecs_component_get_table(cr_with, table) != NULL;
+            if (self && leaf) {
+                continue;
             }
 
             /* If record is not the first instance of (trav, *), don't add it
@@ -93832,54 +93687,204 @@ void flecs_query_trivial_set_ids(
     }
 }
 
-static bool flecs_query_trivial_search_init(
+int8_t flecs_query_find_rarest(
     const ecs_query_run_ctx_t *ctx,
-    ecs_query_trivial_ctx_t *op_ctx,
-    const ecs_query_t *query,
-    bool redo,
-    ecs_flags64_t term_set)
+    int32_t table_count)
 {
-    if (!redo) {
-        /* Find first trivial term */
-        int32_t t = term_set ? flecs_ctz64(term_set) : 0;
-        ecs_assert(t != query->term_count, ECS_INTERNAL_ERROR, NULL);
-        op_ctx->start_from = t;
+    const ecs_query_t *q = &ctx->query->pub;
+    if (q->term_count == 1 || (q->flags & EcsQueryHasScopes)) {
+        return -1;
+    }
 
-        ecs_component_record_t *cr = flecs_components_get(
-            ctx->world, query->terms[t].id);
-        if (!cr) {
-            return false;
+    ecs_flags32_t flags = ((q->flags & EcsQueryTableOnly) ||
+        (ctx->it->flags & EcsIterMatchEmptyTables))
+            ? 0 : (EcsTermNonFragmentingChildOf|EcsTermDontFragment);
+
+    const ecs_entity_t *entities;
+    int64_t max = table_count / 4;
+    int8_t t, result = -1;
+    for (t = 0; t < q->term_count; t ++) {
+        const ecs_term_t *term = &q->terms[t];
+        if (term->flags_ & EcsTermIsOr) {
+            return -1;
         }
 
-        ecs_flags32_t table_flags = EcsTableNotEmpty;
-        if (query->flags & EcsQueryMatchEmptyTables) {
-            table_flags |= EcsTableEmpty;
-        }
-
-        if (!flecs_table_cache_queryable_iter(
-            &cr->cache, &op_ctx->it, table_flags))
+        if ((term->src.id & EcsTraverseFlags) != EcsSelf ||
+            (!(term->flags_ & EcsTermIsTrivial) &&
+                (!(term->flags_ & flags) || term->oper != EcsAnd ||
+                    (term->flags_ & (EcsTermIdInherited|EcsTermTransitive|
+                        EcsTermReflexive|EcsTermIsMember)) ||
+                    !ecs_term_match_this(term) ||
+                    ecs_id_is_wildcard(term->id))))
         {
-            return false;
+            continue;
         }
 
-        /* Find next term to evaluate once */
-        ecs_flags64_t next = term_set & ~(1llu << t);
-        op_ctx->first_to_eval = next ? flecs_ctz64(next) : query->term_count;
+        ecs_component_record_t *cr = ctx->qit->cr_cache[term->field_index];
+        if (!cr) {
+            cr = ctx->qit->cr_cache[term->field_index] =
+                flecs_components_get(ctx->world, term->id);
+        }
 
-        for (t = 0; t < query->term_count; t++) {
-            if (term_set && !(term_set & (1llu << t))) {
-                continue;
-            }
-
-            cr = ctx->qit->cr_cache[query->terms[t].field_index] =
-                flecs_components_get(ctx->world, query->terms[t].id);
-            if (!cr) {
-                return false;
+        if (cr) {
+            int64_t count = flecs_query_record_entities(cr, &entities);
+            if (count * count < max) {
+                max = count * count;
+                result = t;
             }
         }
     }
 
+    return result;
+}
+
+const ecs_table_cache_elem_t* flecs_query_skip_tables(
+    const ecs_query_run_ctx_t *ctx,
+    const ecs_table_cache_t *cache,
+    int32_t rarest,
+    const ecs_table_cache_elem_t *cur,
+    const ecs_table_cache_elem_t *end)
+{
+    const ecs_table_cache_elem_t *elems = cache->records.array;
+    if (cur < elems || end > &elems[ecs_vec_count(&cache->records)]) {
+        return cur;
+    }
+
+    return &elems[flecs_query_find_rare_table(ctx, cache, rarest,
+        flecs_ito(int32_t, cur - elems), flecs_ito(int32_t, end - elems))];
+}
+
+static bool flecs_query_trivial_search_init(
+    const ecs_query_run_ctx_t *ctx,
+    ecs_query_trivial_ctx_t *op_ctx,
+    ecs_flags64_t term_set)
+{
+    const ecs_query_t *q = &ctx->query->pub;
+    ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
+    int32_t t, start_from = -1;
+
+    for (t = 0; t < q->term_count; t ++) {
+        if (term_set && !(term_set & (1llu << t))) {
+            continue;
+        }
+
+        ecs_component_record_t *cr = cr_cache[q->terms[t].field_index] =
+            flecs_components_get(ctx->world, q->terms[t].id);
+        if (q->terms[t].oper != EcsAnd) {
+            continue;
+        }
+
+        if (!cr) {
+            return false;
+        }
+
+        if (start_from == -1) {
+            start_from = t;
+        }
+    }
+
+    ecs_assert(start_from != -1, ECS_INTERNAL_ERROR, NULL);
+
+    bool result = flecs_table_cache_queryable_iter(
+        &cr_cache[q->terms[start_from].field_index]->cache, &op_ctx->it,
+        (q->flags & EcsQueryMatchEmptyTables)
+            ? EcsTableEmpty|EcsTableNotEmpty : EcsTableNotEmpty);
+    op_ctx->start_from = start_from;
+    int32_t count = flecs_ito(int32_t, op_ctx->it.end - op_ctx->it.elems);
+    op_ctx->rarest = count >= FLECS_QUERY_RARE_TERM_MIN_TABLES
+        ? flecs_query_find_rarest(ctx, count) : -1;
+    return result;
+}
+
+static FLECS_ALWAYS_INLINE bool flecs_query_trivial_next(
+    const ecs_query_run_ctx_t *ctx,
+    ecs_query_trivial_ctx_t *op_ctx,
+    bool skip,
+    bool has_term_set,
+    bool cond_set,
+    ecs_flags64_t term_set)
+{
+    const ecs_query_t *q = &ctx->query->pub;
+    const ecs_term_t *terms = q->terms;
+    ecs_iter_t *it = ctx->it;
+    int32_t t, term_count = q->term_count;
+    uint64_t q_filter = q->bloom_filter;
+    ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
+    int32_t first = (has_term_set || cond_set) ? op_ctx->start_from : 0;
+    int32_t field = has_term_set ? terms[first].field_index : first;
+    ecs_table_cache_iter_t table_it = op_ctx->it;
+
+next:
+    if (skip) {
+        table_it.elems = flecs_query_skip_tables(ctx, &cr_cache[field]->cache,
+            op_ctx->rarest, table_it.elems, table_it.end);
+    }
+
+    const ecs_table_cache_elem_t *elem = flecs_table_cache_next(&table_it);
+    if (!elem) {
+        return false;
+    }
+
+    ecs_table_t *table = elem->table;
+    if (!flecs_table_bloom_filter_test(table, q_filter)) {
+        goto next;
+    }
+
+    int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
+    for (t = cond_set ? 0 : (first + 1); t < term_count; t ++) {
+        if ((has_term_set && !(term_set & (1llu << t))) ||
+            (cond_set && t == first))
+        {
+            continue;
+        }
+
+        int32_t f = has_term_set ? terms[t].field_index : t;
+        ecs_component_record_t *cr = cr_cache[f];
+        if (cond_set && !cr) {
+            cr = cr_cache[f] = flecs_components_get(ctx->world, terms[t].id);
+        }
+
+        ecs_assert(cr || cond_set, ECS_INTERNAL_ERROR, NULL);
+
+        const ecs_table_record_t *tr = (cond_set && !cr)
+            ? NULL : flecs_component_get_table(cr, table);
+        if (cond_set ? terms[t].oper == (tr ? EcsNot : EcsAnd) : !tr) {
+            goto next;
+        }
+
+        if (cond_set) {
+            ECS_TERMSET_COND(it->set_fields, 1llu << f, tr);
+        }
+
+        it->trs[f] = tr;
+        columns[f] = tr ? tr->column : -1;
+    }
+
+    op_ctx->it = table_it;
+    it->trs[field] = elem->tr;
+    columns[field] = elem->column;
+
+    if (!has_term_set) {
+        it->table = table;
+        it->count = ecs_table_count(table);
+        it->entities = ecs_table_entities(table);
+#ifdef FLECS_QUERY_PLANS
+    } else {
+        ctx->vars[0].range = (ecs_table_range_t){ .table = table };
+#endif
+    }
+
     return true;
+}
+
+FLECS_NOINLINE bool flecs_query_trivial_next_generic(
+    const ecs_query_run_ctx_t *ctx,
+    ecs_query_trivial_ctx_t *op_ctx,
+    ecs_flags64_t term_set)
+{
+    return flecs_query_trivial_next(ctx, op_ctx, op_ctx->rarest != -1,
+        term_set != 0,
+        !term_set && (ctx->query->pub.flags & EcsQueryHasCondSet), term_set);
 }
 
 bool flecs_query_is_trivial_search(
@@ -93887,53 +93892,20 @@ bool flecs_query_is_trivial_search(
     ecs_query_trivial_ctx_t *op_ctx,
     bool redo)
 {
-    const ecs_query_impl_t *query = ctx->query;
-    const ecs_query_t *q = &query->pub;
-    ecs_iter_t *it = ctx->it;
-    int32_t t, term_count = query->pub.term_count;
-
-    if (!flecs_query_trivial_search_init(ctx, op_ctx, q, redo, 0)) {
-        return false;
-    }
-
-    uint64_t q_filter = q->bloom_filter;
-    ecs_component_record_t **cr_cache = ctx->qit->cr_cache;
-
-next:
-    {
-        const ecs_table_cache_elem_t *elem = flecs_table_cache_next(
-            &op_ctx->it);
-        if (!elem) {
+    if (!redo) {
+        if (!flecs_query_trivial_search_init(ctx, op_ctx, 0)) {
             return false;
         }
 
-        ecs_table_t *table = elem->table;
-        if (!flecs_table_bloom_filter_test(table, q_filter)) {
-            goto next;
+        if (op_ctx->rarest != -1 ||
+            (ctx->query->pub.flags & EcsQueryHasCondSet))
+        {
+            ctx->it->flags ^= EcsIterTrivialSearch|EcsIterTrivialGeneric;
+            return flecs_query_trivial_next_generic(ctx, op_ctx, 0);
         }
-
-        int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
-        for (t = 1; t < term_count; t ++) {
-            ecs_component_record_t *cr = cr_cache[t];
-            ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-            if (!tr) {
-                goto next;
-            }
-
-            it->trs[t] = tr;
-            columns[t] = tr->column;
-        }
-
-        it->table = table;
-        it->count = ecs_table_count(table);
-        it->entities = ecs_table_entities(table);
-        it->trs[0] = elem->tr;
-        columns[0] = elem->column;
     }
 
-    return true;
+    return flecs_query_trivial_next(ctx, op_ctx, false, false, false, 0);
 }
 
 bool flecs_query_trivial_test(
@@ -93996,61 +93968,13 @@ bool flecs_query_trivial_search(
     bool redo,
     ecs_flags64_t term_set)
 {
-    const ecs_query_impl_t *query = ctx->query;
-    const ecs_query_t *q = &query->pub;
-    ecs_iter_t *it = ctx->it;
-    int32_t t, term_count = query->pub.term_count;
-
-    if (!flecs_query_trivial_search_init(ctx, op_ctx, q, redo, term_set)) {
+    if (!redo && !flecs_query_trivial_search_init(ctx, op_ctx, term_set)) {
         return false;
     }
 
-    uint64_t q_filter = q->bloom_filter;
-    const ecs_term_t *terms = q->terms;
-
-    do {
-        const ecs_table_cache_elem_t *elem = flecs_table_cache_next(
-            &op_ctx->it);
-        if (!elem) {
-            return false;
-        }
-
-        ecs_table_t *table = elem->table;
-        if (!flecs_table_bloom_filter_test(table, q_filter)) {
-            continue;
-        }
-
-        int16_t *columns = ECS_CONST_CAST(int16_t*, it->columns);
-        for (t = op_ctx->first_to_eval; t < term_count; t ++) {
-            if (!(term_set & (1llu << t))) {
-                continue;
-            }
-
-            const ecs_term_t *term = &terms[t];
-            ecs_component_record_t *cr = ctx->qit->cr_cache[term->field_index];
-            ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-            const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-            if (!tr) {
-                break;
-            }
-
-            it->trs[term->field_index] = tr;
-            columns[term->field_index] = tr->column;
-        }
-
-        if (t == term_count) {
-            ctx->vars[0].range.table = table;
-            ctx->vars[0].range.count = 0;
-            ctx->vars[0].range.offset = 0;
-            const ecs_term_t *term = &terms[op_ctx->start_from];
-            it->trs[term->field_index] = elem->tr;
-            columns[term->field_index] = elem->column;
-            break;
-        }
-    } while (true);
-
-    return true;
+    return op_ctx->rarest == -1
+        ? flecs_query_trivial_next(ctx, op_ctx, false, true, false, term_set)
+        : flecs_query_trivial_next_generic(ctx, op_ctx, term_set);
 }
 
 #endif // FLECS_QUERY_PLANS
@@ -104348,49 +104272,20 @@ static int flecs_script_type_name_compare(
     return ecs_os_memcmp(a->name, b->name, a->length);
 }
 
-static ecs_entity_t flecs_script_type_interface_var(
-    const ecs_script_type_visitor_t *t,
-    int32_t sp);
-
 static ecs_entity_t flecs_script_type_var_interface(
     const ecs_script_type_visitor_t *t,
-    int32_t sp)
+    const ecs_script_var_t *var,
+    bool *is_vector)
 {
-    ecs_entity_t interface = t->v->template
-        ? flecs_script_template_member_interface(t->v->template, sp)
-        : 0;
-    if (interface) {
-        return interface;
+    const ecs_script_template_member_t *member =
+        flecs_script_template_member_by_sp(t->v->template, var->sp);
+    if (member && member->interface) {
+        *is_vector = member->is_vector;
+        return member->interface;
     }
 
-    interface = flecs_script_type_interface_var(t, sp);
-    if (interface) {
-        return interface;
-    }
-
-    const ecs_script_var_t *var = ecs_script_vars_from_sp(t->v->vars, sp);
-    return var ? flecs_script_template_type_interface(
-        t->v->world, var->value.type, NULL) : 0;
-}
-
-static bool flecs_script_type_var_is_vector(
-    const ecs_script_type_visitor_t *t,
-    int32_t sp)
-{
-    if (t->v->template && flecs_script_template_member_is_vector(
-        t->v->template, sp))
-    {
-        return true;
-    }
-
-    const ecs_script_var_t *var = ecs_script_vars_from_sp(t->v->vars, sp);
-    bool is_vector = false;
-    if (var) {
-        flecs_script_template_type_interface(
-            t->v->world, var->value.type, &is_vector);
-    }
-
-    return is_vector;
+    return flecs_script_template_type_interface(
+        t->v->world, var->value.type, is_vector);
 }
 
 static void flecs_script_type_init(
@@ -104399,8 +104294,6 @@ static void flecs_script_type_init(
     ecs_vec_init_t(NULL, &t->tables, ecs_script_type_table_t, 0);
     ecs_vec_init_t(NULL, &t->entities, ecs_script_type_entity_t, 0);
     ecs_vec_init_t(NULL, &t->skipped_vars, const char*, 0);
-    ecs_vec_init_t(NULL, &t->interface_vars,
-        ecs_script_type_interface_var_t, 0);
     ecs_vec_init_t(NULL, &t->query_vars, ecs_script_type_query_var_t, 0);
     flecs_hashmap_init(&t->names, flecs_script_type_name_t, int32_t,
         flecs_script_type_name_hash, flecs_script_type_name_compare,
@@ -104412,8 +104305,6 @@ static void flecs_script_type_fini(
     ecs_script_type_visitor_t *t)
 {
     flecs_hashmap_fini(&t->names);
-    ecs_vec_fini_t(NULL, &t->interface_vars,
-        ecs_script_type_interface_var_t);
     ecs_vec_fini_t(NULL, &t->query_vars, ecs_script_type_query_var_t);
     ecs_vec_fini_t(NULL, &t->skipped_vars, const char*);
     ecs_vec_fini_t(NULL, &t->entities, ecs_script_type_entity_t);
@@ -104989,9 +104880,10 @@ static int flecs_script_type_template_prop_id(
     const char *name,
     int32_t var_sp,
     ecs_entity_t interface,
+    bool is_vector,
     int32_t *sp)
 {
-    if (flecs_script_type_var_is_vector(t, var_sp)) {
+    if (is_vector) {
         flecs_script_eval_error(t->v, node,
             "prop '%s' is a vector, use '%s[index]' to select an "
             "element", name, name);
@@ -105028,8 +104920,9 @@ static int flecs_script_type_id_elem(
             if (flecs_script_is_var_name(value)) {
                 ecs_script_var_t *var = ecs_script_vars_lookup(
                     t->v->vars, &value[1]);
+                bool is_vector = false;
                 ecs_entity_t interface = var
-                    ? flecs_script_type_var_interface(t, var->sp)
+                    ? flecs_script_type_var_interface(t, var, &is_vector)
                     : 0;
                 if (var && var->value.type == ecs_id(ecs_entity_t) &&
                     (id->second || id->second_expr) && !interface) {
@@ -105041,7 +104934,8 @@ static int flecs_script_type_id_elem(
                 }
                 if (interface) {
                     if (flecs_script_type_template_prop_id(
-                        t, node, id, &value[1], var->sp, interface, sp))
+                        t, node, id, &value[1], var->sp, interface, is_vector,
+                        sp))
                     {
                         return -1;
                     }
@@ -105101,12 +104995,13 @@ static int flecs_script_type_id_elem(
     if (symbol.kind == FlecsScriptSymbolVariable) {
         ecs_script_var_t *var = ecs_script_vars_from_sp(
             t->v->vars, symbol.sp);
+        bool is_vector = false;
         ecs_entity_t interface = var
-            ? flecs_script_type_var_interface(t, symbol.sp)
+            ? flecs_script_type_var_interface(t, var, &is_vector)
             : 0;
         if (interface) {
             return flecs_script_type_template_prop_id(
-                t, node, id, name, symbol.sp, interface, sp);
+                t, node, id, name, symbol.sp, interface, is_vector, sp);
         }
 
         if (!var || var->value.type != ecs_id(ecs_entity_t)) {
@@ -105139,8 +105034,10 @@ static int flecs_script_type_index_id(
     }
 
     ecs_script_var_t *var = ecs_script_vars_lookup(t->v->vars, id->first);
-    if (!var || !flecs_script_type_var_is_vector(t, var->sp))
-    {
+    bool is_vector = false;
+    ecs_entity_t interface = var
+        ? flecs_script_type_var_interface(t, var, &is_vector) : 0;
+    if (!is_vector) {
         flecs_script_eval_error(t->v, node,
             "'%s' is not a vector prop, cannot use '[]'", id->first);
         return -1;
@@ -105152,7 +105049,7 @@ static int flecs_script_type_index_id(
         return result;
     }
 
-    id->interface = flecs_script_type_var_interface(t, var->sp);
+    id->interface = interface;
     id->index_sp = var->sp;
     id->dynamic = true;
 
@@ -106168,47 +106065,6 @@ static int flecs_script_type_template_var(
     return flecs_script_template_eval_var(t->v, node, mut);
 }
 
-static ecs_entity_t flecs_script_type_interface_var(
-    const ecs_script_type_visitor_t *t,
-    int32_t sp)
-{
-    const ecs_script_type_interface_var_t *vars = ecs_vec_first(
-        &t->interface_vars);
-    int32_t i, count = ecs_vec_count(&t->interface_vars);
-    for (i = count - 1; i >= 0; i --) {
-        if (vars[i].sp == sp) {
-            return vars[i].interface;
-        }
-    }
-
-    return 0;
-}
-
-static ecs_entity_t flecs_script_type_for_interface(
-    ecs_script_type_visitor_t *t,
-    ecs_script_for_t *node,
-    ecs_entity_t elem_type)
-{
-    if (!node->expr || !flecs_type_is_value(t->v->world, elem_type)) {
-        return 0;
-    }
-
-    if (node->expr->kind != EcsExprVariable) {
-        return 0;
-    }
-
-    int32_t sp = ((ecs_expr_variable_t*)node->expr)->sp;
-    if (sp < 0) {
-        return 0;
-    }
-
-    if (!flecs_script_type_var_is_vector(t, sp)) {
-        return 0;
-    }
-
-    return flecs_script_type_var_interface(t, sp);
-}
-
 static int flecs_script_type_query(
     ecs_script_type_visitor_t *t,
     ecs_script_query_node_t *node)
@@ -106305,17 +106161,7 @@ static int flecs_script_type_for(
     node->by_index = state.kind < FlecsScriptForMap &&
         state.var_types[state.elem_var] != ecs_id(ecs_entity_t);
 
-    int32_t interface_var_count = ecs_vec_count(&t->interface_vars);
     int32_t query_var_count = ecs_vec_count(&t->query_vars);
-    ecs_entity_t elem_interface = node->query ? 0 :
-        flecs_script_type_for_interface(
-            t, node, state.var_types[state.elem_var]);
-    if (elem_interface) {
-        ecs_script_type_interface_var_t *iv = ecs_vec_append_t(NULL,
-            &t->interface_vars, ecs_script_type_interface_var_t);
-        iv->sp = node->loop_var_sp[state.elem_var];
-        iv->interface = elem_interface;
-    }
 
     bool old_for_static = t->for_static;
     bool old_for_entity = t->for_entity;
@@ -106329,8 +106175,6 @@ static int flecs_script_type_for(
     t->query_loop = old_query_loop;
     t->for_static = old_for_static;
     t->for_entity = old_for_entity;
-    ecs_vec_set_count_t(NULL, &t->interface_vars,
-        ecs_script_type_interface_var_t, interface_var_count);
     ecs_vec_set_count_t(NULL, &t->query_vars,
         ecs_script_type_query_var_t, query_var_count);
     t->v->vars = ecs_script_vars_pop(t->v->vars);
@@ -134180,10 +134024,7 @@ ecs_entity_t flecs_script_template_type_interface(
     ecs_entity_t type,
     bool *is_vector)
 {
-    if (is_vector) {
-        *is_vector = false;
-    }
-
+    *is_vector = false;
     if (!type) {
         return 0;
     }
@@ -134194,9 +134035,7 @@ ecs_entity_t flecs_script_template_type_interface(
 
     const EcsVector *vt = ecs_get(world, type, EcsVector);
     if (vt && flecs_type_is_value(world, vt->type)) {
-        if (is_vector) {
-            *is_vector = true;
-        }
+        *is_vector = true;
         return vt->type;
     }
 
@@ -134236,7 +134075,7 @@ static const ecs_script_template_member_t* flecs_script_template_member(
     return NULL;
 }
 
-static const ecs_script_template_member_t* flecs_script_template_member_by_sp(
+const ecs_script_template_member_t* flecs_script_template_member_by_sp(
     const ecs_script_template_t *template,
     int32_t sp)
 {
@@ -136005,24 +135844,6 @@ const char* flecs_script_template_interface_error(
     }
 
     return flecs_errstr_5(flecs_script_template_expected_str(world, interface));
-}
-
-ecs_entity_t flecs_script_template_member_interface(
-    const ecs_script_template_t *template,
-    int32_t sp)
-{
-    const ecs_script_template_member_t *m =
-        flecs_script_template_member_by_sp(template, sp);
-    return m ? m->interface : 0;
-}
-
-bool flecs_script_template_member_is_vector(
-    const ecs_script_template_t *template,
-    int32_t sp)
-{
-    const ecs_script_template_member_t *m =
-        flecs_script_template_member_by_sp(template, sp);
-    return m && m->is_vector;
 }
 
 static int flecs_script_template_preprocess(

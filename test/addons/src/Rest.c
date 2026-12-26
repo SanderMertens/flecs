@@ -4817,8 +4817,6 @@ void Rest_put_component_exclusive_pair_on_builtin_entity(void) {
 }
 
 void Rest_delete_component_childof_from_core_module(void) {
-    test_quarantine("9 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);
@@ -4839,8 +4837,6 @@ void Rest_delete_component_childof_from_core_module(void) {
 }
 
 void Rest_delete_dont_fragment_component_from_builtin_entity(void) {
-    test_quarantine("9 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Position);
@@ -4871,8 +4867,6 @@ void Rest_delete_dont_fragment_component_from_builtin_entity(void) {
 }
 
 void Rest_delete_dont_fragment_wildcard_pair_from_builtin_entity(void) {
-    test_quarantine("9 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_TAG(world, Rel);
@@ -4905,8 +4899,6 @@ void Rest_delete_dont_fragment_wildcard_pair_from_builtin_entity(void) {
 }
 
 void Rest_delete_component_from_builtin_entity(void) {
-    test_quarantine("9 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_http_server_t *srv = ecs_rest_server_init(world, NULL);

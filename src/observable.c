@@ -305,6 +305,9 @@ static FLECS_ALWAYS_INLINE void flecs_emit_propagate_id_for_range(
     ecs_table_t *table = range->table;
     int32_t count = range->count;
     int32_t offset = range->offset;
+    if (!notify && !table->_->traversable_count) {
+        return;
+    }
 
     bool owned = flecs_component_get_table(cr, table) != NULL;
 
@@ -334,9 +337,7 @@ static FLECS_ALWAYS_INLINE void flecs_emit_propagate_id_for_range(
             }
         }
 
-        if (ider->up_notify_count) {
-            flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
-        }
+        flecs_observers_invoke(world, &ider->up_notify, it, table, trav);
     }
 
     int32_t traversable = table->_->traversable_count;
@@ -377,11 +378,7 @@ static FLECS_NOINLINE void flecs_emit_propagate_id(
 
         bool notify = false;
         for (int32_t i = 0; i < ider_count; i ++) {
-            ecs_event_id_record_t *ider = iders[i];
-            if (ider->observer_count > ider->up_notify_count) {
-                notify = true;
-                break;
-            }
+            notify |= iders[i]->observer_count > iders[i]->up_notify_count;
         }
 
         int32_t count = ecs_vec_count(&cur->pair->ordered_children);
@@ -535,9 +532,7 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     int32_t i;
     for (i = 0; i < ider_count; i ++) {
         ecs_event_id_record_t *ider = iders[i];
-        if (ecs_map_is_init(&ider->up) || ecs_map_is_init(&ider->self_up) ||
-            ecs_map_is_init(&ider->up_notify))
-        {
+        if (ider->up.count || ider->self_up.count || ider->up_notify.count) {
             break;
         }
     }

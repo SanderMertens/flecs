@@ -10975,8 +10975,6 @@ void Template_read_component_of_nested_instance(void) {
 }
 
 void Template_define_template_used_by_other_script(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_log_set_level(-4);

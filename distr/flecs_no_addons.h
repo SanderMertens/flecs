@@ -579,6 +579,7 @@ extern "C" {
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
+#define EcsIterTrivialGeneric          (1u << 4u)  /* Trivial iterator mode that can skip tables. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
 #define EcsIterHasCondSet              (1u << 6u)  /* Does the iterator have conditionally set fields. */
 #define EcsIterProfile                 (1u << 7u)  /* Profile iterator performance. */
@@ -594,6 +595,7 @@ extern "C" {
 #define EcsIterFixedInChanged          (1u << 17u) /* Fixed-in terms changed. */
 #define EcsIterSkip                    (1u << 18u) /* Result was skipped for change detection. */
 #define EcsIterCppEach                 (1u << 19u) /* Uses C++ 'each' iterator. */
+#define EcsIterCachedPlan              (1u << 20u)
 #define EcsIterImmutableCacheData      (1u << 21u) /* Internally used by the engine to indicate immutable arrays from the cache. */
 #define EcsIterLargeData               (1u << 22u) /* Query iterator data is too large for a page of the stack allocator. */
 
@@ -665,8 +667,8 @@ extern "C" {
 #define EcsObserverMatchDisabled       (1u << 2u)  /* Same as query. */
 #define EcsObserverIsMulti             (1u << 3u)  /* Does the observer have multiple terms. */
 #define EcsObserverIsMonitor           (1u << 4u)  /* Is the observer a monitor. */
-#define EcsObserverIsDisabled          (1u << 5u)  /* Is the observer entity disabled. */
-#define EcsObserverIsParentDisabled    (1u << 6u)  /* Is the module parent of the observer disabled. */
+#define EcsObserverIsDisabled          (1llu << 62u) /* Is the observer entity disabled. */
+#define EcsObserverIsParentDisabled    (1llu << 63u) /* Is the module parent of the observer disabled. */
 #define EcsObserverBypassQuery         (1u << 7u)  /* Don't evaluate query for multi-component observer. */
 #define EcsObserverYieldOnCreate       (1u << 8u)  /* Yield matching entities when creating observer. */
 #define EcsObserverYieldOnDelete       (1u << 9u)  /* Yield matching entities when deleting observer. */
@@ -4758,7 +4760,7 @@ typedef struct ecs_table_cache_elem_t {
 /* Convenience struct to iterate a table array for an ID. */
 typedef struct ecs_table_cache_iter_t {
     const ecs_table_cache_elem_t *elems;           /* Pointer into elements array */
-    int32_t remaining;                             /* Elements left to scan */
+    const ecs_table_cache_elem_t *end;             /* End of the elements to scan */
     const ecs_table_cache_elem_t *cur;             /* Most recently returned element */
     ecs_flags32_t flags;                           /* Table flags to match (EcsTableEmpty, EcsTableNotEmpty) */
 } ecs_table_cache_iter_t;
@@ -4784,7 +4786,7 @@ typedef struct ecs_query_op_profile_t {
 typedef struct ecs_query_trivial_ctx_t {
     ecs_table_cache_iter_t it;
     int32_t start_from;
-    int32_t first_to_eval;
+    int32_t rarest;
 } ecs_query_trivial_ctx_t;
 
 /** Query iterator. */

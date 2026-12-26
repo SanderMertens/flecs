@@ -4413,8 +4413,6 @@ void ChangeDetection_query_changed_after_table_clear_entities(void) {
 }
 
 void ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

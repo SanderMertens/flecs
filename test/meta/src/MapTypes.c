@@ -282,8 +282,6 @@ void MapTypes_push_without_key(void) {
 }
 
 void MapTypes_remove_map_unregisters_type(void) {
-    test_quarantine("8 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_map_type(world, {

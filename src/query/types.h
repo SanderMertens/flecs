@@ -56,7 +56,6 @@ typedef enum {
     EcsQueryAndWcTgt,       /* And operator for (*, T) queries */
     EcsQueryTriv,           /* Trivial search (batches multiple terms) */
     EcsQueryCache,          /* Cached search */
-    EcsQueryIsCache,        /* Cached search for queries that are entirely cached */
     EcsQueryCacheDontFragment, /* Cached search, then DontFragment pairs for (R, *) term */
     EcsQueryUp,             /* Up traversal */
     EcsQuerySelfUp,         /* Self|up traversal */
@@ -165,6 +164,7 @@ typedef struct {
     int16_t column;
     int16_t remaining;
     bool non_fragmenting;
+    int8_t rarest;
     ecs_table_t *prev_table;
     const ecs_table_record_t *prev_tr;
 } ecs_query_table_iter_ctx_t;
@@ -176,6 +176,7 @@ typedef struct {
     int16_t column;
     int16_t remaining;
     bool non_fragmenting;
+    int8_t rarest;
     ecs_table_t *prev_table;
     const ecs_table_record_t *prev_tr;
 
@@ -516,6 +517,7 @@ struct ecs_query_impl_t {
     char *tokens;                 /* Buffer with string tokens used by terms */
     int32_t *monitor;             /* Change monitor for fields with fixed src */
     ecs_termset_t dont_fragment_fields; /* Fields with only DontFragment terms */
+    bool trivial_iter;
 
 #ifdef FLECS_DEBUG
     ecs_termset_t final_terms;    /* Terms that don't use component inheritance */

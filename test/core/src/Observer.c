@@ -10125,8 +10125,6 @@ void Observer_not_term_w_cached_query(void) {
 }
 
 void Observer_ref_fields_after_observer_w_fixed_source(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17768,8 +17766,6 @@ static void Observer_run_next_fini(ecs_iter_t *it) {
 }
 
 void Observer_run_iter_fini_w_other_observers(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -17898,8 +17894,6 @@ void Observer_get_this_var_2_terms(void) {
 }
 
 void Observer_childof_0_src_table_only(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t parent = ecs_new(world);
