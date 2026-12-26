@@ -815,7 +815,7 @@ extern "C" {
 #define EcsIterSkip                    (1u << 18u) /* Result was skipped for change detection. */
 #define EcsIterCppEach                 (1u << 19u) /* Uses C++ 'each' iterator. */
 #define EcsIterImmutableCacheData      (1u << 21u) /* Internally used by the engine to indicate immutable arrays from the cache. */
-#define EcsIterOpCtxSplit              (1u << 22u) /* Query op contexts were allocated separately from other iterator data. */
+#define EcsIterLargeData               (1u << 22u) /* Query iterator data is too large for a page of the stack allocator. */
 
 /* Same as event flags. */
 
@@ -909,6 +909,7 @@ extern "C" {
 #define EcsTableNotQueryable           (1u << 10u)  /* Table should never be returned by queries. */
 #define EcsTableHasCtors               (1u << 11u)
 #define EcsTableHasDtors               (1u << 12u)
+#define EcsTableHasAddHooks            (1u << 13u)
 #define EcsTableHasMove                (1u << 14u)
 #define EcsTableHasToggle              (1u << 15u)
 
@@ -20056,6 +20057,7 @@ typedef struct ecs_script_node_t {
     uint64_t direct_internal;
 
     bool skip;
+    int16_t static_count;
     int32_t region;
 } ecs_script_node_t;
 
@@ -20066,6 +20068,7 @@ struct ecs_script_scope_t {
     ecs_script_scope_t *alternative;
     const char *open;
     int32_t scope_slot;
+    int32_t var_count;
 
     /* Array with component ids that are added in scope. Used to limit
      * archetype moves. */
@@ -20123,6 +20126,7 @@ typedef struct ecs_script_component_t {
     int32_t component_slot;
     bool is_collection;
     bool is_partial;
+    bool sets_all_props;
 } ecs_script_component_t;
 
 struct ecs_script_entity_t {
@@ -20133,6 +20137,7 @@ struct ecs_script_entity_t {
     bool kind_w_expr;
     bool non_fragmenting_parent;
     bool tree_annot;
+    bool is_for_row;
     int32_t type_index;
     int32_t base_count;
     ecs_script_scope_t *scope;
@@ -20363,6 +20368,7 @@ typedef struct ecs_script_for_t {
     ecs_expr_node_t *expr;
     ecs_script_scope_t *scope;
     int32_t for_slot;
+    bool by_index;
 } ecs_script_for_t;
 
 typedef struct ecs_script_include_t {

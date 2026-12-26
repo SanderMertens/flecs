@@ -118,7 +118,7 @@ static bool flecs_query_trav_unknown_src_up_fixed_second(
     ecs_flags16_t f_2nd = flecs_query_ref_flags(op->flags, EcsQuerySecond);
     ecs_entity_t trav = flecs_get_ref_entity(&op->first, f_1st, ctx);
     ecs_entity_t second = flecs_get_ref_entity(&op->second, f_2nd, ctx);
-    ecs_query_trav_ctx_t *trav_ctx = flecs_op_ctx(ctx, trav);
+    ecs_query_trav_ctx_t *trav_ctx = flecs_op_ctx(ctx, op, trav);
 
     if (!redo) {
         ecs_record_t *r_second = flecs_entities_get(ctx->world, second);
@@ -186,7 +186,7 @@ static bool flecs_query_trav_yield_reflexive_src(
     ecs_entity_t trav)
 {
     ecs_var_t *vars = ctx->vars;
-    ecs_query_trav_ctx_t *trav_ctx = flecs_op_ctx(ctx, trav);
+    ecs_query_trav_ctx_t *trav_ctx = flecs_op_ctx(ctx, op, trav);
     int32_t offset = trav_ctx->offset, count = trav_ctx->count;
     bool src_is_var = op->flags & (EcsQueryIsVar << EcsQuerySrc);
 
@@ -229,7 +229,7 @@ static bool flecs_query_trav_fixed_src_up_unknown_second(
     ecs_entity_t trav = flecs_get_ref_entity(&op->first, f_1st, ctx);
     ecs_table_range_t range = flecs_get_ref_range(&op->src, f_src, ctx);
     ecs_table_t *table = range.table;
-    ecs_query_trav_ctx_t *trav_ctx = flecs_op_ctx(ctx, trav);
+    ecs_query_trav_ctx_t *trav_ctx = flecs_op_ctx(ctx, op, trav);
 
     if (!redo) {
         flecs_query_get_trav_up_cache(ctx, &trav_ctx->cache, trav, table);

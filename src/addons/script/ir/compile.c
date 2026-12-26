@@ -151,7 +151,6 @@ static int32_t flecs_irc_id(
         ecs_os_free(err);
         if (cr && cr->type_info) {
             desc->ti = cr->type_info;
-            desc->needs_set = desc->ti->hooks.on_replace != NULL;
         }
 
         if (!desc->has_second) {
@@ -365,7 +364,8 @@ static void flecs_irc_compile_match(
     int32_t i, count = ecs_vec_count(&node->elements);
     ecs_expr_match_element_t *elems = ecs_vec_first(&node->elements);
     for (i = 0; i < count; i ++) {
-        int32_t compare = flecs_irc_compile_tmp(c, elems[i].compare);
+        int32_t compare = flecs_irc_compile_tmp(
+            c, node->is_conditional ? NULL : elems[i].compare);
         int32_t cmp = flecs_irc_emit(c, EcsIrMatchCmp, value, compare, 0, node);
         if (!elems[i].expr) {
             ecs_vec_append_t(NULL, &pattern_jumps, int32_t)[0] =
@@ -415,15 +415,9 @@ static void flecs_irc_compile_binary(
     int32_t op = flecs_irc_emit(c, EcsIrBinary, dst, left, right, node);
     flecs_irc_op(c, op)->flags = place;
 
-    if (!node->vector_count && node->operator != EcsTokDiv &&
-        node->operator != EcsTokMod &&
-        flecs_expr_is_type_number(node->left->type) &&
-        (node->node.type == node->left->type ||
-        node->node.type == ecs_id(ecs_bool_t)))
-    {
+    if (node->number_op) {
         flecs_irc_op(c, op)->kind = EcsIrBinaryNumber;
-        flecs_irc_op(c, op)->imm.binary = flecs_value_binary_handler(
-            node->left->type);
+        flecs_irc_op(c, op)->imm.binary = node->number_op;
     }
 
     if (skip != -1) {
@@ -762,10 +756,9 @@ static void flecs_irc_compile_component(
     bool static_visitor = visitor != -1 && desc->visitor;
     if (!static_visitor && node->expr) {
         int32_t tmp = flecs_irc_reg(c);
-        int32_t op = flecs_irc_emit(c,
+        flecs_irc_emit(c,
             with ? EcsIrWithComponentBegin : EcsIrComponentBegin,
             id, tmp, 0, node);
-        flecs_irc_op(c, op)->flags = node->is_partial ? EcsIrComponentPartial : 0;
 
         bool in_place;
         if (desc->ti) {
@@ -1250,7 +1243,6 @@ static void flecs_irc_compile_scope(
         flecs_irc_scope_var_count(scope), ecs_vec_count(&scope->components),
         scope);
     flecs_irc_op(c, enter)->flags = flags;
-    flecs_irc_op(c, enter)->imm.ptr = ecs_vec_first(&scope->components);
 
     ecs_script_scope_t *prev = c->scope;
     c->scope = scope;
@@ -1273,17 +1265,10 @@ static void flecs_irc_compile_scope(
 
         if (block != -1) {
             const ecs_script_ir_op_t *stmt_op = flecs_irc_op(c, stmt);
-            bool always = stmt_op->flags & (EcsIrStmtAlways | EcsIrStmtCached);
-            if (stmt_op->c != -1) {
-                const ecs_script_region_t *region = ecs_vec_get_t(
-                    &c->script->regions, ecs_script_region_t, stmt_op->c);
-                always |= region->for_count != 0;
-            }
-
             ecs_script_ir_op_t *block_op = flecs_irc_op(c, block);
             block_op->imm.u64 |= stmts[i]->input;
             block_op->c ++;
-            if (always) {
+            if (stmt_op->flags & (EcsIrStmtAlways | EcsIrStmtCached)) {
                 block_op->flags |= EcsIrStmtAlways;
             }
         }

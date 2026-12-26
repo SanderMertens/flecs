@@ -55,13 +55,10 @@ typedef struct ecs_query_cache_table_t {
     int32_t index;                    /* Index into group->tables. */
 } ecs_query_cache_table_t;
 
-/* Query level block allocators have sizes that depend on query field count */
-typedef struct ecs_query_cache_allocators_t {
-    ecs_block_allocator_t pointers;
-    ecs_block_allocator_t ids;
-    ecs_block_allocator_t monitors;
-    ecs_block_allocator_t columns;
-} ecs_query_cache_allocators_t;
+/* Zeroed-out sources array that's used for results that only match $this.
+ * This reduces the amount of memory used by the cache, and improves CPU
+ * cache locality during iteration when doing source checks. */
+extern const ecs_entity_t flecs_query_this_sources[FLECS_TERM_COUNT_MAX];
 
 /** Query that is automatically matched against tables */
 struct ecs_query_cache_t {
@@ -106,14 +103,12 @@ struct ecs_query_cache_t {
     
     ecs_entity_t entity;             /* Entity associated with query */
 
-    /* Zeroed-out sources array, used for results that only match on $this */
-    ecs_entity_t *sources;
-
     /* Map field indices from cache query to actual query */
     int8_t *field_map;
 
-    /* Query-level allocators */
-    ecs_query_cache_allocators_t allocators;
+    /* Query level block allocators have sizes that depend on query field count */
+    ecs_block_allocator_t arrays;
+    ecs_block_allocator_t columns;
 };
 
 ecs_query_cache_t* flecs_query_cache_init(
@@ -126,9 +121,6 @@ void flecs_query_cache_fini(
 void flecs_query_cache_sort_tables(
     ecs_world_t *world,
     ecs_query_impl_t *impl);
-
-void flecs_query_cache_build_sorted_tables(
-    ecs_query_cache_t *cache);
 
 bool flecs_query_cache_is_trivial(
     const ecs_query_cache_t *cache);

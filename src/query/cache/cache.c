@@ -196,7 +196,31 @@ static void flecs_query_cache_match_tables(
     ecs_world_t *world,
     ecs_query_cache_t *cache)
 {
-    ecs_iter_t it = ecs_query_iter(world, cache->query);
+    const ecs_query_t *q = cache->query;
+    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+        const ecs_term_t *term = q->terms;
+        while (!(term->flags_ & EcsTermIsTrivial)) {
+            term ++;
+        }
+
+        ecs_os_linc(&world->info.queries_ran_total);
+        ecs_component_record_t *cr = flecs_components_get(world, term->id);
+        ecs_table_cache_iter_t it;
+        if (cr && flecs_table_cache_queryable_iter(
+            &cr->cache, &it, EcsTableEmpty|EcsTableNotEmpty))
+        {
+            const ecs_table_cache_elem_t *elem;
+            while ((elem = flecs_table_cache_next(&it))) {
+                if (flecs_table_bloom_filter_test(elem->table, q->bloom_filter)) {
+                    flecs_query_cache_match_trivial(cache, elem->table);
+                }
+            }
+        }
+
+        return;
+    }
+
+    ecs_iter_t it = ecs_query_iter(world, q);
     ECS_BIT_SET(it.flags, EcsIterNoData);
 
     if (!ecs_query_next(&it)) {
@@ -228,7 +252,8 @@ static bool flecs_query_cache_match_table(
         return false;
     }
 
-    if ((q->flags & EcsQueryIsTrivial) && flecs_query_cache_is_trivial(cache)) {
+    if (q->flags & EcsQuerySelfTrivial) {
+        ecs_os_linc(&world->info.queries_ran_total);
         return flecs_query_cache_match_trivial(cache, table);
     }
 
@@ -419,7 +444,7 @@ static int flecs_query_cache_order_by(
             
             /* Only And terms are supported */
             if (term->id == order_by && term->oper == EcsAnd &&
-                !(term->flags_ & EcsTermIsOr))
+                !(term->flags_ & EcsTermIsOr) && !ecs_term_match_0(term))
             {
                 order_by_term = i;
                 break;
@@ -439,12 +464,7 @@ static int flecs_query_cache_order_by(
     cache->order_by_term = order_by_term;
     cache->order_by_table_callback = action;
 
-    ecs_vec_fini_t(NULL, &cache->table_slices, ecs_query_cache_match_t);
     flecs_query_cache_sort_tables(world, impl);
-
-    if (!cache->table_slices.array) {
-        flecs_query_cache_build_sorted_tables(cache);
-    }
 
     return 0;
 error:
@@ -503,24 +523,12 @@ static void flecs_query_cache_on_event(
 
     if (event == EcsOnTableCreate) {
         /* Creation of new table */
-        if (flecs_query_cache_match_table(world, cache, table)) {
-            if (ecs_should_log_3()) {
-                char *table_str = ecs_table_str(world, table);
-                ecs_dbg_3("query cache event: %s for [%s]",
-                    ecs_get_name(world, event),
-                    table_str);
-                ecs_os_free(table_str);
-            }
+        if (!flecs_query_cache_match_table(world, cache, table)) {
+            return;
         }
-
-        return;
-    }
-
-    ecs_assert(cache != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    /* The observer isn't doing the matching because the query can do it more
-     * efficiently by checking the table with the query cache. */
-    if (ecs_map_get(&cache->tables, table->id) == NULL) {
+    } else if (ecs_map_get(&cache->tables, table->id) == NULL) {
+        /* The observer isn't doing the matching because the query can do it
+         * more efficiently by checking the table with the query cache. */
         return;
     }
 
@@ -536,38 +544,6 @@ static void flecs_query_cache_on_event(
         /* Deletion of table */
         flecs_query_cache_remove_table(cache, table);
         return;
-    }
-}
-
-/* Create query-specific allocators. The reason these allocators are 
- * specific to the query is because they depend on the number of terms the
- * query has. */
-static void flecs_query_cache_allocators_init(
-    ecs_query_cache_t *cache)
-{
-    int32_t field_count = cache->query->field_count;
-    if (field_count) {
-        flecs_ballocator_init(&cache->allocators.pointers,
-            field_count * ECS_SIZEOF(ecs_table_record_t*));
-        flecs_ballocator_init(&cache->allocators.ids,
-            field_count * ECS_SIZEOF(ecs_id_t));
-        flecs_ballocator_init(&cache->allocators.monitors,
-            (1 + field_count) * ECS_SIZEOF(int32_t));
-        flecs_ballocator_init(&cache->allocators.columns,
-            field_count * ECS_SIZEOF(int16_t));
-    }
-}
-
-/* Free query-specific allocators. */
-static void flecs_query_cache_allocators_fini(
-    ecs_query_cache_t *cache)
-{
-    int32_t field_count = cache->query->field_count;
-    if (field_count) {
-        flecs_ballocator_fini(&cache->allocators.pointers);
-        flecs_ballocator_fini(&cache->allocators.ids);
-        flecs_ballocator_fini(&cache->allocators.monitors);
-        flecs_ballocator_fini(&cache->allocators.columns);
     }
 }
 
@@ -612,11 +588,8 @@ void flecs_query_cache_fini(
     ecs_map_fini(&cache->groups);
     ecs_vec_fini_t(NULL, &cache->table_slices, ecs_query_cache_match_t);
     
-    if (cache->query->term_count) {
-        flecs_bfree(&cache->allocators.ids, cache->sources);
-    }
-
-    flecs_query_cache_allocators_fini(cache);
+    flecs_ballocator_fini(&cache->arrays);
+    flecs_ballocator_fini(&cache->columns);
     ecs_query_fini(cache->query);
 
     flecs_bfree(&stage->allocators.query_cache, cache);
@@ -670,30 +643,28 @@ ecs_query_cache_t* flecs_query_cache_init(
     impl->cache = result;
 
     /* Set flag for trivial caches which allows for faster iteration */
-    if (impl->pub.flags & EcsQueryIsCacheable) {
-        /* Trivial caches may only contain And/Not/Optional operators. */
-        int32_t t, count = q->term_count;
-        for (t = 0; t < count; t ++) {
-            if (q->terms[t].oper != EcsAnd && q->terms[t].oper != EcsNot && q->terms[t].oper != EcsOptional) {
-                break;
-            }
-        }
+    bool trivial = (impl->pub.flags & EcsQueryIsCacheable) &&
+        !(q->flags & (EcsQueryMatchWildcards|EcsQueryHasComponentInheritance|
+            EcsQueryCacheWithFilter|EcsQueryHasPred|EcsQueryMatchDisabled|
+            EcsQueryMatchPrefab)) &&
+        !const_desc->order_by && !const_desc->order_by_callback &&
+        !const_desc->group_by && !const_desc->group_by_callback &&
+        !(const_desc->flags & EcsQueryDetectChanges);
 
-        if ((t == count) && (q->flags & EcsQueryMatchOnlySelf) &&
-           !(q->flags & EcsQueryMatchWildcards) &&
-           !(q->flags & EcsQueryHasComponentInheritance) &&
-           !(q->flags & EcsQueryCacheWithFilter))
-        {
-            if (!const_desc->order_by && !const_desc->group_by && 
-                !const_desc->order_by_callback && 
-                !const_desc->group_by_callback &&
-                !(const_desc->flags & EcsQueryDetectChanges))
-            {
-                
-                q->flags |= EcsQueryTrivialCache;
-            }
-        }
+    /* Trivial caches may only contain And/Not/Optional operators. */
+    bool self_trivial = true;
+    for (int t = 0; t < q->term_count; t ++) {
+        int16_t oper = q->terms[t].oper;
+        trivial &= !(q->terms[t].src.id & EcsUp) &&
+            (oper == EcsAnd || oper == EcsNot || oper == EcsOptional);
+
+        ecs_id_t id = q->terms[t].id;
+        self_trivial &= !(id & (ECS_AUTO_OVERRIDE|ECS_TOGGLE)) &&
+            !ecs_id_is_wildcard(id);
     }
+
+    ECS_BIT_COND(q->flags, EcsQueryTrivialCache, trivial);
+    ECS_BIT_COND(q->flags, EcsQuerySelfTrivial, trivial && self_trivial);
 
     if (const_desc->flags & EcsQueryDetectChanges) {
         for (int i = 0; i < q->term_count; i ++) {
@@ -726,16 +697,12 @@ ecs_query_cache_t* flecs_query_cache_init(
         }
     }
 
-    flecs_query_cache_allocators_init(result);
-
-    /* Zeroed-out sources array that's used for results that only match $this. 
-     * This reduces the amount of memory used by the cache, and improves CPU
-     * cache locality during iteration when doing source checks. */
-    if (result->query->term_count) {
-        result->sources = flecs_bcalloc(&result->allocators.ids);
-    }
-
     if (q->term_count) {
+        flecs_ballocator_init(&result->arrays,
+            q->field_count * ECS_SIZEOF(ecs_id_t));
+        flecs_ballocator_init(&result->columns,
+            q->field_count * ECS_SIZEOF(int16_t));
+
         result->observer = flecs_observer_init(
             world, entity, q, &(ecs_observer_desc_t){
                 .events = { EcsOnTableCreate, EcsOnTableDelete },

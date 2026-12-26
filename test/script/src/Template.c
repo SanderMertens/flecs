@@ -5026,6 +5026,55 @@ void Template_remove_template_w_ordered_children(void) {
     ecs_fini(world);
 }
 
+void Template_remove_template_after_delete_child_of_two_templates(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+        HEAD "Foo {}"
+        LINE "Bar {}"
+        LINE "template T {"
+        LINE "  for i in 0..2 { \"child_{i}\" { Foo } }"
+        LINE "}"
+        LINE "template U {"
+        LINE "  for i in 0..2 { \"child_{i}\" { Bar } }"
+        LINE "}"
+        LINE "e {}";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t u = ecs_lookup(world, "U");
+    test_assert(u != 0);
+    ecs_entity_t foo = ecs_lookup(world, "Foo");
+    test_assert(foo != 0);
+    ecs_entity_t bar = ecs_lookup(world, "Bar");
+    test_assert(bar != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_add_id(world, e, t);
+    ecs_add_id(world, e, u);
+
+    ecs_entity_t child_0 = ecs_lookup(world, "e.child_0");
+    test_assert(child_0 != 0);
+    ecs_entity_t child_1 = ecs_lookup(world, "e.child_1");
+    test_assert(child_1 != 0);
+    test_assert(ecs_has_id(world, child_1, foo));
+    test_assert(ecs_has_id(world, child_1, bar));
+
+    ecs_delete(world, child_0);
+    ecs_remove_id(world, e, u);
+
+    test_assert(!ecs_has_id(world, e, u));
+    test_assert(ecs_is_alive(world, child_1));
+    test_assert(ecs_has_id(world, child_1, foo));
+    test_assert(!ecs_has_id(world, child_1, bar));
+
+    ecs_fini(world);
+}
+
 void Template_template_prop_default_from_const(void) {
     typedef struct {
         ecs_u8_t r;
@@ -10204,8 +10253,6 @@ void Template_redefine_w_ref_observer_add_remove_instance(void) {
 }
 
 void Template_for_removed_component_is_reapplied(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t text = ecs_struct(world, {
@@ -11575,6 +11622,52 @@ void Template_error_prop_value_out_of_range_int(void) {
 
     ecs_log_set_level(-4);
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Template_delete_type_of_prop(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct S(x: i32)"
+    LINE "template T {"
+    LINE "  prop v: S = {1}"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t s = ecs_lookup(world, "S");
+    test_assert(s != 0);
+    ecs_delete(world, s);
+    test_assert(!ecs_is_alive(world, s));
+
+    ecs_fini(world);
+}
+
+void Template_change_prop_after_delete_type(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct S(x: i32)"
+    LINE "template T {"
+    LINE "  prop v: S = {1}"
+    LINE "}"
+    LINE "T e()";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_delete(world, ecs_lookup(world, "S"));
+    ecs_set_id(world, e, t, sizeof(int32_t), &(int32_t){ 2 });
+
+    const int32_t *v = ecs_get_id(world, e, t);
+    test_assert(v != NULL);
+    test_int(*v, 2);
 
     ecs_fini(world);
 }

@@ -962,7 +962,8 @@
                 "inline_array_member_w_vectors",
                 "inline_array_member_w_opaque_arrays",
                 "error_member_out_of_range_int",
-                "error_const_out_of_range_int"
+                "error_const_out_of_range_int",
+                "assign_member_after_delete_type"
             ]
         }, {
             "id": "Collection",
@@ -1762,8 +1763,12 @@
                 "error_return_out_of_range_int",
                 "error_assign_out_of_range_int",
                 "call_result_component_assigned_in_function",
+                "component_assigned_in_function_called_from_system",
                 "call_result_nested_struct_assigned_in_function",
-                "error_for_range_out_of_i32_range"
+                "error_for_range_out_of_i32_range",
+                "component_operand_before_call_that_creates_entities",
+                "element_operand_before_call_that_replaces_vector",
+                "slice_to_call_that_replaces_vector"
             ]
         }, {
             "id": "Template",
@@ -1909,6 +1914,7 @@
                 "template_w_module_qualified_entity_ref",
                 "injected_child_order_w_ordered_children",
                 "remove_template_w_ordered_children",
+                "remove_template_after_delete_child_of_two_templates",
                 "template_prop_default_from_const",
                 "template_root_component_w_string_mut",
                 "template_string_w_escape_and_interpolation",
@@ -2025,7 +2031,9 @@
                 "ast_to_str_after_template_updated",
                 "eval_parsed_script_after_template_updated",
                 "error_prop_default_value_out_of_range_int",
-                "error_prop_value_out_of_range_int"
+                "error_prop_value_out_of_range_int",
+                "delete_type_of_prop",
+                "change_prop_after_delete_type"
             ]
         }, {
             "id": "Mut",
@@ -4228,6 +4236,8 @@
                 "for_entity_vector_duplicate_entities",
                 "for_entity_vector_null_element_uses_index",
                 "for_vector_insert_keys_by_index",
+                "for_vector_remove_keeps_children_of_named_parent",
+                "for_vector_remove_keeps_first_child_of_repeated_named_parent",
                 "for_struct_w_entity_vector_insert_keys_by_index",
                 "template_for_entity_vector_insert_keeps_items",
                 "template_of_other_script_runs_once_per_update",
@@ -4567,7 +4577,9 @@
                 "redefine_template",
                 "inherit_from_queried_struct",
                 "inherit_from_template_w_queried_mut",
-                "derived_prop_override_array_w_base_elements"
+                "derived_prop_override_array_w_base_elements",
+                "change_last_element_of_inherited_array",
+                "change_prop_after_delete_type_of_other_prop"
             ]
         }, {
             "id": "TemplateProp",
@@ -4735,7 +4747,8 @@
                 "interface_prop_as_tag_deleted_template",
                 "prop_w_own_template_type",
                 "prop_redeclared_in_nested_scope",
-                "mut_redeclared_in_with_scope"
+                "mut_redeclared_in_with_scope",
+                "interface_prop_partial_assign_existing_component"
             ]
         }, {
             "id": "TemplateVectorProp",

@@ -17842,6 +17842,164 @@ void Reactivity_for_vector_insert_keys_by_index(void) {
     ecs_fini(world);
 }
 
+void Reactivity_for_vector_remove_keeps_children_of_named_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t values = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Values" }),
+        .type = ecs_id(ecs_i32_t)
+    });
+    ecs_entity_t pos = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Pos" }),
+        .members = {{"x", ecs_id(ecs_i32_t)}}
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_add_id(world, source, values);
+    {
+        ecs_vec_t *v = ecs_get_mut_id(world, source, values);
+        ecs_vec_set_count_t(NULL, v, ecs_i32_t, 3);
+        ecs_i32_t *e = ecs_vec_first_t(v, ecs_i32_t);
+        e[0] = 1;
+        e[1] = 2;
+        e[2] = 3;
+        ecs_modified_id(world, source, values);
+    }
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "list {"
+            LINE "  for v in source[Values] {"
+            LINE "    \"r{v}\" {"
+            LINE "      flecs.core.OrderedChildren"
+            LINE "      _ { Pos: {v} }"
+            LINE "      for i in 0..2 {"
+            LINE "        _ { Pos: {i} }"
+            LINE "      }"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t r3 = ecs_lookup(world, "list.r3");
+    test_assert(r3 != 0);
+    ecs_entity_t ids[3];
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, r3);
+        test_int(children.count, 3);
+        ecs_os_memcpy_n(ids, children.ids, ecs_entity_t, 3);
+    }
+
+    {
+        ecs_vec_t *v = ecs_get_mut_id(world, source, values);
+        ecs_vec_set_count_t(NULL, v, ecs_i32_t, 2);
+        ecs_i32_t *e = ecs_vec_first_t(v, ecs_i32_t);
+        e[0] = 1;
+        e[1] = 3;
+        ecs_modified_id(world, source, values);
+    }
+
+    test_assert(ecs_lookup(world, "list.r2") == 0);
+    test_uint(ecs_lookup(world, "list.r3"), r3);
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, r3);
+        test_int(children.count, 3);
+        test_uint(children.ids[0], ids[0]);
+        test_uint(children.ids[1], ids[1]);
+        test_uint(children.ids[2], ids[2]);
+    }
+
+    {
+        const ecs_i32_t *x = ecs_get_id(world, ids[0], pos);
+        test_assert(x != NULL);
+        test_int(*x, 3);
+        x = ecs_get_id(world, ids[1], pos);
+        test_assert(x != NULL);
+        test_int(*x, 0);
+        x = ecs_get_id(world, ids[2], pos);
+        test_assert(x != NULL);
+        test_int(*x, 1);
+    }
+
+    ecs_fini(world);
+}
+
+void Reactivity_for_vector_remove_keeps_first_child_of_repeated_named_parent(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t values = ecs_vector(world, {
+        .entity = ecs_entity(world, { .name = "Values" }),
+        .type = ecs_id(ecs_i32_t)
+    });
+    ecs_entity_t pos = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Pos" }),
+        .members = {{"x", ecs_id(ecs_i32_t)}}
+    });
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+    ecs_add_id(world, source, values);
+    {
+        ecs_vec_t *v = ecs_get_mut_id(world, source, values);
+        ecs_vec_set_count_t(NULL, v, ecs_i32_t, 3);
+        ecs_i32_t *e = ecs_vec_first_t(v, ecs_i32_t);
+        e[0] = 1;
+        e[1] = 2;
+        e[2] = 1;
+        ecs_modified_id(world, source, values);
+    }
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "list {"
+            LINE "  for v in source[Values] {"
+            LINE "    \"r{v}\" {"
+            LINE "      flecs.core.OrderedChildren"
+            LINE "      _ { Pos: {v} }"
+            LINE "    }"
+            LINE "  }"
+            LINE "}"
+    });
+    test_assert(script != 0);
+    test_assert(ecs_get(world, script, EcsScript)->error == NULL);
+
+    ecs_entity_t r1 = ecs_lookup(world, "list.r1");
+    test_assert(r1 != 0);
+    ecs_entity_t child_0, child_1;
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, r1);
+        test_int(children.count, 2);
+        child_0 = children.ids[0];
+        child_1 = children.ids[1];
+    }
+
+    {
+        ecs_vec_t *v = ecs_get_mut_id(world, source, values);
+        ecs_vec_set_count_t(NULL, v, ecs_i32_t, 2);
+        ecs_i32_t *e = ecs_vec_first_t(v, ecs_i32_t);
+        e[0] = 2;
+        e[1] = 1;
+        ecs_modified_id(world, source, values);
+    }
+
+    test_uint(ecs_lookup(world, "list.r1"), r1);
+    {
+        ecs_entities_t children = ecs_get_ordered_children(world, r1);
+        test_int(children.count, 1);
+        test_uint(children.ids[0], child_0);
+    }
+    test_assert(!ecs_is_alive(world, child_1));
+
+    const ecs_i32_t *x = ecs_get_id(world, child_0, pos);
+    test_assert(x != NULL);
+    test_int(*x, 1);
+
+    ecs_fini(world);
+}
+
 void Reactivity_for_struct_w_entity_vector_insert_keys_by_index(void) {
     typedef struct {
         ecs_entity_t e;
@@ -18165,8 +18323,6 @@ void Reactivity_new_expr_children_kept_when_branch_changes(void) {
 }
 
 void Reactivity_partial_assign_before_full_assign(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t mass = ecs_struct(world, {

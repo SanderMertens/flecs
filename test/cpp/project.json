@@ -960,7 +960,9 @@
                 "component_inheritance_virtual",
                 "each_cached_up_w_this_table_constrained",
                 "each_w_stateful_functor_2_tables",
-                "find_w_stateful_functor_2_tables"
+                "find_w_stateful_functor_2_tables",
+                "each_optional_dont_fragment_pair_not_in_use",
+                "each_optional_sparse_wildcard_pair"
             ]
         }, {
             "id": "QueryBuilder",

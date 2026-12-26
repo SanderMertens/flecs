@@ -7,6 +7,8 @@
 
 #ifdef FLECS_CACHED_QUERIES
 
+const ecs_entity_t flecs_query_this_sources[FLECS_TERM_COUNT_MAX];
+
 bool flecs_query_cache_borrows_columns(
     const ecs_query_cache_t *cache)
 {
@@ -21,26 +23,21 @@ static void flecs_query_cache_match_elem_fini(
     ecs_query_cache_match_t *qm)
 {
     if (qm->base.columns && !flecs_query_cache_borrows_columns(cache)) {
-        flecs_bfree(&cache->allocators.columns, qm->base.columns);
+        flecs_bfree(&cache->columns, qm->base.columns);
     }
 
     if (!flecs_query_cache_is_trivial(cache)) {
-        if (qm->_trs) {
-            flecs_bfree(&cache->allocators.pointers,
-                ECS_CONST_CAST(void*, qm->_trs));
-        }
+        flecs_bfree(&cache->arrays, ECS_CONST_CAST(void*, qm->_trs));
 
         if (qm->_ids != cache->query->ids) {
-            flecs_bfree(&cache->allocators.ids, qm->_ids);
+            flecs_bfree(&cache->arrays, qm->_ids);
         }
 
-        if (qm->_sources != cache->sources) {
-            flecs_bfree(&cache->allocators.ids, qm->_sources);
+        if (qm->_sources != flecs_query_this_sources) {
+            flecs_bfree(&cache->arrays, qm->_sources);
         }
 
-        if (qm->_monitor) {
-            flecs_bfree(&cache->allocators.monitors, qm->_monitor);
-        }
+        flecs_bfree(&cache->arrays, qm->_monitor);
     }
 }
 
@@ -76,14 +73,14 @@ static ecs_id_t* flecs_query_cache_match_set_ids(
     ecs_size_t size = ECS_SIZEOF(ecs_id_t) * cache->query->field_count;
     if (!ecs_os_memcmp(src, shared, size)) {
         if (dst != shared) {
-            flecs_bfree(&cache->allocators.ids, dst);
+            flecs_bfree(&cache->arrays, dst);
         }
 
         return shared;
     }
 
     if (dst == shared || !dst) {
-        dst = flecs_balloc(&cache->allocators.ids);
+        dst = flecs_balloc(&cache->arrays);
     }
 
     ecs_os_memcpy(dst, src, size);
@@ -113,7 +110,7 @@ static void flecs_query_cache_match_set(
     }
 
     if (!qm->base.columns) {
-        qm->base.columns = flecs_balloc(&cache->allocators.columns);
+        qm->base.columns = flecs_balloc(&cache->columns);
     }
 
     ecs_os_memcpy_n(qm->base.columns, it->columns, int16_t, field_count);
@@ -125,11 +122,12 @@ static void flecs_query_cache_match_set(
     qm->_ids = flecs_query_cache_match_set_ids(
         cache, qm->_ids, query->ids, it->ids);
     qm->_sources = flecs_query_cache_match_set_ids(
-        cache, qm->_sources, cache->sources, it->sources);
+        cache, qm->_sources, ECS_CONST_CAST(
+            ecs_entity_t*, flecs_query_this_sources), it->sources);
     qm->_up_fields = it->up_fields;
 
     if (!qm->_trs) {
-        qm->_trs = flecs_balloc(&cache->allocators.pointers);
+        qm->_trs = flecs_balloc(&cache->arrays);
     }
 
     for (i = 0; i < field_count; i ++) {
@@ -149,6 +147,7 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
 {
     const ecs_query_t *q = cache->query;
     const ecs_table_record_t *tr = NULL;
+    ecs_termset_t set_fields = q->set_fields;
     int16_t columns[FLECS_TERM_COUNT_MAX];
     int32_t i, count = q->term_count;
 
@@ -156,13 +155,21 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     flecs_query_validate_final_fields(q);
 #endif
 
-    ecs_os_linc(&q->world->info.queries_ran_total);
     for (i = 0; i < count; i ++) {
-        ecs_component_record_t *cr = flecs_components_get(
-            q->world, q->terms[i].id);
+        const ecs_term_t *term = &q->terms[i];
+        ecs_component_record_t *cr = flecs_components_get(q->world, term->id);
         tr = cr ? flecs_component_get_table(cr, table) : NULL;
-        if (!tr) {
-            return false;
+        if (!tr || !(term->flags_ & EcsTermIsTrivial)) {
+            bool no_source = ecs_term_match_0(term);
+            if (!no_source && term->oper == (tr ? EcsNot : EcsAnd)) {
+                return false;
+            }
+
+            if (!tr || no_source) {
+                ECS_TERMSET_CLEAR(set_fields, 1llu << i);
+                columns[i] = -1;
+                continue;
+            }
         }
 
         columns[i] = tr->column;
@@ -171,11 +178,11 @@ FLECS_NOINLINE bool flecs_query_cache_match_trivial(
     ecs_assert(flecs_table_bloom_filter_test(table, q->bloom_filter),
         ECS_INTERNAL_ERROR, NULL);
     ecs_query_cache_match_t *qm = flecs_query_cache_add_table(cache, table);
-    qm->base.set_fields = q->set_fields;
+    qm->base.set_fields = set_fields;
     if (flecs_query_cache_borrows_columns(cache)) {
         qm->base.columns = ECS_CONST_CAST(int16_t*, &tr->column);
     } else {
-        qm->base.columns = flecs_balloc(&cache->allocators.columns);
+        qm->base.columns = flecs_balloc(&cache->columns);
         ecs_os_memcpy_n(qm->base.columns, columns, int16_t, count);
     }
 

@@ -78,14 +78,9 @@ char* ecs_array_to_json(
     const void* ptr,
     int32_t count)
 {
-    ecs_strbuf_t str = ECS_STRBUF_INIT;
-
-    if (ecs_array_to_json_buf(world, type, ptr, count, &str) != 0) {
-        ecs_strbuf_reset(&str);
-        return NULL;
-    }
-
-    return ecs_strbuf_get(&str);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    return flecs_strbuf_finish(buf,
+        ecs_array_to_json_buf(world, type, ptr, count, buf));
 }
 
 int ecs_ptr_to_json_buf(

@@ -124,11 +124,15 @@ typedef enum ecs_expr_concat_kind_t {
     EcsExprConcatMap
 } ecs_expr_concat_kind_t;
 
+typedef int (*flecs_value_binary_t)(const void *left, const void *right,
+    void *out, ecs_token_kind_t operator);
+
 typedef struct ecs_expr_binary_t {
     ecs_expr_node_t node;
     ecs_expr_node_t *left;
     ecs_expr_node_t *right;
     ecs_token_kind_t operator;
+    flecs_value_binary_t number_op;
 
     /* For vector operations */
     ecs_entity_t vector_type;
@@ -193,8 +197,6 @@ typedef struct ecs_expr_has_t {
 } ecs_expr_has_t;
 
 typedef void (*flecs_expr_cast_t)(void *dst, const void *src);
-typedef int (*flecs_value_binary_t)(const void *left, const void *right,
-    void *out, ecs_token_kind_t operator);
 
 typedef struct ecs_expr_cast_t {
     ecs_expr_node_t node;
@@ -303,6 +305,7 @@ typedef struct ecs_expr_iterate_t {
     ecs_entity_t key_type;
     ecs_entity_t elem_type;
     const ecs_type_info_t *elem_ti;
+    flecs_value_binary_t op;
     int32_t array_count;
     int32_t sp;
     int8_t acc_var;

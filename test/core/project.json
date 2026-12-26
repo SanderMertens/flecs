@@ -2743,12 +2743,14 @@
                 "propagate_up_flag_term_2",
                 "row_flag_term_1",
                 "row_flag_term_2",
+                "not_term_w_cached_query",
                 "ref_fields_after_observer_w_fixed_source",
                 "on_add_optional",
                 "on_remove_optional",
                 "on_add_multi_optional",
                 "on_remove_multi_optional",
                 "on_add_multi_only_optional",
+                "on_add_only_optional_w_other_component",
                 "on_remove_multi_only_optional",
                 "on_add_multi_observers_w_prefab_instance",
                 "on_add_overlapping_multi_observers_w_prefab_instance",
@@ -2799,6 +2801,7 @@
                 "on_add_this_w_singleton_set_after_this",
                 "on_add_this_w_singleton_set_before_this",
                 "on_add_this_w_fixed_src_set_after_this",
+                "on_add_this_w_fixed_src_batched",
                 "on_set_this_w_singleton_set_after_2_entities",
                 "on_remove_this_w_singleton_remove_singleton",
                 "1_term_field_size",
@@ -2958,7 +2961,12 @@
                 "field_is_writeonly_1_component",
                 "or_w_childof_0_as_last_term",
                 "or_w_childof_0_as_first_term",
-                "run_iter_fini_w_other_observers"
+                "run_iter_fini_w_other_observers",
+                "on_remove_dont_fragment_pair_after_delete_target",
+                "get_this_var_1_term",
+                "get_this_var_2_terms",
+                "childof_0_src_table_only",
+                "on_table_create_add_to_entity_that_creates_table"
             ]
         }, {
             "id": "ObserverOnSet",

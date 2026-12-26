@@ -29046,3 +29046,22 @@ void Eval_error_const_out_of_range_int(void) {
 
     ecs_fini(world);
 }
+
+void Eval_assign_member_after_delete_type(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "struct S(x: i32)\n"
+        "struct Foo(v: S)\n", &ir_desc, NULL) == 0);
+
+    ecs_delete(world, ecs_lookup(world, "S"));
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_run_w_desc(world, NULL,
+        "e { Foo: {v: {5}} }\n", &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_fini(world);
+}

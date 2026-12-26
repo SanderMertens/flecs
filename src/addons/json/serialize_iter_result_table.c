@@ -387,7 +387,6 @@ int flecs_json_serialize_iter_result_table(
     ecs_json_ser_ctx_t *ser_ctx,
     int32_t count,
     bool has_this,
-    const char *parent_path,
     const ecs_json_this_data_t *this_data)
 {
     ecs_table_t *table = it->table;
@@ -406,7 +405,7 @@ int flecs_json_serialize_iter_result_table(
         ecs_entity_t e = entities[i];
 
         if (has_this) {
-            if (!flecs_json_serialize_iter_this(it, parent_path,
+            if (!flecs_json_serialize_iter_this(it,
                 this_data, i - it->offset, buf, desc, ser_ctx))
             {
                 continue;

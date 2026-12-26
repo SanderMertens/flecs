@@ -456,8 +456,17 @@ static bool flecs_script_has_declaration(
         &diff->declared, ecs_map_t, (uintptr_t)impl);
     if (!ecs_map_is_init(declared)) {
         impl->refcount ++;
-        flecs_script_index_components(
-            impl->pub.world, &impl->state, 0, declared);
+        ecs_map_init(declared, NULL);
+        const ecs_vec_t *list = &impl->state.component_slots;
+        ecs_script_component_slot_t *slots = ecs_vec_first(list);
+        for (int32_t i = 0; i < ecs_vec_count(list); i ++) {
+            if (slots[i].component) {
+                ecs_map_ensure(declared, flecs_script_component_key(
+                    flecs_script_state_component_src(
+                        impl->pub.world, &impl->state, &slots[i]),
+                    slots[i].component));
+            }
+        }
     }
     return ecs_map_get(declared, flecs_script_component_key(e, id)) != NULL;
 }

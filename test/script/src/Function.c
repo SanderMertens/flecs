@@ -4027,8 +4027,6 @@ void Function_error_assign_out_of_range_int(void) {
 }
 
 void Function_call_result_component_assigned_in_function(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4108,6 +4106,49 @@ void Function_call_result_nested_struct_assigned_in_function(void) {
     ecs_fini(world);
 }
 
+static void CallFunction(ecs_iter_t *it) {
+    ecs_entity_t *function = it->ctx;
+    ecs_value_t result = {0};
+    test_int(ecs_function_call(it->world, function[0], 0, NULL, &result), 0);
+}
+
+void Function_component_assigned_in_function_called_from_system(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Position(x: f32, y: f32)"
+    LINE "e { Position: {10, 20} }"
+    LINE "fn change() {"
+    LINE "  e[Position].x = 30"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t position = ecs_lookup(world, "Position");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    ecs_entity_t change = ecs_lookup(world, "change");
+    test_assert(position != 0);
+    test_assert(e != 0);
+    test_assert(change != 0);
+
+    ecs_system(world, {
+        .phase = EcsOnUpdate,
+        .callback = CallFunction,
+        .ctx = &change
+    });
+
+    ecs_progress(world, 0);
+
+    const Position *p = ecs_get_id(world, e, position);
+    test_assert(p != NULL);
+    test_flt(p->x, 30);
+    test_flt(p->y, 20);
+
+    ecs_fini(world);
+}
+
 void Function_error_for_range_out_of_i32_range(void) {
     test_quarantine("24 Dec 2026");
 
@@ -4124,6 +4165,88 @@ void Function_error_for_range_out_of_i32_range(void) {
 
     ecs_log_set_level(-4);
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
+
+    ecs_fini(world);
+}
+
+void Function_component_operand_before_call_that_creates_entities(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "struct Result(value: i64)"
+    LINE "const a = new { Result: {10} }"
+    LINE "fn spawn() -> i64 {"
+    LINE "  for i in 0..40 {"
+    LINE "    const e = new { Result: {1} }"
+    LINE "  }"
+    LINE "  2"
+    LINE "}"
+    LINE "r { Result: {a[Result].value + spawn()} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t r = ecs_lookup(world, "r");
+    test_assert(result != 0);
+    test_assert(r != 0);
+
+    const int64_t *value = ecs_get_id(world, r, result);
+    test_assert(value != NULL);
+    test_int(*value, 12);
+
+    ecs_fini(world);
+}
+
+void Function_element_operand_before_call_that_replaces_vector(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "export mut numbers: vector(i64) = [10, 20]"
+    LINE "fn extend() -> i64 {"
+    LINE "  numbers = [10, 20, 30, 40, 50, 60, 70, 80]"
+    LINE "  2"
+    LINE "}"
+    LINE "fn run() -> i64 { numbers[0] + extend() }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t run = ecs_lookup(world, "run");
+    test_assert(run != 0);
+
+    int64_t result = 0;
+    test_assert(ecs_function_call(world, run, 0, NULL,
+        &ecs_value_ptr(ecs_i64_t, &result)) == 0);
+    test_int(result, 12);
+
+    ecs_fini(world);
+}
+
+void Function_slice_to_call_that_replaces_vector(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "export mut numbers: vector(i64) = [10, 20]"
+    LINE "fn extend() -> i64 {"
+    LINE "  numbers = [10, 20, 30, 40, 50, 60, 70, 80]"
+    LINE "  2"
+    LINE "}"
+    LINE "fn run() -> i64 { numbers[0..extend()].sum() }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t run = ecs_lookup(world, "run");
+    test_assert(run != 0);
+
+    int64_t result = 0;
+    test_assert(ecs_function_call(world, run, 0, NULL,
+        &ecs_value_ptr(ecs_i64_t, &result)) == 0);
+    test_int(result, 30);
 
     ecs_fini(world);
 }

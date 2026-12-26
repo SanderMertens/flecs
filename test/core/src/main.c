@@ -2676,12 +2676,14 @@ void Observer_propagate_up_flag_term_1(void);
 void Observer_propagate_up_flag_term_2(void);
 void Observer_row_flag_term_1(void);
 void Observer_row_flag_term_2(void);
+void Observer_not_term_w_cached_query(void);
 void Observer_ref_fields_after_observer_w_fixed_source(void);
 void Observer_on_add_optional(void);
 void Observer_on_remove_optional(void);
 void Observer_on_add_multi_optional(void);
 void Observer_on_remove_multi_optional(void);
 void Observer_on_add_multi_only_optional(void);
+void Observer_on_add_only_optional_w_other_component(void);
 void Observer_on_remove_multi_only_optional(void);
 void Observer_on_add_multi_observers_w_prefab_instance(void);
 void Observer_on_add_overlapping_multi_observers_w_prefab_instance(void);
@@ -2732,6 +2734,7 @@ void Observer_on_set_singleton_set_component_named_entity(void);
 void Observer_on_add_this_w_singleton_set_after_this(void);
 void Observer_on_add_this_w_singleton_set_before_this(void);
 void Observer_on_add_this_w_fixed_src_set_after_this(void);
+void Observer_on_add_this_w_fixed_src_batched(void);
 void Observer_on_set_this_w_singleton_set_after_2_entities(void);
 void Observer_on_remove_this_w_singleton_remove_singleton(void);
 void Observer_1_term_field_size(void);
@@ -2892,6 +2895,11 @@ void Observer_field_is_writeonly_1_component(void);
 void Observer_or_w_childof_0_as_last_term(void);
 void Observer_or_w_childof_0_as_first_term(void);
 void Observer_run_iter_fini_w_other_observers(void);
+void Observer_on_remove_dont_fragment_pair_after_delete_target(void);
+void Observer_get_this_var_1_term(void);
+void Observer_get_this_var_2_terms(void);
+void Observer_childof_0_src_table_only(void);
+void Observer_on_table_create_add_to_entity_that_creates_table(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -14606,6 +14614,10 @@ bake_test_case Observer_testcases[] = {
         Observer_row_flag_term_2
     },
     {
+        "not_term_w_cached_query",
+        Observer_not_term_w_cached_query
+    },
+    {
         "ref_fields_after_observer_w_fixed_source",
         Observer_ref_fields_after_observer_w_fixed_source
     },
@@ -14628,6 +14640,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_add_multi_only_optional",
         Observer_on_add_multi_only_optional
+    },
+    {
+        "on_add_only_optional_w_other_component",
+        Observer_on_add_only_optional_w_other_component
     },
     {
         "on_remove_multi_only_optional",
@@ -14828,6 +14844,10 @@ bake_test_case Observer_testcases[] = {
     {
         "on_add_this_w_fixed_src_set_after_this",
         Observer_on_add_this_w_fixed_src_set_after_this
+    },
+    {
+        "on_add_this_w_fixed_src_batched",
+        Observer_on_add_this_w_fixed_src_batched
     },
     {
         "on_set_this_w_singleton_set_after_2_entities",
@@ -15468,6 +15488,26 @@ bake_test_case Observer_testcases[] = {
     {
         "run_iter_fini_w_other_observers",
         Observer_run_iter_fini_w_other_observers
+    },
+    {
+        "on_remove_dont_fragment_pair_after_delete_target",
+        Observer_on_remove_dont_fragment_pair_after_delete_target
+    },
+    {
+        "get_this_var_1_term",
+        Observer_get_this_var_1_term
+    },
+    {
+        "get_this_var_2_terms",
+        Observer_get_this_var_2_terms
+    },
+    {
+        "childof_0_src_table_only",
+        Observer_childof_0_src_table_only
+    },
+    {
+        "on_table_create_add_to_entity_that_creates_table",
+        Observer_on_table_create_add_to_entity_that_creates_table
     }
 };
 
@@ -20444,7 +20484,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        465,
+        473,
         Observer_testcases
     },
     {

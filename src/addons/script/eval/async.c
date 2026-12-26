@@ -611,7 +611,7 @@ static void flecs_script_task_push_this(
     const char *name)
 {
     v->vars = flecs_script_vars_push(
-        v->vars, &runtime->stack, runtime->allocator);
+        v->vars, &runtime->stack, runtime->allocator, 1);
     ecs_script_var_t *var = ecs_script_vars_declare(v->vars, name);
     var->value.type = ecs_id(ecs_entity_t);
     var->value.ptr = flecs_stack_alloc(&runtime->stack,
@@ -1192,13 +1192,17 @@ static ecs_script_vars_t* flecs_script_vars_snapshot(
             world, src->parent, template, stack, allocator);
     }
 
-    ecs_script_vars_t *dst = flecs_script_vars_push(parent, stack, allocator);
+    int32_t i, count = ecs_vec_count(&src->vars);
+    if (!count) {
+        return parent;
+    }
+
+    ecs_script_var_t *vars = ecs_vec_first(&src->vars);
+    ecs_script_vars_t *dst = flecs_script_vars_push(
+        parent, stack, allocator, count);
     dst->world = world;
     dst->sp = src->sp;
 
-    int32_t i, count = ecs_vec_count(&src->vars);
-    ecs_script_var_t *vars = ecs_vec_first(&src->vars);
-    ecs_script_vars_set_size(dst, count);
     for (i = 0; i < count; i ++) {
         ecs_script_var_t *src_var = &vars[i];
         ecs_script_var_t *var = ecs_script_vars_declare(dst, NULL);
@@ -1432,13 +1436,16 @@ static void flecs_script_async_block_stop(
 }
 
 void flecs_script_async_blocks_restart(
+    const ecs_world_t *world,
     EcsScriptTemplateRoot *root,
     uint64_t input)
 {
     for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); ) {
         ecs_script_async_block_t *block = ecs_vec_get_t(
             &root->async_blocks, ecs_script_async_block_t, i);
-        if (block->restart_input & input) {
+        if ((block->restart_input & input) ||
+            !ecs_is_alive(world, block->entity))
+        {
             flecs_script_async_block_stop(root, i);
         } else {
             i ++;
@@ -1455,9 +1462,7 @@ void flecs_script_async_cleanup(
     for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); ) {
         ecs_script_async_block_t block = ecs_vec_get_t(
             &root->async_blocks, ecs_script_async_block_t, i)[0];
-        if (ecs_is_alive(v->world, block.entity) &&
-            flecs_script_scope_visited(v, block.scope_slot))
-        {
+        if (flecs_script_scope_visited(v, block.scope_slot)) {
             i ++;
             continue;
         }

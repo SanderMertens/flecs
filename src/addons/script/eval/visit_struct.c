@@ -63,6 +63,13 @@ int flecs_script_struct_visit(
 
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
     int32_t i, count = ecs_vec_count(&node->elements);
+    bool batch = true;
+    for (i = 0; i < count && batch; i ++) {
+        batch = elems[i].value && (elems[i].value->kind == EcsExprValue ||
+            elems[i].value->kind == EcsExprIdentifier);
+    }
+
+    batch = batch && flecs_struct_begin_members(world, ctx->entity);
 
     for (i = 0; i < count; i ++) {
         ecs_expr_initializer_element_t *elem = &elems[i];
@@ -70,13 +77,13 @@ int flecs_script_struct_visit(
         if (!elem->member) {
             flecs_expr_visit_error(script, elem->value,
                 "missing name for struct member (expected 'name: type')");
-            return -1;
+            break;
         }
 
         if (!elem->value) {
             flecs_expr_visit_error(script, NULL,
                 "missing type for struct member '%s'", elem->member);
-            return -1;
+            break;
         }
 
         if (flecs_script_struct_member_is_inherited(
@@ -85,12 +92,12 @@ int flecs_script_struct_visit(
             flecs_expr_visit_error(script, elem->value,
                 "member '%s' of struct '%s' is already defined by base type",
                 elem->member, ecs_get_name(world, ctx->entity));
-            return -1;
+            break;
         }
 
-        ecs_entity_t m = flecs_script_create_entity(v, elem->member);
+        ecs_entity_t m = flecs_script_create_entity(v, elem->member, NULL);
         if (!m) {
-            return -1;
+            break;
         }
 
         if (!ecs_owns(world, m, EcsMember) &&
@@ -99,7 +106,7 @@ int flecs_script_struct_visit(
             flecs_expr_visit_error(script, elem->value,
                 "cannot add member '%s' to struct '%s' that is the base of "
                 "other structs", elem->member, ecs_get_name(world, ctx->entity));
-            return -1;
+            break;
         }
 
         /* Evaluate into temporary storage. Evaluating the expression can
@@ -112,7 +119,16 @@ int flecs_script_struct_visit(
             ? (ecs_value_t){ .ptr = &member, .type = ecs_id(EcsMember) }
             : (ecs_value_t){ .ptr = &member.type, .type = ecs_id(ecs_entity_t) };
         if (flecs_script_eval_expr(v, &elem->value, &value)) {
-            return -1;
+            break;
+        }
+
+        if (member.type == ctx->entity &&
+            (i || ecs_has(world, member.type, EcsType)))
+        {
+            flecs_expr_visit_error(script, elem->value,
+                "member '%s' of struct '%s' cannot be of its own type",
+                elem->member, ecs_get_name(world, ctx->entity));
+            break;
         }
 
         if ((!is_init && !member.type) ||
@@ -121,14 +137,7 @@ int flecs_script_struct_visit(
         {
             flecs_expr_visit_error(script, elem->value,
                 "invalid type for struct member '%s'", elem->member);
-            return -1;
-        }
-
-        if (member.type == ctx->entity) {
-            flecs_expr_visit_error(script, elem->value,
-                "member '%s' of struct '%s' cannot be of its own type",
-                elem->member, ecs_get_name(world, ctx->entity));
-            return -1;
+            break;
         }
 
         if (member.count < 0) {
@@ -136,10 +145,18 @@ int flecs_script_struct_visit(
                 "invalid count %d for member '%s' of struct '%s'",
                 member.count, elem->member,
                 ecs_get_name(world, ctx->entity));
-            return -1;
+            break;
         }
 
         ecs_set_ptr(world, m, EcsMember, &member);
+    }
+
+    if (batch) {
+        flecs_struct_end_members(world, ctx->entity);
+    }
+
+    if (i != count) {
+        return -1;
     }
 
     const EcsComponent *comp = ecs_get(world, ctx->entity, EcsComponent);

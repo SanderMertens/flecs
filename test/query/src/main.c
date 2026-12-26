@@ -2692,6 +2692,7 @@ void DontFragment_this_written_or_w_dont_fragment_after_table_component(void);
 void DontFragment_this_written_any_entity_w_2_targets(void);
 void DontFragment_this_written_not_wildcard_rel_other_entity_has_pair(void);
 void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void);
+void DontFragment_this_up_childof_nearest_ancestor(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -3072,6 +3073,10 @@ void NonFragmentingChildOf_optional_this_childof_wildcard_pair_child_field_id(vo
 void NonFragmentingChildOf_add_children_while_iterating_parent_wildcard(void);
 void NonFragmentingChildOf_add_children_while_iterating_parent_filtered(void);
 void NonFragmentingChildOf_childof_pair_and_childof_wildcard_other_parent(void);
+void NonFragmentingChildOf_this_written_up_childof_wildcard(void);
+void NonFragmentingChildOf_this_self_up_childof_wildcard(void);
+void NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair(void);
+void NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair(void);
 
 // Testsuite 'OrderBy'
 void OrderBy_sort_by_component(void);
@@ -13806,6 +13811,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_written_wildcard_inherited_entity_owns_other_pair",
         DontFragment_this_written_wildcard_inherited_entity_owns_other_pair
+    },
+    {
+        "this_up_childof_nearest_ancestor",
+        DontFragment_this_up_childof_nearest_ancestor
     }
 };
 
@@ -15317,6 +15326,22 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "childof_pair_and_childof_wildcard_other_parent",
         NonFragmentingChildOf_childof_pair_and_childof_wildcard_other_parent
+    },
+    {
+        "this_written_up_childof_wildcard",
+        NonFragmentingChildOf_this_written_up_childof_wildcard
+    },
+    {
+        "this_self_up_childof_wildcard",
+        NonFragmentingChildOf_this_self_up_childof_wildcard
+    },
+    {
+        "this_written_childof_wildcard_after_childof_pair",
+        NonFragmentingChildOf_this_written_childof_wildcard_after_childof_pair
+    },
+    {
+        "this_written_childof_wildcard_after_delete_childof_pair",
+        NonFragmentingChildOf_this_written_childof_wildcard_after_delete_childof_pair
     }
 };
 
@@ -16155,7 +16180,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        178,
+        179,
         DontFragment_testcases,
         1,
         DontFragment_params
@@ -16164,7 +16189,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        377,
+        381,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

@@ -15,6 +15,8 @@
 extern ECS_COMPONENT_DECLARE(EcsScriptTemplateRoot);
 
 typedef struct ecs_script_template_member_t {
+    const ecs_type_info_t *ti;
+    int32_t offset;
     int32_t index;
     int32_t sp;
     uint64_t input;
@@ -108,6 +110,7 @@ typedef struct EcsScriptTemplateRoot {
 /* Stop async blocks that depend on the changed input. Their async statements
  * are evaluated again as part of the template update, which restarts them. */
 void flecs_script_async_blocks_restart(
+    const ecs_world_t *world,
     EcsScriptTemplateRoot *root,
     uint64_t input);
 #endif

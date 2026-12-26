@@ -119,7 +119,7 @@ static bool flecs_query_pred_neq_w_range(
     ecs_query_run_ctx_t *ctx,
     ecs_table_range_t r)
 {
-    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, eq);
+    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, op, eq);
     ecs_var_id_t src_var = op->src.var;
     ecs_table_range_t l = flecs_query_get_range(
         op, &op->src, EcsQuerySrc, ctx);
@@ -196,7 +196,7 @@ static bool flecs_query_pred_match(
     ecs_query_run_ctx_t *ctx,
     bool is_neq)
 {
-    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, eq);
+    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, op, eq);
     uint64_t written = ctx->written[ctx->op_index];
     ecs_assert(flecs_ref_is_written(op, &op->src, EcsQuerySrc, written),
         ECS_INTERNAL_ERROR, 
@@ -309,7 +309,7 @@ bool flecs_query_pred_neq_name(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
-    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, eq);
+    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, op, eq);
     if (redo && op_ctx->redo) {
         return false;
     }

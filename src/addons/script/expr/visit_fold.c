@@ -157,6 +157,16 @@ static int flecs_expr_binary_visit_fold(
         goto error;
     }
 
+    if (!node->number_op && node->right->kind == EcsExprValue &&
+        (node->operator == EcsTokDiv || node->operator == EcsTokMod) &&
+        node->node.type == node->left->type &&
+        node->node.type == node->right->type &&
+        !flecs_value_is_0(&(ecs_value_t){
+            node->right->type, ((ecs_expr_value_node_t*)node->right)->ptr }))
+    {
+        node->number_op = flecs_value_binary_handler(node->node.type);
+    }
+
     if (node->left->kind != EcsExprValue || node->right->kind != EcsExprValue) {
         /* Only folding literals */
         return 0;

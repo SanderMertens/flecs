@@ -104,7 +104,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrAwaitVar        (1u << 1)
 #define EcsIrAnnotNoTarget   (1u << 0)
 #define EcsIrAnnotBadTarget  (1u << 1)
-#define EcsIrComponentPartial   (1u << 2)
 #define EcsIrTemplateRefVar  (1u << 1)
 #define EcsIrElementMap      (1u << 0)
 #define EcsIrElementVector   (1u << 1)
@@ -115,8 +114,6 @@ typedef enum ecs_script_ir_profile_stat_t {
     EcsIrProfileRun,
     EcsIrProfileStmtRun,
     EcsIrProfileStmtSkipped,
-    EcsIrProfileBatchAdd,
-    EcsIrProfileBatchSkip,
     EcsIrProfileEntityCreate,
     EcsIrProfileEntityReuse,
     EcsIrProfileComponentSet,
@@ -169,7 +166,6 @@ typedef struct ecs_script_ir_id_t {
     bool cache_visitor;
     bool dynamic;
     bool has_second;
-    bool needs_set;
     bool visitor;
 } ecs_script_ir_id_t;
 
@@ -247,6 +243,7 @@ typedef struct ecs_script_ir_frame_t {
         struct {
             int32_t reg_base;
             int32_t entry;
+            int32_t var_count;
             bool vars;
         } block;
     } u;
@@ -324,8 +321,8 @@ int flecs_script_ir_eval(
     ecs_script_impl_t *script,
     const ecs_script_node_t *node);
 
-void flecs_script_ir_call_function(
-    const ecs_function_ctx_t *ctx,
+int flecs_script_ir_call_function(
+    const ecs_script_eval_desc_t *desc,
     ecs_script_user_function_t *uf,
     int32_t argc,
     const ecs_value_t *argv,

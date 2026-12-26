@@ -34,10 +34,11 @@ typedef struct ecs_script_eval_visitor_t {
     int32_t symbol_offset;
     int32_t visit;
     int32_t scope_slot;
-    int32_t for_slot;
-    uint64_t for_key;
+    ecs_script_for_slot_t *for_slot;
+    ecs_script_for_slot_t *for_row;
     ecs_map_t *order;
     bool force;
+    bool dirty;
     const ecs_value_t *id_ref;
     ecs_value_t *fn_result;
 } ecs_script_eval_visitor_t;
@@ -67,17 +68,16 @@ struct flecs_script_entity_state_t {
     bool prev_force;
     bool prev_is_with_scope;
     int32_t symbol;
-    int32_t for_slot;
+    int32_t id_count;
+    ecs_script_for_slot_t *for_slot;
+    ecs_script_for_slot_t *prev_for_row;
     bool created;
     bool owned_by_other;
 };
 
 void flecs_script_scope_add_ids(
     ecs_script_eval_visitor_t *v,
-    ecs_entity_t entity,
-    ecs_script_scope_t *scope,
-    const ecs_id_t *ids,
-    int32_t count);
+    const ecs_script_scope_t *scope);
 
 FLECS_API
 int flecs_script_eval_entity_enter(
@@ -162,9 +162,8 @@ typedef struct flecs_script_for_state_t {
     void *elems;
     ecs_value_t collection;
     ecs_map_iter_t map_it;
-    int32_t for_slot;
-    uint64_t outer_key;
-    uint64_t key;
+    ecs_script_for_slot_t *for_slot;
+    ecs_script_for_slot_t *slot;
     bool force;
 } flecs_script_for_state_t;
 
@@ -273,11 +272,13 @@ ecs_entity_t flecs_script_new_entity(
     ecs_script_eval_visitor_t *v,
     ecs_entity_t parent,
     const char *name,
-    bool non_fragmenting_parent);
+    bool non_fragmenting_parent,
+    flecs_script_entity_state_t *state);
 
 ecs_entity_t flecs_script_create_entity(
     ecs_script_eval_visitor_t *v,
-    const char *name);
+    const char *name,
+    flecs_script_entity_state_t *state);
 
 const ecs_type_info_t* flecs_script_get_type_info(
     ecs_script_eval_visitor_t *v,
@@ -292,6 +293,23 @@ int flecs_script_eval_expr(
     ecs_script_eval_visitor_t *v,
     ecs_expr_node_t **expr_ptr,
     ecs_value_t *value);
+
+typedef struct flecs_script_tmp_t {
+    void *ptr;
+    const ecs_type_info_t *ti;
+    int32_t sp;
+} flecs_script_tmp_t;
+
+void* flecs_script_tmp_eval(
+    ecs_script_eval_visitor_t *v,
+    ecs_expr_node_t *node,
+    const ecs_type_info_t *ti,
+    bool borrow,
+    flecs_script_tmp_t *tmp);
+
+void flecs_script_tmp_fini(
+    ecs_script_eval_visitor_t *v,
+    flecs_script_tmp_t *tmp);
 
 int flecs_script_assign_value(
     ecs_script_eval_visitor_t *v,
@@ -348,6 +366,23 @@ int flecs_script_eval_interface_id(
     const ecs_script_id_t *id,
     ecs_id_t *out);
 
+int flecs_script_value_init(
+    ecs_script_eval_visitor_t *v,
+    const ecs_type_info_t *ti,
+    const void *existing,
+    bool zero,
+    bool from_ref,
+    void *ptr);
+
+int flecs_script_set_component(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_component_t *node,
+    ecs_entity_t src,
+    ecs_id_t id,
+    const ecs_type_info_t *ti,
+    void *value,
+    bool *moved);
+
 int flecs_script_eval_owner_check(
     ecs_script_eval_visitor_t *v,
     const void *node,
@@ -400,6 +435,10 @@ int flecs_script_value_to_bool(
     const void *node,
     const ecs_value_t *value,
     bool *out);
+
+void flecs_script_set_dirty(
+    ecs_script_eval_visitor_t *v,
+    const ecs_script_node_t *node);
 
 bool flecs_script_revisit(
     const ecs_script_eval_visitor_t *v,
@@ -464,15 +503,12 @@ void flecs_script_eval_visit_init(
     ecs_script_eval_visitor_t *v,
     const ecs_script_eval_desc_t *desc);
 
-/* Push/pop a variable scope that exposes external variables to evaluation.
+/* Push a variable scope that exposes external variables to evaluation.
  * Used when evaluating entity statements embedded in expressions, which can
  * reference variables of the expression they're embedded in. */
 void flecs_script_eval_push_vars(
     ecs_script_eval_visitor_t *v,
     const ecs_script_vars_t *vars);
-
-void flecs_script_eval_pop_vars(
-    ecs_script_eval_visitor_t *v);
 
 FLECS_API
 void flecs_script_eval_visit_fini(
@@ -606,11 +642,7 @@ void flecs_script_track_component(
 #define flecs_script_component_key(src, component)\
     ((component) * 11400714819323198485ull + (src))
 
-void flecs_script_index_components(
-    ecs_world_t *world,
-    const ecs_script_state_t *state,
-    int32_t visit,
-    ecs_map_t *index);
+#define flecs_script_key_bit(key) (1llu << ((key) & 63))
 
 bool flecs_script_scope_visited(
     ecs_script_eval_visitor_t *v,
@@ -622,7 +654,7 @@ ecs_script_computed_t* flecs_script_computed_get(
     ecs_script_eval_visitor_t *v,
     const ecs_script_var_node_t *node);
 
-bool flecs_script_computed_store(
+void flecs_script_computed_store(
     ecs_script_eval_visitor_t *v,
     ecs_script_computed_t *slot,
     int32_t index,

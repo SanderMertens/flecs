@@ -27,15 +27,7 @@ static bool flecs_query_trivial_search_init(
 {
     if (!redo) {
         /* Find first trivial term */
-        int32_t t = 0;
-        if (term_set) {
-            for (; t < query->term_count; t ++) {
-                if (term_set & (1llu << t)) {
-                    break;
-                }
-            }
-        }
-
+        int32_t t = term_set ? flecs_ctz64(term_set) : 0;
         ecs_assert(t != query->term_count, ECS_INTERNAL_ERROR, NULL);
         op_ctx->start_from = t;
 
@@ -45,28 +37,20 @@ static bool flecs_query_trivial_search_init(
             return false;
         }
 
+        ecs_flags32_t table_flags = EcsTableNotEmpty;
         if (query->flags & EcsQueryMatchEmptyTables) {
-            if (!flecs_table_cache_queryable_iter(&cr->cache, &op_ctx->it, 
-                EcsTableEmpty|EcsTableNotEmpty))
-            {
-                return false;
-            }
-        } else {
-            if (!flecs_table_cache_queryable_iter(&cr->cache, &op_ctx->it, 
-                EcsTableNotEmpty)) 
-            {
-                return false;
-            }
+            table_flags |= EcsTableEmpty;
+        }
+
+        if (!flecs_table_cache_queryable_iter(
+            &cr->cache, &op_ctx->it, table_flags))
+        {
+            return false;
         }
 
         /* Find next term to evaluate once */
-        for (t = t + 1; t < query->term_count; t ++) {
-            if (term_set & (1llu << t)) {
-                break;
-            }
-        }
-
-        op_ctx->first_to_eval = t;
+        ecs_flags64_t next = term_set & ~(1llu << t);
+        op_ctx->first_to_eval = next ? flecs_ctz64(next) : query->term_count;
 
         for (t = 0; t < query->term_count; t++) {
             if (term_set && !(term_set & (1llu << t))) {

@@ -16,15 +16,15 @@ void flecs_script_for_prepare(
 {
     ecs_os_zeromem(state);
     state->for_slot = v->for_slot;
-    state->outer_key = v->for_key;
     state->force = v->force;
-
-    if (node->for_slot >= 0 &&
-        node->for_slot < ecs_vec_count(&v->state->for_slots))
-    {
-        ecs_script_for_slot_t *slot = ecs_vec_get_t(
+    if (node->for_slot >= 0) {
+        state->slot = ecs_vec_get_t(
             &v->state->for_slots, ecs_script_for_slot_t, node->for_slot);
-        slot->scope_slot = node->scope->scope_slot;
+        ecs_map_init_if(&state->slot->entries, NULL);
+        ecs_map_init_if(&state->slot->keys, NULL);
+        ecs_map_init_if(&state->slot->conditions, NULL);
+        state->slot->scope_slot = node->scope->scope_slot;
+        state->slot->outer = v->for_slot;
     }
 }
 
@@ -41,7 +41,6 @@ static int flecs_script_for_query_init(
     }
 
     state->kind = FlecsScriptForQuery;
-    state->elem_var = -1;
     state->key_var = -1;
     state->index_var = -1;
     state->entity_var = -1;
@@ -258,8 +257,8 @@ int flecs_script_for_declare_vars(
     flecs_script_for_state_t *state,
     bool alloc_elem)
 {
-    v->vars = flecs_script_vars_push(v->vars, &v->r->stack, v->r->allocator);
-    ecs_script_vars_set_size(v->vars, node->loop_var_count);
+    v->vars = flecs_script_vars_push(
+        v->vars, &v->r->stack, v->r->allocator, node->loop_var_count);
     state->vars = v->vars;
     state->var_base = 0;
 
@@ -334,7 +333,7 @@ static int flecs_script_for_enter(
         return -1;
     }
 
-    v->for_slot = node->for_slot;
+    v->for_slot = state->slot;
     return 0;
 }
 
@@ -419,19 +418,12 @@ static bool flecs_script_for_query_next(
         vars[var ++].value.ptr = flecs_script_for_query_field(qs, f);
     }
 
-    state->key = flecs_script_for_key(state->outer_key,
-        qs->entity ? qs->entity : (uint64_t)state->index);
-    state->index ++;
     return true;
 }
 
 bool flecs_script_for_next(
     flecs_script_for_state_t *state)
 {
-    if (state->kind == FlecsScriptForQuery) {
-        return flecs_script_for_query_next(state);
-    }
-
     ecs_script_var_t *vars = &((ecs_script_var_t*)
         state->vars->vars.array)[state->var_base];
     ecs_script_var_t *elem = &vars[state->elem_var];
@@ -462,7 +454,14 @@ bool flecs_script_for_next(
         elem->owned = false;
         break;
     case FlecsScriptForQuery:
-        return false;
+        if (!flecs_script_for_query_next(state)) {
+            return false;
+        }
+
+        if (state->query->entity) {
+            key = state->query->entity;
+        }
+        break;
     case FlecsScriptForMap:
         if (!ecs_map_next(&state->map_it)) {
             return false;
@@ -485,7 +484,12 @@ bool flecs_script_for_next(
     }
 
     state->index = i + 1;
-    state->key = flecs_script_for_key(state->outer_key, key);
+    if (state->slot) {
+        state->slot->iter = key;
+        state->slot->key = flecs_script_for_key(
+            state->for_slot ? state->for_slot->key : 0, key);
+    }
+
     return true;
 }
 
@@ -495,7 +499,6 @@ void flecs_script_eval_for_leave(
 {
     v->vars = ecs_script_vars_pop(v->vars);
     v->for_slot = state->for_slot;
-    v->for_key = state->outer_key;
     v->force = state->force;
     flecs_script_for_fini(v, state);
 }
@@ -509,6 +512,7 @@ int flecs_script_step_for(
     flecs_script_for_state_t *state = &frame->state.for_;
 
     if (frame->pc == 0) {
+        flecs_script_set_dirty(v, &node->node);
         if (flecs_script_for_enter(v, node, state)) {
             return -1;
         }
@@ -517,7 +521,6 @@ int flecs_script_step_for(
     }
 
     if (flecs_script_for_next(state)) {
-        v->for_key = state->key;
         flecs_script_scope_push(r, node->scope);
         return 0;
     }

@@ -2392,10 +2392,24 @@ error:
     return 0;
 }
 
-ecs_entity_t ecs_new_w_parent(
+ecs_table_t* flecs_child_table(
+    ecs_world_t *world,
+    const ecs_pair_record_t *pr,
+    const char *name)
+{
+    ecs_id_t depth = ecs_value_pair(EcsParentDepth, pr->depth);
+    ecs_id_t type_ids[] = { ecs_id(EcsParent),
+        name ? ecs_pair_t(EcsIdentifier, EcsName) : depth, depth };
+
+    ecs_type_t type = { .count = name ? 3 : 2, .array = type_ids };
+    return flecs_table_find_or_create(world, &type);
+}
+
+FLECS_ALWAYS_INLINE ecs_entity_t flecs_new_w_parent(
     ecs_world_t *world,
     ecs_entity_t parent,
-    const char *name)
+    const char *name,
+    ecs_table_t *table)
 {
     bool deferred = ecs_is_stage(world);
     ecs_stage_t *stage = flecs_stage_from_world(&world);
@@ -2456,12 +2470,9 @@ ecs_entity_t ecs_new_w_parent(
     ecs_assert(!(world->flags & EcsWorldReadonly), ECS_INVALID_OPERATION,
         "cannot create entity while world is readonly");
 
-    ecs_id_t depth = ecs_value_pair(EcsParentDepth, pr->depth);
-    ecs_id_t type_ids[] = { ecs_id(EcsParent),
-        name ? ecs_pair_t(EcsIdentifier, EcsName) : depth, depth };
-
-    ecs_type_t type = { .count = name ? 3 : 2, .array = type_ids };
-    ecs_table_t *table = flecs_table_find_or_create(world, &type);
+    if (!table) {
+        table = flecs_child_table(world, pr, name);
+    }
 
     ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
 
@@ -2505,6 +2516,14 @@ ecs_entity_t ecs_new_w_parent(
     return entity;
 error:
     return 0;
+}
+
+ecs_entity_t ecs_new_w_parent(
+    ecs_world_t *world,
+    ecs_entity_t parent,
+    const char *name)
+{
+    return flecs_new_w_parent(world, parent, name, NULL);
 }
 
 ecs_entity_t ecs_get_target_for_id(
@@ -2895,29 +2914,29 @@ char* ecs_type_str(
         return ecs_os_strdup("");
     }
 
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
-    ecs_type_str_buf(world, type, &buf);
-    return ecs_strbuf_get(&buf);
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
+    ecs_type_str_buf(world, type, buf);
+    return ecs_strbuf_get(buf);
 }
 
 char* ecs_entity_str(
     const ecs_world_t *world,
     ecs_entity_t entity)
 {
-    ecs_strbuf_t buf = ECS_STRBUF_INIT;
+    ecs_strbuf_t mem, *buf = flecs_strbuf_init(&mem);
     flecs_check_valid(flecs_validate_entity(world, entity));
 
-    ecs_get_path_w_sep_buf(world, 0, entity, 0, "", &buf, false);
+    ecs_get_path_w_sep_buf(world, 0, entity, 0, "", buf, false);
     
-    ecs_strbuf_appendlit(&buf, " [");
+    ecs_strbuf_appendlit(buf, " [");
     const ecs_type_t *type = ecs_get_type(world, entity);
     if (type) {
-        ecs_type_str_buf(world, type, &buf);
+        ecs_type_str_buf(world, type, buf);
     }
 
-    ecs_strbuf_appendch(&buf, ']');
+    ecs_strbuf_appendch(buf, ']');
 
-    return ecs_strbuf_get(&buf);
+    return ecs_strbuf_get(buf);
 error:
     return NULL;
 }

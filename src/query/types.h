@@ -146,6 +146,7 @@ typedef struct ecs_query_op_t {
     ecs_query_lbl_t next;      /* Forwarding label. Must come after prev */
     ecs_query_lbl_t other;     /* Misc register used for control flow */
     ecs_flags16_t match_flags; /* Flags that modify matching behavior */
+    int32_t ctx_offset;        /* Offset of operation context */
     ecs_query_ref_t src;
     ecs_query_ref_t first;
     ecs_query_ref_t second;
@@ -189,9 +190,9 @@ typedef struct {
 
     ecs_sparse_t *sparse;
     ecs_table_range_t range;
-    ecs_id_t id;
     int32_t cur;
     bool self;
+    ecs_id_t id;
 
     ecs_component_record_t *cr;
     ecs_table_range_t prev_range;
@@ -412,6 +413,7 @@ typedef struct {
 
 /* Optional context */
 typedef struct {
+    ecs_query_ctrl_ctx_t ctrl;
     ecs_table_range_t range;
 } ecs_query_optional_ctx_t;
 
@@ -440,6 +442,8 @@ typedef struct ecs_query_op_ctx_t {
         ecs_query_optional_ctx_t optional;
     } is;
 } ecs_query_op_ctx_t;
+
+#define FLECS_QUERY_OP_CTX_ALIGN (32)
 
 typedef struct {
     /* Labels used for control flow */
@@ -503,8 +507,7 @@ struct ecs_query_impl_t {
     ecs_query_op_t *ops;          /* Operations */
     int32_t op_count;             /* Number of operations */
     int16_t tree_cache_op;
-    int16_t op_ctx_zero_first;
-    int16_t op_ctx_zero_count;
+    int32_t op_ctx_size;
     int16_t op_ctx_fini_first;
     int16_t op_ctx_fini_count;
 #endif

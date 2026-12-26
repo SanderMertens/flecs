@@ -956,6 +956,7 @@ void Eval_inline_array_member_w_vectors(void);
 void Eval_inline_array_member_w_opaque_arrays(void);
 void Eval_error_member_out_of_range_int(void);
 void Eval_error_const_out_of_range_int(void);
+void Eval_assign_member_after_delete_type(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1725,8 +1726,12 @@ void Function_fn_param_type_not_a_type(void);
 void Function_error_return_out_of_range_int(void);
 void Function_error_assign_out_of_range_int(void);
 void Function_call_result_component_assigned_in_function(void);
+void Function_component_assigned_in_function_called_from_system(void);
 void Function_call_result_nested_struct_assigned_in_function(void);
 void Function_error_for_range_out_of_i32_range(void);
+void Function_component_operand_before_call_that_creates_entities(void);
+void Function_element_operand_before_call_that_replaces_vector(void);
+void Function_slice_to_call_that_replaces_vector(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -1867,6 +1872,7 @@ void Template_multiple_templates_dont_leak_child_names(void);
 void Template_template_w_module_qualified_entity_ref(void);
 void Template_injected_child_order_w_ordered_children(void);
 void Template_remove_template_w_ordered_children(void);
+void Template_remove_template_after_delete_child_of_two_templates(void);
 void Template_template_prop_default_from_const(void);
 void Template_template_root_component_w_string_mut(void);
 void Template_template_string_w_escape_and_interpolation(void);
@@ -1984,6 +1990,8 @@ void Template_ast_to_str_after_template_updated(void);
 void Template_eval_parsed_script_after_template_updated(void);
 void Template_error_prop_default_value_out_of_range_int(void);
 void Template_error_prop_value_out_of_range_int(void);
+void Template_delete_type_of_prop(void);
+void Template_change_prop_after_delete_type(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -4126,6 +4134,8 @@ void Reactivity_for_entity_vector_replace_deletes_item(void);
 void Reactivity_for_entity_vector_duplicate_entities(void);
 void Reactivity_for_entity_vector_null_element_uses_index(void);
 void Reactivity_for_vector_insert_keys_by_index(void);
+void Reactivity_for_vector_remove_keeps_children_of_named_parent(void);
+void Reactivity_for_vector_remove_keeps_first_child_of_repeated_named_parent(void);
 void Reactivity_for_struct_w_entity_vector_insert_keys_by_index(void);
 void Reactivity_template_for_entity_vector_insert_keeps_items(void);
 void Reactivity_template_of_other_script_runs_once_per_update(void);
@@ -4443,6 +4453,8 @@ void TemplateInheritance_redefine_template(void);
 void TemplateInheritance_inherit_from_queried_struct(void);
 void TemplateInheritance_inherit_from_template_w_queried_mut(void);
 void TemplateInheritance_derived_prop_override_array_w_base_elements(void);
+void TemplateInheritance_change_last_element_of_inherited_array(void);
+void TemplateInheritance_change_prop_after_delete_type_of_other_prop(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -4606,6 +4618,7 @@ void TemplateProp_interface_prop_as_tag_deleted_template(void);
 void TemplateProp_prop_w_own_template_type(void);
 void TemplateProp_prop_redeclared_in_nested_scope(void);
 void TemplateProp_mut_redeclared_in_with_scope(void);
+void TemplateProp_interface_prop_partial_assign_existing_component(void);
 
 // Testsuite 'TemplateVectorProp'
 void TemplateVectorProp_setup(void);
@@ -9344,6 +9357,10 @@ bake_test_case Eval_testcases[] = {
     {
         "error_const_out_of_range_int",
         Eval_error_const_out_of_range_int
+    },
+    {
+        "assign_member_after_delete_type",
+        Eval_assign_member_after_delete_type
     }
 };
 
@@ -12368,12 +12385,28 @@ bake_test_case Function_testcases[] = {
         Function_call_result_component_assigned_in_function
     },
     {
+        "component_assigned_in_function_called_from_system",
+        Function_component_assigned_in_function_called_from_system
+    },
+    {
         "call_result_nested_struct_assigned_in_function",
         Function_call_result_nested_struct_assigned_in_function
     },
     {
         "error_for_range_out_of_i32_range",
         Function_error_for_range_out_of_i32_range
+    },
+    {
+        "component_operand_before_call_that_creates_entities",
+        Function_component_operand_before_call_that_creates_entities
+    },
+    {
+        "element_operand_before_call_that_replaces_vector",
+        Function_element_operand_before_call_that_replaces_vector
+    },
+    {
+        "slice_to_call_that_replaces_vector",
+        Function_slice_to_call_that_replaces_vector
     }
 };
 
@@ -12927,6 +12960,10 @@ bake_test_case Template_testcases[] = {
         Template_remove_template_w_ordered_children
     },
     {
+        "remove_template_after_delete_child_of_two_templates",
+        Template_remove_template_after_delete_child_of_two_templates
+    },
+    {
         "template_prop_default_from_const",
         Template_template_prop_default_from_const
     },
@@ -13393,6 +13430,14 @@ bake_test_case Template_testcases[] = {
     {
         "error_prop_value_out_of_range_int",
         Template_error_prop_value_out_of_range_int
+    },
+    {
+        "delete_type_of_prop",
+        Template_delete_type_of_prop
+    },
+    {
+        "change_prop_after_delete_type",
+        Template_change_prop_after_delete_type
     }
 };
 
@@ -21854,6 +21899,14 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_vector_insert_keys_by_index
     },
     {
+        "for_vector_remove_keeps_children_of_named_parent",
+        Reactivity_for_vector_remove_keeps_children_of_named_parent
+    },
+    {
+        "for_vector_remove_keeps_first_child_of_repeated_named_parent",
+        Reactivity_for_vector_remove_keeps_first_child_of_repeated_named_parent
+    },
+    {
         "for_struct_w_entity_vector_insert_keys_by_index",
         Reactivity_for_struct_w_entity_vector_insert_keys_by_index
     },
@@ -23075,6 +23128,14 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "derived_prop_override_array_w_base_elements",
         TemplateInheritance_derived_prop_override_array_w_base_elements
+    },
+    {
+        "change_last_element_of_inherited_array",
+        TemplateInheritance_change_last_element_of_inherited_array
+    },
+    {
+        "change_prop_after_delete_type_of_other_prop",
+        TemplateInheritance_change_prop_after_delete_type_of_other_prop
     }
 };
 
@@ -23718,6 +23779,10 @@ bake_test_case TemplateProp_testcases[] = {
     {
         "mut_redeclared_in_with_scope",
         TemplateProp_mut_redeclared_in_with_scope
+    },
+    {
+        "interface_prop_partial_assign_existing_component",
+        TemplateProp_interface_prop_partial_assign_existing_component
     }
 };
 
@@ -27593,7 +27658,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        946,
+        947,
         Eval_testcases,
         1,
         Eval_params
@@ -27647,7 +27712,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        150,
+        154,
         Function_testcases,
         1,
         Function_params
@@ -27656,7 +27721,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        254,
+        257,
         Template_testcases,
         1,
         Template_params
@@ -27769,7 +27834,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        331,
+        333,
         Reactivity_testcases,
         1,
         Reactivity_params
@@ -27814,7 +27879,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        95,
+        97,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params
@@ -27823,7 +27888,7 @@ static bake_test_suite suites[] = {
         "TemplateProp",
         TemplateProp_setup,
         NULL,
-        160,
+        161,
         TemplateProp_testcases,
         1,
         TemplateProp_params

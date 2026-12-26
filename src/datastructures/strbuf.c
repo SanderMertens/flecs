@@ -41,6 +41,10 @@ static char* flecs_strbuf_itoa(
     return ptr;
 }
 
+static char* flecs_strbuf_reserve(
+    ecs_strbuf_t *b,
+    int32_t n);
+
 void flecs_strbuf_ftoa(
     ecs_strbuf_t *out,
     double value,
@@ -58,32 +62,46 @@ void flecs_strbuf_ftoa(
         return;
     }
 
-    char buf[32], *str, *end = &buf[32];
-    double parsed, magnitude = fabs(value), scaled = magnitude, scale = 1;
+    char buf[32] = {0}, *str, *end = &buf[32];
+    double parsed, magnitude = fabs(value), scaled = magnitude;
     double min = single ? (double)FLT_MIN : DBL_MIN;
-    double max_scale = single ? 1e10 : 1e22;
-    double limit = magnitude * max_scale < 1 ? 0 : single ? 1e6 : 1e15;
-    int exp = 0, max = single ? 9 : 17;
-    int digits = magnitude < min ? 0 : single ? FLT_DIG - 1 : DBL_DIG - 1;
-    int64_t decimal = 0;
-    while (scaled < limit && scale <= max_scale) {
-        decimal = (int64_t)(scaled + 0.5);
-        parsed = (double)decimal / scale;
-        parsed = single ? (double)(float)parsed : parsed;
-        if (ECS_EQ(parsed, magnitude)) {
-            break;
+    int digits, exp = 0, max = single ? 9 : 17, bits = single ? 25 : 54;
+    uint64_t rem, one, decimal = 0, half_ulp = 1;
+    ecs_os_memcpy_t(&rem, &magnitude, double);
+    int shift = bits + 1022 - (int)(rem >> 52);
+    rem = (rem << 11 | 1ull << 63) >> (64 - bits);
+
+    if (shift > 0 && magnitude >= 1e-9) {
+        bool pow2 = rem == 1ull << (bits - 1);
+        for (; shift > 60; shift --, exp --) {
+            half_ulp *= 5;
+            scaled *= 10;
         }
-        scale *= 10;
-        scaled = magnitude * scale;
-        exp --;
+
+        decimal = (uint64_t)scaled;
+        rem = rem * half_ulp - (decimal << shift);
+        for (;; shift --, exp --, rem *= 5, half_ulp *= 5, decimal *= 10) {
+            one = 1ull << shift;
+            decimal += (uint64_t)((int64_t)rem >> shift);
+            rem &= one - 1;
+            if ((rem * 2 > one ? one - rem : rem << pow2) < half_ulp) {
+                break;
+            }
+        }
+        decimal += rem * 2 + (decimal & 1) > one;
+    } else if (!single && magnitude >= 1e-22 && magnitude < 1e-9) {
+        decimal = (uint64_t)(magnitude * 1e22 + 0.5);
+        parsed = (double)decimal / 1e22;
+        decimal *= ECS_EQ(parsed, magnitude);
+        exp = -22;
     }
 
-    if (scaled < limit && scale <= max_scale) {
-        str = flecs_strbuf_itoa(end, decimal);
+    if (decimal) {
+        str = flecs_strbuf_itoa(end, (int64_t)decimal);
         digits = flecs_ito(int, end - str);
         exp += digits - 1;
     } else {
-        digits += exp && scaled >= limit;
+        digits = magnitude < min ? 0 : single ? FLT_DIG - 1 : DBL_DIG - 1;
         do {
             ecs_os_snprintf(buf, sizeof(buf), "%.*e", digits ++, magnitude);
             parsed = single ? (double)strtof(buf, NULL) : strtod(buf, NULL);
@@ -99,19 +117,32 @@ void flecs_strbuf_ftoa(
     }
 
     bool scientific = exp < -10 || exp >= 18 || exp >= digits + 3;
-    if (scientific && delim) ecs_strbuf_appendch(out, delim);
-    if (value < 0) ecs_strbuf_appendch(out, '-');
     int point = scientific ? 1 : exp + 1;
-    if (point <= 0) ecs_strbuf_appendch(out, '0');
+    char *ptr = flecs_strbuf_reserve(out, 48);
+    if (scientific && delim) *ptr ++ = delim;
+    if (value < 0) *ptr ++ = '-';
+    if (point <= 0) *ptr ++ = '0';
     for (int i = point < 0 ? point : 0; i < digits || i < point; i ++) {
-        if (i == point) ecs_strbuf_appendch(out, '.');
-        ecs_strbuf_appendch(out, i >= 0 && i < end - str ? str[i] : '0');
+        if (i == point) *ptr ++ = '.';
+        *ptr ++ = i >= 0 && i < digits ? str[i] : '0';
     }
+    out->length = flecs_ito(int32_t, ptr - out->content);
     if (scientific) {
         ecs_strbuf_appendch(out, 'e');
         ecs_strbuf_appendint(out, exp);
         if (delim) ecs_strbuf_appendch(out, delim);
     }
+}
+
+ecs_strbuf_t* flecs_strbuf_init(
+    ecs_strbuf_t *b)
+{
+    b->content = NULL;
+    b->length = 0;
+    b->size = 0;
+    b->list_stack[0] = (ecs_strbuf_list_elem){0};
+    b->list_sp = 0;
+    return b;
 }
 
 /* Grow the buffer */
@@ -164,37 +195,43 @@ static char* flecs_strbuf_ptr(
     return &b->content[b->length];
 }
 
+static char* flecs_strbuf_reserve(
+    ecs_strbuf_t *b,
+    int32_t n)
+{
+    while (n >= b->size - b->length) {
+        flecs_strbuf_grow(b);
+    }
+
+    return flecs_strbuf_ptr(b);
+}
+
 /* Append a format string to a buffer */
-static void flecs_strbuf_vappend(
+void ecs_strbuf_vappend(
     ecs_strbuf_t *b,
     const char* str,
     va_list args)
 {
+    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
     va_list arg_cpy;
 
     if (!str) {
         return;
     }
 
-    if (!b->content) {
-        flecs_strbuf_grow(b);
-    }
-
+    char *ptr = flecs_strbuf_reserve(b, 0);
     int32_t mem_left = b->size - b->length;
 
     va_copy(arg_cpy, args);
 
     int32_t mem_required = ecs_os_vsnprintf(
-        flecs_strbuf_ptr(b), flecs_itosize(mem_left), str, args);
+        ptr, flecs_itosize(mem_left), str, args);
 
     ecs_assert(mem_required != -1, ECS_INTERNAL_ERROR, NULL);
 
     if ((mem_required + 1) >= mem_left) {
-        while ((mem_required + 1) >= mem_left) {
-            flecs_strbuf_grow(b);
-            mem_left = b->size - b->length;
-        }
-        ecs_os_vsnprintf(flecs_strbuf_ptr(b), 
+        ecs_os_vsnprintf(flecs_strbuf_reserve(b, mem_required + 1),
             flecs_itosize(mem_required + 1), str, arg_cpy);
     }
 
@@ -203,19 +240,15 @@ static void flecs_strbuf_vappend(
     va_end(arg_cpy);
 }
 
-static void flecs_strbuf_appendstr(
+void ecs_strbuf_appendstrn(
     ecs_strbuf_t *b,
     const char* str,
-    int n)
+    int32_t len)
 {
-    int32_t mem_left = b->size - b->length;
-    while (n >= mem_left) {
-        flecs_strbuf_grow(b);
-        mem_left = b->size - b->length;
-    }
-
-    ecs_os_memcpy(flecs_strbuf_ptr(b), str, n);
-    b->length += n;
+    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
+    ecs_os_memcpy(flecs_strbuf_reserve(b, len), str, len);
+    b->length += len;
 }
 
 static void flecs_strbuf_appendch(
@@ -230,14 +263,15 @@ static void flecs_strbuf_appendch(
     b->length ++;
 }
 
-void ecs_strbuf_vappend(
+static void flecs_strbuf_append_delim(
     ecs_strbuf_t *b,
-    const char* fmt,
-    va_list args)
+    const char *str)
 {
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(fmt != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_strbuf_vappend(b, fmt, args);
+    if (str && str[0] && !str[1]) {
+        flecs_strbuf_appendch(b, str[0]);
+    } else if (str) {
+        ecs_strbuf_appendstr(b, str);
+    }
 }
 
 void ecs_strbuf_append(
@@ -250,18 +284,8 @@ void ecs_strbuf_append(
 
     va_list args;
     va_start(args, fmt);
-    flecs_strbuf_vappend(b, fmt, args);
+    ecs_strbuf_vappend(b, fmt, args);
     va_end(args);
-}
-
-void ecs_strbuf_appendstrn(
-    ecs_strbuf_t *b,
-    const char* str,
-    int32_t len)
-{
-    ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_strbuf_appendstr(b, str, len);
 }
 
 void ecs_strbuf_appendch(
@@ -296,11 +320,7 @@ void ecs_strbuf_appendbool(
     bool v)
 {
     ecs_assert(buffer != NULL, ECS_INVALID_PARAMETER, NULL); 
-    if (v) {
-        ecs_strbuf_appendlit(buffer, "true");
-    } else {
-        ecs_strbuf_appendlit(buffer, "false");
-    }
+    ecs_strbuf_appendstrn(buffer, v ? "true" : "false", v ? 4 : 5);
 }
 
 void ecs_strbuf_appendstr(
@@ -309,7 +329,7 @@ void ecs_strbuf_appendstr(
 {
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_assert(str != NULL, ECS_INVALID_PARAMETER, NULL);
-    flecs_strbuf_appendstr(b, str, ecs_os_strlen(str));
+    ecs_strbuf_appendstrn(b, str, ecs_os_strlen(str));
 }
 
 void ecs_strbuf_mergebuff(
@@ -317,7 +337,7 @@ void ecs_strbuf_mergebuff(
     ecs_strbuf_t *src)
 {
     if (src->content && src->length) {
-        flecs_strbuf_appendstr(b, src->content, src->length);
+        ecs_strbuf_appendstrn(b, src->content, src->length);
     }
 
     ecs_strbuf_reset(src);
@@ -327,13 +347,12 @@ char* ecs_strbuf_get(
     ecs_strbuf_t *b) 
 {
     ecs_assert(b != NULL, ECS_INVALID_PARAMETER, NULL);
-    char *result = b->content;
-    if (!result) {
+    if (!b->content) {
         return NULL;
     }
 
     ecs_strbuf_appendch(b, '\0');
-    result = b->content;
+    char *result = b->content;
 
 #ifdef FLECS_SANITIZE
     ecs_assert(ecs_os_strlen(result) <= (b->length - 1), 
@@ -344,11 +363,20 @@ char* ecs_strbuf_get(
         result = ecs_os_memdup_n(result, char, b->length);
     }
 
-    b->length = 0;
-    b->content = NULL;
-    b->size = 0;
-    b->list_sp = 0;
+    flecs_strbuf_init(b);
     return result;
+}
+
+char* flecs_strbuf_finish(
+    ecs_strbuf_t *b,
+    int error)
+{
+    if (error) {
+        ecs_strbuf_reset(b);
+        return NULL;
+    }
+
+    return ecs_strbuf_get(b);
 }
 
 char* ecs_strbuf_get_small(
@@ -371,7 +399,7 @@ void ecs_strbuf_reset(
         ecs_os_free(b->content);
     }
 
-    *b = ECS_STRBUF_INIT;
+    flecs_strbuf_init(b);
 }
 
 void ecs_strbuf_list_push(
@@ -388,15 +416,7 @@ void ecs_strbuf_list_push(
     int32_t sp = ECS_MIN(b->list_sp, ECS_STRBUF_MAX_LIST_DEPTH - 1);
     b->list_stack[sp].count = 0;
     b->list_stack[sp].separator = separator;
-
-    if (list_open) {
-        char ch = list_open[0];
-        if (ch && !list_open[1]) {
-            ecs_strbuf_appendch(b, ch);
-        } else {
-            ecs_strbuf_appendstr(b, list_open);
-        }
-    }
+    flecs_strbuf_append_delim(b, list_open);
 }
 
 void ecs_strbuf_list_pop(
@@ -409,15 +429,7 @@ void ecs_strbuf_list_pop(
         "pop called more often than push for strbuf list");
 
     b->list_sp --;
-    
-    if (list_close) {
-        char ch = list_close[0];
-        if (ch && !list_close[1]) {
-            ecs_strbuf_appendch(b, list_close[0]);
-        } else {
-            ecs_strbuf_appendstr(b, list_close);
-        }
-    }
+    flecs_strbuf_append_delim(b, list_close);
 }
 
 void ecs_strbuf_list_next(
@@ -458,7 +470,7 @@ void ecs_strbuf_list_append(
 
     va_list args;
     va_start(args, fmt);
-    flecs_strbuf_vappend(b, fmt, args);
+    ecs_strbuf_vappend(b, fmt, args);
     va_end(args);
 }
 

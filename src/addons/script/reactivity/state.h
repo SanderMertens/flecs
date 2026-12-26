@@ -27,6 +27,7 @@ typedef struct ecs_script_for_component_t {
 } ecs_script_for_component_t;
 
 typedef struct ecs_script_for_entry_t {
+    ecs_entity_t entity;
     int32_t visit;
     int32_t repeat_count;
     uint64_t key;
@@ -37,8 +38,10 @@ typedef struct ecs_script_for_slot_t {
     ecs_map_t entries;
     ecs_map_t keys;
     ecs_map_t conditions;
-    ecs_entity_t cache_entity;
-    ecs_script_for_entry_t *cache_entry;
+    ecs_script_for_entry_t *cache;
+    struct ecs_script_for_slot_t *outer;
+    uint64_t iter;
+    uint64_t key;
     int32_t scope_slot;
     int32_t skipped_visit;
 } ecs_script_for_slot_t;
@@ -120,14 +123,9 @@ void flecs_script_state_mark(
     const ecs_script_region_t *region,
     int32_t visit);
 
-void flecs_script_for_slot_clear(
-    ecs_world_t *world,
-    ecs_script_for_slot_t *slot);
-
-void flecs_script_for_slot_remove_key(
+void flecs_script_for_slot_remove(
     ecs_script_for_slot_t *slot,
-    ecs_entity_t entity,
-    uint64_t key);
+    ecs_script_for_entry_t *entry);
 
 void flecs_script_for_slot_purge(
     ecs_world_t *world,
@@ -137,6 +135,11 @@ void flecs_script_for_slot_purge(
 uint64_t flecs_script_for_key(
     uint64_t outer,
     uint64_t value);
+
+uint64_t flecs_script_for_slot_key(
+    const ecs_script_for_slot_t *slot,
+    const ecs_script_for_slot_t *row,
+    uint64_t key);
 
 ecs_entity_t flecs_script_for_slot_find(
     ecs_world_t *world,

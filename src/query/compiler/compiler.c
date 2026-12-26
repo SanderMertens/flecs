@@ -1046,10 +1046,29 @@ static int16_t flecs_query_find_tree_cache_op(
     return flecs_ito(int16_t, cache_op);
 }
 
-static bool flecs_query_op_has_ctx(
+static ecs_size_t flecs_query_op_ctx_size(
     ecs_query_op_kind_t kind)
 {
     switch(kind) {
+    case EcsQueryAnd:
+    case EcsQueryAndAny:
+    case EcsQueryWith:
+        return ECS_SIZEOF(ecs_query_and_ctx_t);
+    case EcsQueryTriv:
+        return ECS_SIZEOF(ecs_query_trivial_ctx_t);
+    case EcsQueryAndWcTgt:
+    case EcsQueryWithWcTgt:
+    case EcsQuerySparse:
+    case EcsQuerySparseWith:
+    case EcsQuerySparseNot:
+        return ECS_SIZEOF(ecs_query_sparse_ctx_t);
+    case EcsQueryOr:
+    case EcsQueryNot:
+    case EcsQueryOptional:
+    case EcsQueryIfVar:
+    case EcsQueryIfSet:
+    case EcsQueryIfDontFragment:
+        return ECS_SIZEOF(ecs_query_optional_ctx_t);
     case EcsQueryCache:
     case EcsQueryIsCache:
     case EcsQueryIds:
@@ -1066,9 +1085,9 @@ static bool flecs_query_op_has_ctx(
     case EcsQueryPredEqName:
     case EcsQueryYield:
     case EcsQueryNothing:
-        return false;
+        return 0;
     default:
-        return true;
+        return ECS_SIZEOF(ecs_query_op_ctx_t);
     }
 }
 
@@ -1094,21 +1113,17 @@ static bool flecs_query_op_has_ctx_fini(
     }
 }
 
-static void flecs_query_compute_op_ctx_ranges(
+static void flecs_query_compute_op_ctx_offsets(
     ecs_query_impl_t *query)
 {
     int32_t i, count = query->op_count;
-    int32_t zero_first = (query->pub.flags & EcsQueryTrivialSparse) ? 0 : -1;
-    int32_t zero_last = -1, fini_first = -1, fini_last = -1;
+    int32_t offset = 0, fini_first = -1, fini_last = -1;
 
     for (i = 0; i < count; i ++) {
         ecs_query_op_kind_t kind = query->ops[i].kind;
-        if (flecs_query_op_has_ctx(kind)) {
-            if (zero_first == -1) {
-                zero_first = i;
-            }
-            zero_last = i;
-        }
+        query->ops[i].ctx_offset = offset;
+        offset += ECS_ALIGN(flecs_query_op_ctx_size(kind),
+            FLECS_QUERY_OP_CTX_ALIGN);
         if (flecs_query_op_has_ctx_fini(kind)) {
             if (fini_first == -1) {
                 fini_first = i;
@@ -1117,13 +1132,7 @@ static void flecs_query_compute_op_ctx_ranges(
         }
     }
 
-    if (zero_first == -1) {
-        query->op_ctx_zero_first = 0;
-        query->op_ctx_zero_count = 0;
-    } else {
-        query->op_ctx_zero_first = flecs_ito(int16_t, zero_first);
-        query->op_ctx_zero_count = flecs_ito(int16_t, zero_last - zero_first + 1);
-    }
+    query->op_ctx_size = ECS_MAX(query->op_ctx_size, offset);
 
     if (fini_first == -1) {
         query->op_ctx_fini_first = 0;
@@ -1140,8 +1149,8 @@ int flecs_query_compile(
     ecs_query_impl_t *query)
 {
     query->tree_cache_op = -1;
-    query->op_ctx_zero_first = 0;
-    query->op_ctx_zero_count = 1;
+    query->op_ctx_size = ECS_MAX(ECS_SIZEOF(ecs_query_trivial_ctx_t),
+        ECS_SIZEOF(ecs_query_sparse_trivial_ctx_t));
     query->op_ctx_fini_first = 0;
     query->op_ctx_fini_count = 0;
 
@@ -1226,7 +1235,9 @@ int flecs_query_compile(
     int32_t start_term = 0;
     for (; start_term < term_count; start_term ++) {
         if (terms[start_term].oper != EcsOptional &&
-            !flecs_query_term_is_postponable_not(&terms[start_term]))
+            !flecs_query_term_is_postponable_not(&terms[start_term]) &&
+            (!ecs_term_match_0(&terms[start_term]) ||
+                (terms[start_term].flags_ & EcsTermIsScope)))
         {
             break;
         }
@@ -1423,7 +1434,7 @@ int flecs_query_compile(
         ecs_query_op_t *query_ops = ecs_vec_first_t(ctx.ops, ecs_query_op_t);
         ecs_os_memcpy_n(query->ops, query_ops, ecs_query_op_t, op_count);
         query->tree_cache_op = flecs_query_find_tree_cache_op(query);
-        flecs_query_compute_op_ctx_ranges(query);
+        flecs_query_compute_op_ctx_offsets(query);
     }
 
     return 0;

@@ -33,12 +33,6 @@ void flecs_query_set_iter_this(
     }
 }
 
-ecs_query_op_ctx_t* flecs_op_ctx_(
-    const ecs_query_run_ctx_t *ctx)
-{
-    return &ctx->op_ctx[ctx->op_index];
-}
-
 void flecs_reset_source_set_flag(
     ecs_iter_t *it,
     int32_t field_index)

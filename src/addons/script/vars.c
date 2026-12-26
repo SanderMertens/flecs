@@ -8,10 +8,19 @@
 #ifdef FLECS_SCRIPT
 #include "script.h"
 
+#define FLECS_SCRIPT_VARS_INLINE_MAX (16)
+
+static bool flecs_script_vars_is_inline(
+    const ecs_script_vars_t *vars)
+{
+    return vars->vars.array == (const void*)&vars[1];
+}
+
 ecs_script_vars_t* flecs_script_vars_push(
     ecs_script_vars_t *parent,
     ecs_stack_t *stack,
-    ecs_allocator_t *allocator)
+    ecs_allocator_t *allocator,
+    int32_t count)
 {
     ecs_check(stack || parent, ECS_INVALID_PARAMETER, 
         "must provide either parent scope or stack allocator");
@@ -33,20 +42,26 @@ ecs_script_vars_t* flecs_script_vars_push(
     }
 
     ecs_stack_cursor_t *cursor = flecs_stack_get_cursor(stack);
-    ecs_script_vars_t *result = flecs_stack_calloc_t(stack, ecs_script_vars_t);
+    int32_t size = count > 0 && count <= FLECS_SCRIPT_VARS_INLINE_MAX
+        ? count : 1;
+    ecs_script_vars_t *result = flecs_stack_alloc(stack,
+        ECS_SIZEOF(ecs_script_vars_t) + size * ECS_SIZEOF(ecs_script_var_t),
+        ECS_ALIGNOF(ecs_script_vars_t));
+    ecs_os_zeromem(result);
     ecs_vec_init_t(allocator, &result->vars, ecs_script_var_t, 0);
+    result->vars.array = &result[1];
+    result->vars.size = size;
     result->parent = parent;
     if (parent) {
         result->world = parent->world;
         result->sp =
             parent->sp + ecs_vec_count(&parent->vars);
-    } else {
-        result->sp = 0;
     }
 
     result->stack = stack;
     result->allocator = allocator;
     result->cursor = cursor;
+    ecs_script_vars_set_size(result, count);
     return result;
 error:
     return NULL;
@@ -57,7 +72,7 @@ ecs_script_vars_t* ecs_script_vars_init(
 {
     ecs_script_vars_t *result = flecs_script_vars_push(NULL, 
         flecs_stage_get_stack_allocator(world),
-        flecs_stage_get_allocator(world));
+        flecs_stage_get_allocator(world), FLECS_SCRIPT_SCOPE_VARS);
     result->world = ecs_get_world(world); /* Provided world can be stage */
     return result;
 }
@@ -76,7 +91,8 @@ ecs_script_vars_t* ecs_script_vars_push(
     ecs_script_vars_t *parent)
 {
     ecs_check(parent != NULL, ECS_INVALID_PARAMETER, NULL);
-    return flecs_script_vars_push(parent, NULL, NULL);
+    return flecs_script_vars_push(
+        parent, NULL, NULL, FLECS_SCRIPT_SCOPE_VARS);
 error:
     return NULL;
 }
@@ -103,7 +119,10 @@ ecs_script_vars_t* ecs_script_vars_pop(
         flecs_name_index_fini(&vars->var_index);
     }
 
-    ecs_vec_fini_t(vars->allocator, &vars->vars, ecs_script_var_t);
+    if (!flecs_script_vars_is_inline(vars)) {
+        ecs_vec_fini_t(vars->allocator, &vars->vars, ecs_script_var_t);
+    }
+
     flecs_stack_restore_cursor(vars->stack, cursor);
     return parent;
 }
@@ -120,6 +139,13 @@ ecs_script_var_t* ecs_script_vars_declare(
         } else {
             flecs_name_index_init(&vars->var_index, vars->allocator);
         }
+    }
+
+    if (vars->vars.count == vars->vars.size &&
+        flecs_script_vars_is_inline(vars))
+    {
+        vars->vars = ecs_vec_copy_t(
+            vars->allocator, &vars->vars, ecs_script_var_t);
     }
 
     ecs_script_var_t *var = ecs_vec_append_t(
@@ -149,7 +175,12 @@ void ecs_script_vars_set_size(
 {
     ecs_assert(!ecs_vec_count(&vars->vars), ECS_INVALID_OPERATION, 
         "variable scope must be empty for resize operation");
-    ecs_vec_set_size_t(vars->allocator, &vars->vars, ecs_script_var_t, count);
+    if (!flecs_script_vars_is_inline(vars)) {
+        ecs_vec_set_size_t(
+            vars->allocator, &vars->vars, ecs_script_var_t, count);
+    } else if (count > vars->vars.size) {
+        ecs_vec_init_t(vars->allocator, &vars->vars, ecs_script_var_t, count);
+    }
 }
 
 ecs_script_var_t* ecs_script_vars_define_id(

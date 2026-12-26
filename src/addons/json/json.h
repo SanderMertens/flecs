@@ -42,11 +42,15 @@ typedef struct ecs_json_ser_ctx_t {
     ecs_map_t serialized;
     ecs_strbuf_t *type_info_buf;
     ecs_map_t type_info_seen;
+    ecs_entity_t parent;
+    int32_t parent_start;
+    int32_t parent_len;
 } ecs_json_ser_ctx_t;
 
 typedef struct ecs_json_this_data_t {
     const ecs_table_t *table;
     const ecs_entity_t *ids;
+    ecs_entity_t parent;
     const EcsIdentifier *names;
     const EcsParent *parents;
     const EcsDocDescription *label;
@@ -219,7 +223,6 @@ int flecs_json_serialize_iter_result_table(
     ecs_json_ser_ctx_t *ser_ctx,
     int32_t count,
     bool has_this,
-    const char *parent_path,
     const ecs_json_this_data_t *this_data);
 
 int flecs_json_serialize_iter_result_query(
@@ -230,12 +233,10 @@ int flecs_json_serialize_iter_result_query(
     const ecs_iter_to_json_desc_t *desc,
     int32_t count,
     bool has_this,
-    const char *parent_path,
     const ecs_json_this_data_t *this_data);
 
 bool flecs_json_serialize_iter_this(
     const ecs_iter_t *it,
-    const char *parent_path,
     const ecs_json_this_data_t *this_data,
     int32_t row,
     ecs_strbuf_t *buf,

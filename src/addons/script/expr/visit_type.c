@@ -135,6 +135,22 @@ static bool flecs_expr_unresolved_ref(
     return true;
 }
 
+static ecs_entity_t flecs_expr_entity_value(
+    const ecs_expr_node_t *node)
+{
+    if (node->kind == EcsExprIdentifier) {
+        node = ((const ecs_expr_identifier_t*)node)->expr;
+    }
+
+    if (!node || node->kind != EcsExprValue ||
+        node->type != ecs_id(ecs_entity_t))
+    {
+        return 0;
+    }
+
+    return ((const ecs_expr_value_node_t*)node)->storage.entity;
+}
+
 static void flecs_expr_unresolved_component_ref(
     ecs_script_t *script,
     const ecs_expr_eval_desc_t *desc,
@@ -148,17 +164,7 @@ static void flecs_expr_unresolved_component_ref(
         return;
     }
 
-    if (left->kind == EcsExprIdentifier) {
-        left = ((ecs_expr_identifier_t*)left)->expr;
-    }
-
-    if (!left || left->kind != EcsExprValue ||
-        left->type != ecs_id(ecs_entity_t))
-    {
-        return;
-    }
-
-    ecs_entity_t src = ((ecs_expr_value_node_t*)left)->storage.entity;
+    ecs_entity_t src = flecs_expr_entity_value(left);
     if (src && !ecs_has_id(script->world, src, component)) {
         ecs_script_impl_t *impl = flecs_script_impl(script);
         ecs_script_unresolved_component_ref_t *ref = ecs_vec_append_t(
@@ -363,7 +369,7 @@ static ecs_entity_t flecs_expr_narrow_type(
     return ecs_id(ecs_u64_t);
 }
 
-static void flecs_expr_convert_literal(
+void flecs_expr_convert_literal(
     ecs_script_t *script,
     ecs_expr_node_t *node,
     ecs_entity_t type)
@@ -1784,6 +1790,7 @@ static int flecs_expr_binary_visit_type(
     int32_t vector_elem_count = 0;
 
     node->concat = EcsExprConcatNone;
+    node->number_op = NULL;
 
     if (cur) {
         /* Provides a hint to the type visitor. The lvalue type will be used to
@@ -1873,6 +1880,14 @@ static int flecs_expr_binary_visit_type(
     }
 
     node->node.type = result_type;
+
+    if (!node->vector_count && node->operator != EcsTokDiv &&
+        node->operator != EcsTokMod &&
+        flecs_expr_is_type_number(node->left->type) &&
+        (result_type == node->left->type || result_type == ecs_id(ecs_bool_t)))
+    {
+        node->number_op = flecs_value_binary_handler(node->left->type);
+    }
 
     return 0;
 error:
@@ -2456,34 +2471,17 @@ const ecs_expr_variable_t* flecs_expr_template_ref_var(
 static int flecs_expr_template_visit_type(
     ecs_script_t *script,
     ecs_expr_function_t *node,
+    ecs_entity_t tmpl,
     const ecs_meta_cursor_t *cur,
     const ecs_expr_eval_desc_t *desc)
 {
     ecs_world_t *world = script->world;
-    ecs_entity_t tmpl = 0;
     const ecs_expr_variable_t *var = flecs_expr_template_ref_var(
         world, node->left);
     if (var) {
         tmpl = flecs_value_type_constraint(world, node->left->type);
         if (tmpl && !ecs_has(world, tmpl, EcsStruct)) {
             tmpl = 0;
-        }
-    } else {
-        flecs_script_symbol_t symbol;
-        if (flecs_script_symbol_lookup(script, desc, 0, node->function_name,
-            FlecsScriptLookupEntity, &symbol) || !symbol.entity)
-        {
-            flecs_expr_visit_error(script, node,
-                "unresolved template identifier '%s'", node->function_name);
-            goto error;
-        }
-
-        tmpl = symbol.entity;
-        const EcsScript *tmpl_script = ecs_get(world, tmpl, EcsScript);
-        if (!tmpl_script || !tmpl_script->template_) {
-            flecs_expr_visit_error(script, node,
-                "'%s' is not a template", node->function_name);
-            goto error;
         }
     }
 
@@ -2987,6 +2985,7 @@ static int flecs_expr_iterate_visit_type(
     case EcsExprIterateMin:
     case EcsExprIterateMax:
         result_type = value_type;
+        node->op = flecs_value_binary_handler(value_type);
         break;
     case EcsExprIterateAny:
     case EcsExprIterateAll:
@@ -3460,22 +3459,20 @@ static int flecs_expr_function_visit_type(
     }
 
     if (!is_method && flecs_expr_template_ref_var(script->world, node->left)) {
-        return flecs_expr_template_visit_type(script, node, cur, desc);
+        return flecs_expr_template_visit_type(script, node, 0, cur, desc);
     }
 
     ecs_world_t *world = script->world;
     const struct ecs_script_function_t *func_data = NULL;
+    flecs_script_symbol_t symbol = {0};
     ecs_entity_t func = 0;
 
     /* If this is a method, lookup function entity in scope of type */
     if (is_method) {
-        flecs_script_symbol_t symbol;
-        if (!flecs_script_symbol_lookup(script, desc, node->left->type,
+        flecs_script_symbol_lookup(script, desc, node->left->type,
             node->function_name,
-            FlecsScriptLookupEntity | FlecsScriptLookupDynamic, &symbol))
-        {
-            func = symbol.entity;
-        }
+            FlecsScriptLookupEntity | FlecsScriptLookupDynamic, &symbol);
+        func = symbol.entity;
 
         if (!func) {
             const EcsType *type = ecs_get(world, node->left->type, EcsType);
@@ -3545,16 +3542,21 @@ static int flecs_expr_function_visit_type(
         }
 
         func_data = ecs_get(world, func, EcsScriptMethod);
-        node->node.kind = EcsExprMethod;
     }
 
 try_function:
     if (!is_method) {
-        flecs_script_symbol_t symbol;
-        if (flecs_script_symbol_lookup(script, desc, 0,
-            node->function_name, FlecsScriptLookupEntity, &symbol) ||
-            !symbol.entity)
-        {
+        if (!last_elem && node->left->kind == EcsExprIdentifier) {
+            func = flecs_expr_entity_value(node->left);
+        }
+
+        if (!func) {
+            flecs_script_symbol_lookup(script, desc, 0, node->function_name,
+                FlecsScriptLookupEntity, &symbol);
+            func = symbol.entity;
+        }
+
+        if (!func) {
             if (!flecs_expr_skip_unknown_unresolved_ref(script, desc,
                 (ecs_expr_node_t*)node, node->function_name,
                 FlecsScriptUnresolvedEntity))
@@ -3567,8 +3569,6 @@ try_function:
             goto error;
         }
 
-        func = symbol.entity;
-
         ecs_entity_t kind_component = flecs_script_kind_component(
             world, func);
         if (kind_component) {
@@ -3579,7 +3579,7 @@ try_function:
         const EcsScript *tmpl_script = ecs_get(world, func, EcsScript);
         if (tmpl_script && tmpl_script->template_) {
             return flecs_expr_template_visit_type(
-                script, node, cur, desc);
+                script, node, func, cur, desc);
         }
 
         func_data = ecs_get(world, func, EcsScriptFunction);
@@ -3592,6 +3592,7 @@ try_function:
         goto error;
     }
 
+    node->node.kind = is_method ? EcsExprMethod : EcsExprFunction;
     node->node.type = func_data->return_type;
     ecs_os_zeromem(&node->calldata);
     node->calldata.function = func;
@@ -4528,11 +4529,8 @@ static int flecs_expr_visit_type_ex(
             script, (ecs_expr_variable_t*)node, desc);
         break;
     case EcsExprFunction:
-        r = flecs_expr_function_visit_type(script, node_ptr, cur, desc);
-        break;
     case EcsExprTemplate:
-        r = flecs_expr_template_visit_type(
-            script, (ecs_expr_function_t*)node, cur, desc);
+        r = flecs_expr_function_visit_type(script, node_ptr, cur, desc);
         break;
     case EcsExprMember:
         r = flecs_expr_member_visit_type(

@@ -2777,7 +2777,8 @@
                 "this_written_or_w_dont_fragment_after_table_component",
                 "this_written_any_entity_w_2_targets",
                 "this_written_not_wildcard_rel_other_entity_has_pair",
-                "this_written_wildcard_inherited_entity_owns_other_pair"
+                "this_written_wildcard_inherited_entity_owns_other_pair",
+                "this_up_childof_nearest_ancestor"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -3162,7 +3163,11 @@
                 "optional_this_childof_wildcard_pair_child_field_id",
                 "add_children_while_iterating_parent_wildcard",
                 "add_children_while_iterating_parent_filtered",
-                "childof_pair_and_childof_wildcard_other_parent"
+                "childof_pair_and_childof_wildcard_other_parent",
+                "this_written_up_childof_wildcard",
+                "this_self_up_childof_wildcard",
+                "this_written_childof_wildcard_after_childof_pair",
+                "this_written_childof_wildcard_after_delete_childof_pair"
             ]
         }, {
             "id": "OrderBy",

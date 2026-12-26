@@ -136,7 +136,9 @@ static int flecs_query_set_caching_policy(
 #ifdef FLECS_CACHED_QUERIES
     /* Entire query must be cached */
     if (desc->cache_kind == EcsQueryCacheAll) {
-        if (impl->pub.flags & EcsQueryIsCacheable) {
+        if ((impl->pub.flags & EcsQueryIsCacheable) &&
+            !desc->order_by_callback)
+        {
             impl->pub.cache_kind = EcsQueryCacheAll;
             return 0;
         } else {
@@ -631,7 +633,6 @@ bool flecs_query_count_trivial_cache(
 
     if (!cache || !(q->flags & EcsQueryIsCacheable) ||
         (q->flags & (EcsQueryCacheWithFilter|EcsQueryHasChangeDetection)) ||
-        cache->order_by_callback ||
         !(cache->query->flags & EcsQueryTrivialCache))
     {
         return false;
