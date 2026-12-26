@@ -144,6 +144,7 @@ void flecs_query_get_trav_up_cache(
     const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
     if (!tr) {
         ecs_vec_reset_t(a, &cache->entities, ecs_trav_elem_t);
+        cache->id = 0;
         return;
     }
 

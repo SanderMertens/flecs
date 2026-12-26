@@ -191,10 +191,14 @@ int flecs_expr_value_to_buf(
             size == 4 ? *(const int32_t*)ptr : *(const int64_t*)ptr);
         return 0;
     case EcsExprNumUnsigned:
-        ecs_strbuf_append(buf, "%" PRIu64,
-            size == 1 ? *(const uint8_t*)ptr :
-            size == 2 ? *(const uint16_t*)ptr :
-            size == 4 ? *(const uint32_t*)ptr : *(const uint64_t*)ptr);
+        if (size == 8 && *(const uint64_t*)ptr > INT64_MAX) {
+            ecs_strbuf_append(buf, "%" PRIu64, *(const uint64_t*)ptr);
+        } else {
+            ecs_strbuf_appendint(buf,
+                size == 1 ? *(const uint8_t*)ptr :
+                size == 2 ? *(const uint16_t*)ptr :
+                size == 4 ? *(const uint32_t*)ptr : *(const int64_t*)ptr);
+        }
         return 0;
     case EcsExprNumFloat:
         flecs_strbuf_ftoa(buf, size == 4 ? (double)*(const float*)ptr :

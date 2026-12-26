@@ -1357,6 +1357,16 @@ static int flecs_script_dep_node_impl(
         if (result) {
             return -1;
         }
+
+        n->is_static = n->symbol == -1 && !n->kind && !n->name && !n->name_expr;
+        ecs_script_node_t **stmts = ecs_vec_first(&n->scope->stmts);
+        for (int32_t i = 0; i < ecs_vec_count(&n->scope->stmts); i ++) {
+            n->is_static &= !stmts[i]->skip && (stmts[i]->kind == EcsAstEntity
+                ? ((ecs_script_entity_t*)stmts[i])->is_static
+                : (stmts[i]->kind == EcsAstComponent ||
+                    stmts[i]->kind == EcsAstTag) &&
+                    !((ecs_script_tag_t*)stmts[i])->id.dynamic);
+        }
         break;
     }
     case EcsAstPairScope: {
@@ -1567,17 +1577,16 @@ static int flecs_script_dep_node(
     flecs_script_dep_ctx_t *ctx,
     ecs_script_node_t *node)
 {
-    int32_t scope_first = ctx->slots.scope_count, for_first = ctx->slots.for_count;
+    int32_t scope_first = ctx->slots.scope_count;
     if (flecs_script_dep_node_impl(ctx, node)) {
         return -1;
     }
 
     node->region = 0;
     ecs_script_region_t region = {
-        scope_first, ctx->slots.scope_count - scope_first,
-        for_first, ctx->slots.for_count - for_first
+        scope_first, ctx->slots.scope_count - scope_first
     };
-    if (!region.scope_count && !region.for_count) {
+    if (!region.scope_count) {
         return 0;
     }
 

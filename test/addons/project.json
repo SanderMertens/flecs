@@ -141,7 +141,9 @@
                 "run_pipeline_after_update_invalid_query",
                 "run_pipeline_from_system_w_task_threads",
                 "run_pipeline_after_all_systems_removed",
-                "run_pipeline_after_all_systems_deleted"
+                "run_pipeline_after_all_systems_deleted",
+                "progress_w_stage_count",
+                "progress_w_stage_count_after_threads"
             ]
         }, {
             "id": "SystemMisc",

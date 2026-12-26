@@ -4,7 +4,7 @@
  */
 
 #include "flecs.h"
-#include "meta.h"
+#include "type_support/type_support.h"
 
 #ifdef FLECS_META
 
@@ -14,6 +14,7 @@ typedef struct ecs_rtt_call_data_t {
     const ecs_type_info_t *type_info;
     int32_t offset;
     int32_t count;
+    int32_t run_size;
 } ecs_rtt_call_data_t;
 
 typedef struct ecs_rtt_struct_ctx_t {
@@ -71,6 +72,15 @@ static FLECS_ALWAYS_INLINE int flecs_rtt_struct_action(
             const ecs_type_info_t *mt = m->type_info;
             void *dst = ECS_OFFSET(ptr, ti->size * j + m->offset);
             const void *from = src ? ECS_OFFSET(src, ti->size * j + m->offset) : NULL;
+            if (action < FlecsRttCompare && m->run_size) {
+                if (m->run_size > 0 && action == FlecsRttCtor) {
+                    ecs_os_memset(dst, 0, m->run_size);
+                } else if (action >= FlecsRttCopy && m->run_size > 0) {
+                    ecs_os_memcpy(dst, from, m->run_size);
+                }
+                continue;
+            }
+
             switch (action) {
             case FlecsRttCtor:
                 (mt->hooks.ctor ? mt->hooks.ctor : flecs_default_ctor)(
@@ -191,7 +201,7 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         .cmp = flecs_rtt_struct_cmp,
         .equals = flecs_rtt_struct_equals
     };
-    ecs_rtt_call_data_t *data = NULL;
+    ecs_rtt_call_data_t *data = NULL, *run = NULL;
     for (int32_t i = 0; i < member_count; i ++) {
         const ecs_member_t *member = &members[i];
         const ecs_type_info_t *mt = ecs_get_type_info(world, member->type);
@@ -200,6 +210,13 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         }
 
         int32_t count = member->count ? member->count : 1;
+        bool plain = member->type >= ecs_id(ecs_bool_t) &&
+            member->type <= ecs_id(ecs_id_t) && !mt->hooks.dtor &&
+            !mt->hooks.copy && !mt->hooks.move &&
+            (!mt->hooks.ctor || mt->hooks.ctor == flecs_default_ctor);
+        run = plain && run && member->offset == run->offset + run->run_size
+            ? run : NULL;
+        if (run) run->run_size += count * mt->size;
         if (data && data->type_info == mt && !mt->hooks.dtor &&
             member->offset == data->offset + data->count * mt->size)
         {
@@ -208,7 +225,9 @@ static ecs_rtt_struct_ctx_t* flecs_rtt_struct_members(
         }
 
         data = ecs_vec_append_t(NULL, &result->members, ecs_rtt_call_data_t);
-        *data = (ecs_rtt_call_data_t){ mt, member->offset, count };
+        *data = (ecs_rtt_call_data_t){ mt, member->offset, count,
+            run ? -1 : plain ? count * mt->size : 0 };
+        run = run ? run : plain ? data : NULL;
         if (mt->hooks.dtor) {
             *ecs_vec_append_t(NULL, &result->dtors, ecs_rtt_call_data_t) = *data;
             available.dtor = flecs_rtt_struct_dtor;
@@ -321,6 +340,7 @@ static void flecs_rtt_vector_move(
         *dst_vec = *src_vec;
         src_vec->array = NULL;
         src_vec->count = 0;
+        src_vec->size = 0;
     }
 }
 
@@ -348,81 +368,99 @@ static void flecs_rtt_vector_copy(
     }
 }
 
-/* Generic vector compare hook. */
-static int flecs_rtt_vector_cmp(
+static FLECS_ALWAYS_INLINE int flecs_rtt_vector_compare(
     const void *a_ptr,
     const void *b_ptr,
-    const ecs_type_info_t *type_info)
+    const ecs_type_info_t *type_info,
+    bool equals)
 {
-    if(a_ptr == b_ptr) {
-        return 0;
+    const ecs_type_info_t *ti = type_info->hooks.lifecycle_ctx;
+    const void *a = ecs_vec_first(a_ptr), *b = ecs_vec_first(b_ptr);
+    int32_t i, size = ti->size, count = ecs_vec_count(a_ptr);
+    if (a_ptr == b_ptr || count != ecs_vec_count(b_ptr)) {
+        return count - ecs_vec_count(b_ptr);
     }
 
-    const ecs_vec_t *vec_a = a_ptr;
-    const ecs_vec_t *vec_b = b_ptr;
-
-    ecs_size_t count_a = ecs_vec_count(vec_a);
-    ecs_size_t count_b = ecs_vec_count(vec_b);
-    if (count_a != count_b) {
-        return count_a - count_b;
-    }
-
-    const ecs_type_info_t *element_ti = type_info->hooks.lifecycle_ctx;
-
-    ecs_size_t element_size = element_ti->size;
-    const void *a = ecs_vec_first(vec_a);
-    const void *b = ecs_vec_first(vec_b);
-
-    int i;
-    for (i = 0; i < count_a; i++) {
-        const void *a_element = ECS_ELEM(a, element_size, i);
-        const void *b_element = ECS_ELEM(b, element_size, i);
-        int c = flecs_type_info_cmp(a_element, b_element, element_ti);
-        if(c != 0) {
-            return c;
+    for (i = 0; i < count; i ++) {
+        const void *x = ECS_ELEM(a, size, i), *y = ECS_ELEM(b, size, i);
+        int result = equals ? !flecs_type_info_equals(x, y, ti)
+            : flecs_type_info_cmp(x, y, ti);
+        if (result) {
+            return result;
         }
     }
 
     return 0;
 }
 
-/* Generic vector equals hook. */
-static bool flecs_rtt_vector_equals(
-    const void *a_ptr,
-    const void *b_ptr,
-    const ecs_type_info_t *type_info)
+/* Generic vector compare hook. */
+static int flecs_rtt_vector_cmp(
+    const void *a,
+    const void *b,
+    const ecs_type_info_t *ti)
 {
-    if(a_ptr == b_ptr) {
-        return true;
-    }
+    return flecs_rtt_vector_compare(a, b, ti, false);
+}
 
-    const ecs_vec_t *vec_a = a_ptr;
-    const ecs_vec_t *vec_b = b_ptr;
+/* Generic vector equals hook. */
+static FLECS_NOINLINE bool flecs_rtt_vector_equals(
+    const void *a,
+    const void *b,
+    const ecs_type_info_t *ti)
+{
+    return !flecs_rtt_vector_compare(a, b, ti, true);
+}
 
-    ecs_size_t count_a = ecs_vec_count(vec_a);
-    ecs_size_t count_b = ecs_vec_count(vec_b);
-    if (count_a != count_b) {
-        return false;
-    }
+#define FLECS_PRIMITIVE_EQUALS(T, SIZE) \
+static bool flecs_equals_##SIZE( \
+    const void *a_ptr, \
+    const void *b_ptr, \
+    const ecs_type_info_t *ti) \
+{ \
+    (void)ti; \
+    return *(const T*)a_ptr == *(const T*)b_ptr; \
+} \
+static bool flecs_vector_equals_##SIZE( \
+    const void *a_ptr, \
+    const void *b_ptr, \
+    const ecs_type_info_t *type_info) \
+{ \
+    int32_t i, count = ecs_vec_count(a_ptr); \
+    if (!count || count != ecs_vec_count(b_ptr)) { \
+        return count == ecs_vec_count(b_ptr); \
+    } \
+    ecs_type_info_t *ti = type_info->hooks.lifecycle_ctx; \
+    if (a_ptr == b_ptr || ti->hooks.equals != flecs_equals_##SIZE) { \
+        return flecs_rtt_vector_equals(a_ptr, b_ptr, type_info); \
+    } \
+    const T *a = ecs_vec_first(a_ptr), *b = ecs_vec_first(b_ptr); \
+    ti->hooks.flags |= ECS_TYPE_HOOK_IN_USE; \
+    for (i = 0; i < count && i < 8; i ++) { \
+        if (a[i] != b[i]) return false; \
+    } \
+    return i == count || !ecs_os_memcmp(&a[i], &b[i], (count - i) * SIZE); \
+}
 
-    const ecs_type_info_t *element_ti = type_info->hooks.lifecycle_ctx;
+FLECS_PRIMITIVE_EQUALS(uint8_t, 1)
+FLECS_PRIMITIVE_EQUALS(uint16_t, 2)
+FLECS_PRIMITIVE_EQUALS(uint32_t, 4)
+FLECS_PRIMITIVE_EQUALS(uint64_t, 8)
 
-    ecs_size_t element_size = element_ti->size;
-    const void *a = ecs_vec_first(vec_a);
-    const void *b = ecs_vec_first(vec_b);
+#undef FLECS_PRIMITIVE_EQUALS
 
-    int i;
-    for (i = 0; i < count_a; i++) {
-        const void *a_element = ECS_ELEM(a, element_size, i);
-        const void *b_element = ECS_ELEM(b, element_size, i);
-        bool eq = flecs_type_info_equals(
-            a_element, b_element, element_ti);
-        if(!eq) {
-            return false;
-        }
-    }
+const ecs_equals_t flecs_primitive_equals[9][2] = {
+    [1] = { flecs_equals_1, flecs_vector_equals_1 },
+    [2] = { flecs_equals_2, flecs_vector_equals_2 },
+    [4] = { flecs_equals_4, flecs_vector_equals_4 },
+    [8] = { flecs_equals_8, flecs_vector_equals_8 }
+};
 
-    return true;
+static ecs_equals_t flecs_vector_equals_hook(
+    const ecs_type_info_t *ti)
+{
+    const ecs_equals_t *eq = flecs_primitive_equals[
+        ti->size <= 8 ? ti->size : 0];
+    return eq[0] && eq[0] == ti->hooks.equals ? eq[1] : flecs_rtt_vector_equals;
 }
 
 static void flecs_rtt_map_dtor(
@@ -546,39 +584,18 @@ static bool flecs_rtt_map_equals(
         return true;
     }
 
-    const ecs_map_t *map_a = a_ptr;
-    const ecs_map_t *map_b = b_ptr;
-
-    int32_t count_a = ecs_map_count(map_a);
-    int32_t count_b = ecs_map_count(map_b);
-    if (count_a != count_b) {
-        return false;
+    const ecs_type_info_t *ti = type_info->hooks.lifecycle_ctx;
+    const ecs_map_t *a = a_ptr, *b = b_ptr;
+    bool result = ecs_map_count(a) == ecs_map_count(b);
+    ecs_map_iter_t it = ecs_map_iter(a);
+    while (result && ecs_map_next(&it)) {
+        ecs_map_val_t *val = ecs_map_get(b, ecs_map_key(&it));
+        result = val && flecs_type_info_equals(
+            flecs_meta_map_elem_ptr(ti->size, &it.res[1]),
+            flecs_meta_map_elem_ptr(ti->size, val), ti);
     }
 
-    if (!count_a) {
-        return true;
-    }
-
-    const ecs_type_info_t *value_ti = type_info->hooks.lifecycle_ctx;
-
-    ecs_map_iter_t it = ecs_map_iter(map_a);
-    while (ecs_map_next(&it)) {
-        ecs_map_val_t *val_a = &it.res[1];
-        ecs_map_val_t *val_b = ecs_map_get(map_b, ecs_map_key(&it));
-        if (!val_b) {
-            return false;
-        }
-
-        bool eq = flecs_type_info_equals(
-            flecs_meta_map_elem_ptr(value_ti->size, val_a),
-            flecs_meta_map_elem_ptr(value_ti->size, val_b),
-            value_ti);
-        if (!eq) {
-            return false;
-        }
-    }
-
-    return true;
+    return result;
 }
 
 static void flecs_rtt_collection_hooks(
@@ -609,7 +626,7 @@ static void flecs_rtt_collection_hooks(
     hooks->cmp = !flecs_hooks_illegal(ti, ECS_TYPE_HOOK_CMP_ILLEGAL)
         ? (map ? flecs_rtt_map_cmp : flecs_rtt_vector_cmp) : NULL;
     hooks->equals = !flecs_hooks_illegal(ti, ECS_TYPE_HOOK_EQUALS_ILLEGAL)
-        ? (map ? flecs_rtt_map_equals : flecs_rtt_vector_equals) : NULL;
+        ? (map ? flecs_rtt_map_equals : flecs_vector_equals_hook(ti)) : NULL;
     hooks->flags = flecs_hooks_illegal(ti,
         ECS_TYPE_HOOK_CMP_ILLEGAL | ECS_TYPE_HOOK_EQUALS_ILLEGAL);
 }
@@ -619,29 +636,16 @@ static int flecs_rtt_ensure_hook(
     ecs_entity_t type,
     bool equals);
 
-static bool flecs_rtt_has_hook(
-    const ecs_type_info_t *ti,
-    bool equals)
-{
-    return !flecs_hooks_illegal(ti, equals
-        ? ECS_TYPE_HOOK_EQUALS_ILLEGAL : ECS_TYPE_HOOK_CMP_ILLEGAL);
-}
-
 static void flecs_rtt_set_hook(
     ecs_type_hooks_t *hooks,
     bool equals,
     ecs_cmp_t cmp,
     ecs_equals_t eq)
 {
-    if (equals) {
-        hooks->equals = eq;
-        hooks->flags &= ECS_TYPE_HOOKS_ILLEGAL;
-        hooks->flags &= ~ECS_TYPE_HOOK_EQUALS_ILLEGAL;
-    } else {
-        hooks->cmp = cmp;
-        hooks->flags &= ECS_TYPE_HOOKS_ILLEGAL;
-        hooks->flags &= ~ECS_TYPE_HOOK_CMP_ILLEGAL;
-    }
+    hooks->equals = equals ? eq : hooks->equals;
+    hooks->cmp = equals ? hooks->cmp : cmp;
+    hooks->flags &= ECS_TYPE_HOOKS_ILLEGAL & ~(equals
+        ? ECS_TYPE_HOOK_EQUALS_ILLEGAL : ECS_TYPE_HOOK_CMP_ILLEGAL);
 }
 
 static int flecs_rtt_gen_struct_hook(
@@ -746,7 +750,9 @@ static int flecs_rtt_ensure_hook(
         return -1;
     }
 
-    if (flecs_rtt_has_hook(ti, equals)) {
+    if (!flecs_hooks_illegal(ti, equals
+        ? ECS_TYPE_HOOK_EQUALS_ILLEGAL : ECS_TYPE_HOOK_CMP_ILLEGAL))
+    {
         return 0;
     }
 

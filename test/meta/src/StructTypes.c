@@ -1877,3 +1877,24 @@ void StructTypes_remove_member_updates_layout(void) {
 
     ecs_fini(world);
 }
+
+void StructTypes_change_struct_used_in_struct(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t s = ecs_struct(world, { .members = {{"t", t}} });
+    test_assert(t != 0);
+    test_assert(s != 0);
+
+    ecs_struct_add_member(world, t, &(ecs_member_t){
+        .name = "y", .type = ecs_id(ecs_i32_t)
+    });
+
+    const ecs_member_t *member = ecs_struct_get_member(world, s, "t");
+    test_assert(member != NULL);
+    test_int(member->size, ecs_get_type_info(world, t)->size);
+
+    ecs_fini(world);
+}

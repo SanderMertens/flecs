@@ -963,7 +963,8 @@
                 "inline_array_member_w_opaque_arrays",
                 "error_member_out_of_range_int",
                 "error_const_out_of_range_int",
-                "assign_member_after_delete_type"
+                "assign_member_after_delete_type",
+                "child_of_entity_deleted_by_observer"
             ]
         }, {
             "id": "Collection",
@@ -1454,7 +1455,8 @@
                 "query_loop_type_deleted_while_suspended",
                 "error_await_var_in_query_loop",
                 "error_await_in_nested_loop_in_query_loop",
-                "update_script_w_queued_event_of_deleted_type"
+                "update_script_w_queued_event_of_deleted_type",
+                "assign_mut_of_template_redefined_w_other_mut_order"
             ]
         }, {
             "id": "Input",
@@ -2033,7 +2035,16 @@
                 "error_prop_default_value_out_of_range_int",
                 "error_prop_value_out_of_range_int",
                 "delete_type_of_prop",
-                "change_prop_after_delete_type"
+                "change_prop_after_delete_type",
+                "redefine_w_other_mut_order_and_type",
+                "redefine_w_other_prop_order_and_smaller_type",
+                "redefine_w_other_prop_order",
+                "redefine_w_other_prop_order_set_props",
+                "redefine_w_other_prop_order_w_string",
+                "derive_from_template_redefined_w_other_prop_order",
+                "add_prop_to_template_used_by_other_template",
+                "change_type_of_prop_w_struct_add_member",
+                "struct_redefined_after_initializer"
             ]
         }, {
             "id": "Mut",

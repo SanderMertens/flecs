@@ -5592,8 +5592,6 @@ void Input_click_count_in_script(void) {
 }
 
 void Input_delete_module_w_pending_listener(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptInput);
 
@@ -5632,8 +5630,6 @@ void Input_delete_module_w_pending_listener(void) {
 }
 
 void Input_delete_state_w_pending_listener(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
     ECS_IMPORT(world, FlecsScriptInput);
 

@@ -4477,8 +4477,6 @@ void ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target
 }
 
 void ChangeDetection_write_to_sparse_component_of_fixed_source(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

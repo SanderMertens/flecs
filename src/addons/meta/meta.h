@@ -171,13 +171,12 @@ int32_t flecs_struct_inherited_count(
     ecs_entity_t struct_type,
     const EcsStruct *s);
 
-bool flecs_struct_begin_members(
+void flecs_struct_begin_members(
     ecs_world_t *world,
     ecs_entity_t struct_type);
 
 void flecs_struct_end_members(
-    ecs_world_t *world,
-    ecs_entity_t struct_type);
+    ecs_world_t *world);
 
 bool flecs_struct_has_derived(
     ecs_world_t *world,

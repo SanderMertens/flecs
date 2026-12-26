@@ -11435,3 +11435,49 @@ void AsyncBlock_update_script_w_queued_event_of_deleted_type(void) {
 
     ecs_fini(world);
 }
+
+void AsyncBlock_assign_mut_of_template_redefined_w_other_mut_order(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr_1 =
+    HEAD "template Foo {"
+    LINE "  mut a: i32 = 1"
+    LINE "  mut b: i32 = 2"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s1", expr_1, &ir_desc, NULL) == 0);
+
+    const char *expr_2 =
+    HEAD "template Foo {"
+    LINE "  mut b: i32 = 2"
+    LINE "  mut a: i32 = 1"
+    LINE "  child { Position: {a, b} }"
+    LINE "  async { b = 9 }"
+    LINE "}"
+    LINE "Foo inst";
+
+    test_assert(ecs_script_run_w_desc(
+        world, "s2", expr_2, &ir_desc, NULL) == 0);
+
+    ecs_script_tasks_progress(world);
+
+    ecs_entity_t child = ecs_lookup(world, "inst.child");
+    test_assert(child != 0);
+    const Position *p = ecs_get(world, child, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 1);
+    test_int(p->y, 9);
+
+    ecs_fini(world);
+}

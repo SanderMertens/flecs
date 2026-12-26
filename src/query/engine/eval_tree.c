@@ -433,6 +433,7 @@ bool flecs_query_tree_with(
 
     /* Non-fragmenting childof */
     const EcsParent *parents = flecs_query_tree_get_parents(range);
+    flecs_query_it_set_tr(it, op->field_index, NULL);
 
     /* Evaluating a single entity */
     if (range.count == 1) {
@@ -874,7 +875,7 @@ static bool flecs_query_tree_up_rows(
             return true;
         }
 
-        flecs_query_up_parent_begin(op, ctx, up_ctx, op_ctx->range);
+        flecs_query_up_parent_begin(up_ctx, op_ctx->range);
     } else {
         if (!op_ctx->cur) {
             return false;

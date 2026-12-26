@@ -10092,8 +10092,6 @@ void Observer_row_flag_term_2(void) {
 }
 
 void Observer_not_term_w_cached_query(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17918,6 +17916,106 @@ void Observer_on_table_create_add_to_entity_that_creates_table(void) {
     ecs_add(world, e, Foo);
     test_assert(ecs_has(world, e, Foo));
     test_assert(ecs_has(world, e, Bar));
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t p1 = ecs_new(world);
+    ecs_entity_t p2 = ecs_new(world);
+    ecs_entity_t c1 = ecs_new_w_parent(world, p1, NULL);
+    ecs_entity_t c2 = ecs_new_w_parent(world, p2, NULL);
+    ecs_entity_t c3 = ecs_new_w_parent(world, p1, NULL);
+    ecs_set(world, c1, Position, {10, 20});
+    ecs_set(world, c2, Position, {20, 30});
+    ecs_set(world, c3, Position, {30, 40});
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }, { ecs_childof(p1) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_remove_all(world, ecs_id(Position));
+
+    test_int(2, ctx.count);
+    test_uint(c1, ctx.e[0]);
+    test_uint(c3, ctx.e[1]);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_replaced_exclusive_pair_after_replacing(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsExclusive);
+
+    ecs_entity_t tgt_1 = ecs_new(world);
+    ecs_entity_t tgt_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, Rel, tgt_1);
+    ecs_add_pair(world, e, Rel, tgt_2);
+    ecs_add_pair(world, e, Rel, tgt_1);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(Rel, EcsWildcard) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, e, Rel, tgt_2);
+    test_assert(ecs_has_pair(world, e, Rel, tgt_2));
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.event, EcsOnRemove);
+    test_uint(ctx.event_id, ecs_pair(Rel, tgt_1));
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_replaced_childof_after_replacing(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ecs_entity_t tgt_1 = ecs_new(world);
+    ecs_entity_t tgt_2 = ecs_new(world);
+
+    ecs_entity_t e = ecs_new(world);
+    ecs_add_pair(world, e, EcsChildOf, tgt_1);
+    ecs_add_pair(world, e, EcsChildOf, tgt_2);
+    ecs_add_pair(world, e, EcsChildOf, tgt_1);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(EcsChildOf, EcsWildcard) }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_add_pair(world, e, EcsChildOf, tgt_2);
+    test_assert(ecs_has_pair(world, e, EcsChildOf, tgt_2));
+    test_int(ctx.invoked, 1);
+    test_int(ctx.count, 1);
+    test_uint(ctx.e[0], e);
+    test_uint(ctx.event, EcsOnRemove);
+    test_uint(ctx.event_id, ecs_pair(EcsChildOf, tgt_1));
 
     ecs_fini(world);
 }

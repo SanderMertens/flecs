@@ -370,7 +370,7 @@ int flecs_script_value_init(
     ecs_script_eval_visitor_t *v,
     const ecs_type_info_t *ti,
     const void *existing,
-    bool zero,
+    int32_t set_prop_count,
     bool from_ref,
     void *ptr);
 

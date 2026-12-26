@@ -11681,7 +11681,7 @@ bool ecs_page_next(
             if (it->count) {
                 goto yield;
             } else {
-                goto depleted;
+                continue;
             }
         }
 
@@ -11689,7 +11689,7 @@ bool ecs_page_next(
 
         if (offset) {
             iter->offset = 0;
-            it->offset = offset;
+            it->offset += offset;
             count = it->count -= offset;
             if (it->table) {
                 it->entities =
@@ -14817,6 +14817,7 @@ static int flecs_multi_observer_init(
     if (has_not) {
         ecs_query_desc_t not_desc = desc->query;
         not_desc.expr = NULL;
+        not_desc.cache_kind = EcsQueryCacheNone;
 
         ecs_os_memcpy_n(not_desc.terms, o->query->terms, 
             ecs_term_t, term_count); /* cast suppresses warning */
@@ -24572,7 +24573,7 @@ static int flecs_query_set_caching_policy(
     /* If caching policy is default, try to pick a policy that does the right
      * thing in most cases. */
     if (kind == EcsQueryCacheDefault) {
-        if (desc->entity || require_caching) {
+        if ((desc->entity && term_count) || require_caching) {
             /* If the query is created with an entity handle (typically 
              * indicating that the query is named or belongs to a system) the
              * chance is very high that the query will be reused, so enable

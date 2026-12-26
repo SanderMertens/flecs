@@ -5756,3 +5756,49 @@ void Transitive_isa_wildcard_2_bases_match_empty_tables(void) {
 
     ecs_fini(world);
 }
+
+void Transitive_this_src_written_tgt_wildcard_after_entity_wo_rel(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, Tgt);
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, TagA);
+    ECS_TAG(world, TagB);
+    ECS_TAG(world, TagC);
+
+    ecs_add_id(world, Rel, EcsTransitive);
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    ecs_add(world, e1, TagA);
+    ecs_add_pair(world, e1, Rel, Tgt);
+
+    ecs_entity_t e2 = ecs_new_w(world, Foo);
+    ecs_add(world, e2, TagB);
+
+    ecs_entity_t e3 = ecs_new_w(world, Foo);
+    ecs_add(world, e3, TagC);
+    ecs_add_pair(world, e3, Rel, Tgt);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, (Rel, *)"
+    });
+    test_assert(q != NULL);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e3, it.entities[0]);
+    test_uint(ecs_pair(Rel, Tgt), ecs_field_id(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

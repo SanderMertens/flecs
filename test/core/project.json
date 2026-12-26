@@ -1249,7 +1249,8 @@
                 "prefab_get_target_after_delete_prefab_child_before_instantiate",
                 "delete_tree_w_on_delete_target_pairs_to_child",
                 "delete_with_pair_to_child_of_matched_entity",
-                "delete_after_new_w_parent_in_on_remove"
+                "delete_after_new_w_parent_in_on_remove",
+                "bulk_init_w_parent_value"
             ]
         }, {
             "id": "Hierarchies",
@@ -2966,7 +2967,10 @@
                 "get_this_var_1_term",
                 "get_this_var_2_terms",
                 "childof_0_src_table_only",
-                "on_table_create_add_to_entity_that_creates_table"
+                "on_table_create_add_to_entity_that_creates_table",
+                "on_remove_2_terms_childof_remove_all_from_multiple_children",
+                "on_remove_replaced_exclusive_pair_after_replacing",
+                "on_remove_replaced_childof_after_replacing"
             ]
         }, {
             "id": "ObserverOnSet",
@@ -3365,7 +3369,8 @@
                 "delete_instance_in_on_add_observer_for_child",
                 "add_inheritable_component_w_base_w_derived_tag",
                 "auto_override_dont_fragment_prefab_variant",
-                "add_isa_w_existing_dont_fragment_component"
+                "add_isa_w_existing_dont_fragment_component",
+                "change_base_of_variant_in_on_add_observer_for_child"
             ]
         }, {
             "id": "World",

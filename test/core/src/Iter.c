@@ -3290,8 +3290,6 @@ void Iter_page_iter_w_offset_no_this(void) {
 }
 
 void Iter_page_iter_0_0_w_empty_table(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -3326,8 +3324,6 @@ void Iter_page_iter_0_0_w_empty_table(void) {
 }
 
 void Iter_page_iter_w_offset_in_result_w_table_offset(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

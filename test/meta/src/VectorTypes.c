@@ -213,8 +213,6 @@ void VectorTypes_remove_component_of_element_type(void) {
 }
 
 void VectorTypes_append_to_moved_vector(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
@@ -236,6 +234,41 @@ void VectorTypes_append_to_moved_vector(void) {
 
     ecs_ptr_free(world, t, src);
     ecs_ptr_free(world, t, dst);
+
+    ecs_fini(world);
+}
+
+void VectorTypes_change_struct_used_in_vector(void) {
+    test_quarantine("25 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, { .members = {{"x", ecs_id(ecs_i32_t)}} });
+    ecs_entity_t v = ecs_vector(world, { .type = t });
+    test_assert(t != 0);
+    test_assert(v != 0);
+
+    ecs_struct_add_member(world, t, &(ecs_member_t){
+        .name = "x", .type = ecs_id(ecs_i64_t)
+    });
+
+    ecs_vec_t *value = ecs_ptr_new(world, v);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, v, value);
+    test_int(ecs_meta_push(&cur), 0);
+    test_int(ecs_meta_push(&cur), 0);
+    test_int(ecs_meta_set_int(&cur, 10), 0);
+    test_int(ecs_meta_pop(&cur), 0);
+    test_int(ecs_meta_next(&cur), 0);
+    test_int(ecs_meta_push(&cur), 0);
+    test_int(ecs_meta_set_int(&cur, 20), 0);
+    test_int(ecs_meta_pop(&cur), 0);
+    test_int(ecs_meta_pop(&cur), 0);
+
+    char *str = ecs_ptr_to_expr(world, v, value);
+    test_str(str, "[{x: 10}, {x: 20}]");
+    ecs_os_free(str);
+
+    ecs_ptr_free(world, v, value);
 
     ecs_fini(world);
 }

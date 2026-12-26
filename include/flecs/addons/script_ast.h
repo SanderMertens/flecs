@@ -130,9 +130,9 @@ typedef struct ecs_script_component_t {
     const char *value_pos;
     const char *value_end;
     int32_t component_slot;
+    int32_t set_prop_count;
     bool is_collection;
     bool is_partial;
-    bool sets_all_props;
 } ecs_script_component_t;
 
 struct ecs_script_entity_t {
@@ -144,6 +144,7 @@ struct ecs_script_entity_t {
     bool non_fragmenting_parent;
     bool tree_annot;
     bool is_for_row;
+    bool is_static;
     int32_t type_index;
     int32_t base_count;
     ecs_script_scope_t *scope;

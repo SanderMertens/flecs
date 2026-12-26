@@ -140,7 +140,7 @@ int32_t flecs_script_state_next(
         ecs_script_for_slot_t *for_slots = ecs_vec_first(&state->for_slots);
         int32_t i, for_count = ecs_vec_count(&state->for_slots);
         for (i = 0; i < for_count; i ++) {
-            for_slots[i].skipped_visit = 0;
+            for_slots[i].visit = 0;
         }
 
         state->visit = 0;
@@ -158,22 +158,11 @@ void flecs_script_state_mark(
     const ecs_script_region_t *region,
     int32_t visit)
 {
-    int32_t scope_count = ecs_vec_count(&state->scope_slots);
     int32_t *scopes = ecs_vec_first(&state->scope_slots);
-    for (int32_t i = 0; i < region->scope_count; i ++) {
-        int32_t slot = region->scope_first + i;
-        if (slot >= 0 && slot < scope_count) {
-            scopes[slot] = visit;
-        }
-    }
-
-    int32_t for_count = ecs_vec_count(&state->for_slots);
-    for (int32_t i = 0; i < region->for_count; i ++) {
-        int32_t slot = region->for_first + i;
-        if (slot >= 0 && slot < for_count) {
-            ecs_vec_get_t(&state->for_slots, ecs_script_for_slot_t,
-                slot)->skipped_visit = visit;
-        }
+    int32_t end = ECS_MIN(region->scope_first + region->scope_count,
+        ecs_vec_count(&state->scope_slots));
+    for (int32_t i = region->scope_first; i < end; i ++) {
+        scopes[i] = visit;
     }
 }
 
@@ -192,7 +181,7 @@ void flecs_script_for_slot_purge(
     ecs_script_for_slot_t *slot,
     int32_t visit)
 {
-    if (slot->skipped_visit == visit) {
+    if (visit != -1 && slot->visit != visit) {
         return;
     }
 
@@ -243,13 +232,14 @@ uint64_t flecs_script_for_key(
 uint64_t flecs_script_for_slot_key(
     const ecs_script_for_slot_t *slot,
     const ecs_script_for_slot_t *row,
+    ecs_entity_t parent,
     uint64_t key)
 {
     for (; row && slot != row; slot = slot->outer) {
         key = flecs_script_for_key(slot->iter, key);
     }
 
-    return row ? key : flecs_script_for_key(slot->key, key);
+    return flecs_script_for_key(row ? parent : slot->key, key);
 }
 
 ecs_entity_t flecs_script_for_slot_find(

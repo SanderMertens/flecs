@@ -1479,7 +1479,8 @@
                 "unknown_src_tgt_wildcard_first_or",
                 "isa_wildcard_2_bases",
                 "this_src_written_tgt_wildcard_2_entities_shared_first_tgt",
-                "isa_wildcard_2_bases_match_empty_tables"
+                "isa_wildcard_2_bases_match_empty_tables",
+                "this_src_written_tgt_wildcard_after_entity_wo_rel"
             ]
         }, {
             "id": "ComponentInheritance",
@@ -2142,7 +2143,8 @@
                 "cache_query_init_error_fini",
                 "cache_wildcard_up_then_wildcard_pair",
                 "cache_or_chain_id_flag_vars",
-                "auto_override_term_match_new_table"
+                "auto_override_term_match_new_table",
+                "up_w_child_order_different_from_table"
             ]
         }, {
             "id": "ChangeDetection",
@@ -3121,6 +3123,8 @@
                 "up_query_cache_stale_table_after_shrink",
                 "not_up_cached_rematch_after_remove_from_parent",
                 "not_up_uncached_mixed_parents",
+                "this_up_not_can_toggle_parents_in_same_table",
+                "this_up_not_dont_fragment_parents_in_same_table",
                 "this_src_childof_var_doesnt_match_root",
                 "var_src_childof_var_direct_parent",
                 "var_src_childof_var_filter_parent_multi_child",
@@ -3167,7 +3171,9 @@
                 "this_written_up_childof_wildcard",
                 "this_self_up_childof_wildcard",
                 "this_written_childof_wildcard_after_childof_pair",
-                "this_written_childof_wildcard_after_delete_childof_pair"
+                "this_written_childof_wildcard_after_delete_childof_pair",
+                "this_childof_wildcard_3_parents_2nd_w_disabled_child",
+                "this_up_optional_first_parent_wo_component"
             ]
         }, {
             "id": "OrderBy",
@@ -3184,6 +3190,7 @@
                 "sort_after_query",
                 "sort_by_component_same_value_1",
                 "sort_by_component_same_value_2",
+                "sort_by_component_same_value_after_set",
                 "sort_by_component_move_pivot",
                 "sort_1000_entities",
                 "sort_1000_entities_w_duplicates",

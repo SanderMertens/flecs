@@ -79,10 +79,10 @@ void OrderBy_sort_by_component_same_value_1(void) {
     
 
     test_assert(it.entities[0] == e5);
-    test_assert(it.entities[1] == e4);
-    test_assert(it.entities[2] == e3);
-    test_assert(it.entities[3] == e2);
-    test_assert(it.entities[4] == e1);
+    test_assert(it.entities[1] == e3);
+    test_assert(it.entities[2] == e4);
+    test_assert(it.entities[3] == e1);
+    test_assert(it.entities[4] == e2);
 
     test_assert(!ecs_query_next(&it));
 
@@ -114,9 +114,9 @@ void OrderBy_sort_by_component_same_value_2(void) {
     test_assert(ecs_query_next(&it));
 
     test_int(it.count, 6);
-    test_assert(it.entities[0] == e4);
-    test_assert(it.entities[1] == e6);
-    test_assert(it.entities[2] == e2);
+    test_assert(it.entities[0] == e2);
+    test_assert(it.entities[1] == e4);
+    test_assert(it.entities[2] == e6);
     test_assert(it.entities[3] == e1);
     test_assert(it.entities[4] == e3);
     test_assert(it.entities[5] == e5);
@@ -837,6 +837,66 @@ void OrderBy_sort_after_query(void) {
 
     ecs_query_fini(q);
     ecs_query_fini(flip_q);
+
+    ecs_fini(world);
+}
+
+void OrderBy_sort_by_component_same_value_after_set(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Position, {1, 0}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Position, {1, 0}));
+    ecs_entity_t e3 = ecs_insert(world, ecs_value(Position, {1, 0}));
+    ecs_entity_t e4 = ecs_insert(world, ecs_value(Position, {2, 0}));
+    ecs_entity_t e5 = ecs_insert(world, ecs_value(Position, {2, 0}));
+    ecs_entity_t e6 = ecs_insert(world, ecs_value(Position, {3, 0}));
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Position",
+        .order_by = ecs_id(Position),
+        .order_by_callback = compare_position
+    });
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_assert(ecs_query_next(&it));
+    test_int(it.count, 6);
+    test_assert(it.entities[0] == e1);
+    test_assert(it.entities[1] == e2);
+    test_assert(it.entities[2] == e3);
+    test_assert(it.entities[3] == e4);
+    test_assert(it.entities[4] == e5);
+    test_assert(it.entities[5] == e6);
+    test_assert(!ecs_query_next(&it));
+
+    ecs_set(world, e6, Position, {0, 0});
+
+    it = ecs_query_iter(world, q);
+    test_assert(ecs_query_next(&it));
+    test_int(it.count, 6);
+    test_assert(it.entities[0] == e6);
+    test_assert(it.entities[1] == e1);
+    test_assert(it.entities[2] == e2);
+    test_assert(it.entities[3] == e3);
+    test_assert(it.entities[4] == e4);
+    test_assert(it.entities[5] == e5);
+    test_assert(!ecs_query_next(&it));
+
+    ecs_set(world, e6, Position, {3, 0});
+
+    it = ecs_query_iter(world, q);
+    test_assert(ecs_query_next(&it));
+    test_int(it.count, 6);
+    test_assert(it.entities[0] == e1);
+    test_assert(it.entities[1] == e2);
+    test_assert(it.entities[2] == e3);
+    test_assert(it.entities[3] == e4);
+    test_assert(it.entities[4] == e5);
+    test_assert(it.entities[5] == e6);
+    test_assert(!ecs_query_next(&it));
+
+    ecs_query_fini(q);
 
     ecs_fini(world);
 }
@@ -2544,8 +2604,6 @@ void OrderBy_order_by_up_non_fragmenting_parent(void) {
 }
 
 void OrderBy_order_by_up_parent_override(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

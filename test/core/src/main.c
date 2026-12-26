@@ -1216,6 +1216,7 @@ void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_in
 void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void);
 void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void);
 void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void);
+void NonFragmentingChildOf_bulk_init_w_parent_value(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -2900,6 +2901,9 @@ void Observer_get_this_var_1_term(void);
 void Observer_get_this_var_2_terms(void);
 void Observer_childof_0_src_table_only(void);
 void Observer_on_table_create_add_to_entity_that_creates_table(void);
+void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void);
+void Observer_on_remove_replaced_exclusive_pair_after_replacing(void);
+void Observer_on_remove_replaced_childof_after_replacing(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -3287,6 +3291,7 @@ void Prefab_delete_instance_in_on_add_observer_for_child(void);
 void Prefab_add_inheritable_component_w_base_w_derived_tag(void);
 void Prefab_auto_override_dont_fragment_prefab_variant(void);
 void Prefab_add_isa_w_existing_dont_fragment_component(void);
+void Prefab_change_base_of_variant_in_on_add_observer_for_child(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -8876,6 +8881,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "delete_after_new_w_parent_in_on_remove",
         NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove
+    },
+    {
+        "bulk_init_w_parent_value",
+        NonFragmentingChildOf_bulk_init_w_parent_value
     }
 };
 
@@ -15508,6 +15517,18 @@ bake_test_case Observer_testcases[] = {
     {
         "on_table_create_add_to_entity_that_creates_table",
         Observer_on_table_create_add_to_entity_that_creates_table
+    },
+    {
+        "on_remove_2_terms_childof_remove_all_from_multiple_children",
+        Observer_on_remove_2_terms_childof_remove_all_from_multiple_children
+    },
+    {
+        "on_remove_replaced_exclusive_pair_after_replacing",
+        Observer_on_remove_replaced_exclusive_pair_after_replacing
+    },
+    {
+        "on_remove_replaced_childof_after_replacing",
+        Observer_on_remove_replaced_childof_after_replacing
     }
 };
 
@@ -17018,6 +17039,10 @@ bake_test_case Prefab_testcases[] = {
     {
         "add_isa_w_existing_dont_fragment_component",
         Prefab_add_isa_w_existing_dont_fragment_component
+    },
+    {
+        "change_base_of_variant_in_on_add_observer_for_child",
+        Prefab_change_base_of_variant_in_on_add_observer_for_child
     }
 };
 
@@ -20372,7 +20397,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        359,
+        360,
         NonFragmentingChildOf_testcases
     },
     {
@@ -20484,7 +20509,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        473,
+        476,
         Observer_testcases
     },
     {
@@ -20526,7 +20551,7 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        240,
+        241,
         Prefab_testcases
     },
     {

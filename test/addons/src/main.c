@@ -136,6 +136,8 @@ void Pipeline_run_pipeline_after_update_invalid_query(void);
 void Pipeline_run_pipeline_from_system_w_task_threads(void);
 void Pipeline_run_pipeline_after_all_systems_removed(void);
 void Pipeline_run_pipeline_after_all_systems_deleted(void);
+void Pipeline_progress_w_stage_count(void);
+void Pipeline_progress_w_stage_count_after_threads(void);
 
 // Testsuite 'SystemMisc'
 void SystemMisc_invalid_not_without_id(void);
@@ -1378,6 +1380,14 @@ bake_test_case Pipeline_testcases[] = {
     {
         "run_pipeline_after_all_systems_deleted",
         Pipeline_run_pipeline_after_all_systems_deleted
+    },
+    {
+        "progress_w_stage_count",
+        Pipeline_progress_w_stage_count
+    },
+    {
+        "progress_w_stage_count_after_threads",
+        Pipeline_progress_w_stage_count_after_threads
     }
 };
 
@@ -4202,7 +4212,7 @@ static bake_test_suite suites[] = {
         "Pipeline",
         NULL,
         NULL,
-        105,
+        107,
         Pipeline_testcases
     },
     {

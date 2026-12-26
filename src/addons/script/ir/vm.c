@@ -457,9 +457,7 @@ static inline void flecs_ir_stmt_skip(
 {
     flecs_ir_prof(EcsIrProfileStmtSkipped);
     if (op->c != -1) {
-        const ecs_script_region_t *region = ecs_vec_get_t(
-            &vm->v.base.script->regions, ecs_script_region_t, op->c);
-        if (vm->dirty || region->for_count) {
+        if (vm->dirty) {
             flecs_ir_mark(vm, op->c);
         } else {
             ecs_vec_append_t(NULL, &vm->pending_marks, int32_t)[0] = op->c;
@@ -719,7 +717,7 @@ static int flecs_ir_component_alloc(
     return flecs_script_value_init(v, ti, node->is_partial
             ? ecs_get_id(v->world,
                 flecs_script_get_src(v->world, v->entity->eval, id), id) : NULL,
-        node->sets_all_props, node->id.interface != 0,
+        node->set_prop_count, node->id.interface != 0,
         flecs_ir_reg_alloc(vm, flecs_ir_reg(vm, op->b), ti, false));
 }
 
@@ -861,7 +859,7 @@ static int flecs_ir_with_component_begin(
 
     value->ptr = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
     if (flecs_script_value_init(
-        v, ti, NULL, false, node->id.interface != 0, value->ptr))
+        v, ti, NULL, 0, node->id.interface != 0, value->ptr))
     {
         return -1;
     }
