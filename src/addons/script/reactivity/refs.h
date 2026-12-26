@@ -22,6 +22,7 @@ typedef struct ecs_script_ref_ctx_t {
     ecs_entity_t instance;
     char *name;
     ecs_map_t subscribers;
+    ecs_entity_t entity;
     uint64_t input;
 } ecs_script_ref_ctx_t;
 
@@ -29,6 +30,7 @@ typedef struct ecs_script_pending_t {
     ecs_entity_t script;
     ecs_entity_t instance;
     uint64_t input;
+    uint64_t key;
     int32_t depth;
     bool instantiate;
 } ecs_script_pending_t;
@@ -40,9 +42,10 @@ ecs_script_ref_t* flecs_script_ref_ensure(
 const char* flecs_script_name_leaf(
     const char *name);
 
-void flecs_script_observe_refs(
+void flecs_script_update_ref_observers(
     ecs_world_t *world,
     ecs_entity_t script,
+    ecs_entity_t instance,
     ecs_vec_t *refs,
     ecs_vec_t *observers);
 
@@ -114,8 +117,5 @@ void flecs_script_missing_component_pop(
 void flecs_script_pending_resolve_remove(
     ecs_world_t *world,
     ecs_entity_t script);
-
-void flecs_script_refs_import(
-    ecs_world_t *world);
 
 #endif

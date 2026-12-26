@@ -114,6 +114,8 @@ void EnumTypes_remove_constants_from_enum_after_struct_deleted(void);
 void EnumTypes_delete_enum_used_in_struct(void);
 void EnumTypes_delete_scope_w_enum_used_in_struct(void);
 void EnumTypes_redefine_same_in_use(void);
+void EnumTypes_unsigned_value_w_signed_type_keeps_scope(void);
+void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void);
 
 // Testsuite 'BitmaskTypes'
 void BitmaskTypes_bitmask_1_constant(void);
@@ -329,6 +331,7 @@ void VectorTypes_redefine_same_in_use(void);
 void VectorTypes_vector_wo_element_type(void);
 void VectorTypes_type_kind_vector_wo_element_type(void);
 void VectorTypes_remove_component_of_element_type(void);
+void VectorTypes_append_to_moved_vector(void);
 
 // Testsuite 'MapTypes'
 void MapTypes_map_i32_i32(void);
@@ -773,6 +776,8 @@ void Cursor_opaque_set_uint_to_char_out_of_signed_range(void);
 void Cursor_vector_elem_dtor_illegal(void);
 void Cursor_vector_elem_ctor_illegal(void);
 void Cursor_array_next_out_of_bounds_no_ptr(void);
+void Cursor_set_negative_zero_to_bool(void);
+void Cursor_get_negative_zero_as_bool(void);
 
 // Testsuite 'DeserializeFromJson'
 void DeserializeFromJson_restore_removes_trailing_tag_with_observer(void);
@@ -1366,6 +1371,7 @@ void SerializeIterToJson_serialize_w_pretty(void);
 void SerializeIterToJson_serialize_parent_error_no_leak(void);
 void SerializeIterToJson_serialize_sparse_derived_component(void);
 void SerializeIterToJson_serialize_sparse_derived_component_up(void);
+void SerializeIterToJson_serialize_in_observer_after_observer_w_inout_none(void);
 
 // Testsuite 'SerializeIterToRowJson'
 void SerializeIterToRowJson_serialize_this_w_1_tag(void);
@@ -2281,6 +2287,14 @@ bake_test_case EnumTypes_testcases[] = {
     {
         "redefine_same_in_use",
         EnumTypes_redefine_same_in_use
+    },
+    {
+        "unsigned_value_w_signed_type_keeps_scope",
+        EnumTypes_unsigned_value_w_signed_type_keeps_scope
+    },
+    {
+        "signed_value_w_unsigned_type_keeps_scope",
+        EnumTypes_signed_value_w_unsigned_type_keeps_scope
     }
 };
 
@@ -3111,6 +3125,10 @@ bake_test_case VectorTypes_testcases[] = {
     {
         "remove_component_of_element_type",
         VectorTypes_remove_component_of_element_type
+    },
+    {
+        "append_to_moved_vector",
+        VectorTypes_append_to_moved_vector
     }
 };
 
@@ -4867,6 +4885,14 @@ bake_test_case Cursor_testcases[] = {
     {
         "array_next_out_of_bounds_no_ptr",
         Cursor_array_next_out_of_bounds_no_ptr
+    },
+    {
+        "set_negative_zero_to_bool",
+        Cursor_set_negative_zero_to_bool
+    },
+    {
+        "get_negative_zero_as_bool",
+        Cursor_get_negative_zero_as_bool
     }
 };
 
@@ -7219,6 +7245,10 @@ bake_test_case SerializeIterToJson_testcases[] = {
     {
         "serialize_sparse_derived_component_up",
         SerializeIterToJson_serialize_sparse_derived_component_up
+    },
+    {
+        "serialize_in_observer_after_observer_w_inout_none",
+        SerializeIterToJson_serialize_in_observer_after_observer_w_inout_none
     }
 };
 
@@ -9175,7 +9205,7 @@ static bake_test_suite suites[] = {
         "EnumTypes",
         NULL,
         NULL,
-        42,
+        44,
         EnumTypes_testcases
     },
     {
@@ -9217,7 +9247,7 @@ static bake_test_suite suites[] = {
         "VectorTypes",
         NULL,
         NULL,
-        11,
+        12,
         VectorTypes_testcases
     },
     {
@@ -9245,7 +9275,7 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        322,
+        324,
         Cursor_testcases
     },
     {
@@ -9273,7 +9303,7 @@ static bake_test_suite suites[] = {
         "SerializeIterToJson",
         NULL,
         NULL,
-        94,
+        95,
         SerializeIterToJson_testcases
     },
     {

@@ -950,6 +950,10 @@ void Eval_export_const_named_as_builtin_any_entity(void);
 void Eval_vector_named_as_builtin_variable_entity(void);
 void Eval_target_kind_trait(void);
 void Eval_instantiate_prefab_w_symmetric_child(void);
+void Eval_opaque_array_element(void);
+void Eval_opaque_vector_element(void);
+void Eval_inline_array_member_w_vectors(void);
+void Eval_inline_array_member_w_opaque_arrays(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -1525,6 +1529,8 @@ void Input_keyboard_event_var_no_leak(void);
 void Input_get_mouse_state_after_state_removed(void);
 void Input_mouse_event_after_state_removed(void);
 void Input_keyboard_event_after_state_removed(void);
+void Input_delete_module_w_pending_listener(void);
+void Input_delete_state_w_pending_listener(void);
 
 // Testsuite 'TryCatch'
 void TryCatch_setup(void);
@@ -1714,6 +1720,10 @@ void Function_export_const_from_call(void);
 void Function_call_component_wo_callback(void);
 void Function_fn_param_non_copyable_type(void);
 void Function_fn_param_type_not_a_type(void);
+void Function_return_out_of_range_int_same_result_w_ir(void);
+void Function_assign_out_of_range_int_same_result_w_ir(void);
+void Function_call_result_component_assigned_in_function(void);
+void Function_for_range_out_of_i32_range_same_result_w_ir(void);
 
 // Testsuite 'Template'
 void Template_setup(void);
@@ -1805,6 +1815,7 @@ void Template_template_w_child_component_w_undefined_identifier(void);
 void Template_template_w_anonymous_child_component_w_undefined_identifier(void);
 void Template_clear_script_w_template_w_on_remove_observer(void);
 void Template_clear_script_w_template_w_on_remove_observer_added_after(void);
+void Template_delete_instance_in_observer_while_updating(void);
 void Template_prop_after_const(void);
 void Template_const_from_prop(void);
 void Template_redefine_nested_template_w_prefab(void);
@@ -1826,6 +1837,7 @@ void Template_pair_component_w_entity_prop_target(void);
 void Template_child_name_from_string_prop(void);
 void Template_template_w_new_expr_in_const(void);
 void Template_template_w_existing_observer(void);
+void Template_change_string_prop_in_observer_while_updating(void);
 void Template_computed_const_skips_dependents_when_unchanged(void);
 void Template_computed_const_prop_change(void);
 void Template_computed_const_in_entity_scope(void);
@@ -1851,6 +1863,7 @@ void Template_annotation_in_if_in_template(void);
 void Template_multiple_templates_dont_leak_child_names(void);
 void Template_template_w_module_qualified_entity_ref(void);
 void Template_injected_child_order_w_ordered_children(void);
+void Template_remove_template_w_ordered_children(void);
 void Template_template_prop_default_from_const(void);
 void Template_template_root_component_w_string_mut(void);
 void Template_template_string_w_escape_and_interpolation(void);
@@ -1922,6 +1935,7 @@ void Template_typed_prop_w_semicolon(void);
 void Template_typed_prop_w_trailing_comment(void);
 void Template_redefine_w_ref_observer(void);
 void Template_redefine_w_ref_observer_add_remove_instance(void);
+void Template_for_removed_component_is_reapplied(void);
 void Template_redefine_w_conditional_existing_instance(void);
 void Template_manual_derived_base_ref_change(void);
 void Template_manual_base_derived_base_ref_change(void);
@@ -1963,6 +1977,8 @@ void Template_template_on_entity_of_other_script(void);
 void Template_redefine_template_of_other_script(void);
 void Template_redefine_template_of_managed_script_from_unmanaged_script(void);
 void Template_template_inherits_queried_component(void);
+void Template_ast_to_str_after_template_updated(void);
+void Template_eval_parsed_script_after_template_updated(void);
 
 // Testsuite 'Mut'
 void Mut_setup(void);
@@ -3022,6 +3038,7 @@ void Expr_error_collection_method_non_copyable_elements(void);
 void Expr_error_string_concat_result_too_large(void);
 void Expr_error_iterate_collection_mutated_by_lambda(void);
 void Expr_error_iterate_collection_mutated_by_function_in_lambda(void);
+void Expr_new_w_vars_in_nested_scope(void);
 
 // Testsuite 'ExprAst'
 void ExprAst_setup(void);
@@ -3712,6 +3729,7 @@ void Refs_has_ref_resolve_observer_on_add(void);
 void Refs_update_script_during_ref_eval(void);
 void Refs_delete_script_during_ref_eval(void);
 void Refs_interpolated_string_w_query_unresolved_identifier(void);
+void Refs_error_ref_to_component_of_failed_script(void);
 
 // Testsuite 'Query'
 void Query_setup(void);
@@ -4024,6 +4042,7 @@ void Reactivity_for_with_unchanged_component_keeps_external_value(void);
 void Reactivity_for_pair_unchanged_component_keeps_external_value(void);
 void Reactivity_for_range_grow_keeps_external_value(void);
 void Reactivity_for_removed_component_is_reapplied(void);
+void Reactivity_change_vector_in_observer_while_looping(void);
 void Reactivity_template_for_unchanged_component_keeps_external_value(void);
 void Reactivity_with_interpolated_name_unchanged_component_keeps_external_value(void);
 void Reactivity_external_set_on_entity_declared_in_same_script(void);
@@ -4110,6 +4129,8 @@ void Reactivity_delete_tag_used_by_script(void);
 void Reactivity_delete_pair_target_used_by_script(void);
 void Reactivity_delete_relationship_of_entity_pair_used_by_script(void);
 void Reactivity_delete_target_of_entity_pair_used_by_script(void);
+void Reactivity_new_expr_children_kept_when_branch_changes(void);
+void Reactivity_partial_assign_before_full_assign(void);
 
 // Testsuite 'ConstVar'
 void ConstVar_setup(void);
@@ -4416,6 +4437,7 @@ void TemplateInheritance_template_for_derived_struct_w_base_prop(void);
 void TemplateInheritance_redefine_template(void);
 void TemplateInheritance_inherit_from_queried_struct(void);
 void TemplateInheritance_inherit_from_template_w_queried_mut(void);
+void TemplateInheritance_derived_prop_override_array_w_base_elements(void);
 
 // Testsuite 'TemplateProp'
 void TemplateProp_setup(void);
@@ -5523,6 +5545,10 @@ void Reconcile_reload_eval_error_keeps_entities(void);
 void Reconcile_reload_unresolved_value_keeps_prefab_child(void);
 void Reconcile_update_deletes_component_observed_by_ref_observer(void);
 void Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity(void);
+void Reconcile_update_assign_member_of_inherited_component(void);
+void Reconcile_update_add_component_to_prefab_and_assign_member_of_instance(void);
+void Reconcile_update_own_struct_used_by_vector_const(void);
+void Reconcile_update_own_nested_struct_used_by_const(void);
 
 // Testsuite 'Ast'
 void Ast_setup(void);
@@ -9289,6 +9315,22 @@ bake_test_case Eval_testcases[] = {
     {
         "instantiate_prefab_w_symmetric_child",
         Eval_instantiate_prefab_w_symmetric_child
+    },
+    {
+        "opaque_array_element",
+        Eval_opaque_array_element
+    },
+    {
+        "opaque_vector_element",
+        Eval_opaque_vector_element
+    },
+    {
+        "inline_array_member_w_vectors",
+        Eval_inline_array_member_w_vectors
+    },
+    {
+        "inline_array_member_w_opaque_arrays",
+        Eval_inline_array_member_w_opaque_arrays
     }
 };
 
@@ -11553,6 +11595,14 @@ bake_test_case Input_testcases[] = {
     {
         "keyboard_event_after_state_removed",
         Input_keyboard_event_after_state_removed
+    },
+    {
+        "delete_module_w_pending_listener",
+        Input_delete_module_w_pending_listener
+    },
+    {
+        "delete_state_w_pending_listener",
+        Input_delete_state_w_pending_listener
     }
 };
 
@@ -12291,6 +12341,22 @@ bake_test_case Function_testcases[] = {
     {
         "fn_param_type_not_a_type",
         Function_fn_param_type_not_a_type
+    },
+    {
+        "return_out_of_range_int_same_result_w_ir",
+        Function_return_out_of_range_int_same_result_w_ir
+    },
+    {
+        "assign_out_of_range_int_same_result_w_ir",
+        Function_assign_out_of_range_int_same_result_w_ir
+    },
+    {
+        "call_result_component_assigned_in_function",
+        Function_call_result_component_assigned_in_function
+    },
+    {
+        "for_range_out_of_i32_range_same_result_w_ir",
+        Function_for_range_out_of_i32_range_same_result_w_ir
     }
 };
 
@@ -12648,6 +12714,10 @@ bake_test_case Template_testcases[] = {
         Template_clear_script_w_template_w_on_remove_observer_added_after
     },
     {
+        "delete_instance_in_observer_while_updating",
+        Template_delete_instance_in_observer_while_updating
+    },
+    {
         "prop_after_const",
         Template_prop_after_const
     },
@@ -12730,6 +12800,10 @@ bake_test_case Template_testcases[] = {
     {
         "template_w_existing_observer",
         Template_template_w_existing_observer
+    },
+    {
+        "change_string_prop_in_observer_while_updating",
+        Template_change_string_prop_in_observer_while_updating
     },
     {
         "computed_const_skips_dependents_when_unchanged",
@@ -12830,6 +12904,10 @@ bake_test_case Template_testcases[] = {
     {
         "injected_child_order_w_ordered_children",
         Template_injected_child_order_w_ordered_children
+    },
+    {
+        "remove_template_w_ordered_children",
+        Template_remove_template_w_ordered_children
     },
     {
         "template_prop_default_from_const",
@@ -13116,6 +13194,10 @@ bake_test_case Template_testcases[] = {
         Template_redefine_w_ref_observer_add_remove_instance
     },
     {
+        "for_removed_component_is_reapplied",
+        Template_for_removed_component_is_reapplied
+    },
+    {
         "redefine_w_conditional_existing_instance",
         Template_redefine_w_conditional_existing_instance
     },
@@ -13278,6 +13360,14 @@ bake_test_case Template_testcases[] = {
     {
         "template_inherits_queried_component",
         Template_template_inherits_queried_component
+    },
+    {
+        "ast_to_str_after_template_updated",
+        Template_ast_to_str_after_template_updated
+    },
+    {
+        "eval_parsed_script_after_template_updated",
+        Template_eval_parsed_script_after_template_updated
     }
 };
 
@@ -17478,6 +17568,10 @@ bake_test_case Expr_testcases[] = {
     {
         "error_iterate_collection_mutated_by_function_in_lambda",
         Expr_error_iterate_collection_mutated_by_function_in_lambda
+    },
+    {
+        "new_w_vars_in_nested_scope",
+        Expr_new_w_vars_in_nested_scope
     }
 };
 
@@ -20183,6 +20277,10 @@ bake_test_case Refs_testcases[] = {
     {
         "interpolated_string_w_query_unresolved_identifier",
         Refs_interpolated_string_w_query_unresolved_identifier
+    },
+    {
+        "error_ref_to_component_of_failed_script",
+        Refs_error_ref_to_component_of_failed_script
     }
 };
 
@@ -21415,6 +21513,10 @@ bake_test_case Reactivity_testcases[] = {
         Reactivity_for_removed_component_is_reapplied
     },
     {
+        "change_vector_in_observer_while_looping",
+        Reactivity_change_vector_in_observer_while_looping
+    },
+    {
         "template_for_unchanged_component_keeps_external_value",
         Reactivity_template_for_unchanged_component_keeps_external_value
     },
@@ -21757,6 +21859,14 @@ bake_test_case Reactivity_testcases[] = {
     {
         "delete_target_of_entity_pair_used_by_script",
         Reactivity_delete_target_of_entity_pair_used_by_script
+    },
+    {
+        "new_expr_children_kept_when_branch_changes",
+        Reactivity_new_expr_children_kept_when_branch_changes
+    },
+    {
+        "partial_assign_before_full_assign",
+        Reactivity_partial_assign_before_full_assign
     }
 };
 
@@ -22936,6 +23046,10 @@ bake_test_case TemplateInheritance_testcases[] = {
     {
         "inherit_from_template_w_queried_mut",
         TemplateInheritance_inherit_from_template_w_queried_mut
+    },
+    {
+        "derived_prop_override_array_w_base_elements",
+        TemplateInheritance_derived_prop_override_array_w_base_elements
     }
 };
 
@@ -27242,6 +27356,22 @@ bake_test_case Reconcile_testcases[] = {
     {
         "update_deletes_base_of_template_in_use_on_foreign_entity",
         Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity
+    },
+    {
+        "update_assign_member_of_inherited_component",
+        Reconcile_update_assign_member_of_inherited_component
+    },
+    {
+        "update_add_component_to_prefab_and_assign_member_of_instance",
+        Reconcile_update_add_component_to_prefab_and_assign_member_of_instance
+    },
+    {
+        "update_own_struct_used_by_vector_const",
+        Reconcile_update_own_struct_used_by_vector_const
+    },
+    {
+        "update_own_nested_struct_used_by_const",
+        Reconcile_update_own_nested_struct_used_by_const
     }
 };
 
@@ -27438,7 +27568,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        940,
+        944,
         Eval_testcases,
         1,
         Eval_params
@@ -27474,7 +27604,7 @@ static bake_test_suite suites[] = {
         "Input",
         Input_setup,
         NULL,
-        96,
+        98,
         Input_testcases,
         1,
         Input_params
@@ -27492,7 +27622,7 @@ static bake_test_suite suites[] = {
         "Function",
         Function_setup,
         NULL,
-        145,
+        149,
         Function_testcases,
         1,
         Function_params
@@ -27501,7 +27631,7 @@ static bake_test_suite suites[] = {
         "Template",
         Template_setup,
         NULL,
-        246,
+        252,
         Template_testcases,
         1,
         Template_params
@@ -27537,7 +27667,7 @@ static bake_test_suite suites[] = {
         "Expr",
         Expr_setup,
         NULL,
-        548,
+        549,
         Expr_testcases,
         2,
         Expr_params
@@ -27596,7 +27726,7 @@ static bake_test_suite suites[] = {
         "Refs",
         Refs_setup,
         NULL,
-        134,
+        135,
         Refs_testcases,
         1,
         Refs_params
@@ -27614,7 +27744,7 @@ static bake_test_suite suites[] = {
         "Reactivity",
         Reactivity_setup,
         NULL,
-        328,
+        331,
         Reactivity_testcases,
         1,
         Reactivity_params
@@ -27659,7 +27789,7 @@ static bake_test_suite suites[] = {
         "TemplateInheritance",
         TemplateInheritance_setup,
         NULL,
-        94,
+        95,
         TemplateInheritance_testcases,
         1,
         TemplateInheritance_params
@@ -27777,7 +27907,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        52,
+        56,
         Reconcile_testcases,
         1,
         Reconcile_params

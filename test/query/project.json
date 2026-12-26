@@ -1895,7 +1895,8 @@
                 "up_trav_and_isa_same_table",
                 "up_pair_tgt_var_skip_value_pair",
                 "up_childof_from_multiple_stages",
-                "cached_wildcard_self_up_multiple_targets_w_child"
+                "cached_wildcard_self_up_multiple_targets_w_child",
+                "this_written_up_inherited_from_2nd_base"
             ]
         }, {
             "id": "Cascade",
@@ -2222,7 +2223,11 @@
                 "query_changed_no_matches_wo_detect_changes",
                 "write_to_tag_w_component_does_not_change_other_query",
                 "write_to_wildcard_w_tag_does_not_change_other_query",
-                "cached_detect_changes_any_pair"
+                "cached_detect_changes_any_pair",
+                "query_changed_after_set_singleton",
+                "write_to_sparse_component_in_table_wo_columns_does_not_change_other_query",
+                "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
+                "query_changed_after_table_clear_entities"
             ]
         }, {
             "id": "GroupBy",
@@ -2753,7 +2758,8 @@
                 "this_sparse_iter_fini_before_next",
                 "1_wildcard_src_sparse_not",
                 "this_pair_tgt_var_w_dont_fragment_rel_var_on_var",
-                "wildcard_entity_src_after_dont_fragment_pair"
+                "wildcard_entity_src_after_dont_fragment_pair",
+                "1_sparse_self_up_childof_all_children_own_component"
             ]
         }, {
             "id": "NonFragmentingChildOf",

@@ -2198,3 +2198,177 @@ void Reconcile_update_deletes_base_of_template_in_use_on_foreign_entity(void) {
 
     ecs_fini(world);
 }
+
+void Reconcile_update_assign_member_of_inherited_component(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "prefab Base { Position: {1, 2} }"
+        LINE "e : Base { Position = {x: 10} }";
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    test_assert(script != 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get_id(world, e, ecs_lookup(world, "Position"));
+    test_assert(p != NULL);
+    test_flt(p->x, 10);
+    test_flt(p->y, 2);
+
+    test_int(ecs_script_update(world, script, 0, code), 0);
+
+    e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    p = ecs_get_id(world, e, ecs_lookup(world, "Position"));
+    test_assert(p != NULL);
+    test_flt(p->x, 10);
+    test_flt(p->y, 2);
+
+    ecs_fini(world);
+}
+
+void Reconcile_update_add_component_to_prefab_and_assign_member_of_instance(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Position" }),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "prefab Base {}"
+            LINE "e : Base {}"
+    });
+    test_assert(script != 0);
+
+    test_int(ecs_script_update(world, script, 0,
+        HEAD "prefab Base { Position: {1, 2} }"
+        LINE "e : Base { Position = {x: 10} }"), 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get_id(world, e, ecs_lookup(world, "Position"));
+    test_assert(p != NULL);
+    test_flt(p->x, 10);
+    test_flt(p->y, 2);
+
+    ecs_fini(world);
+}
+
+static void* Reconcile_poison_malloc(ecs_size_t size) {
+    int64_t *ptr = malloc(16 + (size_t)size);
+    ptr[0] = size;
+    return &ptr[2];
+}
+
+static void* Reconcile_poison_calloc(ecs_size_t size) {
+    void *ptr = Reconcile_poison_malloc(size);
+    memset(ptr, 0, (size_t)size);
+    return ptr;
+}
+
+static void Reconcile_poison_free(void *ptr) {
+    if (ptr) {
+        memset(ptr, 0xFF, (size_t)((int64_t*)ptr)[-2]);
+    }
+}
+
+static void* Reconcile_poison_realloc(void *ptr, ecs_size_t size) {
+    void *result = Reconcile_poison_malloc(size);
+    if (ptr) {
+        int64_t old_size = ((int64_t*)ptr)[-2];
+        memcpy(result, ptr, (size_t)(old_size < size ? old_size : size));
+        Reconcile_poison_free(ptr);
+    }
+    return result;
+}
+
+void Reconcile_update_own_struct_used_by_vector_const(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.malloc_ = Reconcile_poison_malloc;
+    os_api.calloc_ = Reconcile_poison_calloc;
+    os_api.realloc_ = Reconcile_poison_realloc;
+    os_api.free_ = Reconcile_poison_free;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+        HEAD "struct Position(x: f32, y: f32)"
+        LINE "const points: Position[] = [{1, 2}, {3, 4}]"
+        LINE "e { Position: points[1] }";
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    test_assert(script != 0);
+
+    test_int(ecs_script_update(world, script, 0, code), 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const Position *p = ecs_get_id(world, e, ecs_lookup(world, "Position"));
+    test_assert(p != NULL);
+    test_flt(p->x, 3);
+    test_flt(p->y, 4);
+
+    ecs_fini(world);
+
+    ecs_os_set_api_defaults();
+}
+
+void Reconcile_update_own_nested_struct_used_by_const(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.malloc_ = Reconcile_poison_malloc;
+    os_api.calloc_ = Reconcile_poison_calloc;
+    os_api.realloc_ = Reconcile_poison_realloc;
+    os_api.free_ = Reconcile_poison_free;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = ecs_init();
+
+    const char *code =
+        HEAD "struct Label(text: string)"
+        LINE "struct Sign(label: Label, size: f32)"
+        LINE "const sign: Sign = {{\"Hello\"}, 2}"
+        LINE "e { Sign: sign }";
+
+    ecs_entity_t script = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = code
+    });
+    test_assert(script != 0);
+
+    test_int(ecs_script_update(world, script, 0, code), 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    const ecs_string_t *text = ecs_get_id(world, e, ecs_lookup(world, "Sign"));
+    test_assert(text != NULL);
+    test_str(*text, "Hello");
+
+    ecs_fini(world);
+
+    ecs_os_set_api_defaults();
+}

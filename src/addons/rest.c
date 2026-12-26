@@ -1707,86 +1707,34 @@ static void flecs_rest_append_component_traits(
     ecs_flags32_t flags = cr->flags;
     ecs_strbuf_list_appendlit(reply, "\"traits\":");
     ecs_strbuf_list_push(reply, "[", ",");
-    
-    if (flags & EcsIdOnDeleteRemove) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnDelete,Remove)\"");
-    }
 
-    if (flags & EcsIdOnDeleteDelete) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnDelete,Delete)\"");
-    }
+    #define FLECS_REST_TRAIT(flag, name)\
+        if (flags & flag) {\
+            ecs_strbuf_list_appendlit(reply, "\"" name "\"");\
+        }
 
-    if (flags & EcsIdOnDeletePanic) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnDelete,Panic)\"");
-    }
+    FLECS_REST_TRAIT(EcsIdOnDeleteRemove, "(OnDelete,Remove)")
+    FLECS_REST_TRAIT(EcsIdOnDeleteDelete, "(OnDelete,Delete)")
+    FLECS_REST_TRAIT(EcsIdOnDeletePanic, "(OnDelete,Panic)")
+    FLECS_REST_TRAIT(EcsIdOnDeleteTargetRemove, "(OnDeleteTarget,Remove)")
+    FLECS_REST_TRAIT(EcsIdOnDeleteTargetDelete, "(OnDeleteTarget,Delete)")
+    FLECS_REST_TRAIT(EcsIdOnDeleteTargetPanic, "(OnDeleteTarget,Panic)")
+    FLECS_REST_TRAIT(EcsIdOnInstantiateCopy, "(OnInstantiate,Copy)")
+    FLECS_REST_TRAIT(EcsIdOnInstantiateInherit, "(OnInstantiate,Inherit)")
+    FLECS_REST_TRAIT(EcsIdOnInstantiateDontInherit, "(OnInstantiate,DontInherit)")
+    FLECS_REST_TRAIT(EcsIdExclusive, "Exclusive")
+    FLECS_REST_TRAIT(EcsIdTraversable, "Traversable")
+    FLECS_REST_TRAIT(EcsPairIsTag, "PairIsTag")
+    FLECS_REST_TRAIT(EcsIdWith, "With")
+    FLECS_REST_TRAIT(EcsIdCanToggle, "CanToggle")
+    FLECS_REST_TRAIT(EcsIdIsTransitive, "IsTransitive")
+    FLECS_REST_TRAIT(EcsIdInheritable, "Inheritable")
+    FLECS_REST_TRAIT(EcsIdSparse, "Sparse")
+    FLECS_REST_TRAIT(EcsIdDontFragment, "DontFragment")
+    FLECS_REST_TRAIT(EcsIdOrderedChildren, "OrderedChildren")
+    FLECS_REST_TRAIT(EcsIdSingleton, "Singleton")
 
-    if (flags & EcsIdOnDeleteTargetRemove) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnDeleteTarget,Remove)\"");
-    }
-
-    if (flags & EcsIdOnDeleteTargetDelete) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnDeleteTarget,Delete)\"");
-    }
-
-    if (flags & EcsIdOnDeleteTargetPanic) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnDeleteTarget,Panic)\"");
-    }
-
-    if (flags & EcsIdOnInstantiateCopy) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnInstantiate,Copy)\"");
-    }
-
-    if (flags & EcsIdOnInstantiateInherit) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnInstantiate,Inherit)\"");
-    }
-
-    if (flags & EcsIdOnInstantiateDontInherit) {
-        ecs_strbuf_list_appendlit(reply, "\"(OnInstantiate,DontInherit)\"");
-    }
-
-    if (flags & EcsIdExclusive) {
-        ecs_strbuf_list_appendlit(reply, "\"Exclusive\"");
-    }
-
-    if (flags & EcsIdTraversable) {
-        ecs_strbuf_list_appendlit(reply, "\"Traversable\"");
-    }
-
-    if (flags & EcsPairIsTag) {
-        ecs_strbuf_list_appendlit(reply, "\"PairIsTag\"");
-    }
-
-    if (flags & EcsIdWith) {
-        ecs_strbuf_list_appendlit(reply, "\"With\"");
-    }
-
-    if (flags & EcsIdCanToggle) {
-        ecs_strbuf_list_appendlit(reply, "\"CanToggle\"");
-    }
-
-    if (flags & EcsIdIsTransitive) {
-        ecs_strbuf_list_appendlit(reply, "\"IsTransitive\"");
-    }
-
-    if (flags & EcsIdInheritable) {
-        ecs_strbuf_list_appendlit(reply, "\"Inheritable\"");
-    }
-
-    if (flags & EcsIdSparse) {
-        ecs_strbuf_list_appendlit(reply, "\"Sparse\"");
-    }
-
-    if (flags & EcsIdDontFragment) {
-        ecs_strbuf_list_appendlit(reply, "\"DontFragment\"");
-    }
-
-    if (flags & EcsIdOrderedChildren) {
-        ecs_strbuf_list_appendlit(reply, "\"OrderedChildren\"");
-    }
-
-    if (flags & EcsIdSingleton) {
-        ecs_strbuf_list_appendlit(reply, "\"Singleton\"");
-    }
+    #undef FLECS_REST_TRAIT
 
     ecs_strbuf_list_pop(reply, "]");
 }
@@ -2095,14 +2043,25 @@ static bool flecs_rest_get_queries(
 static void flecs_rest_reply_table_append_type(
     ecs_world_t *world,
     ecs_strbuf_t *reply,
-    const ecs_table_t *table)
+    const ecs_table_t *table,
+    ecs_map_t *ids)
 {
     ecs_strbuf_list_push(reply, "[", ",");
     int32_t i, count = table->type.count;
-    ecs_id_t *ids = table->type.array;
     for (i = 0; i < count; i ++) {
         ecs_strbuf_list_next(reply);
-        flecs_json_id_str(reply, world, ids[i]);
+        ecs_id_t id = table->type.array[i];
+        uint64_t *text = ecs_map_ensure(ids, id);
+        int32_t start = (int32_t)(*text >> 32), len = (int32_t)*text;
+        if (len && len < reply->size - reply->length) {
+            ecs_strbuf_appendstrn(reply, &reply->content[start], len);
+            continue;
+        }
+
+        start = ecs_strbuf_written(reply);
+        flecs_json_id_str(reply, world, id);
+        len = ecs_strbuf_written(reply) - start;
+        *text = ((uint64_t)start << 32) | (uint32_t)len;
     }
 
     ecs_strbuf_list_pop(reply, "]");
@@ -2144,7 +2103,8 @@ static void flecs_rest_reply_table_append_memory(
 static void flecs_rest_reply_table_append(
     ecs_world_t *world,
     ecs_strbuf_t *reply,
-    const ecs_table_t *table)
+    const ecs_table_t *table,
+    ecs_map_t *ids)
 {
     ecs_strbuf_list_next(reply);
     ecs_strbuf_appendlit(reply, "\n");
@@ -2152,7 +2112,7 @@ static void flecs_rest_reply_table_append(
     ecs_strbuf_list_appendlit(reply, "\"id\":");
     ecs_strbuf_appendint(reply, (uint32_t)table->id);
     ecs_strbuf_list_appendlit(reply, "\"type\":");
-    flecs_rest_reply_table_append_type(world, reply, table);
+    flecs_rest_reply_table_append_type(world, reply, table, ids);
     ecs_strbuf_list_appendlit(reply, "\"count\":");
     ecs_strbuf_appendint(reply, ecs_table_count(table));
     ecs_strbuf_list_appendlit(reply, "\"size\":");
@@ -2170,12 +2130,15 @@ static bool flecs_rest_get_tables(
 
     ecs_strbuf_list_push(&reply->body, "[", ",");
     ecs_sparse_t *tables = &world->store.tables;
+    ecs_map_t ids;
+    ecs_map_init(&ids, &world->allocator);
     int32_t i, count = flecs_sparse_count(tables);
     for (i = 0; i < count; i ++) {
         ecs_table_t *table = flecs_sparse_get_dense_t(tables, ecs_table_t, i);
-        flecs_rest_reply_table_append(world, &reply->body, table);
+        flecs_rest_reply_table_append(world, &reply->body, table, &ids);
     }
 
+    ecs_map_fini(&ids);
     ecs_strbuf_list_pop(&reply->body, "]");
 
     return true;
@@ -2200,6 +2163,7 @@ static const char* flecs_rest_cmd_kind_to_str(
     case EcsCmdEnable: return "Enable";
     case EcsCmdDisable: return "Disable";
     case EcsCmdEvent: return "Event";
+    case EcsCmdScriptUpdate: return "ScriptUpdate";
     case EcsCmdSkip: return "Skip";
     default: return "Unknown";
     }

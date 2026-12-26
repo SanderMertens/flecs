@@ -7569,3 +7569,94 @@ void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void) {
 
     ecs_os_set_api_defaults();
 }
+
+void Prefab_child_w_auto_override_dont_fragment(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t pc = ecs_entity(world, { .name = "child", .parent = p });
+    ecs_set(world, pc, Position, {10, 20});
+    ecs_auto_override(world, pc, Position);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entity_t ic = ecs_lookup_child(world, i, "child");
+    test_assert(ic != 0);
+    test_assert(ecs_owns(world, ic, Position));
+
+    const Position *ptr = ecs_get(world, ic, Position);
+    test_assert(ptr != NULL);
+    test_assert(ptr != ecs_get(world, pc, Position));
+    test_int(ptr->x, 10);
+    test_int(ptr->y, 20);
+
+    ecs_fini(world);
+}
+
+void Prefab_parent_child_w_auto_override_dont_fragment(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+    ecs_add_pair(world, ecs_id(Position), EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t pc = ecs_new_w_parent(world, p, NULL);
+    ecs_set(world, pc, Position, {10, 20});
+    ecs_auto_override(world, pc, Position);
+
+    ecs_entity_t i = ecs_new_w_pair(world, EcsIsA, p);
+    ecs_entity_t ic = ecs_get_target(world, i, pc, 0);
+    test_assert(ic != 0);
+    test_assert(ecs_owns(world, ic, Position));
+
+    const Position *ptr = ecs_get(world, ic, Position);
+    test_assert(ptr != NULL);
+    test_assert(ptr != ecs_get(world, pc, Position));
+    test_int(ptr->x, 10);
+    test_int(ptr->y, 20);
+
+    ecs_fini(world);
+}
+
+static void DeleteParentOnAdd(ecs_iter_t *it) {
+    ecs_entity_t parent = ecs_get_parent(it->world, it->entities[0]);
+    if (!ecs_has_id(it->world, parent, EcsPrefab)) {
+        ecs_delete(it->stage, parent);
+    }
+}
+
+void Prefab_delete_instance_in_on_add_observer_for_child(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnAdd },
+        .callback = DeleteParentOnAdd
+    });
+
+    ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
+    ecs_entity_t prefab_child = ecs_new_w_pair(world, EcsChildOf, prefab);
+    ecs_add(world, prefab_child, Foo);
+
+    ecs_entity_t instance = ecs_new(world);
+    ecs_add_pair(world, instance, EcsIsA, prefab);
+    test_assert(!ecs_is_alive(world, instance));
+    test_assert(ecs_is_alive(world, prefab));
+    test_assert(ecs_is_alive(world, prefab_child));
+
+    ecs_fini(world);
+}

@@ -843,7 +843,7 @@ static int flecs_script_template_run(
     ecs_script_runner_t runner;
     ecs_script_eval_visitor_t *v = &runner.v;
     flecs_script_eval_visit_init(template->script, v, &desc);
-    flecs_script_runner_init(&runner, v);
+    flecs_script_runner_init(&runner);
 
     ecs_vec_t prev_using = v->r->using;
     v->r->using = template->using_;
@@ -963,24 +963,9 @@ static int flecs_script_template_run(
         }
     }
 
-    if (flecs_script_eval_run(&runner, &template->node->node)) {
-        goto done_vars;
-    }
-
-    root = ecs_ensure_pair(world, instance, EcsScriptTemplateRoot, template_entity);
-    root->state.initialized = true;
-    root->changed = 0;
-
-    result = 0;
+    result = flecs_script_eval_run(&runner, &template->node->node);
 
 done_vars:
-    root = ecs_is_alive(world, instance)
-        ? ecs_get_mut_pair(world, instance, EcsScriptTemplateRoot, template_entity)
-        : NULL;
-    if (root && (!result || ecs_vec_count(&run_refs))) {
-        flecs_script_update_dyn_observers(world, template_entity, instance,
-            &run_refs, &root->observers, input);
-    }
     if (props_copy) {
         flecs_stack_free(props_copy, ti->size);
     }
@@ -988,6 +973,23 @@ done_vars:
     ecs_script_vars_pop(vars);
 
 done:
+    root = ecs_is_alive(world, instance)
+        ? ecs_get_mut_pair(world, instance, EcsScriptTemplateRoot, template_entity)
+        : NULL;
+    if (root) {
+        if (!result) {
+            root->state.initialized = true;
+            root->changed = 0;
+        }
+
+        if (!result || ecs_vec_count(&run_refs)) {
+            flecs_script_update_dyn_observers(world, template_entity, instance,
+                &run_refs, &root->observers, input);
+        }
+
+        root->evaluating = 0;
+    }
+
     v->r->using = prev_using;
     ecs_vec_fini_t(NULL, &run_refs, ecs_script_ref_t);
     flecs_script_runner_fini(&runner, &desc);
@@ -1044,8 +1046,11 @@ static int flecs_script_template_instantiate_body(
         goto done;
     }
 
-    root = ecs_ensure_pair(
-        world, instance, EcsScriptTemplateRoot, template_entity);
+    if (!root) {
+        root = ecs_ensure_pair(
+            world, instance, EcsScriptTemplateRoot, template_entity);
+    }
+
     root->depth = ECS_MAX(root->depth, rt->template_depth);
     if (root->depth >= FLECS_SCRIPT_TEMPLATE_DEPTH_MAX) {
         ecs_err("too many nested instantiations of template '%s', "
@@ -1078,11 +1083,6 @@ static int flecs_script_template_instantiate_body(
     result = flecs_script_template_run(world, template_entity, template,
         instance, parent, root, force ? UINT64_MAX : run_input);
     rt->template_depth = prev_depth;
-    root = ecs_is_alive(world, instance) ? ecs_get_mut_pair(world, instance,
-        EcsScriptTemplateRoot, template_entity) : NULL;
-    if (root) {
-        root->evaluating = false;
-    }
 
 done:
     *ran |= body_ran;
@@ -1110,7 +1110,7 @@ observe:
     if (ecs_vec_count(&template->refs)) {
         EcsScript *s = ecs_get_mut(world, template_entity, EcsScript);
         if (!ecs_vec_count(&s->observers)) {
-            flecs_script_observe_refs(world, template_entity,
+            flecs_script_update_ref_observers(world, template_entity, 0,
                 &template->refs, &s->observers);
         }
     }

@@ -3403,3 +3403,62 @@ void SerializeIterToJson_serialize_sparse_derived_component_up(void) {
     ecs_query_fini(q);
     ecs_fini(world);
 }
+
+static void SerializeInObserver(ecs_iter_t *it) {
+    char **json = it->ctx;
+    test_assert(*json == NULL);
+    *json = ecs_iter_to_json(it, NULL);
+}
+
+static void ObserverWithoutData(ecs_iter_t *it) {
+    (*(int32_t*)it->ctx) ++;
+}
+
+void SerializeIterToJson_serialize_in_observer_after_observer_w_inout_none(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {{"x", ecs_id(ecs_i32_t)}, {"y", ecs_id(ecs_i32_t)}}
+    });
+
+    char *json_1 = NULL, *json_2 = NULL;
+    int32_t invoked = 0;
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = {EcsOnSet},
+        .run = SerializeInObserver,
+        .ctx = &json_1
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position), .inout = EcsInOutNone }},
+        .events = {EcsOnSet},
+        .callback = ObserverWithoutData,
+        .ctx = &invoked
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = {EcsOnSet},
+        .run = SerializeInObserver,
+        .ctx = &json_2
+    });
+
+    ecs_entity_t e = ecs_entity(world, {.name = "e"});
+    ecs_set(world, e, Position, {10, 20});
+
+    test_int(invoked, 1);
+    test_json(json_1, "{\"results\":[{\"name\":\"e\", \"fields\":{\"values\":[{\"x\":10, \"y\":20}]}}]}");
+    test_json(json_2, "{\"results\":[{\"name\":\"e\", \"fields\":{\"values\":[{\"x\":10, \"y\":20}]}}]}");
+
+    ecs_os_free(json_1);
+    ecs_os_free(json_2);
+
+    ecs_fini(world);
+}

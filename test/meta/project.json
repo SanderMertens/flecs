@@ -120,7 +120,9 @@
                 "remove_constants_from_enum_after_struct_deleted",
                 "delete_enum_used_in_struct",
                 "delete_scope_w_enum_used_in_struct",
-                "redefine_same_in_use"
+                "redefine_same_in_use",
+                "unsigned_value_w_signed_type_keeps_scope",
+                "signed_value_w_unsigned_type_keeps_scope"
             ]
         }, {
             "id": "BitmaskTypes",
@@ -347,7 +349,8 @@
                 "redefine_same_in_use",
                 "vector_wo_element_type",
                 "type_kind_vector_wo_element_type",
-                "remove_component_of_element_type"
+                "remove_component_of_element_type",
+                "append_to_moved_vector"
             ]
         }, {
             "id": "MapTypes",
@@ -799,7 +802,9 @@
                 "opaque_set_uint_to_char_out_of_signed_range",
                 "vector_elem_dtor_illegal",
                 "vector_elem_ctor_illegal",
-                "array_next_out_of_bounds_no_ptr"
+                "array_next_out_of_bounds_no_ptr",
+                "set_negative_zero_to_bool",
+                "get_negative_zero_as_bool"
             ]
         }, {
             "id": "DeserializeFromJson",
@@ -1400,7 +1405,8 @@
                 "serialize_w_pretty",
                 "serialize_parent_error_no_leak",
                 "serialize_sparse_derived_component",
-                "serialize_sparse_derived_component_up"
+                "serialize_sparse_derived_component_up",
+                "serialize_in_observer_after_observer_w_inout_none"
             ]
         }, {
             "id": "SerializeIterToRowJson",

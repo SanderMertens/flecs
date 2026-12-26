@@ -1651,6 +1651,8 @@ static int flecs_script_dep_template_init(
     flecs_script_dep_ctx_t *ctx,
     flecs_script_dep_ctx_t *outer)
 {
+    ecs_assert(outer != NULL, ECS_INTERNAL_ERROR, NULL);
+
     ecs_script_template_t *template = ctx->template;
     template->input_count = 0;
     template->async_input = UINT64_MAX;
@@ -1685,19 +1687,16 @@ static int flecs_script_dep_template_init(
     ecs_script_template_capture_t *captures = ecs_vec_first(
         &template->capture_input);
     for (i = 0; i < count; i ++) {
-        uint64_t outer_input = 0, outer_internal = 0, input = 0;
+        captures[i] = (ecs_script_template_capture_t){0};
         flecs_script_dep_var_get(outer, capture_sp[i],
-            &outer_input, &outer_internal);
-        if ((outer_input || outer_internal) &&
-            flecs_script_dep_input_new(ctx, &input))
+            &captures[i].outer_input, &captures[i].outer_internal);
+        if ((captures[i].outer_input || captures[i].outer_internal) &&
+            flecs_script_dep_input_new(ctx, &captures[i].input))
         {
             return -1;
         }
 
-        captures[i].outer_input = outer_input;
-        captures[i].outer_internal = outer_internal;
-        captures[i].input = input;
-        flecs_script_dep_var_set(ctx, i, input, 0);
+        flecs_script_dep_var_set(ctx, i, captures[i].input, 0);
     }
 
     for (i = 0; i < template->inherited_count; i ++) {
@@ -1766,13 +1765,6 @@ static int flecs_script_dep_template(
     }
 
     ecs_script_template_t *template = script->template_;
-    int32_t *capture_sp = ecs_vec_first(&template->capture_sp);
-    int32_t i, count = ecs_vec_count(&template->capture_sp);
-    for (i = 0; i < count; i ++) {
-        flecs_script_dep_var_get(outer, capture_sp[i],
-            &node->node.direct_input, &node->node.direct_internal);
-    }
-
     flecs_script_dep_ctx_t ctx = {
         .v = outer->v,
         .template = template,
@@ -1784,6 +1776,16 @@ static int flecs_script_dep_template(
 
     if (flecs_script_dep_analyze(&ctx, template->node->scope, outer)) {
         return -1;
+    }
+
+    ecs_script_template_capture_t *captures = ecs_vec_first(
+        &template->capture_input);
+    for (int32_t i = 0; i < ecs_vec_count(&template->capture_input); i ++) {
+        if (captures[i].input & template->node->scope->node.input) {
+            node->node.direct_input |= captures[i].outer_input;
+            node->node.direct_internal = flecs_script_dep_union(outer,
+                node->node.direct_internal, captures[i].outer_internal);
+        }
     }
 
     template->slots = ctx.slots;

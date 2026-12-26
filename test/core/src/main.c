@@ -1205,6 +1205,8 @@ void NonFragmentingChildOf_delete_parent_w_mixed_children_w_childof_grandchild_c
 void NonFragmentingChildOf_validate_children_of_instantiated_prefab(void);
 void NonFragmentingChildOf_validate_children_of_instantiated_prefab_child(void);
 void NonFragmentingChildOf_validate_children_of_prefab_w_owner(void);
+void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_instantiate(void);
+void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void);
 
 // Testsuite 'Hierarchies'
 void Hierarchies_setup(void);
@@ -1698,6 +1700,7 @@ void OnDelete_delete_with_panic_component_and_user(void);
 void OnDelete_delete_with_panic_target_and_user(void);
 void OnDelete_delete_query_entity_w_self_as_term(void);
 void OnDelete_delete_parent_of_query_entity_w_self_as_term(void);
+void OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove(void);
 
 // Testsuite 'Set'
 void Set_set_type_kind_wo_kind_component_from_script(void);
@@ -2292,6 +2295,7 @@ void Pairs_target_kind_entity_value(void);
 void Pairs_target_kind_exclusive(void);
 void Pairs_add_isa_value_pair(void);
 void Pairs_add_childof_value_pair(void);
+void Pairs_get_target_for_id_from_2nd_base_of_target(void);
 
 // Testsuite 'Trigger'
 void Trigger_on_add_trigger_before_table(void);
@@ -2709,6 +2713,7 @@ void Observer_2_singleton_terms_on_set(void);
 void Observer_yield_existing_on_remove(void);
 void Observer_yield_existing_on_remove_singleton(void);
 void Observer_yield_existing_on_remove_static_source(void);
+void Observer_yield_existing_on_remove_deleted_static_source(void);
 void Observer_on_set_singleton_set_component_named_entity(void);
 void Observer_on_add_this_w_singleton_set_after_this(void);
 void Observer_on_add_this_w_singleton_set_before_this(void);
@@ -2866,6 +2871,9 @@ void Observer_on_remove_other_table_on_delete(void);
 void Observer_on_remove_other_table_on_delete_with(void);
 void Observer_on_remove_other_table_on_delete_w_parent(void);
 void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void);
+void Observer_on_add_new_table_after_delete_wildcard_event_observer(void);
+void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void);
+void Observer_on_add_observer_delete_entity_during_set(void);
 
 // Testsuite 'ObserverOnSet'
 void ObserverOnSet_set_1_of_1(void);
@@ -3246,6 +3254,9 @@ void Prefab_instantiate_children_change_policy(void);
 void Prefab_add_override_after_base_remove(void);
 void Prefab_instantiate_child_id_w_deleted_slot(void);
 void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void);
+void Prefab_child_w_auto_override_dont_fragment(void);
+void Prefab_parent_child_w_auto_override_dont_fragment(void);
+void Prefab_delete_instance_in_on_add_observer_for_child(void);
 
 // Testsuite 'World'
 void World_setup(void);
@@ -3453,6 +3464,7 @@ void World_range_make_alive_recycled_id_of_inactive_range(void);
 void World_range_make_alive_one_of_multiple_recycled_ids_of_inactive_range(void);
 void World_set_invalid_frame_settings(void);
 void World_copy_map_type_in_storage_order(void);
+void World_range_new_from_range_after_make_alive_recycled_id_from_before_range(void);
 
 // Testsuite 'ExclusiveAccess'
 void ExclusiveAccess_self(void);
@@ -3834,6 +3846,7 @@ void Commands_defer_add_after_remove_all_private_stage(void);
 void Commands_defer_set_after_remove_all(void);
 void Commands_shrink_releases_command_stack(void);
 void Commands_shrink_releases_command_entries(void);
+void Commands_bulk_new_on_stage_delete_entity_before_merge(void);
 
 // Testsuite 'SingleThreadStaging'
 void SingleThreadStaging_setup(void);
@@ -8787,6 +8800,14 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
     {
         "validate_children_of_prefab_w_owner",
         NonFragmentingChildOf_validate_children_of_prefab_w_owner
+    },
+    {
+        "prefab_get_target_after_delete_prefab_child_before_instantiate",
+        NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_instantiate
+    },
+    {
+        "delete_tree_w_on_delete_target_pairs_to_child",
+        NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child
     }
 };
 
@@ -10703,6 +10724,10 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_parent_of_query_entity_w_self_as_term",
         OnDelete_delete_parent_of_query_entity_w_self_as_term
+    },
+    {
+        "delete_recycled_parent_after_new_w_parent_in_on_remove",
+        OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove
     }
 };
 
@@ -13041,6 +13066,10 @@ bake_test_case Pairs_testcases[] = {
     {
         "add_childof_value_pair",
         Pairs_add_childof_value_pair
+    },
+    {
+        "get_target_for_id_from_2nd_base_of_target",
+        Pairs_get_target_for_id_from_2nd_base_of_target
     }
 };
 
@@ -14701,6 +14730,10 @@ bake_test_case Observer_testcases[] = {
         Observer_yield_existing_on_remove_static_source
     },
     {
+        "yield_existing_on_remove_deleted_static_source",
+        Observer_yield_existing_on_remove_deleted_static_source
+    },
+    {
         "on_set_singleton_set_component_named_entity",
         Observer_on_set_singleton_set_component_named_entity
     },
@@ -15327,6 +15360,18 @@ bake_test_case Observer_testcases[] = {
     {
         "wildcard_observer_w_dont_keep_alive_delete_relationship",
         Observer_wildcard_observer_w_dont_keep_alive_delete_relationship
+    },
+    {
+        "on_add_new_table_after_delete_wildcard_event_observer",
+        Observer_on_add_new_table_after_delete_wildcard_event_observer
+    },
+    {
+        "on_remove_2_terms_up_delete_parent_by_dont_fragment_target",
+        Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target
+    },
+    {
+        "on_add_observer_delete_entity_during_set",
+        Observer_on_add_observer_delete_entity_during_set
     }
 };
 
@@ -16809,6 +16854,18 @@ bake_test_case Prefab_testcases[] = {
     {
         "add_prefab_to_parent_w_children_in_multiple_tables",
         Prefab_add_prefab_to_parent_w_children_in_multiple_tables
+    },
+    {
+        "child_w_auto_override_dont_fragment",
+        Prefab_child_w_auto_override_dont_fragment
+    },
+    {
+        "parent_child_w_auto_override_dont_fragment",
+        Prefab_parent_child_w_auto_override_dont_fragment
+    },
+    {
+        "delete_instance_in_on_add_observer_for_child",
+        Prefab_delete_instance_in_on_add_observer_for_child
     }
 };
 
@@ -17628,6 +17685,10 @@ bake_test_case World_testcases[] = {
     {
         "copy_map_type_in_storage_order",
         World_copy_map_type_in_storage_order
+    },
+    {
+        "range_new_from_range_after_make_alive_recycled_id_from_before_range",
+        World_range_new_from_range_after_make_alive_recycled_id_from_before_range
     }
 };
 
@@ -19128,6 +19189,10 @@ bake_test_case Commands_testcases[] = {
     {
         "shrink_releases_command_entries",
         Commands_shrink_releases_command_entries
+    },
+    {
+        "bulk_new_on_stage_delete_entity_before_merge",
+        Commands_bulk_new_on_stage_delete_entity_before_merge
     }
 };
 
@@ -20147,7 +20212,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NULL,
         NULL,
-        355,
+        357,
         NonFragmentingChildOf_testcases
     },
     {
@@ -20203,7 +20268,7 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        143,
+        144,
         OnDelete_testcases
     },
     {
@@ -20245,7 +20310,7 @@ static bake_test_suite suites[] = {
         "Pairs",
         NULL,
         NULL,
-        182,
+        183,
         Pairs_testcases
     },
     {
@@ -20259,7 +20324,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        456,
+        460,
         Observer_testcases
     },
     {
@@ -20301,14 +20366,14 @@ static bake_test_suite suites[] = {
         "Prefab",
         Prefab_setup,
         NULL,
-        234,
+        237,
         Prefab_testcases
     },
     {
         "World",
         World_setup,
         NULL,
-        204,
+        205,
         World_testcases
     },
     {
@@ -20336,7 +20401,7 @@ static bake_test_suite suites[] = {
         "Commands",
         NULL,
         NULL,
-        230,
+        231,
         Commands_testcases
     },
     {

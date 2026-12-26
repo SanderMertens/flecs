@@ -1838,6 +1838,7 @@ void Traversal_up_trav_and_isa_same_table(void);
 void Traversal_up_pair_tgt_var_skip_value_pair(void);
 void Traversal_up_childof_from_multiple_stages(void);
 void Traversal_cached_wildcard_self_up_multiple_targets_w_child(void);
+void Traversal_this_written_up_inherited_from_2nd_base(void);
 
 // Testsuite 'Cascade'
 void Cascade_parent_cascade(void);
@@ -2159,6 +2160,10 @@ void ChangeDetection_query_changed_no_matches_wo_detect_changes(void);
 void ChangeDetection_write_to_tag_w_component_does_not_change_other_query(void);
 void ChangeDetection_write_to_wildcard_w_tag_does_not_change_other_query(void);
 void ChangeDetection_cached_detect_changes_any_pair(void);
+void ChangeDetection_query_changed_after_set_singleton(void);
+void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void);
+void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void);
+void ChangeDetection_query_changed_after_table_clear_entities(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -2668,6 +2673,7 @@ void DontFragment_this_sparse_iter_fini_before_next(void);
 void DontFragment_1_wildcard_src_sparse_not(void);
 void DontFragment_this_pair_tgt_var_w_dont_fragment_rel_var_on_var(void);
 void DontFragment_wildcard_entity_src_after_dont_fragment_pair(void);
+void DontFragment_1_sparse_self_up_childof_all_children_own_component(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -10420,6 +10426,10 @@ bake_test_case Traversal_testcases[] = {
     {
         "cached_wildcard_self_up_multiple_targets_w_child",
         Traversal_cached_wildcard_self_up_multiple_targets_w_child
+    },
+    {
+        "this_written_up_inherited_from_2nd_base",
+        Traversal_this_written_up_inherited_from_2nd_base
     }
 };
 
@@ -11689,6 +11699,22 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "cached_detect_changes_any_pair",
         ChangeDetection_cached_detect_changes_any_pair
+    },
+    {
+        "query_changed_after_set_singleton",
+        ChangeDetection_query_changed_after_set_singleton
+    },
+    {
+        "write_to_sparse_component_in_table_wo_columns_does_not_change_other_query",
+        ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query
+    },
+    {
+        "write_to_sparse_component_in_table_w_columns_does_not_change_other_query",
+        ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query
+    },
+    {
+        "query_changed_after_table_clear_entities",
+        ChangeDetection_query_changed_after_table_clear_entities
     }
 };
 
@@ -13684,6 +13710,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "wildcard_entity_src_after_dont_fragment_pair",
         DontFragment_wildcard_entity_src_after_dont_fragment_pair
+    },
+    {
+        "1_sparse_self_up_childof_all_children_own_component",
+        DontFragment_1_sparse_self_up_childof_all_children_own_component
     }
 };
 
@@ -15961,7 +15991,7 @@ static bake_test_suite suites[] = {
         "Traversal",
         Traversal_setup,
         NULL,
-        193,
+        194,
         Traversal_testcases,
         1,
         Traversal_params
@@ -15984,7 +16014,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        84,
+        88,
         ChangeDetection_testcases
     },
     {
@@ -16025,7 +16055,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        169,
+        170,
         DontFragment_testcases,
         1,
         DontFragment_params

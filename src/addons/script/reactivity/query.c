@@ -264,14 +264,14 @@ bool flecs_script_query_iter(
     return true;
 }
 
-static ecs_entity_t flecs_script_query_ref_bound(
+static bool flecs_script_query_ref_bind(
     const ecs_script_query_node_t *node,
     const EcsScriptQuery *value,
-    const ecs_term_ref_t *ref)
+    ecs_term_ref_t *ref)
 {
     const char *name = flecs_script_query_ref_var(ref);
     if (!name) {
-        return 0;
+        return false;
     }
 
 #ifdef FLECS_QUERY_PLANS
@@ -279,7 +279,11 @@ static ecs_entity_t flecs_script_query_ref_bound(
     int32_t b;
     for (b = 0; b < node->bind_count; b ++) {
         if (node->binds[b].var == var) {
-            return value->binds[b];
+            ecs_flags64_t flags = ECS_TERM_REF_FLAGS(ref) &
+                ~(EcsIsVariable | EcsIsEntity | EcsIsName);
+            ref->id = value->binds[b] | EcsIsEntity | flags;
+            ref->name = NULL;
+            return true;
         }
     }
 #else
@@ -287,17 +291,7 @@ static ecs_entity_t flecs_script_query_ref_bound(
     (void)value;
 #endif
 
-    return 0;
-}
-
-static void flecs_script_query_ref_set(
-    ecs_term_ref_t *ref,
-    ecs_entity_t value)
-{
-    ecs_flags64_t flags = ECS_TERM_REF_FLAGS(ref) &
-        ~(EcsIsVariable | EcsIsEntity | EcsIsName);
-    ref->id = value | EcsIsEntity | flags;
-    ref->name = NULL;
+    return false;
 }
 
 void flecs_script_query_to_bool(
@@ -327,11 +321,7 @@ static void flecs_script_query_observe(
         ecs_term_t *term = &desc.terms[i];
         *term = q->terms[i];
 
-        ecs_entity_t src = flecs_script_query_ref_bound(
-            node, &slot->value, &term->src);
-        if (src) {
-            flecs_script_query_ref_set(&term->src, src);
-        }
+        flecs_script_query_ref_bind(node, &slot->value, &term->src);
 
         observable |= ecs_term_match_this(term) ||
             !(term->src.id & EcsIsVariable);
@@ -344,20 +334,22 @@ static void flecs_script_query_observe(
             continue;
         }
 
-        ecs_entity_t first = flecs_script_query_ref_bound(
+        bool bound = flecs_script_query_ref_bind(
             node, &slot->value, &term->first);
-        ecs_entity_t second = flecs_script_query_ref_bound(
+        bound |= flecs_script_query_ref_bind(
             node, &slot->value, &term->second);
-        if (!first && !second) {
+        if (!bound) {
             continue;
         }
 
         term->id = 0;
-        if (first) {
-            flecs_script_query_ref_set(&term->first, first);
-        }
-        if (second) {
-            flecs_script_query_ref_set(&term->second, second);
+        term->flags_ = 0;
+        if (ECS_TERM_REF_ID(&term->second) &&
+            !((term->first.id | term->second.id) & EcsIsVariable))
+        {
+            term->id = ecs_pair(ECS_TERM_REF_ID(&term->first),
+                ECS_TERM_REF_ID(&term->second));
+            term->first = term->second = (ecs_term_ref_t){0};
         }
     }
 

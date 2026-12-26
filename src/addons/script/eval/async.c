@@ -27,10 +27,13 @@ typedef struct flecs_script_event_sub_t {
     ecs_vec_t queue; /* vec<void*> */
     int32_t first;
     int32_t ready;
+    int32_t index;
+    ecs_script_task_t *task;
+    struct flecs_script_event_sub_t *next;
 } flecs_script_event_sub_t;
 
 struct ecs_script_task_t {
-    ecs_vec_t event_subs; /* vec<flecs_script_event_sub_t> */
+    flecs_script_event_sub_t *event_subs;
     ecs_script_t *script;
     ecs_script_runner_t *runner;
     ecs_script_ir_vm_t *vm;
@@ -709,7 +712,6 @@ static ecs_script_task_t* flecs_script_task_alloc(
     ecs_size_t offset = ECS_ALIGN(ECS_SIZEOF(ecs_script_task_t), engine_align);
     ecs_script_task_t *result = ecs_os_malloc(offset + engine_size);
     ecs_os_zeromem(result);
-    ecs_vec_init_t(NULL, &result->event_subs, flecs_script_event_sub_t, 0);
     if (impl->ir_enabled) {
         result->vm = ECS_OFFSET(result, offset);
         result->v = &result->vm->v;
@@ -739,10 +741,9 @@ static void flecs_script_task_event_subs_fini(
 {
     ecs_world_t *world = task->v->world;
     ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
-    flecs_script_event_sub_t *subs = ecs_vec_first(&task->event_subs);
-    int32_t s, sub_count = ecs_vec_count(&task->event_subs);
-    for (s = 0; s < sub_count; s ++) {
-        flecs_script_event_sub_t *sub = &subs[s];
+    flecs_script_event_sub_t *sub, *next;
+    for (sub = task->event_subs; sub; sub = next) {
+        next = sub->next;
         if (sub->future) {
             sub->future->ctx = NULL;
             ecs_script_future_release(sub->future);
@@ -756,9 +757,12 @@ static void flecs_script_task_event_subs_fini(
         }
 
         ecs_vec_fini_t(NULL, &sub->queue, void*);
+        ecs_vec_last_t(&rt->event_subs, flecs_script_event_sub_t*)[0]->index =
+            sub->index;
+        ecs_vec_remove_t(
+            &rt->event_subs, flecs_script_event_sub_t*, sub->index);
+        ecs_os_free(sub);
     }
-
-    ecs_vec_fini_t(NULL, &task->event_subs, flecs_script_event_sub_t);
 }
 
 static void flecs_script_task_dealloc(
@@ -807,7 +811,7 @@ static int flecs_script_task_engine_init(
 
         task->vm->can_suspend = true;
     } else {
-        flecs_script_runner_init(task->runner, task->v);
+        flecs_script_runner_init(task->runner);
         task->runner->can_suspend = true;
     }
 
@@ -1492,15 +1496,12 @@ static flecs_script_event_sub_t* flecs_script_task_event_sub(
     ecs_script_task_t *task,
     ecs_entity_t event)
 {
-    flecs_script_event_sub_t *subs = ecs_vec_first(&task->event_subs);
-    int32_t i, count = ecs_vec_count(&task->event_subs);
-    for (i = 0; i < count; i ++) {
-        if (subs[i].event == event) {
-            return &subs[i];
-        }
+    flecs_script_event_sub_t *sub = task->event_subs;
+    while (sub && sub->event != event) {
+        sub = sub->next;
     }
 
-    return NULL;
+    return sub;
 }
 
 static flecs_script_event_sub_t* flecs_script_task_event_subscribe(
@@ -1516,12 +1517,16 @@ static flecs_script_event_sub_t* flecs_script_task_event_subscribe(
         task->v->world, event, EcsScriptFunction);
     ecs_assert(f != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    sub = ecs_vec_append_t(
-        NULL, &task->event_subs, flecs_script_event_sub_t);
-    ecs_os_zeromem(sub);
+    ecs_vec_t *subs = &flecs_script_runtime_get(task->v->world)->event_subs;
+    sub = ecs_os_calloc_t(flecs_script_event_sub_t);
     sub->event = event;
     sub->type = f->return_type;
+    sub->task = task;
+    sub->index = ecs_vec_count(subs);
+    sub->next = task->event_subs;
+    task->event_subs = sub;
     ecs_vec_init_t(NULL, &sub->queue, void*, 0);
+    ecs_vec_append_t(NULL, subs, flecs_script_event_sub_t*)[0] = sub;
     return sub;
 }
 
@@ -1544,6 +1549,7 @@ static void flecs_script_event_sub_resolve_next(
     rt->event_queued --;
 
     ecs_value_t result = { .type = sub->type, .ptr = value };
+    sub->future = NULL;
     ecs_script_future_resolve(future, &result);
     ecs_script_future_release(future);
     ecs_ptr_free_w_type_info(world,
@@ -1600,16 +1606,13 @@ static void flecs_script_event_deliver(
     const ecs_type_info_t *ti = ecs_get_type_info(world, type);
     ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
-    int32_t t, task_count = ecs_vec_count(&rt->async_tasks);
-    for (t = 0; t < task_count; t ++) {
-        ecs_script_task_t *task = tasks[t];
-        if (!task || task->status != EcsScriptTaskPending) {
-            continue;
-        }
-
-        flecs_script_event_sub_t *sub = flecs_script_task_event_sub(task, event);
-        if (!sub) {
+    flecs_script_event_sub_t **subs = ecs_vec_first(&rt->event_subs);
+    int32_t s, sub_count = ecs_vec_count(&rt->event_subs);
+    for (s = 0; s < sub_count; s ++) {
+        flecs_script_event_sub_t *sub = subs[s];
+        if (sub->event != event || sub->task->sched_index < 0 ||
+            sub->task->status != EcsScriptTaskPending)
+        {
             continue;
         }
 
@@ -1736,23 +1739,13 @@ void flecs_script_event_emit(
 static void flecs_script_events_flush(
     ecs_script_runtime_t *rt)
 {
-    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
-    int32_t t, task_count = ecs_vec_count(&rt->async_tasks);
-    for (t = 0; t < task_count; t ++) {
-        if (!tasks[t]) {
-            continue;
-        }
-
-        flecs_script_event_sub_t *subs = ecs_vec_first(&tasks[t]->event_subs);
-        int32_t s, sub_count = ecs_vec_count(&tasks[t]->event_subs);
-        for (s = 0; s < sub_count; s ++) {
-            flecs_script_event_sub_t *sub = &subs[s];
-            sub->ready = ecs_vec_count(&sub->queue);
-            if (sub->future && sub->ready) {
-                ecs_script_future_t *future = sub->future;
-                sub->future = NULL;
-                flecs_script_event_sub_resolve_next(rt, sub, future);
-            }
+    flecs_script_event_sub_t **subs = ecs_vec_first(&rt->event_subs);
+    int32_t s, sub_count = ecs_vec_count(&rt->event_subs);
+    for (s = 0; s < sub_count; s ++) {
+        flecs_script_event_sub_t *sub = subs[s];
+        sub->ready = ecs_vec_count(&sub->queue);
+        if (sub->future && sub->ready) {
+            flecs_script_event_sub_resolve_next(rt, sub, sub->future);
         }
     }
 }
@@ -2032,6 +2025,9 @@ void flecs_script_await_launch(
     bool is_local = call->calldata.async_callback == flecs_script_event_wait;
 #ifdef FLECS_PIPELINE
     is_local |= call->calldata.async_callback == flecs_script_time_wait;
+#endif
+#ifdef FLECS_SCRIPT_INPUT
+    is_local |= call->calldata.async_callback == flecs_script_input_wait;
 #endif
     is_local &= flecs_script_runtime_get(world)->current_task->is_async_block;
     async->future = flecs_script_future_launch(world, &call->calldata,

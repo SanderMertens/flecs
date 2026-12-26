@@ -8,8 +8,6 @@
 #ifdef FLECS_SCRIPT
 #include "../script.h"
 
-static ECS_TAG_DECLARE(EcsScriptUpdateEvent);
-
 static bool flecs_script_ref_matches(
     const ecs_script_ref_t *first,
     const ecs_script_ref_t *second)
@@ -22,17 +20,23 @@ static bool flecs_script_ref_matches(
             !ecs_os_strcmp(first->name, second->name)));
 }
 
-static ecs_script_ref_t* flecs_script_ref_add(
+static bool flecs_script_ref_is_observed(
+    const ecs_script_ref_t *observed,
+    const ecs_script_ref_t *ref)
+{
+    return flecs_script_ref_matches(observed, ref) && observed->observer &&
+        observed->input == ref->input &&
+        observed->is_resolve == ref->is_resolve;
+}
+
+ecs_script_ref_t* flecs_script_ref_ensure(
     ecs_vec_t *refs,
-    const ecs_script_ref_t *value,
-    bool match_input)
+    const ecs_script_ref_t *value)
 {
     ecs_script_ref_t *array = ecs_vec_first(refs);
     int32_t i, count = ecs_vec_count(refs);
     for (i = 0; i < count; i ++) {
-        if (flecs_script_ref_matches(&array[i], value) &&
-            (!match_input || array[i].input == value->input))
-        {
+        if (flecs_script_ref_matches(&array[i], value)) {
             return &array[i];
         }
     }
@@ -41,13 +45,6 @@ static ecs_script_ref_t* flecs_script_ref_add(
     *ref = *value;
     ref->observer = 0;
     return ref;
-}
-
-ecs_script_ref_t* flecs_script_ref_ensure(
-    ecs_vec_t *refs,
-    const ecs_script_ref_t *value)
-{
-    return flecs_script_ref_add(refs, value, false);
 }
 
 static void flecs_script_ref_eval(
@@ -297,14 +294,14 @@ static void flecs_script_ref_dispatch(
     if (stage) {
         if (s->script && flecs_script_impl(s->script)->evaluating) {
             uint64_t active = flecs_script_impl(s->script)->evaluating_inputs;
-            if (!active || !(input & ~active)) {
+            if (!active || !(input &= ~active)) {
                 return;
             }
         }
         if (instance && s->template_ && ecs_is_alive(world, instance)) {
             const EcsScriptTemplateRoot *root = ecs_get_pair(world,
                 instance, EcsScriptTemplateRoot, script);
-            if (root && root->evaluating && !(input & ~root->evaluating)) {
+            if (root && root->evaluating && !(input &= ~root->evaluating)) {
                 return;
             }
         }
@@ -344,15 +341,29 @@ static void flecs_script_ref_on_set(
         return;
     }
 
-    for (int32_t i = 0; i < it->count; i ++) {
-        ecs_map_iter_t sub = ecs_map_iter(ecs_map_get_deref(
-            &ctx->subscribers, ecs_map_t, it->entities[i]));
-        while (ecs_map_next(&sub)) {
-            uint64_t inputs = ecs_map_value(&sub);
-            for (; inputs; inputs &= inputs - 1) {
-                flecs_script_ref_dispatch(it->world, it->stage, ctx->script,
-                    ecs_map_key(&sub), inputs & (~inputs + 1));
+    if (ctx->entity && it->count == 1 && it->entities[0] != ctx->entity) {
+        return;
+    }
+
+    bool by_ref = it->count >
+        flecs_uto(int32_t, ecs_map_count(&ctx->subscribers));
+    ecs_map_iter_t refs = ecs_map_iter(&ctx->subscribers);
+    for (int32_t i = 0; by_ref ? ecs_map_next(&refs) : i < it->count; i ++) {
+        ecs_entity_t entity = by_ref ? ecs_map_key(&refs) : it->entities[i];
+        if (by_ref) {
+            ecs_record_t *r = flecs_entities_try(it->world, entity);
+            int32_t row = r ? ECS_RECORD_TO_ROW(r->row) - it->offset : -1;
+            if (row < 0 || row >= it->count || it->entities[row] != entity) {
+                continue;
             }
+        }
+
+        ecs_map_iter_t sub = ecs_map_iter(ecs_map_get_deref(
+            &ctx->subscribers, ecs_map_t, entity));
+        while (ecs_map_next(&sub)) {
+            ecs_entity_t instance = ecs_map_key(&sub);
+            flecs_script_ref_dispatch(it->world, it->stage, ctx->script,
+                instance == ctx->script ? 0 : instance, ecs_map_value(&sub));
         }
     }
 }
@@ -398,59 +409,56 @@ void flecs_script_ref_enqueue(
     uint64_t key_data[3] = {
         script, instance, ((uint64_t)(uint32_t)entry.depth << 1) | (input != 0)
     };
-    uint64_t key = flecs_hash(key_data, ECS_SIZEOF(key_data));
-    ecs_map_val_t *index = ecs_map_get(&rt->pending_index, key);
-    if (index && (int32_t)index[0] < ecs_vec_count(&rt->pending)) {
-        int32_t i = (int32_t)index[0];
+    entry.key = flecs_hash(key_data, ECS_SIZEOF(key_data));
+    ecs_map_val_t *index = ecs_map_ensure(&rt->pending_index, entry.key);
+    if (index[0] > (ecs_map_val_t)rt->pending_next) {
         ecs_script_pending_t *cur = ecs_vec_get_t(
-            &rt->pending, ecs_script_pending_t, i);
-        if (i >= rt->pending_next && cur->script == script &&
-            cur->instance == instance && cur->depth == entry.depth &&
-            (cur->input != 0) == (input != 0))
+            &rt->pending, ecs_script_pending_t, (int32_t)index[0] - 1);
+        if (cur->script == script && cur->instance == instance &&
+            cur->depth == entry.depth && (cur->input != 0) == (input != 0))
         {
             cur->input |= input;
+            rt->pending_instantiate += instantiate && !cur->instantiate;
             cur->instantiate |= instantiate;
             return;
         }
     }
 
-    ecs_map_ensure(&rt->pending_index, key)[0] =
-        (ecs_map_val_t)ecs_vec_count(&rt->pending);
+    rt->pending_instantiate += instantiate;
     ecs_vec_append_t(NULL, &rt->pending, ecs_script_pending_t)[0] = entry;
+    index[0] = (ecs_map_val_t)ecs_vec_count(&rt->pending);
 
-    if (rt->pending_marker || world->flush_depth || !stage ||
+    if (world->script_update_queued || world->flush_depth || !stage ||
         (world->flags & EcsWorldReadonly) || (rt->update_depth && !instantiate))
     {
         return;
     }
 
-    rt->pending_marker = true;
-    ecs_enqueue(stage, &(ecs_event_desc_t){
-        .event = EcsScriptUpdateEvent,
-        .entity = EcsAny
-    });
+    world->script_update_queued = true;
+    flecs_enqueue_script_update(flecs_stage_from_world(&stage));
 }
 
-static void flecs_script_on_update_event(
-    ecs_iter_t *it)
+void flecs_script_flush_pending(
+    ecs_world_t *world)
 {
-    ecs_assert(ecs_is_stage(it->stage), ECS_INTERNAL_ERROR, NULL);
-    ecs_world_t *world = it->world;
-    ecs_assert(flecs_poly_is(world, ecs_world_t), ECS_INTERNAL_ERROR, NULL);
+    ecs_script_runtime_t *rt = world->stages[0]->runtime;
+    if (!rt || !ecs_vec_count(&rt->pending) ||
+        (world->flags & EcsWorldReadonly))
+    {
+        return;
+    }
 
-    ecs_script_runtime_t *rt = flecs_script_runtime_get(world);
-    rt->pending_marker = false;
-}
+    bool active = rt->pending_active;
+    bool instantiate_only = active || rt->update_depth;
+    if ((active && !rt->template_depth) ||
+        (instantiate_only && !rt->pending_instantiate))
+    {
+        return;
+    }
 
-static void flecs_script_pending_run(
-    ecs_world_t *world,
-    ecs_script_runtime_t *rt,
-    int32_t from,
-    bool instantiate_only)
-{
-    int32_t i, prev_depth = rt->template_depth;
-    int32_t level = 0, next_level = INT32_MAX;
-    int32_t prev_next = rt->pending_next, prev_start = rt->pending_start;
+    int32_t i, from = rt->pending_start, prev_depth = rt->template_depth;
+    int32_t level = 0, next_level = INT32_MAX, prev_next = rt->pending_next;
+    rt->pending_active = true;
 next:
     for (i = from; i < ecs_vec_count(&rt->pending); i ++) {
         ecs_script_pending_t *entry = ecs_vec_get_t(
@@ -469,6 +477,12 @@ next:
         }
 
         entry->script = 0;
+        rt->pending_instantiate -= p.instantiate;
+        ecs_map_val_t *index = ecs_map_get(&rt->pending_index, p.key);
+        if (index && index[0] == (ecs_map_val_t)i + 1) {
+            ecs_map_remove(&rt->pending_index, p.key);
+        }
+
         rt->template_depth = p.depth;
         rt->pending_next = from;
         rt->pending_start = ecs_vec_count(&rt->pending);
@@ -488,47 +502,21 @@ next:
     }
 
     rt->pending_next = prev_next;
-    rt->pending_start = prev_start;
-    rt->template_depth = prev_depth;
-}
-
-void flecs_script_flush_pending(
-    ecs_world_t *world)
-{
-    ecs_script_runtime_t *rt = world->stages[0]->runtime;
-    if (!rt || !ecs_map_count(&rt->pending_index) ||
-        (world->flags & EcsWorldReadonly))
-    {
-        return;
-    }
-
-    bool active = rt->pending_active;
-    if (active && !rt->template_depth) {
-        return;
-    }
-
-    bool instantiate_only = active || rt->update_depth;
-    rt->pending_active = true;
-    flecs_script_pending_run(world, rt, rt->pending_start, instantiate_only);
+    rt->pending_start = from;
     rt->pending_active = active;
-    if (!instantiate_only) {
-        ecs_vec_clear(&rt->pending);
-        ecs_map_clear(&rt->pending_index);
-    }
+    rt->template_depth = prev_depth;
 }
 
 static void flecs_script_ref_ctx_free(
     void *ptr)
 {
     ecs_script_ref_ctx_t *ctx = ptr;
-    if (ecs_map_is_init(&ctx->subscribers)) {
-        ecs_map_iter_t it = ecs_map_iter(&ctx->subscribers);
-        while (ecs_map_next(&it)) {
-            ecs_map_fini(ecs_map_ptr(&it));
-            ecs_os_free(ecs_map_ptr(&it));
-        }
-        ecs_map_fini(&ctx->subscribers);
+    ecs_map_iter_t it = ecs_map_iter(&ctx->subscribers);
+    while (ecs_map_next(&it)) {
+        ecs_map_fini(ecs_map_ptr(&it));
+        ecs_os_free(ecs_map_ptr(&it));
     }
+    ecs_map_fini(&ctx->subscribers);
     ecs_os_free(ctx->name);
     ecs_os_free(ctx);
 }
@@ -545,7 +533,7 @@ static ecs_entity_t flecs_script_ref_observer_init(
 
     ecs_script_ref_ctx_t *ctx = ecs_os_calloc_t(ecs_script_ref_ctx_t);
     ctx->script = script;
-    ctx->instance = instance;
+    ctx->instance = instance == script ? 0 : instance;
     ctx->name = name ? ecs_os_strdup(name) : NULL;
     ctx->input = input;
 
@@ -575,20 +563,17 @@ static ecs_entity_t flecs_script_create_ref_observer(
             : flecs_script_ref_on_set
     };
 
-    const char *name = NULL;
-    if (ref->is_resolve && ref->name) {
+    if (ref->name) {
         desc.query.terms[0].id = ecs_pair_t(EcsIdentifier, EcsName);
         if (ref->component) {
             desc.query.terms[1].id = ref->component;
             desc.query.terms[2].id = ecs_id(EcsTypeSerializer);
             desc.query.terms[2].oper = EcsOptional;
         }
-
-        name = ref->name;
     } else {
         desc.query.terms[0].id = ref->component;
         desc.query.terms[0].src.id = ref->entity;
-        if (!ref->entity && !ref->is_has) {
+        if (!ref->entity && !ref->is_has && ref->instance != script) {
             desc.events[1] = EcsOnRemove;
             desc.query.flags |= EcsQueryDontKeepAlive;
         }
@@ -601,7 +586,7 @@ static ecs_entity_t flecs_script_create_ref_observer(
     }
 
     return flecs_script_ref_observer_init(world, script, instance, &desc,
-        ref->is_resolve ? 0 : ref->input, name);
+        ref->is_resolve ? 0 : ref->input, ref->name);
 }
 
 ecs_entity_t flecs_script_query_observer_init(
@@ -636,19 +621,30 @@ static void flecs_script_ref_subscribe(
 
     ecs_vec_t *shared = &ecs_get_mut(world, script, EcsScript)->dyn_observers;
     ecs_vec_init_if_t(shared, ecs_script_ref_t);
-    ecs_script_ref_t *entry = flecs_script_ref_ensure(shared,
-        &(ecs_script_ref_t){.component = ref->component, .is_has = ref->is_has});
-    if (!entry->observer) {
-        entry->observer = flecs_script_create_ref_observer(world, script, 0, entry);
-    }
     ref->instance = instance;
-    ref->observer = entry->observer;
+    ecs_script_ref_t *refs = ecs_vec_first(shared);
+    for (int32_t i = 0; !ref->observer && i < ecs_vec_count(shared); i ++) {
+        if (refs[i].entity && refs[i].component == ref->component &&
+            refs[i].is_has == ref->is_has)
+        {
+            ref->observer = refs[i].observer;
+        }
+    }
+    if (!ref->observer) {
+        ref->observer = flecs_script_create_ref_observer(world, script, 0,
+            &(ecs_script_ref_t){.component = ref->component,
+                .is_has = ref->is_has, .instance = instance});
+        if (instance != script) {
+            ecs_vec_append_t(NULL, shared, ecs_script_ref_t)[0] = *ref;
+        }
+    }
     ecs_script_ref_ctx_t *ctx = ecs_observer_get(world, ref->observer)->ctx;
     ecs_map_init_if(&ctx->subscribers, NULL);
     ecs_map_t *subs = ecs_map_ensure_alloc_t(
         &ctx->subscribers, ecs_map_t, ref->entity);
     ecs_map_init_if(subs, NULL);
     ecs_map_ensure(subs, instance)[0] |= ref->input;
+    ctx->entity = ecs_map_count(&ctx->subscribers) == 1 ? ref->entity : 0;
 }
 
 static void flecs_script_ref_unsubscribe(
@@ -677,24 +673,26 @@ static void flecs_script_ref_unsubscribe(
         ecs_map_fini(subs);
         ecs_map_remove_free(&ctx->subscribers, ref->entity);
         if (ecs_map_count(&ctx->subscribers)) {
+            ecs_map_iter_t it = ecs_map_iter(&ctx->subscribers);
+            ctx->entity = ecs_map_count(&ctx->subscribers) == 1 &&
+                ecs_map_next(&it) ? ecs_map_key(&it) : 0;
             return;
         }
-        EcsScript *s = ecs_is_alive(world, ctx->script)
+        EcsScript *s = ref->instance != ctx->script &&
+            ecs_is_alive(world, ctx->script)
             ? ecs_get_mut(world, ctx->script, EcsScript) : NULL;
-        if (s) {
+        for (int32_t i = 0; s && i < ecs_vec_count(&s->dyn_observers); i ++) {
             ecs_script_ref_t *refs = ecs_vec_first(&s->dyn_observers);
-            for (int32_t i = 0; i < ecs_vec_count(&s->dyn_observers); i ++) {
-                if (refs[i].observer == ref->observer) {
-                    ecs_vec_remove_t(&s->dyn_observers, ecs_script_ref_t, i);
-                    break;
-                }
+            if (refs[i].observer == ref->observer) {
+                ecs_vec_remove_t(&s->dyn_observers, ecs_script_ref_t, i);
+                break;
             }
         }
     }
     ecs_delete(world, ref->observer);
 }
 
-static void flecs_script_update_ref_observers(
+void flecs_script_update_ref_observers(
     ecs_world_t *world,
     ecs_entity_t script,
     ecs_entity_t instance,
@@ -703,21 +701,26 @@ static void flecs_script_update_ref_observers(
 {
     ecs_vec_init_if_t(observers, ecs_script_ref_t);
     ecs_script_ref_t *new_refs = ecs_vec_first(refs);
-    int32_t i, new_count = ecs_vec_count(refs);
+    int32_t i, new_count = 0;
 
-    for (i = 0; i < new_count; i ++) {
+    for (i = 0; i < ecs_vec_count(refs); i ++) {
         ecs_script_ref_t value = new_refs[i];
         value.name = value.is_resolve ? value.name : NULL;
         ecs_script_ref_t *old_refs = ecs_vec_first(observers);
-        int32_t j, old_count = ecs_vec_count(observers);
-        for (j = i; j < old_count; j ++) {
-            if (old_refs[j].observer &&
-                old_refs[j].input == value.input &&
-                old_refs[j].is_resolve == value.is_resolve &&
-                flecs_script_ref_matches(&old_refs[j], &value))
+        int32_t j = new_count, old_count = ecs_vec_count(observers);
+        if (j == old_count || !flecs_script_ref_is_observed(&old_refs[j], &value)) {
+            j = 0;
+            while (j < old_count &&
+                !flecs_script_ref_is_observed(&old_refs[j], &value))
             {
-                break;
+                j ++;
             }
+        }
+
+        if (j < new_count ||
+            (value.entity && !ecs_is_alive(world, value.entity)))
+        {
+            continue;
         }
 
         if (j == old_count) {
@@ -728,8 +731,8 @@ static void flecs_script_update_ref_observers(
             old_refs = ecs_vec_first(observers);
         }
 
-        value = old_refs[i];
-        old_refs[i] = old_refs[j];
+        value = old_refs[new_count];
+        old_refs[new_count ++] = old_refs[j];
         old_refs[j] = value;
     }
 
@@ -746,16 +749,6 @@ static void flecs_script_update_ref_observers(
     ecs_vec_set_count_t(NULL, observers, ecs_script_ref_t, new_count);
 }
 
-void flecs_script_observe_refs(
-    ecs_world_t *world,
-    ecs_entity_t script,
-    ecs_vec_t *refs,
-    ecs_vec_t *observers)
-{
-    flecs_script_ref_observers_clear(world, observers);
-    flecs_script_update_ref_observers(world, script, 0, refs, observers);
-}
-
 void flecs_script_record_dyn_ref(
     ecs_vec_t *run_refs,
     ecs_entity_t entity,
@@ -763,12 +756,22 @@ void flecs_script_record_dyn_ref(
     uint64_t input,
     bool is_has)
 {
-    flecs_script_ref_add(run_refs, &(ecs_script_ref_t){
+    ecs_script_ref_t ref = {
         .entity = entity,
         .component = component,
         .input = input,
         .is_has = is_has
-    }, true);
+    };
+    ecs_script_ref_t *refs = ecs_vec_first(run_refs);
+    int32_t i, count = ecs_vec_count(run_refs);
+    for (i = count - 1; i >= 0 && i >= count - 4; i --) {
+        if (refs[i].input == input && flecs_script_ref_matches(&refs[i], &ref)) {
+            ecs_vec_remove_t(run_refs, ecs_script_ref_t, i);
+            break;
+        }
+    }
+
+    ecs_vec_append_t(NULL, run_refs, ecs_script_ref_t)[0] = ref;
 }
 
 void ecs_function_read(
@@ -833,54 +836,26 @@ void flecs_script_update_dyn_observers(
     uint64_t input)
 {
     ecs_script_ref_t *new_refs = ecs_vec_first(run_refs);
+    ecs_script_ref_t *old_refs = ecs_vec_first(observers);
     int32_t i, new_count = ecs_vec_count(run_refs);
+    int32_t old_count = ecs_vec_count(observers);
 
-    if (!new_count && !ecs_vec_count(observers)) {
+    if (!new_count && !old_count) {
         return;
     }
 
-    uint64_t recorded = 0;
     for (i = 0; i < new_count; i ++) {
-        recorded |= new_refs[i].input;
+        input |= new_refs[i].input;
     }
 
-    uint64_t discard = input | recorded;
-
-    ecs_vec_t refs;
-    ecs_vec_init_t(NULL, &refs, ecs_script_ref_t, new_count);
-
-    ecs_script_ref_t *old_refs = ecs_vec_first(observers);
-    int32_t old_count = ecs_vec_count(observers);
     for (i = 0; i < old_count; i ++) {
-        if (old_refs[i].input & discard) {
-            continue;
+        if (!(old_refs[i].input & input)) {
+            ecs_vec_append_t(NULL, run_refs, ecs_script_ref_t)[0] = old_refs[i];
         }
-
-        if (old_refs[i].entity && !ecs_is_alive(world, old_refs[i].entity)) {
-            continue;
-        }
-
-        ecs_script_ref_t *ref = ecs_vec_append_t(
-            NULL, &refs, ecs_script_ref_t);
-        *ref = old_refs[i];
-        ref->observer = 0;
-    }
-
-    for (i = 0; i < new_count; i ++) {
-        if (new_refs[i].entity && !ecs_is_alive(world, new_refs[i].entity)) {
-            continue;
-        }
-
-        ecs_script_ref_t *ref = ecs_vec_append_t(
-            NULL, &refs, ecs_script_ref_t);
-        *ref = new_refs[i];
-        ref->observer = 0;
     }
 
     flecs_script_update_ref_observers(
-        world, script, instance, &refs, observers);
-
-    ecs_vec_fini_t(NULL, &refs, ecs_script_ref_t);
+        world, script, instance ? instance : script, run_refs, observers);
 }
 
 void flecs_script_update_resolve_observers(
@@ -960,21 +935,10 @@ void flecs_script_update_resolve_observers(
         }
     }
 
-    if (!ecs_vec_count(&resolve_refs)) {
-        ecs_script_ref_t *old_refs = ecs_vec_first(observers);
-        int32_t old_count = ecs_vec_count(observers);
-        for (i = 0; i < old_count; i ++) {
-            if (old_refs[i].is_resolve) {
-                ecs_script_ref_t *ref = ecs_vec_append_t(
-                    NULL, &resolve_refs, ecs_script_ref_t);
-                *ref = old_refs[i];
-                ref->observer = 0;
-            }
-        }
+    if (ecs_vec_count(&resolve_refs)) {
+        flecs_script_update_ref_observers(
+            world, script, 0, &resolve_refs, observers);
     }
-
-    flecs_script_update_ref_observers(
-        world, script, 0, &resolve_refs, observers);
 
     ecs_vec_fini_t(NULL, &resolve_refs, ecs_script_ref_t);
 }
@@ -1005,19 +969,6 @@ void flecs_script_ref_observers_clear(
 
     flecs_script_ref_observers_fini(observers);
     ecs_vec_init_t(NULL, observers, ecs_script_ref_t, 0);
-}
-
-void flecs_script_refs_import(
-    ecs_world_t *world)
-{
-    ECS_TAG_DEFINE(world, EcsScriptUpdateEvent);
-
-    ecs_observer(world, {
-        .entity = ecs_entity(world, { .name = "ScriptUpdateObserver" }),
-        .query.terms = {{ .id = EcsAny }},
-        .events = { EcsScriptUpdateEvent },
-        .callback = flecs_script_on_update_event
-    });
 }
 
 #endif

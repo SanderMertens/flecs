@@ -28837,3 +28837,179 @@ void Eval_instantiate_prefab_w_symmetric_child(void) {
 
     ecs_fini(world);
 }
+
+typedef struct {
+    int64_t header;
+    int32_t elems[3];
+} OpaqueArray;
+
+static size_t OpaqueArray_count(const void *ptr) {
+    (void)ptr;
+    return 3;
+}
+
+static void* OpaqueArray_ensure(void *ptr, size_t elem) {
+    return &((OpaqueArray*)ptr)->elems[elem];
+}
+
+void Eval_opaque_array_element(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueArray);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueArray),
+        .type.as_type = ecs_array(world, {
+            .type = ecs_id(ecs_i32_t), .count = 3
+        }),
+        .type.ensure_element = OpaqueArray_ensure,
+        .type.count = OpaqueArray_count
+    });
+
+    const char *expr =
+    HEAD "struct Result(value: i32)"
+    LINE "const v: OpaqueArray = [10, 20, 30]"
+    LINE "e { Result: {v[1]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(result != 0);
+    test_assert(e != 0);
+
+    const int32_t *ptr = ecs_get_id(world, e, result);
+    test_assert(ptr != NULL);
+    test_int(*ptr, 20);
+
+    ecs_fini(world);
+}
+
+void Eval_opaque_vector_element(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, IntVec);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(IntVec),
+        .type.as_type = ecs_vector(world, { .type = ecs_id(ecs_i32_t) }),
+        .type.ensure_element = IntVec_ensure,
+        .type.count = IntVec_count,
+        .type.resize = IntVec_resize
+    });
+
+    int32_t elems[] = {10, 20, 30};
+    ecs_entity_t src = ecs_entity(world, { .name = "src" });
+    ecs_set(world, src, IntVec, {false, 3, elems});
+
+    const char *expr =
+    HEAD "struct Result(value: i32)"
+    LINE "e { Result: {src[IntVec][1]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t result = ecs_lookup(world, "Result");
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(result != 0);
+    test_assert(e != 0);
+
+    const int32_t *ptr = ecs_get_id(world, e, result);
+    test_assert(ptr != NULL);
+    test_int(*ptr, 20);
+
+    ecs_fini(world);
+}
+
+typedef struct {
+    ecs_vec_t items[2];
+} VectorArrayMember;
+
+void Eval_inline_array_member_w_vectors(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, VectorArrayMember);
+
+    ecs_entity_t ints = ecs_vector(world, { .type = ecs_id(ecs_i32_t) });
+    ecs_struct(world, {
+        .entity = ecs_id(VectorArrayMember),
+        .members = {{ "items", ints, .count = 2 }}
+    });
+
+    const char *expr =
+    HEAD "e { VectorArrayMember: {items: [[10, 20], [30]]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    const VectorArrayMember *ptr = ecs_get(world, e, VectorArrayMember);
+    test_assert(ptr != NULL);
+    test_int(ecs_vec_count(&ptr->items[0]), 2);
+    test_int(ecs_vec_get_t(&ptr->items[0], int32_t, 0)[0], 10);
+    test_int(ecs_vec_get_t(&ptr->items[0], int32_t, 1)[0], 20);
+    test_int(ecs_vec_count(&ptr->items[1]), 1);
+    test_int(ecs_vec_get_t(&ptr->items[1], int32_t, 0)[0], 30);
+
+    ecs_fini(world);
+}
+
+typedef struct {
+    int64_t header;
+    int32_t elems[3];
+} OpaqueArrayElem;
+
+typedef struct {
+    OpaqueArrayElem items[2];
+} OpaqueArrayMember;
+
+static void* OpaqueArrayElem_ensure(void *ptr, size_t elem) {
+    return &((OpaqueArrayElem*)ptr)->elems[elem];
+}
+
+void Eval_inline_array_member_w_opaque_arrays(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueArrayElem);
+    ECS_COMPONENT(world, OpaqueArrayMember);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueArrayElem),
+        .type.as_type = ecs_array(world, {
+            .type = ecs_id(ecs_i32_t), .count = 3
+        }),
+        .type.ensure_element = OpaqueArrayElem_ensure
+    });
+
+    ecs_struct(world, {
+        .entity = ecs_id(OpaqueArrayMember),
+        .members = {{ "items", ecs_id(OpaqueArrayElem), .count = 2 }}
+    });
+
+    const char *expr =
+    HEAD "e { OpaqueArrayMember: {items: [[10, 20, 30], [40, 50, 60]]} }";
+
+    test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    const OpaqueArrayMember *ptr = ecs_get(world, e, OpaqueArrayMember);
+    test_assert(ptr != NULL);
+    test_int(ptr->items[0].elems[0], 10);
+    test_int(ptr->items[0].elems[1], 20);
+    test_int(ptr->items[0].elems[2], 30);
+    test_int(ptr->items[1].elems[0], 40);
+    test_int(ptr->items[1].elems[1], 50);
+    test_int(ptr->items[1].elems[2], 60);
+
+    ecs_fini(world);
+}

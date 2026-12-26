@@ -3355,6 +3355,58 @@ void Template_clear_script_w_template_w_on_remove_observer_added_after(void) {
     ecs_fini(world);
 }
 
+static void Template_delete_instance(ecs_iter_t *it) {
+    ecs_entity_t *instance = it->ctx;
+    if (*instance) {
+        ecs_delete(it->stage, *instance);
+        *instance = 0;
+    }
+}
+
+void Template_delete_instance_in_observer_while_updating(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            { "x", ecs_id(ecs_f32_t) },
+            { "y", ecs_id(ecs_f32_t) }
+        }
+    });
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  prop x: f32 = 0"
+        LINE "  for i in 0..10 { \"c{i}\" { Position: {x, i} } }"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    ecs_entity_t ctx = e;
+    ecs_observer(world, {
+        .query.terms = {{ .id = ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = Template_delete_instance,
+        .ctx = &ctx
+    });
+
+    ecs_set_id(world, e, t, sizeof(float), &(float){ 10 });
+
+    test_assert(!ecs_is_alive(world, e));
+    test_int(ecs_count(world, Position), 0);
+
+    ecs_fini(world);
+}
+
 void Template_prop_after_const(void) {
     ecs_world_t *world = ecs_init();
 
@@ -4225,6 +4277,93 @@ void Template_template_w_existing_observer(void) {
     ecs_fini(world);
 }
 
+typedef struct {
+    char *value;
+} Template_Text;
+
+typedef struct {
+    ecs_entity_t instance;
+    ecs_entity_t t;
+    char *buffers[8];
+    int32_t valid;
+    int32_t invalid;
+} Template_change_prop_ctx;
+
+static void Template_change_prop(ecs_iter_t *it) {
+    Template_change_prop_ctx *ctx = it->ctx;
+    const Template_Text *text = ecs_get_id(
+        it->world, it->entities[0], ecs_field_id(it, 0));
+
+    if (!ecs_os_strcmp(text->value, "second value") ||
+        !ecs_os_strcmp(text->value, "a changed value that is a lot longer"))
+    {
+        ctx->valid ++;
+    } else {
+        ctx->invalid ++;
+    }
+
+    if (ctx->instance) {
+        ecs_entity_t instance = ctx->instance;
+        ctx->instance = 0;
+        ecs_set_id(it->world, instance, ctx->t, sizeof(Template_Text),
+            &(Template_Text){ "a changed value that is a lot longer" });
+        for (int i = 0; i < 8; i ++) {
+            ctx->buffers[i] = ecs_os_strdup("not a value!");
+        }
+    }
+}
+
+void Template_change_string_prop_in_observer_while_updating(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {{ "value", ecs_id(ecs_string_t) }}
+    });
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  prop value: string = \"first value\""
+        LINE "  for i in 0..3 { \"c{i}\" { Text: {value} } }"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    Template_change_prop_ctx ctx = {
+        .instance = ecs_lookup(world, "e"),
+        .t = ecs_lookup(world, "T")
+    };
+    test_assert(ctx.instance != 0);
+    test_assert(ctx.t != 0);
+    ecs_entity_t e = ctx.instance;
+
+    ecs_observer(world, {
+        .query.terms = {{ .id = text }},
+        .events = { EcsOnSet },
+        .callback = Template_change_prop,
+        .ctx = &ctx
+    });
+
+    ecs_set_id(world, e, ctx.t, sizeof(Template_Text),
+        &(Template_Text){ "second value" });
+
+    test_assert(ctx.valid >= 3);
+    test_int(ctx.invalid, 0);
+
+    const Template_Text *c2 = ecs_get_id(
+        world, ecs_lookup(world, "e.c2"), text);
+    test_assert(c2 != NULL);
+    test_str(c2->value, "a changed value that is a lot longer");
+
+    for (int i = 0; i < 8; i ++) {
+        ecs_os_free(ctx.buffers[i]);
+    }
+
+    ecs_fini(world);
+}
+
 void Template_template_w_prop_w_value_name(void) {
     ecs_world_t *world = ecs_init();
 
@@ -4854,6 +4993,35 @@ void Template_injected_child_order_w_ordered_children(void) {
     test_uint(children.ids[0], chrome);
     test_uint(children.ids[1], a);
     test_uint(children.ids[2], b);
+
+    ecs_fini(world);
+}
+
+void Template_remove_template_w_ordered_children(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  flecs.core.OrderedChildren"
+        LINE "  child {}"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    test_assert(ecs_has_id(world, e, EcsOrderedChildren));
+    test_assert(ecs_lookup(world, "e.child") != 0);
+
+    ecs_remove_id(world, e, t);
+
+    test_assert(!ecs_has_id(world, e, t));
+    test_assert(!ecs_has_id(world, e, EcsOrderedChildren));
+    test_assert(ecs_lookup(world, "e.child") == 0);
 
     ecs_fini(world);
 }
@@ -10035,6 +10203,48 @@ void Template_redefine_w_ref_observer_add_remove_instance(void) {
     ecs_fini(world);
 }
 
+void Template_for_removed_component_is_reapplied(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t text = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Text" }),
+        .members = {{ "value", ecs_id(ecs_string_t) }}
+    });
+
+    const char *expr =
+        HEAD "template T {"
+        LINE "  prop x: i32 = 0"
+        LINE "  for i in 0..1 {"
+        LINE "    \"c{i}\" {"
+        LINE "      Text: {\"hello\"}"
+        LINE "      \"child_{x}\" {}"
+        LINE "    }"
+        LINE "  }"
+        LINE "}"
+        LINE "T e()";
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t t = ecs_lookup(world, "T");
+    test_assert(t != 0);
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+    ecs_entity_t c = ecs_lookup(world, "e.c0");
+    test_assert(c != 0);
+    test_assert(ecs_has_id(world, c, text));
+
+    ecs_remove_id(world, c, text);
+    ecs_set_id(world, e, t, sizeof(int32_t), &(int32_t){ 1 });
+    test_assert(ecs_lookup(world, "e.c0.child_1") != 0);
+
+    char *const *value = ecs_get_id(world, c, text);
+    test_assert(value != NULL);
+    test_str(*value, "hello");
+
+    ecs_fini(world);
+}
+
 void Template_redefine_w_conditional_existing_instance(void) {
     ecs_world_t *world = ecs_init();
 
@@ -11234,4 +11444,97 @@ void Template_template_inherits_queried_component(void) {
     test_assert(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL) != 0);
 
     ecs_fini(world);
+}
+
+void Template_ast_to_str_after_template_updated(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "template T { prop x: f32 = 1 }"
+    });
+    test_assert(s != 0);
+
+    ecs_script_t *script = ecs_script_parse(world, "other",
+        "e { T: {x: 2} }", &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    test_int(ecs_script_update(world, s, 0,
+        "template T { prop x: f32 = 3 }"), 0);
+
+    char *str = ecs_script_ast_to_str(script, false);
+    ecs_os_free(str);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+}
+
+static void* Template_poison_malloc(ecs_size_t size) {
+    int64_t *ptr = malloc(16 + (size_t)size);
+    ptr[0] = size;
+    return &ptr[2];
+}
+
+static void* Template_poison_calloc(ecs_size_t size) {
+    void *ptr = Template_poison_malloc(size);
+    memset(ptr, 0, (size_t)size);
+    return ptr;
+}
+
+static void Template_poison_free(void *ptr) {
+    if (ptr) {
+        memset(ptr, 0xFF, (size_t)((int64_t*)ptr)[-2]);
+    }
+}
+
+static void* Template_poison_realloc(void *ptr, ecs_size_t size) {
+    void *result = Template_poison_malloc(size);
+    if (ptr) {
+        int64_t old_size = ((int64_t*)ptr)[-2];
+        memcpy(result, ptr, (size_t)(old_size < size ? old_size : size));
+        Template_poison_free(ptr);
+    }
+    return result;
+}
+
+void Template_eval_parsed_script_after_template_updated(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_os_set_api_defaults();
+    ecs_os_api_t os_api = ecs_os_api;
+    os_api.malloc_ = Template_poison_malloc;
+    os_api.calloc_ = Template_poison_calloc;
+    os_api.realloc_ = Template_poison_realloc;
+    os_api.free_ = Template_poison_free;
+    ecs_os_set_api(&os_api);
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code = "template T { prop x: i32 = 1 }"
+    });
+    test_assert(s != 0);
+
+    ecs_script_t *script = ecs_script_parse(world, "other",
+        "const t = T(3)", &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(ecs_script_eval(script, &ir_desc, NULL), 0);
+
+    test_int(ecs_script_update(world, s, 0,
+        "template T { prop x: i32 = 2 }"), 0);
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_script_eval(script, &ir_desc, NULL) != 0);
+    ecs_log_set_level(-1);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+
+    ecs_os_set_api_defaults();
 }

@@ -7661,3 +7661,30 @@ void Refs_interpolated_string_w_query_unresolved_identifier(void) {
 
     ecs_fini(world);
 }
+
+void Refs_error_ref_to_component_of_failed_script(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t source = ecs_entity(world, { .name = "source" });
+
+    ecs_log_set_level(-4);
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .entity = ecs_entity(world, { .name = "main" }),
+        .code =
+            HEAD "struct Position(x: f32, y: f32)"
+            LINE "e { Position: {source[Position].x, 0} }"
+    });
+    ecs_log_set_level(-1);
+    test_assert(s != 0);
+    test_assert(ecs_is_alive(world, source));
+
+    const EcsScript *ptr = ecs_get(world, s, EcsScript);
+    test_assert(ptr != NULL);
+    test_assert(ptr->error != NULL);
+    test_assert(strstr(ptr->error,
+        "entity 'source' does not have component 'Position'") != NULL);
+
+    ecs_fini(world);
+}

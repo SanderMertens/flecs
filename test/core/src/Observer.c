@@ -11772,6 +11772,34 @@ void Observer_yield_existing_on_remove_static_source(void) {
     test_assert(true);
 }
 
+void Observer_yield_existing_on_remove_deleted_static_source(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_new_w(world, Tag);
+
+    Probe ctx = {0};
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Tag, .src.id = e }},
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx,
+        .yield_existing = true
+    });
+
+    ecs_delete(world, e);
+    test_int(ctx.invoked, 1);
+
+    ecs_delete(world, o);
+    test_assert(!ecs_is_alive(world, o));
+    test_int(ctx.invoked, 1);
+
+    ecs_fini(world);
+}
+
 void Observer_on_set_singleton_set_component_named_entity(void) {
     ecs_world_t *world = ecs_mini();
 
@@ -17361,6 +17389,105 @@ void Observer_wildcard_observer_w_dont_keep_alive_delete_relationship(void) {
 
     ecs_delete(world, o);
     test_assert(!ecs_is_alive(world, o));
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_new_table_after_delete_wildcard_event_observer(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsOnAdd },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t o = ecs_observer(world, {
+        .query.terms = {{ Foo }},
+        .events = { EcsWildcard },
+        .callback = Observer
+    });
+
+    ecs_entity_t e1 = ecs_new_w(world, Foo);
+    test_assert(e1 != 0);
+    test_int(ctx.invoked, 1);
+
+    ecs_delete(world, o);
+
+    ecs_entity_t e2 = ecs_new_w(world, Bar);
+    ecs_add(world, e2, Foo);
+    test_int(ctx.invoked, 2);
+    test_int(ctx.count, 2);
+    test_uint(ctx.e[0], e1);
+    test_uint(ctx.e[1], e2);
+
+    ecs_fini(world);
+}
+
+void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+    ECS_TAG(world, Rel);
+
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_pair(world, Rel, EcsOnDeleteTarget, EcsDelete);
+
+    Probe ctx = {0};
+    ecs_observer(world, {
+        .query.terms = {
+            { .id = Foo, .src.id = EcsUp },
+            { .id = Bar, .src.id = EcsUp }
+        },
+        .events = { EcsOnRemove },
+        .callback = Observer,
+        .ctx = &ctx
+    });
+
+    ecs_entity_t other = ecs_new_w(world, Foo);
+    ecs_entity_t target = ecs_new(world);
+    ecs_entity_t parent = ecs_new_w(world, Bar);
+    ecs_entity_t child = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_add_pair(world, parent, Rel, target);
+
+    ecs_delete(world, target);
+    test_assert(!ecs_is_alive(world, target));
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child));
+    test_assert(ecs_is_alive(world, other));
+    test_int(ctx.invoked, 0);
+
+    ecs_fini(world);
+}
+
+void Observer_on_add_observer_delete_entity_during_set(void) {
+    test_quarantine("24 Dec 2026");
+
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnAdd },
+        .callback = OnSetLockDeleteStage
+    });
+
+    on_set_lock_invoked = 0;
+    ecs_entity_t e = ecs_new(world);
+    ecs_set(world, e, Position, {10, 20});
+    test_int(on_set_lock_invoked, 1);
+    test_assert(!ecs_is_alive(world, e));
 
     ecs_fini(world);
 }

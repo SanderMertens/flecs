@@ -956,7 +956,11 @@
                 "export_const_named_as_builtin_any_entity",
                 "vector_named_as_builtin_variable_entity",
                 "target_kind_trait",
-                "instantiate_prefab_w_symmetric_child"
+                "instantiate_prefab_w_symmetric_child",
+                "opaque_array_element",
+                "opaque_vector_element",
+                "inline_array_member_w_vectors",
+                "inline_array_member_w_opaque_arrays"
             ]
         }, {
             "id": "Collection",
@@ -1551,7 +1555,9 @@
                 "keyboard_event_var_no_leak",
                 "get_mouse_state_after_state_removed",
                 "mouse_event_after_state_removed",
-                "keyboard_event_after_state_removed"
+                "keyboard_event_after_state_removed",
+                "delete_module_w_pending_listener",
+                "delete_state_w_pending_listener"
             ]
         }, {
             "id": "TryCatch",
@@ -1750,7 +1756,11 @@
                 "export_const_from_call",
                 "call_component_wo_callback",
                 "fn_param_non_copyable_type",
-                "fn_param_type_not_a_type"
+                "fn_param_type_not_a_type",
+                "return_out_of_range_int_same_result_w_ir",
+                "assign_out_of_range_int_same_result_w_ir",
+                "call_result_component_assigned_in_function",
+                "for_range_out_of_i32_range_same_result_w_ir"
             ]
         }, {
             "id": "Template",
@@ -1847,6 +1857,7 @@
                 "template_w_anonymous_child_component_w_undefined_identifier",
                 "clear_script_w_template_w_on_remove_observer",
                 "clear_script_w_template_w_on_remove_observer_added_after",
+                "delete_instance_in_observer_while_updating",
                 "prop_after_const",
                 "const_from_prop",
                 "redefine_nested_template_w_prefab",
@@ -1868,6 +1879,7 @@
                 "child_name_from_string_prop",
                 "template_w_new_expr_in_const",
                 "template_w_existing_observer",
+                "change_string_prop_in_observer_while_updating",
                 "computed_const_skips_dependents_when_unchanged",
                 "computed_const_prop_change",
                 "computed_const_in_entity_scope",
@@ -1893,6 +1905,7 @@
                 "multiple_templates_dont_leak_child_names",
                 "template_w_module_qualified_entity_ref",
                 "injected_child_order_w_ordered_children",
+                "remove_template_w_ordered_children",
                 "template_prop_default_from_const",
                 "template_root_component_w_string_mut",
                 "template_string_w_escape_and_interpolation",
@@ -1964,6 +1977,7 @@
                 "typed_prop_w_trailing_comment",
                 "redefine_w_ref_observer",
                 "redefine_w_ref_observer_add_remove_instance",
+                "for_removed_component_is_reapplied",
                 "redefine_w_conditional_existing_instance",
                 "manual_derived_base_ref_change",
                 "manual_base_derived_base_ref_change",
@@ -2004,7 +2018,9 @@
                 "template_on_entity_of_other_script",
                 "redefine_template_of_other_script",
                 "redefine_template_of_managed_script_from_unmanaged_script",
-                "template_inherits_queried_component"
+                "template_inherits_queried_component",
+                "ast_to_str_after_template_updated",
+                "eval_parsed_script_after_template_updated"
             ]
         }, {
             "id": "Mut",
@@ -3084,7 +3100,8 @@
                 "error_collection_method_non_copyable_elements",
                 "error_string_concat_result_too_large",
                 "error_iterate_collection_mutated_by_lambda",
-                "error_iterate_collection_mutated_by_function_in_lambda"
+                "error_iterate_collection_mutated_by_function_in_lambda",
+                "new_w_vars_in_nested_scope"
             ]
         }, {
             "id": "ExprAst",
@@ -3803,7 +3820,8 @@
                 "has_ref_resolve_observer_on_add",
                 "update_script_during_ref_eval",
                 "delete_script_during_ref_eval",
-                "interpolated_string_w_query_unresolved_identifier"
+                "interpolated_string_w_query_unresolved_identifier",
+                "error_ref_to_component_of_failed_script"
             ]
         }, {
             "id": "Query",
@@ -4126,6 +4144,7 @@
                 "for_pair_unchanged_component_keeps_external_value",
                 "for_range_grow_keeps_external_value",
                 "for_removed_component_is_reapplied",
+                "change_vector_in_observer_while_looping",
                 "template_for_unchanged_component_keeps_external_value",
                 "with_interpolated_name_unchanged_component_keeps_external_value",
                 "external_set_on_entity_declared_in_same_script",
@@ -4211,7 +4230,9 @@
                 "delete_tag_used_by_script",
                 "delete_pair_target_used_by_script",
                 "delete_relationship_of_entity_pair_used_by_script",
-                "delete_target_of_entity_pair_used_by_script"
+                "delete_target_of_entity_pair_used_by_script",
+                "new_expr_children_kept_when_branch_changes",
+                "partial_assign_before_full_assign"
             ]
         }, {
             "id": "ConstVar",
@@ -4540,7 +4561,8 @@
                 "template_for_derived_struct_w_base_prop",
                 "redefine_template",
                 "inherit_from_queried_struct",
-                "inherit_from_template_w_queried_mut"
+                "inherit_from_template_w_queried_mut",
+                "derived_prop_override_array_w_base_elements"
             ]
         }, {
             "id": "TemplateProp",
@@ -5705,7 +5727,11 @@
                 "reload_eval_error_keeps_entities",
                 "reload_unresolved_value_keeps_prefab_child",
                 "update_deletes_component_observed_by_ref_observer",
-                "update_deletes_base_of_template_in_use_on_foreign_entity"
+                "update_deletes_base_of_template_in_use_on_foreign_entity",
+                "update_assign_member_of_inherited_component",
+                "update_add_component_to_prefab_and_assign_member_of_instance",
+                "update_own_struct_used_by_vector_const",
+                "update_own_nested_struct_used_by_const"
             ]
         }, {
             "id": "Ast",
