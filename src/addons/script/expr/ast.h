@@ -192,6 +192,8 @@ typedef struct ecs_expr_has_t {
 } ecs_expr_has_t;
 
 typedef void (*flecs_expr_cast_t)(void *dst, const void *src);
+typedef int (*flecs_value_binary_t)(const void *left, const void *right,
+    void *out, ecs_token_kind_t operator);
 
 typedef struct ecs_expr_cast_t {
     ecs_expr_node_t node;

@@ -2050,6 +2050,12 @@ int ecs_meta_set_value(
         return 0;
     }
 
+    if (op->type == type && op->kind != EcsOpPushArray && op->kind != EcsOpEnum
+        && op->kind != EcsOpBitmask && op->kind != EcsOpString)
+    {
+        return ecs_ptr_copy(cursor->world, type, ptr, value->ptr);
+    }
+
     const EcsType *mt = ecs_get(cursor->world, type, EcsType);
     if (!mt) {
         ecs_err("type of value does not have reflection data");
@@ -2095,30 +2101,24 @@ int ecs_meta_set_value(
             k == EcsF32 && op->kind == EcsOpString ? k : to, flecs_meta_to_number(
             flecs_meta_primitive_to_op_kind(k), value->ptr, to));
     } else {
-        if (op->type != value->type) {
-            if (flecs_struct_is_derived_from(
-                cursor->world, value->type, op->type))
-            {
-                return ecs_ptr_copy(cursor->world, op->type, ptr, value->ptr);
-            }
-
-#ifdef FLECS_SCRIPT
-            if (mt->kind == EcsOpaqueType && op->kind == EcsOpString) {
-                char *str = ecs_ptr_to_str(
-                    cursor->world, value->type, value->ptr);
-                int result = ecs_meta_set_string(cursor, str);
-                ecs_os_free(str);
-                return result;
-            }
-#endif
-
-            char *type_str = ecs_get_path(cursor->world, value->type);
-            flecs_meta_conversion_error(cursor, op, type_str);
-            ecs_os_free(type_str);
-            goto error;
+        if (op->type == type ||
+            flecs_struct_is_derived_from(cursor->world, type, op->type))
+        {
+            return ecs_ptr_copy(cursor->world, op->type, ptr, value->ptr);
         }
 
-        return ecs_ptr_copy(cursor->world, value->type, ptr, value->ptr);
+#ifdef FLECS_SCRIPT
+        if (mt->kind == EcsOpaqueType && op->kind == EcsOpString) {
+            char *str = ecs_ptr_to_str(cursor->world, type, value->ptr);
+            int result = ecs_meta_set_string(cursor, str);
+            ecs_os_free(str);
+            return result;
+        }
+#endif
+
+        char *type_str = ecs_get_path(cursor->world, type);
+        flecs_meta_conversion_error(cursor, op, type_str);
+        ecs_os_free(type_str);
     }
 
 error:

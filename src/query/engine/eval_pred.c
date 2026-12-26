@@ -103,7 +103,7 @@ bool flecs_query_pred_eq_name(
     ecs_query_run_ctx_t *ctx)
 {
     const char *name = flecs_query_name_arg(op, ctx);
-    ecs_entity_t e = ecs_lookup(ctx->world, name);
+    ecs_entity_t e = redo ? 0 : ecs_lookup(ctx->world, name);
     if (!e) {
         /* Entity doesn't exist */
         return false;
@@ -126,27 +126,23 @@ static bool flecs_query_pred_neq_w_range(
 
     /* If tables don't match, neq always returns once */
     if (l.table != r.table) {
+        op_ctx->redo = true;
         return true && !redo;
     }
 
-    int32_t l_offset;
-    int32_t l_count;
     if (!redo) {
         /* Make sure we're working with the correct table count */
         if (!l.count && l.table) {
             l.count = ecs_table_count(l.table);
         }
 
-        l_offset = l.offset;
-        l_count = l.count;
-
         /* Cache old value */
         op_ctx->range = l;
         op_ctx->redo = false;
-    } else {
-        l_offset = op_ctx->range.offset;
-        l_count = op_ctx->range.count;
     }
+
+    int32_t l_offset = op_ctx->range.offset;
+    int32_t l_count = op_ctx->range.count;
 
     /* If the table matches, a Neq returns twice: once for the slice before the
      * excluded slice, once for the slice after the excluded slice. If the right
@@ -163,7 +159,6 @@ static bool flecs_query_pred_neq_w_range(
         var->range.table = l.table;
         var->range.offset = l_offset;
         var->range.count = end - l_offset;
-        op_ctx->redo = false;
         return true;
     } else if (!op_ctx->redo) {
         int32_t l_end = op_ctx->range.offset + l_count;
@@ -172,7 +167,6 @@ static bool flecs_query_pred_neq_w_range(
         if (l_end <= r_end) {
             /* If end of existing range falls inside the excluded range, there's
              * nothing more to return */
-            var->range = l;
             return false;
         }
 
@@ -191,11 +185,9 @@ static bool flecs_query_pred_neq_w_range(
         /* Flag so we know we're done on the next redo */
         op_ctx->redo = true;
         return true;
-    } else {
-        /* Restore previous value */
-        var->range = l;
-        return false;
     }
+
+    return false;
 }
 
 static bool flecs_query_pred_match(
@@ -317,10 +309,16 @@ bool flecs_query_pred_neq_name(
     bool redo,
     ecs_query_run_ctx_t *ctx)
 {
+    ecs_query_eq_ctx_t *op_ctx = flecs_op_ctx(ctx, eq);
+    if (redo && op_ctx->redo) {
+        return false;
+    }
+
     const char *name = flecs_query_name_arg(op, ctx);
     ecs_entity_t e = ecs_lookup(ctx->world, name);
     if (!e) {
         /* Entity doesn't exist */
+        op_ctx->redo = true;
         return true && !redo;
     }
 

@@ -345,15 +345,14 @@ static void flecs_script_ref_on_set(
     }
 
     for (int32_t i = 0; i < it->count; i ++) {
-        ecs_vec_t *subs = ecs_map_get_deref(&ctx->subscribers, ecs_vec_t,
-            it->entities[i]);
-        if (!subs) {
-            continue;
-        }
-        ecs_script_ref_t *refs = ecs_vec_first(subs);
-        for (int32_t j = 0; j < ecs_vec_count(subs); j ++) {
-            flecs_script_ref_dispatch(it->world, it->stage, ctx->script,
-                refs[j].instance, refs[j].input);
+        ecs_map_iter_t sub = ecs_map_iter(ecs_map_get_deref(
+            &ctx->subscribers, ecs_map_t, it->entities[i]));
+        while (ecs_map_next(&sub)) {
+            uint64_t inputs = ecs_map_value(&sub);
+            for (; inputs; inputs &= inputs - 1) {
+                flecs_script_ref_dispatch(it->world, it->stage, ctx->script,
+                    ecs_map_key(&sub), inputs & (~inputs + 1));
+            }
         }
     }
 }
@@ -525,7 +524,7 @@ static void flecs_script_ref_ctx_free(
     if (ecs_map_is_init(&ctx->subscribers)) {
         ecs_map_iter_t it = ecs_map_iter(&ctx->subscribers);
         while (ecs_map_next(&it)) {
-            ecs_vec_fini_t(NULL, ecs_map_ptr(&it), ecs_script_ref_t);
+            ecs_map_fini(ecs_map_ptr(&it));
             ecs_os_free(ecs_map_ptr(&it));
         }
         ecs_map_fini(&ctx->subscribers);
@@ -646,10 +645,10 @@ static void flecs_script_ref_subscribe(
     ref->observer = entry->observer;
     ecs_script_ref_ctx_t *ctx = ecs_observer_get(world, ref->observer)->ctx;
     ecs_map_init_if(&ctx->subscribers, NULL);
-    ecs_vec_t *subs = ecs_map_ensure_alloc_t(
-        &ctx->subscribers, ecs_vec_t, ref->entity);
-    ecs_vec_init_if_t(subs, ecs_script_ref_t);
-    ecs_vec_append_t(NULL, subs, ecs_script_ref_t)[0] = *ref;
+    ecs_map_t *subs = ecs_map_ensure_alloc_t(
+        &ctx->subscribers, ecs_map_t, ref->entity);
+    ecs_map_init_if(subs, NULL);
+    ecs_map_ensure(subs, instance)[0] |= ref->input;
 }
 
 static void flecs_script_ref_unsubscribe(
@@ -665,21 +664,17 @@ static void flecs_script_ref_unsubscribe(
             return;
         }
         ecs_script_ref_ctx_t *ctx = obs->ctx;
-        ecs_vec_t *subs = ecs_map_get_deref(
-            &ctx->subscribers, ecs_vec_t, ref->entity);
-        ecs_script_ref_t *refs = ecs_vec_first(subs);
-        for (int32_t i = 0; i < ecs_vec_count(subs); i ++) {
-            if (refs[i].instance == ref->instance &&
-                refs[i].input == ref->input)
-            {
-                ecs_vec_remove_t(subs, ecs_script_ref_t, i);
-                break;
-            }
+        ecs_map_t *subs = ecs_map_get_deref(
+            &ctx->subscribers, ecs_map_t, ref->entity);
+        ecs_map_val_t *inputs = ecs_map_ensure(subs, ref->instance);
+        inputs[0] &= ~ref->input;
+        if (!inputs[0]) {
+            ecs_map_remove(subs, ref->instance);
         }
-        if (ecs_vec_count(subs)) {
+        if (ecs_map_count(subs)) {
             return;
         }
-        ecs_vec_fini_t(NULL, subs, ecs_script_ref_t);
+        ecs_map_fini(subs);
         ecs_map_remove_free(&ctx->subscribers, ref->entity);
         if (ecs_map_count(&ctx->subscribers)) {
             return;
@@ -687,7 +682,7 @@ static void flecs_script_ref_unsubscribe(
         EcsScript *s = ecs_is_alive(world, ctx->script)
             ? ecs_get_mut(world, ctx->script, EcsScript) : NULL;
         if (s) {
-            refs = ecs_vec_first(&s->dyn_observers);
+            ecs_script_ref_t *refs = ecs_vec_first(&s->dyn_observers);
             for (int32_t i = 0; i < ecs_vec_count(&s->dyn_observers); i ++) {
                 if (refs[i].observer == ref->observer) {
                     ecs_vec_remove_t(&s->dyn_observers, ecs_script_ref_t, i);

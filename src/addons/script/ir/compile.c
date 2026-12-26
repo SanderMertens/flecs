@@ -461,29 +461,17 @@ static void flecs_irc_compile_binary(
 
     int32_t right = flecs_irc_compile_tmp(c, node->right);
     int32_t op = flecs_irc_emit(c, EcsIrBinary, dst, left, right, node);
-    flecs_irc_op(c, op)->flags = (uint16_t)((uint32_t)node->operator |
-        (in_place ? EcsIrBinaryInPlace : 0u));
+    flecs_irc_op(c, op)->flags = place;
 
-    int32_t size;
-    flecs_expr_num_class_t class = flecs_expr_num_class(
-        node->left->type, &size);
-    if (!node->vector_count && class && (node->node.type == node->left->type ||
+    if (!node->vector_count && node->operator != EcsTokDiv &&
+        node->operator != EcsTokMod &&
+        flecs_expr_is_type_number(node->left->type) &&
+        (node->node.type == node->left->type ||
         node->node.type == ecs_id(ecs_bool_t)))
     {
-        static const uint16_t kinds[4][9] = {
-            [EcsExprNumSigned] = {
-                [1] = EcsIrBinaryI8, [2] = EcsIrBinaryI16,
-                [4] = EcsIrBinaryI32, [8] = EcsIrBinaryI64
-            },
-            [EcsExprNumUnsigned] = {
-                [1] = EcsIrBinaryU8, [2] = EcsIrBinaryU16,
-                [4] = EcsIrBinaryU32, [8] = EcsIrBinaryU64
-            },
-            [EcsExprNumFloat] = {
-                [4] = EcsIrBinaryF32, [8] = EcsIrBinaryF64
-            }
-        };
-        flecs_irc_op(c, op)->kind = kinds[class][size];
+        flecs_irc_op(c, op)->kind = EcsIrBinaryNumber;
+        flecs_irc_op(c, op)->imm.binary = flecs_value_binary_handler(
+            node->left->type);
     }
 
     if (skip != -1) {

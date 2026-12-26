@@ -18,10 +18,9 @@ void flecs_json_serialize_field(
     flecs_json_memberl(buf, "id");
 
     ecs_json_value_ser_ctx_t *value_ctx = &ctx->value_ctx[field];
-    flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx, NULL);
-
-    if (value_ctx->id_label) {
-        ecs_strbuf_appendstr(buf, value_ctx->id_label);
+    if (q->ids[field]) {
+        flecs_json_serialize_get_value_ctx(world, q->ids[field], value_ctx);
+        flecs_json_id_member(buf, world, q->ids[field], true);
 
         const ecs_term_t *term = &q->terms[0];
         int t;

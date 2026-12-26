@@ -179,14 +179,13 @@ bool flecs_strstr_i(
     }
 
     for (; *str; str ++) {
-        const char *n = str, *m = match;
-        while (*n && *m && (tolower((unsigned char)*n) ==
-            tolower((unsigned char)*m)))
+        int32_t i = 0;
+        while (match[i] && !((str[i] ^ match[i]) & ~0x20) &&
+            (tolower((unsigned char)str[i]) == tolower((unsigned char)match[i])))
         {
-            n ++;
-            m ++;
+            i ++;
         }
-        if (!*m) {
+        if (!match[i]) {
             return true;
         }
     }

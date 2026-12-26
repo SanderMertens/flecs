@@ -364,7 +364,7 @@ ecs_script_t* flecs_script_parse_init(
     ecs_parser_t *parser);
 
 ecs_script_t* flecs_script_parse_nested(
-    const ecs_parser_t *outer,
+    ecs_parser_t *outer,
     const char *code,
     const char **next);
 

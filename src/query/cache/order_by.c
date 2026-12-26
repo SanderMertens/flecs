@@ -47,27 +47,27 @@ typedef struct sort_helper_t {
     int32_t row;
     int32_t elem_size;
     int32_t count;
-    bool shared;
+    bool parent;
 } sort_helper_t;
 
-static const void* ptr_from_helper(
-    const ecs_world_t *world,
-    ecs_id_t id,
-    sort_helper_t *helper)
+static void flecs_query_cache_sort_helper_set_row(
+    const ecs_query_cache_t *cache,
+    sort_helper_t *helper,
+    int32_t row)
 {
-    ecs_assert(helper->row < helper->count, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(row >= 0, ECS_INTERNAL_ERROR, NULL);
+    ecs_assert(row < helper->count, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(helper->elem_size >= 0, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(helper->row >= 0, ECS_INTERNAL_ERROR, NULL);
-    if (helper->shared && !helper->ptr) {
+    helper->ptr = ECS_ELEM(helper->ptr, helper->elem_size, row - helper->row);
+    helper->row = row;
+    if (helper->parent) {
         /* Source is a non-fragmenting parent, which differs per entity */
+        const ecs_world_t *world = cache->query->stage;
         ecs_entity_t src = 0;
-        ecs_search_relation_for_entity(world, helper->entities[helper->row], 
-            id, ecs_childof(EcsWildcard), false, NULL, &src, NULL, NULL);
-        return ecs_get_id(world, src, id);
-    } else if (helper->shared) {
-        return helper->ptr;
-    } else {
-        return ECS_ELEM(helper->ptr, helper->elem_size, helper->row);
+        ecs_search_relation_for_entity(world, helper->entities[row],
+            cache->order_by, ecs_childof(EcsWildcard), false, NULL, &src,
+            NULL, NULL);
+        helper->ptr = ecs_get_id(world, src, cache->order_by);
     }
 }
 
@@ -76,11 +76,8 @@ static bool flecs_query_cache_sort_helper_less(
     sort_helper_t *a,
     sort_helper_t *b)
 {
-    const ecs_world_t *world = cache->query->stage;
-    ecs_id_t id = cache->order_by;
     int result = cache->order_by_callback(
-        a->entities[a->row], ptr_from_helper(world, id, a),
-        b->entities[b->row], ptr_from_helper(world, id, b));
+        a->entities[a->row], a->ptr, b->entities[b->row], b->ptr);
     return result < 0 || (!result && a->match < b->match);
 }
 
@@ -139,19 +136,23 @@ static void flecs_query_cache_build_sorted_table_range(
             continue;
         }
 
+        helper[to_sort] = (sort_helper_t){
+            .match = qm,
+            .entities = table->data.entities,
+            .count = ecs_table_count(table)
+        };
+
         if (id) {
             const ecs_term_t *term = &cache->query->terms[order_by_term];
             int32_t field = term->field_index;
-            ecs_size_t size = cache->query->sizes[field];
             ecs_entity_t src = qm->_sources[field];
-            helper[to_sort].ptr = NULL;
-            helper[to_sort].elem_size = size;
-            helper[to_sort].shared = src != 0;
+            helper[to_sort].parent = src == EcsWildcard;
             if (src == 0) {
                 int32_t column_index = qm->base.columns[field];
                 ecs_assert(column_index >= 0, ECS_INTERNAL_ERROR, NULL);
                 ecs_column_t *column = &table->data.columns[column_index];
                 helper[to_sort].ptr = column->data;
+                helper[to_sort].elem_size = cache->query->sizes[field];
             } else if (src != EcsWildcard) {
                 ecs_record_t *r = flecs_entities_get(world, src);
                 ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -172,18 +173,9 @@ static void flecs_query_cache_build_sorted_table_range(
 
             ecs_assert(helper[to_sort].ptr != NULL || src == EcsWildcard, 
                 ECS_INTERNAL_ERROR, NULL);
-            ecs_assert(helper[to_sort].elem_size != 0, ECS_INTERNAL_ERROR, NULL);
-        } else {
-            helper[to_sort].ptr = NULL;
-            helper[to_sort].elem_size = 0;
-            helper[to_sort].shared = false;
         }
 
-        helper[to_sort].match = qm;
-        helper[to_sort].entities = table->data.entities;
-        helper[to_sort].row = 0;
-        helper[to_sort].count = ecs_table_count(table);
-        to_sort ++;      
+        flecs_query_cache_sort_helper_set_row(cache, &helper[to_sort ++], 0);
     }
 
     for (i = to_sort / 2 - 1; i >= 0; i --) {
@@ -199,10 +191,12 @@ static void flecs_query_cache_build_sorted_table_range(
             cur->_offset = helper->row;
         }
 
-        helper->row = to_sort == 1 ? helper->count : helper->row + 1;
-        cur->_count = helper->row - cur->_offset;
-        if (helper->row == helper->count) {
+        int32_t row = to_sort == 1 ? helper->count : helper->row + 1;
+        cur->_count = row - cur->_offset;
+        if (row == helper->count) {
             *helper = helper[-- to_sort];
+        } else {
+            flecs_query_cache_sort_helper_set_row(cache, helper, row);
         }
 
         flecs_query_cache_sort_helper_sift(cache, helper, to_sort, 0);

@@ -211,7 +211,7 @@ const flecs_expr_type_info_t* flecs_expr_type_info(
     FLECS_EXPR_TYPE_INFO(ecs_u8_t, EcsU8, true, false, false, 2, 2)
     FLECS_EXPR_TYPE_INFO(ecs_u16_t, EcsU16, true, false, false, 3, 3)
     FLECS_EXPR_TYPE_INFO(ecs_u32_t, EcsU32, true, false, false, 4, 4)
-    FLECS_EXPR_TYPE_INFO(ecs_uptr_t, EcsUPtr, true, false, false, 5, 6)
+    FLECS_EXPR_TYPE_INFO(ecs_uptr_t, EcsUPtr, true, false, false, 5, 7)
     FLECS_EXPR_TYPE_INFO(ecs_u64_t, EcsU64, true, false, false, 6, 7)
     FLECS_EXPR_TYPE_INFO(ecs_i8_t, EcsI8, true, true, false, 7, 1)
     FLECS_EXPR_TYPE_INFO(ecs_i16_t, EcsI16, true, true, false, 8, 2)
@@ -289,7 +289,7 @@ ecs_size_t flecs_expr_storage_size(
 /* This function returns true if a type can be cast without changing the
  * precision of the value. It is used to determine a type for operands in a 
  * binary expression in case they are of different types. */
-static bool flecs_expr_implicit_cast_allowed(
+bool flecs_expr_implicit_cast_allowed(
     ecs_entity_t from,
     ecs_entity_t to)
 {
@@ -769,7 +769,7 @@ static int flecs_expr_interpolated_string_visit_type(
 
     const char *code = script->code, *src = node->node.pos;
     ecs_size_t len = ecs_os_strlen(node->value);
-    if (!code || !src || src < code || src >= &code[ecs_os_strlen(code)] ||
+    if (!code || src < code || src >= &code[impl->token_buffer_size / 2] ||
         ecs_os_strncmp(src + 1, node->value, len))
     {
         code = node->value;

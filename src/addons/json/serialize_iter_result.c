@@ -115,11 +115,9 @@ static int flecs_json_serialize_refs_cr(
     ecs_strbuf_t *buf,
     ecs_component_record_t *cr)
 {
-    char *id_str = ecs_id_str(world, ecs_pair_first(world, cr->id));
-
-    flecs_json_member(buf, id_str);
-    ecs_os_free(id_str);
-
+    flecs_json_next(buf);
+    flecs_json_id_str(buf, world, ecs_pair_first(world, cr->id));
+    ecs_strbuf_appendch(buf, ':');
     flecs_json_array_push(buf);
 
     ecs_table_cache_iter_t it;
@@ -280,8 +278,7 @@ int flecs_json_serialize_alerts(
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
     ecs_id_t id,
-    ecs_json_value_ser_ctx_t *ctx,
-    const ecs_iter_to_json_desc_t *desc)
+    ecs_json_value_ser_ctx_t *ctx)
 {
     if (!id) {
         return false;
@@ -290,11 +287,6 @@ bool flecs_json_serialize_get_value_ctx(
     if (ctx->id != id) {
         ecs_os_free(ctx->id_label);
         *ctx = (ecs_json_value_ser_ctx_t){ .id = id };
-
-        ecs_strbuf_t idlbl = ECS_STRBUF_INIT;
-        flecs_json_id_member(&idlbl, world, id, 
-            desc ? desc->serialize_full_paths : true);
-        ctx->id_label = ecs_strbuf_get(&idlbl);
 
         ecs_entity_t type = ecs_get_typeid(world, id);
         if (!type) {
@@ -339,7 +331,9 @@ bool flecs_json_serialize_iter_this(
      * component, as this will have been done at the table level for fragmenting
      * relationships. */
     ecs_entity_t parent = this_data->parents ? this_data->parents[row].value : 0;
-    if (parent && ecs_map_is_init(&ser_ctx->serialized)) {
+    if (parent && ecs_map_is_init(&ser_ctx->serialized) &&
+        !ecs_map_get(&ser_ctx->serialized, parent))
+    {
         flecs_entity_to_json_buf(world, parent, buf, desc, ser_ctx);
     }
 
@@ -479,8 +473,6 @@ int flecs_json_serialize_iter_result(
                         {
                             goto error;
                         }
-
-                        flecs_json_mark_serialized(parent, ser_ctx);
                     }
                 }
             }

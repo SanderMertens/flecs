@@ -39,7 +39,7 @@
 /* Definitions for parser functions */
 #define ParserBegin\
     ecs_tokenizer_t _tokenizer;\
-    ecs_os_zeromem(&_tokenizer);\
+    _tokenizer.count = 0;\
     _tokenizer.tokens = _tokenizer.stack;\
     ecs_tokenizer_t *tokenizer = &_tokenizer;
 

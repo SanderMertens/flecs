@@ -99,16 +99,14 @@ void flecs_ordered_entities_remove(
     ecs_entity_t e)
 {
     ecs_vec_t *vec = &cr->pair->ordered_children;
-    int32_t i, count = ecs_vec_count(vec);
+    int32_t last = ecs_vec_count(vec) - 1, i = last;
     ecs_entity_t *entities = ecs_vec_first_t(vec, ecs_entity_t);
 
-    for (i = 0; i < count; i ++) {
-        if (entities[i] == e) {
-            break;
+    if (entities[last] != e) {
+        for (i = 0; entities[i] != e; i ++) {
+            ecs_assert(i < last, ECS_INTERNAL_ERROR, NULL);
         }
     }
-
-    ecs_assert(i != count, ECS_INTERNAL_ERROR, NULL);
 
     ecs_vec_remove_ordered_t(vec, ecs_entity_t, i);
     if (cr->flags & EcsIdPrefabChildren) {
@@ -145,15 +143,13 @@ static void flecs_ordered_entities_remove_range(
     bool prefab_children = cr->flags & EcsIdPrefabChildren;
     ecs_vec_t *vec = &cr->pair->ordered_children;
     ecs_entity_t *children = ecs_vec_first_t(vec, ecs_entity_t);
-    int32_t i, child_count = ecs_vec_count(vec);
+    int32_t child_count = ecs_vec_count(vec), i = child_count - 1;
 
-    for (i = 0; i < child_count; i ++) {
-        if (children[i] == entities[0]) {
-            break;
+    if (children[i] != entities[0]) {
+        for (i = 0; children[i] != entities[0]; i ++) {
+            ecs_assert(i < child_count - 1, ECS_INTERNAL_ERROR, NULL);
         }
     }
-
-    ecs_assert(i != child_count, ECS_INTERNAL_ERROR, NULL);
 
     if (((child_count - i) >= count) && !ecs_os_memcmp(
         &children[i], entities, count * ECS_SIZEOF(ecs_entity_t)))

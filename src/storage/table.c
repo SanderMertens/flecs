@@ -392,25 +392,20 @@ static void flecs_table_append_to_records(
     ecs_vec_t *records,
     ecs_id_t id,
     int32_t column,
-    int32_t scan_start)
+    int32_t scan_start,
+    int32_t scan_end)
 {
     ecs_component_record_t *cr = flecs_components_ensure(world, id);
 
-    int32_t i, count = ecs_vec_count(records);
     ecs_table_record_t *array = ecs_vec_first_t(records, ecs_table_record_t);
-    ecs_table_record_t *tr = NULL;
-    for (i = scan_start; i < count; i ++) {
+    for (int32_t i = scan_start; i < scan_end; i ++) {
         if (array[i].hdr.cr == cr) {
-            tr = &array[i];
-            break;
+            array[i].count ++;
+            return;
         }
     }
 
-    if (!tr) {
-        flecs_table_add_record(world, records, cr, column, 1);
-    } else {
-        tr->count ++;
-    }
+    flecs_table_add_record(world, records, cr, column, 1);
 }
 
 static void flecs_table_init_overrides(
@@ -719,6 +714,7 @@ void flecs_table_init(
         start + 3 * (dst_count - start) + 4);
     ecs_table_record_t *relationship = NULL;
     ecs_entity_t last_relationship = 0;
+    int32_t scan_end = 0;
     for (int32_t i = start; i < dst_count; i ++) {
         ecs_id_t id = dst_ids[i];
         if (ECS_IS_PAIR(id)) {
@@ -729,6 +725,7 @@ void flecs_table_init(
                     childof_cr = cr;
                 }
 
+                scan_end = ecs_vec_count(records);
                 relationship = flecs_table_add_record(world, records,
                     cr->pair->parent, i, 0);
                 last_relationship = r;
@@ -737,7 +734,8 @@ void flecs_table_init(
             relationship->count ++;
             if (!ECS_IS_VALUE_PAIR(id)) {
                 flecs_table_append_to_records(world, records,
-                    ecs_pair(EcsWildcard, ECS_PAIR_SECOND(id)), i, dst_count);
+                    ecs_pair(EcsWildcard, ECS_PAIR_SECOND(id)), i, dst_count,
+                    scan_end);
             }
         } else {
             ecs_entity_t first = ECS_HAS_ID_FLAG(id, PAIR)
@@ -745,12 +743,14 @@ void flecs_table_init(
             ecs_entity_t second = ECS_HAS_ID_FLAG(id, PAIR) ? ECS_PAIR_SECOND(id) : 0;
             if (first) {
                 flecs_table_append_to_records(world, records,
-                    ecs_pair(EcsFlag, first), i, dst_count);
+                    ecs_pair(EcsFlag, first), i, dst_count,
+                    ecs_vec_count(records));
             }
 
             if (second) {
                 flecs_table_append_to_records(world, records,
-                    ecs_pair(EcsFlag, second), i, dst_count);
+                    ecs_pair(EcsFlag, second), i, dst_count,
+                    ecs_vec_count(records));
             }
         }
     }
@@ -1523,30 +1523,28 @@ static FLECS_ALWAYS_INLINE int32_t flecs_table_grow_data(
         table->flags |= EcsTableNotEmpty;
     }
 
-    bool complex = table->flags & (EcsTableIsComplex|EcsTableHasIsA);
-    if (!complex) {
-        if (prev_size != entities.size) {
-            for (int32_t i = 0; i < table->column_count; i ++) {
-                flecs_table_resize_column(&table->data.columns[i], count,
-                    prev_size, entities.size);
-            }
+    ECS_TABLE_LOCK(world, table);
+    if (prev_size != entities.size) {
+        for (int32_t i = 0; i < table->column_count; i ++) {
+            flecs_table_resize_column(&table->data.columns[i], count,
+                prev_size, entities.size);
         }
+    }
 
-        table->data.count = entities.count;
-        table->data.size = entities.size;
+    ECS_TABLE_UNLOCK(world, table);
+    table->data.count = entities.count;
+    table->data.size = entities.size;
+    if (!(table->flags & (EcsTableIsComplex|EcsTableHasIsA))) {
         flecs_table_mark_table_dirty(world, table, 0);
         return count;
     }
 
     flecs_table_update_overrides(world, table);
-    table->data.count = entities.count;
-    table->data.size = entities.size;
 
     ECS_TABLE_LOCK(world, table);
     for (int32_t i = 0; i < table->column_count; i ++) {
         ecs_column_t *column = &table->data.columns[i];
         const ecs_type_info_t *ti = column->ti;
-        flecs_table_resize_column(column, count, prev_size, entities.size);
         if (construct) {
             flecs_table_invoke_ctor(world, table, i, count, to_add);
         }
@@ -1855,8 +1853,9 @@ void flecs_table_move(
             void *dst = ECS_ELEM(dst_column->data, size, dst_index);
             void *src = ECS_ELEM(src_column->data, size, src_index);
 
-            bool use_ctor_move_dtor = use_move_dtor || !ti->hooks.move_ctor;
-            if (use_ctor_move_dtor) {
+            if (!ti->hooks.ctor_move_dtor) {
+                flecs_table_copy_elem(dst, src, size);
+            } else if (use_move_dtor || !ti->hooks.move_ctor) {
                 /* Also use ctor_move_dtor if component doesn't have a move_ctor
                  * registered, to ensure that the dtor gets called to
                  * cleanup resources. */
@@ -2027,10 +2026,6 @@ static void flecs_table_swap(
     flecs_table_swap_bitset_columns(table, row_1, row_2);
 
     ecs_column_t *columns = table->data.columns;
-    if (!columns) {
-        flecs_table_check_sanity(table);
-        return;
-    }
 
     /* Find the maximum size of column elements
      * and allocate a temporary buffer for swapping */
@@ -2044,20 +2039,19 @@ static void flecs_table_swap(
     /* Swap columns */
     ECS_TABLE_LOCK(world, table);
     for (i = 0; i < column_count; i ++) {
-        int32_t size = columns[i].ti->size;
-        ecs_column_t *column = &columns[i];
-        void *ptr = column->data;
-        const ecs_type_info_t *ti = column->ti;
+        void *ptr = columns[i].data;
+        const ecs_type_info_t *ti = columns[i].ti;
         ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+        ecs_size_t size = ti->size;
 
         void *el_1 = ECS_ELEM(ptr, size, row_1);
         void *el_2 = ECS_ELEM(ptr, size, row_2);
 
         bool move_hook = ti->hooks.move != NULL;
         if (!move_hook) {
-            ecs_os_memcpy(tmp, el_1, size);
-            ecs_os_memcpy(el_1, el_2, size);
-            ecs_os_memcpy(el_2, tmp, size);
+            flecs_table_copy_elem(tmp, el_1, size);
+            flecs_table_copy_elem(el_1, el_2, size);
+            flecs_table_copy_elem(el_2, tmp, size);
         } else {
             ecs_assert(ti->hooks.move_ctor != NULL, ECS_INTERNAL_ERROR, NULL);
             ecs_assert(ti->hooks.move_dtor != NULL, ECS_INTERNAL_ERROR, NULL);
@@ -2176,7 +2170,7 @@ void flecs_table_merge(
     }
 }
 
-static int32_t flecs_table_get_toggle_column(
+ecs_bitset_t* flecs_table_get_toggle(
     ecs_table_t *table,
     ecs_id_t id)
 {
@@ -2186,32 +2180,15 @@ static int32_t flecs_table_get_toggle_column(
     int32_t column = 0;
 
     for (; i < end; i ++) {
-        ecs_id_t cur = ids[i];
-        if (!ECS_HAS_ID_FLAG(cur, TOGGLE)) {
-            continue;
+        if (ids[i] == bs_id) {
+            ecs_assert(column < table->_->bs_count, ECS_INTERNAL_ERROR, NULL);
+            return &table->_->bs_columns[column];
         }
 
-        if (cur == bs_id) {
-            return column;
-        }
-
-        column ++;
+        column += ECS_HAS_ID_FLAG(ids[i], TOGGLE) != 0;
     }
 
-    return -1;
-}
-
-ecs_bitset_t* flecs_table_get_toggle(
-    ecs_table_t *table,
-    ecs_id_t id)
-{
-    int32_t toggle_column = flecs_table_get_toggle_column(table, id);
-    if (toggle_column == -1) {
-        return NULL;
-    }
-
-    ecs_assert(toggle_column < table->_->bs_count, ECS_INTERNAL_ERROR, NULL);
-    return &table->_->bs_columns[toggle_column];
+    return NULL;
 }
 
 ecs_id_t flecs_column_id(

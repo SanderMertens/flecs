@@ -230,26 +230,6 @@ bool flecs_value_array_count_mismatch(
     return *src_count != *dst_count;
 }
 
-static int flecs_value_copy_elem(
-    ecs_world_t *world,
-    ecs_meta_cursor_t *cur,
-    ecs_entity_t type,
-    const ecs_type_info_t *ti,
-    const void *ptr)
-{
-    ecs_value_t dst = {
-        .type = ecs_meta_get_type(cur),
-        .ptr = ecs_meta_get_ptr(cur)
-    };
-
-    ecs_expr_value_t src = {
-        .value = { .type = type, .ptr = ECS_CONST_CAST(void*, ptr) },
-        .type_info = ti
-    };
-
-    return flecs_value_copy_to(world, &dst, &src);
-}
-
 static int flecs_value_copy_map(
     ecs_world_t *world,
     ecs_value_t *dst,
@@ -259,22 +239,16 @@ static int flecs_value_copy_map(
     const EcsMap *dst_type = ecs_get(world, dst->type, EcsMap);
 
     const ecs_type_info_t *ti = ecs_get_type_info(world, src_type->type);
-    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
+    const ecs_type_info_t *dst_ti = ecs_get_type_info(world, dst_type->type);
+    ecs_assert(ti != NULL && dst_ti != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
-    if (ecs_meta_push(&cur)) {
-        return -1;
-    }
+    ecs_map_init_if(dst->ptr, NULL);
+    flecs_meta_map_clear(dst->ptr, dst_ti, false);
 
     const ecs_map_t *map = src->ptr;
     if (ecs_map_is_init(map)) {
-        int32_t i = 0;
         ecs_map_iter_t it = ecs_map_iter(map);
         while (ecs_map_next(&it)) {
-            if (i ++ && ecs_meta_next(&cur)) {
-                return -1;
-            }
-
             ecs_map_key_t src_key = ecs_map_key(&it), key = src_key;
             if (src_type->key_type != dst_type->key_type) {
                 key = 0;
@@ -282,21 +256,22 @@ static int flecs_value_copy_map(
                     dst_type->key_type)(&key, &src_key);
             }
 
-            ecs_value_t key_value = { .type = dst_type->key_type, .ptr = &key };
-            if (ecs_meta_key(&cur, &key_value)) {
-                return -1;
-            }
-
-            const void *value = flecs_meta_map_elem_ptr(ti->size, &it.res[1]);
-            if (flecs_value_copy_elem(
-                world, &cur, src_type->type, ti, value))
-            {
+            ecs_value_t elem = {
+                .type = dst_type->type,
+                .ptr = flecs_meta_map_ensure(dst->ptr, key, dst_ti)
+            };
+            ecs_expr_value_t value = {
+                .value = { .type = src_type->type,
+                    .ptr = flecs_meta_map_elem_ptr(ti->size, &it.res[1]) },
+                .type_info = ti
+            };
+            if (flecs_value_copy_to(world, &elem, &value)) {
                 return -1;
             }
         }
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 static int flecs_value_copy_collection(
@@ -312,36 +287,51 @@ static int flecs_value_copy_collection(
         return flecs_value_copy_map(world, dst, src);
     }
 
-    ecs_entity_t elem_type;
-    const void *elems;
-    int32_t i, count;
+    ecs_entity_t src_type, dst_type;
+    const void *src_elems, *dst_elems;
+    int32_t i, count, dst_count;
     if (!flecs_value_collection_get(
-        world, src->type, src->ptr, &elem_type, &elems, &count))
+        world, src->type, src->ptr, &src_type, &src_elems, &count) ||
+        !flecs_value_collection_get(
+        world, dst->type, dst->ptr, &dst_type, &dst_elems, &dst_count))
     {
         return -1;
     }
 
-    const ecs_type_info_t *ti = ecs_get_type_info(world, elem_type);
-    ecs_assert(ti != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, dst->type, dst->ptr);
-    if (ecs_meta_push(&cur)) {
+    const ecs_type_info_t *src_ti = ecs_get_type_info(world, src_type);
+    const ecs_type_info_t *dst_ti = ecs_get_type_info(world, dst_type);
+    if (ecs_has(world, dst->type, EcsVector)) {
+        ecs_vec_init_if((ecs_vec_t*)dst->ptr, dst_ti->size);
+        ecs_vec_set_count_w_type_info(
+            NULL, dst->ptr, dst_ti->size, count, dst_ti);
+        dst_elems = ecs_vec_first(dst->ptr);
+    } else if (count > dst_count) {
+        char *str = ecs_get_path(world, dst->type);
+        ecs_err("cannot assign %d elements to array '%s' of %d elements",
+            count, str, dst_count);
+        ecs_os_free(str);
         return -1;
     }
 
+    flecs_expr_cast_t cast = flecs_expr_is_type_number(src_type) &&
+        flecs_expr_is_type_number(dst_type)
+            ? flecs_expr_cast_handler(src_type, dst_type) : NULL;
     for (i = 0; i < count; i ++) {
-        if (i && ecs_meta_next(&cur)) {
-            return -1;
-        }
-
-        if (flecs_value_copy_elem(world, &cur, elem_type, ti,
-            ECS_ELEM(elems, ti->size, i)))
-        {
+        ecs_value_t elem = {
+            .type = dst_type, .ptr = ECS_ELEM(dst_elems, dst_ti->size, i) };
+        ecs_expr_value_t value = {
+            .value = { .type = src_type,
+                .ptr = ECS_ELEM(src_elems, src_ti->size, i) },
+            .type_info = src_ti
+        };
+        if (cast) {
+            cast(elem.ptr, value.value.ptr);
+        } else if (flecs_value_copy_to(world, &elem, &value)) {
             return -1;
         }
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 static bool flecs_expr_value_is_struct(
@@ -556,6 +546,34 @@ FLECS_VALUE_BINARY(ecs_byte_t, FLECS_VALUE_NONE)
 #undef FLECS_VALUE_NONE
 #undef FLECS_VALUE_COMPARE
 
+flecs_value_binary_t flecs_value_binary_handler(
+    ecs_entity_t type)
+{
+#define FLECS_VALUE_DISPATCH(T)\
+    if (type == ecs_id(T)) {\
+        return flecs_value_binary_##T;\
+    }
+    FLECS_VALUE_DISPATCH(ecs_i8_t)
+    FLECS_VALUE_DISPATCH(ecs_i16_t)
+    FLECS_VALUE_DISPATCH(ecs_i32_t)
+    FLECS_VALUE_DISPATCH(ecs_i64_t)
+    FLECS_VALUE_DISPATCH(ecs_u8_t)
+    FLECS_VALUE_DISPATCH(ecs_u16_t)
+    FLECS_VALUE_DISPATCH(ecs_u32_t)
+    FLECS_VALUE_DISPATCH(ecs_u64_t)
+    FLECS_VALUE_DISPATCH(ecs_iptr_t)
+    FLECS_VALUE_DISPATCH(ecs_uptr_t)
+    FLECS_VALUE_DISPATCH(ecs_f32_t)
+    FLECS_VALUE_DISPATCH(ecs_f64_t)
+    FLECS_VALUE_DISPATCH(ecs_char_t)
+    FLECS_VALUE_DISPATCH(ecs_bool_t)
+    FLECS_VALUE_DISPATCH(ecs_entity_t)
+    FLECS_VALUE_DISPATCH(ecs_id_t)
+    FLECS_VALUE_DISPATCH(ecs_byte_t)
+#undef FLECS_VALUE_DISPATCH
+    ecs_abort(ECS_INTERNAL_ERROR, "invalid binary operand type");
+}
+
 int flecs_value_binary(
     const ecs_script_t *script,
     const ecs_expr_node_t *node,
@@ -589,29 +607,9 @@ int flecs_value_binary(
     {
         ecs_assert(out->type == right->type, ECS_INTERNAL_ERROR, NULL);
     }
-#define FLECS_VALUE_DISPATCH(T)\
-    if (right->type == ecs_id(T)) {\
-        return flecs_value_binary_##T(left->ptr, right->ptr, out->ptr, operator);\
-    }
-    FLECS_VALUE_DISPATCH(ecs_i8_t)
-    FLECS_VALUE_DISPATCH(ecs_i16_t)
-    FLECS_VALUE_DISPATCH(ecs_i32_t)
-    FLECS_VALUE_DISPATCH(ecs_i64_t)
-    FLECS_VALUE_DISPATCH(ecs_u8_t)
-    FLECS_VALUE_DISPATCH(ecs_u16_t)
-    FLECS_VALUE_DISPATCH(ecs_u32_t)
-    FLECS_VALUE_DISPATCH(ecs_u64_t)
-    FLECS_VALUE_DISPATCH(ecs_iptr_t)
-    FLECS_VALUE_DISPATCH(ecs_uptr_t)
-    FLECS_VALUE_DISPATCH(ecs_f32_t)
-    FLECS_VALUE_DISPATCH(ecs_f64_t)
-    FLECS_VALUE_DISPATCH(ecs_char_t)
-    FLECS_VALUE_DISPATCH(ecs_bool_t)
-    FLECS_VALUE_DISPATCH(ecs_entity_t)
-    FLECS_VALUE_DISPATCH(ecs_id_t)
-    FLECS_VALUE_DISPATCH(ecs_byte_t)
-#undef FLECS_VALUE_DISPATCH
-    ecs_abort(ECS_INTERNAL_ERROR, "invalid binary operand type");
+
+    return flecs_value_binary_handler(right->type)(
+        left->ptr, right->ptr, out->ptr, operator);
 }
 
 bool flecs_string_is_interpolated(
@@ -902,25 +900,28 @@ int flecs_expr_range_eval(
     int32_t to,
     void *out)
 {
-    ecs_meta_cursor_t cur = ecs_meta_cursor(world, type, out);
-    if (ecs_meta_push(&cur)) {
+    const EcsVector *vector = ecs_get(world, type, EcsVector);
+    const ecs_type_info_t *ti = ecs_get_type_info(world, vector->type);
+    if (flecs_hooks_illegal(ti,
+        ECS_TYPE_HOOK_CTOR_ILLEGAL|ECS_TYPE_HOOK_DTOR_ILLEGAL))
+    {
         return -1;
     }
 
-    int64_t i, count = (int64_t)to - from;
+    int32_t i, count = to > from ? flecs_ito(int32_t, (int64_t)to - from) : 0;
+    ecs_vec_init_if(out, ti->size);
+    ecs_vec_set_count_w_type_info(NULL, out, ti->size, count, ti);
+    ecs_meta_cursor_t cur = ecs_meta_cursor(
+        world, vector->type, ecs_vec_first(out));
     for (i = 0; i < count; i ++) {
-        if (i) {
-            if (ecs_meta_next(&cur)) {
-                return -1;
-            }
-        }
-
         if (ecs_meta_set_int(&cur, from + i)) {
             return -1;
         }
+
+        cur.scope[0].ptr = ECS_OFFSET(cur.scope[0].ptr, ti->size);
     }
 
-    return ecs_meta_pop(&cur);
+    return 0;
 }
 
 ecs_entity_t flecs_expr_script_new(
@@ -961,41 +962,24 @@ int flecs_expr_swizzle_set(
     return 0;
 }
 
-static void flecs_value_vec_splice_priv(
+static void flecs_value_vec_shift(
     const ecs_type_info_t *ti,
     ecs_vec_t *vec,
     int32_t from,
-    int32_t to,
-    const void *src,
-    int32_t src_count)
+    int32_t count,
+    int32_t delta)
 {
     ecs_size_t size = ti->size;
-    int32_t count = ecs_vec_count(vec);
-    int32_t delta = src_count - (to - from);
+    void *src = ECS_ELEM(ecs_vec_first(vec), size, from);
+    if (count && !ti->hooks.move) {
+        ecs_os_memmove(ECS_ELEM(src, size, delta), src, size * count);
+        return;
+    }
+
     int32_t i;
-
-    if (delta > 0) {
-        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, ti);
-        void *array = ecs_vec_first(vec);
-        for (i = count - 1; i >= to; i --) {
-            flecs_type_info_move(ECS_ELEM(array, size, i + delta),
-                ECS_ELEM(array, size, i), 1, ti);
-        }
-    }
-
-    if (src_count) {
-        flecs_type_info_copy(ECS_ELEM(ecs_vec_first(vec), size, from),
-            src, src_count, ti);
-    }
-
-    if (delta < 0) {
-        void *array = ecs_vec_first(vec);
-        for (i = to; i < count; i ++) {
-            flecs_type_info_move(ECS_ELEM(array, size, i + delta),
-                ECS_ELEM(array, size, i), 1, ti);
-        }
-
-        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, ti);
+    for (i = 0; i < count; i ++) {
+        void *elem = ECS_ELEM(src, size, delta > 0 ? count - i - 1 : i);
+        flecs_type_info_move(ECS_ELEM(elem, size, delta), elem, 1, ti);
     }
 }
 
@@ -1010,28 +994,38 @@ void flecs_value_vec_splice(
     ecs_size_t size = elem_ti->size;
     ecs_vec_init_if(vec, size);
 
-    ecs_assert(from >= 0 && from <= to && to <= ecs_vec_count(vec),
+    int32_t count = ecs_vec_count(vec), delta = src_count - (to - from);
+    ecs_assert(from >= 0 && from <= to && to <= count,
         ECS_INTERNAL_ERROR, NULL);
 
     const char *array = ecs_vec_first(vec);
     const char *src_ptr = src;
-    bool overlaps = src_count && array &&
-        src_ptr < (array + size * vec->size) &&
-        (src_ptr + size * src_count) > array;
-
-    if (!overlaps) {
-        flecs_value_vec_splice_priv(elem_ti, vec, from, to, src, src_count);
+    if (src_count && array && src_ptr < (array + size * vec->size) &&
+        (src_ptr + size * src_count) > array)
+    {
+        ecs_vec_t tmp = {0};
+        flecs_value_vec_splice(elem_ti, &tmp, 0, 0, src, src_count);
+        flecs_value_vec_splice(elem_ti, vec, from, to,
+            ecs_vec_first(&tmp), src_count);
+        flecs_value_vec_splice(elem_ti, &tmp, 0, src_count, NULL, 0);
+        ecs_vec_fini(NULL, &tmp, size);
         return;
     }
 
-    ecs_vec_t tmp;
-    ecs_vec_init(NULL, &tmp, size, src_count);
-    ecs_vec_set_count_w_type_info(NULL, &tmp, size, src_count, elem_ti);
-    flecs_type_info_copy(ecs_vec_first(&tmp), src, src_count, elem_ti);
-    flecs_value_vec_splice_priv(elem_ti, vec, from, to,
-        ecs_vec_first(&tmp), src_count);
-    ecs_vec_set_count_w_type_info(NULL, &tmp, size, 0, elem_ti);
-    ecs_vec_fini(NULL, &tmp, size);
+    if (delta > 0) {
+        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, elem_ti);
+        flecs_value_vec_shift(elem_ti, vec, to, count - to, delta);
+    }
+
+    if (src_count) {
+        flecs_type_info_copy(ECS_ELEM(ecs_vec_first(vec), size, from),
+            src, src_count, elem_ti);
+    }
+
+    if (delta < 0) {
+        flecs_value_vec_shift(elem_ti, vec, to, count - to, delta);
+        ecs_vec_set_count_w_type_info(NULL, vec, size, count + delta, elem_ti);
+    }
 }
 
 /* Maximum size in bytes of a string or vector produced by a concatenation.

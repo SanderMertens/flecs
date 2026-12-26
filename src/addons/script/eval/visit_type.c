@@ -3255,9 +3255,10 @@ static int flecs_script_type_assign(
         return -1;
     }
 
-    if (type != target_type &&
-        flecs_expr_is_type_collection(v->world, type) &&
-        flecs_expr_is_type_collection(v->world, target_type))
+    if (type != target_type && ((flecs_expr_is_type_number(type) &&
+        flecs_expr_implicit_cast_allowed(type, target_type)) ||
+        (flecs_expr_is_type_collection(v->world, type) &&
+        flecs_expr_is_type_collection(v->world, target_type))))
     {
         ecs_expr_cast_t *cast = flecs_expr_cast(
             &v->base.script->pub, node->expr, target_type);

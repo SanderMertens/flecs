@@ -379,7 +379,7 @@ static ecs_expr_node_t* flecs_script_parse_number(
 /* A '?' followed by a '[' is only a conditional expression if the closing ']'
  * is followed by a ':'. If it isn't the expression ends before the '?'. */
 static bool flecs_script_is_conditional(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos)
 {
     ecs_token_t t;
@@ -393,7 +393,7 @@ static bool flecs_script_is_conditional(
 }
 
 static bool flecs_script_is_lambda(
-    const ecs_parser_t *parser,
+    ecs_parser_t *parser,
     const char *pos)
 {
     ecs_token_t t;

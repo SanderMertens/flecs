@@ -165,10 +165,7 @@ static int flecs_meta_write_value(
             ecs_strbuf_appendch(str, '"');
         }
 
-        if (flecs_meta_value_type_str(world, value->type, str)) {
-            return -1;
-        }
-
+        flecs_meta_value_type_str(world, value->type, str);
         if (json) {
             ecs_strbuf_appendch(str, '"');
         }
@@ -178,10 +175,7 @@ static int flecs_meta_write_value(
 
     ecs_strbuf_list_push(str, "{", ", ");
     flecs_meta_write_key_open(str, json);
-    if (flecs_meta_value_type_str(world, value->type, str)) {
-        return -1;
-    }
-
+    flecs_meta_value_type_str(world, value->type, str);
     flecs_meta_write_key_close(str, json);
 
     if (flecs_meta_write_forward(

@@ -161,6 +161,11 @@ void flecs_json_path_or_label(
     ecs_entity_t e,
     bool path);
 
+void flecs_json_id_str(
+    ecs_strbuf_t *buf,
+    const ecs_world_t *world,
+    ecs_id_t id);
+
 void flecs_json_id(
     ecs_strbuf_t *buf,
     const ecs_world_t *world,
@@ -203,8 +208,7 @@ int flecs_json_ser_type(
 bool flecs_json_serialize_get_value_ctx(
     const ecs_world_t *world,
     ecs_id_t id,
-    ecs_json_value_ser_ctx_t *ctx,
-    const ecs_iter_to_json_desc_t *desc);
+    ecs_json_value_ser_ctx_t *ctx);
 
 int flecs_json_serialize_iter_result_table(
     const ecs_world_t *world, 

@@ -2024,19 +2024,23 @@ void ecs_enable_id(
         ECS_INVALID_OPERATION, "cannot toggle '%s': component does not have "
             "the CanToggle trait", flecs_errstr(ecs_id_str(world, component)));
 
-    ecs_entity_t bs_id = component | ECS_TOGGLE;
-    if (deferred || !ecs_owns_id(world, entity, bs_id)) {
-        ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity, bs_id);
+    ecs_record_t *r = deferred ? NULL : flecs_entities_get(world, entity);
+    ecs_bitset_t *bs = r ? flecs_table_get_toggle(r->table, component) : NULL;
+    if (!bs) {
+        ecs_add_id(deferred ? (ecs_world_t*)stage : world, entity,
+            component | ECS_TOGGLE);
     }
 
     if (flecs_defer_enable(stage, deferred, entity, component, enable)) {
         return;
     }
 
-    ecs_record_t *r = flecs_entities_get(world, entity);
+    if (!bs) {
+        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
+        bs = flecs_table_get_toggle(r->table, component);
+    }
 
     /* Data cannot be NULL, since entity is stored in the table */
-    ecs_bitset_t *bs = flecs_table_get_toggle(r->table, component);
     ecs_assert(bs != NULL, ECS_INTERNAL_ERROR, NULL);
 
     flecs_bitset_set(bs, ECS_RECORD_TO_ROW(r->row), enable);
@@ -2400,15 +2404,11 @@ ecs_entity_t ecs_get_parent(
         return p->value;
     }
 
-    ecs_component_record_t *cr = world->cr_childof_wildcard;
-    ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
-
-    const ecs_table_record_t *tr = flecs_component_get_table(cr, table);
-    if (!tr) {
+    if (!(table->flags & EcsTableHasChildOf)) {
         return 0;
     }
 
-    ecs_entity_t id = table->type.array[tr->index];
+    ecs_entity_t id = table->type.array[table->childof_index];
     return flecs_entities_get_alive(world, ECS_PAIR_SECOND(id));
 error:
     return 0;

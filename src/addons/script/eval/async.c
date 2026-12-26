@@ -772,6 +772,7 @@ static void flecs_script_task_event_subs_fini(
     for (s = 0; s < sub_count; s ++) {
         flecs_script_event_sub_t *sub = &subs[s];
         if (sub->future) {
+            sub->future->ctx = NULL;
             ecs_script_future_release(sub->future);
         }
 
@@ -1284,19 +1285,11 @@ int flecs_script_async_spawn(
         EcsScriptTemplateRoot *root = ecs_get_mut_pair(
             world, owner_instance, EcsScriptTemplateRoot, owner_template);
         ecs_assert(root != NULL, ECS_INTERNAL_ERROR, NULL);
-        for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); ) {
-            ecs_script_async_block_t *block = ecs_vec_get_t(
-                &root->async_blocks, ecs_script_async_block_t, i);
-            if (!ecs_is_alive(world, block->entity)) {
-                ecs_vec_remove_t(&root->async_blocks, ecs_script_async_block_t, i);
-                continue;
-            }
-
-            if (block->entity == entity && block->scope == node->scope) {
+        ecs_script_async_block_t *blocks = ecs_vec_first(&root->async_blocks);
+        for (int32_t i = 0; i < ecs_vec_count(&root->async_blocks); i ++) {
+            if (blocks[i].entity == entity && blocks[i].scope == node->scope) {
                 return 0;
             }
-
-            i ++;
         }
     } else {
         entity = v->script_entity;
@@ -1584,6 +1577,7 @@ static void flecs_script_event_wait(
         flecs_script_event_sub_resolve_next(rt, sub, future);
     } else {
         sub->future = future;
+        future->ctx = task;
     }
 }
 
@@ -1591,21 +1585,9 @@ static void flecs_script_event_cancel(
     const ecs_function_ctx_t *ctx,
     ecs_script_future_t *future)
 {
-    ecs_script_runtime_t *rt = flecs_script_runtime_get(ctx->world);
-    ecs_script_task_t **tasks = ecs_vec_first(&rt->async_tasks);
-    int32_t t, task_count = ecs_vec_count(&rt->async_tasks);
-    for (t = 0; t < task_count; t ++) {
-        if (!tasks[t]) {
-            continue;
-        }
-
-        flecs_script_event_sub_t *sub = flecs_script_task_event_sub(
-            tasks[t], ctx->function);
-        if (sub && sub->future == future) {
-            sub->future = NULL;
-            ecs_script_future_release(future);
-            return;
-        }
+    if (future->ctx) {
+        flecs_script_task_event_sub(future->ctx, ctx->function)->future = NULL;
+        ecs_script_future_release(future);
     }
 }
 

@@ -822,28 +822,14 @@ static void flecs_multi_observer_invoke_no_query(
     flecs_poly_assert(o, ecs_observer_t);
 
     ecs_world_t *world = it->world;
-    ecs_iter_t user_it = *it;
-
-    user_it.ctx = o->ctx;
-    user_it.callback_ctx = o->callback_ctx;
-    user_it.run_ctx = o->run_ctx;
-    user_it.param = it->param;
-    user_it.callback = o->callback;
-    user_it.system = o->entity;
-    user_it.event = it->event;
-
     ecs_entity_t old_system = flecs_stage_set_system(
         world->stages[0], o->entity);
     ecs_table_t *lock_table = flecs_observer_lock_table(it, it->table);
     (void)lock_table;
     ECS_TABLE_LOCK(it->world, lock_table);
 
-    if (o->run) {
-        user_it.next = flecs_default_next_callback;
-        o->run(&user_it);
-    } else {
-        user_it.callback(&user_it);
-    }
+    flecs_default_uni_observer_run_callback(it);
+    it->ctx = o;
 
     ECS_TABLE_UNLOCK(it->world, lock_table);
     flecs_stage_set_system(world->stages[0], old_system);
@@ -1045,23 +1031,16 @@ static int flecs_multi_observer_init(
 
     /* Create a child observer for each term in the query */
     ecs_query_t *query = o->query;
-    ecs_observer_desc_t child_desc = *desc;
-    child_desc.last_event_id = impl->last_event_id;
-    child_desc.run = NULL;
-    child_desc.callback = flecs_multi_observer_builtin_run;
-    child_desc.ctx = o;
-    child_desc.ctx_free = NULL;
-    child_desc.callback_ctx = NULL;
-    child_desc.callback_ctx_free = NULL;
-    child_desc.run_ctx = NULL;
-    child_desc.run_ctx_free = NULL;
-    child_desc.yield_existing = false;
-    child_desc.flags_ &= ~(EcsObserverYieldOnCreate|EcsObserverYieldOnDelete);
-    ecs_os_zeromem(&child_desc.entity);
-    ecs_os_zeromem(&child_desc.query);
+    ecs_observer_desc_t child_desc = {
+        .query.flags = EcsQueryNested | (query->flags & (EcsQueryMatchPrefab|
+            EcsQueryMatchDisabled|EcsQueryTableOnly|EcsQueryDontKeepAlive)),
+        .callback = flecs_multi_observer_builtin_run,
+        .ctx = o,
+        .last_event_id = impl->last_event_id,
+        .flags_ = desc->flags_ &
+            ~(EcsObserverYieldOnCreate|EcsObserverYieldOnDelete)
+    };
     ecs_os_memcpy_n(child_desc.events, o->events, ecs_entity_t, o->event_count);
-
-    child_desc.query.flags |= EcsQueryNested;
 
     int i, term_count = query->term_count;
     bool optional_only = query->flags & EcsQueryMatchThis;
@@ -1095,22 +1074,6 @@ static int flecs_multi_observer_init(
             only_table_events = false;
             break;
         }
-    }
-
-    if (query->flags & EcsQueryMatchPrefab) {
-        child_desc.query.flags |= EcsQueryMatchPrefab;
-    }
-
-    if (query->flags & EcsQueryMatchDisabled) {
-        child_desc.query.flags |= EcsQueryMatchDisabled;
-    }
-
-    if (query->flags & EcsQueryTableOnly) {
-        child_desc.query.flags |= EcsQueryTableOnly;
-    }
-
-    if (query->flags & EcsQueryDontKeepAlive) {
-        child_desc.query.flags |= EcsQueryDontKeepAlive;
     }
 
     bool self_term_handled = false;
@@ -1281,14 +1244,13 @@ static bool flecs_observer_init_trivial(
     ecs_term_t *term,
     ecs_flags32_t *flags)
 {
-    if (desc->expr || desc->order_by_callback || desc->group_by_callback ||
-        !ecs_term_is_initialized(&desc->terms[0]) ||
+    if ((desc->expr && desc->expr[0]) || desc->order_by_callback ||
+        desc->group_by_callback || !ecs_term_is_initialized(term) ||
         ecs_term_is_initialized(&desc->terms[1]))
     {
         return false;
     }
 
-    *term = desc->terms[0];
     ecs_query_validator_ctx_t ctx = {
         .world = world, .desc = desc, .term = term
     };
@@ -1368,27 +1330,30 @@ ecs_observer_t* flecs_observer_init(
     o->world = world;
     impl->dtor = flecs_observer_poly_fini;
 
-    /* Make writable copy of query desc so that we can set name. This will
-     * make debugging easier, as any error messages related to creating the
-     * query will have the name of the observer. */
-    ecs_query_desc_t query_desc = desc->query;
-    query_desc.entity = 0;
-    query_desc.cache_kind = EcsQueryCacheNone;
-
-    if ((!query_desc.expr || !query_desc.expr[0]) &&
-        !ecs_term_is_initialized(&query_desc.terms[0]))
-    {
-        query_desc.expr = NULL;
-        query_desc.terms[0].id = EcsAny;
+    ecs_term_t trivial_term = desc->query.terms[0];
+    bool match_any = (!desc->query.expr || !desc->query.expr[0]) &&
+        !ecs_term_is_initialized(&trivial_term);
+    if (match_any) {
+        trivial_term.id = EcsAny;
     }
 
-    ecs_term_t trivial_term;
     ecs_term_t *terms = &trivial_term;
     int32_t term_count = 1;
     ecs_flags32_t query_flags = 0;
     bool trivial = desc->events[0] != EcsMonitor &&
-        flecs_observer_init_trivial(world, &query_desc, &trivial_term, &query_flags);
+        flecs_observer_init_trivial(world, &desc->query, &trivial_term, &query_flags);
     if (!trivial) {
+        /* Make writable copy of query desc so that we can set name. This will
+         * make debugging easier, as any error messages related to creating the
+         * query will have the name of the observer. */
+        ecs_query_desc_t query_desc = desc->query;
+        query_desc.entity = 0;
+        query_desc.cache_kind = EcsQueryCacheNone;
+        if (match_any) {
+            query_desc.expr = NULL;
+            query_desc.terms[0].id = EcsAny;
+        }
+
         ecs_query_t *query = o->query = ecs_query_init(world, &query_desc);
         if (!query) {
             flecs_observer_fini(o);
@@ -1563,7 +1528,7 @@ ecs_entity_t ecs_observer_init(
         }
 
         ecs_assert(o->entity == entity, ECS_INTERNAL_ERROR, NULL);
-        flecs_poly_bind(world, entity, ecs_observer_t)->poly = o;
+        ecs_get_mut_pair(world, entity, EcsPoly, EcsObserver)->poly = o;
 
         /* EcsObserver is added before the poly object is installed. If the
          * entity was already disabled, initialize the observer flag now. */

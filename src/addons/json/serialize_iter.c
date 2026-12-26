@@ -200,16 +200,6 @@ static void flecs_json_serialize_query_profile(
     flecs_json_object_pop(buf);
 }
 
-static void flecs_iter_free_ser_ctx(
-    ecs_iter_t *it,
-    ecs_json_ser_ctx_t *ser_ctx)
-{
-    int32_t f, field_count = it->field_count;
-    for (f = 0; f < field_count; f ++) {
-        ecs_os_free(ser_ctx->value_ctx[f].id_label);
-    }
-}
-
 static void flecs_json_accum_query_term_type_info(
     const ecs_world_t *world,
     const ecs_iter_t *it,
@@ -313,7 +303,6 @@ int ecs_iter_to_json_buf(
         ecs_iter_fini(it);
     }
 
-    flecs_iter_free_ser_ctx(it, &ser_ctx);
     flecs_json_object_pop(&body_buf);
 
     flecs_json_type_info_accum_fini(&ser_ctx, &type_info_buf);

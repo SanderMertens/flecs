@@ -617,11 +617,6 @@ bool flecs_script_scope_visited(
     ecs_script_eval_visitor_t *v,
     int32_t slot);
 
-bool flecs_script_component_released(
-    ecs_script_eval_visitor_t *v,
-    ecs_entity_t src,
-    ecs_id_t component);
-
 /* Functions shared between type and eval visitor */
 
 ecs_script_computed_t* flecs_script_computed_get(

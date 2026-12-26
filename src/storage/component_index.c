@@ -457,10 +457,6 @@ static ecs_component_record_t* flecs_component_new(
                 /* Enable flag that indicates entity is a target. */
                 flecs_record_add_flag(tgt_r, EcsEntityIsTarget);
 
-                if (rel == EcsIsA) {
-                    flecs_record_add_flag(tgt_r, EcsEntityIsBase);
-                }
-
                 /* ChildOf records can be created often and since we already know
                  * the traits a ChildOf record will have, set them directly. */
                 if (rel == EcsChildOf) {
@@ -1212,57 +1208,31 @@ int32_t flecs_component_get_childof_depth(
     return cr->pair->depth;
 }
 
-static void flecs_entities_update_childof_depth(
+void flecs_entities_update_childof_depth(
     ecs_world_t *world,
-    ecs_component_record_t *cr)
+    const ecs_entity_t *entities,
+    int32_t count,
+    int32_t depth)
 {
-    int32_t depth = cr->pair->depth;
+    int32_t i;
+    for (i = 0; i < count; i ++) {
+        ecs_entity_t tgt = entities[i];
+        ecs_record_t *r = flecs_entities_get(world, tgt);
+        ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (cr->flags & EcsIdOrderedChildren) {
-        ecs_entity_t *entities = ecs_vec_first(&cr->pair->ordered_children);
-        int32_t i, count = ecs_vec_count(&cr->pair->ordered_children);
-        for (i = 0; i < count; i ++) {
-            ecs_entity_t tgt = entities[i];
-            ecs_record_t *r = flecs_entities_get(world, tgt);
-            ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-
-            if (r->table->flags & EcsTableHasParent) {
-                ecs_add_id(ecs_get_stage(world, 0), tgt,
-                    ecs_value_pair(EcsParentDepth, depth));
-            }
-
-            if (!(r->row & EcsEntityIsTraversable)) {
-                continue;
-            }
-
-            ecs_component_record_t *tgt_cr = flecs_components_get(
-                world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
-            }
+        if (r->table->flags & EcsTableHasParent) {
+            ecs_add_id(ecs_get_stage(world, 0), tgt,
+                ecs_value_pair(EcsParentDepth, depth));
         }
 
-        return;
-    }
-
-    /* If the component record doesn't have a children vector, iterate tables. */
-    ecs_table_cache_iter_t it; flecs_component_iter(cr, &it);
-    const ecs_table_record_t *tr;
-    while ((tr = flecs_component_next(&it))) {
-        ecs_table_t *table = tr->hdr.table;
-        if (!(table->flags & EcsTableHasTraversable)) {
+        if (!(r->row & EcsEntityIsTraversable)) {
             continue;
         }
 
-        const ecs_entity_t *entities = ecs_table_entities(table);
-        int32_t i, count = ecs_table_count(table);
-        for (i = 0; i < count; i ++) {
-            ecs_entity_t tgt = entities[i];
-            ecs_component_record_t *tgt_cr = flecs_components_get(
-                world, ecs_childof(tgt));
-            if (tgt_cr) {
-                flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
-            }
+        ecs_component_record_t *tgt_cr = flecs_components_get(
+            world, ecs_childof(tgt));
+        if (tgt_cr) {
+            flecs_component_update_childof_w_depth(world, tgt_cr, depth + 1);
         }
     }
 }
@@ -1285,7 +1255,24 @@ void flecs_component_update_childof_w_depth(
     /* If depth changed, propagate downwards */
     if (depth != pair->depth) {
         pair->depth = depth;
-        flecs_entities_update_childof_depth(world, cr);
+
+        if (cr->flags & EcsIdOrderedChildren) {
+            flecs_entities_update_childof_depth(world,
+                ecs_vec_first(&pair->ordered_children),
+                ecs_vec_count(&pair->ordered_children), depth);
+            return;
+        }
+
+        /* If the component record doesn't have a children vector, iterate tables. */
+        ecs_table_cache_iter_t it; flecs_component_iter(cr, &it);
+        const ecs_table_record_t *tr;
+        while ((tr = flecs_component_next(&it))) {
+            ecs_table_t *table = tr->hdr.table;
+            if (table->flags & EcsTableHasTraversable) {
+                flecs_entities_update_childof_depth(world,
+                    ecs_table_entities(table), ecs_table_count(table), depth);
+            }
+        }
     }
 }
 

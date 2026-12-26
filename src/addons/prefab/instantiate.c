@@ -152,26 +152,9 @@ static void flecs_instantiate_children_inherit(
     ecs_table_t *child_table = child_range.table;
     const ecs_entity_t *children = ecs_table_entities(child_table);
 
-    ecs_record_t *r = flecs_entities_get(world, instance);
-    ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
-    ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
-
     ecs_id_t name_id = ecs_pair_t(EcsIdentifier, EcsName);
     int32_t name_column = ecs_table_get_column_index(
         world, child_table, name_id);
-
-    ecs_type_t type = {0};
-    flecs_type_add(world, &type, ecs_childof(instance));
-    if (r->table->flags & EcsTableIsPrefab) {
-        flecs_type_add(world, &type, EcsPrefab);
-    }
-    if (name_column != -1) {
-        flecs_type_add(world, &type, name_id);
-    }
-
-    ecs_table_t *parent_table = flecs_table_find_or_create(world, &type);
-    ecs_assert(parent_table != NULL, ECS_INTERNAL_ERROR, NULL);
-    flecs_type_free(world, &type);
 
     EcsIdentifier *names = NULL;
     if (name_column != -1) {
@@ -185,10 +168,12 @@ static void flecs_instantiate_children_inherit(
         ecs_check(child != instance, ECS_INVALID_PARAMETER, 
             "cycle detected in IsA relationship");
 
-        ecs_id_t isa = ecs_isa(child);
-        ecs_table_diff_t isa_diff = ECS_TABLE_DIFF_INIT;
-        ecs_table_t *i_table = flecs_table_traverse_add(
-            world, parent_table, &isa, &isa_diff);
+        ecs_table_t *i_table = ecs_table_add_id(world, NULL, ecs_isa(child));
+        if (names) {
+            i_table = ecs_table_add_id(world, i_table, name_id);
+        }
+
+        i_table = ecs_table_add_id(world, i_table, ecs_childof(instance));
         ecs_assert(i_table != NULL, ECS_INTERNAL_ERROR, NULL);
 
         ecs_table_diff_t diff = {
@@ -320,7 +305,6 @@ static void flecs_instantiate_children(
 
         diff.added.array[diff.added.count] = id;
         diff.added.count ++;
-        diff.added_flags |= flecs_id_flags_get(world, id);
     }
 
     /* Table must contain children of base */
@@ -338,34 +322,18 @@ static void flecs_instantiate_children(
     /* Instantiate the prefab child table for each new instance */
     ecs_entity_t *child_ids = flecs_walloc_n(
         world, ecs_entity_t, child_range.count);
-    ecs_table_t *i_table = NULL;
 
     /* Replace ChildOf element in the component array with instance id */
     diff.added.array[childof_base_index] = ecs_pair(EcsChildOf, instance);
 
     /* Find or create table */
-    i_table = flecs_table_find_or_create(world, &diff.added);
+    ecs_table_t *i_table = flecs_table_find_or_create(world, &diff.added);
 
     ecs_assert(i_table != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(i_table->type.count == diff.added.count,
         ECS_INTERNAL_ERROR, NULL);
 
-    /* The instance is trying to instantiate from a base that is also
-     * its parent. This would cause the hierarchy to instantiate itself,
-     * which would cause infinite recursion. */
     const ecs_entity_t *children = ecs_table_entities(child_table);
-
-#ifdef FLECS_DEBUG
-    for (j = 0; j < child_range.count; j ++) {
-        ecs_entity_t child = children[j + child_range.offset];        
-        ecs_check(child != instance, ECS_INVALID_PARAMETER, 
-            "cycle detected in IsA relationship");
-    }
-#else
-    /* Bit of boilerplate to ensure that we don't get warnings about the
-     * error label not being used. */
-    ecs_check(true, ECS_INVALID_OPERATION, NULL);
-#endif
 
     /* Attempt to reserve ids for children that have the same offset from
      * the instance as from the base prefab. This ensures stable ids for
@@ -377,13 +345,20 @@ static void flecs_instantiate_children(
 
     for (j = 0; j < child_range.count; j ++) {
         ecs_entity_t prefab_child = children[j + child_range.offset];
+        /* The instance is trying to instantiate from a base that is also
+         * its parent. This would cause the hierarchy to instantiate itself,
+         * which would cause infinite recursion. */
+        ecs_check(prefab_child != instance, ECS_INVALID_PARAMETER,
+            "cycle detected in IsA relationship");
         child_ids[j] = flecs_instantiate_alloc_child_id(
             world, prefab_child, ctx_cur.root_prefab, ctx_cur.root_instance);
     }
 
     /* Create children */
     int32_t child_row;
-    diff.added_flags |= EcsTableEdgeReparent;
+    diff.added_flags = EcsTableEdgeReparent |
+        (i_table->flags & EcsTableAddEdgeFlags) |
+        ((i_table->flags & EcsTableHasIsA) ? EcsTableHasOnAdd : 0);
     const ecs_entity_t *i_children = flecs_bulk_new(world, i_table, child_ids,
         &diff.added, child_range.count, component_data, false, &child_row, &diff);
 
@@ -545,12 +520,20 @@ void flecs_instantiate(
             ecs_vec_t *children_vec = &cr->pair->ordered_children;
             int32_t i, count = ecs_vec_count(children_vec);
             ecs_entity_t *children = ecs_vec_first(children_vec);
-            for (i = 0; i < count; i ++) {
-                ecs_entity_t child = children[i];
-                ecs_table_range_t range = flecs_range_from_entity(world, child);
-
+            ecs_table_range_t range;
+            for (i = 0; i < count; i += range.count) {
+                range = flecs_range_from_entity(world, children[i]);
                 if (!(range.table->flags & EcsTableHasChildOf)) {
                     continue;
+                }
+
+                const ecs_entity_t *entities = ecs_table_entities(range.table);
+                int32_t end = ecs_table_count(range.table) - range.offset;
+                end = ECS_MIN(end, count - i);
+                while (range.count < end && children[i + range.count] ==
+                    entities[range.offset + range.count])
+                {
+                    range.count ++;
                 }
 
                 flecs_instantiate_children(
@@ -617,10 +600,8 @@ void* flecs_get_base_component(
     void *ptr = NULL;
 
     do {
-        ecs_id_t pair = ids[i ++];
-        ecs_entity_t base = ecs_pair_second(world, pair);
-
-        ecs_record_t *r = flecs_entities_get(world, base);
+        ecs_entity_t base = ECS_PAIR_SECOND(ids[i ++]);
+        ecs_record_t *r = flecs_entities_get_any(world, base);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
         table = r->table;
