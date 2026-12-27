@@ -1432,7 +1432,13 @@ static int flecs_script_template_override_var(
     ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(var->value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (flecs_script_eval_expr(v, &node->expr, &var->value)) {
+    ecs_value_t value = var->value;
+    var->value.ptr = ecs_ptr_new(v->world, value.type);
+    ecs_ptr_copy(v->world, value.type, var->value.ptr, value.ptr);
+    int result = flecs_script_eval_expr(v, &node->expr, &value);
+    ecs_ptr_free(v->world, value.type, var->value.ptr);
+    var->value = value;
+    if (result) {
         return -1;
     }
 

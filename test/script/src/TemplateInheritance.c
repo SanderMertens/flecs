@@ -3895,8 +3895,6 @@ void TemplateInheritance_inherit_from_template_w_queried_mut(void) {
 }
 
 void TemplateInheritance_derived_prop_override_array_w_base_elements(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
