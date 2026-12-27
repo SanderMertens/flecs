@@ -18030,8 +18030,6 @@ static void Observer_run_next_callback_fini(ecs_iter_t *it) {
 }
 
 void Observer_run_iter_fini_2_terms(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

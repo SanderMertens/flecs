@@ -16294,8 +16294,10 @@ static void flecs_multi_observer_invoke_intern(
             flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
         }
 
-        user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
-        ecs_iter_fini(&user_it);
+        if (user_it.flags & EcsIterIsValid) {
+            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
+            ecs_iter_fini(&user_it);
+        }
     } else {
         /* While the observer query was strictly speaking evaluated, it's more
          * useful to measure how often the observer was actually invoked. */
