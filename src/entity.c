@@ -2863,6 +2863,15 @@ void ecs_set_version(
                     &world->type_info, entity_with_generation, ti);
                 ti->component = entity_with_generation;
             }
+            for (ecs_entity_t k = EcsName; k <= EcsAlias; k ++) {
+                EcsIdentifier *n = ecs_get_mut_pair(
+                    world, entity_with_generation, EcsIdentifier, k);
+                if (n && n->index) {
+                    flecs_name_index_remove(n->index, entities[row], n->hash);
+                    flecs_name_index_ensure(n->index,
+                        entity_with_generation, n->value, n->length, n->hash);
+                }
+            }
             entities[row] = entity_with_generation;
         }
     }
