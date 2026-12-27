@@ -13536,7 +13536,7 @@ static bool flecs_observer_term_is_not(
     const ecs_term_t *term)
 {
     if (term->id == ecs_pair(EcsChildOf, 0)) {
-        return term->oper == EcsAnd;
+        return term->oper == EcsAnd || term->oper == EcsOr;
     }
 
     return term->oper == EcsNot;
@@ -13547,9 +13547,7 @@ static ecs_entity_t flecs_get_observer_event(
     ecs_entity_t event)
 {
     /* If operator is Not, reverse the event */
-    if (term && (flecs_observer_term_is_not(term) ||
-        (term->oper == EcsOr && term->id == ecs_pair(EcsChildOf, 0))))
-    {
+    if (term && flecs_observer_term_is_not(term)) {
         if (event == EcsOnAdd || event == EcsOnSet) {
             event = EcsOnRemove;
         } else if (event == EcsOnRemove) {
@@ -14765,7 +14763,9 @@ static int flecs_multi_observer_init(
                 ECS_BIT_CLEAR16(not_term->flags_, EcsTermMatchAny);
             }
 
-            not_term->oper = EcsOptional;
+            if (not_term->oper != EcsOr && (!i || not_term[-1].oper != EcsOr)) {
+                not_term->oper = EcsOptional;
+            }
         }
 
         flecs_observer_impl(o)->not_query = 

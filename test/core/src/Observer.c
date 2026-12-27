@@ -17697,8 +17697,6 @@ void Observer_field_is_writeonly_1_component(void) {
 }
 
 void Observer_or_w_childof_0_as_last_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17725,8 +17723,6 @@ void Observer_or_w_childof_0_as_last_term(void) {
 }
 
 void Observer_or_w_childof_0_as_first_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
