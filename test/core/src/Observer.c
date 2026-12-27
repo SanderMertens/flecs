@@ -17926,8 +17926,6 @@ void Observer_on_table_create_add_to_entity_that_creates_table(void) {
 }
 
 void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

@@ -796,7 +796,15 @@ static void flecs_multi_observer_invoke_intern(
             impl->last_event_id[0] = it->event_cur;
             impl->last_event_field = pivot_field_bit;
 
-            flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
+            int32_t end, last = it->offset + it->count;
+            do {
+                flecs_multi_observer_invoke_user_it(
+                    o, it, &user_it, lock_table);
+                user_it.flags |= EcsIterSkip;
+                end = user_it.offset + user_it.count;
+            } while (user_it.count && end < last &&
+                (user_it.flags & EcsIterIsValid) &&
+                ecs_query_next(&user_it) && user_it.offset >= end);
         }
 
         if (user_it.flags & EcsIterIsValid) {
