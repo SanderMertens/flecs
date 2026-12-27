@@ -203,7 +203,6 @@ static ecs_component_record_t* flecs_field_cr(
             cr = flecs_components_get(it->world, it->ids[index]);
         }
 
-        ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     } else {
         cr = tr->hdr.cr;
     }
@@ -273,6 +272,9 @@ const ecs_sparse_t* flecs_field_sparse(
             ECS_INVALID_PARAMETER, "mismatching size for field %d", index);
 
     ecs_component_record_t *cr = flecs_field_cr(it, index);
+    if (!cr) {
+        return NULL; /* Optional component that is not in use */
+    }
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,
         "use ecs_field to access fields for non-sparse components");

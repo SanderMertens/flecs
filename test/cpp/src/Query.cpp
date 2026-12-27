@@ -5079,8 +5079,6 @@ void Query_find_w_stateful_functor_2_tables(void) {
 }
 
 void Query_each_optional_dont_fragment_pair_not_in_use(void) {
-    test_quarantine("24 Dec 2026");
-
     flecs::world world;
 
     world.component<Position>().add(flecs::DontFragment);
