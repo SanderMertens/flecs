@@ -17804,8 +17804,6 @@ void Observer_run_iter_fini_w_other_observers(void) {
 }
 
 void Observer_on_remove_dont_fragment_pair_after_delete_target(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);

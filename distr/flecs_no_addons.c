@@ -15774,10 +15774,11 @@ static void flecs_on_delete_clear_sparse(
             continue;
         }
 
-        if (cur->flags & EcsIdOnDeleteTargetDelete) {
-            flecs_component_delete_sparse(world, cur, EcsDelete);
-        } else if (cur->flags & EcsIdOnDeleteTargetPanic) {
+        if (cur->flags & EcsIdOnDeleteTargetPanic) {
             flecs_throw_invalid_delete(world, cr->id);
+        } else {
+            flecs_component_delete_sparse(
+                world, cur, ECS_ID_ON_DELETE_TARGET(cur->flags));
         }
     }
 }
