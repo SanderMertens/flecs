@@ -801,13 +801,13 @@ void flecs_on_delete(
     /* Collect all ids that need to be deleted */
     flecs_on_delete_mark(world, id, action, delete_id, force_delete);
 
-    /* Only perform cleanup if we're the first stack frame doing it */
+    /* Delete all entities from the to-be-deleted tables/components */
+    flecs_on_delete_clear_entities(world, force_delete, count);
+
+    /* Only release ids if we're the first stack frame doing the cleanup */
     if (!count && ecs_vec_count(&world->store.marked_ids)) {
         ecs_dbg_2("#[red]delete#[reset]");
         ecs_log_push_2();
-
-        /* Delete all entities from the to-be-deleted tables/components */
-        flecs_on_delete_clear_entities(world, force_delete, 0);
 
         /* Release remaining references to the ids */
         flecs_on_delete_clear_ids(world, force_delete);

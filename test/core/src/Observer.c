@@ -17616,8 +17616,6 @@ void Observer_on_add_new_table_after_delete_wildcard_event_observer(void) {
 }
 
 void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
