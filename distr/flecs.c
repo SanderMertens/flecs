@@ -14616,6 +14616,7 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
     const ecs_entity_t *entities,
     int32_t count,
     ecs_entity_t src,
+    ecs_entity_t trav,
     ecs_event_id_record_t **iders,
     int32_t ider_count)
 {
@@ -14647,7 +14648,7 @@ static FLECS_ALWAYS_INLINE void flecs_propagate_entities(
             ecs_entity_t e = src ? src : entities[i];
             it->sources[0] = e;
             flecs_emit_propagate(
-                world, it, cr, cr_t, 0, iders, ider_count);
+                world, it, cr, cr_t, trav, iders, ider_count);
             if (!-- traversable) {
                 break;
             }
@@ -14923,7 +14924,7 @@ static FLECS_NOINLINE void flecs_emit_forward(
                 }
 
                 flecs_propagate_entities(world, it, rc_cr, it->entities,
-                    it->count, elem->src, iders, ider_count);
+                    it->count, elem->src, trav, iders, ider_count);
             }
         }
     }
@@ -15384,7 +15385,7 @@ repeat_event:
          * entity/entities for which the event was generated are used as such a
          * target, events must be propagated downwards. */
         flecs_propagate_entities(
-            world, &it, cr, it.entities, count, 0, iders, ider_count);
+            world, &it, cr, it.entities, count, 0, 0, iders, ider_count);
     }
 
     can_forward = false; /* Don't forward twice */

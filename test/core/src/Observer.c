@@ -18051,8 +18051,6 @@ void Observer_run_iter_fini_2_terms(void) {
 }
 
 void Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
