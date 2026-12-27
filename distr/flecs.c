@@ -81582,6 +81582,7 @@ static ecs_query_cache_match_t* flecs_query_test(
     qit->tables = qm->wildcard_matches
         ? qm->wildcard_matches : qit->all_tables;
     qit->cur = 0;
+    qit->all_cur = qt->index + 1;
     return qit->elem = qm;
 }
 
@@ -88331,7 +88332,11 @@ static void flecs_query_change_detection(
             if (impl->pub.flags & EcsQueryHasChangeDetection) {
                 /* If this query uses change detection, synchronize the
                  * monitor for the iterated table with the query */
-                flecs_query_sync_match_monitor(impl, qit->elem);
+                flecs_query_sync_match_monitor(impl, qit->cur
+                    ? ecs_vec_get_t(qit->tables,
+                        ecs_query_cache_match_t, qit->cur - 1)
+                    : ecs_vec_get_t(qit->all_tables,
+                        ecs_query_cache_match_t, qit->all_cur - 1));
             }
         }
     }

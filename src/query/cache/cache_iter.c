@@ -185,6 +185,7 @@ static ecs_query_cache_match_t* flecs_query_test(
     qit->tables = qm->wildcard_matches
         ? qm->wildcard_matches : qit->all_tables;
     qit->cur = 0;
+    qit->all_cur = qt->index + 1;
     return qit->elem = qm;
 }
 
