@@ -31594,6 +31594,13 @@ void flecs_table_merge(
     int32_t src_traversable_count = src_table->_->traversable_count;
 
     ecs_entity_t *src_entities = src_table->data.entities;
+    for (int32_t i = 0; i < src_table->column_count; i ++) {
+        if (!ecs_table_has_id(world, dst_table, flecs_column_id(src_table, i))) {
+            flecs_table_invoke_remove_hooks(world, src_table, dst_table,
+                &src_table->data.columns[i], src_entities, 0, src_count, false);
+        }
+    }
+
     for (int32_t i = 0; i < src_count; i ++) {
         ecs_record_t *r = flecs_entities_get(world, src_entities[i]);
         r->row = ECS_ROW_TO_RECORD(dst_count + i, ECS_RECORD_TO_ROW_FLAGS(r->row));

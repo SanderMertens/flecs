@@ -2539,8 +2539,6 @@ void ComponentLifecycle_on_remove_after_delete(void) {
 }
 
 void ComponentLifecycle_on_remove_after_remove_all(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
