@@ -29043,8 +29043,6 @@ void Eval_error_const_out_of_range_int(void) {
 }
 
 void Eval_assign_member_after_delete_type(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     test_assert(ecs_script_run_w_desc(world, NULL,
