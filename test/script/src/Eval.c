@@ -29101,8 +29101,6 @@ void Eval_child_of_entity_deleted_by_observer(void) {
 }
 
 void Eval_singleton_component_on_other_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

@@ -6878,8 +6878,6 @@ void Rest_components_pair_is_tag(void) {
 }
 
 void Rest_put_component_singleton_on_other_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_TAG(world, Foo);
