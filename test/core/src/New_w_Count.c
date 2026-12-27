@@ -1035,8 +1035,6 @@ static void RemoveFromOtherOnSet(ecs_iter_t *it) {
 }
 
 void New_w_Count_bulk_init_dont_fragment_remove_from_next_in_on_set_hook(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

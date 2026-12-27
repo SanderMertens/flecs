@@ -8461,12 +8461,17 @@ error:
                     }
 
                     ptr = flecs_sparse_get(cr->sparse, size, entities[e]);
+                    if (!ptr) {
+                        continue; /* Component was removed by a hook */
+                    }
 
                     ECS_TABLE_LOCK(world, table);
                     if (is_move) {
-                        flecs_type_info_move(ptr, src_ptr, 1, ti);
+                        flecs_type_info_move(
+                            ptr, ECS_ELEM(src_ptr, size, e), 1, ti);
                     } else {
-                        flecs_type_info_copy(ptr, src_ptr, 1, ti);
+                        flecs_type_info_copy(
+                            ptr, ECS_ELEM(src_ptr, size, e), 1, ti);
                     }
                     ECS_TABLE_UNLOCK(world, table);
 
@@ -8474,8 +8479,6 @@ error:
                         flecs_notify_on_set_w_cr(
                             world, table, row + e, 1, cr, true, ptr);
                     }
-
-                    src_ptr = ECS_OFFSET(src_ptr, size);
                 }
 
             } else {
