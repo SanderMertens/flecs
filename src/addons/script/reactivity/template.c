@@ -859,7 +859,7 @@ static int flecs_script_template_run(
     void *props_copy = NULL;
     if (props_data && ti && ti->size) {
         props_copy = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
-        ecs_os_memcpy(props_copy, props_data, ti->size);
+        flecs_type_info_copy_ctor(props_copy, props_data, 1, ti);
         props_data = props_copy;
     }
 
@@ -884,6 +884,7 @@ static int flecs_script_template_run(
 
 done_vars:
     if (props_copy) {
+        flecs_type_info_dtor(props_copy, 1, ti);
         flecs_stack_free(props_copy, ti->size);
     }
 

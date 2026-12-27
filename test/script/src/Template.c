@@ -4346,8 +4346,6 @@ static void Template_change_prop(ecs_iter_t *it) {
 }
 
 void Template_change_string_prop_in_observer_while_updating(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t text = ecs_struct(world, {
