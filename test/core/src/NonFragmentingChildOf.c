@@ -9413,8 +9413,6 @@ void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
 }
 
 void NonFragmentingChildOf_instantiate_w_override_on_set_hook(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Velocity);

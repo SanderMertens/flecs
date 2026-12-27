@@ -65960,8 +65960,9 @@ void flecs_instantiate_sparse(
                 flecs_type_info_copy(dst_ptr, src_ptr, 1, ti);
             }
 
-            flecs_notify_on_set_w_cr(world, r->table,
-                ECS_RECORD_TO_ROW(r->row), 1, cr, true, dst_ptr);
+            /* Overriding already invoked the hook of a non-sparse component */
+            flecs_notify_on_set_w_cr(world, r->table, ECS_RECORD_TO_ROW(r->row),
+                1, cr, sparse || !instance_table->data.overrides, dst_ptr);
         }
     }
 }
