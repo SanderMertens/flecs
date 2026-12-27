@@ -25482,8 +25482,6 @@ void NonFragmentingChildOf_this_written_up_childof_wildcard(void) {
 }
 
 void NonFragmentingChildOf_this_self_up_childof_wildcard(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t root = ecs_new(world);

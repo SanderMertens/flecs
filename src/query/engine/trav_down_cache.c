@@ -169,7 +169,9 @@ static void flecs_trav_entity_down_iter_children(
         /* Check if table has the component */
         if (range.table != table) {
             leaf = (self || range.table->_->traversable_count) &&
-                flecs_component_get_table(cr_with, range.table) != NULL;
+                (flecs_component_get_table(cr_with, range.table) != NULL ||
+                    (cr_with->id == ecs_childof(EcsWildcard) &&
+                        (range.table->flags & EcsTableHasParent)));
             skip = (self && leaf) ||
                 (empty && !(range.table->flags & EcsTableHasParent));
         }
