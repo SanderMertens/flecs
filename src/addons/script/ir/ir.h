@@ -101,8 +101,6 @@ typedef enum ecs_script_ir_op_kind_t {
 #define EcsIrAnnotNoTarget   (1u << 0)
 #define EcsIrAnnotBadTarget  (1u << 1)
 #define EcsIrTemplateRefVar  (1u << 1)
-#define EcsIrElementMap      (1u << 0)
-#define EcsIrElementVector   (1u << 1)
 #define EcsIrEndsExpr        (1u << 0)
 #define EcsIrVisitorStatic   (1u << 0)
 

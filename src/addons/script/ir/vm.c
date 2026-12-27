@@ -1172,13 +1172,7 @@ static int flecs_ir_element(
     const ecs_script_ir_op_t *op)
 {
     const ecs_expr_element_t *node = op->node;
-    ecs_type_kind_t kind = EcsArrayType;
-    if (op->flags & EcsIrElementMap) {
-        kind = EcsMapType;
-    } else if (op->flags & EcsIrElementVector) {
-        kind = EcsVectorType;
-    }
-
+    ecs_type_kind_t kind = node->collection_kind;
     void *ptr;
     if (flecs_expr_element_get(&vm->v.base.script->pub, node, kind,
         &flecs_ir_reg(vm, op->b)->value, &flecs_ir_reg(vm, op->c)->value,

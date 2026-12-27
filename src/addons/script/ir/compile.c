@@ -505,14 +505,7 @@ static void flecs_irc_compile_expr(
         ecs_expr_element_t *n = (ecs_expr_element_t*)node;
         int32_t left = flecs_irc_compile_tmp(c, n->left);
         int32_t index = flecs_irc_compile_tmp(c, n->index);
-        op = flecs_irc_emit(c, EcsIrElement, dst, left, index, node);
-        const EcsType *type = ecs_get(c->world, n->left->type, EcsType);
-        if (type && type->kind == EcsMapType) {
-            flecs_irc_op(c, op)->flags = EcsIrElementMap;
-        } else if (type && type->kind == EcsVectorType) {
-            flecs_irc_op(c, op)->flags = EcsIrElementVector;
-        }
-
+        flecs_irc_emit(c, EcsIrElement, dst, left, index, node);
         return;
     }
     case EcsExprComponent: {

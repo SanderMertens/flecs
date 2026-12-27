@@ -28852,8 +28852,6 @@ static void* OpaqueArray_ensure(void *ptr, size_t elem) {
 }
 
 void Eval_opaque_array_element(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, OpaqueArray);
@@ -28887,8 +28885,6 @@ void Eval_opaque_array_element(void) {
 }
 
 void Eval_opaque_vector_element(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, IntVec);
