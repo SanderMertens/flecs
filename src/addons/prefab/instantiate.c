@@ -73,7 +73,6 @@ void flecs_instantiate_sparse(
     const ecs_entity_t *base_children,
     ecs_table_t *instance_table,
     const ecs_entity_t *instance_children,
-    int32_t row_offset,
     bool emit_non_sparse)
 {
     ecs_table_t *base_child_table = base_child_range->table;
@@ -100,6 +99,11 @@ void flecs_instantiate_sparse(
 
         for (int32_t j = 0; j < base_child_range->count; j ++) {
             ecs_entity_t instance_child = instance_children[j];
+            ecs_record_t *r = flecs_entities_try(world, instance_child);
+            if (!r || !flecs_component_get_table(cr, r->table)) {
+                continue; /* Hook or observer removed component */
+            }
+
             void *dst_ptr = NULL;
 
             /* Sparse component values live outside the instance table, so they
@@ -118,8 +122,8 @@ void flecs_instantiate_sparse(
                 flecs_type_info_copy(dst_ptr, src_ptr, 1, ti);
             }
 
-            flecs_notify_on_set_w_cr(world, instance_table,
-                row_offset + j, 1, cr, true, dst_ptr);
+            flecs_notify_on_set_w_cr(world, r->table,
+                ECS_RECORD_TO_ROW(r->row), 1, cr, true, dst_ptr);
         }
     }
 }
@@ -355,7 +359,7 @@ static void flecs_instantiate_children(
         &diff.added, child_range.count, component_data, false, &child_row, &diff);
 
     flecs_instantiate_sparse(
-        world, &child_range, children, i_table, i_children, child_row, false);
+        world, &child_range, children, i_table, child_ids, false);
 
     /* If prefab child table has children itself, recursively instantiate */
     for (j = 0; j < child_range.count; j ++) {

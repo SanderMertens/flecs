@@ -48,7 +48,6 @@ void flecs_instantiate_sparse(
     const ecs_entity_t *base_children,
     ecs_table_t *instance_table,
     const ecs_entity_t *instance_children,
-    int32_t row_offset,
     bool emit_non_sparse);
 
 ecs_entity_t flecs_instantiate_alloc_child_id(
