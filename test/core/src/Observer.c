@@ -17840,8 +17840,6 @@ static void Observer_get_this_var(ecs_iter_t *it) {
 }
 
 void Observer_get_this_var_1_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, TagA);
@@ -17862,8 +17860,6 @@ void Observer_get_this_var_1_term(void) {
 }
 
 void Observer_get_this_var_2_terms(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, TagA);
