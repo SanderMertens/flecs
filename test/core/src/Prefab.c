@@ -7679,8 +7679,6 @@ void Prefab_add_inheritable_component_w_base_w_derived_tag(void) {
 }
 
 void Prefab_auto_override_dont_fragment_prefab_variant(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
