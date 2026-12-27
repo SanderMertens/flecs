@@ -7742,8 +7742,6 @@ static void CountOnSet(ecs_iter_t *it) {
 }
 
 void Prefab_change_base_of_variant_in_on_add_observer_for_child(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
