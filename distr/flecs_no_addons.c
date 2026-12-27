@@ -30779,6 +30779,11 @@ static void flecs_table_fini_data(
     table->flags |= EcsTableEmpty;
     table->flags &= ~EcsTableNotEmpty;
 
+    if (table->dirty_state) {
+        table->dirty_state[0] ++;
+        world->dirty_count ++;
+    }
+
     flecs_increment_table_version(world, table);
 }
 

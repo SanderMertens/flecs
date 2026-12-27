@@ -4379,8 +4379,6 @@ void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_chang
 }
 
 void ChangeDetection_query_changed_after_table_clear_entities(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
