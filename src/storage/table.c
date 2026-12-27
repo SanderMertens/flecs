@@ -240,7 +240,7 @@ static void flecs_table_init_flags(
         }
 #endif
 
-        if (id <= EcsLastInternalComponentId) {
+        if (id < ecs_id(EcsParent)) {
             table->flags |= EcsTableHasModule;
         }
 
@@ -673,7 +673,7 @@ void flecs_table_init(
     ecs_vec_reset_t(&world->allocator, records, ecs_table_record_t);
     int32_t first_pair = -1, pair_count = 0, id_count = 0;
     int32_t first_role = dst_count;
-    bool has_low_id = false;
+    bool has_low_id = false, is_root = !(table->flags & EcsTableHasChildOf);
     ecs_flags32_t all_flags = 0;
     ecs_component_record_t *cr, *childof_cr = NULL;
     ecs_table_record_t *tr;
@@ -721,6 +721,7 @@ void flecs_table_init(
                     childof_cr = cr;
                 }
 
+                is_root &= r != EcsParentDepth;
                 scan_end = ecs_vec_count(records);
                 relationship = flecs_table_add_record(world, records,
                     cr->pair->parent, i, 0);
@@ -760,7 +761,7 @@ void flecs_table_init(
             world->cr_wildcard_wildcard, first_pair, pair_count);
     }
 
-    if (!(table->flags & (EcsTableHasChildOf|EcsTableHasParent))) {
+    if (is_root) {
         childof_cr = world->cr_childof_0;
         flecs_table_add_record(world, records, childof_cr, -1, 0);
         table->bloom_filter = flecs_table_bloom_filter_add(

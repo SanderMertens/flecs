@@ -10060,8 +10060,6 @@ static void OnRemoveGetParent(ecs_iter_t *it) {
 }
 
 void NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
