@@ -41,10 +41,7 @@ static ecs_type_t flecs_prefab_spawner_build_type(
              * that aren't copyable, since a prefab can have a component with
              * AUTO_OVERRIDE flag, but not have the actual component (which then
              * isn't copied). */
-            id &= ~ECS_AUTO_OVERRIDE;
-            if (!(flecs_component_get_flags(world, id) & EcsIdDontFragment)) {
-                flecs_type_add(world, &dst, id);
-            }
+            flecs_type_add(world, &dst, id & ~ECS_AUTO_OVERRIDE);
             continue;
         }
 
@@ -338,7 +335,10 @@ void flecs_spawner_instantiate(
         flecs_instantiate_sparse(world, &base_range, &base_child,
             r->table, &entity, true);
 
-        flecs_instantiate_dont_fragment(world, spawn_child->child, entity);
+        if (spawn_r->row & EcsEntityHasDontFragment) {
+            flecs_instantiate_dont_fragment(
+                world, spawn_child->child, entity);
+        }
     }
 
     if (vec == &tmp_vec) {
