@@ -7658,8 +7658,6 @@ void Prefab_delete_instance_in_on_add_observer_for_child(void) {
 }
 
 void Prefab_add_inheritable_component_w_base_w_derived_tag(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

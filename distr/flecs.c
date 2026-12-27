@@ -42910,8 +42910,8 @@ static void flecs_table_update_overrides(
                 o->refs[i] = ecs_ref_from_ptr(world, base, cr->id,
                     flecs_table_get_component(r->table, tr->column,
                         ECS_RECORD_TO_ROW(r->row)).ptr);
-            } else if (ecs_search_relation_for_entity(world, base, cr->id,
-                ecs_isa(EcsWildcard), true, cr, &src, NULL, NULL) != -1)
+            } else if (!tr && ecs_search_relation_for_entity(world, base,
+                cr->id, ecs_isa(EcsWildcard), true, cr, &src, NULL, NULL) != -1)
             {
                 o->refs[i] = ecs_ref_init_id(world, src, cr->id);
             }
