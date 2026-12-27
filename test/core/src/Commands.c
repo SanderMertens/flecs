@@ -7072,8 +7072,6 @@ static void DeleteChildOnAdd(ecs_iter_t *it) {
 }
 
 void Commands_new_w_parent_named_w_on_add_observer_that_deletes_child(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_observer(world, {
