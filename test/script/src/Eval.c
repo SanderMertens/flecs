@@ -29124,8 +29124,6 @@ static void Eval_remove_foo(ecs_iter_t *it) {
 }
 
 void Eval_kind_removed_by_observer(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_TAG(world, Bar);
@@ -29155,8 +29153,6 @@ void Eval_kind_removed_by_observer(void) {
 }
 
 void Eval_entity_with_kind_deleted_by_observer(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_TAG(world, Bar);

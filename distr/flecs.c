@@ -100572,7 +100572,9 @@ int flecs_script_eval_entity_leave(
         state->for_entry->end = v->for_slot->tail;
     }
 
-    if (state->eval_kind && !node->kind_w_expr) {
+    if (state->eval_kind && !node->kind_w_expr &&
+        ecs_is_alive(v->world, state->eval))
+    {
         /* The scope of a new type can put the type in use before the type is
          * registered, which is validated at entity enter. */
         if (node->is_type && !ecs_has(v->world, state->eval, EcsType)) {
@@ -100586,7 +100588,9 @@ int flecs_script_eval_entity_leave(
                 result = -1;
             }
         }
-        if (!result && ecs_get_type_info(v->world, state->eval_kind) != NULL) {
+        if (!result && ecs_get_type_info(v->world, state->eval_kind) != NULL &&
+            ecs_has_id(v->world, state->eval, state->eval_kind))
+        {
             ecs_modified_id(v->world, state->eval, state->eval_kind);
         }
     }
