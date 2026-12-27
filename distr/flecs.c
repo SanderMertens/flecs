@@ -66252,7 +66252,9 @@ void flecs_instantiate_dont_fragment(
     ecs_component_record_t *cur;
     ecs_table_t *base_table = flecs_entities_get_any(world, base)->table;
     bool has_df = flecs_entities_get_any(world, base)->row & EcsEntityHasDontFragment;
-    bool has_isa = ecs_has_id(world, instance, ecs_isa(base));
+    ecs_record_t *instance_r = flecs_entities_get(world, instance);
+    bool has_isa = ecs_table_get_type_index(
+        world, instance_r->table, ecs_isa(base)) != -1;
 
     while (has_df && (cur = flecs_dont_fragment_next(world, base, &it))) {
         bool inherit = (cur->flags & EcsIdOnInstantiateInherit) != 0;
@@ -66309,13 +66311,6 @@ void flecs_instantiate_dont_fragment(
         }
 
         ecs_add_id(world, instance, id);
-    }
-
-    for (i = base_table->isa_index; flecs_table_is_isa(base_table, i); i ++) {
-        ecs_entity_t next = ECS_PAIR_SECOND(base_table->type.array[i]);
-        if (next != (uint32_t)instance) {
-            flecs_instantiate_dont_fragment(world, next, instance);
-        }
     }
 }
 
