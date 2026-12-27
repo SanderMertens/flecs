@@ -375,6 +375,7 @@ ecs_entity_t ecs_enum_init(
         char *path = ecs_get_path(world, underlying);
         ecs_err("underlying type '%s' must be an integer type", path);
         ecs_os_free(path);
+        flecs_resume_readonly(world, &rs);
         return 0;
     }
 
@@ -417,6 +418,8 @@ ecs_entity_t ecs_enum_init(
                         ? "value_unsigned" : "value", path, ut_is_unsigned
                         ? "an unsigned" : "a signed");
                 ecs_os_free(path);
+                ecs_set_scope(world, old_scope);
+                flecs_resume_readonly(world, &rs);
                 return 0;
             }
 
