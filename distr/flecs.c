@@ -66609,6 +66609,15 @@ ecs_entity_t flecs_get_prefab_instance_child(
 
     ecs_vec_t *v = &childof_cr->pair->ordered_children;
     int32_t index = flecs_uto(int32_t, *index_ptr);
+    ecs_component_record_t *prefab_cr = flecs_components_get(world,
+        ecs_childof(ecs_get_parent(world, prefab_child)));
+    if (flecs_component_has_non_fragmenting_childof(prefab_cr)) {
+        ecs_entity_t *c = ecs_vec_first(&prefab_cr->pair->ordered_children);
+        int32_t i = flecs_table_cache_count(&prefab_cr->cache) ? index : 0;
+        while (i --) {
+            index -= !(ecs_get_table(world, c[i])->flags & EcsTableHasParent);
+        }
+    }
     ecs_check(ecs_vec_count(v) > index, ECS_INVALID_OPERATION,
         "cannot get target for '%s': children of '%s' have changed since "
         "prefab instantiation",

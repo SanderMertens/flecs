@@ -10026,8 +10026,6 @@ void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void) {
 }
 
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
