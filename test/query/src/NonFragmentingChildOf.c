@@ -23734,8 +23734,6 @@ void NonFragmentingChildOf_this_up_not_can_toggle_parents_in_same_table(void) {
 }
 
 void NonFragmentingChildOf_this_up_not_dont_fragment_parents_in_same_table(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

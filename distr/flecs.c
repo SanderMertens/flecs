@@ -86017,7 +86017,8 @@ static void flecs_query_set_op_kind(
         }
 
         if ((term->src.id & trav_flags) == EcsUp) {
-            op->kind = EcsQuerySparseUp;
+            op->kind = term->oper == EcsNot && term->trav == EcsChildOf
+                ? EcsQueryTreeUpNot : EcsQuerySparseUp;
         } else if ((term->src.id & trav_flags) == (EcsSelf|EcsUp)) {
             op->kind = EcsQuerySparseSelfUp;
         }
