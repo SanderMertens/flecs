@@ -18575,6 +18575,12 @@ void ecs_set_hooks_id(
     ecs_check(!ti->component || ti->component == component,
         ECS_INCONSISTENT_COMPONENT_ACTION, NULL);
 
+    ecs_component_record_t *cr = flecs_components_get(
+        world, ecs_pair(EcsWildcard, component));
+    while (cr && (cr = flecs_component_second_next(cr))) {
+        in_use |= cr->type_info == ti && flecs_table_cache_count(&cr->cache);
+    }
+
     ecs_type_hooks_t prev_hooks = ti->hooks;
 
     ecs_type_hooks_t hooks = prev_hooks;

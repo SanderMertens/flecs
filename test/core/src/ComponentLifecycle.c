@@ -6933,8 +6933,6 @@ void ComponentLifecycle_validate_redefine_base_struct_in_use(void) {
 }
 
 void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void) {
-    test_quarantine("24 Dec 2026");
-
     install_test_abort();
 
     ecs_world_t *world = ecs_mini();
