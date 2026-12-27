@@ -25425,8 +25425,6 @@ void NonFragmentingChildOf_add_children_while_iterating_parent_filtered(void) {
 }
 
 void NonFragmentingChildOf_childof_pair_and_childof_wildcard_other_parent(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
