@@ -85395,6 +85395,7 @@ static void flecs_query_insert_unconstrained_transitive(
     and_op.second = op->second;
     and_op.src = op->src;
     and_op.flags = op->flags | EcsQueryIsSelf;
+    and_op.match_flags = EcsTermTransitive;
     and_op.second.var = tgt;
     flecs_query_write_ctx(and_op.src.var, ctx, cond_write);
     flecs_query_write(and_op.src.var, &and_op.written);
@@ -86631,6 +86632,13 @@ repeat: {
         }
 
         table = elem->table;
+        if (op->kind == EcsQueryAnd && (op->match_flags & EcsTermTransitive) &&
+            elem->index && ECS_PAIR_FIRST(cr->id) ==
+                ECS_PAIR_FIRST(table->type.array[elem->index - 1]))
+        {
+            goto repeat;
+        }
+
         if (flecs_query_must_search_derived(op, cr, table, elem->tr)) {
             op_ctx->column = flecs_query_search_derived(ctx, table, cr->id);
             op_ctx->remaining = flecs_ito(int16_t, table->type.count - 1);

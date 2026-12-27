@@ -433,6 +433,7 @@ static void flecs_query_insert_unconstrained_transitive(
     and_op.second = op->second;
     and_op.src = op->src;
     and_op.flags = op->flags | EcsQueryIsSelf;
+    and_op.match_flags = EcsTermTransitive;
     and_op.second.var = tgt;
     flecs_query_write_ctx(and_op.src.var, ctx, cond_write);
     flecs_query_write(and_op.src.var, &and_op.written);
