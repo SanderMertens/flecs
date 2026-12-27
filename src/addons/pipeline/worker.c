@@ -121,7 +121,7 @@ static void flecs_wait_for_workers(
     flecs_poly_assert(world, ecs_world_t);
 
     int32_t stage_count = ecs_get_stage_count(world);
-    if (stage_count <= 1) {
+    if (stage_count <= 1 || !world->worker_cond) {
         return;
     }
 
@@ -246,14 +246,9 @@ static void flecs_set_threads_internal(
 
             if (world->worker_cond) {
                 ecs_os_cond_free(world->worker_cond);
-            }
-
-            if (world->sync_cond) {
                 ecs_os_cond_free(world->sync_cond);
-            }
-
-            if (world->sync_mutex) {
                 ecs_os_mutex_free(world->sync_mutex);
+                world->worker_cond = 0;
             }
         }
 
