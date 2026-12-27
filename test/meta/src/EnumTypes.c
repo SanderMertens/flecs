@@ -1701,8 +1701,6 @@ void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void) {
 }
 
 void EnumTypes_delete_constant(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_enum(world, {
