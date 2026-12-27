@@ -725,7 +725,9 @@ static int flecs_script_update_impl(
             flecs_script_update_observers(world, e, parsed);
         }
         if (impl->diff) {
-            flecs_script_diff_end(impl, !result && ecs_is_alive(world, e));
+            bool success = !result && ecs_is_alive(world, e);
+            flecs_script_diff_end(impl, success);
+            old = success ? NULL : old;
         } else if (result && ecs_is_alive(world, e)) {
             ecs_script_clear(world, e, instance);
         }

@@ -74505,8 +74505,6 @@ void flecs_script_diff_end(
         ecs_os_free(out->name);
         ecs_os_free(out->type.array);
     }
-    flecs_delete_with(world, removed, true);
-    ecs_delete(world, removed);
     ecs_vec_fini_t(NULL, &diff->entities, flecs_script_output_t);
     ecs_vec_fini_t(NULL, &diff->writes, flecs_script_write_t);
     ecs_map_fini(&diff->index);
@@ -74518,6 +74516,11 @@ void flecs_script_diff_end(
         ecs_script_free(&impl->pub);
     }
     ecs_map_fini(&diff->declared);
+    if (success) {
+        ecs_script_free(&diff->prev->pub);
+    }
+    flecs_delete_with(world, removed, true);
+    ecs_delete(world, removed);
     ecs_os_free(diff);
 }
 
@@ -75242,7 +75245,9 @@ static int flecs_script_update_impl(
             flecs_script_update_observers(world, e, parsed);
         }
         if (impl->diff) {
-            flecs_script_diff_end(impl, !result && ecs_is_alive(world, e));
+            bool success = !result && ecs_is_alive(world, e);
+            flecs_script_diff_end(impl, success);
+            old = success ? NULL : old;
         } else if (result && ecs_is_alive(world, e)) {
             ecs_script_clear(world, e, instance);
         }
