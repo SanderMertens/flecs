@@ -307,7 +307,7 @@ static void MonitorAlerts(ecs_iter_t *it) {
 
                 ecs_entity_t *aptr = ecs_map_ensure(&alert[i].instances, e);
                 ecs_assert(aptr != NULL, ECS_INTERNAL_ERROR, NULL);
-                if (!aptr[0]) {
+                if (!aptr[0] || !ecs_is_alive(world, aptr[0])) {
                     /* Alert does not yet exist for entity */
                     ecs_entity_t ai = ecs_new_w_pair(world, EcsChildOf, a);
                     ecs_set(world, ai, EcsAlertInstance, { .message = NULL });

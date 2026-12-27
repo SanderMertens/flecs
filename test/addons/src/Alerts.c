@@ -2693,8 +2693,6 @@ void Alerts_init_no_this_error_keeps_existing_entity(void) {
 }
 
 void Alerts_alert_after_make_alive_deleted_source(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_IMPORT(world, FlecsAlerts);
