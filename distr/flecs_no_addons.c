@@ -26575,6 +26575,12 @@ bool flecs_query_finalize_simple(
         if (term->src.name || term->first.name || term->second.name) {
             return false;
         }
+
+        if (!term->src.id &&
+            (flecs_component_get_flags(world, id) & EcsIdSingleton))
+        {
+            return false;
+        }
     }
 
     term_count = i;

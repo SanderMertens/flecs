@@ -4250,8 +4250,6 @@ void ChangeDetection_cached_detect_changes_any_pair(void) {
 }
 
 void ChangeDetection_query_changed_after_set_singleton(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

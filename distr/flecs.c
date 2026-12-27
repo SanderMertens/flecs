@@ -39303,6 +39303,12 @@ bool flecs_query_finalize_simple(
         if (term->src.name || term->first.name || term->second.name) {
             return false;
         }
+
+        if (!term->src.id &&
+            (flecs_component_get_flags(world, id) & EcsIdSingleton))
+        {
+            return false;
+        }
     }
 
     term_count = i;
@@ -39333,9 +39339,6 @@ bool flecs_query_finalize_simple(
         }
 
         bool is_self = (term->src.id & EcsSelf) != 0;
-#ifdef FLECS_CONSTRAINT_TRAITS
-        bool default_src = term->src.id == 0;
-#endif
 
         term->field_index = i;
         term->first.id = first | EcsIsEntity | EcsSelf;
@@ -39404,19 +39407,7 @@ bool flecs_query_finalize_simple(
             q->row_fields |= (ecs_termset_t)(1llu << i);
         }
 
-#ifdef FLECS_CONSTRAINT_TRAITS
-        if (cr_flags & EcsIdSingleton) {
-            if (default_src) {
-                term->src.id = term->first.id|EcsSelf|EcsIsEntity;
-                has_only_this = false;
-                cacheable = false; trivial = false;
-            }
-        } else {
-            has_this = true;
-        }
-#else
         has_this = true;
-#endif
 
         if (ECS_IS_PAIR(id) && !ECS_IS_VALUE_PAIR(id)) {
             if (first == EcsChildOf) {
