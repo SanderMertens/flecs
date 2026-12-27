@@ -31344,8 +31344,8 @@ void flecs_table_move(
 
     flecs_table_update_overrides(world, dst_table);
 
-    ECS_TABLE_LOCK(world, dst_table);
-    ECS_TABLE_LOCK(world, src_table);
+    ECS_TABLE_LOCK(world, dst_table->type.count ? dst_table : NULL);
+    ECS_TABLE_LOCK(world, src_table->type.count ? src_table : NULL);
 
     flecs_table_move_bitset_columns(
         dst_table, dst_index, src_table, src_index, 1, false);
@@ -31414,8 +31414,11 @@ void flecs_table_move(
             use_move_dtor || !src_column->ti->hooks.move_ctor);
     }
 
-    ECS_TABLE_UNLOCK(world, src_table);
-    ECS_TABLE_UNLOCK(world, dst_table);
+    ecs_assert(src_index < ecs_table_count(src_table) &&
+        src_table->data.entities[src_index] == src_entity,
+        ECS_LOCKED_STORAGE, FLECS_LOCKED_STORAGE_MSG("move"));
+    ECS_TABLE_UNLOCK(world, src_table->type.count ? src_table : NULL);
+    ECS_TABLE_UNLOCK(world, dst_table->type.count ? dst_table : NULL);
 
     flecs_table_check_sanity(dst_table);
     flecs_table_check_sanity(src_table);

@@ -7056,8 +7056,6 @@ static void on_add_new_entity(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
