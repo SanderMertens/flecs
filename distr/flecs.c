@@ -57961,11 +57961,13 @@ int ecs_meta_pop(
 
     if (op->kind == EcsOpPushStruct || op->kind == EcsOpPushArray ||
         op->kind == EcsOpPushVector || op->kind == EcsOpPushMap ||
-        op->kind == EcsOpPushValue)
+        op->kind == EcsOpPushValue || op->kind == EcsOpForward)
     {
         next_scope->ops_cur += flecs_ito(int16_t, op->op_count - 1);
 
-        if (op->kind == EcsOpPushVector) {
+        if (cursor->scope[0].ptr && scope->is_collection &&
+            flecs_cursor_get_collection_kind(scope) == EcsOpPushVector)
+        {
             /* If scope got moved around, this is a partially assigned vector
              * so don't shrink it. */
             if (!scope->is_moved_scope) {
@@ -57988,9 +57990,9 @@ int ecs_meta_pop(
 
         /* push + op_count should point to the operation after pop */
         op = flecs_cursor_get_op(next_scope);
-        ecs_assert(op->kind == EcsOpPop, ECS_INTERNAL_ERROR, NULL);
-    } else if (op->kind == EcsOpForward || op->kind == EcsOpOpaqueStruct || 
-        op->kind == EcsOpOpaqueArray) 
+        ecs_assert(op->kind == EcsOpPop || op->kind == EcsOpForward,
+            ECS_INTERNAL_ERROR, NULL);
+    } else if (op->kind == EcsOpOpaqueStruct || op->kind == EcsOpOpaqueArray) 
     {
         next_scope->ops_cur += flecs_ito(int16_t, op->op_count - 1);
     } else if (op->kind == EcsOpOpaqueVector) {
