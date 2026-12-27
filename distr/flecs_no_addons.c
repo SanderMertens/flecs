@@ -14364,6 +14364,14 @@ static void flecs_observer_yield_existing(
 {
     ecs_run_action_t run = o->run
         ? o->run : flecs_multi_observer_invoke_no_query;
+    for (int32_t t = 0; o->query && t < o->query->term_count; t ++) {
+        const ecs_term_ref_t *src = &o->query->terms[t].src;
+        ecs_entity_t e = ECS_TERM_REF_ID(src);
+        if ((src->id & EcsIsEntity) && e && !ecs_is_alive(world, e)) {
+            return;
+        }
+    }
+
     flecs_commands_begin(world, flecs_stage_from_readonly_world(world));
 
     /* If yield existing is enabled, invoke for each thing that matches
