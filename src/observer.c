@@ -756,7 +756,7 @@ static void flecs_multi_observer_invoke_intern(
         prev_table = it->table;
     }
 
-    ecs_table_t *lock_table = flecs_observer_lock_table(it, table);
+    ecs_table_t *lock_table = flecs_observer_lock_table(it, it->table);
     (void)lock_table;
     table = table ? table : &world->store.root;
     prev_table = prev_table ? prev_table : &world->store.root;
