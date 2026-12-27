@@ -133679,9 +133679,14 @@ void flecs_script_update_resolve_observers(
     }
 
     for (i = 0; i < component_ref_count; i ++) {
+        ecs_id_t component = component_refs[i].component;
+        if (!ECS_IS_PAIR(component) && !ecs_is_alive(world, component)) {
+            continue;
+        }
+
         flecs_script_ref_ensure(&resolve_refs, &(ecs_script_ref_t){
             .entity = component_refs[i].entity,
-            .component = component_refs[i].component,
+            .component = component,
             .is_has = component_refs[i].is_has
         })->is_resolve = true;
     }
