@@ -82338,16 +82338,11 @@ void flecs_query_mark_fields_dirty(
 
         if (!tr) {
             tr = flecs_query_get_tr(world, it->ids[i], table);
-            if (!tr) {
-                continue;
-            }
         }
 
-        int32_t type_index = tr->index;
-        ecs_assert(type_index >= 0, ECS_INTERNAL_ERROR, NULL);
-        ecs_assert(type_index < table->type.count, ECS_INTERNAL_ERROR, NULL);
-        int32_t column = table->column_map[type_index];
-        dirty_state[column + 1] ++;
+        if (tr && tr->column != -1) {
+            dirty_state[tr->column + 1] ++;
+        }
     }
 }
 

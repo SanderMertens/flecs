@@ -4283,8 +4283,6 @@ void ChangeDetection_query_changed_after_set_singleton(void) {
 }
 
 void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -4331,8 +4329,6 @@ void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_chan
 }
 
 void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
