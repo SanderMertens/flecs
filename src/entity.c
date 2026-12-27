@@ -308,7 +308,11 @@ const ecs_entity_t* flecs_bulk_new(
             const ecs_table_record_t *tr = cr ?
                 flecs_component_get_table(cr, table) : NULL;
             const ecs_type_info_t *ti = cr ? cr->type_info : NULL;
+            ecs_entity_t e0 = ecs_table_entities(table)[row];
             if (!ti || (!tr && !(cr->flags & EcsIdDontFragment)) ||
+                (!tr && ECS_IS_PAIR(id) && (cr->flags & EcsIdExclusive) &&
+                    !flecs_component_sparse_has(cr, e0) &&
+                    flecs_component_sparse_has(cr->pair->parent, e0)) ||
                 (!(cr->flags & EcsIdSparse) &&
                     (!tr || tr->column == -1 || tr->count != 1)))
             {

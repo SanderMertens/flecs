@@ -1121,8 +1121,6 @@ void New_w_Count_bulk_init_create_entities_in_on_set_hook_w_on_validate_hook(voi
 }
 
 void New_w_Count_bulk_init_w_2_targets_of_exclusive_dont_fragment(void) {
-    test_quarantine("25 Dec 2026");
-
     install_test_abort();
 
     ecs_world_t *world = ecs_mini();
