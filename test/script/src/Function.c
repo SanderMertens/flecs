@@ -4061,8 +4061,6 @@ void Function_call_result_component_assigned_in_function(void) {
 }
 
 void Function_call_result_nested_struct_assigned_in_function(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

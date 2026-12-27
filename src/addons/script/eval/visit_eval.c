@@ -2824,7 +2824,15 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_return(
     ecs_script_return_t *node)
 {
     ecs_assert(v->fn_result != NULL, ECS_INTERNAL_ERROR, NULL);
-    return flecs_script_eval_expr(v, &node->expr, v->fn_result);
+    flecs_script_tmp_t tmp;
+    void *value = flecs_script_tmp_eval(v, node->expr, ecs_get_type_info(
+        v->world, v->fn_result->type), false, &tmp);
+    if (value) {
+        flecs_type_info_move_dtor(v->fn_result->ptr, value, 1, tmp.ti);
+        flecs_type_info_ctor(value, 1, tmp.ti);
+    }
+    flecs_script_tmp_fini(v, &tmp);
+    return value ? 0 : -1;
 }
 
 int flecs_script_value_to_bool(
