@@ -17967,8 +17967,6 @@ void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) 
 }
 
 void Observer_on_remove_replaced_exclusive_pair_after_replacing(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -18002,8 +18000,6 @@ void Observer_on_remove_replaced_exclusive_pair_after_replacing(void) {
 }
 
 void Observer_on_remove_replaced_childof_after_replacing(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t tgt_1 = ecs_new(world);
