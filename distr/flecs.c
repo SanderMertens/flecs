@@ -101820,7 +101820,8 @@ int flecs_script_assign_apply(
     void *dst = flecs_script_assign_target(v, node, root, indices);
     int result = dst ? action(v, node, dst, ctx) : -1;
     if (!result && copy_ti) {
-        ecs_set_id(world, owner, component,
+        ecs_set_id(ecs_stage_is_readonly(world)
+            ? ecs_get_stage(world, 0) : world, owner, component,
             flecs_ito(size_t, copy_ti->size), root);
     } else if (!result) {
         ecs_modified_id(world, owner, component);

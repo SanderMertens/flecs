@@ -4109,8 +4109,6 @@ static void CallFunction(ecs_iter_t *it) {
 }
 
 void Function_component_assigned_in_function_called_from_system(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
