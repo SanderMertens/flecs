@@ -135388,8 +135388,10 @@ static void flecs_script_template_on_muts_replace(
     ecs_iter_t *it)
 {
     ecs_entity_t muts_entity = ecs_field_id(it, 0);
-    ecs_entity_t template_entity = ecs_get_parent(it->stage, muts_entity);
-    flecs_script_template_on_replace(it, template_entity, true);
+    if (!ECS_IS_PAIR(muts_entity)) {
+        flecs_script_template_on_replace(
+            it, ecs_get_parent(it->stage, muts_entity), true);
+    }
 }
 
 static void flecs_script_template_on_props_set(
@@ -135402,8 +135404,10 @@ static void flecs_script_template_on_muts_set(
     ecs_iter_t *it)
 {
     ecs_entity_t muts_entity = ecs_field_id(it, 0);
-    ecs_entity_t template_entity = ecs_get_parent(it->stage, muts_entity);
-    flecs_script_template_on_set(it, template_entity);
+    if (!ECS_IS_PAIR(muts_entity)) {
+        flecs_script_template_on_set(
+            it, ecs_get_parent(it->stage, muts_entity));
+    }
 }
 
 static void flecs_script_template_on_remove(

@@ -12143,8 +12143,6 @@ void Template_struct_redefined_after_initializer(void) {
 }
 
 void Template_set_pair_w_mut_component(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
