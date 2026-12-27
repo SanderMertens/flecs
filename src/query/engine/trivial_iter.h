@@ -73,13 +73,6 @@ static inline FLECS_ALWAYS_INLINE int32_t flecs_query_find_rare_table(
     return end;
 }
 
-const ecs_table_cache_elem_t* flecs_query_skip_tables(
-    const ecs_query_run_ctx_t *ctx,
-    const ecs_table_cache_t *cache,
-    int32_t rarest,
-    const ecs_table_cache_elem_t *cur,
-    const ecs_table_cache_elem_t *end);
-
 /* Iterator for queries with only trivial terms. */
 bool flecs_query_is_trivial_search(
     const ecs_query_run_ctx_t *ctx,

@@ -12106,8 +12106,6 @@ void Basic_auto_override_only_term_id(void) {
 }
 
 void Basic_create_tables_while_iterating(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

@@ -113,9 +113,10 @@ typedef struct ecs_table_cache_elem_t {
 
 /* Convenience struct to iterate a table array for an ID. */
 typedef struct ecs_table_cache_iter_t {
-    const ecs_table_cache_elem_t *elems;           /* Pointer into elements array */
-    const ecs_table_cache_elem_t *end;             /* End of the elements to scan */
-    const ecs_table_cache_elem_t *cur;             /* Most recently returned element */
+    const ecs_vec_t *records;                      /* Elements vector */
+    int32_t index;                                 /* Index of the next element */
+    int32_t end;                                   /* End of the elements to scan */
+    const ecs_table_record_t *cur;                 /* Table record of most recently returned element */
     ecs_flags32_t flags;                           /* Table flags to match (EcsTableEmpty, EcsTableNotEmpty) */
 } ecs_table_cache_iter_t;
 

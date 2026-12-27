@@ -69,22 +69,6 @@ int8_t flecs_query_find_rarest(
     return result;
 }
 
-const ecs_table_cache_elem_t* flecs_query_skip_tables(
-    const ecs_query_run_ctx_t *ctx,
-    const ecs_table_cache_t *cache,
-    int32_t rarest,
-    const ecs_table_cache_elem_t *cur,
-    const ecs_table_cache_elem_t *end)
-{
-    const ecs_table_cache_elem_t *elems = cache->records.array;
-    if (cur < elems || end > &elems[ecs_vec_count(&cache->records)]) {
-        return cur;
-    }
-
-    return &elems[flecs_query_find_rare_table(ctx, cache, rarest,
-        flecs_ito(int32_t, cur - elems), flecs_ito(int32_t, end - elems))];
-}
-
 static bool flecs_query_trivial_search_init(
     const ecs_query_run_ctx_t *ctx,
     ecs_query_trivial_ctx_t *op_ctx,
@@ -121,7 +105,7 @@ static bool flecs_query_trivial_search_init(
         (q->flags & EcsQueryMatchEmptyTables)
             ? EcsTableEmpty|EcsTableNotEmpty : EcsTableNotEmpty);
     op_ctx->start_from = start_from;
-    int32_t count = flecs_ito(int32_t, op_ctx->it.end - op_ctx->it.elems);
+    int32_t count = op_ctx->it.end;
     op_ctx->rarest = count >= FLECS_QUERY_RARE_TERM_MIN_TABLES
         ? flecs_query_find_rarest(ctx, count) : -1;
     return result;
@@ -147,8 +131,9 @@ static FLECS_ALWAYS_INLINE bool flecs_query_trivial_next(
 
 next:
     if (skip) {
-        table_it.elems = flecs_query_skip_tables(ctx, &cr_cache[field]->cache,
-            op_ctx->rarest, table_it.elems, table_it.end);
+        table_it.index = flecs_query_find_rare_table(ctx,
+            &cr_cache[field]->cache, op_ctx->rarest, table_it.index,
+            table_it.end);
     }
 
     const ecs_table_cache_elem_t *elem = flecs_table_cache_next(&table_it);
