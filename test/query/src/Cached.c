@@ -9463,8 +9463,6 @@ void Cached_auto_override_term_match_new_table(void) {
 }
 
 void Cached_up_w_child_order_different_from_table(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
