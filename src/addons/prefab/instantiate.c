@@ -383,8 +383,9 @@ void flecs_instantiate_dont_fragment(
         }
 
         ecs_component_record_t *parent = cur->pair ? cur->pair->parent : NULL;
-        if (parent && (cur->flags & EcsIdExclusive) && parent->sparse &&
-            flecs_sparse_has(parent->sparse, instance))
+        if (flecs_sparse_has(cur->sparse, instance) || (parent &&
+            (cur->flags & EcsIdExclusive) && parent->sparse &&
+            flecs_sparse_has(parent->sparse, instance)))
         {
             continue;
         }
@@ -451,14 +452,14 @@ void flecs_instantiate(
         "likely cycle detected during instantiation of base %s",
         flecs_errstr(ecs_get_path(world, base)));
 
-    if (base_table->flags & EcsTableOverrideDontFragment) {
-        flecs_instantiate_override_dont_fragment(
-            world, base_table, instance);
-    }
-
     /* If base has non-fragmenting components, add to instance */
     if (record->row & EcsEntityHasDontFragment) {
         flecs_instantiate_dont_fragment(world, base, instance);
+    }
+
+    if (base_table->flags & EcsTableOverrideDontFragment) {
+        flecs_instantiate_override_dont_fragment(
+            world, base_table, instance);
     }
 
     if (!(base_table->flags & EcsTableIsPrefab)) {

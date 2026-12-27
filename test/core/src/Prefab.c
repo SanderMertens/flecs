@@ -7710,8 +7710,6 @@ void Prefab_auto_override_dont_fragment_prefab_variant(void) {
 }
 
 void Prefab_add_isa_w_existing_dont_fragment_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
