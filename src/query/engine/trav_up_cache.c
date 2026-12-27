@@ -111,10 +111,13 @@ static void flecs_trav_table_up_w(
                     ECS_RECORD_TO_ROW(src_record->row));
                 ecs_assert(p != NULL, ECS_INTERNAL_ERROR, NULL);
                 
-                if ((uint32_t)p->value == ECS_PAIR_SECOND(with)) {
+                ecs_entity_t tgt = ECS_PAIR_SECOND(with);
+                if ((uint32_t)p->value == tgt ||
+                    (tgt == EcsWildcard && p->value))
+                {
                     up->src = src;
                     up->tr = NULL;
-                    up->id = cr_with->id;
+                    up->id = ecs_childof(p->value);
                     goto found;
                 }
             }
