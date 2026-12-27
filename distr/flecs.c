@@ -92039,7 +92039,10 @@ next_down_entry:
         if (impl->start_down_walk) {
             impl->start_down_walk = false;
 
-            if (table == impl->last_down_table) {
+            if (table == impl->last_down_table &&
+                (kind == FlecsQueryUpSelectDefault ||
+                    ecs_id_is_wildcard(op_ctx->with)))
+            {
                 impl->table = NULL;
                 continue;
             }

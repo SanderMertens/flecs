@@ -8870,8 +8870,6 @@ void DontFragment_this_up_childof_nearest_ancestor(void) {
 }
 
 void DontFragment_this_up_childof_2_parents_in_same_table(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
