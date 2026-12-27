@@ -9867,8 +9867,6 @@ void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_in
 }
 
 void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);

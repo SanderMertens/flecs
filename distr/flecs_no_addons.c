@@ -19533,7 +19533,7 @@ char* flecs_validate_children(
     ecs_id_t owner)
 {
     world = ecs_get_world(world);
-    if ((world->flags & EcsWorldFini) ||
+    if ((world->flags & EcsWorldFini) || !ecs_is_alive(world, parent) ||
         !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
     {
         return NULL;
@@ -28837,9 +28837,6 @@ void flecs_non_fragmenting_childof_move(
         if (!p) {
             continue;
         }
-
-        ecs_assert(flecs_entities_is_alive(world, p),
-            ECS_INTERNAL_ERROR, NULL);
 
         ecs_component_record_t *cr = flecs_components_get(
             world, ecs_childof(p));

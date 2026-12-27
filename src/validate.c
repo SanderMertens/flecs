@@ -631,7 +631,7 @@ char* flecs_validate_children(
     ecs_id_t owner)
 {
     world = ecs_get_world(world);
-    if ((world->flags & EcsWorldFini) ||
+    if ((world->flags & EcsWorldFini) || !ecs_is_alive(world, parent) ||
         !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
     {
         return NULL;
