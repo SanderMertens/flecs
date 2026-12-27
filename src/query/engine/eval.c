@@ -1275,6 +1275,7 @@ static bool flecs_query_select_or(
             ctx->written[first - 1] | op->written;
         if (!redo) {
             flecs_reset_source_set_flag(it, op->field_index);
+            it->sources[op->field_index] = 0;
             flecs_query_it_set_tr(it, op->field_index, NULL);
         }
 
@@ -1316,6 +1317,7 @@ static bool flecs_query_select_or(
 
             int16_t field_index = op->field_index;
             ecs_id_t prev_id = it->ids[field_index];
+            ecs_entity_t prev_src = it->sources[field_index];
             const ecs_table_record_t *prev_tr = it->trs[field_index];
             int16_t prev_column = it->columns[field_index];
             ecs_termset_t prev_up_fields = it->up_fields;
@@ -1348,6 +1350,7 @@ static bool flecs_query_select_or(
             }
 
             it->up_fields = prev_up_fields;
+            it->sources[field_index] = prev_src;
             if (ctx->op_index == last) {
                 /* Duplicate match was found, find next result */
                 redo = true;

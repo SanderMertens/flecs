@@ -452,6 +452,10 @@ bool flecs_query_up_with(
     bool found;
 
     if (!redo) {
+        if (flecs_query_ref_flags(op->flags, EcsQuerySrc) & EcsQueryIsVar) {
+            it->sources[op->field_index] = 0;
+        }
+
         /* Get the range (table) that is currently being evaluated. In most 
          * cases the range will cover the entire table, but in some cases it
          * can only cover a subset of the entities in the table. */

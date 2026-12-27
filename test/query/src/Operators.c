@@ -10891,8 +10891,6 @@ void Operators_or_chain_var_then_not_up_field(void) {
 }
 
 void Operators_or_owned_after_skipped_inherited(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -10944,8 +10942,6 @@ void Operators_or_owned_after_skipped_inherited(void) {
 }
 
 void Operators_this_written_or_owned_after_inherited(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
