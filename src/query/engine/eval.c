@@ -89,7 +89,7 @@ repeat: {
         ecs_assert(op_ctx->it.cur != NULL, ECS_INTERNAL_ERROR, NULL);
         table = op_ctx->it.cur->table;
 
-        if (op_ctx->remaining <= 0) {
+        if (op_ctx->remaining <= 0 || (op->match_flags & EcsTermMatchAny)) {
             next_table = true;
         } else if (op->match_flags & EcsTermIdInherited) {
             /* Derived ids are not stored consecutively in the table type */
@@ -234,7 +234,7 @@ repeat:
         }
     } else {
         ecs_assert(op_ctx->remaining >= 0, ECS_INTERNAL_ERROR, NULL);
-        if (--op_ctx->remaining <= 0) {
+        if (--op_ctx->remaining <= 0 || (op->match_flags & EcsTermMatchAny)) {
             return false;
         }
 
@@ -432,7 +432,6 @@ bool flecs_query_and_any(
     uint64_t written = ctx->written[ctx->op_index];
     ecs_query_and_ctx_t *op_ctx = flecs_op_ctx(ctx, op, and_);
     const ecs_table_record_t *tr;
-    int32_t remaining = 1;
     bool result;
     if (flecs_ref_is_written(op, &op->src, EcsQuerySrc, written)) {
         result = flecs_query_with(op, redo, ctx);
@@ -440,11 +439,6 @@ bool flecs_query_and_any(
     } else {
         result = flecs_query_select(op, redo, ctx);
         tr = op_ctx->it.cur ? op_ctx->it.cur->tr : NULL;
-        remaining = 0;
-    }
-
-    if (match_flags & EcsTermMatchAny && op_ctx->remaining) {
-        op_ctx->remaining = flecs_ito(int16_t, remaining);
     }
 
     int32_t field = op->field_index;

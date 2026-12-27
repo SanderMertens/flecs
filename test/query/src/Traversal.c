@@ -14559,8 +14559,6 @@ void Traversal_this_written_self_up_isa_any_tgt_inherited(void) {
 }
 
 void Traversal_this_self_up_isa_any_tgt_w_2_tgts(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
