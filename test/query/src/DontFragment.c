@@ -8776,8 +8776,6 @@ void DontFragment_this_written_not_wildcard_rel_other_entity_has_pair(void) {
 }
 
 void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);

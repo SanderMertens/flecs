@@ -303,6 +303,12 @@ static FLECS_ALWAYS_INLINE bool flecs_query_sparse_wildcard(
         op_ctx->cr = flecs_dont_fragment_match_next(op_ctx->cr, id);
         redo = false;
     }
+
+    const ecs_component_record_t *cr = flecs_components_get(ctx->world, id);
+    if (cr && cr->sparse) {
+        op_ctx->sparse = cr->sparse;
+    }
+
     return false;
 }
 
