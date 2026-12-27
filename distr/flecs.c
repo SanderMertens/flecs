@@ -122131,7 +122131,13 @@ static int flecs_ir_for_enter(
 
     if (node->query) {
     } else if (node->expr) {
-        collection = &flecs_ir_reg(vm, op->a)->value;
+        const ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
+        collection = &reg->value;
+        if (!reg->owned) {
+            ecs_value_set(v->world, &state->collection,
+                collection->type, collection->ptr);
+            collection = &state->collection;
+        }
     } else if (flecs_ir_value_to(vm, flecs_ir_reg(vm, op->a),
         ecs_id(ecs_i32_t), &state->from))
     {
