@@ -5773,7 +5773,9 @@ void flecs_invoke_hook(
     it.flags = EcsIterIsValid;
 
     ecs_table_t *lock_table = NULL;
-    if (event == EcsOnAdd || event == EcsOnRemove) {
+    if ((event == EcsOnAdd || event == EcsOnRemove) &&
+        table != &world->store.root)
+    {
         lock_table = table;
     }
     (void)lock_table;

@@ -7002,8 +7002,6 @@ static void CreateEntityHook(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_add_dont_fragment_new_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -7027,8 +7025,6 @@ void ComponentLifecycle_on_add_dont_fragment_new_entity(void) {
 }
 
 void ComponentLifecycle_on_remove_dont_fragment_new_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
