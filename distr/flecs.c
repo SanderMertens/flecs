@@ -66071,7 +66071,6 @@ static void flecs_instantiate_children(
             ecs_id_t concreteId = id & ~ECS_AUTO_OVERRIDE;
             if (flecs_component_get_flags(world, concreteId) & EcsIdDontFragment) {
                 /* Component is added to the child when it is instantiated */
-                child_table->flags |= EcsTableOverrideDontFragment;
                 continue;
             }
 
@@ -66169,11 +66168,13 @@ void flecs_instantiate_dont_fragment(
 {
     ecs_dont_fragment_iter_t it = ECS_DONT_FRAGMENT_ITER(world);
     ecs_component_record_t *cur;
+    ecs_table_t *base_table = flecs_entities_get_any(world, base)->table;
+    bool has_df = flecs_entities_get_any(world, base)->row & EcsEntityHasDontFragment;
     ecs_record_t *instance_r = flecs_entities_get(world, instance);
     bool has_isa = ecs_table_get_type_index(
         world, instance_r->table, ecs_isa(base)) != -1;
 
-    while ((cur = flecs_dont_fragment_next(world, base, &it))) {
+    while (has_df && (cur = flecs_dont_fragment_next(world, base, &it))) {
         bool inherit = (cur->flags & EcsIdOnInstantiateInherit) != 0;
         if ((has_isa && inherit) || 
             (cur->flags & EcsIdOnInstantiateDontInherit)) 
@@ -66212,13 +66213,7 @@ void flecs_instantiate_dont_fragment(
                 ECS_RECORD_TO_ROW(r->row), 1, cur, true, ptr);
         }
     }
-}
 
-static void flecs_instantiate_override_dont_fragment(
-    ecs_world_t *world,
-    ecs_table_t *base_table,
-    ecs_entity_t instance)
-{
     int32_t i, type_count = base_table->type.count;
     for (i = 0; i < type_count; i ++) {
         ecs_id_t id = base_table->type.array[i];
@@ -66252,14 +66247,7 @@ void flecs_instantiate(
         flecs_errstr(ecs_get_path(world, base)));
 
     /* If base has non-fragmenting components, add to instance */
-    if (record->row & EcsEntityHasDontFragment) {
-        flecs_instantiate_dont_fragment(world, base, instance);
-    }
-
-    if (base_table->flags & EcsTableOverrideDontFragment) {
-        flecs_instantiate_override_dont_fragment(
-            world, base_table, instance);
-    }
+    flecs_instantiate_dont_fragment(world, base, instance);
 
     if (!(base_table->flags & EcsTableIsPrefab)) {
         /* Don't instantiate children from base entities that aren't prefabs */
@@ -66693,7 +66681,10 @@ static ecs_type_t flecs_prefab_spawner_build_type(
              * that aren't copyable, since a prefab can have a component with
              * AUTO_OVERRIDE flag, but not have the actual component (which then
              * isn't copied). */
-            flecs_type_add(world, &dst, id & ~ECS_AUTO_OVERRIDE);
+            id &= ~ECS_AUTO_OVERRIDE;
+            if (!(flecs_component_get_flags(world, id) & EcsIdDontFragment)) {
+                flecs_type_add(world, &dst, id);
+            }
             continue;
         }
 
@@ -66986,10 +66977,7 @@ void flecs_spawner_instantiate(
         flecs_instantiate_sparse(world, &base_range, &base_child,
             r->table, &entity, ECS_RECORD_TO_ROW(r->row), true);
 
-        if (spawn_r->row & EcsEntityHasDontFragment) {
-            flecs_instantiate_dont_fragment(
-                world, spawn_child->child, entity);
-        }
+        flecs_instantiate_dont_fragment(world, spawn_child->child, entity);
     }
 
     if (vec == &tmp_vec) {
