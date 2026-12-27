@@ -16147,12 +16147,15 @@ static void flecs_multi_observer_invoke_user_it(
      * component id that actually triggered the observer. */
     ecs_assert(pivot_field >= 0, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(pivot_field < user_it->field_count, ECS_INTERNAL_ERROR, NULL);
-    user_it->ids[pivot_field] = it->event_id;
-    user_it->trs[pivot_field] = it->trs[0];
-    user_it->sources[pivot_field] = it->sources[0];
-    ECS_CONST_CAST(int16_t*, user_it->columns)[pivot_field] =
-        (it->sources[0] || !(user_it->set_fields & pivot_field_bit))
-            ? -1 : it->columns[0];
+    const ecs_term_t *term = &o->query->terms[pivot_term];
+    if (term->oper != EcsOptional || ecs_id_match(it->event_id, term->id)) {
+        user_it->ids[pivot_field] = it->event_id;
+        user_it->trs[pivot_field] = it->trs[0];
+        user_it->sources[pivot_field] = it->sources[0];
+        ECS_CONST_CAST(int16_t*, user_it->columns)[pivot_field] =
+            (it->sources[0] || !(user_it->set_fields & pivot_field_bit))
+                ? -1 : it->columns[0];
+    }
     user_it->term_index = pivot_term;
 
     ecs_world_t *query_stage = user_it->stage;
