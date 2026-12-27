@@ -8592,6 +8592,10 @@ void flecs_add_id_now(
 
     ecs_table_t *dst_table = flecs_table_traverse_add(
         world, src_table, &component, &diff);
+    if (r->table != src_table) {
+        flecs_add_id_now(world, entity, component);
+        return;
+    }
 
     flecs_commit(world, entity, r, dst_table, &diff, 0, 0);
 }
