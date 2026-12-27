@@ -29100,6 +29100,7 @@ void flecs_ordered_entities_remove(
         for (i = 0; i < count; i ++) {
             ecs_map_remove(&world->prefab_child_indices, entities[i]);
         }
+        flecs_ordered_children_index_prefab(world, vec, 0);
     }
 }
 

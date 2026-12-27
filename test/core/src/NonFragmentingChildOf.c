@@ -9843,8 +9843,6 @@ void NonFragmentingChildOf_validate_children_of_prefab_w_owner(void) {
 }
 
 void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_instantiate(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
