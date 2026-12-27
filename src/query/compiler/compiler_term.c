@@ -1068,9 +1068,7 @@ static void flecs_query_set_op_kind(
                     op->kind = EcsQueryTreeUpPost;
                 } else if (query->pub.flags & EcsQueryNested) {
                     op->kind = EcsQueryTreeUpPre;
-                } else if (term->oper == EcsNot &&
-                    !(term->flags_ & EcsTermIsToggle))
-                {
+                } else if (term->oper == EcsNot || term->oper == EcsOptional) {
                     op->kind = EcsQueryTreeUpNot;
                 }
             }
@@ -1266,7 +1264,7 @@ int flecs_query_compile_term(
     if (op.kind == EcsQuerySparseNot || op.kind == EcsQueryTreeUpNot ||
         op.kind == EcsQueryTreeSelfUpNot)
     {
-        is_not = false;
+        is_not = is_optional = false;
     }
 
     /* Save write state at start of term so we can use it to reliably track

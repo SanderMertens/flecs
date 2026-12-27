@@ -86030,9 +86030,7 @@ static void flecs_query_set_op_kind(
                     op->kind = EcsQueryTreeUpPost;
                 } else if (query->pub.flags & EcsQueryNested) {
                     op->kind = EcsQueryTreeUpPre;
-                } else if (term->oper == EcsNot &&
-                    !(term->flags_ & EcsTermIsToggle))
-                {
+                } else if (term->oper == EcsNot || term->oper == EcsOptional) {
                     op->kind = EcsQueryTreeUpNot;
                 }
             }
@@ -86228,7 +86226,7 @@ int flecs_query_compile_term(
     if (op.kind == EcsQuerySparseNot || op.kind == EcsQueryTreeUpNot ||
         op.kind == EcsQueryTreeSelfUpNot)
     {
-        is_not = false;
+        is_not = is_optional = false;
     }
 
     /* Save write state at start of term so we can use it to reliably track
@@ -91784,6 +91782,8 @@ bool flecs_query_tree_up_not(
         return false;
     }
 
+    bool not = ctx->query->pub.terms[op->term_index].oper == EcsNot &&
+        !(op->match_flags & EcsTermIsToggle);
     if (!(range.table->flags & EcsTableHasParent)) {
         if (redo) {
             return false;
@@ -91797,14 +91797,16 @@ bool flecs_query_tree_up_not(
         }
 
         if (result) {
-            return false;
+            ECS_TERMSET_SET(ctx->it->set_fields, 1llu << op->field_index);
+            return !not;
         }
 
+        ECS_TERMSET_CLEAR(ctx->it->set_fields, 1llu << op->field_index);
         flecs_query_tree_up_not_yield(op, ctx);
         return true;
     }
 
-    return flecs_query_tree_up_rows(op, redo, ctx, range, true, true);
+    return flecs_query_tree_up_rows(op, redo, ctx, range, not, true);
 }
 
 #endif // FLECS_QUERY_PLANS

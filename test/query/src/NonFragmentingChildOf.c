@@ -23694,8 +23694,6 @@ void NonFragmentingChildOf_not_up_uncached_mixed_parents(void) {
 }
 
 void NonFragmentingChildOf_this_up_not_can_toggle_parents_in_same_table(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -25637,8 +25635,6 @@ void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(
 }
 
 void NonFragmentingChildOf_this_up_optional_first_parent_wo_component(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
