@@ -8421,7 +8421,7 @@ const ecs_entity_t* flecs_bulk_new(
         (component_data == NULL) ? 0 : EcsEventNoOnSet, true, 0);
 
     if (component_data) {
-        int32_t c_i;
+        int32_t i, c_i;
         for (c_i = 0; c_i < component_ids->count; c_i ++) {
             void *src_ptr = component_data[c_i];
             if (!src_ptr) {
@@ -8481,6 +8481,12 @@ error:
             } else {
                 ecs_column_t *column = &table->data.columns[tr->column];
                 ptr = ECS_ELEM(column->data, size, row);
+
+                for (i = 0; ti->hooks.on_replace && i < count; i ++) {
+                    flecs_invoke_replace_hook(world, table,
+                        ecs_table_entities(table)[row + i], id,
+                        ECS_ELEM(ptr, size, i), ECS_ELEM(src_ptr, size, i), ti);
+                }
 
                 ECS_TABLE_LOCK(world, table);
                 if (is_move) {
