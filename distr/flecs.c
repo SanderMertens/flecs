@@ -93366,7 +93366,7 @@ static int32_t flecs_trav_type_search(
 {    
     ecs_table_record_t *tr = ecs_table_cache_get(&cr_with->cache, table);
     if (tr) {
-        up->id = type->array[tr->index];
+        up->id = tr->index == -1 ? cr_with->id : type->array[tr->index];
         up->tr = tr;
         return tr->index;
     }
@@ -93438,7 +93438,8 @@ static void flecs_trav_table_up_w(
             goto found;
         }
     } else {
-        if (flecs_trav_type_search(up, table, cr_with, &type) >= 0) {
+        flecs_trav_type_search(up, table, cr_with, &type);
+        if (up->tr) {
             up->src = src;
             goto found;
         } else if (ECS_PAIR_FIRST(with) == EcsChildOf) {
