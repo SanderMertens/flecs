@@ -17683,8 +17683,6 @@ static void FieldIsWriteonly(ecs_iter_t *it) {
 }
 
 void Observer_field_is_writeonly_1_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
