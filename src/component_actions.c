@@ -221,9 +221,7 @@ static void flecs_actions_on_add_intern(
         return;
     }
 
-    bool copy = table->flags & EcsTableHasIsA;
-    ecs_type_t ids = copy ? flecs_type_copy(world, &diff->added) : diff->added;
-    const ecs_type_t *added = &ids;
+    const ecs_type_t *added = &diff->added;
 
     if (diff_flags & EcsTableEdgeReparent) {
         flecs_reparent_name_index(world, table, other_table, row, count);
@@ -253,10 +251,6 @@ static void flecs_actions_on_add_intern(
             .observable = world,
             .flags = flags | EcsEventNoParent
         });
-    }
-
-    if (copy) {
-        flecs_type_free(world, &ids);
     }
 }
 
