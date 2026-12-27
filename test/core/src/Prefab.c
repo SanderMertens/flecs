@@ -7571,8 +7571,6 @@ void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void) {
 }
 
 void Prefab_child_w_auto_override_dont_fragment(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
