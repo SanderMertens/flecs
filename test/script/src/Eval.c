@@ -28924,8 +28924,6 @@ typedef struct {
 } VectorArrayMember;
 
 void Eval_inline_array_member_w_vectors(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, VectorArrayMember);
@@ -28944,13 +28942,16 @@ void Eval_inline_array_member_w_vectors(void) {
     ecs_entity_t e = ecs_lookup(world, "e");
     test_assert(e != 0);
 
-    const VectorArrayMember *ptr = ecs_get(world, e, VectorArrayMember);
+    VectorArrayMember *ptr = ecs_get_mut(world, e, VectorArrayMember);
     test_assert(ptr != NULL);
     test_int(ecs_vec_count(&ptr->items[0]), 2);
     test_int(ecs_vec_get_t(&ptr->items[0], int32_t, 0)[0], 10);
     test_int(ecs_vec_get_t(&ptr->items[0], int32_t, 1)[0], 20);
     test_int(ecs_vec_count(&ptr->items[1]), 1);
     test_int(ecs_vec_get_t(&ptr->items[1], int32_t, 0)[0], 30);
+
+    ecs_vec_fini_t(NULL, &ptr->items[0], int32_t);
+    ecs_vec_fini_t(NULL, &ptr->items[1], int32_t);
 
     ecs_fini(world);
 }
@@ -28969,8 +28970,6 @@ static void* OpaqueArrayElem_ensure(void *ptr, size_t elem) {
 }
 
 void Eval_inline_array_member_w_opaque_arrays(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, OpaqueArrayElem);

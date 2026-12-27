@@ -1329,10 +1329,11 @@ static int flecs_expr_initializer_visit_type(
 
     /* Opaque types do not have deterministic offsets */
     bool is_nested = node->is_dynamic && !node->elem_ti;
-    node->elem_ti = is_nested ? NULL
+    bool is_inline = flecs_expr_inline_elem_count(cur) != 0;
+    node->elem_ti = is_nested || is_inline ? NULL
         : flecs_expr_initializer_elem_ti(script->world, type);
-    node->is_dynamic = node->is_dynamic ||
-        flecs_expr_initializer_is_dynamic(script->world, type);
+    node->is_dynamic = node->is_dynamic || (!is_inline &&
+        flecs_expr_initializer_is_dynamic(script->world, type));
     bool is_dynamic = node->is_dynamic && !node->elem_ti;
 
     if (ecs_meta_push(cur)) {
