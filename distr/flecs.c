@@ -8739,7 +8739,10 @@ flecs_component_ptr_t flecs_ensure(
         ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     }
 
-    ecs_assert(r->table != NULL, ECS_INTERNAL_ERROR, NULL);
+    if (!r->table) {
+        goto error; /* Entity was deleted by hook or observer */
+    }
+
     dst = flecs_get_component_ptr(
         world, r->table, ECS_RECORD_TO_ROW(r->row), cr);
 done:

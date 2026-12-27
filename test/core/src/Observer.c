@@ -17653,8 +17653,6 @@ void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void) {
 }
 
 void Observer_on_add_observer_delete_entity_during_set(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
