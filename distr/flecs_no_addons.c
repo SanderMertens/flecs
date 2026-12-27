@@ -14666,7 +14666,7 @@ static int flecs_multi_observer_init(
         int16_t oper = term->oper;
         ecs_id_t id = term->id;
         if (!o->query) {
-            id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+            id &= ~ECS_TOGGLE;
         }
 
         if (only_table_events) {
@@ -14980,7 +14980,7 @@ ecs_observer_t* flecs_observer_init(
     } else {
         ecs_id_t id = terms->id;
         if (query != own_query) {
-            id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+            id &= ~ECS_TOGGLE;
             impl->bloom_filter = query->bloom_filter;
         }
 
