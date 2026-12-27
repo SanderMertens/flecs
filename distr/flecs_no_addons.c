@@ -7867,6 +7867,10 @@ void ecs_delete(
 
             flecs_actions_move_remove(world, table, NULL,
                 ECS_RECORD_TO_ROW(r->row), 1, &diff);
+            if ((r->row & EcsEntityIsTarget) && !(row_flags & EcsEntityIsTarget)) {
+                flecs_on_delete(
+                    world, ecs_pair(EcsWildcard, entity), 0, true, true);
+            }
             if (r->row & EcsEntityHasDontFragment) {
                 flecs_entity_remove_non_fragmenting(world, entity, r);
             }
