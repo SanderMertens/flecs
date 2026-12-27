@@ -591,7 +591,7 @@ static void flecs_flush_bulk_new(
             if (flecs_entities_exists(world, entities[i]) &&
                 !flecs_entities_is_alive(world, entities[i]))
             {
-                continue; /* Entity was deleted before merge */
+                continue;
             }
 
             ecs_record_t *r = flecs_entities_ensure(world, entities[i]);
@@ -1196,7 +1196,6 @@ static void flecs_cmd_exec(
                 ecs_add_pair(world, e, EcsChildOf, cmd->id);
             }
 
-            /* Entity could have been deleted by an OnAdd hook or observer */
             const char *cur = ecs_is_alive(world, e) ? ecs_get_name(world, e) : name;
             if (!cmd->id || !cur || ecs_os_strcmp(cur, name)) {
                 ecs_set_name(world, e, name);

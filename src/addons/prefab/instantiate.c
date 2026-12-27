@@ -101,7 +101,7 @@ void flecs_instantiate_sparse(
             ecs_entity_t instance_child = instance_children[j];
             ecs_record_t *r = flecs_entities_try(world, instance_child);
             if (!r || !flecs_component_get_table(cr, r->table)) {
-                continue; /* Hook or observer removed component */
+                continue;
             }
 
             void *dst_ptr = NULL;
@@ -122,7 +122,6 @@ void flecs_instantiate_sparse(
                 flecs_type_info_copy(dst_ptr, src_ptr, 1, ti);
             }
 
-            /* Overriding already invoked the hook of a non-sparse component */
             flecs_notify_on_set_w_cr(world, r->table, ECS_RECORD_TO_ROW(r->row),
                 1, cr, sparse || !instance_table->data.overrides, dst_ptr);
         }
@@ -282,7 +281,6 @@ static void flecs_instantiate_children(
         if (ECS_HAS_ID_FLAG(id, AUTO_OVERRIDE)) {
             ecs_id_t concreteId = id & ~ECS_AUTO_OVERRIDE;
             if (flecs_component_get_flags(world, concreteId) & EcsIdDontFragment) {
-                /* Component is added to the child when it is instantiated */
                 continue;
             }
 
@@ -443,7 +441,7 @@ void flecs_instantiate_dont_fragment(
 
     for (i = base_table->isa_index; flecs_table_is_isa(base_table, i); i ++) {
         ecs_entity_t next = ECS_PAIR_SECOND(base_table->type.array[i]);
-        if (next != (uint32_t)instance) { /* Prevent infinite recursion */
+        if (next != (uint32_t)instance) {
             flecs_instantiate_dont_fragment(world, next, instance);
         }
     }

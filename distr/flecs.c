@@ -6585,7 +6585,7 @@ static void flecs_flush_bulk_new(
             if (flecs_entities_exists(world, entities[i]) &&
                 !flecs_entities_is_alive(world, entities[i]))
             {
-                continue; /* Entity was deleted before merge */
+                continue;
             }
 
             ecs_record_t *r = flecs_entities_ensure(world, entities[i]);
@@ -7186,7 +7186,6 @@ static void flecs_cmd_exec(
                 ecs_add_pair(world, e, EcsChildOf, cmd->id);
             }
 
-            /* Entity could have been deleted by an OnAdd hook or observer */
             const char *cur = ecs_is_alive(world, e) ? ecs_get_name(world, e) : name;
             if (!cmd->id || !cur || ecs_os_strcmp(cur, name)) {
                 ecs_set_name(world, e, name);
@@ -8481,7 +8480,7 @@ error:
 
                     ptr = flecs_sparse_get(cr->sparse, size, entities[e]);
                     if (!ptr) {
-                        continue; /* Component was removed by a hook */
+                        continue;
                     }
 
                     ECS_TABLE_LOCK(world, table);
@@ -8757,7 +8756,7 @@ flecs_component_ptr_t flecs_ensure(
     }
 
     if (!r->table) {
-        goto error; /* Entity was deleted by hook or observer */
+        goto error;
     }
 
     dst = flecs_get_component_ptr(
@@ -12894,7 +12893,7 @@ const ecs_sparse_t* flecs_field_sparse(
 
     ecs_component_record_t *cr = flecs_field_cr(it, index);
     if (!cr) {
-        return NULL; /* Optional component that is not in use */
+        return NULL;
     }
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,
@@ -17412,7 +17411,6 @@ static void flecs_targets_mark_for_delete(
             flecs_target_mark_for_delete(world, e, r->row, force_delete);
         }
 
-        /* Marking an entity can delete it, and other entities in the table */
         i -= i < ecs_table_count(table) && ecs_table_entities(table)[i] != e;
     }
 }
@@ -42243,7 +42241,7 @@ void flecs_component_sparse_remove(
             flecs_component_sparse_remove_intern(world, cr, table, row);
 
         if (entity && dont_fragment) {
-            flecs_increment_table_version(world, table); /* Invalidate refs */
+            flecs_increment_table_version(world, table);
             if (ECS_IS_PAIR(id)) {
                 flecs_component_sparse_dont_fragment_pair_remove(
                     world, cr, entity);
@@ -46535,7 +46533,7 @@ void flecs_table_edges_add_flags(
                 flecs_graph_edge_add_flags(edge, id, flags, true);
             }
         }
-        edges = &table->node.add; /* Adds can remove an exclusive pair */
+        edges = &table->node.add;
         for (i = 0, size = flecs_flatmap_size(edges); i < size; i ++) {
             ecs_graph_edge_t *edge = &edges->data[i];
             if (edge->id && edge->diff) {
@@ -65981,7 +65979,7 @@ void flecs_instantiate_sparse(
             ecs_entity_t instance_child = instance_children[j];
             ecs_record_t *r = flecs_entities_try(world, instance_child);
             if (!r || !flecs_component_get_table(cr, r->table)) {
-                continue; /* Hook or observer removed component */
+                continue;
             }
 
             void *dst_ptr = NULL;
@@ -66002,7 +66000,6 @@ void flecs_instantiate_sparse(
                 flecs_type_info_copy(dst_ptr, src_ptr, 1, ti);
             }
 
-            /* Overriding already invoked the hook of a non-sparse component */
             flecs_notify_on_set_w_cr(world, r->table, ECS_RECORD_TO_ROW(r->row),
                 1, cr, sparse || !instance_table->data.overrides, dst_ptr);
         }
@@ -66162,7 +66159,6 @@ static void flecs_instantiate_children(
         if (ECS_HAS_ID_FLAG(id, AUTO_OVERRIDE)) {
             ecs_id_t concreteId = id & ~ECS_AUTO_OVERRIDE;
             if (flecs_component_get_flags(world, concreteId) & EcsIdDontFragment) {
-                /* Component is added to the child when it is instantiated */
                 continue;
             }
 
@@ -66323,7 +66319,7 @@ void flecs_instantiate_dont_fragment(
 
     for (i = base_table->isa_index; flecs_table_is_isa(base_table, i); i ++) {
         ecs_entity_t next = ECS_PAIR_SECOND(base_table->type.array[i]);
-        if (next != (uint32_t)instance) { /* Prevent infinite recursion */
+        if (next != (uint32_t)instance) {
             flecs_instantiate_dont_fragment(world, next, instance);
         }
     }

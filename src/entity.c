@@ -340,7 +340,7 @@ error:
 
                     ptr = flecs_sparse_get(cr->sparse, size, entities[e]);
                     if (!ptr) {
-                        continue; /* Component was removed by a hook */
+                        continue;
                     }
 
                     ECS_TABLE_LOCK(world, table);
@@ -616,7 +616,7 @@ flecs_component_ptr_t flecs_ensure(
     }
 
     if (!r->table) {
-        goto error; /* Entity was deleted by hook or observer */
+        goto error;
     }
 
     dst = flecs_get_component_ptr(

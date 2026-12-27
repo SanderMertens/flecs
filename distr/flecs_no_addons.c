@@ -4965,7 +4965,7 @@ static void flecs_flush_bulk_new(
             if (flecs_entities_exists(world, entities[i]) &&
                 !flecs_entities_is_alive(world, entities[i]))
             {
-                continue; /* Entity was deleted before merge */
+                continue;
             }
 
             ecs_record_t *r = flecs_entities_ensure(world, entities[i]);
@@ -5563,7 +5563,6 @@ static void flecs_cmd_exec(
                 ecs_add_pair(world, e, EcsChildOf, cmd->id);
             }
 
-            /* Entity could have been deleted by an OnAdd hook or observer */
             const char *cur = ecs_is_alive(world, e) ? ecs_get_name(world, e) : name;
             if (!cmd->id || !cur || ecs_os_strcmp(cur, name)) {
                 ecs_set_name(world, e, name);
@@ -6801,7 +6800,7 @@ error:
 
                     ptr = flecs_sparse_get(cr->sparse, size, entities[e]);
                     if (!ptr) {
-                        continue; /* Component was removed by a hook */
+                        continue;
                     }
 
                     ECS_TABLE_LOCK(world, table);
@@ -7077,7 +7076,7 @@ flecs_component_ptr_t flecs_ensure(
     }
 
     if (!r->table) {
-        goto error; /* Entity was deleted by hook or observer */
+        goto error;
     }
 
     dst = flecs_get_component_ptr(
@@ -11188,7 +11187,7 @@ const ecs_sparse_t* flecs_field_sparse(
 
     ecs_component_record_t *cr = flecs_field_cr(it, index);
     if (!cr) {
-        return NULL; /* Optional component that is not in use */
+        return NULL;
     }
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,
@@ -15373,7 +15372,6 @@ static void flecs_targets_mark_for_delete(
             flecs_target_mark_for_delete(world, e, r->row, force_delete);
         }
 
-        /* Marking an entity can delete it, and other entities in the table */
         i -= i < ecs_table_count(table) && ecs_table_entities(table)[i] != e;
     }
 }
@@ -29462,7 +29460,7 @@ void flecs_component_sparse_remove(
             flecs_component_sparse_remove_intern(world, cr, table, row);
 
         if (entity && dont_fragment) {
-            flecs_increment_table_version(world, table); /* Invalidate refs */
+            flecs_increment_table_version(world, table);
             if (ECS_IS_PAIR(id)) {
                 flecs_component_sparse_dont_fragment_pair_remove(
                     world, cr, entity);
@@ -33622,7 +33620,7 @@ void flecs_table_edges_add_flags(
                 flecs_graph_edge_add_flags(edge, id, flags, true);
             }
         }
-        edges = &table->node.add; /* Adds can remove an exclusive pair */
+        edges = &table->node.add;
         for (i = 0, size = flecs_flatmap_size(edges); i < size; i ++) {
             ecs_graph_edge_t *edge = &edges->data[i];
             if (edge->id && edge->diff) {

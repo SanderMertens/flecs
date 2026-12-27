@@ -273,7 +273,7 @@ const ecs_sparse_t* flecs_field_sparse(
 
     ecs_component_record_t *cr = flecs_field_cr(it, index);
     if (!cr) {
-        return NULL; /* Optional component that is not in use */
+        return NULL;
     }
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,

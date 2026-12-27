@@ -96,7 +96,6 @@ static void flecs_targets_mark_for_delete(
             flecs_target_mark_for_delete(world, e, r->row, force_delete);
         }
 
-        /* Marking an entity can delete it, and other entities in the table */
         i -= i < ecs_table_count(table) && ecs_table_entities(table)[i] != e;
     }
 }
