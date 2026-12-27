@@ -1649,14 +1649,9 @@ static const void* flecs_expr_number_visit_eval(
         int32_t sp = ctx->stack->sp;
         ecs_expr_value_t *value = flecs_expr_eval_result(
             ctx, node, &(ecs_expr_value_t){0});
-        result = value ? value->value.ptr : NULL;
-        if (ctx->stack->sp != sp) {
-            if (value) {
-                result = ecs_os_memcpy(out, result, node->type_info->size);
-            }
-
-            flecs_expr_stack_pop(ctx->stack, sp);
-        }
+        result = value ? ecs_os_memcpy(
+            out, value->value.ptr, node->type_info->size) : NULL;
+        flecs_expr_stack_pop(ctx->stack, sp);
     } else if (node->kind == EcsExprBinary) {
         ecs_expr_binary_t *n = (ecs_expr_binary_t*)node;
         const void *left = flecs_expr_number_eval(ctx, n->left, &tmp);
