@@ -11613,8 +11613,6 @@ void Template_eval_parsed_script_after_template_updated(void) {
 }
 
 void Template_error_prop_default_value_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -11633,8 +11631,6 @@ void Template_error_prop_default_value_out_of_range_int(void) {
 }
 
 void Template_error_prop_value_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

@@ -421,7 +421,10 @@ int flecs_value_copy_to(
             world, src->type_info, dst->ptr, src->value.ptr);
     } else if ((src->value.type == ecs_id(ecs_bool_t) ||
         flecs_expr_is_type_number(src->value.type)) &&
-        flecs_expr_is_type_number(dst->type))
+        flecs_expr_is_type_number(dst->type) &&
+        (!flecs_expr_is_type_integer(src->value.type) ||
+            !flecs_expr_is_type_integer(dst->type) ||
+            flecs_expr_implicit_cast_allowed(src->value.type, dst->type)))
     {
         flecs_expr_cast_handler(src->value.type, dst->type)(
             dst->ptr, src->value.ptr);

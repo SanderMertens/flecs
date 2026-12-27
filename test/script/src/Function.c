@@ -3991,8 +3991,6 @@ void Function_fn_param_type_not_a_type(void) {
 }
 
 void Function_error_return_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4007,8 +4005,6 @@ void Function_error_return_out_of_range_int(void) {
 }
 
 void Function_error_assign_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4150,8 +4146,6 @@ void Function_component_assigned_in_function_called_from_system(void) {
 }
 
 void Function_error_for_range_out_of_i32_range(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

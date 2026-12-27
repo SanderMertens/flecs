@@ -29014,8 +29014,6 @@ void Eval_inline_array_member_w_opaque_arrays(void) {
 }
 
 void Eval_error_member_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -29030,8 +29028,6 @@ void Eval_error_member_out_of_range_int(void) {
 }
 
 void Eval_error_const_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

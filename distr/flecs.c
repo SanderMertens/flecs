@@ -108495,7 +108495,10 @@ ecs_expr_cast_t* flecs_expr_cast(
     ecs_entity_t type)
 {
     if ((flecs_expr_is_type_number(expr->type) ||
-        expr->type == ecs_id(ecs_bool_t)) && flecs_expr_is_type_number(type))
+        expr->type == ecs_id(ecs_bool_t)) && flecs_expr_is_type_number(type) &&
+        (!flecs_expr_is_type_integer(expr->type) ||
+            !flecs_expr_is_type_integer(type) ||
+            flecs_expr_implicit_cast_allowed(expr->type, type)))
     {
         return flecs_expr_cast_fn(script, expr, type,
             flecs_expr_cast_handler(expr->type, type));
@@ -110702,7 +110705,10 @@ int flecs_value_copy_to(
             world, src->type_info, dst->ptr, src->value.ptr);
     } else if ((src->value.type == ecs_id(ecs_bool_t) ||
         flecs_expr_is_type_number(src->value.type)) &&
-        flecs_expr_is_type_number(dst->type))
+        flecs_expr_is_type_number(dst->type) &&
+        (!flecs_expr_is_type_integer(src->value.type) ||
+            !flecs_expr_is_type_integer(dst->type) ||
+            flecs_expr_implicit_cast_allowed(src->value.type, dst->type)))
     {
         flecs_expr_cast_handler(src->value.type, dst->type)(
             dst->ptr, src->value.ptr);
