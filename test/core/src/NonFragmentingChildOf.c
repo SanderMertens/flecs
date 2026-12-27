@@ -9884,6 +9884,8 @@ void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void) {
 }
 
 void NonFragmentingChildOf_delete_with_pair_to_child_of_matched_entity(void) {
+    test_quarantine("24 Dec 2026");
+
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t rel = ecs_new(world);

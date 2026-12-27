@@ -17393,19 +17393,18 @@ static void flecs_targets_mark_for_delete(
     ecs_table_t *table,
     bool force_delete)
 {
-    int32_t i;
-    for (i = 0; i < ecs_table_count(table); i ++) {
-        ecs_entity_t e = ecs_table_entities(table)[i];
-        ecs_record_t *r = flecs_entities_get(world, e);
+    const ecs_entity_t *entities = ecs_table_entities(table);
+    int32_t i, count = ecs_table_count(table);
+    for (i = 0; i < count; i ++) {
+        ecs_record_t *r = flecs_entities_get(world, entities[i]);
         ecs_assert(r != NULL, ECS_INTERNAL_ERROR, NULL);
 
         /* If entity is not used as id or as relationship target, there won't
          * be any tables with a reference to it. */
         if (r->row & (EcsEntityIsId|EcsEntityIsTarget)) {
-            flecs_target_mark_for_delete(world, e, r->row, force_delete);
+            flecs_target_mark_for_delete(
+                world, entities[i], r->row, force_delete);
         }
-
-        i -= i < ecs_table_count(table) && ecs_table_entities(table)[i] != e;
     }
 }
 
