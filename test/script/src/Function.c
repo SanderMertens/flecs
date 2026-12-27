@@ -4218,8 +4218,6 @@ void Function_element_operand_before_call_that_replaces_vector(void) {
 }
 
 void Function_slice_to_call_that_replaces_vector(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

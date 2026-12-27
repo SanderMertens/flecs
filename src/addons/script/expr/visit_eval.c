@@ -1328,12 +1328,7 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_slice_visit_eval(
         return -1;
     }
 
-    const void *elems;
-    int32_t count;
-    flecs_value_collection_elems_get(node->collection_kind, node->array_count,
-        left->value.ptr, &elems, &count);
-
-    int64_t from = 0, to = count;
+    int64_t from = 0, to = 0;
     if (node->from) {
         ecs_expr_value_t *v = flecs_expr_eval_result(
             ctx, node->from, &(ecs_expr_value_t){0});
@@ -1353,6 +1348,12 @@ static FLECS_SCRIPT_NOINLINE int flecs_expr_slice_visit_eval(
 
         to = *(int64_t*)v->value.ptr;
     }
+
+    const void *elems;
+    int32_t count;
+    flecs_value_collection_elems_get(node->collection_kind, node->array_count,
+        left->value.ptr, &elems, &count);
+    to = node->to ? to : count;
 
     if (from < 0 || to < from || to > count) {
         flecs_expr_visit_error(ctx->script, node,
