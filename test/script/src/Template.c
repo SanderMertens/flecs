@@ -11556,9 +11556,13 @@ static void* Template_poison_calloc(ecs_size_t size) {
     return ptr;
 }
 
+static void *Template_poison_freed = NULL;
+
 static void Template_poison_free(void *ptr) {
     if (ptr) {
         memset(ptr, 0xFF, (size_t)((int64_t*)ptr)[-2]);
+        ((void**)ptr)[-1] = Template_poison_freed;
+        Template_poison_freed = ptr;
     }
 }
 
@@ -11573,8 +11577,6 @@ static void* Template_poison_realloc(void *ptr, ecs_size_t size) {
 }
 
 void Template_eval_parsed_script_after_template_updated(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_api;
     os_api.malloc_ = Template_poison_malloc;
@@ -11608,6 +11610,12 @@ void Template_eval_parsed_script_after_template_updated(void) {
     ecs_fini(world);
 
     ecs_os_set_api_defaults();
+
+    while (Template_poison_freed) {
+        void *ptr = Template_poison_freed;
+        Template_poison_freed = ((void**)ptr)[-1];
+        free((int64_t*)ptr - 2);
+    }
 }
 
 void Template_error_prop_default_value_out_of_range_int(void) {
@@ -11693,8 +11701,6 @@ void Template_change_prop_after_delete_type(void) {
 }
 
 void Template_change_mut_after_delete_type_of_const(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

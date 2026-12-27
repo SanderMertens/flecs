@@ -2097,8 +2097,14 @@ static flecs_script_run_status_t flecs_ir_exec(
             break;
         case EcsIrInitAlloc: {
             const ecs_expr_node_t *node = op->node;
-            flecs_ir_reg_alloc(
-                vm, flecs_ir_reg(vm, op->a), node->type_info, true);
+            const ecs_type_info_t *ti = ecs_get_type_info(
+                v->world, node->type);
+            if (ti) {
+                flecs_ir_reg_alloc(vm, flecs_ir_reg(vm, op->a), ti, true);
+            } else {
+                flecs_ir_expr_error(vm, node, "type of value was deleted");
+                res = -1;
+            }
             break;
         }
         case EcsIrInitConst:
