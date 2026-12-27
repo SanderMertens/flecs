@@ -2855,6 +2855,14 @@ void ecs_set_version(
             if (r->row & EcsEntityIsId) {
                 flecs_component_ids_remove(world, entities[row]);
             }
+            ecs_type_info_t *ti = ecs_map_get_deref(
+                &world->type_info, ecs_type_info_t, entities[row]);
+            if (ti) {
+                ecs_map_remove(&world->type_info, entities[row]);
+                ecs_map_insert_ptr(
+                    &world->type_info, entity_with_generation, ti);
+                ti->component = entity_with_generation;
+            }
             entities[row] = entity_with_generation;
         }
     }
