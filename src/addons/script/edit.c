@@ -148,6 +148,12 @@ static int flecs_script_edit_index_entity(
     ecs_script_impl_t *impl = ctx;
     const ecs_vec_t *slots = &impl->state.symbol_slots;
     ecs_entity_t e = node->eval;
+
+    /* Statements that the parser adds for annotations can't be edited */
+    if (!node->node.end) {
+        return 0;
+    }
+
     if (node->symbol >= 0 && node->symbol < ecs_vec_count(slots)) {
         e = ecs_vec_get_t(slots, ecs_script_symbol_slot_t, node->symbol)->entity;
     }
@@ -1811,7 +1817,7 @@ int ecs_script_edits_delete(
 
     int32_t offset, length;
     const char *code = edits->script->code;
-    const char *start = node->node.pos;
+    const char *start = node->annot_pos ? node->annot_pos : node->node.pos;
     while (start > code) {
         const char *line = flecs_script_edit_line_start(code, start);
         if (line == code) {
@@ -1819,7 +1825,9 @@ int ecs_script_edits_delete(
         }
         line = flecs_script_edit_line_start(code, line - 1);
         line += strspn(line, " \t");
-        if (*line != '@') {
+        if (*line != '@' || !flecs_script_is_builtin_annot(
+            line + 1, strcspn(line + 1, " \t\r\n")))
+        {
             break;
         }
         start = line;

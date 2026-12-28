@@ -60,6 +60,29 @@ void Reconcile_keep_entity_ids(void) {
     ecs_fini(world);
 }
 
+void Reconcile_reopened_struct_add_member(void) {
+    ecs_world_t *world = ecs_init();
+    ecs_entity_t tag = ecs_entity(world, { .name = "Tag" });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .code = "struct P(x: f32)\nP { x { Tag } }\ne { P: {10} }" });
+    test_assert(s != 0);
+    test_int(ecs_script_update(world, s, 0,
+        "struct P(x: f32, y: f32)\nP { y { Tag } }\ne { P: {10, 20} }"), 0);
+
+    ecs_entity_t p = ecs_lookup(world, "P");
+    test_int(ecs_get(world, p, EcsComponent)->size, 8);
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "P.x"), tag));
+    test_assert(ecs_has_id(world, ecs_lookup(world, "P.y"), tag));
+
+    const float *ptr = ecs_get_id(world, ecs_lookup(world, "e"), p);
+    test_assert(ptr != NULL);
+    test_int(ptr[0], 10);
+    test_int(ptr[1], 20);
+
+    ecs_fini(world);
+}
+
 void Reconcile_unchanged_component_not_set(void) {
     ecs_world_t *world = ecs_init();
 

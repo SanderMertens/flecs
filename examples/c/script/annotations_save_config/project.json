@@ -1,0 +1,9 @@
+{
+    "id": "annotations_save_config",
+    "type": "application",
+    "value": {
+        "use": [
+            "flecs"
+        ]
+    }
+}

@@ -1491,7 +1491,7 @@ static int flecs_script_type_annot(
         kind != EcsAstAnnotation)
     {
         flecs_script_eval_error(v, node,
-            "annotation must be applied to an entity or template");
+            "annotation must be applied to an entity, template or function");
         return -1;
     }
     if (!v->base.prev || v->base.prev->kind != EcsAstAnnotation) {

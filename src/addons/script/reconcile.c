@@ -14,6 +14,7 @@ typedef struct flecs_script_output_t {
     ecs_type_t type;
     ecs_entity_t parent;
     bool parent_component;
+    bool is_decl;
     bool keep;
 } flecs_script_output_t;
 
@@ -157,13 +158,20 @@ static void flecs_script_static_outputs(
     for (int32_t i = 0; i < ecs_vec_count(&scope->stmts); i ++) {
         ecs_script_node_t *node = nodes[i];
         int32_t symbol;
+        bool is_decl = false;
         if (node->kind == EcsAstEntity) {
             ecs_script_entity_t *n = (ecs_script_entity_t*)node;
-            if (n->is_type || !n->name || n->name_expr) {
+            if (!n->name || n->name_expr) {
                 continue;
             }
             symbol = n->symbol;
-            flecs_script_static_outputs(diff, n->scope);
+            is_decl = n->is_type;
+            if (!is_decl) {
+                flecs_script_static_outputs(diff, n->scope);
+            }
+        } else if (node->kind == EcsAstFunction) {
+            symbol = ((ecs_script_function_node_t*)node)->symbol;
+            is_decl = true;
         } else if (node->kind == EcsAstExportMut && !diff->reset) {
             symbol = ((ecs_script_var_node_t*)node)->symbol;
         } else {
@@ -172,7 +180,9 @@ static void flecs_script_static_outputs(
         if (symbol >= 0 && symbol < ecs_vec_count(&diff->prev->state.symbol_slots)) {
             flecs_script_output_t *out = flecs_script_output(
                 diff, slots[symbol].entity);
-            if (out) {
+            if (out && is_decl) {
+                out->is_decl = true;
+            } else if (out) {
                 out->node = node;
             }
         }
@@ -248,6 +258,19 @@ static bool flecs_script_rebuild(
     if (!out->match || !out->node || out->node->kind != EcsAstEntity) {
         return true;
     }
+
+    /* Rebuild functions, types and their members, also if another statement
+     * adds components to them. The layout of a type in use can't be changed,
+     * and functions can't be defined twice. */
+    const flecs_script_output_t *decl = out;
+    while (decl && !decl->is_decl) {
+        decl = flecs_script_output(
+            diff, ecs_get_parent(diff->prev->pub.world, decl->entity));
+    }
+    if (decl) {
+        return true;
+    }
+
     const ecs_script_entity_t *prev = (const ecs_script_entity_t*)out->node;
     if (prev->base_count != out->match->base_count) {
         return true;

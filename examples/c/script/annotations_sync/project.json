@@ -1,0 +1,9 @@
+{
+    "id": "annotations_sync",
+    "type": "application",
+    "value": {
+        "use": [
+            "flecs"
+        ]
+    }
+}

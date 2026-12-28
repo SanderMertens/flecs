@@ -155,6 +155,8 @@ const char* flecs_script_parse_initializer(
     ecs_expr_initializer_t *node = flecs_expr_initializer(parser);
     *node_out = (ecs_expr_node_t*)node;
     ecs_allocator_t *a = parser->script->allocator;
+    ecs_script_entity_t *member_struct = parser->member_struct;
+    parser->member_struct = NULL;
 
     do {
         ParserBegin;
@@ -176,6 +178,15 @@ const char* flecs_script_parse_initializer(
                 EndOfRule;
             })
 
+        ecs_script_entity_t *member = NULL;
+        if (member_struct) {
+            pos = flecs_script_member_annots(
+                parser, member_struct, pos, &member);
+            if (!pos) {
+                goto error;
+            }
+        }
+
         ecs_expr_initializer_element_t *elem = ecs_vec_append_t(
             a, &node->elements, ecs_expr_initializer_element_t);
         ecs_os_zeromem(elem);
@@ -185,6 +196,14 @@ const char* flecs_script_parse_initializer(
                 elem->member = Token(0);
                 Consume();
             )
+        }
+
+        if (member) {
+            if (!elem->member) {
+                Error("annotation must be applied to a struct member");
+            }
+
+            member->name = elem->member;
         }
 
         int16_t old_elem_depth = parser->elem_depth;

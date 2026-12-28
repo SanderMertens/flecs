@@ -332,6 +332,225 @@ static const char* flecs_script_with(
     ParserEnd;
 }
 
+/* Annotations that take the rest of the line as value. All other annotations
+ * add a component to the annotated entity. */
+bool flecs_script_is_builtin_annot(
+    const char *name,
+    size_t len)
+{
+    static const char *builtin[] = {
+        "name", "brief", "detail", "link", "color", "uuid", "tree"
+    };
+
+    for (size_t i = 0; i < sizeof(builtin) / sizeof(builtin[0]); i ++) {
+        if (strlen(builtin[i]) == len && !strncmp(builtin[i], name, len)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Parse Save, Sync(rate: 10) or (Eats, Apples) after '@', and insert it in the
+ * current scope as tag or component. */
+static const char* flecs_script_annot_id(
+    ecs_parser_t *parser,
+    const char *pos)
+{
+    pos = flecs_script_with_expr(parser, pos);
+    if (pos) {
+        ecs_script_node_t *node = ecs_vec_last_t(
+            &parser->scope->stmts, ecs_script_node_t*)[0];
+        node->kind = node->kind == EcsAstWithTag
+            ? EcsAstTag : EcsAstComponent;
+    }
+
+    return pos;
+}
+
+/* Types and functions are created before the other statements of a script are
+ * evaluated, so they can't use tags that the script creates. Get the scope of a
+ * second statement for the type or function, which is evaluated in order. */
+static ecs_script_scope_t* flecs_script_decl_annot_scope(
+    ecs_parser_t *parser,
+    const ecs_script_node_t *decl,
+    const char *name)
+{
+    ecs_script_node_t *last = ecs_vec_last_t(
+        &parser->scope->stmts, ecs_script_node_t*)[0];
+    if (last == decl) {
+        last = &flecs_script_insert_entity(parser, name)->node;
+    }
+
+    return ((ecs_script_entity_t*)last)->scope;
+}
+
+/* Move a function in front of its builtin annotations, so that they are applied
+ * to the second statement for the function. */
+static void flecs_script_fn_annots(
+    ecs_parser_t *parser,
+    int32_t fn)
+{
+    ecs_script_scope_t *scope = parser->scope;
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    if (!fn || stmts[fn - 1]->kind != EcsAstAnnotation) {
+        return;
+    }
+
+    ecs_script_node_t *node = stmts[fn];
+    flecs_script_decl_annot_scope(
+        parser, node, ((ecs_script_function_node_t*)node)->name);
+
+    stmts = ecs_vec_first(&scope->stmts);
+    for (; fn && stmts[fn - 1]->kind == EcsAstAnnotation; fn --) {
+        stmts[fn] = stmts[fn - 1];
+    }
+    stmts[fn] = node;
+}
+
+static bool flecs_script_is_named_type(
+    const ecs_script_entity_t *entity)
+{
+    const char *kind = entity->kind;
+    return kind && entity->name && !entity->name_expr && (
+        !ecs_os_strcmp(kind, "struct") || !ecs_os_strcmp(kind, "enum") ||
+        !ecs_os_strcmp(kind, "bitmask") || !ecs_os_strcmp(kind, "vector") ||
+        !ecs_os_strcmp(kind, "array") || !ecs_os_strcmp(kind, "map") ||
+        !ecs_os_strcmp(kind, "value"));
+}
+
+/* Parse annotations in front of a struct member. The annotations are stored in
+ * the scope of an entity statement for the member. */
+const char* flecs_script_member_annots(
+    ecs_parser_t *parser,
+    const ecs_script_entity_t *struct_entity,
+    const char *pos,
+    ecs_script_entity_t **member)
+{
+    const char *expr_pos = parser->expr_pos;
+
+    ParserBegin;
+
+    Loop(
+        bool is_annot = false;
+        LookAhead_1('@',
+            Consume();
+            is_annot = true;
+        )
+
+        if (!is_annot) {
+            parser->expr_pos = expr_pos;
+            EndOfRule;
+        }
+
+        if (!*member) {
+            Scope(flecs_script_decl_annot_scope(
+                parser, &struct_entity->node, struct_entity->name),
+                *member = flecs_script_insert_entity(parser, NULL);
+            )
+        }
+
+        Scope((*member)->scope,
+            pos = flecs_script_annot_id(parser, pos);
+        )
+
+        if (!pos) {
+            goto error;
+        }
+    )
+
+    ParserEnd;
+}
+
+/* Parse statement after an annotation, and move the annotation to its scope */
+static const char* flecs_script_annot_stmt(
+    ecs_parser_t *parser,
+    const char *pos)
+{
+    ecs_script_scope_t *scope = parser->scope;
+    const char *annot_pos = pos;
+
+    if (parser->scope_depth >= ECS_PARSER_MAX_RECURSION_DEPTH) {
+        ecs_parser_error(parser->name, parser->code,
+            flecs_parser_errpos(parser, pos),
+            "maximum scope nesting depth exceeded");
+        return NULL;
+    }
+
+    pos = flecs_script_annot_id(parser, pos);
+    if (!pos) {
+        return NULL;
+    }
+
+    int32_t annot = ecs_vec_count(&scope->stmts) - 1, count;
+    ecs_script_node_t *target;
+
+    /* Skip builtin annotations between the annotation and the statement */
+    parser->scope_depth ++;
+    do {
+        count = ecs_vec_count(&scope->stmts);
+        pos = flecs_parser_skip_newlines(parser, pos);
+        pos = flecs_script_stmt(parser, pos);
+        if (!pos) {
+            return NULL;
+        }
+
+        target = ecs_vec_last_t(&scope->stmts, ecs_script_node_t*)[0];
+    } while (ecs_vec_count(&scope->stmts) != count &&
+        target->kind == EcsAstAnnotation);
+    parser->scope_depth --;
+
+    ecs_script_scope_t *dst = NULL;
+    if (ecs_vec_count(&scope->stmts) != count) {
+        if (target->kind == EcsAstEntity) {
+            ecs_script_entity_t *entity = (ecs_script_entity_t*)target;
+
+            /* First statement after the annotations. This is not the target if
+             * a statement was added for the annotations of a declaration. */
+            ecs_script_node_t **next = ecs_vec_get_t(
+                &scope->stmts, ecs_script_node_t*, annot + 1);
+            while (next[0]->kind == EcsAstAnnotation) {
+                next ++;
+            }
+            if (next[0]->kind == EcsAstEntity) {
+                ((ecs_script_entity_t*)next[0])->annot_pos = annot_pos - 1;
+            }
+
+            dst = flecs_script_is_named_type(entity)
+                ? flecs_script_decl_annot_scope(parser, target, entity->name)
+                : entity->scope;
+        } else if (target->kind == EcsAstFunction) {
+            dst = flecs_script_decl_annot_scope(parser, target,
+                ((ecs_script_function_node_t*)target)->name);
+        } else if (target->kind == EcsAstTemplate) {
+            dst = ((ecs_script_template_node_t*)target)->scope;
+        }
+    }
+
+    if (!dst) {
+        ecs_parser_error(parser->name, parser->code,
+            flecs_parser_errpos(parser, annot_pos),
+            "annotation must be applied to an entity, template or function");
+        return NULL;
+    }
+
+    /* Insert before the statements of the {} block. Statements that are part of
+     * the entity header, such as its bases, don't have an end position. */
+    ecs_script_node_t *node = ecs_vec_get_t(
+        &scope->stmts, ecs_script_node_t*, annot)[0];
+    ecs_vec_remove_ordered_t(&scope->stmts, ecs_script_node_t*, annot);
+    ecs_vec_append_t(parser->script->allocator, &dst->stmts,
+        ecs_script_node_t*);
+    ecs_script_node_t **stmts = ecs_vec_first(&dst->stmts);
+    int32_t i = ecs_vec_count(&dst->stmts) - 1;
+    for (; i && stmts[i - 1]->end; i --) {
+        stmts[i] = stmts[i - 1];
+    }
+    stmts[i] = node;
+
+    return pos;
+}
+
 /* Parenthesis expression */
 static const char* flecs_script_paren_expr(
     ecs_parser_t *parser,
@@ -340,6 +559,10 @@ static const char* flecs_script_paren_expr(
     const char *pos)
 {
     ParserBegin;
+
+    if (!ecs_os_strcmp(kind, "struct") && flecs_script_is_named_type(entity)) {
+        parser->member_struct = entity;
+    }
 
     Initializer(')',
         entity->kind_w_expr = true;
@@ -1243,16 +1466,24 @@ insert_tag: {
 // @
 annotation: {
     // @brief
-    Parse_1(EcsTokIdentifier, {
-        // @brief value
-        ecs_token_t value;
-        pos = flecs_tokenizer_line(parser, pos, &value, false);
-        if (!pos) {
-            goto error;
+    LookAhead_1(EcsTokIdentifier,
+        if (flecs_script_is_builtin_annot(Token(1), strlen(Token(1)))) {
+            Consume();
+
+            // @brief value
+            ecs_token_t value;
+            pos = flecs_tokenizer_line(parser, pos, &value, false);
+            if (!pos) {
+                goto error;
+            }
+            flecs_script_insert_annot(parser, Token(1), value.value);
+            EndOfRule;
         }
-        flecs_script_insert_annot(parser, Token(1), value.value);
-        EndOfRule;
-    })
+    )
+
+    // @Save
+    // @Sync(rate: 10)
+    return flecs_script_annot_stmt(parser, pos);
 }
 
 // with
@@ -1988,10 +2219,16 @@ const char* flecs_script_stmt(
         ecs_script_node_t **stmts = ecs_vec_first_t(
             &scope->stmts, ecs_script_node_t*);
         int32_t i, count = ecs_vec_count(&scope->stmts);
+        bool is_fn = first < count && stmts[first]->kind == EcsAstFunction;
         for (i = first; i < count; i ++) {
-            if (!stmts[i]->end) {
+            /* Statements for the annotations of a function can't be edited */
+            if (!stmts[i]->end && !(is_fn && i > first)) {
                 stmts[i]->end = end;
             }
+        }
+
+        if (is_fn) {
+            flecs_script_fn_annots(parser, first);
         }
     }
 

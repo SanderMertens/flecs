@@ -20126,6 +20126,7 @@ typedef struct ecs_script_component_t {
 
 struct ecs_script_entity_t {
     ecs_script_node_t node;
+    const char *annot_pos; /* Start of custom annotations, if any */
     ecs_script_entity_t *parent;
     const char *kind;
     const char *name;

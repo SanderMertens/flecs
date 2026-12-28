@@ -49,6 +49,7 @@ struct ecs_parser_t {
     /* For script parser */
     ecs_script_impl_t *script;
     struct ecs_script_scope_t *scope;
+    struct ecs_script_entity_t *member_struct; /* Struct with members in () */
 
     /* For term parser */
     ecs_term_t *term;

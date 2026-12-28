@@ -341,6 +341,58 @@ By default entity hierarchies are created with the `ChildOf` relationship. Other
 }
 ```
 
+### Annotations
+An annotation is placed before an entity, template or function, and is applied to the entity, to the instances of the template or to the entity of the function. The following annotations are builtin, and use the rest of the line as value: `@name`, `@brief`, `@detail`, `@link`, `@color`, `@uuid` and `@tree`.
+
+```cpp
+@brief A freighter
+@color #aabbcc
+MillenniumFalcon {}
+```
+
+All other annotations add a tag or component to the annotated entity. A component value is specified between parentheses:
+
+```cpp
+Save {}
+struct Sync(rate: f32)
+
+@Save
+@Sync(rate: 10)
+player {}
+
+// Same as
+player {
+  Save
+  Sync: {rate: 10}
+}
+```
+
+Functions are annotated in the same way:
+
+```cpp
+@Save
+@brief Adds two numbers
+fn add(a: i32, b: i32) -> i32 { a + b }
+```
+
+Annotations can also be placed before the members of a struct, in which case they are added to the member entity. Applications can use this to store metadata for members, for example to select which members should be saved:
+
+```cpp
+struct Health(
+  @Save @Sync(rate: 10) value: f32
+  @Save max: f32
+  shown: f32
+)
+```
+
+Tags used by an annotation must be created before the annotated entity. Builtin annotations cannot be used for struct members. Function parameters and `async` blocks cannot be annotated.
+
+The following examples show how applications can use annotations from C:
+
+- [Save and config files](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_save_config): select which members are written to a file
+- [Synchronization](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_sync): select which members a server sends to its clients, and how often
+- [Commands and RPC](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_rpc): select which functions clients can call on a server, and which functions a server can call on its clients
+
 ## Expressions
 Scripts can contain expressions, which allow for computing values from inputs such as component values, template properties and variables. Here are some examples of valid Flecs script expressions:
 
