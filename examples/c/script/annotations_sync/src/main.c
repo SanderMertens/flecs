@@ -130,7 +130,10 @@ void SendMember(ecs_iter_t *it) {
 // Create a system for each member with @Sync
 void create_sync_systems(ecs_world_t *server, ecs_world_t **clients) {
     ecs_query_t *q = ecs_query(server, {
-        .terms = {{ ecs_id(Sync) }, { ecs_id(EcsMember), .inout = EcsInOutNone }}
+        .terms = {
+            { .id = ecs_id(Sync) },
+            { .id = ecs_id(EcsMember), .inout = EcsInOutNone }
+        }
     });
 
     ecs_iter_t it = ecs_query_iter(server, q);
@@ -144,7 +147,7 @@ void create_sync_systems(ecs_world_t *server, ecs_world_t **clients) {
 
             ecs_system(server, {
                 .phase = EcsOnStore,
-                .query.terms = {{ ctx->component, .inout = EcsIn }},
+                .query.terms = {{ .id = ctx->component, .inout = EcsIn }},
                 .query.flags = EcsQueryDetectChanges,
                 .callback = SendMember,
                 .interval = 1.0f / sync[i].rate,
