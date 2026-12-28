@@ -390,8 +390,8 @@ Tags used by an annotation must be created before the annotated entity. Builtin 
 The following examples show how applications can use annotations from C:
 
 - [Save and config files](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_save_config): select which members are written to a file
-- [Synchronization](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_sync): select which members are sent to a client, and how often
-- [Commands and RPC](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_rpc): select which functions can be called from a console or by a client
+- [Synchronization](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_sync): select which members a server sends to its clients, and how often
+- [Commands and RPC](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_rpc): select which functions of a server can be called by the scripts of its clients, and which only by an admin
 
 ## Expressions
 Scripts can contain expressions, which allow for computing values from inputs such as component values, template properties and variables. Here are some examples of valid Flecs script expressions:
