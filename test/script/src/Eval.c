@@ -12190,6 +12190,268 @@ void Eval_unknown_annotation(void) {
     ecs_fini(world);
 }
 
+void Eval_custom_annotation(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "@Save"
+    LINE "foo {}"
+    LINE "@Save bar {}"
+    LINE "baz {}";
+
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t save = ecs_lookup(world, "Save");
+    test_assert(save != 0);
+    test_assert(ecs_has_id(world, ecs_lookup(world, "foo"), save));
+    test_assert(ecs_has_id(world, ecs_lookup(world, "bar"), save));
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "baz"), save));
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_w_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Position);
+    ecs_struct(world, {
+        .entity = ecs_id(Position),
+        .members = {
+            {"x", ecs_id(ecs_f32_t)},
+            {"y", ecs_id(ecs_f32_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "const v = 20"
+    LINE "@Position(x: 10, y: $v) // comment"
+    LINE "foo {}";
+
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    const Position *p = ecs_get(world, ecs_lookup(world, "foo"), Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_mixed(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "Config {}"
+    LINE "Base {}"
+    LINE "@Save"
+    LINE "@brief A description"
+    LINE ""
+    LINE "@Config"
+    LINE "foo : Base { child {} }";
+
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    ecs_entity_t child = ecs_lookup(world, "foo.child");
+    ecs_entity_t save = ecs_lookup(world, "Save");
+    ecs_entity_t config = ecs_lookup(world, "Config");
+    test_assert(foo != 0);
+    test_assert(child != 0);
+    test_assert(ecs_has_id(world, foo, save));
+    test_assert(ecs_has_id(world, foo, config));
+    test_assert(ecs_has_pair(world, foo, EcsIsA, ecs_lookup(world, "Base")));
+    test_str(ecs_doc_get_brief(world, foo), "A description");
+    test_assert(!ecs_has_id(world, child, save));
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_on_template(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "@Save"
+    LINE "template Tree {"
+    LINE "  prop height = 10"
+    LINE "}"
+    LINE "Tree foo()";
+
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t save = ecs_lookup(world, "Save");
+    test_assert(ecs_has_id(world, ecs_lookup(world, "foo"), save));
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "Tree"), save));
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_on_struct_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "Config {}"
+    LINE "struct Sync(rate: f32)"
+    LINE "@Config"
+    LINE "struct Health("
+    LINE "  @Save @Sync(rate: 10) value: f32"
+    LINE "  @Config"
+    LINE "  max: {f32, count: 2},"
+    LINE "  shown: f32"
+    LINE ")"
+    LINE "foo { Health: {10, [20, 30], 40} }";
+
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t save = ecs_lookup(world, "Save");
+    ecs_entity_t config = ecs_lookup(world, "Config");
+    ecs_entity_t sync = ecs_lookup(world, "Sync");
+    ecs_entity_t health = ecs_lookup(world, "Health");
+    test_assert(!ecs_has_id(world, health, save));
+    test_assert(ecs_has_id(world, health, config));
+
+    const EcsStruct *st = ecs_get(world, health, EcsStruct);
+    test_assert(st != NULL);
+    test_int(ecs_vec_count(&st->members), 3);
+    const ecs_member_t *m = ecs_vec_first(&st->members);
+    test_str(m[0].name, "value");
+    test_int(m[0].offset, 0);
+    test_assert(ecs_has_id(world, m[0].member, save));
+    test_assert(!ecs_has_id(world, m[0].member, config));
+    test_assert(ecs_has_id(world, m[0].member, sync));
+    test_int(*(const float*)ecs_get_id(world, m[0].member, sync), 10);
+    test_str(m[1].name, "max");
+    test_int(m[1].offset, 4);
+    test_int(m[1].count, 2);
+    test_assert(!ecs_has_id(world, m[1].member, save));
+    test_assert(ecs_has_id(world, m[1].member, config));
+    test_str(m[2].name, "shown");
+    test_int(m[2].offset, 12);
+    test_assert(!ecs_has_id(world, m[2].member, save));
+    test_assert(!ecs_has_id(world, m[2].member, config));
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_update_script(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t save = ecs_entity(world, { .name = "Save" });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+        .code = "@Save foo {}\nstruct Health(@Save value: f32, max: f32)" });
+    test_assert(s != 0);
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(ecs_has_id(world, foo, save));
+    test_assert(ecs_has_id(world, ecs_lookup(world, "Health.value"), save));
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "Health.max"), save));
+
+    test_int(ecs_script_update(world, s, 0,
+        "foo {}\nstruct Health(value: f32, @Save max: f32)"), 0);
+
+    test_assert(ecs_lookup(world, "foo") == foo);
+    test_assert(!ecs_has_id(world, foo, save));
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "Health.value"), save));
+    test_assert(ecs_has_id(world, ecs_lookup(world, "Health.max"), save));
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_update_struct(void) {
+    /* Annotations should not change how a struct is updated */
+    const char *update[] = {
+        "x: f32, @Save y: f32, z: f32", "x: f32, y: f32, z: f32",
+        "y: f32", "@Save y: f32, x: f32", "y: f32, x: f32",
+        "@Save x: f32, @Save y: f32"
+    };
+
+    int32_t i;
+    for (i = 0; i < 6; i ++) {
+        ecs_world_t *world = ecs_init();
+        ecs_entity_t save = ecs_entity(world, { .name = "Save" });
+
+        ecs_entity_t s = ecs_script(world, { .ir = ir_enabled,
+            .code = "@Save struct P(@Save x: f32, y: f32)\ne { P: {y: 20} }" });
+        test_assert(s != 0);
+
+        char *code = flecs_asprintf(
+            "struct P(%s)\ne { P: {y: 30} }", update[i]);
+        test_int(ecs_script_update(world, s, 0, code), 0);
+        ecs_os_free(code);
+
+        /* Compare with the same struct in a new world */
+        ecs_world_t *ref = ecs_init();
+        ecs_entity(ref, { .name = "Save" });
+        code = flecs_asprintf("struct P(%s)", update[i]);
+        test_int(ecs_script_run(ref, NULL, code, NULL), 0);
+        ecs_os_free(code);
+
+        ecs_entity_t p = ecs_lookup(world, "P");
+        ecs_entity_t ref_p = ecs_lookup(ref, "P");
+        const EcsStruct *st = ecs_get(world, p, EcsStruct);
+        const EcsStruct *ref_st = ecs_get(ref, ref_p, EcsStruct);
+        test_assert(st != NULL);
+        test_int(ecs_get(world, p, EcsComponent)->size,
+            ecs_get(ref, ref_p, EcsComponent)->size);
+        test_int(ecs_vec_count(&st->members), ecs_vec_count(&ref_st->members));
+        test_assert(!ecs_has_id(world, p, save));
+
+        const ecs_member_t *m = ecs_vec_first(&st->members);
+        const ecs_member_t *ref_m = ecs_vec_first(&ref_st->members);
+        ecs_entity_t e = ecs_lookup(world, "e");
+        int32_t j;
+        for (j = 0; j < ecs_vec_count(&st->members); j ++) {
+            test_str(m[j].name, ref_m[j].name);
+            test_int(m[j].offset, ref_m[j].offset);
+            test_bool(ecs_has_id(world, m[j].member, save),
+                ecs_has_id(ref, ref_m[j].member, ecs_lookup(ref, "Save")));
+            if (!ecs_os_strcmp(m[j].name, "y")) {
+                const void *ptr = ecs_get_id(world, e, p);
+                test_assert(ptr != NULL);
+                test_int(*(const float*)ECS_OFFSET(ptr, m[j].offset), 30);
+            }
+        }
+
+        ecs_fini(ref);
+        ecs_fini(world);
+    }
+}
+
+void Eval_custom_annotation_invalid(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_log_set_level(-4);
+
+    const char *exprs[] = {
+        "@Bogus\nfoo {}",
+        "struct A(@Bogus x: f32)",
+        "Save {}\n@Save",
+        "Save {}\n@Save\n@brief Hello",
+        "Save {}\n@Save\nconst x = 10",
+        "Save {}\nfoo { @Save }",
+        "Save {}\nstruct B(@Save)",
+        "Save {}\nstruct C(@Save f32)",
+        "Save {}\nstruct D(x: {f32, @Save count: 2})",
+        "@",
+        "struct E(@"
+    };
+
+    int32_t i;
+    for (i = 0; i < (int32_t)(sizeof(exprs) / sizeof(exprs[0])); i ++) {
+        ecs_script_eval_result_t result = {0};
+        test_assert(ecs_script_run_w_desc(
+            world, NULL, exprs[i], &ir_desc, &result) != 0);
+        test_assert(result.error != NULL);
+        ecs_os_free(result.error);
+    }
+
+    ecs_fini(world);
+}
+
 typedef struct {
     int32_t _dummy_1;
     int32_t x;

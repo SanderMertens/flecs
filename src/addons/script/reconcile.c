@@ -14,6 +14,7 @@ typedef struct flecs_script_output_t {
     ecs_type_t type;
     ecs_entity_t parent;
     bool parent_component;
+    bool is_type;
     bool keep;
 } flecs_script_output_t;
 
@@ -159,11 +160,13 @@ static void flecs_script_static_outputs(
         int32_t symbol;
         if (node->kind == EcsAstEntity) {
             ecs_script_entity_t *n = (ecs_script_entity_t*)node;
-            if (n->is_type || !n->name || n->name_expr) {
+            if (!n->name || n->name_expr) {
                 continue;
             }
             symbol = n->symbol;
-            flecs_script_static_outputs(diff, n->scope);
+            if (!n->is_type) {
+                flecs_script_static_outputs(diff, n->scope);
+            }
         } else if (node->kind == EcsAstExportMut && !diff->reset) {
             symbol = ((ecs_script_var_node_t*)node)->symbol;
         } else {
@@ -172,7 +175,11 @@ static void flecs_script_static_outputs(
         if (symbol >= 0 && symbol < ecs_vec_count(&diff->prev->state.symbol_slots)) {
             flecs_script_output_t *out = flecs_script_output(
                 diff, slots[symbol].entity);
-            if (out) {
+            if (out && node->kind == EcsAstEntity &&
+                ((ecs_script_entity_t*)node)->is_type)
+            {
+                out->is_type = true;
+            } else if (out) {
                 out->node = node;
             }
         }
@@ -248,6 +255,18 @@ static bool flecs_script_rebuild(
     if (!out->match || !out->node || out->node->kind != EcsAstEntity) {
         return true;
     }
+
+    /* Rebuild types and their members, also if another statement adds
+     * components to them, as the layout of a type in use can't be changed. */
+    const flecs_script_output_t *type = out;
+    while (type && !type->is_type) {
+        type = flecs_script_output(
+            diff, ecs_get_parent(diff->prev->pub.world, type->entity));
+    }
+    if (type) {
+        return true;
+    }
+
     const ecs_script_entity_t *prev = (const ecs_script_entity_t*)out->node;
     if (prev->base_count != out->match->base_count) {
         return true;

@@ -463,6 +463,14 @@
                 "const_i32_assign_empty_initializer",
                 "const_i32_assign_empty_collection_initializer",
                 "unknown_annotation",
+                "custom_annotation",
+                "custom_annotation_w_value",
+                "custom_annotation_mixed",
+                "custom_annotation_on_template",
+                "custom_annotation_on_struct_member",
+                "custom_annotation_update_script",
+                "custom_annotation_update_struct",
+                "custom_annotation_invalid",
                 "opaque_struct_component",
                 "opaque_string_component",
                 "add_component_w_invalid_ctor",
@@ -4900,6 +4908,8 @@
                 "remove_tag",
                 "delete_first",
                 "delete_w_annotation",
+                "custom_annotation",
+                "delete_w_custom_annotation",
                 "remove_component_second_block",
                 "delete_middle",
                 "delete_last",
@@ -5713,6 +5723,7 @@
             "setup": true,
             "testcases": [
                 "keep_entity_ids",
+                "reopened_struct_add_member",
                 "unchanged_component_not_set",
                 "remove_component",
                 "remove_tag",
@@ -5778,6 +5789,7 @@
             "setup": true,
             "testcases": [
                 "root",
+                "custom_annotation",
                 "inspect_component"
             ]
         }]

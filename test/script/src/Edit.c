@@ -2190,6 +2190,89 @@ void Edit_delete_w_annotation(void) {
     ecs_fini(world);
 }
 
+void Edit_custom_annotation(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "struct Sync(rate: f32)"
+    LINE "@Save @Sync(rate: 10)"
+    LINE "foo {}"
+    LINE "@Sync(rate: 10)"
+    LINE "struct Health(@Save @Sync(rate: 10) value: f32)";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t save = ecs_lookup(world, "Save");
+    ecs_entity_t sync = ecs_lookup(world, "Sync");
+    ecs_entity_t member = ecs_lookup(world, "Health.value");
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    float rate = 20;
+    test_int(0, ecs_script_edits_set(
+        edits, ecs_lookup(world, "foo"), sync, &rate));
+    test_int(0, ecs_script_edits_set(
+        edits, ecs_lookup(world, "Health"), sync, &rate));
+
+    /* Annotations of struct members cannot be edited */
+    ecs_log_set_level(-4);
+    test_assert(!ecs_script_entity_source(script, member, NULL));
+    test_assert(ecs_script_edits_set(edits, member, sync, &rate) != 0);
+    test_assert(ecs_script_edits_remove(edits, member, save) != 0);
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "Save {}"
+        LINE "struct Sync(rate: f32)"
+        LINE "@Save @Sync(rate: 20)"
+        LINE "foo {}"
+        LINE "@Sync(rate: 20)"
+        LINE "struct Health(@Save @Sync(rate: 10) value: f32)");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
+void Edit_delete_w_custom_annotation(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "@Save a {}"
+    LINE "b {}"
+    LINE "@brief Hello"
+    LINE "@Save"
+    LINE "@Save c {}"
+    LINE "d {}"
+    LINE "@Save struct E(@Save x: f32)"
+    LINE "f {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    test_int(0, ecs_script_edits_delete(edits, ecs_lookup(world, "b")));
+    test_int(0, ecs_script_edits_delete(edits, ecs_lookup(world, "c")));
+    test_int(0, ecs_script_edits_delete(edits, ecs_lookup(world, "E")));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "Save {}"
+        LINE "@Save a {}"
+        LINE "d {}"
+        LINE "f {}");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_remove_component_second_block(void) {
     ecs_world_t *world = ecs_init();
 

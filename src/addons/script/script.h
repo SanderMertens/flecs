@@ -335,6 +335,16 @@ bool flecs_script_is_anonymous_type(
     const ecs_world_t *world,
     ecs_entity_t type);
 
+bool flecs_script_is_builtin_annot(
+    const char *name,
+    size_t len);
+
+const char* flecs_script_member_annots(
+    ecs_parser_t *parser,
+    const ecs_script_entity_t *struct_entity,
+    const char *pos,
+    ecs_script_entity_t **member);
+
 const char* flecs_script_stmt(
     ecs_parser_t *parser,
     const char *pos);

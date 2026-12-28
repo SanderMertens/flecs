@@ -456,6 +456,14 @@ void Eval_const_assign_empty_collection_initializer(void);
 void Eval_const_i32_assign_empty_initializer(void);
 void Eval_const_i32_assign_empty_collection_initializer(void);
 void Eval_unknown_annotation(void);
+void Eval_custom_annotation(void);
+void Eval_custom_annotation_w_value(void);
+void Eval_custom_annotation_mixed(void);
+void Eval_custom_annotation_on_template(void);
+void Eval_custom_annotation_on_struct_member(void);
+void Eval_custom_annotation_update_script(void);
+void Eval_custom_annotation_update_struct(void);
+void Eval_custom_annotation_invalid(void);
 void Eval_opaque_struct_component(void);
 void Eval_opaque_string_component(void);
 void Eval_add_component_w_invalid_ctor(void);
@@ -4755,6 +4763,8 @@ void Edit_remove_missing_component(void);
 void Edit_remove_tag(void);
 void Edit_delete_first(void);
 void Edit_delete_w_annotation(void);
+void Edit_custom_annotation(void);
+void Edit_delete_w_custom_annotation(void);
 void Edit_remove_component_second_block(void);
 void Edit_delete_middle(void);
 void Edit_delete_last(void);
@@ -5530,6 +5540,7 @@ void CollectionOps_contains_and_sort_type_wo_hooks(void);
 // Testsuite 'Reconcile'
 void Reconcile_setup(void);
 void Reconcile_keep_entity_ids(void);
+void Reconcile_reopened_struct_add_member(void);
 void Reconcile_unchanged_component_not_set(void);
 void Reconcile_remove_component(void);
 void Reconcile_remove_tag(void);
@@ -5590,6 +5601,7 @@ void Reconcile_delete_undeclared_prefab(void);
 // Testsuite 'Ast'
 void Ast_setup(void);
 void Ast_root(void);
+void Ast_custom_annotation(void);
 void Ast_inspect_component(void);
 
 bake_test_case Eval_testcases[] = {
@@ -7376,6 +7388,38 @@ bake_test_case Eval_testcases[] = {
     {
         "unknown_annotation",
         Eval_unknown_annotation
+    },
+    {
+        "custom_annotation",
+        Eval_custom_annotation
+    },
+    {
+        "custom_annotation_w_value",
+        Eval_custom_annotation_w_value
+    },
+    {
+        "custom_annotation_mixed",
+        Eval_custom_annotation_mixed
+    },
+    {
+        "custom_annotation_on_template",
+        Eval_custom_annotation_on_template
+    },
+    {
+        "custom_annotation_on_struct_member",
+        Eval_custom_annotation_on_struct_member
+    },
+    {
+        "custom_annotation_update_script",
+        Eval_custom_annotation_update_script
+    },
+    {
+        "custom_annotation_update_struct",
+        Eval_custom_annotation_update_struct
+    },
+    {
+        "custom_annotation_invalid",
+        Eval_custom_annotation_invalid
     },
     {
         "opaque_struct_component",
@@ -24321,6 +24365,14 @@ bake_test_case Edit_testcases[] = {
         Edit_delete_w_annotation
     },
     {
+        "custom_annotation",
+        Edit_custom_annotation
+    },
+    {
+        "delete_w_custom_annotation",
+        Edit_delete_w_custom_annotation
+    },
+    {
         "remove_component_second_block",
         Edit_remove_component_second_block
     },
@@ -27335,6 +27387,10 @@ bake_test_case Reconcile_testcases[] = {
         Reconcile_keep_entity_ids
     },
     {
+        "reopened_struct_add_member",
+        Reconcile_reopened_struct_add_member
+    },
+    {
         "unchanged_component_not_set",
         Reconcile_unchanged_component_not_set
     },
@@ -27566,6 +27622,10 @@ bake_test_case Ast_testcases[] = {
         Ast_root
     },
     {
+        "custom_annotation",
+        Ast_custom_annotation
+    },
+    {
         "inspect_component",
         Ast_inspect_component
     }
@@ -27753,7 +27813,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        951,
+        959,
         Eval_testcases,
         1,
         Eval_params
@@ -28010,7 +28070,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        163,
+        165,
         Edit_testcases,
         1,
         Edit_params
@@ -28092,7 +28152,7 @@ static bake_test_suite suites[] = {
         "Reconcile",
         Reconcile_setup,
         NULL,
-        57,
+        58,
         Reconcile_testcases,
         1,
         Reconcile_params
@@ -28101,7 +28161,7 @@ static bake_test_suite suites[] = {
         "Ast",
         Ast_setup,
         NULL,
-        2,
+        3,
         Ast_testcases,
         1,
         Ast_params

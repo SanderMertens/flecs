@@ -89,3 +89,48 @@ void Ast_inspect_component(void) {
 
     ecs_fini(world);
 }
+void Ast_custom_annotation(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "@Save"
+    LINE "foo {}"
+    LINE "struct Health(@Sync(rate: 10) value: f32)";
+
+    ecs_script_t *script = ecs_script_parse(world, NULL, expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+
+    ecs_script_scope_t *root = ecs_script_ast_root(script);
+    test_int(ecs_vec_count(&root->stmts), 3);
+    ecs_script_entity_t **stmts = ecs_vec_first(&root->stmts);
+
+    test_int(stmts[0]->node.kind, EcsAstEntity);
+    test_str(stmts[0]->name, "foo");
+    test_int(ecs_vec_count(&stmts[0]->scope->stmts), 1);
+    ecs_script_tag_t *save = ecs_vec_first_t(
+        &stmts[0]->scope->stmts, ecs_script_tag_t*)[0];
+    test_int(save->node.kind, EcsAstTag);
+    test_str(save->id.first, "Save");
+
+    test_str(stmts[1]->kind, "struct");
+    test_str(stmts[1]->name, "Health");
+
+    /* Annotations of types and members are added by a second statement */
+    test_assert(stmts[2]->kind == NULL);
+    test_str(stmts[2]->name, "Health");
+    test_int(ecs_vec_count(&stmts[2]->scope->stmts), 1);
+    ecs_script_entity_t *member = ecs_vec_first_t(
+        &stmts[2]->scope->stmts, ecs_script_entity_t*)[0];
+    test_int(member->node.kind, EcsAstEntity);
+    test_str(member->name, "value");
+    test_int(ecs_vec_count(&member->scope->stmts), 1);
+    ecs_script_component_t *sync = ecs_vec_first_t(
+        &member->scope->stmts, ecs_script_component_t*)[0];
+    test_int(sync->node.kind, EcsAstComponent);
+    test_str(sync->id.first, "Sync");
+    test_assert(sync->expr != NULL);
+
+    ecs_script_free(script);
+
+    ecs_fini(world);
+}

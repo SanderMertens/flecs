@@ -2503,7 +2503,7 @@ void Await_entity_enter_error_restores_state(void) {
     ecs_os_zeromem(await_i32_args);
 
     ecs_script_t *script = ecs_script_parse(
-        world, NULL, "@bogus ann\nEntity {}", &ir_desc, NULL);
+        world, NULL, "@tree Bogus\nEntity {}", &ir_desc, NULL);
     test_assert(script != NULL);
 
     ecs_script_impl_t *impl = flecs_script_impl(script);
