@@ -1,0 +1,9 @@
+{
+    "id": "annotations_rpc",
+    "type": "application",
+    "value": {
+        "use": [
+            "flecs"
+        ]
+    }
+}
