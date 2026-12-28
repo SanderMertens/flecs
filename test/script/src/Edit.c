@@ -2273,6 +2273,47 @@ void Edit_delete_w_custom_annotation(void) {
     ecs_fini(world);
 }
 
+void Edit_function_w_annotation(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "@brief Hello"
+    LINE "@Save"
+    LINE "fn f(x: i32) -> i32 { x }"
+    LINE "a {}"
+    LINE "@Save fn g(x: i32) -> i32 { x }"
+    LINE "b {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    /* Functions cannot be edited, with or without annotations */
+    ecs_entity_t f = ecs_lookup(world, "f");
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    ecs_log_set_level(-4);
+    test_assert(!ecs_script_entity_source(script, f, NULL));
+    test_assert(ecs_script_edits_delete(edits, f) != 0);
+
+    test_int(0, ecs_script_edits_delete(edits, ecs_lookup(world, "a")));
+    test_int(0, ecs_script_edits_delete(edits, ecs_lookup(world, "b")));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "Save {}"
+        LINE "@brief Hello"
+        LINE "@Save"
+        LINE "fn f(x: i32) -> i32 { x }"
+        LINE "@Save fn g(x: i32) -> i32 { x }"
+        LINE "");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_remove_component_second_block(void) {
     ecs_world_t *world = ecs_init();
 

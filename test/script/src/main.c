@@ -463,6 +463,8 @@ void Eval_custom_annotation_on_template(void);
 void Eval_custom_annotation_on_struct_member(void);
 void Eval_custom_annotation_update_script(void);
 void Eval_custom_annotation_update_struct(void);
+void Eval_custom_annotation_on_function(void);
+void Eval_custom_annotation_update_function(void);
 void Eval_custom_annotation_invalid(void);
 void Eval_opaque_struct_component(void);
 void Eval_opaque_string_component(void);
@@ -4765,6 +4767,7 @@ void Edit_delete_first(void);
 void Edit_delete_w_annotation(void);
 void Edit_custom_annotation(void);
 void Edit_delete_w_custom_annotation(void);
+void Edit_function_w_annotation(void);
 void Edit_remove_component_second_block(void);
 void Edit_delete_middle(void);
 void Edit_delete_last(void);
@@ -7416,6 +7419,14 @@ bake_test_case Eval_testcases[] = {
     {
         "custom_annotation_update_struct",
         Eval_custom_annotation_update_struct
+    },
+    {
+        "custom_annotation_on_function",
+        Eval_custom_annotation_on_function
+    },
+    {
+        "custom_annotation_update_function",
+        Eval_custom_annotation_update_function
     },
     {
         "custom_annotation_invalid",
@@ -24373,6 +24384,10 @@ bake_test_case Edit_testcases[] = {
         Edit_delete_w_custom_annotation
     },
     {
+        "function_w_annotation",
+        Edit_function_w_annotation
+    },
+    {
         "remove_component_second_block",
         Edit_remove_component_second_block
     },
@@ -27813,7 +27828,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        959,
+        961,
         Eval_testcases,
         1,
         Eval_params
@@ -28070,7 +28085,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        165,
+        166,
         Edit_testcases,
         1,
         Edit_params

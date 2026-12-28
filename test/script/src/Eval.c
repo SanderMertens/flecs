@@ -12421,6 +12421,100 @@ void Eval_custom_annotation_update_struct(void) {
     }
 }
 
+void Eval_custom_annotation_on_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    const char *expr =
+    HEAD "Save {}"
+    LINE "struct Sync(rate: f32)"
+    LINE "@brief First"
+    LINE "@Save @Sync(rate: 10)"
+    LINE "fn a(x: i32) -> i32 { x + 1 }"
+    LINE "@Save"
+    LINE "@name Second"
+    LINE "@brief Hello"
+    LINE "fn b(x: i32) -> i32 { a(x) + 1 }"
+    LINE "@brief Third"
+    LINE "fn c(x: i32) -> i32 { b(x) + 1 }"
+    LINE "parent {"
+    LINE "  @Save fn d(x: i32) -> i32 { x + 10 }"
+    LINE "}"
+    LINE "struct Value(x: i32)"
+    LINE "e { Value: {c(10) + parent.d(10)} }";
+
+    test_int(ecs_script_run_w_desc(world, NULL, expr, &ir_desc, NULL), 0);
+
+    ecs_entity_t save = ecs_lookup(world, "Save");
+    ecs_entity_t sync = ecs_lookup(world, "Sync");
+    ecs_entity_t a = ecs_lookup(world, "a");
+    ecs_entity_t b = ecs_lookup(world, "b");
+    ecs_entity_t c = ecs_lookup(world, "c");
+    ecs_entity_t d = ecs_lookup(world, "parent.d");
+    test_assert(ecs_has(world, a, EcsScriptFunction));
+    test_assert(ecs_has(world, b, EcsScriptFunction));
+    test_assert(ecs_has(world, c, EcsScriptFunction));
+    test_assert(ecs_has(world, d, EcsScriptFunction));
+
+    test_assert(ecs_has_id(world, a, save));
+    test_int(*(const float*)ecs_get_id(world, a, sync), 10);
+    test_str(ecs_doc_get_brief(world, a), "First");
+    test_assert(ecs_has_id(world, b, save));
+    test_str(ecs_doc_get_name(world, b), "Second");
+    test_str(ecs_doc_get_brief(world, b), "Hello");
+    test_assert(!ecs_has_id(world, c, save));
+    test_str(ecs_doc_get_brief(world, c), "Third");
+    test_assert(ecs_has_id(world, d, save));
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "parent"), save));
+
+    const int32_t *v = ecs_get_id(
+        world, ecs_lookup(world, "e"), ecs_lookup(world, "Value"));
+    test_assert(v != NULL);
+    test_int(*v, 33);
+
+    ecs_fini(world);
+}
+
+void Eval_custom_annotation_update_function(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t save = ecs_entity(world, { .name = "Save" });
+
+    ecs_entity_t s = ecs_script(world, { .ir = ir_enabled, .code =
+        "struct Value(x: i32)\n"
+        "@Save fn f(x: i32) -> i32 { x + 1 }\n"
+        "@brief Hello\nfn g(x: i32) -> i32 { x + 1 }\n"
+        "e { Value: {f(10) + g(10)} }" });
+    test_assert(s != 0);
+    test_assert(ecs_has_id(world, ecs_lookup(world, "f"), save));
+    test_str(ecs_doc_get_brief(world, ecs_lookup(world, "g")), "Hello");
+
+    /* Change body and parameters */
+    test_int(ecs_script_update(world, s, 0,
+        "struct Value(x: i32)\n"
+        "@Save fn f(x: i32, y: i32) -> i32 { x + y }\n"
+        "@Save fn g(x: i32) -> i32 { x + 2 }\n"
+        "e { Value: {f(10, 20) + g(10)} }"), 0);
+    test_assert(ecs_has_id(world, ecs_lookup(world, "f"), save));
+    test_assert(ecs_has_id(world, ecs_lookup(world, "g"), save));
+    test_assert(ecs_doc_get_brief(world, ecs_lookup(world, "g")) == NULL);
+    const int32_t *v = ecs_get_id(
+        world, ecs_lookup(world, "e"), ecs_lookup(world, "Value"));
+    test_assert(v != NULL);
+    test_int(*v, 42);
+
+    /* Remove annotations */
+    test_int(ecs_script_update(world, s, 0,
+        "struct Value(x: i32)\n"
+        "fn f(x: i32) -> i32 { x }\n"
+        "e { Value: {f(10)} }"), 0);
+    test_assert(!ecs_has_id(world, ecs_lookup(world, "f"), save));
+    test_assert(ecs_lookup(world, "g") == 0);
+    v = ecs_get_id(world, ecs_lookup(world, "e"), ecs_lookup(world, "Value"));
+    test_int(*v, 10);
+
+    ecs_fini(world);
+}
+
 void Eval_custom_annotation_invalid(void) {
     ecs_world_t *world = ecs_init();
 

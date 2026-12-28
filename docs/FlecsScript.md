@@ -342,7 +342,7 @@ By default entity hierarchies are created with the `ChildOf` relationship. Other
 ```
 
 ### Annotations
-An annotation is placed before an entity or template, and is applied to the entity or to the instances of the template. The following annotations are builtin, and use the rest of the line as value: `@name`, `@brief`, `@detail`, `@link`, `@color`, `@uuid` and `@tree`.
+An annotation is placed before an entity, template or function, and is applied to the entity, to the instances of the template or to the entity of the function. The following annotations are builtin, and use the rest of the line as value: `@name`, `@brief`, `@detail`, `@link`, `@color`, `@uuid` and `@tree`.
 
 ```cpp
 @brief A freighter
@@ -367,6 +367,14 @@ player {
 }
 ```
 
+Functions are annotated in the same way:
+
+```cpp
+@Save
+@brief Adds two numbers
+fn add(a: i32, b: i32) -> i32 { a + b }
+```
+
 Annotations can also be placed before the members of a struct, in which case they are added to the member entity. Applications can use this to store metadata for members, for example to select which members should be saved:
 
 ```cpp
@@ -377,7 +385,7 @@ struct Health(
 )
 ```
 
-Tags used by an annotation must be created before the annotated entity. Builtin annotations cannot be used for struct members.
+Tags used by an annotation must be created before the annotated entity. Builtin annotations cannot be used for struct members. Function parameters and `async` blocks cannot be annotated.
 
 ## Expressions
 Scripts can contain expressions, which allow for computing values from inputs such as component values, template properties and variables. Here are some examples of valid Flecs script expressions:

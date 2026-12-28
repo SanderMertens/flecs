@@ -68264,7 +68264,7 @@ static int flecs_script_edit_index_entity(
     const ecs_vec_t *slots = &impl->state.symbol_slots;
     ecs_entity_t e = node->eval;
 
-    /* Annotated struct members don't have a statement that can be edited */
+    /* Statements that the parser adds for annotations can't be edited */
     if (!node->node.end) {
         return 0;
     }
@@ -71838,20 +71838,44 @@ static const char* flecs_script_annot_id(
     return pos;
 }
 
-/* Types are created before the other statements of a script are evaluated, so
- * their own scope can't use tags that the script creates. Get the scope of a
- * second statement for the type, which is evaluated in order. */
-static ecs_script_scope_t* flecs_script_type_annot_scope(
+/* Types and functions are created before the other statements of a script are
+ * evaluated, so they can't use tags that the script creates. Get the scope of a
+ * second statement for the type or function, which is evaluated in order. */
+static ecs_script_scope_t* flecs_script_decl_annot_scope(
     ecs_parser_t *parser,
-    const ecs_script_entity_t *type)
+    const ecs_script_node_t *decl,
+    const char *name)
 {
-    ecs_script_entity_t *last = ecs_vec_last_t(
-        &parser->scope->stmts, ecs_script_entity_t*)[0];
-    if (last == type) {
-        last = flecs_script_insert_entity(parser, type->name);
+    ecs_script_node_t *last = ecs_vec_last_t(
+        &parser->scope->stmts, ecs_script_node_t*)[0];
+    if (last == decl) {
+        last = &flecs_script_insert_entity(parser, name)->node;
     }
 
-    return last->scope;
+    return ((ecs_script_entity_t*)last)->scope;
+}
+
+/* Move a function in front of its builtin annotations, so that they are applied
+ * to the second statement for the function. */
+static void flecs_script_fn_annots(
+    ecs_parser_t *parser,
+    int32_t fn)
+{
+    ecs_script_scope_t *scope = parser->scope;
+    ecs_script_node_t **stmts = ecs_vec_first(&scope->stmts);
+    if (!fn || stmts[fn - 1]->kind != EcsAstAnnotation) {
+        return;
+    }
+
+    ecs_script_node_t *node = stmts[fn];
+    flecs_script_decl_annot_scope(
+        parser, node, ((ecs_script_function_node_t*)node)->name);
+
+    stmts = ecs_vec_first(&scope->stmts);
+    for (; fn && stmts[fn - 1]->kind == EcsAstAnnotation; fn --) {
+        stmts[fn] = stmts[fn - 1];
+    }
+    stmts[fn] = node;
 }
 
 static bool flecs_script_is_named_type(
@@ -71890,7 +71914,8 @@ const char* flecs_script_member_annots(
         }
 
         if (!*member) {
-            Scope(flecs_script_type_annot_scope(parser, struct_entity),
+            Scope(flecs_script_decl_annot_scope(
+                parser, &struct_entity->node, struct_entity->name),
                 *member = flecs_script_insert_entity(parser, NULL);
             )
         }
@@ -71951,17 +71976,22 @@ static const char* flecs_script_annot_stmt(
             ecs_script_entity_t *entity = (ecs_script_entity_t*)target;
 
             /* First statement after the annotations. This is not the target if
-             * a statement was added for the annotations of a type. */
+             * a statement was added for the annotations of a declaration. */
             ecs_script_node_t **next = ecs_vec_get_t(
                 &scope->stmts, ecs_script_node_t*, annot + 1);
             while (next[0]->kind == EcsAstAnnotation) {
                 next ++;
             }
-            ((ecs_script_entity_t*)next[0])->annot_pos = annot_pos - 1;
+            if (next[0]->kind == EcsAstEntity) {
+                ((ecs_script_entity_t*)next[0])->annot_pos = annot_pos - 1;
+            }
 
             dst = flecs_script_is_named_type(entity)
-                ? flecs_script_type_annot_scope(parser, entity)
+                ? flecs_script_decl_annot_scope(parser, target, entity->name)
                 : entity->scope;
+        } else if (target->kind == EcsAstFunction) {
+            dst = flecs_script_decl_annot_scope(parser, target,
+                ((ecs_script_function_node_t*)target)->name);
         } else if (target->kind == EcsAstTemplate) {
             dst = ((ecs_script_template_node_t*)target)->scope;
         }
@@ -71970,7 +72000,7 @@ static const char* flecs_script_annot_stmt(
     if (!dst) {
         ecs_parser_error(parser->name, parser->code,
             flecs_parser_errpos(parser, annot_pos),
-            "annotation must be applied to an entity or template");
+            "annotation must be applied to an entity, template or function");
         return NULL;
     }
 
@@ -73658,10 +73688,16 @@ const char* flecs_script_stmt(
         ecs_script_node_t **stmts = ecs_vec_first_t(
             &scope->stmts, ecs_script_node_t*);
         int32_t i, count = ecs_vec_count(&scope->stmts);
+        bool is_fn = first < count && stmts[first]->kind == EcsAstFunction;
         for (i = first; i < count; i ++) {
-            if (!stmts[i]->end) {
+            /* Statements for the annotations of a function can't be edited */
+            if (!stmts[i]->end && !(is_fn && i > first)) {
                 stmts[i]->end = end;
             }
+        }
+
+        if (is_fn) {
+            flecs_script_fn_annots(parser, first);
         }
     }
 
@@ -73915,7 +73951,7 @@ typedef struct flecs_script_output_t {
     ecs_type_t type;
     ecs_entity_t parent;
     bool parent_component;
-    bool is_type;
+    bool is_decl;
     bool keep;
 } flecs_script_output_t;
 
@@ -74059,15 +74095,20 @@ static void flecs_script_static_outputs(
     for (int32_t i = 0; i < ecs_vec_count(&scope->stmts); i ++) {
         ecs_script_node_t *node = nodes[i];
         int32_t symbol;
+        bool is_decl = false;
         if (node->kind == EcsAstEntity) {
             ecs_script_entity_t *n = (ecs_script_entity_t*)node;
             if (!n->name || n->name_expr) {
                 continue;
             }
             symbol = n->symbol;
-            if (!n->is_type) {
+            is_decl = n->is_type;
+            if (!is_decl) {
                 flecs_script_static_outputs(diff, n->scope);
             }
+        } else if (node->kind == EcsAstFunction) {
+            symbol = ((ecs_script_function_node_t*)node)->symbol;
+            is_decl = true;
         } else if (node->kind == EcsAstExportMut && !diff->reset) {
             symbol = ((ecs_script_var_node_t*)node)->symbol;
         } else {
@@ -74076,10 +74117,8 @@ static void flecs_script_static_outputs(
         if (symbol >= 0 && symbol < ecs_vec_count(&diff->prev->state.symbol_slots)) {
             flecs_script_output_t *out = flecs_script_output(
                 diff, slots[symbol].entity);
-            if (out && node->kind == EcsAstEntity &&
-                ((ecs_script_entity_t*)node)->is_type)
-            {
-                out->is_type = true;
+            if (out && is_decl) {
+                out->is_decl = true;
             } else if (out) {
                 out->node = node;
             }
@@ -74157,14 +74196,15 @@ static bool flecs_script_rebuild(
         return true;
     }
 
-    /* Rebuild types and their members, also if another statement adds
-     * components to them, as the layout of a type in use can't be changed. */
-    const flecs_script_output_t *type = out;
-    while (type && !type->is_type) {
-        type = flecs_script_output(
-            diff, ecs_get_parent(diff->prev->pub.world, type->entity));
+    /* Rebuild functions, types and their members, also if another statement
+     * adds components to them. The layout of a type in use can't be changed,
+     * and functions can't be defined twice. */
+    const flecs_script_output_t *decl = out;
+    while (decl && !decl->is_decl) {
+        decl = flecs_script_output(
+            diff, ecs_get_parent(diff->prev->pub.world, decl->entity));
     }
-    if (type) {
+    if (decl) {
         return true;
     }
 
@@ -105967,7 +106007,7 @@ static int flecs_script_type_annot(
         kind != EcsAstAnnotation)
     {
         flecs_script_eval_error(v, node,
-            "annotation must be applied to an entity or template");
+            "annotation must be applied to an entity, template or function");
         return -1;
     }
     if (!v->base.prev || v->base.prev->kind != EcsAstAnnotation) {

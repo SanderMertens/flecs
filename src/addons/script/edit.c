@@ -149,7 +149,7 @@ static int flecs_script_edit_index_entity(
     const ecs_vec_t *slots = &impl->state.symbol_slots;
     ecs_entity_t e = node->eval;
 
-    /* Annotated struct members don't have a statement that can be edited */
+    /* Statements that the parser adds for annotations can't be edited */
     if (!node->node.end) {
         return 0;
     }
