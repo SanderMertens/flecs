@@ -391,7 +391,7 @@ The following examples show how applications can use annotations from C:
 
 - [Save and config files](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_save_config): select which members are written to a file
 - [Synchronization](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_sync): select which members a server sends to its clients, and how often
-- [Commands and RPC](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_rpc): select which functions of a server can be called by the scripts of its clients, and which only by an admin
+- [Commands and RPC](https://github.com/SanderMertens/flecs/tree/master/examples/c/script/annotations_rpc): select which functions clients can call on a server, and which functions a server can call on its clients
 
 ## Expressions
 Scripts can contain expressions, which allow for computing values from inputs such as component values, template properties and variables. Here are some examples of valid Flecs script expressions:
