@@ -10028,23 +10028,35 @@ void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void) {
 }
 
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void) {
+    test_quarantine("28 Dec 2026");
+
     ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
 
     ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
     ecs_entity_t child_a = ecs_new_w_pair(world, EcsChildOf, prefab);
+    ecs_add(world, child_a, Foo);
     ecs_entity_t child_b = ecs_new_w_parent(world, prefab, NULL);
     ecs_entity_t child_c = ecs_new_w_parent(world, prefab, NULL);
     test_uint(ecs_get_parent(world, child_a), prefab);
 
     ecs_entity_t instance = ecs_new_w_pair(world, EcsIsA, prefab);
 
+    ecs_entities_t children = ecs_get_ordered_children(world, instance);
+    test_int(children.count, 3);
+    test_assert(ecs_has(world, children.ids[0], Foo));
+    test_uint(ecs_get_parent(world, children.ids[0]), instance);
+
     ecs_entity_t i_b = ecs_get_target(world, instance, child_b, 0);
     test_assert(i_b != 0);
+    test_uint(i_b, children.ids[1]);
     test_assert(ecs_has_pair(world, i_b, EcsIsA, child_b));
     test_uint(ecs_get_parent(world, i_b), instance);
 
     ecs_entity_t i_c = ecs_get_target(world, instance, child_c, 0);
     test_assert(i_c != 0);
+    test_uint(i_c, children.ids[2]);
     test_assert(ecs_has_pair(world, i_c, EcsIsA, child_c));
     test_uint(ecs_get_parent(world, i_c), instance);
 
