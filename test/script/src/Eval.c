@@ -29183,3 +29183,42 @@ void Eval_entity_with_kind_deleted_by_observer(void) {
 
     ecs_fini(world);
 }
+
+void Eval_component_w_null_string(void) {
+    typedef struct {
+        char *a;
+        char *b;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .members = {
+            {"a", ecs_id(ecs_string_t)},
+            {"b", ecs_id(ecs_string_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "e1 { T: {null, \"b\"} }"
+    LINE "e2 {"
+    LINE "  const null = \"a\""
+    LINE "  T: {null, \"b\"}"
+    LINE "}";
+
+    test_assert(ecs_script_run_w_desc(
+        world, NULL, expr, &ir_desc, NULL) == 0);
+
+    const T *ptr = ecs_get_id(world, ecs_lookup(world, "e1"), t);
+    test_assert(ptr != NULL);
+    test_assert(ptr->a == NULL);
+    test_str(ptr->b, "b");
+
+    ptr = ecs_get_id(world, ecs_lookup(world, "e2"), t);
+    test_assert(ptr != NULL);
+    test_str(ptr->a, "a");
+    test_str(ptr->b, "b");
+
+    ecs_fini(world);
+}

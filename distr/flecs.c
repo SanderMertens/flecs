@@ -116868,6 +116868,43 @@ static int flecs_expr_parent_member_visit_type(
     return 0;
 }
 
+static FLECS_NOINLINE int flecs_expr_null_visit_type(
+    ecs_script_t *script,
+    ecs_expr_identifier_t *node,
+    ecs_entity_t type,
+    const ecs_expr_eval_desc_t *desc)
+{
+    if (!type || ecs_os_strcmp(node->value, "null") ||
+        flecs_expr_is_skipped_var(script, desc, node->value))
+    {
+        return 1;
+    }
+
+    const ecs_script_eval_visitor_t *v = desc->script_visitor;
+    if (v && flecs_script_template_base_declares(
+        script->world, v->template, node->value))
+    {
+        return 1;
+    }
+
+    const EcsOpaque *o = ecs_get(script->world, type, EcsOpaque);
+    const EcsPrimitive *p = ecs_get(
+        script->world, o ? o->as_type : type, EcsPrimitive);
+    if (!p || p->kind != EcsString || (o && !o->assign_null)) {
+        return 1;
+    }
+
+    ecs_expr_value_node_t *result = flecs_expr_value_from(
+        script, (ecs_expr_node_t*)node, type);
+    if (o) {
+        o->assign_null(result->ptr);
+    }
+
+    node->node.type = type;
+    node->expr = (ecs_expr_node_t*)result;
+    return 0;
+}
+
 static int flecs_expr_identifier_visit_type(
     ecs_script_t *script,
     ecs_expr_identifier_t *node,
@@ -116999,6 +117036,11 @@ static int flecs_expr_identifier_visit_type(
 
         node->expr = (ecs_expr_node_t*)result;
         return 0;
+    }
+
+    int null_result = flecs_expr_null_visit_type(script, node, type, desc);
+    if (null_result != 1) {
+        return null_result;
     }
 
     int var_member_result = flecs_expr_identifier_variable_member_visit_type(

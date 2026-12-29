@@ -473,6 +473,26 @@ void Deserialize_string(void) {
     ecs_fini(world);
 }
 
+void Deserialize_string_null(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_string_t value = ecs_os_strdup("Hello World");
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world,
+        "null", &ecs_value_ptr(ecs_string_t, &value), &desc);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_assert(value == NULL);
+
+    int32_t i = 0;
+    ecs_log_set_level(-4);
+    test_assert(ecs_expr_run(world,
+        "null", &ecs_value_ptr(ecs_i32_t, &i), &desc) == NULL);
+
+    ecs_fini(world);
+}
+
 void Deserialize_entity(void) {
     ecs_world_t *world = ecs_init();
 
@@ -928,6 +948,45 @@ void Deserialize_struct_string(void) {
     test_str(value.value, "Hello World");
 
     ecs_os_free(value.value);
+
+    ecs_fini(world);
+}
+
+void Deserialize_struct_string_null_roundtrip(void) {
+    typedef struct {
+        char *a;
+        char *b;
+        char *c;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"a", ecs_id(ecs_string_t)},
+            {"b", ecs_id(ecs_string_t)},
+            {"c", ecs_primitive(world, { .kind = EcsString })}
+        }
+    });
+
+    T in = { .b = "Hello World" };
+    char *expr = ecs_ptr_to_expr(world, t, &in);
+    test_str(expr, "{a: null, b: \"Hello World\", c: null}");
+
+    T value = { .a = ecs_os_strdup("a") };
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world, expr,
+        &(ecs_value_t){t, &value}, &desc);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_assert(value.a == NULL);
+    test_str(value.b, "Hello World");
+    test_assert(value.c == NULL);
+
+    ecs_os_free(value.b);
+    ecs_os_free(expr);
 
     ecs_fini(world);
 }
@@ -2511,6 +2570,32 @@ void Deserialize_vector_string_2(void) {
     ecs_fini(world);
 }
 
+void Deserialize_vector_string_null(void) {
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_vector(world, {
+        .type = ecs_id(ecs_string_t)
+    });
+
+    ecs_vec_t v = {0};
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world,
+        "[null, \"Hello\", null]", &(ecs_value_t){t, &v}, &desc);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_int(ecs_vec_count(&v), 3);
+    ecs_string_t *array = ecs_vec_first(&v);
+    test_assert(array[0] == NULL);
+    test_str(array[1], "Hello");
+    test_assert(array[2] == NULL);
+
+    ecs_os_free(array[1]);
+    ecs_vec_fini_t(NULL, &v, ecs_string_t);
+
+    ecs_fini(world);
+}
+
 void Deserialize_vector_string_0(void) {
     ecs_world_t *world = ecs_init();
 
@@ -3085,6 +3170,10 @@ static void Opaque_string_set(void *ptr, const char *value) {
     ((Opaque_string*)ptr)->value = ecs_os_strdup(value);
 }
 
+static void Opaque_string_set_null(void *ptr) {
+    ((Opaque_string*)ptr)->value = NULL;
+}
+
 typedef struct Opaque_entity {
     ecs_world_t *world;
     ecs_entity_t value;
@@ -3151,6 +3240,47 @@ void Deserialize_opaque_string(void) {
 
     test_str(v.value, "foobar");
     ecs_os_free(v.value);
+
+    ecs_fini(world);
+}
+
+void Deserialize_struct_opaque_string_null(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Opaque_string);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Opaque_string),
+        .type.as_type = ecs_id(ecs_string_t),
+        .type.assign_string = Opaque_string_set,
+        .type.assign_null = Opaque_string_set_null
+    });
+
+    typedef struct {
+        Opaque_string a;
+        Opaque_string b;
+    } T;
+
+    ecs_entity_t t = ecs_struct(world, {
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"a", ecs_id(Opaque_string)},
+            {"b", ecs_id(Opaque_string)}
+        }
+    });
+
+    char *old = ecs_os_strdup("a");
+    T v = { .a.value = old };
+    ecs_expr_eval_desc_t desc = { .disable_folding = disable_folding };
+    const char *ptr = ecs_expr_run(world,
+        "{a: null, b: \"b\"}", &(ecs_value_t){t, &v}, &desc);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_assert(v.a.value == NULL);
+    test_str(v.b.value, "b");
+    ecs_os_free(v.b.value);
+    ecs_os_free(old);
 
     ecs_fini(world);
 }

@@ -961,6 +961,7 @@ void Eval_child_of_entity_deleted_by_observer(void);
 void Eval_singleton_component_on_other_entity(void);
 void Eval_kind_removed_by_observer(void);
 void Eval_entity_with_kind_deleted_by_observer(void);
+void Eval_component_w_null_string(void);
 
 // Testsuite 'Collection'
 void Collection_setup(void);
@@ -3241,6 +3242,7 @@ void Deserialize_invalid_uptr(void);
 void Deserialize_invalid_float(void);
 void Deserialize_invalid_double(void);
 void Deserialize_string(void);
+void Deserialize_string_null(void);
 void Deserialize_entity(void);
 void Deserialize_id(void);
 void Deserialize_enum(void);
@@ -3251,6 +3253,7 @@ void Deserialize_struct_i32(void);
 void Deserialize_struct_i32_neg(void);
 void Deserialize_struct_i32_i32(void);
 void Deserialize_struct_string(void);
+void Deserialize_struct_string_null_roundtrip(void);
 void Deserialize_struct_string_from_name(void);
 void Deserialize_struct_string_from_path(void);
 void Deserialize_struct_string_from_var(void);
@@ -3294,6 +3297,7 @@ void Deserialize_vector_i32_0_into_2(void);
 void Deserialize_vector_i32_1_into_2(void);
 void Deserialize_vector_string_0(void);
 void Deserialize_vector_string_2(void);
+void Deserialize_vector_string_null(void);
 void Deserialize_vector_string_0_into_2(void);
 void Deserialize_vector_string_1_into_2(void);
 void Deserialize_vector_struct_0(void);
@@ -3316,6 +3320,7 @@ void Deserialize_opaque_struct_w_member(void);
 void Deserialize_opaque_struct_w_member_reverse(void);
 void Deserialize_struct_w_opaque_member(void);
 void Deserialize_opaque_string(void);
+void Deserialize_struct_opaque_string_null(void);
 void Deserialize_opaque_entity(void);
 void Deserialize_struct_w_opaque_entity_member(void);
 void Deserialize_opaque_vector_i32_0(void);
@@ -4829,6 +4834,7 @@ void Edit_set_append_no_scope_tabs(void);
 void Edit_set_append_to_one_line_scope_two_components(void);
 void Edit_set_null_entity_member(void);
 void Edit_set_null_entity_positional(void);
+void Edit_set_null_string_member(void);
 void Edit_source_entity_id_is_literal(void);
 void Edit_source_entity_id_expr_not_literal(void);
 void Edit_set_member_of_vector_element(void);
@@ -9396,6 +9402,10 @@ bake_test_case Eval_testcases[] = {
     {
         "entity_with_kind_deleted_by_observer",
         Eval_entity_with_kind_deleted_by_observer
+    },
+    {
+        "component_w_null_string",
+        Eval_component_w_null_string
     }
 };
 
@@ -18391,6 +18401,10 @@ bake_test_case Deserialize_testcases[] = {
         Deserialize_string
     },
     {
+        "string_null",
+        Deserialize_string_null
+    },
+    {
         "entity",
         Deserialize_entity
     },
@@ -18429,6 +18443,10 @@ bake_test_case Deserialize_testcases[] = {
     {
         "struct_string",
         Deserialize_struct_string
+    },
+    {
+        "struct_string_null_roundtrip",
+        Deserialize_struct_string_null_roundtrip
     },
     {
         "struct_string_from_name",
@@ -18603,6 +18621,10 @@ bake_test_case Deserialize_testcases[] = {
         Deserialize_vector_string_2
     },
     {
+        "vector_string_null",
+        Deserialize_vector_string_null
+    },
+    {
         "vector_string_0_into_2",
         Deserialize_vector_string_0_into_2
     },
@@ -18689,6 +18711,10 @@ bake_test_case Deserialize_testcases[] = {
     {
         "opaque_string",
         Deserialize_opaque_string
+    },
+    {
+        "struct_opaque_string_null",
+        Deserialize_struct_opaque_string_null
     },
     {
         "opaque_entity",
@@ -24617,6 +24643,10 @@ bake_test_case Edit_testcases[] = {
         Edit_set_null_entity_positional
     },
     {
+        "set_null_string_member",
+        Edit_set_null_string_member
+    },
+    {
         "source_entity_id_is_literal",
         Edit_source_entity_id_is_literal
     },
@@ -27753,7 +27783,7 @@ static bake_test_suite suites[] = {
         "Eval",
         Eval_setup,
         NULL,
-        951,
+        952,
         Eval_testcases,
         1,
         Eval_params
@@ -27884,7 +27914,7 @@ static bake_test_suite suites[] = {
         "Deserialize",
         Deserialize_setup,
         NULL,
-        159,
+        163,
         Deserialize_testcases,
         1,
         Deserialize_params
@@ -28010,7 +28040,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        163,
+        164,
         Edit_testcases,
         1,
         Edit_params

@@ -5091,6 +5091,58 @@ void Edit_set_null_entity_positional(void) {
     ecs_fini(world);
 }
 
+void Edit_set_null_string_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_string_t a;
+        ecs_string_t b;
+    } Strings;
+
+    ecs_entity_t ecs_id(Strings) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Strings" }),
+        .members = {
+            {"a", ecs_id(ecs_string_t)},
+            {"b", ecs_id(ecs_string_t)}
+        }
+    });
+
+    const char *expr =
+    HEAD "foo {}";
+
+    ecs_script_t *script = ecs_script_parse(world, "test", expr, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    ecs_entity_t foo = ecs_lookup(world, "foo");
+    test_assert(foo != 0);
+
+    ecs_script_edits_t *edits = ecs_script_edits_new(script);
+    Strings v = { .b = "b" };
+    test_int(0, ecs_script_edits_set(edits, foo, ecs_id(Strings), &v));
+
+    char *result = ecs_script_edits_apply(edits);
+    test_str(result,
+        HEAD "foo {"
+        LINE "  Strings: {a: null, b: \"b\"}"
+        LINE "}");
+
+    ecs_script_free(script);
+    script = ecs_script_parse(world, "test", result, &ir_desc, NULL);
+    test_assert(script != NULL);
+    test_int(0, ecs_script_eval(script, &ir_desc, NULL));
+
+    const Strings *ptr = ecs_get(world, foo, Strings);
+    test_assert(ptr != NULL);
+    test_assert(ptr->a == NULL);
+    test_str(ptr->b, "b");
+
+    ecs_os_free(result);
+    ecs_script_edits_free(edits);
+    ecs_script_free(script);
+    ecs_fini(world);
+}
+
 void Edit_source_entity_id_is_literal(void) {
     ecs_world_t *world = ecs_init();
 

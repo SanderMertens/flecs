@@ -967,7 +967,8 @@
                 "child_of_entity_deleted_by_observer",
                 "singleton_component_on_other_entity",
                 "kind_removed_by_observer",
-                "entity_with_kind_deleted_by_observer"
+                "entity_with_kind_deleted_by_observer",
+                "component_w_null_string"
             ]
         }, {
             "id": "Collection",
@@ -3318,6 +3319,7 @@
                 "invalid_float",
                 "invalid_double",
                 "string",
+                "string_null",
                 "entity",
                 "id",
                 "enum",
@@ -3328,6 +3330,7 @@
                 "struct_i32_neg",
                 "struct_i32_i32",
                 "struct_string",
+                "struct_string_null_roundtrip",
                 "struct_string_from_name",
                 "struct_string_from_path",
                 "struct_string_from_var",
@@ -3371,6 +3374,7 @@
                 "vector_i32_1_into_2",
                 "vector_string_0",
                 "vector_string_2",
+                "vector_string_null",
                 "vector_string_0_into_2",
                 "vector_string_1_into_2",
                 "vector_struct_0",
@@ -3393,6 +3397,7 @@
                 "opaque_struct_w_member_reverse",
                 "struct_w_opaque_member",
                 "opaque_string",
+                "struct_opaque_string_null",
                 "opaque_entity",
                 "struct_w_opaque_entity_member",
                 "opaque_vector_i32_0",
@@ -4974,6 +4979,7 @@
                 "set_append_to_one_line_scope_two_components",
                 "set_null_entity_member",
                 "set_null_entity_positional",
+                "set_null_string_member",
                 "source_entity_id_is_literal",
                 "source_entity_id_expr_not_literal",
                 "set_member_of_vector_element",
