@@ -342,6 +342,20 @@ static int flecs_meta_write_primitive(
                 ? (double)*(const float*)ptr : *(const double*)ptr,
                 kind == EcsOpF32, '"');
             return 0;
+        case EcsOpI64: {
+            int64_t value = *(const int64_t*)ptr;
+            bool quote = value < INT32_MIN || value > INT32_MAX;
+            if (quote) {
+                ecs_strbuf_appendch(str, '"');
+            }
+
+            ecs_strbuf_appendint(str, value);
+            if (quote) {
+                ecs_strbuf_appendch(str, '"');
+            }
+
+            return 0;
+        }
         default:
             break;
         }
@@ -358,9 +372,8 @@ static int flecs_meta_write_primitive(
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }
 
-    bool quote = format == EcsMetaJson &&
-        ((kind == EcsOpI64 && *(const int64_t*)ptr >= 2147483648) ||
-         (kind == EcsOpU64 && *(const uint64_t*)ptr >= 2147483648));
+    bool quote = format == EcsMetaJson && kind == EcsOpU64 &&
+        *(const uint64_t*)ptr >= 2147483648;
     if (quote) {
         ecs_strbuf_appendch(str, '"');
     }

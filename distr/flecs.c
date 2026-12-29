@@ -57165,6 +57165,37 @@ static int flecs_meta_cursor_from_str(
             opaque->assign_entity(ptr, 
                 ECS_CONST_CAST(ecs_world_t*, cursor->world), e);
             break;
+        } else if ((opaque->assign_int || opaque->assign_uint ||
+            opaque->assign_float) && flecs_meta_valid_digit(value))
+        {
+            flecs_meta_number_t number = {0};
+            if (!opaque->assign_int && !opaque->assign_uint) {
+                if (flecs_meta_cursor_from_str(
+                    cursor, NULL, EcsOpF64, 0, value, &number))
+                {
+                    goto error;
+                }
+
+                return ecs_meta_set_float(cursor, number.f);
+            }
+
+            if (opaque->assign_uint && value[0] != '-') {
+                if (flecs_meta_cursor_from_str(
+                    cursor, NULL, EcsOpU64, 0, value, &number))
+                {
+                    goto error;
+                }
+
+                return ecs_meta_set_uint(cursor, number.u);
+            }
+
+            if (flecs_meta_cursor_from_str(
+                cursor, NULL, EcsOpI64, 0, value, &number))
+            {
+                goto error;
+            }
+
+            return ecs_meta_set_int(cursor, number.i);
         }
     }
     /* fall through */
@@ -61548,6 +61579,20 @@ static int flecs_meta_write_primitive(
                 ? (double)*(const float*)ptr : *(const double*)ptr,
                 kind == EcsOpF32, '"');
             return 0;
+        case EcsOpI64: {
+            int64_t value = *(const int64_t*)ptr;
+            bool quote = value < INT32_MIN || value > INT32_MAX;
+            if (quote) {
+                ecs_strbuf_appendch(str, '"');
+            }
+
+            ecs_strbuf_appendint(str, value);
+            if (quote) {
+                ecs_strbuf_appendch(str, '"');
+            }
+
+            return 0;
+        }
         default:
             break;
         }
@@ -61564,9 +61609,8 @@ static int flecs_meta_write_primitive(
         ecs_throw(ECS_INVALID_PARAMETER, "invalid serializer operation");
     }
 
-    bool quote = format == EcsMetaJson &&
-        ((kind == EcsOpI64 && *(const int64_t*)ptr >= 2147483648) ||
-         (kind == EcsOpU64 && *(const uint64_t*)ptr >= 2147483648));
+    bool quote = format == EcsMetaJson && kind == EcsOpU64 &&
+        *(const uint64_t*)ptr >= 2147483648;
     if (quote) {
         ecs_strbuf_appendch(str, '"');
     }

@@ -675,6 +675,37 @@ static int flecs_meta_cursor_from_str(
             opaque->assign_entity(ptr, 
                 ECS_CONST_CAST(ecs_world_t*, cursor->world), e);
             break;
+        } else if ((opaque->assign_int || opaque->assign_uint ||
+            opaque->assign_float) && flecs_meta_valid_digit(value))
+        {
+            flecs_meta_number_t number = {0};
+            if (!opaque->assign_int && !opaque->assign_uint) {
+                if (flecs_meta_cursor_from_str(
+                    cursor, NULL, EcsOpF64, 0, value, &number))
+                {
+                    goto error;
+                }
+
+                return ecs_meta_set_float(cursor, number.f);
+            }
+
+            if (opaque->assign_uint && value[0] != '-') {
+                if (flecs_meta_cursor_from_str(
+                    cursor, NULL, EcsOpU64, 0, value, &number))
+                {
+                    goto error;
+                }
+
+                return ecs_meta_set_uint(cursor, number.u);
+            }
+
+            if (flecs_meta_cursor_from_str(
+                cursor, NULL, EcsOpI64, 0, value, &number))
+            {
+                goto error;
+            }
+
+            return ecs_meta_set_int(cursor, number.i);
         }
     }
     /* fall through */

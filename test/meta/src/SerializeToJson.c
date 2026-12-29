@@ -1918,6 +1918,71 @@ void SerializeToJson_struct_uptr_large(void) {
     ecs_fini(world);
 }
 
+void SerializeToJson_struct_i64_large(void) {
+    typedef struct {
+        ecs_i64_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"x", ecs_id(ecs_i64_t)}
+        }
+    });
+
+    T values[] = {
+        {INT32_MAX}, {INT32_MAX + 1LL}, {INT64_MAX},
+        {INT32_MIN}, {INT32_MIN - 1LL}, {INT64_MIN}
+    };
+    const char *expect[] = {
+        "{\"x\":2147483647}",
+        "{\"x\":\"2147483648\"}",
+        "{\"x\":\"9223372036854775807\"}",
+        "{\"x\":-2147483648}",
+        "{\"x\":\"-2147483649\"}",
+        "{\"x\":\"-9223372036854775808\"}"
+    };
+
+    for (int i = 0; i < 6; i ++) {
+        char *expr = ecs_ptr_to_json(world, t, &values[i]);
+        test_assert(expr != NULL);
+        test_str(expr, expect[i]);
+        ecs_os_free(expr);
+    }
+
+    ecs_fini(world);
+}
+
+void SerializeToJson_i64_min_roundtrip(void) {
+    typedef struct {
+        int64_t v;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"v", ecs_id(ecs_i64_t)}
+        }
+    });
+
+    T in = { INT64_MIN };
+    char *json = ecs_ptr_to_json(world, t, &in);
+    test_assert(json != NULL);
+    test_str(json, "{\"v\":\"-9223372036854775808\"}");
+
+    T out = {0};
+    const char *r = ecs_ptr_from_json(world, t, &out, json, NULL);
+    test_assert(r != NULL);
+    test_int(out.v, in.v);
+
+    ecs_os_free(json);
+    ecs_fini(world);
+}
+
 void SerializeToJson_enum_negative_constant(void) {
     ecs_world_t *world = ecs_init();
 

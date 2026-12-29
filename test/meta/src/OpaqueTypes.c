@@ -560,6 +560,42 @@ void OpaqueTypes_deser_int_from_json(void) {
     ecs_fini(world);
 }
 
+void OpaqueTypes_deser_large_int_from_json(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Opaque_int64_t);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Opaque_int64_t),
+        .type.as_type = ecs_id(ecs_i64_t),
+        .type.assign_int = int64_t_set,
+        .type.assign_float = double_set
+    });
+
+    Opaque_int64_t v = { 0 };
+    {
+        const char *r = ecs_ptr_from_json(world, ecs_id(Opaque_int64_t), &v,
+            "\"-9223372036854775808\"", NULL);
+        test_str(r, "");
+        test_int(v.value, INT64_MIN);
+    }
+    {
+        const char *r = ecs_ptr_from_json(world, ecs_id(Opaque_int64_t), &v,
+            "\"9223372036854775807\"", NULL);
+        test_str(r, "");
+        test_int(v.value, INT64_MAX);
+    }
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_from_json(world, ecs_id(Opaque_int64_t), &v,
+        "\"9223372036854775808\"", NULL) == NULL);
+    test_assert(ecs_ptr_from_json(world, ecs_id(Opaque_int64_t), &v,
+        "\"abc\"", NULL) == NULL);
+    test_int(v.value, INT64_MAX);
+
+    ecs_fini(world);
+}
+
 void OpaqueTypes_deser_uint_from_json(void) {
     ecs_world_t *world = ecs_init();
 
@@ -581,6 +617,61 @@ void OpaqueTypes_deser_uint_from_json(void) {
         const char *r = ecs_ptr_from_json(world, ecs_id(Opaque_uint64_t), &v, "20", NULL);
         test_str(r, "");
         test_int(v.value, 20);
+    }
+
+    ecs_fini(world);
+}
+
+void OpaqueTypes_deser_large_uint_from_json(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Opaque_uint64_t);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Opaque_uint64_t),
+        .type.as_type = ecs_id(ecs_u64_t),
+        .type.assign_uint = uint64_t_set
+    });
+
+    Opaque_uint64_t v = { 0 };
+    {
+        const char *r = ecs_ptr_from_json(world, ecs_id(Opaque_uint64_t), &v,
+            "\"18446744073709551615\"", NULL);
+        test_str(r, "");
+        test_uint(v.value, UINT64_MAX);
+    }
+
+    ecs_log_set_level(-4);
+    test_assert(ecs_ptr_from_json(world, ecs_id(Opaque_uint64_t), &v,
+        "\"-1\"", NULL) == NULL);
+    test_uint(v.value, UINT64_MAX);
+
+    ecs_fini(world);
+}
+
+void OpaqueTypes_deser_int_as_string_to_float_from_json(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, Opaque_double);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(Opaque_double),
+        .type.as_type = ecs_id(ecs_i64_t),
+        .type.assign_float = double_set
+    });
+
+    Opaque_double v = { 0 };
+    {
+        const char *r = ecs_ptr_from_json(world, ecs_id(Opaque_double), &v,
+            "\"-3000000000\"", NULL);
+        test_str(r, "");
+        test_flt(v.value, -3000000000.0);
+    }
+    {
+        const char *r = ecs_ptr_from_json(world, ecs_id(Opaque_double), &v,
+            "\"3000000000\"", NULL);
+        test_str(r, "");
+        test_flt(v.value, 3000000000.0);
     }
 
     ecs_fini(world);

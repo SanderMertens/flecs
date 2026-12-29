@@ -1064,6 +1064,8 @@ void SerializeToJson_struct_string_w_control_char(void);
 void SerializeToJson_struct_char_w_control_char(void);
 void SerializeToJson_struct_entity_w_control_char(void);
 void SerializeToJson_struct_uptr_large(void);
+void SerializeToJson_struct_i64_large(void);
+void SerializeToJson_i64_min_roundtrip(void);
 void SerializeToJson_enum_negative_constant(void);
 void SerializeToJson_struct_bool(void);
 void SerializeToJson_struct_byte(void);
@@ -1566,7 +1568,10 @@ void OpaqueTypes_ser_struct_3_members(void);
 void OpaqueTypes_deser_bool_from_json(void);
 void OpaqueTypes_deser_char_from_json(void);
 void OpaqueTypes_deser_int_from_json(void);
+void OpaqueTypes_deser_large_int_from_json(void);
 void OpaqueTypes_deser_uint_from_json(void);
+void OpaqueTypes_deser_large_uint_from_json(void);
+void OpaqueTypes_deser_int_as_string_to_float_from_json(void);
 void OpaqueTypes_deser_float_from_json(void);
 void OpaqueTypes_deser_string_from_json(void);
 void OpaqueTypes_deser_entity_from_json(void);
@@ -6035,6 +6040,14 @@ bake_test_case SerializeToJson_testcases[] = {
         SerializeToJson_struct_uptr_large
     },
     {
+        "struct_i64_large",
+        SerializeToJson_struct_i64_large
+    },
+    {
+        "i64_min_roundtrip",
+        SerializeToJson_i64_min_roundtrip
+    },
+    {
         "enum_negative_constant",
         SerializeToJson_enum_negative_constant
     },
@@ -8008,8 +8021,20 @@ bake_test_case OpaqueTypes_testcases[] = {
         OpaqueTypes_deser_int_from_json
     },
     {
+        "deser_large_int_from_json",
+        OpaqueTypes_deser_large_int_from_json
+    },
+    {
         "deser_uint_from_json",
         OpaqueTypes_deser_uint_from_json
+    },
+    {
+        "deser_large_uint_from_json",
+        OpaqueTypes_deser_large_uint_from_json
+    },
+    {
+        "deser_int_as_string_to_float_from_json",
+        OpaqueTypes_deser_int_as_string_to_float_from_json
     },
     {
         "deser_float_from_json",
@@ -9319,7 +9344,7 @@ static bake_test_suite suites[] = {
         "SerializeToJson",
         NULL,
         NULL,
-        110,
+        112,
         SerializeToJson_testcases
     },
     {
@@ -9368,7 +9393,7 @@ static bake_test_suite suites[] = {
         "OpaqueTypes",
         NULL,
         NULL,
-        38,
+        41,
         OpaqueTypes_testcases
     },
     {
