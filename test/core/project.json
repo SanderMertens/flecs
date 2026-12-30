@@ -254,7 +254,9 @@
                 "each_rel_wildcard_w_dont_fragment_component_tgt",
                 "each_rel_wildcard_w_dont_fragment_component_tgt_mixed",
                 "each_dont_fragment_rel_wildcard_w_component_tgt_mixed",
-                "each_any_pair"
+                "each_any_pair",
+                "each_sparse_pair_tgt_wildcard",
+                "each_pair_rel_wildcard_w_sparse_and_table_tgt"
             ]
         }, {
             "id": "Iter",

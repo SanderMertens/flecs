@@ -246,6 +246,8 @@ void Each_each_rel_wildcard_w_dont_fragment_component_tgt(void);
 void Each_each_rel_wildcard_w_dont_fragment_component_tgt_mixed(void);
 void Each_each_dont_fragment_rel_wildcard_w_component_tgt_mixed(void);
 void Each_each_any_pair(void);
+void Each_each_sparse_pair_tgt_wildcard(void);
+void Each_each_pair_rel_wildcard_w_sparse_and_table_tgt(void);
 
 // Testsuite 'Iter'
 void Iter_page_iter_0_0(void);
@@ -5091,6 +5093,14 @@ bake_test_case Each_testcases[] = {
     {
         "each_any_pair",
         Each_each_any_pair
+    },
+    {
+        "each_sparse_pair_tgt_wildcard",
+        Each_each_sparse_pair_tgt_wildcard
+    },
+    {
+        "each_pair_rel_wildcard_w_sparse_and_table_tgt",
+        Each_each_pair_rel_wildcard_w_sparse_and_table_tgt
     }
 };
 
@@ -20453,7 +20463,7 @@ static bake_test_suite suites[] = {
         "Each",
         NULL,
         NULL,
-        22,
+        24,
         Each_testcases
     },
     {

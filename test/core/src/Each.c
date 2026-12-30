@@ -713,3 +713,85 @@ void Each_each_any_pair(void) {
 
     ecs_fini(world);
 }
+
+void Each_each_sparse_pair_tgt_wildcard(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_TAG(world, RelA);
+    ECS_TAG(world, RelB);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_set_pair_second(world, e1, RelA, Position, {10, 20});
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_set_pair_second(world, e2, RelB, Position, {20, 30});
+
+    ecs_iter_t it = ecs_each_pair(world, EcsWildcard, ecs_id(Position));
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(ecs_pair(RelA, ecs_id(Position)), ecs_field_id(&it, 0));
+    test_uint(1, it.row_fields);
+    {
+        Position *p = ecs_field_at(&it, Position, 0, 0);
+        test_assert(p != NULL);
+        test_int(p->x, 10); test_int(p->y, 20);
+    }
+
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(ecs_pair(RelB, ecs_id(Position)), ecs_field_id(&it, 0));
+    test_uint(1, it.row_fields);
+    {
+        Position *p = ecs_field_at(&it, Position, 0, 0);
+        test_assert(p != NULL);
+        test_int(p->x, 20); test_int(p->y, 30);
+    }
+
+    test_bool(false, ecs_iter_next(&it));
+
+    ecs_fini(world);
+}
+
+void Each_each_pair_rel_wildcard_w_sparse_and_table_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Rel);
+
+    ecs_add_id(world, ecs_id(Position), EcsSparse);
+
+    ecs_entity_t e1 = ecs_new(world);
+    ecs_set_pair_second(world, e1, Rel, Position, {10, 20});
+    ecs_entity_t e2 = ecs_new(world);
+    ecs_set_pair_second(world, e2, Rel, Velocity, {1, 2});
+
+    ecs_iter_t it = ecs_each_pair(world, Rel, EcsWildcard);
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e1, it.entities[0]);
+    test_uint(1, it.row_fields);
+    {
+        Position *p = ecs_field_at(&it, Position, 0, 0);
+        test_assert(p != NULL);
+        test_int(p->x, 10); test_int(p->y, 20);
+    }
+
+    test_bool(true, ecs_iter_next(&it));
+    test_int(1, it.count);
+    test_uint(e2, it.entities[0]);
+    test_uint(0, it.row_fields);
+    {
+        Velocity *v = ecs_field(&it, Velocity, 0);
+        test_assert(v != NULL);
+        test_int(v->x, 1); test_int(v->y, 2);
+    }
+
+    test_bool(false, ecs_iter_next(&it));
+
+    ecs_fini(world);
+}

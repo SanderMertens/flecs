@@ -138,8 +138,15 @@ bool ecs_each_next(
     if (elem) {
         ecs_table_t *table = elem->table;
         each_iter->trs = elem->tr;
-        if ((it->row_fields & 1) && (elem->index != -1)) {
-            each_iter->trs = &table->_->records[elem->index];
+        it->row_fields = 0;
+        it->ref_fields = 0;
+        if ((table->flags & EcsTableHasSparse) && (elem->index != -1)) {
+            const ecs_table_record_t *tr = &table->_->records[elem->index];
+            if (tr->hdr.cr->flags & EcsIdSparse) {
+                each_iter->trs = tr;
+                it->row_fields = 1;
+                it->ref_fields = 1;
+            }
         }
 
         each_iter->columns = elem->column;
