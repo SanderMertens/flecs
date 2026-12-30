@@ -57556,6 +57556,10 @@ static const char* flecs_meta_parse_elem(
     return ptr + 1;
 }
 
+static int flecs_meta_push(
+    ecs_meta_cursor_t *cursor,
+    bool clear);
+
 FLECS_NOINLINE
 static int flecs_meta_member_path(
     ecs_meta_cursor_t *cursor,
@@ -57582,7 +57586,7 @@ static int flecs_meta_member_path(
                 member = token;
             }
 
-            if (moved && ecs_meta_push(cursor) != 0) {
+            if (moved && flecs_meta_push(cursor, false) != 0) {
                 goto error;
             }
 
@@ -57597,7 +57601,7 @@ static int flecs_meta_member_path(
         while (ptr[0] == '[') {
             int32_t elem;
 
-            if (ecs_meta_push(cursor) != 0) {
+            if (flecs_meta_push(cursor, false) != 0) {
                 goto error;
             }
 
@@ -57745,8 +57749,9 @@ void flecs_meta_map_remove(
     ecs_map_remove(map, key);
 }
 
-int ecs_meta_push(
-    ecs_meta_cursor_t *cursor)
+static int flecs_meta_push(
+    ecs_meta_cursor_t *cursor,
+    bool clear)
 {
     ecs_meta_scope_t *scope = flecs_cursor_get_scope(cursor);
     ecs_meta_op_t *op = flecs_cursor_get_op(scope);
@@ -57848,7 +57853,10 @@ int ecs_meta_push(
             ecs_map_t *map = cursor->scope[0].ptr ? ptr : NULL;
             if (map) {
                 ecs_map_init_if(map, NULL);
-                flecs_meta_map_clear(map, next_scope->ops[0].type_info, false);
+                if (clear) {
+                    flecs_meta_map_clear(
+                        map, next_scope->ops[0].type_info, false);
+                }
             }
 
             next_scope->ptr = NULL;
@@ -57866,6 +57874,12 @@ error: {
     ecs_os_free(path);
     return -1;
 }
+}
+
+int ecs_meta_push(
+    ecs_meta_cursor_t *cursor)
+{
+    return flecs_meta_push(cursor, true);
 }
 
 int ecs_meta_pop(

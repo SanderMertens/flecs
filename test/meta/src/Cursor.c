@@ -6696,6 +6696,49 @@ void Cursor_struct_w_map_i64_i32(void) {
     ecs_fini(world);
 }
 
+void Cursor_struct_w_map_dotmember(void) {
+    typedef struct {
+        ecs_map_t m;
+    } S;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t t = ecs_map_type(world, {
+        .entity = ecs_entity(world, { .name = "T" }),
+        .key_type = ecs_id(ecs_i64_t),
+        .type = ecs_id(ecs_string_t)
+    });
+
+    ecs_entity_t ecs_id(S) = ecs_struct(world, {
+        .members = {
+            { "m", t }
+        }
+    });
+
+    S *value = ecs_ptr_new(world, ecs_id(S));
+
+    ecs_meta_cursor_t cur = ecs_meta_cursor(world, ecs_id(S), value);
+
+    test_int(0, ecs_meta_push(&cur));
+    test_int(0, ecs_meta_dotmember(&cur, "m.10"));
+    test_int(0, ecs_meta_set_string(&cur, "Hello"));
+    test_int(0, ecs_meta_dotmember(&cur, "m.20"));
+    test_int(0, ecs_meta_set_string(&cur, "World"));
+    test_int(0, ecs_meta_pop(&cur));
+
+    test_int(ecs_map_count(&value->m), 2);
+    ecs_map_val_t *v = ecs_map_get(&value->m, 10);
+    test_assert(v != NULL);
+    test_str(*(char**)v, "Hello");
+    v = ecs_map_get(&value->m, 20);
+    test_assert(v != NULL);
+    test_str(*(char**)v, "World");
+
+    ecs_ptr_free(world, ecs_id(S), value);
+
+    ecs_fini(world);
+}
+
 void Cursor_map_get_map_type(void) {
     ecs_world_t *world = ecs_init();
 

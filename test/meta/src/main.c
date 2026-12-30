@@ -658,6 +658,7 @@ void Cursor_map_entity_i32_2(void);
 void Cursor_map_i64_struct_2(void);
 void Cursor_map_i64_i32_replace(void);
 void Cursor_struct_w_map_i64_i32(void);
+void Cursor_struct_w_map_dotmember(void);
 void Cursor_map_get_map_type(void);
 void Cursor_map_bool_i32(void);
 void Cursor_map_char_i32(void);
@@ -959,6 +960,9 @@ void DeserializeFromJson_map_i64_struct(void);
 void DeserializeFromJson_map_empty(void);
 void DeserializeFromJson_map_into_populated(void);
 void DeserializeFromJson_struct_w_map_i64_i32(void);
+void DeserializeFromJson_struct_w_map_member_path(void);
+void DeserializeFromJson_struct_w_map_struct_member_path(void);
+void DeserializeFromJson_struct_w_nested_map_member_path(void);
 void DeserializeFromJson_map_bool_i32(void);
 void DeserializeFromJson_map_char_i32(void);
 void DeserializeFromJson_map_u64_i32(void);
@@ -4421,6 +4425,10 @@ bake_test_case Cursor_testcases[] = {
         Cursor_struct_w_map_i64_i32
     },
     {
+        "struct_w_map_dotmember",
+        Cursor_struct_w_map_dotmember
+    },
+    {
         "map_get_map_type",
         Cursor_map_get_map_type
     },
@@ -5618,6 +5626,18 @@ bake_test_case DeserializeFromJson_testcases[] = {
     {
         "struct_w_map_i64_i32",
         DeserializeFromJson_struct_w_map_i64_i32
+    },
+    {
+        "struct_w_map_member_path",
+        DeserializeFromJson_struct_w_map_member_path
+    },
+    {
+        "struct_w_map_struct_member_path",
+        DeserializeFromJson_struct_w_map_struct_member_path
+    },
+    {
+        "struct_w_nested_map_member_path",
+        DeserializeFromJson_struct_w_nested_map_member_path
     },
     {
         "map_bool_i32",
@@ -9305,14 +9325,14 @@ static bake_test_suite suites[] = {
         "Cursor",
         NULL,
         NULL,
-        324,
+        325,
         Cursor_testcases
     },
     {
         "DeserializeFromJson",
         NULL,
         NULL,
-        275,
+        278,
         DeserializeFromJson_testcases
     },
     {

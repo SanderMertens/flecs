@@ -7737,6 +7737,195 @@ void DeserializeFromJson_struct_w_map_i64_i32(void) {
     ecs_fini(world);
 }
 
+void DeserializeFromJson_struct_w_map_member_path(void) {
+    typedef struct {
+        ecs_map_t m;
+        int32_t x;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mt = ecs_map_type_init(world, &(ecs_map_desc_t){
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"m", mt},
+            {"x", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    test_assert(t != 0);
+
+    T value = {{0}};
+
+    const char *ptr = ecs_ptr_from_json(world, t, &value,
+        "{\"m.5\": 10, \"m.7\": 20}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_int(ecs_map_count(&value.m), 2);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 5), 10);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 7), 20);
+
+    ptr = ecs_ptr_from_json(world, t, &value,
+        "{\"m.7\": 30, \"m.8\": 40, \"x\": 50}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_int(ecs_map_count(&value.m), 3);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 5), 10);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 7), 30);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 8), 40);
+    test_int(value.x, 50);
+
+    ptr = ecs_ptr_from_json(world, t, &value,
+        "{\"m\": {\"1\": 60}, \"m.2\": 70}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_int(ecs_map_count(&value.m), 2);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 1), 60);
+    test_int(*(int32_t*)ecs_map_get(&value.m, 2), 70);
+
+    ecs_map_fini(&value.m);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_struct_w_map_struct_member_path(void) {
+    typedef struct {
+        int32_t x, y, z;
+    } N;
+
+    typedef struct {
+        ecs_map_t m;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t n = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "N"}),
+        .members = {
+            {"x", ecs_id(ecs_i32_t)},
+            {"y", ecs_id(ecs_i32_t)},
+            {"z", ecs_id(ecs_i32_t)}
+        }
+    });
+
+    ecs_entity_t mt = ecs_map_type_init(world, &(ecs_map_desc_t){
+        .key_type = ecs_id(ecs_i32_t),
+        .type = n
+    });
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"m", mt}
+        }
+    });
+
+    test_assert(t != 0);
+
+    T *value = ecs_ptr_new(world, t);
+
+    const char *ptr = ecs_ptr_from_json(world, t, value,
+        "{\"m\": {\"1\": {\"x\": 1, \"y\": 2, \"z\": 3}, "
+        "\"2\": {\"x\": 4, \"y\": 5, \"z\": 6}}}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    ptr = ecs_ptr_from_json(world, t, value, "{\"m.1.y\": 20}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_int(ecs_map_count(&value->m), 2);
+    N *nptr = ecs_map_get_deref(&value->m, N, 1);
+    test_assert(nptr != NULL);
+    test_int(nptr->x, 1);
+    test_int(nptr->y, 20);
+    test_int(nptr->z, 3);
+    nptr = ecs_map_get_deref(&value->m, N, 2);
+    test_assert(nptr != NULL);
+    test_int(nptr->x, 4);
+    test_int(nptr->y, 5);
+    test_int(nptr->z, 6);
+
+    ecs_ptr_free(world, t, value);
+
+    ecs_fini(world);
+}
+
+void DeserializeFromJson_struct_w_nested_map_member_path(void) {
+    typedef struct {
+        ecs_map_t m;
+        ecs_vec_t v;
+    } T;
+
+    ecs_world_t *world = ecs_init();
+
+    ecs_entity_t mt = ecs_map_type_init(world, &(ecs_map_desc_t){
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t mmt = ecs_map_type_init(world, &(ecs_map_desc_t){
+        .key_type = ecs_id(ecs_i32_t),
+        .type = mt
+    });
+
+    ecs_entity_t vt = ecs_vector_init(world, &(ecs_vector_desc_t){
+        .type = mt
+    });
+
+    ecs_entity_t t = ecs_struct_init(world, &(ecs_struct_desc_t){
+        .entity = ecs_entity(world, {.name = "T"}),
+        .members = {
+            {"m", mmt},
+            {"v", vt}
+        }
+    });
+
+    test_assert(t != 0);
+
+    T *value = ecs_ptr_new(world, t);
+
+    const char *ptr = ecs_ptr_from_json(world, t, value,
+        "{\"m\": {\"1\": {\"1\": 1, \"2\": 2}, \"2\": {\"3\": 3}}, "
+        "\"v\": [{\"1\": 1}, {\"1\": 1, \"2\": 2}]}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    ptr = ecs_ptr_from_json(world, t, value,
+        "{\"m.1.2\": 20, \"v[1].2\": 30}", NULL);
+    test_assert(ptr != NULL);
+    test_assert(ptr[0] == '\0');
+
+    test_int(ecs_map_count(&value->m), 2);
+    ecs_map_t *m = ecs_map_get_deref(&value->m, ecs_map_t, 1);
+    test_assert(m != NULL);
+    test_int(ecs_map_count(m), 2);
+    test_int(*(int32_t*)ecs_map_get(m, 1), 1);
+    test_int(*(int32_t*)ecs_map_get(m, 2), 20);
+    m = ecs_map_get_deref(&value->m, ecs_map_t, 2);
+    test_assert(m != NULL);
+    test_int(ecs_map_count(m), 1);
+    test_int(*(int32_t*)ecs_map_get(m, 3), 3);
+
+    test_int(ecs_vec_count(&value->v), 2);
+    m = ecs_vec_get_t(&value->v, ecs_map_t, 1);
+    test_int(ecs_map_count(m), 2);
+    test_int(*(int32_t*)ecs_map_get(m, 1), 1);
+    test_int(*(int32_t*)ecs_map_get(m, 2), 30);
+
+    ecs_ptr_free(world, t, value);
+
+    ecs_fini(world);
+}
+
 void DeserializeFromJson_map_bool_i32(void) {
     ecs_world_t *world = ecs_init();
 
