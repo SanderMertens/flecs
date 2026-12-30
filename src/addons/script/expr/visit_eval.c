@@ -287,7 +287,7 @@ static int flecs_expr_initializer_eval_dynamic(
                 return -1;
             }
         } else if (elem->member) {
-            if (ecs_meta_member(cur, elem->member)) {
+            if (ecs_meta_dotmember(cur, elem->member)) {
                 return -1;
             }
         }

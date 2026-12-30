@@ -5137,3 +5137,237 @@ void Collection_array_of_vectors_initializer_too_many_elements(void) {
 
     ecs_fini(world);
 }
+
+void Collection_map_member_path(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_i32_t gold;
+        ecs_map_t items;
+    } Inventory;
+
+    ecs_entity_t map = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t ecs_id(Inventory) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Inventory" }),
+        .members = {
+            {"gold", ecs_id(ecs_i32_t)},
+            {"items", map}
+        }
+    });
+
+    test_assert(ecs_script_run(world, NULL, "e { Inventory: {gold: 7, items.5: 99} }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    char *json = ecs_ptr_to_json(
+        world, ecs_id(Inventory), ecs_get(world, e, Inventory));
+    test_str(json, "{\"gold\":7, \"items\":{\"5\":99}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void Collection_map_member_path_before_other_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_i32_t gold;
+        ecs_map_t items;
+    } Inventory;
+
+    ecs_entity_t map = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t ecs_id(Inventory) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Inventory" }),
+        .members = {
+            {"gold", ecs_id(ecs_i32_t)},
+            {"items", map}
+        }
+    });
+
+    test_assert(ecs_script_run(world, NULL, "e { Inventory: {items.5: 99, gold: 7} }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    char *json = ecs_ptr_to_json(
+        world, ecs_id(Inventory), ecs_get(world, e, Inventory));
+    test_str(json, "{\"gold\":7, \"items\":{\"5\":99}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void Collection_map_member_path_2_keys(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_i32_t gold;
+        ecs_map_t items;
+    } Inventory;
+
+    ecs_entity_t map = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_id(ecs_i32_t)
+    });
+
+    ecs_entity_t ecs_id(Inventory) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Inventory" }),
+        .members = {
+            {"gold", ecs_id(ecs_i32_t)},
+            {"items", map}
+        }
+    });
+
+    test_assert(ecs_script_run(world, NULL, "e { Inventory: {items.5: 99, items.6: 98} }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    char *json = ecs_ptr_to_json(
+        world, ecs_id(Inventory), ecs_get(world, e, Inventory));
+    test_str(json, "{\"gold\":0, \"items\":{\"5\":99, \"6\":98}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+typedef struct {
+    ecs_i32_t y;
+    ecs_i32_t x;
+} OpaqueCoord;
+
+static void* OpaqueCoord_member(void *ptr, const char *member) {
+    OpaqueCoord *coord = ptr;
+    return !ecs_os_strcmp(member, "x") ? &coord->x : &coord->y;
+}
+
+void Collection_opaque_member_path(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_COMPONENT(world, OpaqueCoord);
+
+    ecs_opaque(world, {
+        .entity = ecs_id(OpaqueCoord),
+        .type.as_type = ecs_struct(world, {
+            .members = {
+                {"x", ecs_id(ecs_i32_t)},
+                {"y", ecs_id(ecs_i32_t)}
+            }
+        }),
+        .type.ensure_member = OpaqueCoord_member
+    });
+
+    typedef struct {
+        ecs_i32_t gold;
+        OpaqueCoord coord;
+    } Inventory;
+
+    ecs_entity_t ecs_id(Inventory) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Inventory" }),
+        .members = {
+            {"gold", ecs_id(ecs_i32_t)},
+            {"coord", ecs_id(OpaqueCoord)}
+        }
+    });
+
+    test_assert(ecs_script_run(world, NULL,
+        "e { Inventory: {gold: 7, coord.y: 20} }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    const Inventory *ptr = ecs_get(world, e, Inventory);
+    test_assert(ptr != NULL);
+    test_int(ptr->gold, 7);
+    test_int(ptr->coord.x, 0);
+    test_int(ptr->coord.y, 20);
+
+    ecs_fini(world);
+}
+
+void Collection_map_member_path_struct_value(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_i32_t gold;
+        ecs_map_t items;
+    } Inventory;
+
+    ecs_entity_t map = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_struct(world, {
+            .members = {
+                {"x", ecs_id(ecs_i32_t)},
+                {"y", ecs_id(ecs_i32_t)}
+            }
+        })
+    });
+
+    ecs_entity_t ecs_id(Inventory) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Inventory" }),
+        .members = {
+            {"gold", ecs_id(ecs_i32_t)},
+            {"items", map}
+        }
+    });
+
+    test_assert(ecs_script_run(world, NULL, "e { Inventory: {gold: 7, items.5: {x: 10, y: 20}} }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    char *json = ecs_ptr_to_json(
+        world, ecs_id(Inventory), ecs_get(world, e, Inventory));
+    test_str(json, "{\"gold\":7, \"items\":{\"5\":{\"x\":10, \"y\":20}}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}
+
+void Collection_map_member_path_struct_value_member(void) {
+    ecs_world_t *world = ecs_init();
+
+    typedef struct {
+        ecs_i32_t gold;
+        ecs_map_t items;
+    } Inventory;
+
+    ecs_entity_t map = ecs_map_type(world, {
+        .key_type = ecs_id(ecs_i32_t),
+        .type = ecs_struct(world, {
+            .members = {
+                {"x", ecs_id(ecs_i32_t)},
+                {"y", ecs_id(ecs_i32_t)}
+            }
+        })
+    });
+
+    ecs_entity_t ecs_id(Inventory) = ecs_struct(world, {
+        .entity = ecs_entity(world, { .name = "Inventory" }),
+        .members = {
+            {"gold", ecs_id(ecs_i32_t)},
+            {"items", map}
+        }
+    });
+
+    test_assert(ecs_script_run(world, NULL, "e { Inventory: {gold: 7, items.5.y: 20} }", NULL) == 0);
+
+    ecs_entity_t e = ecs_lookup(world, "e");
+    test_assert(e != 0);
+
+    char *json = ecs_ptr_to_json(
+        world, ecs_id(Inventory), ecs_get(world, e, Inventory));
+    test_str(json, "{\"gold\":7, \"items\":{\"5\":{\"x\":0, \"y\":20}}}");
+    ecs_os_free(json);
+
+    ecs_fini(world);
+}

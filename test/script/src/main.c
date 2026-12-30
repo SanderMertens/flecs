@@ -1119,6 +1119,12 @@ void Collection_nested_type_template_prop(void);
 void Collection_too_many_type_dims(void);
 void Collection_nested_type_to_str(void);
 void Collection_array_of_vectors_initializer_too_many_elements(void);
+void Collection_map_member_path(void);
+void Collection_map_member_path_before_other_member(void);
+void Collection_map_member_path_2_keys(void);
+void Collection_opaque_member_path(void);
+void Collection_map_member_path_struct_value(void);
+void Collection_map_member_path_struct_value_member(void);
 
 // Testsuite 'Await'
 void Await_setup(void);
@@ -10019,6 +10025,30 @@ bake_test_case Collection_testcases[] = {
     {
         "array_of_vectors_initializer_too_many_elements",
         Collection_array_of_vectors_initializer_too_many_elements
+    },
+    {
+        "map_member_path",
+        Collection_map_member_path
+    },
+    {
+        "map_member_path_before_other_member",
+        Collection_map_member_path_before_other_member
+    },
+    {
+        "map_member_path_2_keys",
+        Collection_map_member_path_2_keys
+    },
+    {
+        "opaque_member_path",
+        Collection_opaque_member_path
+    },
+    {
+        "map_member_path_struct_value",
+        Collection_map_member_path_struct_value
+    },
+    {
+        "map_member_path_struct_value_member",
+        Collection_map_member_path_struct_value_member
     }
 };
 
@@ -27762,7 +27792,7 @@ static bake_test_suite suites[] = {
         "Collection",
         Collection_setup,
         NULL,
-        155,
+        161,
         Collection_testcases,
         1,
         Collection_params

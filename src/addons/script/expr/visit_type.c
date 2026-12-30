@@ -1068,6 +1068,20 @@ static bool flecs_expr_initializer_is_dynamic(
     return false;
 }
 
+static bool flecs_expr_member_is_dynamic(
+    const ecs_meta_cursor_t *cur,
+    int32_t depth)
+{
+    for (int32_t i = cur->depth; i > depth; i --) {
+        const ecs_meta_scope_t *scope = &cur->scope[i];
+        if (scope->is_map || scope->is_value || scope->opaque) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static const ecs_type_info_t* flecs_expr_initializer_elem_ti(
     ecs_world_t *world,
     ecs_entity_t type)
@@ -1377,8 +1391,8 @@ static int flecs_expr_initializer_visit_type(
     }
 
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
-    int32_t i, count = ecs_vec_count(&node->elements);
-    bool prev_removed = false;
+    int32_t i, depth = cur->depth, count = ecs_vec_count(&node->elements);
+    bool prev_removed = false, is_dynamic_member = false;
     for (i = 0; i < count; i ++) {
         if (i && !prev_removed) {
             if (ecs_meta_next(cur)) { /* , */
@@ -1439,6 +1453,8 @@ static int flecs_expr_initializer_visit_type(
                     "cannot resolve member '%s'", elem->member);
                 goto error;
             }
+
+            is_dynamic_member |= flecs_expr_member_is_dynamic(cur, depth);
         }
 
         /* Check for "member: $" syntax */
@@ -1558,6 +1574,7 @@ static int flecs_expr_initializer_visit_type(
     }
 
     node->node.type = type;
+    node->is_dynamic |= is_dynamic_member;
 
     if (ecs_meta_pop(cur)) {
         goto error;
