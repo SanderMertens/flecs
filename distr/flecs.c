@@ -10310,6 +10310,39 @@ static bool flecs_inherits_id(
     return false;
 }
 
+static FLECS_NOINLINE bool flecs_inherits_dont_fragment_id(
+    const ecs_world_t *world,
+    ecs_entity_t entity,
+    const ecs_table_t *table,
+    ecs_component_record_t *cr)
+{
+    if (!(cr->flags & EcsIdOnInstantiateInherit) ||
+        !(table->flags & EcsTableHasIsA))
+    {
+        return false;
+    }
+
+    if ((cr->flags & EcsIdExclusive) && !ecs_id_is_wildcard(cr->id) &&
+        flecs_component_sparse_has(cr->pair->parent, entity))
+    {
+        return false;
+    }
+
+    for (int32_t i = table->isa_index; flecs_table_is_isa(table, i); i ++) {
+        ecs_entity_t base = ECS_PAIR_SECOND(table->type.array[i]);
+        const ecs_table_t *base_table =
+            flecs_entities_get_any(world, base)->table;
+        if (flecs_component_get_table(cr, base_table) ||
+            flecs_component_sparse_has(cr, base) ||
+            flecs_inherits_dont_fragment_id(world, base, base_table, cr))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool ecs_has_id(
     const ecs_world_t *world,
     ecs_entity_t entity,
@@ -10340,7 +10373,7 @@ bool ecs_has_id(
 
     if (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)) {
         return flecs_component_sparse_has(cr, entity) ||
-            flecs_get_base_component(world, table, component, cr, 0) != NULL;
+            flecs_inherits_dont_fragment_id(world, entity, table, cr);
     }
 
     if ((ECS_PAIR_FIRST(component) == EcsChildOf) &&

@@ -8477,3 +8477,78 @@ void Sparse_set_after_shrink_w_removed(void) {
 
     ecs_fini(world);
 }
+
+void Sparse_has_inherited_tag(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, Foo, EcsSparse);
+    if (!fragment) ecs_add_id(world, Foo, EcsDontFragment);
+    ecs_add_pair(world, Foo, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new_w_pair(world, EcsIsA, a);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, b);
+    test_bool(false, ecs_has_id(world, b, Foo));
+    test_bool(false, ecs_has_id(world, e, Foo));
+
+    ecs_add_id(world, a, Foo);
+    test_bool(true, ecs_has_id(world, b, Foo));
+    test_bool(true, ecs_has_id(world, e, Foo));
+    test_bool(false, ecs_owns_id(world, e, Foo));
+
+    ecs_remove_id(world, a, Foo);
+    test_bool(false, ecs_has_id(world, b, Foo));
+    test_bool(false, ecs_has_id(world, e, Foo));
+
+    ecs_fini(world);
+}
+
+void Sparse_has_inherited_tag_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_add_id(world, Rel, EcsSparse);
+    if (!fragment) ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t a = ecs_new(world);
+    ecs_entity_t b = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, a);
+    test_bool(false, ecs_has_pair(world, e, Rel, TgtA));
+
+    ecs_add_pair(world, e, EcsIsA, b);
+    test_bool(true, ecs_has_pair(world, e, Rel, TgtA));
+    test_bool(true, ecs_has_pair(world, e, Rel, EcsWildcard));
+    test_bool(false, ecs_has_pair(world, e, Rel, TgtB));
+
+    ecs_fini(world);
+}
+
+void Sparse_has_inherited_exclusive_tag_pair_w_other_tgt(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_add_id(world, Rel, EcsSparse);
+    if (!fragment) ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_id(world, Rel, EcsExclusive);
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t e = ecs_new_w_pair(world, EcsIsA, base);
+    test_bool(true, ecs_has_pair(world, e, Rel, TgtA));
+
+    ecs_add_pair(world, e, Rel, TgtB);
+    test_bool(false, ecs_has_pair(world, e, Rel, TgtA));
+    test_bool(true, ecs_has_pair(world, e, Rel, TgtB));
+    test_bool(true, ecs_has_pair(world, e, Rel, EcsWildcard));
+
+    ecs_fini(world);
+}
