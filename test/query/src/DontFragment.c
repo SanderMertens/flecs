@@ -8828,8 +8828,6 @@ void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void) {
 }
 
 void DontFragment_this_up_childof_nearest_ancestor(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
