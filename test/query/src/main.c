@@ -2709,6 +2709,9 @@ void DontFragment_this_up_childof_nearest_ancestor(void);
 void DontFragment_this_up_childof_2_parents_in_same_table(void);
 void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_childof(void);
 void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof(void);
+void DontFragment_this_self_up_isa_base_w_gap_in_table(void);
+void DontFragment_this_up_isa_wildcard_2_bases_in_same_table(void);
+void DontFragment_this_self_up_isa_wildcard_entity_owns_other_pair(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -13908,6 +13911,18 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof",
         DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof
+    },
+    {
+        "this_self_up_isa_base_w_gap_in_table",
+        DontFragment_this_self_up_isa_base_w_gap_in_table
+    },
+    {
+        "this_up_isa_wildcard_2_bases_in_same_table",
+        DontFragment_this_up_isa_wildcard_2_bases_in_same_table
+    },
+    {
+        "this_self_up_isa_wildcard_entity_owns_other_pair",
+        DontFragment_this_self_up_isa_wildcard_entity_owns_other_pair
     }
 };
 
@@ -16325,7 +16340,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        182,
+        185,
         DontFragment_testcases,
         1,
         DontFragment_params

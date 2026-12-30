@@ -89993,8 +89993,11 @@ next_up:
         }
 
 next_entity: {
+            ecs_sparse_t *sparse = op_ctx->sparse;
+            op_ctx->sparse = flecs_op_ctx(ctx, op, up)->cr_with->sparse;
             bool result = flecs_query_sparse_next_entity(
                 op, ctx, op_ctx, true, NULL);
+            op_ctx->sparse = sparse;
             if (!result) {
                 op_ctx->cur = op_ctx->prev_cur;
                 goto next_table;
@@ -91792,6 +91795,21 @@ static bool flecs_query_up_select_table(
     return true;
 }
 
+static bool flecs_query_up_is_first_target(
+    const ecs_query_op_t *op,
+    const ecs_query_run_ctx_t *ctx,
+    ecs_entity_t entity)
+{
+    const ecs_component_record_t *cr = flecs_op_ctx(ctx, op, up)->cr_with;
+    if (!(cr->flags & EcsIdDontFragment) || !ecs_id_is_wildcard(cr->id)) {
+        return true;
+    }
+
+    ecs_type_t tgts = flecs_component_get_targets(cr, entity);
+    ecs_id_t id = flecs_op_ctx(ctx, op, sparse)->cr->id;
+    return tgts.count && (uint32_t)tgts.array[0] == ECS_PAIR_SECOND(id);
+}
+
 /* Find next traversable entity in table. */
 static ecs_trav_down_t* flecs_query_up_find_next_traversable(
     const ecs_query_op_t *op,
@@ -91820,10 +91838,14 @@ static ecs_trav_down_t* flecs_query_up_find_next_traversable(
         entity = entities[impl->row];
         ecs_record_t *record = flecs_entities_get(world, entity);
         if (record->row & EcsEntityIsTraversable) {
+            impl->traversable_count --;
+            if (!flecs_query_up_is_first_target(op, ctx, entity)) {
+                continue;
+            }
+
             /* Found traversable entity */
             it->sources[op->field_index] = entity;
             ECS_CONST_CAST(int16_t*, it->columns)[op->field_index] = -1;
-            impl->traversable_count --;
             break;
         }
     }
@@ -91958,7 +91980,9 @@ next_down_entry:
         if (impl->start_down_walk) {
             impl->start_down_walk = false;
 
-            if (table == impl->last_down_table) {
+            if (kind == FlecsQueryUpSelectDefault &&
+                table == impl->last_down_table)
+            {
                 impl->table = NULL;
                 continue;
             }

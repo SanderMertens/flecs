@@ -8999,3 +8999,125 @@ void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof(v
 
     ecs_fini(world);
 }
+
+void DontFragment_this_self_up_isa_base_w_gap_in_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+
+    ecs_add_id(world, Foo, EcsDontFragment);
+    ecs_add_pair(world, Foo, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w(world, Foo);
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_new(world);
+    ecs_entity_t other = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t base_count = 0, inst_count = 0, other_count = 0, total = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i], src = ecs_field_src(&it, 0);
+            base_count += e == base && !src;
+            inst_count += e == inst && src == base;
+            other_count += e == other && !src;
+            total ++;
+        }
+    }
+
+    test_int(1, base_count);
+    test_int(1, inst_count);
+    test_int(1, other_count);
+    test_int(3, total);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void DontFragment_this_up_isa_wildcard_2_bases_in_same_table(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base_1 = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_add_pair(world, base_1, Rel, TgtB);
+    ecs_new(world);
+    ecs_entity_t base_2 = ecs_new_w_pair(world, Rel, TgtB);
+    ecs_entity_t inst_1 = ecs_new_w_pair(world, EcsIsA, base_1);
+    ecs_entity_t inst_2 = ecs_new_w_pair(world, EcsIsA, base_2);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Rel($this|up IsA, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t inst_1_count = 0, inst_2_count = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i], src = ecs_field_src(&it, 0);
+            inst_1_count += e == inst_1 && src == base_1;
+            inst_2_count += e == inst_2 && src == base_2;
+        }
+    }
+
+    test_int(1, inst_1_count);
+    test_int(1, inst_2_count);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
+void DontFragment_this_self_up_isa_wildcard_entity_owns_other_pair(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ECS_TAG(world, TgtA);
+    ECS_TAG(world, TgtB);
+
+    ecs_add_id(world, Rel, EcsDontFragment);
+    ecs_add_pair(world, Rel, EcsOnInstantiate, EcsInherit);
+
+    ecs_entity_t base = ecs_new_w_pair(world, Rel, TgtA);
+    ecs_entity_t inst = ecs_new_w_pair(world, EcsIsA, base);
+    ecs_add_pair(world, inst, Rel, TgtB);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "(Rel, *)",
+        .cache_kind = cache_kind
+    });
+    test_assert(q != NULL);
+
+    int32_t base_count = 0, inst_count = 0, total = 0;
+    ecs_iter_t it = ecs_query_iter(world, q);
+    while (ecs_query_next(&it)) {
+        for (int32_t i = 0; i < it.count; i ++) {
+            ecs_entity_t e = it.entities[i], src = ecs_field_src(&it, 0);
+            base_count += e == base && !src;
+            inst_count += e == inst && !src;
+            total ++;
+        }
+    }
+
+    test_int(1, base_count);
+    test_int(1, inst_count);
+    test_int(2, total);
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}

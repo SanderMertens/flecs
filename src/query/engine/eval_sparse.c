@@ -438,8 +438,11 @@ next_up:
         }
 
 next_entity: {
+            ecs_sparse_t *sparse = op_ctx->sparse;
+            op_ctx->sparse = flecs_op_ctx(ctx, op, up)->cr_with->sparse;
             bool result = flecs_query_sparse_next_entity(
                 op, ctx, op_ctx, true, NULL);
+            op_ctx->sparse = sparse;
             if (!result) {
                 op_ctx->cur = op_ctx->prev_cur;
                 goto next_table;
