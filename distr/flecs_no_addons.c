@@ -7976,6 +7976,7 @@ ecs_entity_t ecs_clone(
     if (copy_value) {
         int32_t row = ECS_RECORD_TO_ROW(dst_r->row);
         int32_t i, src_i = 0, count = dst_table->column_count;
+        bool notify = false;
         for (i = 0; i < count; i ++, src_i ++) {
             ecs_id_t id = flecs_column_id(dst_table, i);
             while (flecs_column_id(src_table, src_i) != id) {
@@ -7990,9 +7991,30 @@ ecs_entity_t ecs_clone(
                 ECS_INVALID_OPERATION);
             if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
                 flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
-            } else {
-                flecs_copy_id(world, dst, dst_r, id, p.ptr, src_ptr, p.ti);
+                continue;
             }
+
+            notify = true;
+            if (p.ti->hooks.on_replace) {
+                flecs_invoke_replace_hook(
+                    world, dst_table, dst, id, p.ptr, src_ptr, p.ti);
+            }
+
+            ECS_TABLE_LOCK(world, dst_table);
+            flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
+            ECS_TABLE_UNLOCK(world, dst_table);
+        }
+
+        for (i = 0; notify && i < count; i ++) {
+            ecs_id_t id = flecs_column_id(dst_table, i);
+            if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
+                continue;
+            }
+
+            int32_t index = ecs_table_column_to_type_index(dst_table, i);
+            flecs_table_mark_dirty(world, dst_table, id);
+            flecs_notify_on_set_w_cr(world, dst_table, row, 1,
+                dst_table->_->records[index].hdr.cr, true, NULL);
         }
 
         if (dst_table->flags & EcsTableHasSparse) {

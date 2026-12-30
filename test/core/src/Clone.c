@@ -683,3 +683,144 @@ void Clone_clone_dont_fragment_dtor_no_copy(void) {
 
     ecs_fini(world);
 }
+
+static float clone_velocity_x = 0;
+
+static void CloneAddTag(ecs_iter_t *it) {
+    ecs_add_id(it->stage, it->entities[0], ecs_lookup(it->world, "Tag"));
+}
+
+static void CloneRemoveVelocity(ecs_iter_t *it) {
+    ecs_remove_id(
+        it->stage, it->entities[0], ecs_lookup(it->world, "Velocity"));
+}
+
+static void CloneDelete(ecs_iter_t *it) {
+    ecs_delete(it->stage, it->entities[0]);
+}
+
+static void CloneGetVelocity(ecs_iter_t *it) {
+    ecs_id_t ecs_id(Velocity) = ecs_lookup(it->world, "Velocity");
+    const Velocity *v = ecs_get(it->world, it->entities[0], Velocity);
+    test_assert(v != NULL);
+    clone_velocity_x = v->x;
+}
+
+void Clone_clone_w_value_w_add_in_on_set_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_TAG(world, Tag);
+
+    ecs_entity_t e = ecs_insert(world,
+        ecs_value(Position, {10, 20}), ecs_value(Velocity, {1, 2}));
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = CloneAddTag
+    });
+
+    ecs_entity_t clone = ecs_clone(world, 0, e, true);
+    test_assert(clone != 0);
+    test_assert(clone != e);
+
+    const Position *p = ecs_get(world, clone, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+
+    const Velocity *v = ecs_get(world, clone, Velocity);
+    test_assert(v != NULL);
+    test_int(v->x, 1);
+    test_int(v->y, 2);
+    test_assert(ecs_has(world, clone, Tag));
+
+    ecs_fini(world);
+}
+
+void Clone_clone_w_value_w_remove_in_on_set_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+    ECS_COMPONENT(world, Mass);
+
+    ecs_entity_t e = ecs_insert(world,
+        ecs_value(Position, {10, 20}), ecs_value(Velocity, {1, 2}));
+    ecs_set(world, e, Mass, {5});
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = CloneRemoveVelocity
+    });
+
+    ecs_entity_t clone = ecs_clone(world, 0, e, true);
+    test_assert(clone != 0);
+    test_assert(clone != e);
+
+    const Position *p = ecs_get(world, clone, Position);
+    test_assert(p != NULL);
+    test_int(p->x, 10);
+    test_int(p->y, 20);
+    test_assert(!ecs_has(world, clone, Velocity));
+
+    const Mass *m = ecs_get(world, clone, Mass);
+    test_assert(m != NULL);
+    test_int(*m, 5);
+
+    ecs_fini(world);
+}
+
+void Clone_clone_w_value_w_delete_in_on_set_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_insert(world,
+        ecs_value(Position, {10, 20}), ecs_value(Velocity, {1, 2}));
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = CloneDelete
+    });
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Velocity) }},
+        .events = { EcsOnSet },
+        .callback = CloneGetVelocity
+    });
+
+    ecs_entity_t clone = ecs_clone(world, 0, e, true);
+    test_int(clone_velocity_x, 1);
+    test_assert(!ecs_is_alive(world, clone));
+    test_assert(ecs_is_alive(world, e));
+
+    ecs_fini(world);
+}
+
+void Clone_clone_w_value_w_get_other_in_on_set_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_entity_t e = ecs_insert(world,
+        ecs_value(Position, {10, 20}), ecs_value(Velocity, {1, 2}));
+
+    ecs_observer(world, {
+        .query.terms = {{ ecs_id(Position) }},
+        .events = { EcsOnSet },
+        .callback = CloneGetVelocity
+    });
+
+    ecs_entity_t clone = ecs_clone(world, 0, e, true);
+    test_assert(clone != 0);
+    test_int(clone_velocity_x, 1);
+
+    ecs_fini(world);
+}

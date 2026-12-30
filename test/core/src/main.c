@@ -1922,6 +1922,10 @@ void Clone_clone_w_value_dtor_no_copy(void);
 void Clone_clone_w_value_sparse_dtor_no_copy(void);
 void Clone_clone_w_value_dont_fragment_dtor_no_copy(void);
 void Clone_clone_dont_fragment_dtor_no_copy(void);
+void Clone_clone_w_value_w_add_in_on_set_observer(void);
+void Clone_clone_w_value_w_remove_in_on_set_observer(void);
+void Clone_clone_w_value_w_delete_in_on_set_observer(void);
+void Clone_clone_w_value_w_get_other_in_on_set_observer(void);
 
 // Testsuite 'ComponentLifecycle'
 void ComponentLifecycle_setup(void);
@@ -11652,6 +11656,22 @@ bake_test_case Clone_testcases[] = {
     {
         "clone_dont_fragment_dtor_no_copy",
         Clone_clone_dont_fragment_dtor_no_copy
+    },
+    {
+        "clone_w_value_w_add_in_on_set_observer",
+        Clone_clone_w_value_w_add_in_on_set_observer
+    },
+    {
+        "clone_w_value_w_remove_in_on_set_observer",
+        Clone_clone_w_value_w_remove_in_on_set_observer
+    },
+    {
+        "clone_w_value_w_delete_in_on_set_observer",
+        Clone_clone_w_value_w_delete_in_on_set_observer
+    },
+    {
+        "clone_w_value_w_get_other_in_on_set_observer",
+        Clone_clone_w_value_w_get_other_in_on_set_observer
     }
 };
 
@@ -20616,7 +20636,7 @@ static bake_test_suite suites[] = {
         "Clone",
         NULL,
         NULL,
-        26,
+        30,
         Clone_testcases
     },
     {

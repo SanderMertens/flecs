@@ -1980,7 +1980,11 @@
                 "clone_w_value_dtor_no_copy",
                 "clone_w_value_sparse_dtor_no_copy",
                 "clone_w_value_dont_fragment_dtor_no_copy",
-                "clone_dont_fragment_dtor_no_copy"
+                "clone_dont_fragment_dtor_no_copy",
+                "clone_w_value_w_add_in_on_set_observer",
+                "clone_w_value_w_remove_in_on_set_observer",
+                "clone_w_value_w_delete_in_on_set_observer",
+                "clone_w_value_w_get_other_in_on_set_observer"
             ]
         }, {
             "id": "ComponentLifecycle",
