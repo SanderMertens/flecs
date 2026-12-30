@@ -1726,6 +1726,9 @@ void OnDelete_delete_with_panic_target_and_user(void);
 void OnDelete_delete_query_entity_w_self_as_term(void);
 void OnDelete_delete_parent_of_query_entity_w_self_as_term(void);
 void OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove(void);
+void OnDelete_delete_parent_of_dont_fragment_target_w_on_remove_hook(void);
+void OnDelete_delete_parent_w_traversable_dont_fragment_pairs_to_child(void);
+void OnDelete_delete_dont_fragment_target_delete_other_in_on_remove_observer(void);
 
 // Testsuite 'Set'
 void Set_set_type_kind_wo_kind_component_from_script(void);
@@ -10892,6 +10895,18 @@ bake_test_case OnDelete_testcases[] = {
     {
         "delete_recycled_parent_after_new_w_parent_in_on_remove",
         OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove
+    },
+    {
+        "delete_parent_of_dont_fragment_target_w_on_remove_hook",
+        OnDelete_delete_parent_of_dont_fragment_target_w_on_remove_hook
+    },
+    {
+        "delete_parent_w_traversable_dont_fragment_pairs_to_child",
+        OnDelete_delete_parent_w_traversable_dont_fragment_pairs_to_child
+    },
+    {
+        "delete_dont_fragment_target_delete_other_in_on_remove_observer",
+        OnDelete_delete_dont_fragment_target_delete_other_in_on_remove_observer
     }
 };
 
@@ -20588,7 +20603,7 @@ static bake_test_suite suites[] = {
         "OnDelete",
         NULL,
         NULL,
-        144,
+        147,
         OnDelete_testcases
     },
     {

@@ -1068,10 +1068,8 @@ void flecs_component_delete_sparse(
         return;
     }
 
-    const ecs_type_info_t *ti = cr->type_info;
     const ecs_table_t *root = &world->store.root;
     if (action != EcsDelete && !ecs_id_is_wildcard(cr->id) &&
-        !(ti && ti->hooks.on_remove) &&
         !flecs_dont_fragment_should_emit(world, root, cr, EcsOnRemove) &&
         !flecs_dont_fragment_should_emit(world, root, cr, EcsOnSet))
     {
@@ -1097,7 +1095,7 @@ void flecs_component_delete_sparse(
         if (action == EcsDelete) {
             ecs_delete(world, to_delete[i]);
         } else {
-            ecs_remove_id(world, to_delete[i], cr->id);
+            flecs_remove_id_now(world, to_delete[i], cr->id);
         }
     }
 

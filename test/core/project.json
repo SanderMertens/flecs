@@ -1775,7 +1775,10 @@
                 "delete_with_panic_target_and_user",
                 "delete_query_entity_w_self_as_term",
                 "delete_parent_of_query_entity_w_self_as_term",
-                "delete_recycled_parent_after_new_w_parent_in_on_remove"
+                "delete_recycled_parent_after_new_w_parent_in_on_remove",
+                "delete_parent_of_dont_fragment_target_w_on_remove_hook",
+                "delete_parent_w_traversable_dont_fragment_pairs_to_child",
+                "delete_dont_fragment_target_delete_other_in_on_remove_observer"
             ]
         }, {
             "id": "Set",

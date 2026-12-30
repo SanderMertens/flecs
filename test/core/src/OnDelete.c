@@ -3856,3 +3856,95 @@ void OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove(void) {
 
     ecs_fini(world);
 }
+
+static int on_remove_target_alive = 0;
+
+static void OnRemoveCheckTarget(ecs_iter_t *it) {
+    ecs_entity_t tgt = ecs_pair_second(it->world, ecs_field_id(it, 0));
+    on_remove_target_alive += tgt && ecs_is_alive(it->world, tgt);
+}
+
+void OnDelete_delete_parent_of_dont_fragment_target_w_on_remove_hook(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ecs_add_id(world, ecs_id(Position), EcsDontFragment);
+
+    ecs_set_hooks(world, Position, {
+        .on_remove = OnRemoveCheckTarget
+    });
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t tgt = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_entity_t e = ecs_new(world);
+    ecs_set_pair(world, e, Position, tgt, {10, 20});
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, tgt));
+    test_assert(ecs_is_alive(world, e));
+    test_assert(!ecs_has_pair(world, e, ecs_id(Position), EcsWildcard));
+    test_int(on_remove_target_alive, 1);
+
+    ecs_fini(world);
+}
+
+void OnDelete_delete_parent_w_traversable_dont_fragment_pairs_to_child(void) {
+    ecs_world_t *world = ecs_init();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsTraversable);
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t parent = ecs_new(world);
+    ecs_entity_t child_1 = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_entity_t tgt = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_entity_t child_2 = ecs_new_w_pair(world, EcsChildOf, parent);
+    ecs_add_pair(world, child_1, Rel, tgt);
+    ecs_add_pair(world, child_2, Rel, tgt);
+
+    ecs_delete(world, parent);
+    test_assert(!ecs_is_alive(world, parent));
+    test_assert(!ecs_is_alive(world, child_1));
+    test_assert(!ecs_is_alive(world, tgt));
+    test_assert(!ecs_is_alive(world, child_2));
+
+    ecs_fini(world);
+}
+
+static ecs_entity_t delete_other_entity = 0;
+static int delete_other_invoked = 0;
+
+static void DeleteOtherOnRemove(ecs_iter_t *it) {
+    delete_other_invoked ++;
+    if (it->entities[0] != delete_other_entity) {
+        ecs_delete(it->stage, delete_other_entity);
+    }
+}
+
+void OnDelete_delete_dont_fragment_target_delete_other_in_on_remove_observer(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Rel);
+    ecs_add_id(world, Rel, EcsDontFragment);
+
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e1 = ecs_new_w_pair(world, Rel, tgt);
+    ecs_entity_t e2 = ecs_new_w_pair(world, Rel, tgt);
+    ecs_entity_t e3 = ecs_new_w_pair(world, Rel, tgt);
+
+    delete_other_entity = e2;
+    ecs_observer(world, {
+        .query.terms = {{ ecs_pair(Rel, EcsWildcard) }},
+        .events = { EcsOnRemove },
+        .callback = DeleteOtherOnRemove
+    });
+
+    ecs_delete(world, tgt);
+    test_assert(!ecs_is_alive(world, tgt));
+    test_assert(!ecs_is_alive(world, e2));
+    test_assert(!ecs_has_pair(world, e1, Rel, EcsWildcard));
+    test_assert(!ecs_has_pair(world, e3, Rel, EcsWildcard));
+    test_int(delete_other_invoked, 3);
+
+    ecs_fini(world);
+}
