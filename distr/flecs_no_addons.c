@@ -31566,6 +31566,32 @@ static void flecs_table_swap(
     flecs_table_check_sanity(table);
 }
 
+static void flecs_table_merge_remove_hooks(
+    ecs_world_t *world,
+    ecs_table_t *dst_table,
+    ecs_table_t *src_table)
+{
+    ECS_TABLE_LOCK(world, dst_table);
+    ECS_TABLE_LOCK(world, src_table);
+
+    int32_t dst_i = 0;
+    for (int32_t src_i = 0; src_i < src_table->column_count; src_i ++) {
+        if (dst_i < dst_table->column_count &&
+            flecs_column_id(dst_table, dst_i) == flecs_column_id(src_table, src_i))
+        {
+            dst_i ++;
+            continue;
+        }
+
+        flecs_table_invoke_remove_hooks(world, src_table, dst_table,
+            &src_table->data.columns[src_i], src_table->data.entities, 0,
+            src_table->data.count, false);
+    }
+
+    ECS_TABLE_UNLOCK(world, src_table);
+    ECS_TABLE_UNLOCK(world, dst_table);
+}
+
 void flecs_table_merge(
     ecs_world_t *world,
     ecs_table_t *dst_table,
@@ -31579,11 +31605,15 @@ void flecs_table_merge(
     flecs_table_check_sanity(dst_table);
 
     int32_t src_count = src_table->data.count;
-    int32_t dst_count = dst_table->data.count;
     if (!src_count) {
         return;
     }
 
+    if (src_table->flags & EcsTableHasDtors) {
+        flecs_table_merge_remove_hooks(world, dst_table, src_table);
+    }
+
+    int32_t dst_count = dst_table->data.count;
     int32_t src_traversable_count = src_table->_->traversable_count;
 
     ecs_entity_t *src_entities = src_table->data.entities;

@@ -7121,3 +7121,42 @@ void ComponentLifecycle_on_set_hook_create_entities_in_table_w_on_set_observer(v
 
     ecs_fini(world);
 }
+
+static int on_remove_position_sum = 0;
+static int on_remove_velocity_sum = 0;
+
+static void OnRemoveReadVelocity(ecs_iter_t *it) {
+    Position *p = ecs_field(it, Position, 0);
+    ecs_id_t ecs_id(Velocity) = ecs_lookup(it->world, "Velocity");
+    for (int i = 0; i < it->count; i ++) {
+        const Velocity *v = ecs_get(it->world, it->entities[i], Velocity);
+        test_assert(v != NULL);
+        on_remove_position_sum += (int)p[i].x;
+        on_remove_velocity_sum += (int)v->x;
+    }
+}
+
+void ComponentLifecycle_on_remove_pair_after_delete_target(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_COMPONENT(world, Position);
+    ECS_COMPONENT(world, Velocity);
+
+    ecs_set_hooks(world, Position, {
+        .on_remove = OnRemoveReadVelocity
+    });
+
+    ecs_entity_t tgt = ecs_new(world);
+    ecs_entity_t e1 = ecs_insert(world, ecs_value(Velocity, {1, 2}));
+    ecs_entity_t e2 = ecs_insert(world, ecs_value(Velocity, {3, 4}));
+    ecs_set_pair(world, e1, Position, tgt, {10, 20});
+    ecs_set_pair(world, e2, Position, tgt, {30, 40});
+
+    ecs_delete(world, tgt);
+    test_assert(!ecs_has_pair(world, e1, ecs_id(Position), EcsWildcard));
+    test_assert(!ecs_has_pair(world, e2, ecs_id(Position), EcsWildcard));
+    test_int(on_remove_position_sum, 40);
+    test_int(on_remove_velocity_sum, 4);
+
+    ecs_fini(world);
+}
