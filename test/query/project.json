@@ -2247,7 +2247,11 @@
                 "query_changed_after_table_clear_entities",
                 "iter_changed_after_test_other_entity_w_dont_fragment_target",
                 "write_to_sparse_component_of_fixed_source",
-                "query_changed_after_create_tables_while_iterating"
+                "query_changed_after_create_tables_while_iterating",
+                "iter_changed_optional_component_added_to_prefab",
+                "iter_changed_optional_component_added_to_parent",
+                "iter_changed_optional_not_read_component_added_to_prefab",
+                "iter_changed_component_added_to_nearer_prefab"
             ]
         }, {
             "id": "GroupBy",

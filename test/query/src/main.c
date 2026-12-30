@@ -2184,6 +2184,10 @@ void ChangeDetection_query_changed_after_table_clear_entities(void);
 void ChangeDetection_iter_changed_after_test_other_entity_w_dont_fragment_target(void);
 void ChangeDetection_write_to_sparse_component_of_fixed_source(void);
 void ChangeDetection_query_changed_after_create_tables_while_iterating(void);
+void ChangeDetection_iter_changed_optional_component_added_to_prefab(void);
+void ChangeDetection_iter_changed_optional_component_added_to_parent(void);
+void ChangeDetection_iter_changed_optional_not_read_component_added_to_prefab(void);
+void ChangeDetection_iter_changed_component_added_to_nearer_prefab(void);
 
 // Testsuite 'GroupBy'
 void GroupBy_group_by(void);
@@ -11849,6 +11853,22 @@ bake_test_case ChangeDetection_testcases[] = {
     {
         "query_changed_after_create_tables_while_iterating",
         ChangeDetection_query_changed_after_create_tables_while_iterating
+    },
+    {
+        "iter_changed_optional_component_added_to_prefab",
+        ChangeDetection_iter_changed_optional_component_added_to_prefab
+    },
+    {
+        "iter_changed_optional_component_added_to_parent",
+        ChangeDetection_iter_changed_optional_component_added_to_parent
+    },
+    {
+        "iter_changed_optional_not_read_component_added_to_prefab",
+        ChangeDetection_iter_changed_optional_not_read_component_added_to_prefab
+    },
+    {
+        "iter_changed_component_added_to_nearer_prefab",
+        ChangeDetection_iter_changed_component_added_to_nearer_prefab
     }
 };
 
@@ -16284,7 +16304,7 @@ static bake_test_suite suites[] = {
         "ChangeDetection",
         NULL,
         NULL,
-        91,
+        95,
         ChangeDetection_testcases
     },
     {

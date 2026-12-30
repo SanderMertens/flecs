@@ -85,6 +85,31 @@ static ecs_id_t* flecs_query_cache_match_set_ids(
     return dst;
 }
 
+static void flecs_query_cache_match_reset_monitor(
+    ecs_query_cache_t *cache,
+    ecs_query_cache_match_t *qm,
+    const ecs_iter_t *it)
+{
+    const ecs_query_t *q = cache->query;
+    ecs_termset_t fields = it->set_fields & q->read_fields;
+    int32_t i, field_count = q->field_count;
+    for (i = 0; i < field_count; i ++) {
+        ecs_termset_t field = (ecs_termset_t)(1llu << i);
+        if (!(fields & field)) {
+            continue;
+        }
+
+        if (!(qm->base.set_fields & field) ||
+            (qm->_sources[i] != it->sources[i]) ||
+            (qm->_ids[i] != it->ids[i]))
+        {
+            flecs_bfree(&cache->arrays, qm->_monitor);
+            qm->_monitor = NULL;
+            return;
+        }
+    }
+}
+
 /* Initialize cache entry element. */
 static void flecs_query_cache_match_set(
     ecs_query_cache_t *cache,
@@ -94,6 +119,10 @@ static void flecs_query_cache_match_set(
     ecs_query_t *query = cache->query;
     int8_t i, field_count = query->field_count;
     ecs_assert(field_count > 0, ECS_INTERNAL_ERROR, NULL);
+
+    if (!flecs_query_cache_is_trivial(cache) && qm->_monitor) {
+        flecs_query_cache_match_reset_monitor(cache, qm, it);
+    }
 
     qm->base.table = it->table;
     qm->base.set_fields = it->set_fields;
