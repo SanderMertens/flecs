@@ -83043,9 +83043,6 @@ static void flecs_query_cache_match_set(
 
     qm->_ids = flecs_query_cache_match_set_ids(
         cache, qm->_ids, query->ids, it->ids);
-    qm->_sources = flecs_query_cache_match_set_ids(
-        cache, qm->_sources, ECS_CONST_CAST(
-            ecs_entity_t*, flecs_query_this_sources), it->sources);
     qm->_up_fields = it->up_fields;
 
     if (!qm->_trs) {
@@ -83055,7 +83052,15 @@ static void flecs_query_cache_match_set(
     for (i = 0; i < field_count; i ++) {
         bool owned = !it->sources[i] && !(it->up_fields & (1llu << i));
         qm->_trs[i] = owned ? it->trs[i] : NULL;
+        if (qm->_monitor && !owned && qm->_sources[i] != it->sources[i]) {
+            flecs_bfree(&cache->arrays, qm->_monitor);
+            qm->_monitor = NULL;
+        }
     }
+
+    qm->_sources = flecs_query_cache_match_set_ids(
+        cache, qm->_sources, ECS_CONST_CAST(
+            ecs_entity_t*, flecs_query_this_sources), it->sources);
 }
 
 FLECS_NOINLINE bool flecs_query_cache_match_trivial(
