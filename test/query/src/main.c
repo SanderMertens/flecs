@@ -2791,6 +2791,7 @@ void NonFragmentingChildOf_this_src_written_2_tables_parent_w_any(void);
 void NonFragmentingChildOf_this_src_written_2_tables_mixed_w_any(void);
 void NonFragmentingChildOf_this_src_not_childof_wildcard(void);
 void NonFragmentingChildOf_this_src_not_childof_any(void);
+void NonFragmentingChildOf_this_src_not_childof_parent(void);
 void NonFragmentingChildOf_this_src_childof_parent(void);
 void NonFragmentingChildOf_this_src_childof_parent_w_tag(void);
 void NonFragmentingChildOf_this_src_childof_parent_w_tag_single_child(void);
@@ -14229,6 +14230,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_this_src_not_childof_any
     },
     {
+        "this_src_not_childof_parent",
+        NonFragmentingChildOf_this_src_not_childof_parent
+    },
+    {
         "this_src_childof_parent",
         NonFragmentingChildOf_this_src_childof_parent
     },
@@ -16334,7 +16339,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        393,
+        394,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

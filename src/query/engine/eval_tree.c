@@ -520,7 +520,9 @@ static bool flecs_query_tree_with_pre(
         return result;
     }
 
-    if (range.table->flags & EcsTableHasParent) {
+    if ((range.table->flags & EcsTableHasParent) &&
+        ctx->query->pub.terms[op->term_index].oper != EcsNot)
+    {
         flecs_query_iter_set_id(
             ctx->it, op->field_index, ecs_pair(EcsChildOf, EcsWildcard));
         return true;
@@ -840,7 +842,7 @@ static bool flecs_query_tree_up_rows(
         }
 
         op_ctx->range = range;
-        op_ctx->cur = flecs_query_up_init(op, ctx, up_ctx);
+        op_ctx->cur = flecs_query_up_init(op, ctx, up_ctx) || !up_ctx->trav;
         if (!op_ctx->cur) {
             if (not_oper) {
                 if (yield_not) {

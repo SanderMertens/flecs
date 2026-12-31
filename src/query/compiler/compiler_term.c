@@ -1112,6 +1112,9 @@ static void flecs_query_set_op_kind(
             } else {
                 if (!src_is_var) {
                     op->kind = EcsQueryTreeWith;
+                } else if (term->oper == EcsNot && op->kind == EcsQueryAnd) {
+                    op->kind = term->flags_ & EcsTermIsCacheable && query->cache
+                        ? EcsQueryTreeSelfUpPost : EcsQueryTreeSelfUpNot;
                 } else {
                     if (op->kind == EcsQueryAnd) {
                         if (ECS_PAIR_SECOND(term->id) == EcsWildcard) {
@@ -1263,7 +1266,7 @@ int flecs_query_compile_term(
 
     bool is_not = (term->oper == EcsNot) && !builtin_pred;
     if (op.kind == EcsQuerySparseNot || op.kind == EcsQueryTreeUpNot ||
-        op.kind == EcsQueryTreeSelfUpNot)
+        op.kind == EcsQueryTreeSelfUpNot || op.kind == EcsQueryTreeSelfUpPost)
     {
         is_not = is_optional = false;
     }
