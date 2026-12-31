@@ -1084,8 +1084,8 @@ static void flecs_query_set_op_kind(
                     op->kind = EcsQueryTreeSelfUpPost;
                 } else if (query->pub.flags & EcsQueryNested) {
                     op->kind = EcsQueryTreeSelfUpPre;
-                } else if (term->oper == EcsNot &&
-                    !(term->flags_ & EcsTermIsToggle))
+                } else if (term->oper == EcsOptional || (term->oper == EcsNot &&
+                    !(term->flags_ & EcsTermIsToggle)))
                 {
                     op->kind = EcsQueryTreeSelfUpNot;
                 }

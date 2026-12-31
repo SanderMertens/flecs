@@ -316,6 +316,7 @@ typedef struct {
     ecs_entity_t tgt;
     ecs_table_range_t range;
     int32_t cur;
+    bool matched;
 } ecs_query_tree_up_ctx_t;
 
 /* Cache for storing results of upward/downward "all" traversal. This type of 

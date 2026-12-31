@@ -1734,6 +1734,7 @@ typedef struct {
     ecs_entity_t tgt;
     ecs_table_range_t range;
     int32_t cur;
+    bool matched;
 } ecs_query_tree_up_ctx_t;
 
 /* Cache for storing results of upward/downward "all" traversal. This type of 
@@ -86115,8 +86116,8 @@ static void flecs_query_set_op_kind(
                     op->kind = EcsQueryTreeSelfUpPost;
                 } else if (query->pub.flags & EcsQueryNested) {
                     op->kind = EcsQueryTreeSelfUpPre;
-                } else if (term->oper == EcsNot &&
-                    !(term->flags_ & EcsTermIsToggle))
+                } else if (term->oper == EcsOptional || (term->oper == EcsNot &&
+                    !(term->flags_ & EcsTermIsToggle)))
                 {
                     op->kind = EcsQueryTreeSelfUpNot;
                 }
@@ -91872,25 +91873,23 @@ bool flecs_query_tree_up_not(
         return false;
     }
 
+    ecs_query_tree_up_ctx_t *op_ctx = flecs_op_ctx(ctx, op, tree_up);
     bool not = ctx->query->pub.terms[op->term_index].oper == EcsNot &&
         !(op->match_flags & EcsTermIsToggle);
-    if (!(range.table->flags & EcsTableHasParent) ||
-        (self && !redo && flecs_query_with(op, false, ctx)))
+    if (redo ? op_ctx->matched : (!(range.table->flags & EcsTableHasParent) ||
+        (self && flecs_query_with(op, false, ctx))))
     {
-        if (redo) {
-            return false;
-        }
-
-        bool result;
-        if (self) {
-            result = flecs_query_self_up_with(op, false, ctx);
-        } else {
-            result = flecs_query_up_with(op, false, ctx);
-        }
-
+        bool result = self ? flecs_query_self_up_with(op, redo, ctx)
+            : flecs_query_up_with(op, redo, ctx);
+        op_ctx->matched = result;
+        op_ctx->cur = 0;
         if (result) {
             ECS_TERMSET_SET(ctx->it->set_fields, 1llu << op->field_index);
             return !not;
+        }
+
+        if (redo) {
+            return false;
         }
 
         ECS_TERMSET_CLEAR(ctx->it->set_fields, 1llu << op->field_index);
@@ -91898,6 +91897,7 @@ bool flecs_query_tree_up_not(
         return true;
     }
 
+    op_ctx->matched = false;
     return flecs_query_tree_up_rows(op, redo, ctx, range, not, true);
 }
 

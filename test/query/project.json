@@ -2890,6 +2890,8 @@
                 "this_src_optional_childof_wildcard",
                 "this_src_optional_childof_any",
                 "this_src_optional_childof_var",
+                "this_src_optional_self_up_parent_wo_component",
+                "this_src_optional_self_up_wildcard_owned_2_targets",
                 "this_src_not_scope_childof_parent",
                 "this_src_not_scope_childof_parent_after_nested_scope",
                 "var_src_not_scope_childof_parent",
