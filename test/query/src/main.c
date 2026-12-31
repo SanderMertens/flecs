@@ -1651,6 +1651,8 @@ void Scopes_max_scope_nesting(void);
 void Scopes_not_scope_this_entity_before_this_src(void);
 void Scopes_not_scope_this_entity_before_this_src_w_var(void);
 void Scopes_scope_this_entity_before_this_src(void);
+void Scopes_not_scope_dont_fragment(void);
+void Scopes_not_scope_childof_empty_table(void);
 
 // Testsuite 'Traversal'
 void Traversal_setup(void);
@@ -2793,6 +2795,9 @@ void NonFragmentingChildOf_this_src_not_childof_wildcard(void);
 void NonFragmentingChildOf_this_src_not_childof_any(void);
 void NonFragmentingChildOf_this_src_not_childof_parent(void);
 void NonFragmentingChildOf_this_src_not_childof_var_w_var_src(void);
+void NonFragmentingChildOf_this_src_not_scope_childof_parent(void);
+void NonFragmentingChildOf_this_src_not_scope_childof_parent_after_nested_scope(void);
+void NonFragmentingChildOf_var_src_not_scope_childof_parent(void);
 void NonFragmentingChildOf_this_src_childof_parent(void);
 void NonFragmentingChildOf_this_src_childof_parent_w_tag(void);
 void NonFragmentingChildOf_this_src_childof_parent_w_tag_single_child(void);
@@ -9743,6 +9748,14 @@ bake_test_case Scopes_testcases[] = {
     {
         "scope_this_entity_before_this_src",
         Scopes_scope_this_entity_before_this_src
+    },
+    {
+        "not_scope_dont_fragment",
+        Scopes_not_scope_dont_fragment
+    },
+    {
+        "not_scope_childof_empty_table",
+        Scopes_not_scope_childof_empty_table
     }
 };
 
@@ -14239,6 +14252,18 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_this_src_not_childof_var_w_var_src
     },
     {
+        "this_src_not_scope_childof_parent",
+        NonFragmentingChildOf_this_src_not_scope_childof_parent
+    },
+    {
+        "this_src_not_scope_childof_parent_after_nested_scope",
+        NonFragmentingChildOf_this_src_not_scope_childof_parent_after_nested_scope
+    },
+    {
+        "var_src_not_scope_childof_parent",
+        NonFragmentingChildOf_var_src_not_scope_childof_parent
+    },
+    {
         "this_src_childof_parent",
         NonFragmentingChildOf_this_src_childof_parent
     },
@@ -16262,7 +16287,7 @@ static bake_test_suite suites[] = {
         "Scopes",
         Scopes_setup,
         NULL,
-        16,
+        18,
         Scopes_testcases,
         2,
         Scopes_params
@@ -16344,7 +16369,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        395,
+        398,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

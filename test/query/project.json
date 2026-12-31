@@ -1703,7 +1703,9 @@
                 "max_scope_nesting",
                 "not_scope_this_entity_before_this_src",
                 "not_scope_this_entity_before_this_src_w_var",
-                "scope_this_entity_before_this_src"
+                "scope_this_entity_before_this_src",
+                "not_scope_dont_fragment",
+                "not_scope_childof_empty_table"
             ]
         }, {
             "id": "Traversal",
@@ -2884,6 +2886,9 @@
                 "this_src_not_childof_any",
                 "this_src_not_childof_parent",
                 "this_src_not_childof_var_w_var_src",
+                "this_src_not_scope_childof_parent",
+                "this_src_not_scope_childof_parent_after_nested_scope",
+                "var_src_not_scope_childof_parent",
                 "this_src_childof_parent",
                 "this_src_childof_parent_w_tag",
                 "this_src_childof_parent_w_tag_single_child",

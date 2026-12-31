@@ -354,6 +354,7 @@ typedef struct {
  /* Each context */
 typedef struct {
     int32_t row;
+    ecs_table_range_t range;
 } ecs_query_each_ctx_t;
 
  /* Setthis context */

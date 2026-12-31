@@ -1772,6 +1772,7 @@ typedef struct {
  /* Each context */
 typedef struct {
     int32_t row;
+    ecs_table_range_t range;
 } ecs_query_each_ctx_t;
 
  /* Setthis context */
@@ -85680,7 +85681,8 @@ static int flecs_query_ensure_scope_var(
 {
     ecs_var_id_t var = ref->var;
 
-    if (query->vars[var].kind == EcsVarEntity && 
+    if ((op->flags & (EcsQueryIsVar << ref_kind)) &&
+        query->vars[var].kind == EcsVarEntity && 
         !flecs_query_is_written(var, ctx->written)) 
     {
         ecs_var_id_t table_var = query->vars[var].table_id;
@@ -85708,32 +85710,35 @@ static int flecs_query_ensure_scope_vars(
 {
     /* If the scope uses variables as entity that have only been written as
      * table, resolve them as entities before entering the scope. */
-    ecs_term_t *cur = term;
-    while(ECS_TERM_REF_ID(&cur->first) != EcsScopeClose) {
+    ecs_term_t *cur = term, *end = &query->pub.terms[query->pub.term_count];
+    for (; cur < end && (cur->flags_ & EcsTermIsScope); cur ++) {
         /* Dummy operation to obtain variable information for term */
         ecs_query_op_t op = {0};
         flecs_query_compile_term_ref(world, query, &op, &cur->first, 
             &op.first, EcsQueryFirst, EcsVarEntity, ctx, false);
         flecs_query_compile_term_ref(world, query, &op, &cur->second, 
             &op.second, EcsQuerySecond, EcsVarEntity, ctx, false);
+        flecs_query_compile_term_ref(world, query, &op, &cur->src, 
+            &op.src, EcsQuerySrc, EcsVarAny, ctx, false);
 
-        if (op.flags & (EcsQueryIsVar << EcsQueryFirst)) {
-            if (flecs_query_ensure_scope_var(
-                query, &op, &op.first, EcsQueryFirst, ctx))
-            {
-                goto error;
-            }
-        }
-
-        if (op.flags & (EcsQueryIsVar << EcsQuerySecond)) {
-            if (flecs_query_ensure_scope_var(
+        if (flecs_query_ensure_scope_var(
+                query, &op, &op.first, EcsQueryFirst, ctx) ||
+            flecs_query_ensure_scope_var(
                 query, &op, &op.second, EcsQuerySecond, ctx))
-            {
-                goto error;
-            }
+        {
+            goto error;
         }
 
-        cur ++;
+        bool match_rows = cur->trav == EcsChildOf || (cur->flags_ &
+            (EcsTermDontFragment|EcsTermMatchDontFragment|
+                EcsTermNonFragmentingChildOf));
+        if (term->oper == EcsNot && match_rows &&
+            (op.flags & (EcsQueryIsVar << EcsQuerySrc)) &&
+            flecs_query_is_written(op.src.var, ctx->written))
+        {
+            flecs_query_insert_each(op.src.var, op.src.var, ctx, false);
+            ecs_vec_last_t(ctx->ops, ecs_query_op_t)->match_flags = cur->flags_;
+        }
     }
 
     return 0;
@@ -87480,35 +87485,31 @@ static bool flecs_query_each(
     const ecs_query_run_ctx_t *ctx)
 {
     ecs_query_each_ctx_t *op_ctx = flecs_op_ctx(ctx, op, each);
-    int32_t row;
-
-    ecs_table_range_t range = flecs_query_var_get_range(op->first.var, ctx);
-    ecs_table_t *table = range.table;
-    ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_table_range_t *range = &op_ctx->range;
 
     if (!redo) {
-        if (!ecs_table_count(table)) {
-            return false;
+        *range = flecs_query_var_get_range(op->first.var, ctx);
+        ecs_assert(range->table != NULL, ECS_INTERNAL_ERROR, NULL);
+
+        op_ctx->row = range->offset;
+        if (!range->count) {
+            range->count = ecs_table_count(range->table);
         }
 
-        row = op_ctx->row = range.offset;
-    } else {
-        int32_t end = range.count;
-        if (end) {
-            end += range.offset;
-        } else {
-            end = ecs_table_count(table);
+        bool split = op->src.var != op->first.var ||
+            (range->table->flags & EcsTableHasParent) || (op->match_flags &
+                (EcsTermDontFragment|EcsTermMatchDontFragment));
+        if (!split || !range->count) {
+            op_ctx->row += range->count;
+            return op->src.var == op->first.var;
         }
-
-        row = ++ op_ctx->row;
-        if (op_ctx->row >= end) {
-            return false;
-        }
+    } else if (++ op_ctx->row >= (range->offset + range->count)) {
+        ctx->vars[op->first.var].range = *range;
+        return false;
     }
 
-    ecs_assert(row < ecs_table_count(table), ECS_INTERNAL_ERROR, NULL);
-    const ecs_entity_t *entities = ecs_table_entities(table);
-    flecs_query_var_set_entity(op, op->src.var, entities[row], ctx);
+    ecs_table_range_t row = { range->table, op_ctx->row, 1 };
+    flecs_query_src_set_range(op, &row, ctx);
 
     return true;
 }
