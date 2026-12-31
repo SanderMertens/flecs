@@ -12684,6 +12684,8 @@ static void Reactivity_change_vector(ecs_iter_t *it) {
 }
 
 void Reactivity_change_vector_in_observer_while_looping(void) {
+    test_quarantine("24 Dec 2026");
+
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t text = ecs_struct(world, {

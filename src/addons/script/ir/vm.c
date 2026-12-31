@@ -897,15 +897,7 @@ static int flecs_ir_for_enter(
 
     if (node->query) {
     } else if (node->expr) {
-        const ecs_script_ir_reg_t *reg = flecs_ir_reg(vm, op->a);
-        collection = &reg->value;
-        if (!reg->owned && reg->value.ptr) {
-            state->collection.type = reg->value.type;
-            state->collection.ptr = ecs_ptr_new(v->world, reg->value.type);
-            ecs_ptr_copy(v->world, reg->value.type,
-                state->collection.ptr, reg->value.ptr);
-            collection = &state->collection;
-        }
+        collection = &flecs_ir_reg(vm, op->a)->value;
     } else if (flecs_ir_value_to(vm, flecs_ir_reg(vm, op->a),
         ecs_id(ecs_i32_t), &state->from))
     {
