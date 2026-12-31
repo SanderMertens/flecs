@@ -147,7 +147,7 @@ static void flecs_query_change_detection(
     if (!(it->flags & EcsIterSkip)) {
         /* Mark table columns that are written to dirty */
         flecs_query_mark_fields_dirty(impl, it);
-        if (qit->elem) {
+        if (qit->elem && !(it->flags & EcsIterSkipMonitors)) {
             if (impl->pub.flags & EcsQueryHasChangeDetection) {
                 /* If this query uses change detection, synchronize the
                  * monitor for the iterated table with the query */
@@ -580,7 +580,7 @@ done:
     if (impl->pub.write_fields & impl->pub.fixed_fields) {
         flecs_query_mark_fixed_fields_dirty(impl, it);
     }
-    if (ctx.query->monitor) {
+    if (ctx.query->monitor && !(it->flags & EcsIterSkipMonitors)) {
         flecs_query_update_fixed_monitor(
             ECS_CONST_CAST(ecs_query_impl_t*, ctx.query));
     }

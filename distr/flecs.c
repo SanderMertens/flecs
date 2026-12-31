@@ -13676,6 +13676,7 @@ ecs_iter_t ecs_worker_iter(
     result.next = ecs_worker_next;
     result.fini = ecs_chained_iter_fini;
     result.chain_it = ECS_CONST_CAST(ecs_iter_t*, it);
+    result.chain_it->flags |= index ? EcsIterSkipMonitors : 0;
 
     return result;
 error:
@@ -81523,7 +81524,9 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
         ecs_table_t *table = qm->base.table;
         if (!ecs_table_count(table)) {
             if (!(it->flags & EcsIterMatchEmptyTables)) {
-                if (ctx->query->pub.flags & EcsQueryHasChangeDetection) {
+                if ((ctx->query->pub.flags & EcsQueryHasChangeDetection) &&
+                    !(it->flags & EcsIterSkipMonitors))
+                {
                     ecs_query_impl_t *impl = flecs_query_impl(it->query);
                     flecs_query_sync_match_monitor(impl, qm);
 
@@ -88359,7 +88362,7 @@ static void flecs_query_change_detection(
     if (!(it->flags & EcsIterSkip)) {
         /* Mark table columns that are written to dirty */
         flecs_query_mark_fields_dirty(impl, it);
-        if (qit->elem) {
+        if (qit->elem && !(it->flags & EcsIterSkipMonitors)) {
             if (impl->pub.flags & EcsQueryHasChangeDetection) {
                 /* If this query uses change detection, synchronize the
                  * monitor for the iterated table with the query */
@@ -88792,7 +88795,7 @@ done:
     if (impl->pub.write_fields & impl->pub.fixed_fields) {
         flecs_query_mark_fixed_fields_dirty(impl, it);
     }
-    if (ctx.query->monitor) {
+    if (ctx.query->monitor && !(it->flags & EcsIterSkipMonitors)) {
         flecs_query_update_fixed_monitor(
             ECS_CONST_CAST(ecs_query_impl_t*, ctx.query));
     }

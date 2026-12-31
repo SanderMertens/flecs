@@ -11703,6 +11703,7 @@ ecs_iter_t ecs_worker_iter(
     result.next = ecs_worker_next;
     result.fini = ecs_chained_iter_fini;
     result.chain_it = ECS_CONST_CAST(ecs_iter_t*, it);
+    result.chain_it->flags |= index ? EcsIterSkipMonitors : 0;
 
     return result;
 error:

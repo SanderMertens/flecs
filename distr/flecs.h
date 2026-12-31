@@ -798,6 +798,7 @@ extern "C" {
 
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
+#define EcsIterSkipMonitors            (1u << 2u)
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
 #define EcsIterTrivialGeneric          (1u << 4u)  /* Trivial iterator mode that can skip tables. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
