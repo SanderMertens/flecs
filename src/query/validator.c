@@ -672,7 +672,7 @@ int flecs_term_finalize(
 
     /* If term queries for !(ChildOf, _), translate it to the builtin 
      * (ChildOf, 0) index which is a cheaper way to find root entities */
-    if (term->oper == EcsNot && (
+    if (term->oper == EcsNot && !(term->src.id & EcsUp) && (
             (term->id == ecs_pair(EcsChildOf, EcsAny)) ||
             (term->id == ecs_pair(EcsChildOf, EcsWildcard))
         ))

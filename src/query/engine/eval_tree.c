@@ -404,7 +404,9 @@ bool flecs_query_tree_with(
     ecs_entity_t tgt = ECS_PAIR_SECOND(id);
 
     /* Root */
-    if (!(table->flags & EcsTableHasParent)) {
+    if (!(table->flags & EcsTableHasParent) ||
+        (op->kind == EcsQueryTreeSelfUpPre && tgt))
+    {
         if (!tgt) {
             int8_t field_index = op->field_index;
             it->set_fields &= (ecs_termset_t)~(1llu << field_index);
@@ -862,7 +864,10 @@ static bool flecs_query_tree_up_rows(
     bool found;
     while (flecs_query_up_parent_next(op, ctx, up_ctx, &up, &found)) {
         if (not_oper) {
-            if (found) {
+            ecs_entity_t parent = up_ctx->parents[up_ctx->cur].value;
+            if (found || (parent && (ctx->query->pub.terms[op->term_index].src.id &
+                EcsSelf) && ecs_id_match(ecs_childof(parent), up_ctx->with)))
+            {
                 continue;
             }
 
