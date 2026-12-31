@@ -57264,6 +57264,10 @@ static int flecs_meta_cursor_from_str(
         } else if (opaque->assign_char && value[0] && !value[1]) {
             opaque->assign_char(ptr, value[0]);
             break;
+        } else if (opaque->assign_int && flecs_meta_valid_digit(value)) {
+            return value[0] == '-'
+                ? ecs_meta_set_int(cursor, strtoll(value, NULL, 10))
+                : ecs_meta_set_uint(cursor, strtoull(value, NULL, 10));
         } else if (opaque->assign_entity) {
             ecs_entity_t e = 0;
             if (flecs_meta_cursor_lookup(cursor, value, &e)) {
@@ -61679,7 +61683,8 @@ static int flecs_meta_write_primitive(
     }
 
     bool quote = format == EcsMetaJson &&
-        ((kind == EcsOpI64 && *(const int64_t*)ptr >= 2147483648) ||
+        ((kind == EcsOpI64 && (*(const int64_t*)ptr >= 2147483648 ||
+            *(const int64_t*)ptr < INT32_MIN)) ||
          (kind == EcsOpU64 && *(const uint64_t*)ptr >= 2147483648));
     if (quote) {
         ecs_strbuf_appendch(str, '"');

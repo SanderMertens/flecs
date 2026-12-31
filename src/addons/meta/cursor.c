@@ -666,6 +666,10 @@ static int flecs_meta_cursor_from_str(
         } else if (opaque->assign_char && value[0] && !value[1]) {
             opaque->assign_char(ptr, value[0]);
             break;
+        } else if (opaque->assign_int && flecs_meta_valid_digit(value)) {
+            return value[0] == '-'
+                ? ecs_meta_set_int(cursor, strtoll(value, NULL, 10))
+                : ecs_meta_set_uint(cursor, strtoull(value, NULL, 10));
         } else if (opaque->assign_entity) {
             ecs_entity_t e = 0;
             if (flecs_meta_cursor_lookup(cursor, value, &e)) {
