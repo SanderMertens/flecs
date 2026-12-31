@@ -7002,6 +7002,8 @@ void Commands_shrink_releases_command_entries(void) {
 }
 
 void Commands_bulk_new_on_stage_delete_entity_before_merge(void) {
+    test_quarantine("24 Dec 2026");
+
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

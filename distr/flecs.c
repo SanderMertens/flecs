@@ -6560,7 +6560,7 @@ static void flecs_flush_bulk_new(
 
         for (i = count - 1; table != root && i >= 0; i --) {
             ecs_entity_t e = entities[i];
-            ecs_record_t *r = flecs_entities_try(world, e);
+            ecs_record_t *r = flecs_entities_get(world, e);
             if (r && r->table == root && !(r->row & ECS_ROW_FLAGS_MASK)) {
                 flecs_table_delete(
                     world, root, ECS_RECORD_TO_ROW(r->row), false);
@@ -6582,12 +6582,6 @@ static void flecs_flush_bulk_new(
         }
 
         for (i = 0; i < first; i ++) {
-            if (flecs_entities_exists(world, entities[i]) &&
-                !flecs_entities_is_alive(world, entities[i]))
-            {
-                continue;
-            }
-
             ecs_record_t *r = flecs_entities_ensure(world, entities[i]);
             if (!r->table) {
                 flecs_add_to_root_table(world, entities[i]);
