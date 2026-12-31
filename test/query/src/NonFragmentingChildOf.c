@@ -2014,6 +2014,50 @@ void NonFragmentingChildOf_this_src_not_childof_parent(void) {
     ecs_fini(world);
 }
 
+void NonFragmentingChildOf_this_src_not_childof_var_w_var_src(void) {
+    ecs_world_t *world = ecs_mini();
+
+    ECS_TAG(world, Foo);
+    ECS_TAG(world, Bar);
+
+    ecs_entity_t p1 = ecs_new_w(world, Bar);
+    ecs_entity_t p2 = ecs_new_w(world, Bar);
+    ecs_entity_t c = ecs_insert(world, ecs_value(EcsParent, {p1}));
+    ecs_add(world, c, Foo);
+    ecs_entity_t e = ecs_new_w(world, Foo);
+
+    ecs_query_t *q = ecs_query(world, {
+        .expr = "Foo, !ChildOf($this, $p), Bar($p)",
+        .cache_kind = cache_kind
+    });
+
+    test_assert(q != NULL);
+
+    int p_var = ecs_query_find_var(q, "p");
+    test_assert(p_var != -1);
+
+    ecs_iter_t it = ecs_query_iter(world, q);
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(p1, ecs_iter_get_var(&it, p_var));
+    test_uint(p1, ecs_field_src(&it, 2));
+    test_bool(false, ecs_field_is_set(&it, 1));
+
+    test_bool(true, ecs_query_next(&it));
+    test_int(1, it.count);
+    test_uint(e, it.entities[0]);
+    test_uint(p2, ecs_iter_get_var(&it, p_var));
+    test_uint(p2, ecs_field_src(&it, 2));
+    test_bool(false, ecs_field_is_set(&it, 1));
+
+    test_bool(false, ecs_query_next(&it));
+
+    ecs_query_fini(q);
+
+    ecs_fini(world);
+}
+
 void NonFragmentingChildOf_this_src_childof_parent(void) {
     ecs_world_t *world = ecs_mini();
 

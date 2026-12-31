@@ -2883,6 +2883,7 @@
                 "this_src_not_childof_wildcard",
                 "this_src_not_childof_any",
                 "this_src_not_childof_parent",
+                "this_src_not_childof_var_w_var_src",
                 "this_src_childof_parent",
                 "this_src_childof_parent_w_tag",
                 "this_src_childof_parent_w_tag_single_child",

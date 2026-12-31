@@ -86499,12 +86499,12 @@ int flecs_query_compile_term(
         flecs_query_write_ctx(op.src.var, ctx, cond_write);
     }
 
-    if (first_is_var) {
+    if (first_is_var && (is_not || is_optional || term->oper != EcsNot)) {
         flecs_query_write(op.first.var, &op.written);
         flecs_query_write_ctx(op.first.var, ctx, cond_write);
     }
 
-    if (second_is_var) {
+    if (second_is_var && (is_not || is_optional || term->oper != EcsNot)) {
         flecs_query_write(op.second.var, &op.written);
         flecs_query_write_ctx(op.second.var, ctx, cond_write);
     }
