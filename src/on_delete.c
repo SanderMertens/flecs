@@ -568,7 +568,8 @@ static void flecs_remove_from_table(
 
 static void flecs_on_delete_clear_sparse(
     ecs_world_t *world,
-    ecs_component_record_t *cr)
+    ecs_component_record_t *cr,
+    ecs_entity_t action)
 {
     ecs_component_record_t *cur = cr;
     while ((cur = flecs_component_second_next(cur))) {
@@ -576,11 +577,11 @@ static void flecs_on_delete_clear_sparse(
             continue;
         }
 
-        if (cur->flags & EcsIdOnDeleteTargetPanic) {
+        if (!action && (cur->flags & EcsIdOnDeleteTargetPanic)) {
             flecs_throw_invalid_delete(world, cr->id);
         } else {
-            flecs_component_delete_sparse(
-                world, cur, ECS_ID_ON_DELETE_TARGET(cur->flags));
+            flecs_component_delete_sparse(world, cur,
+                action ? action : ECS_ID_ON_DELETE_TARGET(cur->flags));
         }
     }
 }
@@ -682,7 +683,8 @@ static void flecs_on_delete_clear_entities(
                (ECS_PAIR_FIRST(cr->id) == EcsWildcard) &&
                (cr->flags & EcsIdMatchDontFragment))
             {
-                flecs_on_delete_clear_sparse(world, cr);
+                flecs_on_delete_clear_sparse(
+                    world, cr, ids[i].delete_id ? 0 : action);
             }
 
             if (cr->flags & EcsIdDontFragment) {
