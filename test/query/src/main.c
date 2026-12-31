@@ -2711,6 +2711,7 @@ void DontFragment_this_up_childof_nearest_ancestor(void);
 void DontFragment_this_up_childof_2_parents_in_same_table(void);
 void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_childof(void);
 void DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof(void);
+void DontFragment_this_optional_tag_not_first_in_table(void);
 
 // Testsuite 'NonFragmentingChildOf'
 void NonFragmentingChildOf_setup(void);
@@ -13929,6 +13930,10 @@ bake_test_case DontFragment_testcases[] = {
     {
         "this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof",
         DontFragment_this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof
+    },
+    {
+        "this_optional_tag_not_first_in_table",
+        DontFragment_this_optional_tag_not_first_in_table
     }
 };
 
@@ -16390,7 +16395,7 @@ static bake_test_suite suites[] = {
         "DontFragment",
         DontFragment_setup,
         NULL,
-        182,
+        183,
         DontFragment_testcases,
         1,
         DontFragment_params
