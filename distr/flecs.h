@@ -21389,6 +21389,7 @@ typedef struct ecs_meta_cursor_t {
     int16_t depth;                                 /**< Current scope depth. */
     bool valid;                                    /**< Whether the cursor points to a valid field. */
     bool is_primitive_scope;                       /**< If in root scope, this allows for a push for primitive types. */
+    bool is_member_path;
 
     /** Custom entity lookup action for overriding default ecs_lookup(). */
     ecs_entity_t (*lookup_action)(ecs_world_t*, const char*, void*);

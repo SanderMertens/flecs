@@ -56829,7 +56829,7 @@ ecs_meta_cursor_t ecs_meta_cursor(
     result.world = world;
     result.scope[0] = (ecs_meta_scope_t){0};
     result.depth = 0;
-    result.is_primitive_scope = false;
+    result.is_primitive_scope = result.is_member_path = false;
     result.lookup_action = NULL;
     result.lookup_ctx = NULL;
     result.valid = !flecs_meta_cursor_push_type(world, result.scope, type, ptr);
@@ -57690,7 +57690,10 @@ static int flecs_meta_member_path(
                 member = token;
             }
 
-            if (moved && ecs_meta_push(cursor) != 0) {
+            cursor->is_member_path = true;
+            int push_result = moved ? ecs_meta_push(cursor) : 0;
+            cursor->is_member_path = false;
+            if (push_result) {
                 goto error;
             }
 
@@ -57956,7 +57959,8 @@ int ecs_meta_push(
             ecs_map_t *map = cursor->scope[0].ptr ? ptr : NULL;
             if (map) {
                 ecs_map_init_if(map, NULL);
-                flecs_meta_map_clear(map, next_scope->ops[0].type_info, false);
+                flecs_meta_map_clear(cursor->is_member_path ? NULL : map,
+                    next_scope->ops[0].type_info, false);
             }
 
             next_scope->ptr = NULL;
