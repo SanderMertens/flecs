@@ -13592,6 +13592,7 @@ bool ecs_page_next(
             /* No entities to iterate in current table */
             iter->offset -= count;
             it->count = 0;
+            chain_it->flags |= chain_it->count ? EcsIterSkip : 0;
             continue;
         }
 
@@ -13647,6 +13648,7 @@ yield:
 
 done:
     /* Cleanup iterator resources if it wasn't yet depleted */
+    chain_it->flags |= EcsIterSkip;
     ecs_iter_fini(chain_it);
 
 depleted:
@@ -13723,6 +13725,8 @@ bool ecs_worker_next(
             }
             break;
         }
+
+        chain_it->flags |= !per_worker && chain_it->count ? EcsIterSkip : 0;
     } while (!per_worker);
 
     /* Copy everything up to the private iterator data */
