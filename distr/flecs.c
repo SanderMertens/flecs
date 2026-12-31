@@ -19616,7 +19616,7 @@ static int32_t flecs_table_search_relation(
         return -1;
     }
 
-    if (flags & EcsTableHasIsA) {
+    if ((flags & EcsTableHasIsA) && (self || rel == ecs_isa(EcsWildcard))) {
         if (flecs_type_can_inherit_id(world, table, cr, id)) {
             int32_t column = flecs_table_search_relation_pairs(
                 world, table, offset, id, cr, rel, world->cr_isa_wildcard, 
