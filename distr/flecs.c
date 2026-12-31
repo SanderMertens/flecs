@@ -47112,8 +47112,12 @@ static bool http_socket_is_valid(
 
 #if defined(ECS_TARGET_WINDOWS)
 #define HTTP_SOCKET_INVALID INVALID_SOCKET
+#define HTTP_SO_REUSEADDR SO_EXCLUSIVEADDRUSE
+#define HTTP_ADDR_IN_USE (WSAGetLastError() == WSAEADDRINUSE)
 #else
 #define HTTP_SOCKET_INVALID (-1)
+#define HTTP_SO_REUSEADDR SO_REUSEADDR
+#define HTTP_ADDR_IN_USE (errno == EADDRINUSE)
 #endif
 
 static void http_close(
@@ -47791,7 +47795,7 @@ static int http_accept_connections(
         http_sock_cloexec(sock);
 
         int reuse = 1, result;
-        result = setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, 
+        result = setsockopt(sock, SOL_SOCKET, HTTP_SO_REUSEADDR, 
             (char*)&reuse, ECS_SIZEOF(reuse)); 
         if (result) {
             ecs_warn("http: failed to setsockopt: %s", ecs_os_strerror(errno));
@@ -47809,7 +47813,7 @@ static int http_accept_connections(
 
         result = http_bind(sock, addr, addr_len);
         if (result) {
-            if (errno == EADDRINUSE) {
+            if (HTTP_ADDR_IN_USE) {
                 ret = 1;
                 ecs_warn("http: address '%s:%s' in use, retrying with port %d", 
                     addr_host, addr_port, srv->port + 1);
