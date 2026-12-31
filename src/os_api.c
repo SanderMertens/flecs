@@ -158,7 +158,7 @@ static void flecs_log_msg(
         stream = stdout;
     }
 
-    bool use_colors = ecs_os_api.flags_ & EcsOsApiLogWithColors;
+    bool use_colors = flecs_log_has_colors();
     bool timestamp = ecs_os_api.flags_ & EcsOsApiLogWithTimeStamp;
     bool deltatime = ecs_os_api.flags_ & EcsOsApiLogWithTimeDelta;
 
@@ -283,9 +283,7 @@ void ecs_os_dbg(
     int32_t line, 
     const char *msg)
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(1, file, line, msg);
-    }
+    flecs_log_write(1, file, line, msg);
 }
 
 void ecs_os_trace(
@@ -293,9 +291,7 @@ void ecs_os_trace(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(0, file, line, msg);
-    }
+    flecs_log_write(0, file, line, msg);
 }
 
 void ecs_os_warn(
@@ -303,9 +299,7 @@ void ecs_os_warn(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-2, file, line, msg);
-    }
+    flecs_log_write(-2, file, line, msg);
 }
 
 void ecs_os_err(
@@ -313,9 +307,7 @@ void ecs_os_err(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-3, file, line, msg);
-    }
+    flecs_log_write(-3, file, line, msg);
 }
 
 void ecs_os_fatal(
@@ -323,9 +315,7 @@ void ecs_os_fatal(
     int32_t line, 
     const char *msg) 
 {
-    if (ecs_os_api.log_) {
-        ecs_os_api.log_(-4, file, line, msg);
-    }
+    flecs_log_write(-4, file, line, msg);
 }
 
 static void ecs_os_gettime(ecs_time_t *time) {

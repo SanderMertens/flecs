@@ -466,7 +466,7 @@ char* ecs_query_plan_w_profile(
 
 #ifdef FLECS_LOG
     char *str = ecs_strbuf_get(&buf);
-    flecs_colorize_buf(str, ecs_os_api.flags_ & EcsOsApiLogWithColors, &buf);
+    flecs_colorize_buf(str, flecs_log_has_colors(), &buf);
     ecs_os_free(str);
 #endif
 
@@ -497,7 +497,7 @@ char* ecs_query_plans(
 
 #ifdef FLECS_LOG
     char *str = ecs_strbuf_get(&buf);
-    flecs_colorize_buf(str, ecs_os_api.flags_ & EcsOsApiLogWithColors, &buf);
+    flecs_colorize_buf(str, flecs_log_has_colors(), &buf);
     ecs_os_free(str);
 #endif
 

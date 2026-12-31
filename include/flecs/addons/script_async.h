@@ -202,6 +202,33 @@ FLECS_API
 void ecs_script_task_free(
     ecs_script_task_t *task);
 
+#ifdef FLECS_SCRIPT_SHELL
+typedef struct ecs_shell_task_t ecs_shell_task_t;
+
+FLECS_API
+ecs_shell_task_t* ecs_shell_task_new(
+    ecs_world_t *world,
+    ecs_entity_t session,
+    const char *cmd);
+
+FLECS_API
+ecs_script_task_status_t ecs_shell_task_resume(
+    ecs_shell_task_t *task);
+
+FLECS_API
+const ecs_shell_result_t* ecs_shell_task_result(
+    const ecs_shell_task_t *task);
+
+FLECS_API
+void ecs_shell_task_cancel(
+    ecs_shell_task_t *task,
+    const char *reason);
+
+FLECS_API
+void ecs_shell_task_free(
+    ecs_shell_task_t *task);
+#endif
+
 /** Progress async block tasks.
  * Scripts and templates can contain async blocks:
  *

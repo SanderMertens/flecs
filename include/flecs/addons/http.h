@@ -120,6 +120,17 @@ typedef bool (*ecs_http_reply_action_t)(
     ecs_http_reply_t *reply,
     void *ctx);
 
+typedef void (*ecs_http_cancel_action_t)(
+    const ecs_http_request_t *request,
+    void *ctx);
+
+FLECS_API
+int ecs_http_reply_defer(
+    const ecs_http_request_t *request,
+    ecs_http_reply_action_t poll,
+    ecs_http_cancel_action_t cancel,
+    void *ctx);
+
 /** Used with ecs_http_server_init(). */
 typedef struct {
     ecs_http_reply_action_t callback; /**< Function called for each request. */

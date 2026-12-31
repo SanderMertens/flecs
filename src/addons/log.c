@@ -5,21 +5,82 @@
 
 #include "../private_api.h"
 
+/* Storage of state that belongs to the thread that captures the log. */
+#ifndef FLECS_THREAD_LOCAL
+#ifdef _MSC_VER
+#define FLECS_THREAD_LOCAL __declspec(thread)
+#else
+#define FLECS_THREAD_LOCAL __thread
+#endif
+#endif
+
+/* Log settings of a thread that captures, used instead of those of the OS API.
+ * The OS API is shared by all threads, so a capture must not change it. */
+typedef struct flecs_log_override_t {
+    ecs_os_api_log_t log;     /* NULL if the thread doesn't capture */
+    ecs_os_api_log_t api_log; /* Log function of the OS API at the start */
+    int level;
+    bool colors;
+} flecs_log_override_t;
+
+static FLECS_THREAD_LOCAL flecs_log_override_t flecs_log_override;
+
+/* Get log function for the current thread. A log function that is set in the OS
+ * API during a capture takes precedence over the capture. */
+static ecs_os_api_log_t flecs_log_get_func(void) {
+    if (flecs_log_override.log &&
+        flecs_log_override.api_log == ecs_os_api.log_)
+    {
+        return flecs_log_override.log;
+    }
+    return ecs_os_api.log_;
+}
+
+void flecs_log_write(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg)
+{
+    ecs_os_api_log_t log = flecs_log_get_func();
+    if (log) {
+        log(level, file, line, msg);
+    }
+}
+
+bool flecs_log_has_colors(void) {
+    if (flecs_log_override.log) {
+        return flecs_log_override.colors;
+    }
+    return ECS_BIT_IS_SET(ecs_os_api.flags_, EcsOsApiLogWithColors);
+}
+
 #ifdef FLECS_LOG
 
-static ecs_strbuf_t *flecs_log_last_err = NULL;
-static bool flecs_log_append_errors = false;
-static int32_t flecs_log_last_err_line = 0;
-static int32_t flecs_log_last_err_column = 0;
-static int32_t flecs_parser_err_line = 0;
-static int32_t flecs_parser_err_column = 0;
-static ecs_os_api_log_t flecs_log_prev_log = NULL;
-static ecs_os_api_log_t flecs_log_prev_fatal_log = NULL;
-static bool flecs_log_prev_color = false;
-static int flecs_log_prev_level = 0;
-static int flecs_log_capture_depth = 0;
-static int32_t flecs_log_stopped_err_line = 0;
-static int32_t flecs_log_stopped_err_column = 0;
+static flecs_log_override_t flecs_log_override_new(
+    ecs_os_api_log_t log,
+    int level)
+{
+    return (flecs_log_override_t){
+        .log = log,
+        .api_log = ecs_os_api.log_,
+        .level = level
+    };
+}
+
+static FLECS_THREAD_LOCAL ecs_strbuf_t *flecs_log_last_err = NULL;
+static FLECS_THREAD_LOCAL bool flecs_log_append_errors = false;
+static FLECS_THREAD_LOCAL int32_t flecs_log_last_err_line = 0;
+static FLECS_THREAD_LOCAL int32_t flecs_log_last_err_column = 0;
+static FLECS_THREAD_LOCAL int32_t flecs_parser_err_line = 0;
+static FLECS_THREAD_LOCAL int32_t flecs_parser_err_column = 0;
+static FLECS_THREAD_LOCAL ecs_os_api_log_t flecs_log_prev_log = NULL;
+static FLECS_THREAD_LOCAL ecs_os_api_log_t flecs_log_prev_fatal_log = NULL;
+static FLECS_THREAD_LOCAL flecs_log_override_t flecs_log_prev_override;
+static FLECS_THREAD_LOCAL int flecs_log_prev_level = 0;
+static FLECS_THREAD_LOCAL int flecs_log_capture_depth = 0;
+static FLECS_THREAD_LOCAL int32_t flecs_log_stopped_err_line = 0;
+static FLECS_THREAD_LOCAL int32_t flecs_log_stopped_err_column = 0;
 
 typedef struct flecs_log_capture_frame_t {
     ecs_strbuf_t *last_err;
@@ -32,19 +93,21 @@ typedef struct flecs_log_capture_frame_t {
     struct flecs_log_capture_frame_t *prev;
 } flecs_log_capture_frame_t;
 
-static flecs_log_capture_frame_t *flecs_log_capture_frames = NULL;
+static FLECS_THREAD_LOCAL flecs_log_capture_frame_t
+    *flecs_log_capture_frames = NULL;
 
 typedef struct flecs_log_collect_frame_t {
     ecs_vec_t *errors;
     ecs_os_api_log_t prev_log;
     int prev_level;
-    bool prev_color;
+    flecs_log_override_t prev_override;
     int32_t capture_depth;
     struct flecs_log_collect_frame_t *prev;
 } flecs_log_collect_frame_t;
 
-static flecs_log_collect_frame_t *flecs_log_collect_frames = NULL;
-static bool flecs_log_uncaptured_active = false;
+static FLECS_THREAD_LOCAL flecs_log_collect_frame_t
+    *flecs_log_collect_frames = NULL;
+static FLECS_THREAD_LOCAL bool flecs_log_uncaptured_active = false;
 
 static void flecs_set_prev_log(
     ecs_os_api_log_t prev_log,
@@ -128,12 +191,12 @@ void ecs_log_start_capture(bool try) {
     flecs_log_last_err_column = 0;
     flecs_parser_err_line = 0;
     flecs_parser_err_column = 0;
-    flecs_log_prev_color = ecs_log_enable_colors(false);
-    flecs_log_prev_log = ecs_os_api.log_;
-    flecs_log_prev_level = ecs_os_api.log_level_;
-    flecs_set_prev_log(ecs_os_api.log_, try);
-    ecs_os_api.log_ = flecs_log_capture_log;
-    ecs_os_api.log_level_ = -1; /* Ignore debug tracing, log warnings/errors */
+    flecs_log_prev_override = flecs_log_override;
+    flecs_log_prev_level = ecs_log_get_level();
+    flecs_set_prev_log(flecs_log_get_func(), try);
+
+    /* Ignore debug tracing, log warnings/errors */
+    flecs_log_override = flecs_log_override_new(flecs_log_capture_log, -1);
 }
 
 char* ecs_log_stop_capture(void) {
@@ -145,9 +208,7 @@ char* ecs_log_stop_capture(void) {
 
     flecs_log_stopped_err_line = flecs_log_last_err_line;
     flecs_log_stopped_err_column = flecs_log_last_err_column;
-    ecs_os_api.log_ = flecs_log_prev_fatal_log;
-    ecs_os_api.log_level_ = flecs_log_prev_level;
-    ecs_log_enable_colors(flecs_log_prev_color);
+    flecs_log_override = flecs_log_prev_override;
     return flecs_log_get_captured_log();
 }
 
@@ -208,17 +269,15 @@ void ecs_log_start_collect_errors(
     flecs_log_collect_frame_t *frame =
         ecs_os_calloc_t(flecs_log_collect_frame_t);
     frame->errors = errors;
-    frame->prev_log = ecs_os_api.log_;
-    frame->prev_level = ecs_os_api.log_level_;
-    frame->prev_color = ecs_log_enable_colors(false);
+    frame->prev_log = flecs_log_get_func();
+    frame->prev_level = ecs_log_get_level();
+    frame->prev_override = flecs_log_override;
     frame->capture_depth = flecs_log_capture_depth;
     frame->prev = flecs_log_collect_frames;
     flecs_log_collect_frames = frame;
 
-    ecs_os_api.log_ = flecs_log_collect_log;
-    if (ecs_os_api.log_level_ < -1) {
-        ecs_os_api.log_level_ = -1;
-    }
+    flecs_log_override = flecs_log_override_new(
+        flecs_log_collect_log, ECS_MAX(frame->prev_level, -1));
 }
 
 void ecs_log_stop_collect_errors(void) {
@@ -227,9 +286,7 @@ void ecs_log_stop_collect_errors(void) {
         "error collection not active");
     ecs_assert(frame->capture_depth == flecs_log_capture_depth,
         ECS_INVALID_OPERATION, "mismatching log capture calls");
-    ecs_os_api.log_ = frame->prev_log;
-    ecs_os_api.log_level_ = frame->prev_level;
-    ecs_log_enable_colors(frame->prev_color);
+    flecs_log_override = frame->prev_override;
     flecs_log_collect_frames = frame->prev;
     ecs_os_free(frame);
 }
@@ -292,7 +349,7 @@ void flecs_log_uncaptured(
     bool prev_active = flecs_log_uncaptured_active;
     flecs_log_uncaptured_active = true;
     if (!flecs_log_capture_depth) {
-        if (level <= ecs_os_api.log_level_) {
+        if (level <= ecs_log_get_level()) {
             ecs_printv_(level, NULL, 0, fmt, args);
         }
     } else if (flecs_log_prev_fatal_log && level <= flecs_log_prev_level) {
@@ -461,16 +518,16 @@ void ecs_printv_(
      * colorize function to get rid of the color tags (e.g. #[green]) */
     char *msg_nocolor = flecs_vasprintf(fmt, args);
     flecs_colorize_buf(msg_nocolor, 
-        ecs_os_api.flags_ & EcsOsApiLogWithColors, &msg_buf);
+        flecs_log_has_colors(), &msg_buf);
     ecs_os_free(msg_nocolor);
 
     char *msg = ecs_strbuf_get(&msg_buf);
 
     if (msg) {
-        ecs_os_api.log_(level, file, line, msg);
+        flecs_log_write(level, file, line, msg);
         ecs_os_free(msg);
     } else {
-        ecs_os_api.log_(level, file, line, "");
+        flecs_log_write(level, file, line, "");
     }
 }
 
@@ -494,7 +551,7 @@ void ecs_logv_(
     const char *fmt,
     va_list args)
 {
-    if (level > ecs_os_api.log_level_) {
+    if (level > ecs_log_get_level()) {
         return;
     }
 
@@ -508,7 +565,7 @@ void ecs_log_(
     const char *fmt,
     ...)
 {
-    if (level > ecs_os_api.log_level_) {
+    if (level > ecs_log_get_level()) {
         return;
     }
 
@@ -522,7 +579,7 @@ void ecs_log_(
 void ecs_log_push_(
     int32_t level) 
 {
-    if (level <= ecs_os_api.log_level_) {
+    if (level <= ecs_log_get_level()) {
         ecs_os_api.log_indent_ ++;
     }
 }
@@ -530,7 +587,7 @@ void ecs_log_push_(
 void ecs_log_pop_(
     int32_t level)
 {
-    if (level <= ecs_os_api.log_level_) {
+    if (level <= ecs_log_get_level()) {
         ecs_os_api.log_indent_ --;
         ecs_assert(ecs_os_api.log_indent_ >= 0, ECS_INTERNAL_ERROR, NULL);
     }
@@ -560,7 +617,7 @@ static void flecs_parser_errorv(
 
     int32_t column = flecs_itoi32(column_arg);
 
-    if (ecs_os_api.log_level_ >= -2) {
+    if (ecs_log_get_level() >= -2) {
         ecs_strbuf_t msg_buf = ECS_STRBUF_INIT;
 
         /* Count number of newlines up until column_arg */
@@ -675,7 +732,7 @@ void ecs_parser_error_(
     const char *fmt,
     ...)
 {
-    if (ecs_os_api.log_level_  >= -2) {
+    if (ecs_log_get_level() >= -2) {
         va_list args;
         va_start(args, fmt);
         ecs_parser_errorv_(name, expr, column, fmt, args);
@@ -690,7 +747,7 @@ void ecs_parser_warning_(
     const char *fmt,
     ...)
 {
-    if (ecs_os_api.log_level_  >= -2) {
+    if (ecs_log_get_level() >= -2) {
         va_list args;
         va_start(args, fmt);
         ecs_parser_warningv_(name, expr, column, fmt, args);
@@ -770,7 +827,7 @@ bool ecs_should_log(int32_t level) {
     }
 #   endif
 
-    return level <= ecs_os_api.log_level_;
+    return level <= ecs_log_get_level();
 }
 
 #define ECS_ERR_STR(code) case code: return &(#code[4])
@@ -970,22 +1027,33 @@ void flecs_log_get_captured_error_pos(
 #endif
 
 int ecs_log_get_level(void) {
+    if (flecs_log_override.log) {
+        return flecs_log_override.level;
+    }
     return ecs_os_api.log_level_;
 }
 
 int ecs_log_set_level(
     int level)
 {
-    int prev = ecs_os_api.log_level_;
-    ecs_os_api.log_level_ = level;
+    int prev = ecs_log_get_level();
+    if (flecs_log_override.log) {
+        flecs_log_override.level = level;
+    } else {
+        ecs_os_api.log_level_ = level;
+    }
     return prev;
 }
 
 bool ecs_log_enable_colors(
     bool enabled)
 {
-    bool prev = ecs_os_api.flags_ & EcsOsApiLogWithColors;
-    ECS_BIT_COND(ecs_os_api.flags_, EcsOsApiLogWithColors, enabled);
+    bool prev = flecs_log_has_colors();
+    if (flecs_log_override.log) {
+        flecs_log_override.colors = enabled;
+    } else {
+        ECS_BIT_COND(ecs_os_api.flags_, EcsOsApiLogWithColors, enabled);
+    }
     return prev;
 }
 

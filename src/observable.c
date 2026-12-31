@@ -617,7 +617,15 @@ static void flecs_propagate_entities(
     ecs_event_id_record_t **iders,
     int32_t ider_count)
 {
-    if (!count) {
+    int32_t i;
+    bool has_up = false;
+    for (i = 0; i < ider_count; i ++) {
+        has_up |= ecs_map_count(&iders[i]->up) != 0;
+        has_up |= ecs_map_count(&iders[i]->self_up) != 0;
+    }
+
+    /* Only observers that traverse can match entities below the source */
+    if (!count || !has_up) {
         return;
     }
 
@@ -628,7 +636,6 @@ static void flecs_propagate_entities(
     int32_t old_count = it->count;
     int32_t old_offset = it->offset;
 
-    int32_t i;
     for (i = 0; i < count; i ++) {
         ecs_component_record_t *cr_t = flecs_traversable_target_cr(
             world, entities[i]);

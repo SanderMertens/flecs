@@ -507,6 +507,12 @@ int flecs_script_eval_node(
     ecs_script_visit_t *v,
     ecs_script_node_t *node);
 
+ecs_entity_t flecs_script_lookup_path(
+    const ecs_world_t *world,
+    ecs_entity_t parent,
+    const ecs_vec_t *scopes,
+    const char *name);
+
 int flecs_script_symbol_lookup(
     const ecs_script_t *script,
     const ecs_expr_eval_desc_t *desc,

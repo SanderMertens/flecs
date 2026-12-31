@@ -131,6 +131,7 @@ typedef struct EcsCommandSession {
     ecs_vec_t results;       /**< JSON results of the commands in the history (vec<char*>). */
     ecs_vec_t resources;     /**< Resources created by commands (vec<ecs_shell_resource_t>). */
     char *resource_path;     /**< Directory with the resource files, NULL if no resources were created. */
+    uint64_t history_seq;
 } EcsCommandSession;
 
 /** Shell singleton. */

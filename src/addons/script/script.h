@@ -358,6 +358,10 @@ const char* flecs_script_stmt(
     ecs_parser_t *parser,
     const char *pos);
 
+/* Set the indentation of the lines of script code to the depth of their scope */
+char* flecs_script_reindent(
+    const char *code);
+
 void flecs_script_edit_cache_fini(
     ecs_script_impl_t *impl);
 

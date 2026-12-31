@@ -711,3 +711,279 @@ void Http_idle_connection_does_not_block(void) { }
 
 void Http_recv_timeout(void) { }
 #endif
+
+static int32_t http_defer_polls = 0;
+static int32_t http_defer_cancels = 0;
+static int http_defer_result = 0;
+
+static bool OnDeferPoll(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    http_defer_polls ++;
+    if (http_defer_polls < 3) {
+        ecs_strbuf_appendlit(&reply->body, "discarded");
+        return false;
+    }
+
+    ecs_strbuf_appendstr(&reply->body, ctx);
+    return true;
+}
+
+static bool OnDeferPollNever(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    http_defer_polls ++;
+    return false;
+}
+
+static void OnDeferCancel(
+    const ecs_http_request_t* request,
+    void *ctx)
+{
+    http_defer_cancels ++;
+}
+
+static bool OnRequestDefer(
+    const ecs_http_request_t* request,
+    ecs_http_reply_t *reply,
+    void *ctx)
+{
+    if (!strcmp(request->body, "now")) {
+        ecs_strbuf_appendstr(&reply->body, request->body);
+        return true;
+    }
+
+    http_defer_result = ecs_http_reply_defer(request,
+        strcmp(request->body, "wait") ? OnDeferPoll : OnDeferPollNever,
+        OnDeferCancel, ECS_CONST_CAST(char*, request->body));
+    ecs_strbuf_appendlit(&reply->body, "sync");
+    return true;
+}
+
+void Http_deferred_reply_not_on_connection(void) {
+    ecs_set_os_api_impl();
+
+    http_defer_result = 0;
+    http_defer_cancels = 0;
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27809,
+        .callback = OnRequestDefer
+    });
+    test_assert(srv != NULL);
+
+    ecs_http_reply_t reply = ECS_HTTP_REPLY_INIT;
+    test_int(ecs_http_server_request(srv, "PUT", "/body", "foo", &reply), 0);
+    test_assert(http_defer_result != 0);
+    char *body = ecs_strbuf_get(&reply.body);
+    test_str(body, "sync");
+    ecs_os_free(body);
+    test_int(http_defer_cancels, 0);
+
+    ecs_http_server_fini(srv);
+}
+
+#ifndef _WIN32
+void Http_deferred_reply(void) {
+    ecs_set_os_api_impl();
+
+    http_defer_polls = 0;
+    http_defer_cancels = 0;
+    http_defer_result = -1;
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27810,
+        .callback = OnRequestDefer
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27810);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int sock = -1;
+    for (int c = 0; c < 500 && sock < 0; c ++) {
+        sock = socket(AF_INET, SOCK_STREAM, 0);
+        test_assert(sock >= 0);
+        if (connect(sock, (struct sockaddr*)&addr, sizeof(addr))) {
+            close(sock);
+            sock = -1;
+            ecs_os_sleep(0, 10 * 1000 * 1000);
+        }
+    }
+    test_assert(sock >= 0);
+    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 4\r\n\r\ndone";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    int32_t polls = http_defer_polls;
+    for (int i = 0; i < 5; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+    }
+    test_int(http_defer_polls, polls);
+
+    test_int(http_defer_result, 0);
+    test_int(http_defer_cancels, 0);
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\r\n\r\ndone") != NULL);
+    test_assert(strstr(buf, "sync") == NULL);
+    test_assert(strstr(buf, "discarded") == NULL);
+
+    ecs_http_server_fini(srv);
+}
+
+void Http_deferred_reply_does_not_block(void) {
+    ecs_set_os_api_impl();
+
+    http_defer_polls = 0;
+    http_defer_cancels = 0;
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27811,
+        .callback = OnRequestDefer
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27811);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int waiting = -1;
+    for (int c = 0; c < 500 && waiting < 0; c ++) {
+        waiting = socket(AF_INET, SOCK_STREAM, 0);
+        test_assert(waiting >= 0);
+        if (connect(waiting, (struct sockaddr*)&addr, sizeof(addr))) {
+            close(waiting);
+            waiting = -1;
+            ecs_os_sleep(0, 10 * 1000 * 1000);
+        }
+    }
+    test_assert(waiting >= 0);
+    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 4\r\n\r\nwait";
+    test_int(send(waiting, req, strlen(req), 0), (int)strlen(req));
+
+    for (int i = 0; i < 300 && !http_defer_polls; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    test_assert(http_defer_polls != 0);
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    test_assert(sock >= 0);
+    test_int(connect(sock, (struct sockaddr*)&addr, sizeof(addr)), 0);
+    req = "PUT /body HTTP/1.1\r\nContent-Length: 3\r\n\r\nnow";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    char buf[512];
+    int32_t len = 0;
+    for (int i = 0; i < 300; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ssize_t n = recv(sock, buf + len, sizeof(buf) - 1 - len, MSG_DONTWAIT);
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+            break;
+        }
+        if (n > 0) {
+            len += (int32_t)n;
+        }
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    buf[len] = '\0';
+    close(sock);
+
+    test_assert(strstr(buf, "HTTP/1.1 200 OK\r\n") == buf);
+    test_assert(strstr(buf, "\r\n\r\nnow") != NULL);
+
+    test_assert(recv(waiting, buf, sizeof(buf), MSG_DONTWAIT) < 0);
+    test_int(http_defer_cancels, 0);
+
+    ecs_http_server_fini(srv);
+    test_int(http_defer_cancels, 1);
+    close(waiting);
+}
+
+void Http_deferred_reply_cancel_on_close(void) {
+    ecs_set_os_api_impl();
+
+    http_defer_polls = 0;
+    http_defer_cancels = 0;
+
+    ecs_http_server_t *srv = ecs_http_server_init(&(ecs_http_server_desc_t){
+        .port = 27812,
+        .callback = OnRequestDefer
+    });
+    test_assert(srv != NULL);
+    test_int(ecs_http_server_start(srv), 0);
+
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27812);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int sock = -1;
+    for (int c = 0; c < 500 && sock < 0; c ++) {
+        sock = socket(AF_INET, SOCK_STREAM, 0);
+        test_assert(sock >= 0);
+        if (connect(sock, (struct sockaddr*)&addr, sizeof(addr))) {
+            close(sock);
+            sock = -1;
+            ecs_os_sleep(0, 10 * 1000 * 1000);
+        }
+    }
+    test_assert(sock >= 0);
+    const char *req = "PUT /body HTTP/1.1\r\nContent-Length: 4\r\n\r\nwait";
+    test_int(send(sock, req, strlen(req), 0), (int)strlen(req));
+
+    for (int i = 0; i < 300 && !http_defer_polls; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    test_assert(http_defer_polls != 0);
+    test_int(http_defer_cancels, 0);
+
+    close(sock);
+
+    for (int i = 0; i < 300 && !http_defer_cancels; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+        ecs_os_sleep(0, 10 * 1000 * 1000);
+    }
+    test_int(http_defer_cancels, 1);
+
+    int32_t polls = http_defer_polls;
+    for (int i = 0; i < 5; i ++) {
+        ecs_http_server_dequeue(srv, (ecs_ftime_t)0.1);
+    }
+    test_int(http_defer_polls, polls);
+
+    ecs_http_server_fini(srv);
+    test_int(http_defer_cancels, 1);
+}
+#else
+void Http_deferred_reply(void) { }
+
+void Http_deferred_reply_does_not_block(void) { }
+
+void Http_deferred_reply_cancel_on_close(void) { }
+#endif

@@ -2168,6 +2168,8 @@ void Error_pair_scope_unresolved_first(void);
 void Error_pair_scope_unresolved_second(void);
 void Error_compare_vector_types(void);
 void Error_divide_strings(void);
+void Error_capture_per_thread(void);
+void Error_log_hook_during_capture(void);
 
 // Testsuite 'Format'
 void Format_setup(void);
@@ -4543,6 +4545,11 @@ void Edit_set_member_wraps_in_multi_line_value(void);
 void Edit_set_null_string_member(void);
 void Edit_set_f32_member_shortest(void);
 void Edit_source_entity_while_evaluating_many(void);
+void Edit_lookup_in_scope(void);
+void Edit_id_str_in_scope(void);
+void Edit_rename_entity(void);
+void Edit_rename_entity_w_kind(void);
+void Edit_rename_instance(void);
 
 // Testsuite 'EditTemplate'
 void EditTemplate_setup(void);
@@ -4834,6 +4841,15 @@ void Command_script_set_singleton_not_declared(void);
 void Command_script_set_member_singleton(void);
 void Command_script_remove_singleton(void);
 void Command_script_remove_last_singleton(void);
+void Command_async_command_immediate(void);
+void Command_async_command_run_cannot_wait(void);
+void Command_task_resolve(void);
+void Command_task_reject(void);
+void Command_task_cancel(void);
+void Command_task_free_pending(void);
+void Command_task_interleaved_history(void);
+void Command_script_rename(void);
+void Command_script_reindent(void);
 
 // Testsuite 'CommandResource'
 void CommandResource_setup(void);
@@ -13800,6 +13816,14 @@ bake_test_case Error_testcases[] = {
     {
         "divide_strings",
         Error_divide_strings
+    },
+    {
+        "capture_per_thread",
+        Error_capture_per_thread
+    },
+    {
+        "log_hook_during_capture",
+        Error_log_hook_during_capture
     }
 };
 
@@ -23128,6 +23152,26 @@ bake_test_case Edit_testcases[] = {
     {
         "source_entity_while_evaluating_many",
         Edit_source_entity_while_evaluating_many
+    },
+    {
+        "lookup_in_scope",
+        Edit_lookup_in_scope
+    },
+    {
+        "id_str_in_scope",
+        Edit_id_str_in_scope
+    },
+    {
+        "rename_entity",
+        Edit_rename_entity
+    },
+    {
+        "rename_entity_w_kind",
+        Edit_rename_entity_w_kind
+    },
+    {
+        "rename_instance",
+        Edit_rename_instance
     }
 };
 
@@ -24260,6 +24304,42 @@ bake_test_case Command_testcases[] = {
     {
         "script_remove_last_singleton",
         Command_script_remove_last_singleton
+    },
+    {
+        "async_command_immediate",
+        Command_async_command_immediate
+    },
+    {
+        "async_command_run_cannot_wait",
+        Command_async_command_run_cannot_wait
+    },
+    {
+        "task_resolve",
+        Command_task_resolve
+    },
+    {
+        "task_reject",
+        Command_task_reject
+    },
+    {
+        "task_cancel",
+        Command_task_cancel
+    },
+    {
+        "task_free_pending",
+        Command_task_free_pending
+    },
+    {
+        "task_interleaved_history",
+        Command_task_interleaved_history
+    },
+    {
+        "script_rename",
+        Command_script_rename
+    },
+    {
+        "script_reindent",
+        Command_script_reindent
     }
 };
 
@@ -26113,7 +26193,7 @@ static bake_test_suite suites[] = {
         "Error",
         Error_setup,
         NULL,
-        257,
+        259,
         Error_testcases,
         1,
         Error_params
@@ -26289,7 +26369,7 @@ static bake_test_suite suites[] = {
         "Edit",
         Edit_setup,
         NULL,
-        139,
+        144,
         Edit_testcases,
         1,
         Edit_params
@@ -26321,7 +26401,7 @@ static bake_test_suite suites[] = {
         "Command",
         Command_setup,
         NULL,
-        185,
+        194,
         Command_testcases
     },
     {

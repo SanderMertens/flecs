@@ -250,6 +250,16 @@ void flecs_colorize_buf(
     bool enable_colors,
     ecs_strbuf_t *buf);
 
+/* Log message with the log function of the current thread. */
+void flecs_log_write(
+    int32_t level,
+    const char *file,
+    int32_t line,
+    const char *msg);
+
+/* Whether messages logged by the current thread use colors. */
+bool flecs_log_has_colors(void);
+
 /* Get line/column of first error logged during last log capture. */
 void flecs_log_get_captured_error_pos(
     int32_t *line,
