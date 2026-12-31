@@ -9461,7 +9461,8 @@ void ecs_clear(
     if (table->type.count) {
         ecs_table_diff_t diff = {
             .removed = table->type,
-            .removed_flags = table->flags & EcsTableRemoveEdgeFlags
+            .removed_flags = (table->flags & EcsTableRemoveEdgeFlags) |
+                ((table->flags & EcsTableHasIsA) ? EcsTableHasOnRemove : 0)
         };
 
         if (table->flags & EcsTableHasChildOf) {
@@ -17831,6 +17832,7 @@ static void flecs_remove_from_table(
                     if (first == EcsChildOf) {
                         removed_flags |= EcsTableEdgeReparent;
                     } else if (first == EcsIsA) {
+                        removed_flags |= EcsTableHasOnRemove;
                         removed_isa = true;
                     }
                 }

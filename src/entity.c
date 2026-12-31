@@ -1333,7 +1333,8 @@ void ecs_clear(
     if (table->type.count) {
         ecs_table_diff_t diff = {
             .removed = table->type,
-            .removed_flags = table->flags & EcsTableRemoveEdgeFlags
+            .removed_flags = (table->flags & EcsTableRemoveEdgeFlags) |
+                ((table->flags & EcsTableHasIsA) ? EcsTableHasOnRemove : 0)
         };
 
         if (table->flags & EcsTableHasChildOf) {
