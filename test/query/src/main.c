@@ -2805,6 +2805,7 @@ void NonFragmentingChildOf_this_src_optional_self_up_wildcard_owned_2_targets(vo
 void NonFragmentingChildOf_this_src_optional_self_up_dont_fragment(void);
 void NonFragmentingChildOf_this_src_or_childof_parent(void);
 void NonFragmentingChildOf_this_src_or_childof_parent_first_term(void);
+void NonFragmentingChildOf_this_src_or_up_parent(void);
 void NonFragmentingChildOf_this_src_not_scope_childof_parent(void);
 void NonFragmentingChildOf_this_src_not_scope_childof_parent_after_nested_scope(void);
 void NonFragmentingChildOf_var_src_not_scope_childof_parent(void);
@@ -14302,6 +14303,10 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_this_src_or_childof_parent_first_term
     },
     {
+        "this_src_or_up_parent",
+        NonFragmentingChildOf_this_src_or_up_parent
+    },
+    {
         "this_src_not_scope_childof_parent",
         NonFragmentingChildOf_this_src_not_scope_childof_parent
     },
@@ -16419,7 +16424,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        407,
+        408,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

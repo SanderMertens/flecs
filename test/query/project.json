@@ -2896,6 +2896,7 @@
                 "this_src_optional_self_up_dont_fragment",
                 "this_src_or_childof_parent",
                 "this_src_or_childof_parent_first_term",
+                "this_src_or_up_parent",
                 "this_src_not_scope_childof_parent",
                 "this_src_not_scope_childof_parent_after_nested_scope",
                 "var_src_not_scope_childof_parent",
