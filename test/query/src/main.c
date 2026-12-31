@@ -2795,6 +2795,10 @@ void NonFragmentingChildOf_this_src_not_childof_wildcard(void);
 void NonFragmentingChildOf_this_src_not_childof_any(void);
 void NonFragmentingChildOf_this_src_not_childof_parent(void);
 void NonFragmentingChildOf_this_src_not_childof_var_w_var_src(void);
+void NonFragmentingChildOf_this_src_optional_childof_parent(void);
+void NonFragmentingChildOf_this_src_optional_childof_wildcard(void);
+void NonFragmentingChildOf_this_src_optional_childof_any(void);
+void NonFragmentingChildOf_this_src_optional_childof_var(void);
 void NonFragmentingChildOf_this_src_not_scope_childof_parent(void);
 void NonFragmentingChildOf_this_src_not_scope_childof_parent_after_nested_scope(void);
 void NonFragmentingChildOf_var_src_not_scope_childof_parent(void);
@@ -14252,6 +14256,22 @@ bake_test_case NonFragmentingChildOf_testcases[] = {
         NonFragmentingChildOf_this_src_not_childof_var_w_var_src
     },
     {
+        "this_src_optional_childof_parent",
+        NonFragmentingChildOf_this_src_optional_childof_parent
+    },
+    {
+        "this_src_optional_childof_wildcard",
+        NonFragmentingChildOf_this_src_optional_childof_wildcard
+    },
+    {
+        "this_src_optional_childof_any",
+        NonFragmentingChildOf_this_src_optional_childof_any
+    },
+    {
+        "this_src_optional_childof_var",
+        NonFragmentingChildOf_this_src_optional_childof_var
+    },
+    {
         "this_src_not_scope_childof_parent",
         NonFragmentingChildOf_this_src_not_scope_childof_parent
     },
@@ -16369,7 +16389,7 @@ static bake_test_suite suites[] = {
         "NonFragmentingChildOf",
         NonFragmentingChildOf_setup,
         NULL,
-        398,
+        402,
         NonFragmentingChildOf_testcases,
         1,
         NonFragmentingChildOf_params

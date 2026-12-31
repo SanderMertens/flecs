@@ -1116,7 +1116,9 @@ static void flecs_query_set_op_kind(
             } else {
                 if (!src_is_var) {
                     op->kind = EcsQueryTreeWith;
-                } else if (term->oper == EcsNot && op->kind == EcsQueryAnd) {
+                } else if (op->kind == EcsQueryAnd &&
+                    (term->oper == EcsNot || term->oper == EcsOptional))
+                {
                     op->kind = term->flags_ & EcsTermIsCacheable && query->cache
                         ? EcsQueryTreeSelfUpPost : EcsQueryTreeSelfUpNot;
                 } else {

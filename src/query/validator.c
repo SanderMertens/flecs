@@ -874,7 +874,9 @@ int flecs_term_finalize(
     }
 
     bool childof = ECS_HAS_RELATION(term->id, EcsChildOf);
-    if (childof && (term->oper == EcsAnd || term->oper == EcsNot)) {
+    if (childof && (term->oper == EcsAnd || term->oper == EcsNot ||
+        term->oper == EcsOptional))
+    {
         term->flags_ |= EcsTermNonFragmentingChildOf;
     }
 
