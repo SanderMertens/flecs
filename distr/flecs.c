@@ -91841,7 +91841,9 @@ bool flecs_query_tree_up_not(
 
     bool not = ctx->query->pub.terms[op->term_index].oper == EcsNot &&
         !(op->match_flags & EcsTermIsToggle);
-    if (!(range.table->flags & EcsTableHasParent)) {
+    if (!(range.table->flags & EcsTableHasParent) ||
+        (self && !redo && flecs_query_with(op, false, ctx)))
+    {
         if (redo) {
             return false;
         }
