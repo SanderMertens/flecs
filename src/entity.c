@@ -847,12 +847,13 @@ static void flecs_copy_id(
     ecs_id_t component,
     void *dst_ptr,
     const void *src_ptr,
-    const ecs_type_info_t *ti)
+    const ecs_type_info_t *ti,
+    bool nested)
 {
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    bool deferred = ti->hooks.on_replace || ti->hooks.copy;
+    bool deferred = !nested && (ti->hooks.on_replace || ti->hooks.copy);
     if (deferred) {
         flecs_commands_begin(world, world->stages[0]);
     }
@@ -875,7 +876,7 @@ static void flecs_copy_id(
         (table->flags & (EcsTableHasOnSet|EcsTableHasUpNotify)) ||
         (r->row & EcsEntityHasDontFragment))
     {
-        if (!deferred) {
+        if (!deferred && !nested) {
             flecs_commands_begin(world, world->stages[0]);
             deferred = true;
         }
@@ -1571,7 +1572,8 @@ ecs_entity_t ecs_clone(
             if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
                 flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
             } else {
-                flecs_copy_id(world, dst, dst_r, id, p.ptr, src_ptr, p.ti);
+                flecs_copy_id(
+                    world, dst, dst_r, id, p.ptr, src_ptr, p.ti, true);
             }
         }
 
@@ -2036,7 +2038,8 @@ void ecs_set_id(
     {
         ecs_os_memcpy(dst.ptr, ptr, size);
     } else {
-        flecs_copy_id(world, entity, r, component, dst.ptr, ptr, dst.ti);
+        flecs_copy_id(
+            world, entity, r, component, dst.ptr, ptr, dst.ti, false);
     }
 error:
     return;
