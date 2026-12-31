@@ -1382,7 +1382,7 @@ static int flecs_expr_initializer_visit_type(
     }
 
     ecs_expr_initializer_element_t *elems = ecs_vec_first(&node->elements);
-    int32_t i, count = ecs_vec_count(&node->elements);
+    int32_t i, depth = cur->depth, count = ecs_vec_count(&node->elements);
     bool prev_removed = false;
     for (i = 0; i < count; i ++) {
         if (i && !prev_removed) {
@@ -1443,6 +1443,11 @@ static int flecs_expr_initializer_visit_type(
                 flecs_expr_visit_error(script, node,
                     "cannot resolve member '%s'", elem->member);
                 goto error;
+            }
+
+            for (int32_t d = cur->depth; d > depth; d --) {
+                node->is_dynamic |= flecs_expr_initializer_is_dynamic(
+                    script->world, cur->scope[d].type);
             }
         }
 
