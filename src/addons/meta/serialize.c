@@ -359,7 +359,8 @@ static int flecs_meta_write_primitive(
     }
 
     bool quote = format == EcsMetaJson &&
-        ((kind == EcsOpI64 && *(const int64_t*)ptr >= 2147483648) ||
+        ((kind == EcsOpI64 && (*(const int64_t*)ptr >= 2147483648 ||
+            *(const int64_t*)ptr < INT32_MIN)) ||
          (kind == EcsOpU64 && *(const uint64_t*)ptr >= 2147483648));
     if (quote) {
         ecs_strbuf_appendch(str, '"');

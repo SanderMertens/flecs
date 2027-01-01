@@ -392,8 +392,10 @@ static void flecs_query_cache_process_query(
         /* Set the EcsQueryHasRefs flag. Ref fields are fields that can be
          * matched on another entity, and can require rematching. */
         impl->pub.flags |= EcsQueryHasRefs;
-        flecs_observer_add_child(
-            world, cache->observer, &desc, term, term->id);
+        flecs_observer_add_child(world, cache->observer, &desc, term,
+            !(term->flags_ & EcsTermIdInherited) ? term->id :
+                ECS_IS_PAIR(term->id) ? ecs_pair(EcsWildcard, EcsWildcard) :
+                    EcsWildcard);
 
         for (t = 0; t < i; t ++) {
             if ((terms[t].src.id & EcsUp) && terms[t].trav == term->trav) {

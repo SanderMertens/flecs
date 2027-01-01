@@ -798,6 +798,7 @@ extern "C" {
 
 #define EcsIterIsValid                 (1u << 0u)  /* Does the iterator contain a valid result. */
 #define EcsIterNoData                  (1u << 1u)  /* Does the iterator provide (component) data. */
+#define EcsIterSkipMonitors            (1u << 2u)
 #define EcsIterMatchEmptyTables        (1u << 3u)  /* Match empty tables. */
 #define EcsIterTrivialGeneric          (1u << 4u)  /* Trivial iterator mode that can skip tables. */
 #define EcsIterTrivialChangeDetection  (1u << 5u)
@@ -21388,6 +21389,7 @@ typedef struct ecs_meta_cursor_t {
     int16_t depth;                                 /**< Current scope depth. */
     bool valid;                                    /**< Whether the cursor points to a valid field. */
     bool is_primitive_scope;                       /**< If in root scope, this allows for a push for primitive types. */
+    bool is_member_path;
 
     /** Custom entity lookup action for overriding default ecs_lookup(). */
     ecs_entity_t (*lookup_action)(ecs_world_t*, const char*, void*);

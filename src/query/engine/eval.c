@@ -900,35 +900,31 @@ static bool flecs_query_each(
     const ecs_query_run_ctx_t *ctx)
 {
     ecs_query_each_ctx_t *op_ctx = flecs_op_ctx(ctx, op, each);
-    int32_t row;
-
-    ecs_table_range_t range = flecs_query_var_get_range(op->first.var, ctx);
-    ecs_table_t *table = range.table;
-    ecs_assert(table != NULL, ECS_INTERNAL_ERROR, NULL);
+    ecs_table_range_t *range = &op_ctx->range;
 
     if (!redo) {
-        if (!ecs_table_count(table)) {
-            return false;
+        *range = flecs_query_var_get_range(op->first.var, ctx);
+        ecs_assert(range->table != NULL, ECS_INTERNAL_ERROR, NULL);
+
+        op_ctx->row = range->offset;
+        if (!range->count) {
+            range->count = ecs_table_count(range->table);
         }
 
-        row = op_ctx->row = range.offset;
-    } else {
-        int32_t end = range.count;
-        if (end) {
-            end += range.offset;
-        } else {
-            end = ecs_table_count(table);
+        bool split = op->src.var != op->first.var ||
+            (range->table->flags & EcsTableHasParent) || (op->match_flags &
+                (EcsTermDontFragment|EcsTermMatchDontFragment));
+        if (!split || !range->count) {
+            op_ctx->row += range->count;
+            return op->src.var == op->first.var;
         }
-
-        row = ++ op_ctx->row;
-        if (op_ctx->row >= end) {
-            return false;
-        }
+    } else if (++ op_ctx->row >= (range->offset + range->count)) {
+        ctx->vars[op->first.var].range = *range;
+        return false;
     }
 
-    ecs_assert(row < ecs_table_count(table), ECS_INTERNAL_ERROR, NULL);
-    const ecs_entity_t *entities = ecs_table_entities(table);
-    flecs_query_var_set_entity(op, op->src.var, entities[row], ctx);
+    ecs_table_range_t row = { range->table, op_ctx->row, 1 };
+    flecs_query_src_set_range(op, &row, ctx);
 
     return true;
 }

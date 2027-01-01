@@ -100,7 +100,9 @@ static ecs_query_cache_match_t* flecs_query_cache_next(
         ecs_table_t *table = qm->base.table;
         if (!ecs_table_count(table)) {
             if (!(it->flags & EcsIterMatchEmptyTables)) {
-                if (ctx->query->pub.flags & EcsQueryHasChangeDetection) {
+                if ((ctx->query->pub.flags & EcsQueryHasChangeDetection) &&
+                    !(it->flags & EcsIterSkipMonitors))
+                {
                     ecs_query_impl_t *impl = flecs_query_impl(it->query);
                     flecs_query_sync_match_monitor(impl, qm);
 

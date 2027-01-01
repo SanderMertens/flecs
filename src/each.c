@@ -26,11 +26,6 @@ static bool flecs_each_component_record(
     each_iter->cr = flecs_dont_fragment_match_first(world, cr, id);
     flecs_table_cache_iter((ecs_table_cache_t*)cr, &each_iter->it, EcsTableNotEmpty);
 
-    if (cr->flags & EcsIdSparse) {
-        it->row_fields = 1;
-        it->ref_fields = 1;
-    }
-
     return true;
 error:
     return false;
@@ -138,8 +133,13 @@ bool ecs_each_next(
     if (elem) {
         ecs_table_t *table = elem->table;
         each_iter->trs = elem->tr;
-        if ((it->row_fields & 1) && (elem->index != -1)) {
-            each_iter->trs = &table->_->records[elem->index];
+        it->row_fields = it->ref_fields = 0;
+        if ((table->flags & EcsTableHasSparse) && (elem->index != -1)) {
+            const ecs_table_record_t *tr = &table->_->records[elem->index];
+            if (tr->hdr.cr->flags & EcsIdSparse) {
+                each_iter->trs = tr;
+                it->row_fields = it->ref_fields = 1;
+            }
         }
 
         each_iter->columns = elem->column;

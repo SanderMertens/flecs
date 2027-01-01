@@ -652,7 +652,8 @@ static int flecs_query_ensure_scope_var(
 {
     ecs_var_id_t var = ref->var;
 
-    if (query->vars[var].kind == EcsVarEntity && 
+    if ((op->flags & (EcsQueryIsVar << ref_kind)) &&
+        query->vars[var].kind == EcsVarEntity && 
         !flecs_query_is_written(var, ctx->written)) 
     {
         ecs_var_id_t table_var = query->vars[var].table_id;
@@ -680,32 +681,35 @@ static int flecs_query_ensure_scope_vars(
 {
     /* If the scope uses variables as entity that have only been written as
      * table, resolve them as entities before entering the scope. */
-    ecs_term_t *cur = term;
-    while(ECS_TERM_REF_ID(&cur->first) != EcsScopeClose) {
+    ecs_term_t *cur = term, *end = &query->pub.terms[query->pub.term_count];
+    for (; cur < end && (cur->flags_ & EcsTermIsScope); cur ++) {
         /* Dummy operation to obtain variable information for term */
         ecs_query_op_t op = {0};
         flecs_query_compile_term_ref(world, query, &op, &cur->first, 
             &op.first, EcsQueryFirst, EcsVarEntity, ctx, false);
         flecs_query_compile_term_ref(world, query, &op, &cur->second, 
             &op.second, EcsQuerySecond, EcsVarEntity, ctx, false);
+        flecs_query_compile_term_ref(world, query, &op, &cur->src, 
+            &op.src, EcsQuerySrc, EcsVarAny, ctx, false);
 
-        if (op.flags & (EcsQueryIsVar << EcsQueryFirst)) {
-            if (flecs_query_ensure_scope_var(
-                query, &op, &op.first, EcsQueryFirst, ctx))
-            {
-                goto error;
-            }
-        }
-
-        if (op.flags & (EcsQueryIsVar << EcsQuerySecond)) {
-            if (flecs_query_ensure_scope_var(
+        if (flecs_query_ensure_scope_var(
+                query, &op, &op.first, EcsQueryFirst, ctx) ||
+            flecs_query_ensure_scope_var(
                 query, &op, &op.second, EcsQuerySecond, ctx))
-            {
-                goto error;
-            }
+        {
+            goto error;
         }
 
-        cur ++;
+        bool match_rows = cur->trav == EcsChildOf || (cur->flags_ &
+            (EcsTermDontFragment|EcsTermMatchDontFragment|
+                EcsTermNonFragmentingChildOf));
+        if (term->oper == EcsNot && match_rows &&
+            (op.flags & (EcsQueryIsVar << EcsQuerySrc)) &&
+            flecs_query_is_written(op.src.var, ctx->written))
+        {
+            flecs_query_insert_each(op.src.var, op.src.var, ctx, false);
+            ecs_vec_last_t(ctx->ops, ecs_query_op_t)->match_flags = cur->flags_;
+        }
     }
 
     return 0;
@@ -1080,8 +1084,8 @@ static void flecs_query_set_op_kind(
                     op->kind = EcsQueryTreeSelfUpPost;
                 } else if (query->pub.flags & EcsQueryNested) {
                     op->kind = EcsQueryTreeSelfUpPre;
-                } else if (term->oper == EcsNot &&
-                    !(term->flags_ & EcsTermIsToggle))
+                } else if (term->oper == EcsOptional || (term->oper == EcsNot &&
+                    !(term->flags_ & EcsTermIsToggle)))
                 {
                     op->kind = EcsQueryTreeSelfUpNot;
                 }
@@ -1112,6 +1116,11 @@ static void flecs_query_set_op_kind(
             } else {
                 if (!src_is_var) {
                     op->kind = EcsQueryTreeWith;
+                } else if (op->kind == EcsQueryAnd &&
+                    (term->oper == EcsNot || term->oper == EcsOptional))
+                {
+                    op->kind = term->flags_ & EcsTermIsCacheable && query->cache
+                        ? EcsQueryTreeSelfUpPost : EcsQueryTreeSelfUpNot;
                 } else {
                     if (op->kind == EcsQueryAnd) {
                         if (ECS_PAIR_SECOND(term->id) == EcsWildcard) {
@@ -1263,7 +1272,7 @@ int flecs_query_compile_term(
 
     bool is_not = (term->oper == EcsNot) && !builtin_pred;
     if (op.kind == EcsQuerySparseNot || op.kind == EcsQueryTreeUpNot ||
-        op.kind == EcsQueryTreeSelfUpNot)
+        op.kind == EcsQueryTreeSelfUpNot || op.kind == EcsQueryTreeSelfUpPost)
     {
         is_not = is_optional = false;
     }
@@ -1468,12 +1477,12 @@ int flecs_query_compile_term(
         flecs_query_write_ctx(op.src.var, ctx, cond_write);
     }
 
-    if (first_is_var) {
+    if (first_is_var && (is_not || is_optional || term->oper != EcsNot)) {
         flecs_query_write(op.first.var, &op.written);
         flecs_query_write_ctx(op.first.var, ctx, cond_write);
     }
 
-    if (second_is_var) {
+    if (second_is_var && (is_not || is_optional || term->oper != EcsNot)) {
         flecs_query_write(op.second.var, &op.written);
         flecs_query_write_ctx(op.second.var, ctx, cond_write);
     }

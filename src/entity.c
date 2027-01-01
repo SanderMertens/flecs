@@ -847,12 +847,13 @@ static void flecs_copy_id(
     ecs_id_t component,
     void *dst_ptr,
     const void *src_ptr,
-    const ecs_type_info_t *ti)
+    const ecs_type_info_t *ti,
+    bool nested)
 {
     ecs_assert(dst_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(src_ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    bool deferred = ti->hooks.on_replace || ti->hooks.copy;
+    bool deferred = !nested && (ti->hooks.on_replace || ti->hooks.copy);
     if (deferred) {
         flecs_commands_begin(world, world->stages[0]);
     }
@@ -875,7 +876,7 @@ static void flecs_copy_id(
         (table->flags & (EcsTableHasOnSet|EcsTableHasUpNotify)) ||
         (r->row & EcsEntityHasDontFragment))
     {
-        if (!deferred) {
+        if (!deferred && !nested) {
             flecs_commands_begin(world, world->stages[0]);
             deferred = true;
         }
@@ -1333,7 +1334,8 @@ void ecs_clear(
     if (table->type.count) {
         ecs_table_diff_t diff = {
             .removed = table->type,
-            .removed_flags = table->flags & EcsTableRemoveEdgeFlags
+            .removed_flags = (table->flags & EcsTableRemoveEdgeFlags) |
+                ((table->flags & EcsTableHasIsA) ? EcsTableHasOnRemove : 0)
         };
 
         if (table->flags & EcsTableHasChildOf) {
@@ -1570,7 +1572,8 @@ ecs_entity_t ecs_clone(
             if (id < FLECS_HI_COMPONENT_ID && !world->non_trivial_set[id]) {
                 flecs_type_info_copy(p.ptr, src_ptr, 1, p.ti);
             } else {
-                flecs_copy_id(world, dst, dst_r, id, p.ptr, src_ptr, p.ti);
+                flecs_copy_id(
+                    world, dst, dst_r, id, p.ptr, src_ptr, p.ti, true);
             }
         }
 
@@ -2035,7 +2038,8 @@ void ecs_set_id(
     {
         ecs_os_memcpy(dst.ptr, ptr, size);
     } else {
-        flecs_copy_id(world, entity, r, component, dst.ptr, ptr, dst.ti);
+        flecs_copy_id(
+            world, entity, r, component, dst.ptr, ptr, dst.ti, false);
     }
 error:
     return;
@@ -2196,11 +2200,8 @@ static bool flecs_inherits_id(
     }
 
     for (int32_t i = table->isa_index; flecs_table_is_isa(table, i); i ++) {
-        const ecs_table_t *base = flecs_entities_get_any(
-            world, ECS_PAIR_SECOND(table->type.array[i]))->table;
-        if (flecs_component_get_table(cr, base) ||
-            flecs_inherits_id(world, base, component, cr))
-        {
+        ecs_entity_t base = ecs_pair_second(world, table->type.array[i]);
+        if (ecs_has_id(world, base, component)) {
             return true;
         }
     }
@@ -2237,8 +2238,15 @@ bool ecs_has_id(
     }
 
     if (cr->flags & (EcsIdDontFragment|EcsIdMatchDontFragment)) {
-        return flecs_component_sparse_has(cr, entity) ||
-            flecs_get_base_component(world, table, component, cr, 0) != NULL;
+        if (flecs_component_sparse_has(cr, entity)) {
+            return true;
+        }
+
+        if ((cr->flags & EcsIdExclusive) && !ecs_id_is_wildcard(component) &&
+            flecs_component_sparse_has(cr->pair->parent, entity))
+        {
+            return false;
+        }
     }
 
     if ((ECS_PAIR_FIRST(component) == EcsChildOf) &&

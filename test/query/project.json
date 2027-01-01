@@ -1703,7 +1703,9 @@
                 "max_scope_nesting",
                 "not_scope_this_entity_before_this_src",
                 "not_scope_this_entity_before_this_src_w_var",
-                "scope_this_entity_before_this_src"
+                "scope_this_entity_before_this_src",
+                "not_scope_dont_fragment",
+                "not_scope_childof_empty_table"
             ]
         }, {
             "id": "Traversal",
@@ -2794,7 +2796,8 @@
                 "this_up_childof_nearest_ancestor",
                 "this_up_childof_2_parents_in_same_table",
                 "this_rel_wildcard_w_dont_fragment_component_tgt_w_childof",
-                "this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof"
+                "this_rel_wildcard_w_dont_fragment_component_tgt_w_up_childof",
+                "this_optional_tag_not_first_in_table"
             ]
         }, {
             "id": "NonFragmentingChildOf",
@@ -2882,6 +2885,21 @@
                 "this_src_written_2_tables_mixed_w_any",
                 "this_src_not_childof_wildcard",
                 "this_src_not_childof_any",
+                "this_src_not_childof_parent",
+                "this_src_not_childof_var_w_var_src",
+                "this_src_optional_childof_parent",
+                "this_src_optional_childof_wildcard",
+                "this_src_optional_childof_any",
+                "this_src_optional_childof_var",
+                "this_src_optional_self_up_parent_wo_component",
+                "this_src_optional_self_up_wildcard_owned_2_targets",
+                "this_src_optional_self_up_dont_fragment",
+                "this_src_or_childof_parent",
+                "this_src_or_childof_parent_first_term",
+                "this_src_or_up_parent",
+                "this_src_not_scope_childof_parent",
+                "this_src_not_scope_childof_parent_after_nested_scope",
+                "var_src_not_scope_childof_parent",
                 "this_src_childof_parent",
                 "this_src_childof_parent_w_tag",
                 "this_src_childof_parent_w_tag_single_child",
