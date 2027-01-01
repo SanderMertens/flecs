@@ -9413,8 +9413,6 @@ void NonFragmentingChildOf_instantiate_w_inherit_on_set_hook(void) {
 }
 
 void NonFragmentingChildOf_instantiate_w_override_on_set_hook(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Velocity);
@@ -9843,8 +9841,6 @@ void NonFragmentingChildOf_validate_children_of_prefab_w_owner(void) {
 }
 
 void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_instantiate(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t p = ecs_new_w_id(world, EcsPrefab);
@@ -9867,8 +9863,6 @@ void NonFragmentingChildOf_prefab_get_target_after_delete_prefab_child_before_in
 }
 
 void NonFragmentingChildOf_delete_tree_w_on_delete_target_pairs_to_child(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -9945,8 +9939,6 @@ void NonFragmentingChildOf_delete_after_new_w_parent_in_on_remove(void) {
 }
 
 void NonFragmentingChildOf_bulk_init_w_parent_value(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -10036,25 +10028,35 @@ void NonFragmentingChildOf_clone_prefab_w_child_after_instantiate(void) {
 }
 
 void NonFragmentingChildOf_prefab_get_target_w_childof_child_before_parent_child(void) {
-    test_quarantine("25 Dec 2026");
+    test_quarantine("28 Dec 2026");
 
     ecs_world_t *world = ecs_mini();
 
+    ECS_TAG(world, Foo);
+
     ecs_entity_t prefab = ecs_new_w_id(world, EcsPrefab);
     ecs_entity_t child_a = ecs_new_w_pair(world, EcsChildOf, prefab);
+    ecs_add(world, child_a, Foo);
     ecs_entity_t child_b = ecs_new_w_parent(world, prefab, NULL);
     ecs_entity_t child_c = ecs_new_w_parent(world, prefab, NULL);
     test_uint(ecs_get_parent(world, child_a), prefab);
 
     ecs_entity_t instance = ecs_new_w_pair(world, EcsIsA, prefab);
 
+    ecs_entities_t children = ecs_get_ordered_children(world, instance);
+    test_int(children.count, 3);
+    test_assert(ecs_has(world, children.ids[0], Foo));
+    test_uint(ecs_get_parent(world, children.ids[0]), instance);
+
     ecs_entity_t i_b = ecs_get_target(world, instance, child_b, 0);
     test_assert(i_b != 0);
+    test_uint(i_b, children.ids[1]);
     test_assert(ecs_has_pair(world, i_b, EcsIsA, child_b));
     test_uint(ecs_get_parent(world, i_b), instance);
 
     ecs_entity_t i_c = ecs_get_target(world, instance, child_c, 0);
     test_assert(i_c != 0);
+    test_uint(i_c, children.ids[2]);
     test_assert(ecs_has_pair(world, i_c, EcsIsA, child_c));
     test_uint(ecs_get_parent(world, i_c), instance);
 
@@ -10072,8 +10074,6 @@ static void OnRemoveGetParent(ecs_iter_t *it) {
 }
 
 void NonFragmentingChildOf_fini_child_of_entity_w_parent_component_wo_value(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

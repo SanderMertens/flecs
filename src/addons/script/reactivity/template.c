@@ -859,7 +859,7 @@ static int flecs_script_template_run(
     void *props_copy = NULL;
     if (props_data && ti && ti->size) {
         props_copy = flecs_stack_alloc(&v->r->stack, ti->size, ti->alignment);
-        ecs_os_memcpy(props_copy, props_data, ti->size);
+        flecs_type_info_copy_ctor(props_copy, props_data, 1, ti);
         props_data = props_copy;
     }
 
@@ -884,6 +884,7 @@ static int flecs_script_template_run(
 
 done_vars:
     if (props_copy) {
+        flecs_type_info_dtor(props_copy, 1, ti);
         flecs_stack_free(props_copy, ti->size);
     }
 
@@ -1326,8 +1327,10 @@ static void flecs_script_template_on_muts_replace(
     ecs_iter_t *it)
 {
     ecs_entity_t muts_entity = ecs_field_id(it, 0);
-    ecs_entity_t template_entity = ecs_get_parent(it->stage, muts_entity);
-    flecs_script_template_on_replace(it, template_entity, true);
+    if (!ECS_IS_PAIR(muts_entity)) {
+        flecs_script_template_on_replace(
+            it, ecs_get_parent(it->stage, muts_entity), true);
+    }
 }
 
 static void flecs_script_template_on_props_set(
@@ -1340,8 +1343,10 @@ static void flecs_script_template_on_muts_set(
     ecs_iter_t *it)
 {
     ecs_entity_t muts_entity = ecs_field_id(it, 0);
-    ecs_entity_t template_entity = ecs_get_parent(it->stage, muts_entity);
-    flecs_script_template_on_set(it, template_entity);
+    if (!ECS_IS_PAIR(muts_entity)) {
+        flecs_script_template_on_set(
+            it, ecs_get_parent(it->stage, muts_entity));
+    }
 }
 
 static void flecs_script_template_on_remove(
@@ -1428,7 +1433,13 @@ static int flecs_script_template_override_var(
     ecs_assert(var != NULL, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(var->value.ptr != NULL, ECS_INTERNAL_ERROR, NULL);
 
-    if (flecs_script_eval_expr(v, &node->expr, &var->value)) {
+    ecs_value_t value = var->value;
+    var->value.ptr = ecs_ptr_new(v->world, value.type);
+    ecs_ptr_copy(v->world, value.type, var->value.ptr, value.ptr);
+    int result = flecs_script_eval_expr(v, &node->expr, &value);
+    ecs_ptr_free(v->world, value.type, var->value.ptr);
+    var->value = value;
+    if (result) {
         return -1;
     }
 

@@ -233,7 +233,10 @@ next_down_entry:
         if (impl->start_down_walk) {
             impl->start_down_walk = false;
 
-            if (table == impl->last_down_table) {
+            if (table == impl->last_down_table &&
+                (kind == FlecsQueryUpSelectDefault ||
+                    ecs_id_is_wildcard(op_ctx->with)))
+            {
                 impl->table = NULL;
                 continue;
             }
@@ -449,6 +452,10 @@ bool flecs_query_up_with(
     bool found;
 
     if (!redo) {
+        if (flecs_query_ref_flags(op->flags, EcsQuerySrc) & EcsQueryIsVar) {
+            it->sources[op->field_index] = 0;
+        }
+
         /* Get the range (table) that is currently being evaluated. In most 
          * cases the range will cover the entire table, but in some cases it
          * can only cover a subset of the entities in the table. */

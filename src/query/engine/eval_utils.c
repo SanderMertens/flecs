@@ -321,12 +321,14 @@ ecs_id_t flecs_query_op_get_id_w_written(
         }
     }
 
+    ecs_id_t id_flags = ctx->query->pub.terms[op->term_index].id &
+        ECS_AUTO_OVERRIDE;
     if (op->flags & EcsQueryIsValuePair) {
-        return ecs_value_pair(first, second);
+        return id_flags | ecs_value_pair(first, second);
     } else if (flags_2nd & (EcsQueryIsVar | EcsQueryIsEntity)) {
-        return ecs_pair(first, second);
+        return id_flags | ecs_pair(first, second);
     } else {
-        return flecs_entities_get_alive(ctx->world, first);
+        return id_flags | flecs_entities_get_alive(ctx->world, first);
     }
 }
 

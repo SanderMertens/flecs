@@ -29,7 +29,7 @@ static int32_t flecs_trav_type_search(
 {    
     ecs_table_record_t *tr = ecs_table_cache_get(&cr_with->cache, table);
     if (tr) {
-        up->id = type->array[tr->index];
+        up->id = tr->index == -1 ? cr_with->id : type->array[tr->index];
         up->tr = tr;
         return tr->index;
     }
@@ -101,7 +101,8 @@ static void flecs_trav_table_up_w(
             goto found;
         }
     } else {
-        if (flecs_trav_type_search(up, table, cr_with, &type) >= 0) {
+        flecs_trav_type_search(up, table, cr_with, &type);
+        if (up->tr) {
             up->src = src;
             goto found;
         } else if (ECS_PAIR_FIRST(with) == EcsChildOf) {
@@ -111,10 +112,13 @@ static void flecs_trav_table_up_w(
                     ECS_RECORD_TO_ROW(src_record->row));
                 ecs_assert(p != NULL, ECS_INTERNAL_ERROR, NULL);
                 
-                if ((uint32_t)p->value == ECS_PAIR_SECOND(with)) {
+                ecs_entity_t tgt = ECS_PAIR_SECOND(with);
+                if ((uint32_t)p->value == tgt ||
+                    (tgt == EcsWildcard && p->value))
+                {
                     up->src = src;
                     up->tr = NULL;
-                    up->id = cr_with->id;
+                    up->id = ecs_childof(p->value);
                     goto found;
                 }
             }

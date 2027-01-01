@@ -7571,8 +7571,6 @@ void Prefab_add_prefab_to_parent_w_children_in_multiple_tables(void) {
 }
 
 void Prefab_child_w_auto_override_dont_fragment(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -7662,8 +7660,6 @@ void Prefab_delete_instance_in_on_add_observer_for_child(void) {
 }
 
 void Prefab_add_inheritable_component_w_base_w_derived_tag(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -7710,8 +7706,6 @@ void Prefab_auto_override_dont_fragment_prefab_variant(void) {
 }
 
 void Prefab_add_isa_w_existing_dont_fragment_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -7817,8 +7811,6 @@ static void CollectOnSet(ecs_iter_t *it) {
 }
 
 void Prefab_children_sparse_on_set_after_add_to_child(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

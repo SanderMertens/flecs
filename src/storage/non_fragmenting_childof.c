@@ -244,9 +244,6 @@ void flecs_non_fragmenting_childof_move(
             continue;
         }
 
-        ecs_assert(flecs_entities_is_alive(world, p),
-            ECS_INTERNAL_ERROR, NULL);
-
         ecs_component_record_t *cr = flecs_components_get(
             world, ecs_childof(p));
         ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);

@@ -10034,8 +10034,6 @@ void DeserializeFromJson_entity_parent_component_child(void) {
 }
 
 void DeserializeFromJson_struct_w_shorter_vector(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     typedef struct {

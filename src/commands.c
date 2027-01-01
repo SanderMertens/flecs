@@ -1189,7 +1189,8 @@ static void flecs_cmd_exec(
             if (cmd->id && ecs_get_parent(world, e) != cmd->id) {
                 ecs_add_pair(world, e, EcsChildOf, cmd->id);
             }
-            const char *cur = ecs_get_name(world, e);
+
+            const char *cur = ecs_is_alive(world, e) ? ecs_get_name(world, e) : name;
             if (!cmd->id || !cur || ecs_os_strcmp(cur, name)) {
                 ecs_set_name(world, e, name);
             }

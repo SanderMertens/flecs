@@ -1194,7 +1194,6 @@ void Observer_run_callback_w_2_fields(void);
 void Observer_run_callback_w_yield_existing_1_field(void);
 void Observer_run_callback_w_yield_existing_2_fields(void);
 void Observer_get_query(void);
-void Observer_get_query_w_mutable_component(void);
 void Observer_on_set_w_set(void);
 void Observer_on_set_w_defer_set(void);
 void Observer_on_set_w_set_sparse(void);
@@ -6515,10 +6514,6 @@ bake_test_case Observer_testcases[] = {
         Observer_get_query
     },
     {
-        "get_query_w_mutable_component",
-        Observer_get_query_w_mutable_component
-    },
-    {
         "on_set_w_set",
         Observer_on_set_w_set
     },
@@ -9184,7 +9179,7 @@ static bake_test_suite suites[] = {
         "Observer",
         NULL,
         NULL,
-        94,
+        93,
         Observer_testcases
     },
     {

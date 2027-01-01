@@ -3991,8 +3991,6 @@ void Function_fn_param_type_not_a_type(void) {
 }
 
 void Function_error_return_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4007,8 +4005,6 @@ void Function_error_return_out_of_range_int(void) {
 }
 
 void Function_error_assign_out_of_range_int(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4065,8 +4061,6 @@ void Function_call_result_component_assigned_in_function(void) {
 }
 
 void Function_call_result_nested_struct_assigned_in_function(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4113,8 +4107,6 @@ static void CallFunction(ecs_iter_t *it) {
 }
 
 void Function_component_assigned_in_function_called_from_system(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4150,8 +4142,6 @@ void Function_component_assigned_in_function_called_from_system(void) {
 }
 
 void Function_error_for_range_out_of_i32_range(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4198,8 +4188,6 @@ void Function_component_operand_before_call_that_creates_entities(void) {
 }
 
 void Function_element_operand_before_call_that_replaces_vector(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =
@@ -4224,8 +4212,6 @@ void Function_element_operand_before_call_that_replaces_vector(void) {
 }
 
 void Function_slice_to_call_that_replaces_vector(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     const char *expr =

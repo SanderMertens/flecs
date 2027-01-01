@@ -1894,8 +1894,6 @@ static void NewEntityInMonitor(ecs_iter_t *it) {
 }
 
 void Monitor_new_entity_on_stage_in_monitor_w_not_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

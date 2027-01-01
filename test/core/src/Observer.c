@@ -10362,8 +10362,6 @@ static void Observer_only_optional_position(ecs_iter_t *it) {
 }
 
 void Observer_on_add_only_optional_w_other_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -11925,8 +11923,6 @@ void Observer_yield_existing_on_remove_static_source(void) {
 }
 
 void Observer_yield_existing_on_remove_deleted_static_source(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Tag);
@@ -17616,8 +17612,6 @@ void Observer_on_add_new_table_after_delete_wildcard_event_observer(void) {
 }
 
 void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17655,8 +17649,6 @@ void Observer_on_remove_2_terms_up_delete_parent_by_dont_fragment_target(void) {
 }
 
 void Observer_on_add_observer_delete_entity_during_set(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -17685,8 +17677,6 @@ static void FieldIsWriteonly(ecs_iter_t *it) {
 }
 
 void Observer_field_is_writeonly_1_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -17705,8 +17695,6 @@ void Observer_field_is_writeonly_1_component(void) {
 }
 
 void Observer_or_w_childof_0_as_last_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17733,8 +17721,6 @@ void Observer_or_w_childof_0_as_last_term(void) {
 }
 
 void Observer_or_w_childof_0_as_first_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17806,8 +17792,6 @@ void Observer_run_iter_fini_w_other_observers(void) {
 }
 
 void Observer_on_remove_dont_fragment_pair_after_delete_target(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -17846,8 +17830,6 @@ static void Observer_get_this_var(ecs_iter_t *it) {
 }
 
 void Observer_get_this_var_1_term(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, TagA);
@@ -17868,8 +17850,6 @@ void Observer_get_this_var_1_term(void) {
 }
 
 void Observer_get_this_var_2_terms(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, TagA);
@@ -17921,8 +17901,6 @@ static void AddTagOnTableCreate(ecs_iter_t *it) {
 }
 
 void Observer_on_table_create_add_to_entity_that_creates_table(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -17946,8 +17924,6 @@ void Observer_on_table_create_add_to_entity_that_creates_table(void) {
 }
 
 void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -17979,8 +17955,6 @@ void Observer_on_remove_2_terms_childof_remove_all_from_multiple_children(void) 
 }
 
 void Observer_on_remove_replaced_exclusive_pair_after_replacing(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -18014,8 +17988,6 @@ void Observer_on_remove_replaced_exclusive_pair_after_replacing(void) {
 }
 
 void Observer_on_remove_replaced_childof_after_replacing(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t tgt_1 = ecs_new(world);
@@ -18052,8 +18024,6 @@ static void Observer_run_next_callback_fini(ecs_iter_t *it) {
 }
 
 void Observer_run_iter_fini_2_terms(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -18081,8 +18051,6 @@ void Observer_run_iter_fini_2_terms(void) {
 }
 
 void Observer_on_add_up_childof_after_add_other_traversable_pair_to_parent(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

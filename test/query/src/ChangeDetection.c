@@ -4250,8 +4250,6 @@ void ChangeDetection_cached_detect_changes_any_pair(void) {
 }
 
 void ChangeDetection_query_changed_after_set_singleton(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -4285,8 +4283,6 @@ void ChangeDetection_query_changed_after_set_singleton(void) {
 }
 
 void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_change_other_query(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -4333,8 +4329,6 @@ void ChangeDetection_write_to_sparse_component_in_table_wo_columns_does_not_chan
 }
 
 void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_change_other_query(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -4381,8 +4375,6 @@ void ChangeDetection_write_to_sparse_component_in_table_w_columns_does_not_chang
 }
 
 void ChangeDetection_query_changed_after_table_clear_entities(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -4518,8 +4510,6 @@ void ChangeDetection_write_to_sparse_component_of_fixed_source(void) {
 }
 
 void ChangeDetection_query_changed_after_create_tables_while_iterating(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

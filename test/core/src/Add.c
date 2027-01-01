@@ -687,8 +687,6 @@ void Add_validate_add_parent_to_builtin_entity(void) {
 }
 
 void Add_validate_add_singleton_to_other_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

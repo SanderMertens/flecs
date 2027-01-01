@@ -240,7 +240,7 @@ static void flecs_table_init_flags(
         }
 #endif
 
-        if (id <= EcsLastInternalComponentId) {
+        if (id < ecs_id(EcsParent)) {
             table->flags |= EcsTableHasModule;
         }
 
@@ -479,8 +479,8 @@ static void flecs_table_update_overrides(
                 o->refs[i] = ecs_ref_from_ptr(world, base, cr->id,
                     flecs_table_get_component(r->table, tr->column,
                         ECS_RECORD_TO_ROW(r->row)).ptr);
-            } else if (ecs_search_relation_for_entity(world, base, cr->id,
-                ecs_isa(EcsWildcard), true, cr, &src, NULL, NULL) != -1)
+            } else if (!tr && ecs_search_relation_for_entity(world, base,
+                cr->id, ecs_isa(EcsWildcard), true, cr, &src, NULL, NULL) != -1)
             {
                 o->refs[i] = ecs_ref_init_id(world, src, cr->id);
             }
@@ -673,7 +673,7 @@ void flecs_table_init(
     ecs_vec_reset_t(&world->allocator, records, ecs_table_record_t);
     int32_t first_pair = -1, pair_count = 0, id_count = 0;
     int32_t first_role = dst_count;
-    bool has_low_id = false;
+    bool has_low_id = false, is_root = !(table->flags & EcsTableHasChildOf);
     ecs_flags32_t all_flags = 0;
     ecs_component_record_t *cr, *childof_cr = NULL;
     ecs_table_record_t *tr;
@@ -721,6 +721,7 @@ void flecs_table_init(
                     childof_cr = cr;
                 }
 
+                is_root &= r != EcsParentDepth;
                 scan_end = ecs_vec_count(records);
                 relationship = flecs_table_add_record(world, records,
                     cr->pair->parent, i, 0);
@@ -760,7 +761,7 @@ void flecs_table_init(
             world->cr_wildcard_wildcard, first_pair, pair_count);
     }
 
-    if (!(table->flags & (EcsTableHasChildOf|EcsTableHasParent))) {
+    if (is_root) {
         childof_cr = world->cr_childof_0;
         flecs_table_add_record(world, records, childof_cr, -1, 0);
         table->bloom_filter = flecs_table_bloom_filter_add(
@@ -1212,6 +1213,11 @@ static void flecs_table_fini_data(
     table->flags &= ~EcsTableHasTraversable;
     table->flags |= EcsTableEmpty;
     table->flags &= ~EcsTableNotEmpty;
+
+    if (table->dirty_state) {
+        table->dirty_state[0] ++;
+        world->dirty_count ++;
+    }
 
     flecs_increment_table_version(world, table);
 }
@@ -1825,8 +1831,8 @@ void flecs_table_move(
 
     flecs_table_update_overrides(world, dst_table);
 
-    ECS_TABLE_LOCK(world, dst_table);
-    ECS_TABLE_LOCK(world, src_table);
+    ECS_TABLE_LOCK(world, dst_table->type.count ? dst_table : NULL);
+    ECS_TABLE_LOCK(world, src_table->type.count ? src_table : NULL);
 
     flecs_table_move_bitset_columns(
         dst_table, dst_index, src_table, src_index, 1, false);
@@ -1895,8 +1901,11 @@ void flecs_table_move(
             use_move_dtor || !src_column->ti->hooks.move_ctor);
     }
 
-    ECS_TABLE_UNLOCK(world, src_table);
-    ECS_TABLE_UNLOCK(world, dst_table);
+    ecs_assert(src_index < ecs_table_count(src_table) &&
+        src_table->data.entities[src_index] == src_entity,
+        ECS_LOCKED_STORAGE, FLECS_LOCKED_STORAGE_MSG("move"));
+    ECS_TABLE_UNLOCK(world, src_table->type.count ? src_table : NULL);
+    ECS_TABLE_UNLOCK(world, dst_table->type.count ? dst_table : NULL);
 
     flecs_table_check_sanity(dst_table);
     flecs_table_check_sanity(src_table);
@@ -2090,6 +2099,13 @@ void flecs_table_merge(
     int32_t src_traversable_count = src_table->_->traversable_count;
 
     ecs_entity_t *src_entities = src_table->data.entities;
+    for (int32_t i = 0; i < src_table->column_count; i ++) {
+        if (!ecs_table_has_id(world, dst_table, flecs_column_id(src_table, i))) {
+            flecs_table_invoke_remove_hooks(world, src_table, dst_table,
+                &src_table->data.columns[i], src_entities, 0, src_count, false);
+        }
+    }
+
     for (int32_t i = 0; i < src_count; i ++) {
         ecs_record_t *r = flecs_entities_get(world, src_entities[i]);
         r->row = ECS_ROW_TO_RECORD(dst_count + i, ECS_RECORD_TO_ROW_FLAGS(r->row));

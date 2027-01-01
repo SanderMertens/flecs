@@ -446,6 +446,13 @@ char* flecs_validate_add(
             id);
     }
 
+    if ((flecs_component_get_flags(world, id) & EcsIdSingleton) &&
+        (uint32_t)entity != (uint32_t)(ECS_IS_PAIR(id) ? ECS_PAIR_FIRST(id) : id))
+    {
+        return flecs_invalid(world, "cannot add singleton component '%I' to "
+            "'%I': singleton must be added to itself", id, entity);
+    }
+
     if ((!cr || (cr->flags & EcsIdTraversable)) &&
         flecs_id_creates_cycle(world, entity, id))
     {
@@ -624,7 +631,7 @@ char* flecs_validate_children(
     ecs_id_t owner)
 {
     world = ecs_get_world(world);
-    if ((world->flags & EcsWorldFini) ||
+    if ((world->flags & EcsWorldFini) || !ecs_is_alive(world, parent) ||
         !(ecs_get_table(world, parent)->flags & EcsTableIsPrefab))
     {
         return NULL;

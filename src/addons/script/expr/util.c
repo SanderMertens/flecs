@@ -421,7 +421,10 @@ int flecs_value_copy_to(
             world, src->type_info, dst->ptr, src->value.ptr);
     } else if ((src->value.type == ecs_id(ecs_bool_t) ||
         flecs_expr_is_type_number(src->value.type)) &&
-        flecs_expr_is_type_number(dst->type))
+        flecs_expr_is_type_number(dst->type) &&
+        (!flecs_expr_is_type_integer(src->value.type) ||
+            !flecs_expr_is_type_integer(dst->type) ||
+            flecs_expr_implicit_cast_allowed(src->value.type, dst->type)))
     {
         flecs_expr_cast_handler(src->value.type, dst->type)(
             dst->ptr, src->value.ptr);
@@ -848,7 +851,11 @@ int flecs_expr_element_get(
     int64_t index_value = *(int64_t*)index->ptr;
     void *data = expr->ptr;
     int64_t elem_count = node->elem_count;
-    if (kind == EcsVectorType) {
+    const EcsOpaque *opaque = kind == EcsOpaqueType
+        ? ecs_get(script->world, node->left->type, EcsOpaque) : NULL;
+    if (opaque && opaque->count) {
+        elem_count = flecs_uto(int64_t, opaque->count(data));
+    } else if (kind == EcsVectorType) {
         data = ecs_vec_first(expr->ptr);
         if (!elem_count) {
             elem_count = ecs_vec_count(expr->ptr);
@@ -862,7 +869,9 @@ int flecs_expr_element_get(
         return -1;
     }
 
-    *out = ECS_OFFSET(data, node->elem_size * index_value);
+    *out = opaque && opaque->ensure_element
+        ? opaque->ensure_element(data, flecs_ito(size_t, index_value))
+        : ECS_OFFSET(data, node->elem_size * index_value);
     return 0;
 }
 

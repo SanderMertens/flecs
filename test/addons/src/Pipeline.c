@@ -3854,8 +3854,6 @@ void Pipeline_run_pipeline_after_all_systems_deleted(void) {
 }
 
 void Pipeline_progress_w_stage_count(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Position);
@@ -3872,8 +3870,6 @@ void Pipeline_progress_w_stage_count(void) {
 }
 
 void Pipeline_progress_w_stage_count_after_threads(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ECS_COMPONENT(world, Position);

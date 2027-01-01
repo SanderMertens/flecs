@@ -1665,8 +1665,6 @@ void EnumTypes_redefine_same_in_use(void) {
 }
 
 void EnumTypes_unsigned_value_w_signed_type_keeps_scope(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
@@ -1685,8 +1683,6 @@ void EnumTypes_unsigned_value_w_signed_type_keeps_scope(void) {
 }
 
 void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t parent = ecs_entity(world, { .name = "parent" });
@@ -1705,8 +1701,6 @@ void EnumTypes_signed_value_w_unsigned_type_keeps_scope(void) {
 }
 
 void EnumTypes_delete_constant(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t t = ecs_enum(world, {

@@ -5629,8 +5629,6 @@ void Transitive_unknown_src_tgt_wildcard_first_or(void) {
 }
 
 void Transitive_isa_wildcard_2_bases(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t base_1 = ecs_new(world);

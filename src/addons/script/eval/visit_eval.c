@@ -1335,7 +1335,9 @@ int flecs_script_eval_entity_leave(
         state->for_entry->end = v->for_slot->tail;
     }
 
-    if (state->eval_kind && !node->kind_w_expr) {
+    if (state->eval_kind && !node->kind_w_expr &&
+        ecs_is_alive(v->world, state->eval))
+    {
         /* The scope of a new type can put the type in use before the type is
          * registered, which is validated at entity enter. */
         if (node->is_type && !ecs_has(v->world, state->eval, EcsType)) {
@@ -1349,7 +1351,9 @@ int flecs_script_eval_entity_leave(
                 result = -1;
             }
         }
-        if (!result && ecs_get_type_info(v->world, state->eval_kind) != NULL) {
+        if (!result && ecs_get_type_info(v->world, state->eval_kind) != NULL &&
+            ecs_has_id(v->world, state->eval, state->eval_kind))
+        {
             ecs_modified_id(v->world, state->eval, state->eval_kind);
         }
     }
@@ -2581,7 +2585,8 @@ int flecs_script_assign_apply(
     void *dst = flecs_script_assign_target(v, node, root, indices);
     int result = dst ? action(v, node, dst, ctx) : -1;
     if (!result && copy_ti) {
-        ecs_set_id(world, owner, component,
+        ecs_set_id(ecs_stage_is_readonly(world)
+            ? ecs_get_stage(world, 0) : world, owner, component,
             flecs_ito(size_t, copy_ti->size), root);
     } else if (!result) {
         ecs_modified_id(world, owner, component);
@@ -2819,7 +2824,15 @@ static FLECS_SCRIPT_NOINLINE int flecs_script_eval_return(
     ecs_script_return_t *node)
 {
     ecs_assert(v->fn_result != NULL, ECS_INTERNAL_ERROR, NULL);
-    return flecs_script_eval_expr(v, &node->expr, v->fn_result);
+    flecs_script_tmp_t tmp;
+    void *value = flecs_script_tmp_eval(v, node->expr, ecs_get_type_info(
+        v->world, v->fn_result->type), false, &tmp);
+    if (value) {
+        flecs_type_info_move_dtor(v->fn_result->ptr, value, 1, tmp.ti);
+        flecs_type_info_ctor(value, 1, tmp.ti);
+    }
+    flecs_script_tmp_fini(v, &tmp);
+    return value ? 0 : -1;
 }
 
 int flecs_script_value_to_bool(

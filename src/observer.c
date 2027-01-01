@@ -16,7 +16,7 @@ static bool flecs_observer_term_is_not(
     const ecs_term_t *term)
 {
     if (term->id == ecs_pair(EcsChildOf, 0)) {
-        return term->oper == EcsAnd;
+        return term->oper == EcsAnd || term->oper == EcsOr;
     }
 
     return term->oper == EcsNot;
@@ -27,9 +27,7 @@ static ecs_entity_t flecs_get_observer_event(
     ecs_entity_t event)
 {
     /* If operator is Not, reverse the event */
-    if (term && (flecs_observer_term_is_not(term) ||
-        (term->oper == EcsOr && term->id == ecs_pair(EcsChildOf, 0))))
-    {
+    if (term && flecs_observer_term_is_not(term)) {
         if (event == EcsOnAdd || event == EcsOnSet) {
             event = EcsOnRemove;
         } else if (event == EcsOnRemove) {
@@ -646,12 +644,15 @@ static void flecs_multi_observer_invoke_user_it(
      * component id that actually triggered the observer. */
     ecs_assert(pivot_field >= 0, ECS_INTERNAL_ERROR, NULL);
     ecs_assert(pivot_field < user_it->field_count, ECS_INTERNAL_ERROR, NULL);
-    user_it->ids[pivot_field] = it->event_id;
-    user_it->trs[pivot_field] = it->trs[0];
-    user_it->sources[pivot_field] = it->sources[0];
-    ECS_CONST_CAST(int16_t*, user_it->columns)[pivot_field] =
-        (it->sources[0] || !(user_it->set_fields & pivot_field_bit))
-            ? -1 : it->columns[0];
+    const ecs_term_t *term = &o->query->terms[pivot_term];
+    if (term->oper != EcsOptional || ecs_id_match(it->event_id, term->id)) {
+        user_it->ids[pivot_field] = it->event_id;
+        user_it->trs[pivot_field] = it->trs[0];
+        user_it->sources[pivot_field] = it->sources[0];
+        ECS_CONST_CAST(int16_t*, user_it->columns)[pivot_field] =
+            (it->sources[0] || !(user_it->set_fields & pivot_field_bit))
+                ? -1 : it->columns[0];
+    }
     user_it->term_index = pivot_term;
 
     ecs_world_t *query_stage = user_it->stage;
@@ -756,7 +757,7 @@ static void flecs_multi_observer_invoke_intern(
         prev_table = it->table;
     }
 
-    ecs_table_t *lock_table = flecs_observer_lock_table(it, table);
+    ecs_table_t *lock_table = flecs_observer_lock_table(it, it->table);
     (void)lock_table;
     table = table ? table : &world->store.root;
     prev_table = prev_table ? prev_table : &world->store.root;
@@ -798,11 +799,21 @@ static void flecs_multi_observer_invoke_intern(
             impl->last_event_id[0] = it->event_cur;
             impl->last_event_field = pivot_field_bit;
 
-            flecs_multi_observer_invoke_user_it(o, it, &user_it, lock_table);
+            int32_t end, last = it->offset + it->count;
+            do {
+                flecs_multi_observer_invoke_user_it(
+                    o, it, &user_it, lock_table);
+                user_it.flags |= EcsIterSkip;
+                end = user_it.offset + user_it.count;
+            } while (user_it.count && end < last &&
+                (user_it.flags & EcsIterIsValid) &&
+                ecs_query_next(&user_it) && user_it.offset >= end);
         }
 
-        user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
-        ecs_iter_fini(&user_it);
+        if (user_it.flags & EcsIterIsValid) {
+            user_it.flags |= EcsIterSkip; /* Prevent change detection on fini */
+            ecs_iter_fini(&user_it);
+        }
     } else {
         /* While the observer query was strictly speaking evaluated, it's more
          * useful to measure how often the observer was actually invoked. */
@@ -887,6 +898,14 @@ static void flecs_observer_yield_existing(
 {
     ecs_run_action_t run = o->run
         ? o->run : flecs_multi_observer_invoke_no_query;
+    for (int32_t t = 0; o->query && t < o->query->term_count; t ++) {
+        const ecs_term_ref_t *src = &o->query->terms[t].src;
+        ecs_entity_t e = ECS_TERM_REF_ID(src);
+        if ((src->id & EcsIsEntity) && e && !ecs_is_alive(world, e)) {
+            return;
+        }
+    }
+
     flecs_commands_begin(world, flecs_stage_from_readonly_world(world));
 
     /* If yield existing is enabled, invoke for each thing that matches
@@ -1163,7 +1182,7 @@ static int flecs_multi_observer_init(
         int16_t oper = term->oper;
         ecs_id_t id = term->id;
         if (!o->query) {
-            id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+            id &= ~ECS_TOGGLE;
         }
 
         if (only_table_events) {
@@ -1272,7 +1291,9 @@ static int flecs_multi_observer_init(
                 ECS_BIT_CLEAR16(not_term->flags_, EcsTermMatchAny);
             }
 
-            not_term->oper = EcsOptional;
+            if (not_term->oper != EcsOr && (!i || not_term[-1].oper != EcsOr)) {
+                not_term->oper = EcsOptional;
+            }
         }
 
         flecs_observer_impl(o)->not_query = 
@@ -1506,7 +1527,7 @@ ecs_observer_t* flecs_observer_init(
     } else {
         ecs_id_t id = terms->id;
         if (query != own_query) {
-            id &= ~(ECS_AUTO_OVERRIDE|ECS_TOGGLE);
+            id &= ~ECS_TOGGLE;
             impl->bloom_filter = query->bloom_filter;
         }
 

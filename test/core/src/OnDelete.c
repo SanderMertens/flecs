@@ -3827,8 +3827,6 @@ static void NewChildOnRemove(ecs_iter_t *it) {
 }
 
 void OnDelete_delete_recycled_parent_after_new_w_parent_in_on_remove(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

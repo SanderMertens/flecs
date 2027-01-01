@@ -333,7 +333,7 @@ void flecs_spawner_instantiate(
             .offset = 0,
             .count = 1 };
         flecs_instantiate_sparse(world, &base_range, &base_child,
-            r->table, &entity, ECS_RECORD_TO_ROW(r->row), true);
+            r->table, &entity, true);
 
         if (spawn_r->row & EcsEntityHasDontFragment) {
             flecs_instantiate_dont_fragment(

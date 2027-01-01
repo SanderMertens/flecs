@@ -203,7 +203,6 @@ static ecs_component_record_t* flecs_field_cr(
             cr = flecs_components_get(it->world, it->ids[index]);
         }
 
-        ecs_assert(cr != NULL, ECS_INTERNAL_ERROR, NULL);
     } else {
         cr = tr->hdr.cr;
     }
@@ -273,6 +272,9 @@ const ecs_sparse_t* flecs_field_sparse(
             ECS_INVALID_PARAMETER, "mismatching size for field %d", index);
 
     ecs_component_record_t *cr = flecs_field_cr(it, index);
+    if (!cr) {
+        return NULL;
+    }
 
     ecs_assert((cr->flags & EcsIdSparse), ECS_INVALID_OPERATION,
         "use ecs_field to access fields for non-sparse components");
@@ -342,12 +344,10 @@ bool ecs_field_is_writeonly(
 {
     ecs_check(it->flags & EcsIterIsValid, ECS_INVALID_PARAMETER,
         "operation invalid before calling next()");
-    if (!it->query && ecs_field_src(it, index)) {
+    if (!it->query) {
         return false;
     }
 
-    ecs_check(it->query != NULL, ECS_INVALID_PARAMETER,
-        "operation only valid for query iterators");
     ecs_check(it->query->terms != NULL, ECS_INVALID_PARAMETER, NULL);
     ecs_check(index >= 0, ECS_INVALID_PARAMETER, 
         "invalid field index %d", index);
@@ -551,6 +551,12 @@ error:
 
 #ifdef FLECS_QUERY_PLANS
 
+static ecs_var_t* flecs_iter_get_var(ecs_iter_t *it, int32_t id, ecs_var_t *tmp) {
+    ecs_var_t *vars = ecs_iter_get_vars(it);
+    *tmp = (ecs_var_t){ .range = { it->table, it->offset, it->count }};
+    return vars ? &vars[id] : tmp;
+}
+
 ecs_entity_t ecs_iter_get_var(
     ecs_iter_t *it,
     int32_t var_id)
@@ -559,9 +565,8 @@ ecs_entity_t ecs_iter_get_var(
         "invalid variable index %d", var_id);
     ecs_check(var_id < ecs_iter_get_var_count(it), ECS_INVALID_PARAMETER,
         "variable index %d out of bounds", var_id);
-    ecs_check(ecs_iter_get_vars(it) != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_var_t *var = &ecs_iter_get_vars(it)[var_id];
+    ecs_var_t tmp, *var = flecs_iter_get_var(it, var_id, &tmp);
     ecs_entity_t e = var->entity;
     if (!e) {
         ecs_table_t *table = var->range.table;
@@ -593,9 +598,8 @@ ecs_table_t* ecs_iter_get_var_as_table(
         "invalid variable index %d", var_id);
     ecs_check(var_id < ecs_iter_get_var_count(it), ECS_INVALID_PARAMETER,
         "variable index %d out of bounds", var_id);
-    ecs_check(ecs_iter_get_vars(it) != NULL, ECS_INVALID_PARAMETER, NULL);
 
-    ecs_var_t *var = &ecs_iter_get_vars(it)[var_id];
+    ecs_var_t tmp, *var = flecs_iter_get_var(it, var_id, &tmp);
     ecs_table_t *table = var->range.table;
     if (!table && !var_id) {
         table = it->table;
@@ -641,11 +645,10 @@ ecs_table_range_t ecs_iter_get_var_as_range(
         "invalid variable index %d", var_id);
     ecs_check(var_id < ecs_iter_get_var_count(it), ECS_INVALID_PARAMETER,
         "variable index %d out of bounds", var_id);
-    ecs_check(ecs_iter_get_vars(it) != NULL, ECS_INVALID_PARAMETER, NULL);
 
     ecs_table_range_t result = { 0 };
 
-    ecs_var_t *var = &ecs_iter_get_vars(it)[var_id];
+    ecs_var_t tmp, *var = flecs_iter_get_var(it, var_id, &tmp);
     ecs_table_t *table = var->range.table;
     if (!table && !var_id) {
         table = it->table;

@@ -433,6 +433,7 @@ static void flecs_query_insert_unconstrained_transitive(
     and_op.second = op->second;
     and_op.src = op->src;
     and_op.flags = op->flags | EcsQueryIsSelf;
+    and_op.match_flags = EcsTermTransitive;
     and_op.second.var = tgt;
     flecs_query_write_ctx(and_op.src.var, ctx, cond_write);
     flecs_query_write(and_op.src.var, &and_op.written);
@@ -1055,7 +1056,8 @@ static void flecs_query_set_op_kind(
         }
 
         if ((term->src.id & trav_flags) == EcsUp) {
-            op->kind = EcsQuerySparseUp;
+            op->kind = term->oper == EcsNot && term->trav == EcsChildOf
+                ? EcsQueryTreeUpNot : EcsQuerySparseUp;
         } else if ((term->src.id & trav_flags) == (EcsSelf|EcsUp)) {
             op->kind = EcsQuerySparseSelfUp;
         }
@@ -1067,9 +1069,7 @@ static void flecs_query_set_op_kind(
                     op->kind = EcsQueryTreeUpPost;
                 } else if (query->pub.flags & EcsQueryNested) {
                     op->kind = EcsQueryTreeUpPre;
-                } else if (term->oper == EcsNot &&
-                    !(term->flags_ & EcsTermIsToggle))
-                {
+                } else if (term->oper == EcsNot || term->oper == EcsOptional) {
                     op->kind = EcsQueryTreeUpNot;
                 }
             }
@@ -1265,7 +1265,7 @@ int flecs_query_compile_term(
     if (op.kind == EcsQuerySparseNot || op.kind == EcsQueryTreeUpNot ||
         op.kind == EcsQueryTreeSelfUpNot)
     {
-        is_not = false;
+        is_not = is_optional = false;
     }
 
     /* Save write state at start of term so we can use it to reliably track

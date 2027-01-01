@@ -2452,8 +2452,6 @@ void Entity_new_from_path_w_parent_exceeds_max_depth(void) {
 }
 
 void Entity_set_version_named_entity_then_rename(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t e = ecs_entity(world, { .name = "foo" });
@@ -2471,8 +2469,6 @@ void Entity_set_version_named_entity_then_rename(void) {
 }
 
 void Entity_set_version_on_component(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t c = ecs_component(world, {

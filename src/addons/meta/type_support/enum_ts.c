@@ -341,7 +341,12 @@ static void flecs_add_constant(ecs_iter_t *it) {
             continue;
         }
 
-        if (ecs_has(world, parent, EcsEnum)) {
+        if (it->event == EcsOnRemove) {
+            EcsConstants *ptr = ecs_get_mut(world, parent, EcsConstants);
+            if (ptr) {
+                flecs_constants_remove(ptr, e);
+            }
+        } else if (ecs_has(world, parent, EcsEnum)) {
             flecs_add_constant_to_enum(world, parent, e, it->event_id);
         } else if (ecs_has(world, parent, EcsBitmask)) {
             flecs_add_constant_to_bitmask(world, parent, e, it->event_id);
@@ -375,6 +380,7 @@ ecs_entity_t ecs_enum_init(
         char *path = ecs_get_path(world, underlying);
         ecs_err("underlying type '%s' must be an integer type", path);
         ecs_os_free(path);
+        flecs_resume_readonly(world, &rs);
         return 0;
     }
 
@@ -417,6 +423,8 @@ ecs_entity_t ecs_enum_init(
                         ? "value_unsigned" : "value", path, ut_is_unsigned
                         ? "an unsigned" : "a signed");
                 ecs_os_free(path);
+                ecs_set_scope(world, old_scope);
+                flecs_resume_readonly(world, &rs);
                 return 0;
             }
 
@@ -585,14 +593,14 @@ void flecs_meta_enum_init(
 
     ecs_observer(world, {
         .query.terms[0] = { .id = EcsConstant },
-        .events = {EcsOnAdd},
+        .events = {EcsOnAdd, EcsOnRemove},
         .callback = flecs_add_constant,
         .global_observer = true
     });
 
     ecs_observer(world, {
         .query.terms[0] = { .id = ecs_pair(EcsConstant, EcsWildcard) },
-        .events = {EcsOnSet},
+        .events = {EcsOnSet, EcsOnRemove},
         .callback = flecs_add_constant,
         .global_observer = true
     });

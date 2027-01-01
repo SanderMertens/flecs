@@ -60,7 +60,9 @@ static ecs_trav_down_t* flecs_trav_table_down(
             end = -- traversable ? end : i;
             ecs_component_record_t *cr_trav = flecs_components_get(world, 
                 ecs_pair(trav, entity));
-            if (!cr_trav) {
+            if (!cr_trav || ((cr_with->flags & EcsIdDontFragment) &&
+                flecs_sparse_has(cr_with->sparse, entity)))
+            {
                 continue;
             }
 
@@ -152,14 +154,13 @@ static void flecs_trav_entity_down_iter_children(
 {
     (void)cache;
     (void)trav;
-    (void)empty;
 
     ecs_vec_t *children = &cr_trav->pair->ordered_children;
     int32_t i, count = ecs_vec_count(children);
     ecs_entity_t *elems = ecs_vec_first(children);
     ecs_trav_down_elem_t *prev = NULL;
     ecs_table_range_t range = {0};
-    bool leaf = false;
+    bool leaf = false, skip = false;
 
     for (i = 0; i < count; i += range.count) {
         ecs_table_t *table = range.table;
@@ -168,10 +169,14 @@ static void flecs_trav_entity_down_iter_children(
         /* Check if table has the component */
         if (range.table != table) {
             leaf = (self || range.table->_->traversable_count) &&
-                flecs_component_get_table(cr_with, range.table) != NULL;
+                (flecs_component_get_table(cr_with, range.table) != NULL ||
+                    (cr_with->id == ecs_childof(EcsWildcard) &&
+                        (range.table->flags & EcsTableHasParent)));
+            skip = (self && leaf) ||
+                (empty && !(range.table->flags & EcsTableHasParent));
         }
 
-        if (self && leaf) {
+        if (skip) {
             continue;
         }
 
@@ -268,7 +273,9 @@ static void flecs_trav_entity_down(
     if (cr_trav->flags & EcsIdOrderedChildren) {
         flecs_trav_entity_down_iter_children(
             world, a, cache, dst, trav, cr_trav, cr_with, self, empty);
-    } else {
+    }
+
+    if (empty || !(cr_trav->flags & EcsIdOrderedChildren)) {
         flecs_trav_entity_down_iter_tables(
             world, a, cache, dst, trav, cr_trav, cr_with, self, empty);
     }

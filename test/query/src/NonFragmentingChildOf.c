@@ -23694,8 +23694,6 @@ void NonFragmentingChildOf_not_up_uncached_mixed_parents(void) {
 }
 
 void NonFragmentingChildOf_this_up_not_can_toggle_parents_in_same_table(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -23734,8 +23732,6 @@ void NonFragmentingChildOf_this_up_not_can_toggle_parents_in_same_table(void) {
 }
 
 void NonFragmentingChildOf_this_up_not_dont_fragment_parents_in_same_table(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -25429,8 +25425,6 @@ void NonFragmentingChildOf_add_children_while_iterating_parent_filtered(void) {
 }
 
 void NonFragmentingChildOf_childof_pair_and_childof_wildcard_other_parent(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -25457,8 +25451,6 @@ void NonFragmentingChildOf_childof_pair_and_childof_wildcard_other_parent(void) 
 }
 
 void NonFragmentingChildOf_this_written_up_childof_wildcard(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -25488,8 +25480,6 @@ void NonFragmentingChildOf_this_written_up_childof_wildcard(void) {
 }
 
 void NonFragmentingChildOf_this_self_up_childof_wildcard(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ecs_entity_t root = ecs_new(world);
@@ -25639,8 +25629,6 @@ void NonFragmentingChildOf_this_childof_wildcard_3_parents_2nd_w_disabled_child(
 }
 
 void NonFragmentingChildOf_this_up_optional_first_parent_wo_component(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

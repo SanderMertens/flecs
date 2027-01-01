@@ -1148,6 +1148,13 @@ void flecs_table_edges_add_flags(
                 flecs_graph_edge_add_flags(edge, id, flags, true);
             }
         }
+        edges = &table->node.add;
+        for (i = 0, size = flecs_flatmap_size(edges); i < size; i ++) {
+            ecs_graph_edge_t *edge = &edges->data[i];
+            if (edge->id && edge->diff) {
+                flecs_graph_edge_add_flags(edge, id, flags, true);
+            }
+        }
     }
 }
 

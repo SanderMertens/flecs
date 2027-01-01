@@ -7663,8 +7663,6 @@ void Refs_interpolated_string_w_query_unresolved_identifier(void) {
 }
 
 void Refs_error_ref_to_component_of_failed_script(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_init();
 
     ecs_entity_t source = ecs_entity(world, { .name = "source" });

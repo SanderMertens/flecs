@@ -2539,8 +2539,6 @@ void ComponentLifecycle_on_remove_after_delete(void) {
 }
 
 void ComponentLifecycle_on_remove_after_remove_all(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -6935,8 +6933,6 @@ void ComponentLifecycle_validate_redefine_base_struct_in_use(void) {
 }
 
 void ComponentLifecycle_add_hook_while_in_use_as_pair_target(void) {
-    test_quarantine("24 Dec 2026");
-
     install_test_abort();
 
     ecs_world_t *world = ecs_mini();
@@ -7004,8 +7000,6 @@ static void CreateEntityHook(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_add_dont_fragment_new_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -7029,8 +7023,6 @@ void ComponentLifecycle_on_add_dont_fragment_new_entity(void) {
 }
 
 void ComponentLifecycle_on_remove_dont_fragment_new_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);
@@ -7062,8 +7054,6 @@ static void on_add_new_entity(ecs_iter_t *it) {
 }
 
 void ComponentLifecycle_on_add_hook_new_entity_from_empty_entity(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_COMPONENT(world, Position);

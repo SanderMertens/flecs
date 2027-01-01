@@ -8776,8 +8776,6 @@ void DontFragment_this_written_not_wildcard_rel_other_entity_has_pair(void) {
 }
 
 void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Rel);
@@ -8828,8 +8826,6 @@ void DontFragment_this_written_wildcard_inherited_entity_owns_other_pair(void) {
 }
 
 void DontFragment_this_up_childof_nearest_ancestor(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);
@@ -8870,8 +8866,6 @@ void DontFragment_this_up_childof_nearest_ancestor(void) {
 }
 
 void DontFragment_this_up_childof_2_parents_in_same_table(void) {
-    test_quarantine("25 Dec 2026");
-
     ecs_world_t *world = ecs_mini();
 
     ECS_TAG(world, Foo);

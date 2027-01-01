@@ -2281,9 +2281,13 @@ static void* Reconcile_poison_calloc(ecs_size_t size) {
     return ptr;
 }
 
+static void *Reconcile_poison_freed = NULL;
+
 static void Reconcile_poison_free(void *ptr) {
     if (ptr) {
         memset(ptr, 0xFF, (size_t)((int64_t*)ptr)[-2]);
+        ((void**)ptr)[-1] = Reconcile_poison_freed;
+        Reconcile_poison_freed = ptr;
     }
 }
 
@@ -2298,8 +2302,6 @@ static void* Reconcile_poison_realloc(void *ptr, ecs_size_t size) {
 }
 
 void Reconcile_update_own_struct_used_by_vector_const(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_api;
     os_api.malloc_ = Reconcile_poison_malloc;
@@ -2333,11 +2335,15 @@ void Reconcile_update_own_struct_used_by_vector_const(void) {
     ecs_fini(world);
 
     ecs_os_set_api_defaults();
+
+    while (Reconcile_poison_freed) {
+        void *ptr = Reconcile_poison_freed;
+        Reconcile_poison_freed = ((void**)ptr)[-1];
+        free((int64_t*)ptr - 2);
+    }
 }
 
 void Reconcile_update_own_nested_struct_used_by_const(void) {
-    test_quarantine("24 Dec 2026");
-
     ecs_os_set_api_defaults();
     ecs_os_api_t os_api = ecs_os_api;
     os_api.malloc_ = Reconcile_poison_malloc;
@@ -2371,6 +2377,12 @@ void Reconcile_update_own_nested_struct_used_by_const(void) {
     ecs_fini(world);
 
     ecs_os_set_api_defaults();
+
+    while (Reconcile_poison_freed) {
+        void *ptr = Reconcile_poison_freed;
+        Reconcile_poison_freed = ((void**)ptr)[-1];
+        free((int64_t*)ptr - 2);
+    }
 }
 
 void Reconcile_delete_undeclared_prefab(void) {

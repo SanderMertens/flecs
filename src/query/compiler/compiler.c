@@ -634,7 +634,7 @@ static void flecs_query_insert_cache_search(
     }
 
     ecs_query_t *q = &query->pub;
-    int32_t childof_term = -1;
+    ecs_flags64_t childof_terms = 0;
     bool has_childof_trav = false;
     ecs_flags64_t cached = 0;
 
@@ -661,7 +661,7 @@ static void flecs_query_insert_cache_search(
             }
 
             if ((term->flags_ & EcsTermNonFragmentingChildOf) && !term->trav) {
-                childof_term = i;
+                childof_terms |= (1ull << i);
             } else {
                 cached |= (1ull << i);
             }
@@ -706,10 +706,11 @@ static void flecs_query_insert_cache_search(
     flecs_query_write_ctx(0, ctx, false);
     ecs_query_lbl_t cache_op = flecs_query_op_insert(&op, ctx);
 
-    if (childof_term != -1) {
-        ECS_BIT_COND16(terms[childof_term].flags_, EcsTermIsCacheable, df_term == -1);
-        flecs_query_compile_term(
-            q->stage, query, &q->terms[childof_term], ctx);
+    for (i = 0; i < term_count; i ++) {
+        if (childof_terms & (1ull << i)) {
+            ECS_BIT_COND16(terms[i].flags_, EcsTermIsCacheable, df_term == -1);
+            flecs_query_compile_term(q->stage, query, &terms[i], ctx);
+        }
     }
 
     if (has_childof_trav) {
